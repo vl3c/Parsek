@@ -223,27 +223,44 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Looped station dock step 7: a running route whose origin or destination station is off
-        /// the orbit its flight recorded shows that reason now, before the next crossing records it
-        /// as a held run (its ghost is already hidden). The run the crossing held keeps its dated
-        /// line; a reason no run recorded yet reads as a standing hold. Paused and broken routes
-        /// run nothing, so they keep their own text.
+        /// A running route whose end cannot be served NOW shows that reason before the next
+        /// crossing records it as a held run: an end held back for a saved flight
+        /// (<see cref="RouteEndpointChainHold.TryGetStandingHold"/>, checked first because a held
+        /// station also reads as gone to the orbit gate), else an origin or destination station off
+        /// the orbit its flight recorded (looped station dock step 7; its ghost is already hidden).
+        /// The run the crossing held keeps its dated line; a reason no run recorded yet reads as a
+        /// standing hold. Before both, an end that is lost (<see cref="RouteLostEnd.TryGet"/>) sets
+        /// <see cref="RouteLegibility.EndLost"/>: no other end coming back makes the route run.
+        /// Paused and stopped routes run nothing, so they keep their own text.
         /// </summary>
-        private static void ApplyStationOffOrbitHold(
-            Route route, RouteLegibility leg, System.Func<double, string> formatDate)
+        internal static void ApplyStandingEndpointHold(
+            Route route, ref RouteLegibility leg, double currentUT,
+            RouteEndpointChainHold.EndpointProbe resolve, System.Func<double, string> formatDate)
         {
-            if (!RouteStatusPolicy.GhostDriving(route.Status)
-                || !RouteStationOrbitGate.TryGetHold(route, out string detail, out _, out _))
+            if (!RouteStatusPolicy.GhostDriving(route.Status))
                 return;
+            leg.EndLost = RouteLostEnd.TryGet(route, currentUT, out string detail);
+            if (!leg.EndLost
+                && !RouteEndpointChainHold.TryGetStandingHold(route, currentUT, resolve, out detail)
+                && !RouteStationOrbitGate.TryGetHold(route, out detail, out _, out _))
+                return;
+            leg.OriginLost = leg.EndLost && RouteLostEnd.IsOriginDetail(detail);
             const RouteDispatchEvaluator.EligibilityFailureKind kind =
                 RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost;
             bool recorded = route.LastHoldKind == kind
                 && string.Equals(route.LastHoldDetail, detail, System.StringComparison.Ordinal);
-            leg.HoldShort = LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0);
+            leg.HoldShort = LogisticsHoldPresentation.DescribeHold(kind, detail, 0.0, null, formatDate);
             leg.HoldText = recorded
                 ? LogisticsHoldPresentation.FormatHoldDetailLine(leg.HoldShort, route.LastHoldUT, formatDate)
                 : LogisticsHoldPresentation.FormatStandingHoldLine(leg.HoldShort);
-            leg.HoldCellText = LogisticsHoldPresentation.StatusCellText(kind, detail, 0.0);
+            leg.HoldCellText = LogisticsHoldPresentation.StatusCellText(kind, detail, 0.0, null, formatDate);
+        }
+
+        // Kept out of line so mono never JITs a FlightGlobals read into a caller the tests run.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ResolveEndpointLive(RouteEndpoint endpoint, out string reason)
+        {
+            return RouteEndpointResolver.TryResolveEndpoint(endpoint, out _, out reason);
         }
 
         /// <summary>
@@ -372,19 +389,19 @@ namespace Parsek
                     route.LastHoldKind, route.LastHoldDetail, route.LastHoldShortfall,
                     StructureListWindowUI.ResolvePartTitle);
             }
-            ApplyStationOffOrbitHold(route, leg, formatDate);
+            ApplyStandingEndpointHold(route, ref leg, currentUT, ResolveEndpointLive, formatDate);
 
             // The merged Status cell + its sentence, and the Next cell (warned when the
             // last run was held: the countdown may well be held again).
-            bool originLost = route.Status == RouteStatus.EndpointLost
-                && route.LastHoldDetail != null
-                && route.LastHoldDetail.StartsWith("origin-", System.StringComparison.Ordinal);
+            bool originLost = leg.OriginLost
+                || route.Status == RouteStatus.EndpointLost && RouteLostEnd.IsOriginDetail(route.LastHoldDetail);
             leg.Status = LogisticsRoutePresentation.ClassifyStatus(
                 route.Status, sendingOnce, pausingAfterRun, leg.HoldCellText,
-                route.CompletedCycles, originLost);
+                route.CompletedCycles, originLost, leg.EndLost);
             leg.StatusTooltip = LogisticsRoutePresentation.StatusTooltip(
                 leg.Status, route.Status, leg.HoldText, route.CompletedCycles,
-                route.CreatedUT, nextUT, originLost, formatDate);
+                route.CreatedUT, nextUT, originLost, formatDate,
+                LogisticsDeliveryPresentation.ShouldOfferRouteEndpointRescan(route.Status, route.Stops));
             // A Send-armed run in flight: the greyed Delivering... and the Status hover
             // date the launch (the cycle's start) and the arrival (the countdown target).
             // A multi-stop loop run keeps no launch stamp and its countdown is the next run's,
@@ -401,7 +418,7 @@ namespace Parsek
                 RouteEndpointPartAdoption.LastAdoptedUT(route), formatDate);
             leg.TrimDisabledReason = RouteTrimPresentation.TrimButtonDisabledReason(
                 RouteTrimService.LiveApplyGate(route));
-            bool warned = leg.Status.Word == LogisticsRoutePresentation.StatusWord.Held;
+            bool warned = leg.EndLost || leg.Status.Word == LogisticsRoutePresentation.StatusWord.Held;
             leg.NextCellText = LogisticsRoutePresentation.FormatNextCell(
                 countdown.Branch, countdown.Seconds, leg.RunScheduled, warned);
             leg.NextTooltip = LogisticsRoutePresentation.FormatNextTooltip(
@@ -417,7 +434,7 @@ namespace Parsek
             ParsekLog.VerboseRateLimited("UI", "route-status-" + route.Id + "-" + leg.Status.Word,
                 $"Logistics route status route={ShortId(route.Id)} word={leg.Status.Word} " +
                 $"table={(inPausedTable ? "paused" : "active")} sendingOnce={sendingOnce} " +
-                $"pausing={pausingAfterRun} scheduled={leg.RunScheduled}",
+                $"pausing={pausingAfterRun} scheduled={leg.RunScheduled} endLost={leg.EndLost}",
                 30.0);
 
             return leg;

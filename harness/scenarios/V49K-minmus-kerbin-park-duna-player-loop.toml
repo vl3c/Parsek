@@ -14,7 +14,7 @@ id = "V49K-minmus-kerbin-park-duna-player-loop"
 #
 # RE-AUTHORED 2026-12-23 for the turned launches (plan sections 6 and 13): each launch goes when Minmus
 # stands where the whole climb and escape, turned with it about Minmus's own tilted orbit, point the ship
-# at the window's Sun leg. RE-FLIGHT OWED.
+# at the window's Sun leg. GREEN `2026-12-23_0813` (179 s).
 #
 # HOST: B49K's `minmus-kpark-duna-recorded`: with a kept Kerbin parking orbit, two recordings;
 # the classifier alone aims it as a Kerbin launch with Minmus out of place.
@@ -48,9 +48,9 @@ id = "V49K-minmus-kerbin-park-duna-player-loop"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Loops B49K's recorded flight from Minmus to Duna (minmus-kpark-duna-recorded) and stops at every sphere change of launch 0 and at the Minmus and Kerbin exits of launch 1: each launch goes when Minmus stands where its climb points the ship at the window's Sun leg, so the drawn path joins at Minmus, at Kerbin's edge and at Duna. Green 2026-12-23 on whole Minmus orbits; the flight of the turned launches is owed."
+description = "Loops B49K's recorded flight from Minmus to Duna (minmus-kpark-duna-recorded) and stops at every sphere change of launch 0 and at the Minmus and Kerbin exits of launch 1: each launch goes when Minmus stands where its climb points the ship at the window's Sun leg, so the drawn path joins at Minmus, at Kerbin's edge and at Duna. Green 2026-12-23 on the turned launches."
 instanceProfile = "stock-minimal"
-tags = ["V49K", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["V49K", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "map-render"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/minmus-kpark-duna-recorded"

@@ -109,9 +109,12 @@ namespace Parsek.Tests
                 KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, false, "Bill Kerman"));
             Assert.Equal(expected,
                 KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, "Bill Kerman"));
-            // A returned owner and the reserved / retired kinds ignore the owner argument.
-            Assert.Equal("Flown in an earlier flight, blocked by timeline.",
+            // Also when he flew a flight of the seat, which names him since 2026-12-23.
+            Assert.Equal(expected,
                 KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, true, "Bill Kerman"));
+            // A returned owner covers nobody; the reserved / retired kinds ignore the owner argument.
+            Assert.Equal("Flown in an earlier flight, blocked by timeline.",
+                KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, true));
             Assert.Equal("Reserved by timeline.",
                 KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.ReservedActive, "Bill Kerman"));
             Assert.Equal("Retired after standing in for a reserved kerbal, blocked by timeline.",

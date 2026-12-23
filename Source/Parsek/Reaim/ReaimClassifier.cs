@@ -49,6 +49,12 @@ namespace Parsek.Reaim
         // is purely diagnostic so the ReaimDiag log shows WHY a Sun-predecessor mission engaged.
         public bool DepartedFromHeliocentricPark;
 
+        // True on a parking-orbit departure whose arrival no descent trigger times: the clock then plays the
+        // arrival at its recorded times, so each window solves its transfer for the recorded flight time
+        // first and the drawn arrival stays in step with it. Stamped by MissionLoopUnitBuilder
+        // (where the recorded leg is under one revolution). False = the geometric time, the trigger's contract.
+        public bool ParkingKeepsRecordedFlightTime;
+
         // S4 arrival re-stitch eligibility (docs/dev/plans/reaim-s4-arrival-restitch.md). NOT set by
         // the classifier: MissionLoopUnitBuilder stamps it true ONLY inside the descent-trigger engage
         // success block (the Supported single-destination LANDING profile), then stores the stamped

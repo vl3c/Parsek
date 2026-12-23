@@ -47,7 +47,8 @@ namespace Parsek
     /// add/remove/destroy, crew loss — see the gate's note: this is a defensive
     /// surface, segment events are not flushed at the live decision point and
     /// nothing meaningful is missed because those events ride flushed part
-    /// events); a flag plant; a dock target; any non-boring track section
+    /// events); a flag plant; a dock target; a science-lab payout during the
+    /// segment (see <see cref="LabPaidScience"/>); any non-boring track section
     /// (atmospheric flight, exo-propulsive thrust, surface motion / rover driving,
     /// or airless-body approach — see <see cref="GhostPlaybackLogic.IsBoringEnvironment"/>);
     /// or a change in orbit elements between the segment's first and last orbital
@@ -83,6 +84,33 @@ namespace Parsek
         {
             public double inc, ecc, sma, lan, aop;
             public string body;
+        }
+
+        /// <summary>
+        /// A visit in which a lab paid science is kept, like a flight on the pad (owner ruling
+        /// 2026-10-17): the payout is banked the moment it is transmitted, and a rewind gives the
+        /// lab its data back. Dropped, the visit would leave the payout in the ledger with no
+        /// flight that owns it, so nothing would hold the lab's ship until the visit's date and
+        /// the same data would pay again. Reads the live event store, where the payout is tagged
+        /// to the recording of the visit. Logs the keep.
+        /// </summary>
+        private static bool LabPaidScience(
+            Recording segment, double sinceUT, string caller, IReadOnlyList<GameStateEvent> events,
+            out string keepReason)
+        {
+            keepReason = null;
+            if (string.IsNullOrEmpty(segment.RecordingId))
+                return false;
+            int payouts = GameStateStore.CountLabPayouts(
+                events, new[] { segment.RecordingId }, sinceUT);
+            if (payouts == 0)
+                return false;
+            keepReason = "lab-payout";
+            ParsekLog.Info("SwitchSegment",
+                string.Format(CultureInfo.InvariantCulture,
+                    "{0}: kept rec={1} vessel=\"{2}\" - {3} lab payout(s) since={4:R}",
+                    caller, segment.RecordingId, segment.VesselName ?? "(null)", payouts, sinceUT));
+            return true;
         }
 
         /// <summary>
@@ -186,6 +214,10 @@ namespace Parsek
                 keepReason = "flag-event";
                 return false;
             }
+
+            // A lab paid science while the segment was being recorded.
+            if (LabPaidScience(segment, double.NaN, "IsNoOpSegment", GameStateStore.Events, out keepReason))
+                return false;
 
             // A docking happened (redundant with the Docked part event + dock
             // child branch point, kept as a cheap defense).
@@ -361,6 +393,10 @@ namespace Parsek
                     }
                 }
             }
+
+            // A lab paid science since the resume; a payout of the committed history does not count.
+            if (LabPaidScience(segment, sinceUT, "IsNoOpResumeTail", GameStateStore.Events, out keepReason))
+                return false;
 
             // Any track section that extends past the resume anchor must be boring.
             if (segment.TrackSections != null)

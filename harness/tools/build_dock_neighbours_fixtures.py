@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the three committed `dkn-*` fixtures BY CONSTRUCTION (the DKN-1 / 2 / 3 hosts).
+"""Build the four committed `dkn-*` fixtures BY CONSTRUCTION (the DKN-1 to DKN-6 hosts).
 
 WHY THESE FIXTURES EXIST. The 2026-12-22 project review found three docking bugs no
 committed lane can reach: a claw grab of a ship that outranks the claw's own (the Klaw
@@ -20,6 +20,8 @@ WHAT EACH FIXTURE CARRIES:
                           drifting onto the station's port at 0.15 m/s. DKN-2
   dkn-drift-dock-descent  the same station and tug, the TUG active, on a 100 x 30 km
                           ellipse 125 s above the 70 km atmosphere edge. DKN-3
+  dkn-drift-dock-depot    `DKN Depot` (type Ship, 2710525000), a battery and a port with no
+                          command part, and the same tug, ACTIVE, drifting onto it. DKN-5
 
 THE DERELICT. A full Rockomax X200-16 tank as root and an OKTO on its top node, standing
 with its long axis on world up (`rot` identity). In a near-equatorial orbit world up is the
@@ -79,7 +81,8 @@ LF = akf.LF
 CLAW = "dkn-claw-lko"
 DRIFT_LKO = "dkn-drift-dock-lko"
 DRIFT_DESCENT = "dkn-drift-dock-descent"
-FIXTURES = (CLAW, DRIFT_LKO, DRIFT_DESCENT)
+DRIFT_DEPOT = "dkn-drift-dock-depot"
+FIXTURES = (CLAW, DRIFT_LKO, DRIFT_DESCENT, DRIFT_DEPOT)
 
 D_TANK = ("bdock-recorded", "Rockomax16.BW")
 
@@ -88,10 +91,11 @@ DERELICT = "DKN Derelict"
 WATCHER = "DKN Watcher"
 STATION = "DKN Station"
 TUG = "DKN Tug"
+DEPOT = "DKN Depot"
 VESSEL_PIDS = {DERELICT: 2710521000, WATCHER: 2710522000, STATION: 2710523000,
-               TUG: 2710524000}
+               TUG: 2710524000, DEPOT: 2710525000}
 # Fixture-vessel slots for akf.part_ids (AST 1 to 4, station-pair-lko 11 to 13).
-SLOTS = {KLAW_NAME: 1, DERELICT: 21, WATCHER: 22, STATION: 23, TUG: 24}
+SLOTS = {KLAW_NAME: 1, DERELICT: 21, WATCHER: 22, STATION: 23, TUG: 24, DEPOT: 25}
 
 DERELICT_AHEAD_M = 60.0
 WATCHER_BEHIND_M = 100.0
@@ -112,6 +116,8 @@ DESCENT_LEAD_S = 125.0
 UPRIGHT = "0,0,0,1"
 # X200-16 height 1.875 m; the OKTO's half height is the port offset less the port's own.
 TANK_TO_OKTO = 1.125
+# The Jr port's root sits on the node it is attached to; the Z-200 is 0.2 m tall.
+Z200_TO_PORT = 0.1
 
 
 def derelict_parts() -> List[PartSpec]:
@@ -127,6 +133,13 @@ def station_parts() -> List[PartSpec]:
                      att=(("top", -1), ("bottom", 0)), dock_state="Ready"),
             PartSpec(akf.D_Z200, 0, akf._pos(0, -akf.OKTO_TO_Z200, 0), akf.FLIP,
                      att=(("top", -1), ("bottom", 0)))]
+
+
+def depot_parts() -> List[PartSpec]:
+    """A Z-200 as root with a Ready Jr port on top, and nothing that commands."""
+    return [PartSpec(akf.D_Z200, 0, "0,0,0", akf.IDENT, att=(("top", 1), ("bottom", -1))),
+            PartSpec(akf.D_JR, 0, akf._pos(0, Z200_TO_PORT, 0), akf.IDENT,
+                     att=(("top", -1), ("bottom", 0)), dock_state="Ready")]
 
 
 def tug_parts() -> List[PartSpec]:
@@ -253,7 +266,9 @@ def build_vessels(name: str, labx: List[str], used: set) -> Tuple[List[List[str]
         klaw = akf.build_ship(labx, KLAW_NAME, "Probe", SLOTS[KLAW_NAME], akf.klaw_probe(),
                               0.0, used, akf.rock_guid(derelict))
         return [derelict, klaw], KLAW_NAME
-    station = akf.build_ship(labx, STATION, "Ship", SLOTS[STATION], station_parts(), 0.0, used)
+    depot = name == DRIFT_DEPOT
+    lower, parts = (DEPOT, depot_parts()) if depot else (STATION, station_parts())
+    station = akf.build_ship(labx, lower, "Ship", SLOTS[lower], parts, 0.0, used)
     tug = akf.build_ship(labx, TUG, "Probe", SLOTS[TUG], tug_parts(), 0.0, used)
     descent = name == DRIFT_DESCENT
     el = read_orbit(station)
@@ -262,7 +277,7 @@ def build_vessels(name: str, labx: List[str], used: set) -> Tuple[List[List[str]
     sit = "SUB_ORBITAL" if descent else "ORBITING"
     vessels = [place(station, el, sit),
                place(tug, shifted_up(el, DRIFT_START_M, -DRIFT_SPEED), sit)]
-    if descent:
+    if descent or depot:
         return vessels, TUG
     vessels.append(akf.build_ship(labx, WATCHER, "Probe", SLOTS[WATCHER], akf.watcher_parts(),
                                   -WATCHER_BEHIND_M, used))

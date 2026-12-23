@@ -217,6 +217,7 @@ namespace Parsek.Tests
         [InlineData("V3L2-duna-landing-loop.toml", "duna-direct-landing-recorded")]
         [InlineData("LH-1-reaim-first-launch-on-pad.toml", "duna-park-recorded")]
         [InlineData("LH-2-reaim-later-loop-launch-burns.toml", "dres-orbit-recorded")]
+        [InlineData("LH-3-reaim-switched-on-after-launch.toml", "duna-park-recorded")]
         public void ThePinnedIds_AreStillThereAfterTheLoad(string specName, string fixture)
         {
             string spec = ReadSpec(specName);

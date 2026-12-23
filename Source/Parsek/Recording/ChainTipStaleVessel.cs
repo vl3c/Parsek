@@ -996,6 +996,9 @@ namespace Parsek
         {
             if (removedVessel == null || removedVessel.Snapshot == null)
                 return 0;
+            // The snapshot names the owner in a seat his stand-in sat in.
+            VesselSpawner.SeatRecordedCrew(removedVessel.Snapshot, Tag,
+                string.Format(ic, "put-back ship pid={0}", removedVessel.Pid));
             if (RestoreOverrideForTesting != null)
                 return RestoreOverrideForTesting(removedVessel.Snapshot, removedVessel.Pid, scene);
 

@@ -226,7 +226,8 @@ namespace Parsek
                     periodicity.IsReaim,
                     periodicity.IsScheduled);
                 // The countdown, only when one exists (T1.2).
-                string nextLaunch = MissionPresentation.SummaryNextLaunchText(cellText);
+                string nextLaunch = BuildSummaryNextLaunchText(
+                    cellText, periodicity.UnitBuilt, periodicity.NextRelaunchUT, periodicity.NowUT);
 
                 // The span dates + detail tooltip are frame-invariant and pre-stamped on the cached
                 // facts (GetSummaryFacts) - only the countdown / loop pieces are built per pass.
@@ -242,7 +243,7 @@ namespace Parsek
                 // not print, and a warned countdown carries a "(!)" marker on the line so it
                 // reads differently from a plain one before it is hovered.
                 string warning = !loopAuthoring ? null : NextLaunchWarningText(periodicity);
-                bool countdownWarned = nextLaunch != null && warning != null;
+                bool countdownWarned = MissionPresentation.IsCountdownWarned(nextLaunch, cellText, warning);
                 if (MissionPresentation.RecordCountdownWarnedState(
                         lastCountdownWarnedByMission, mission != null ? mission.Id : null,
                         countdownWarned))
@@ -250,7 +251,7 @@ namespace Parsek
                     ParsekLog.Verbose("Mission",
                         $"Missions summary: mission '{mission?.Name}' next-launch countdown " +
                         $"warned={countdownWarned}" +
-                        (countdownWarned ? $" reason='{warning}'" : ""));
+                        (countdownWarned ? $" reason='{warning ?? cellText}'" : ""));
                 }
 
                 // No "Loops ~P" piece: the period cell beside the summary already shows the loop

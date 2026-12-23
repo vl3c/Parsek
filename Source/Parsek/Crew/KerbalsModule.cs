@@ -134,7 +134,7 @@ namespace Parsek
             new Dictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>
-        /// Set of all crew names appearing in any active committed recording.
+        /// Everybody who flew an active committed recording (<see cref="NoteWhoFlew"/>).
         /// Built during ProcessAction for O(1) lookups in ComputeRetiredSet
         /// and IsKerbalInAnyRecording. Includes loop recordings: the per-recording Loop
         /// toggle is visual only and a looped recording's first run is a real flight
@@ -591,6 +591,10 @@ namespace Parsek
             // No stand-in covers him, matching stock (a dead or missing kerbal is not
             // replaced); a respawn clears it on the walk that releases the hold.
             public bool OwnerPermanentlyGone;
+            // Derived each walk: the owner is held and not on the crew yet (his hire, or the end
+            // of the flight that rescued him, is still ahead). His seat does not exist, so nobody
+            // stands in for him; the chain waits with its names.
+            public bool OwnerNotOnCrewYet;
             public List<string> Chain = new List<string>(); // stand-in names, ordered by depth
         }
 
@@ -650,8 +654,9 @@ namespace Parsek
 
         /// <summary>
         /// Returns the list of retired kerbal names for UI display.
-        /// Retired kerbals are stand-ins that were displaced by the original kerbal
-        /// returning. They remain in the roster but are blocked from dismissal.
+        /// Retired kerbals are stand-ins who flew and whose owner has his seat back. They
+        /// stay in the roster until the player dismisses them; one an older build deleted is
+        /// still named here and is in no stock list.
         /// Returns a snapshot — safe to enumerate while the module recalculates.
         /// </summary>
         internal IReadOnlyList<string> GetRetiredKerbals()
@@ -713,6 +718,7 @@ namespace Parsek
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
             extendedRowCounts.Clear();
+            ClearStandInExitState();
         }
 
         /// <summary>
@@ -926,6 +932,7 @@ namespace Parsek
             untaggedRecoveryFundsUTs.Clear();
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
+            ClearStandInExitState();
             ReFlySessionActiveOverrideForTesting = null;
             walkClockUT = double.NaN;
             nextReservationReleaseUT = double.PositiveInfinity;

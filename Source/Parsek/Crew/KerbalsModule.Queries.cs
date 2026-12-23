@@ -8,7 +8,8 @@ namespace Parsek
     internal partial class KerbalsModule : IResourceModule
     {
         /// <summary>
-        /// Determine which stand-ins are retired (used in a recording but displaced).
+        /// Determine which stand-ins are retired (used in a recording but displaced, and still
+        /// stand-ins: <see cref="HasLeftChain"/>).
         /// A stand-in is displaced when its predecessor (owner or earlier stand-in) is free.
         /// </summary>
         private void ComputeRetiredSet()
@@ -21,7 +22,7 @@ namespace Parsek
                 for (int i = 0; i < slot.Chain.Count; i++)
                 {
                     string standIn = slot.Chain[i];
-                    if (standIn == null) continue;
+                    if (standIn == null || HasLeftChain(standIn)) continue;
 
                     bool isReserved = IsReservedNow(standIn);
                     bool usedInRecording = IsKerbalInAnyRecording(standIn);
@@ -46,12 +47,25 @@ namespace Parsek
         // ────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Check if a kerbal name appears in any active committed recording's crew.
+        /// Whether the kerbal flew any active committed recording: he sat in one of its seats
+        /// (<see cref="ReadCrewSeats"/>). The owner of a seat somebody else sat in did not; a guard
+        /// that keeps a kerbal in the game asks <see cref="IsNamedInAnyRecording"/>.
         /// Uses the allRecordingCrew HashSet built during ProcessAction for O(1) lookup.
         /// </summary>
         internal bool IsKerbalInAnyRecording(string kerbalName)
         {
             return allRecordingCrew.Contains(kerbalName);
+        }
+
+        /// <summary>Whether a committed recording names the kerbal: he flew it, or its crew has his
+        /// name in a seat a stand-in sat in.</summary>
+        internal bool IsNamedInAnyRecording(string kerbalName)
+        {
+            if (string.IsNullOrEmpty(kerbalName)) return false;
+            if (IsKerbalInAnyRecording(kerbalName)) return true;
+            foreach (HashSet<string> crew in rawRecordingCrew.Values)
+                if (crew.Contains(kerbalName)) return true;
+            return false;
         }
 
         /// <summary>What the live roster knows about a kerbal, for <see cref="ResolveTraitForKerbal"/>.</summary>
@@ -185,7 +199,9 @@ namespace Parsek
         /// The crew dialog's refusal predicate: StockUiCrewDialogDecoration greys these rows
         /// and every seat-placing path refuses them; CrewAutoAssignPatch clears their seats.
         /// A kerbal the committed timeline dismisses later is refused too (design 9.12.1:
-        /// he is fired then, so he flies nothing before it).
+        /// he is fired then, so he flies nothing before it), except the active stand-in: his
+        /// seat needs him until then, and his dismissal waits for a flight that crosses its
+        /// date (design 9.4).
         ///
         /// <para>Phase 7 of Rewind-to-Staging (design §3.3.1 kerbal dual-residence
         /// carve-out): when a re-fly session is active and the kerbal is
@@ -198,7 +214,8 @@ namespace Parsek
             if (string.IsNullOrEmpty(kerbalName)) return false;
             bool filtered = IsReservedNow(kerbalName)
                 || retiredKerbals.Contains(kerbalName)
-                || StockUiReservationPredicates.IsKerbalDismissalPendingNow(kerbalName);
+                || (StockUiReservationPredicates.IsKerbalDismissalPendingNow(kerbalName)
+                    && FindActiveStandInOwner(kerbalName) == null);
             if (!filtered) return false;
 
             // §3.3.1 carve-out: a live re-fly crewmember is exempt from
@@ -236,11 +253,7 @@ namespace Parsek
             if (retiredKerbals.Contains(kerbalName)) return true;
 
             // Check if they're a stand-in in any chain
-            foreach (var slot in slots.Values)
-            {
-                if (slot.Chain.Contains(kerbalName)) return true;
-            }
-            return false;
+            return IsInAnyChain(kerbalName) && !HasLeftChain(kerbalName);
         }
 
         /// <summary>
@@ -253,15 +266,19 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether stock's Dismiss must be refused: a managed kerbal (reserved now, retired,
-        /// or a chain stand-in) OR any kerbal a committed flight names. A returned owner is
+        /// Whether stock's Dismiss must be refused: a managed kerbal (reserved now, or a chain
+        /// stand-in) OR any kerbal a committed flight names. A returned owner is
         /// free to FLY again, but sacking him would leave committed flights (ghost crew, a
         /// rewind before his recovery that must re-reserve him) naming a kerbal the roster
-        /// no longer has, so dismissal stays blocked for him the way it is for a retired
-        /// stand-in who flew a committed flight.
+        /// no longer has, so dismissal stays blocked for him. A retired stand-in whose flights
+        /// are over may be dismissed (owner ruling 2026-12-22, design 9.4): nothing on the
+        /// timeline needs him again, and a rewind to before the dismissal has him back. Whoever
+        /// carries the name of one who is gone is somebody else (stock drops old applicants).
         /// </summary>
         internal bool ShouldBlockDismissal(string kerbalName)
         {
+            if (HasLeftChain(kerbalName) && !IsReservedNow(kerbalName)) return false;
+            if (IsRetiredAndDone(kerbalName)) return false;
             return IsManaged(kerbalName) || IsNamedByCommittedFlight(kerbalName);
         }
 
@@ -323,8 +340,8 @@ namespace Parsek
 
         /// <summary>
         /// The slot owner whose replacement chain lists this kerbal, active occupant or not
-        /// (a displaced or retired chain member included). Null for an owner and for a
-        /// kerbal in no chain.
+        /// (a displaced or retired chain member included). Null for an owner, for a kerbal in
+        /// no chain and for one who left it (<see cref="HasLeftChain"/>).
         /// </summary>
         internal string FindChainOwner(string kerbalName)
         {
@@ -333,7 +350,7 @@ namespace Parsek
             {
                 if (slot == null || slot.Chain == null || string.IsNullOrEmpty(slot.OwnerName)) continue;
                 if (string.Equals(slot.OwnerName, kerbalName, StringComparison.Ordinal)) continue;
-                if (slot.Chain.Contains(kerbalName)) return slot.OwnerName;
+                if (slot.Chain.Contains(kerbalName) && !HasLeftChain(kerbalName)) return slot.OwnerName;
             }
             return null;
         }
@@ -344,18 +361,19 @@ namespace Parsek
                 return false;
 
             string standIn = slot.Chain[chainIndex];
+            if (HasLeftChain(standIn)) return false;
             bool isReserved = !string.IsNullOrEmpty(standIn) && IsReservedNow(standIn);
-            bool usedInRecording = !string.IsNullOrEmpty(standIn) && IsKerbalInAnyRecording(standIn);
 
-            // Displaced, unused chain metadata stays persisted but should not force a
-            // roster entry back into existence on every recalculation walk. Retired
-            // stand-ins still need a roster entry so they remain visible/managed.
-            return !IsDisplacedChainEntry(slot, chainIndex) || isReserved || usedInRecording;
+            // Only a stand-in somebody needs now is made. A displaced one is not, flown or
+            // not: he is on the roster already, or he was removed (an older build deleted a
+            // stand-in who had flown) and already gone stays gone (owner ruling 2026-12-22).
+            return !IsDisplacedChainEntry(slot, chainIndex) || isReserved;
         }
 
         internal int GetActiveChainIndex(string slotOwnerName, KerbalSlot slot)
         {
-            return ResolveActiveChainIndex(slotOwnerName, slot, IsReservedNow);
+            return ResolveActiveChainIndex(slotOwnerName, slot,
+                name => IsReservedNow(name) || (name != slotOwnerName && HasLeftChain(name)));
         }
 
         /// <summary>
@@ -376,7 +394,7 @@ namespace Parsek
         internal static int ResolveActiveChainIndex(
             string slotOwnerName, KerbalSlot slot, Func<string, bool> isReserved)
         {
-            if (slot != null && slot.OwnerPermanentlyGone)
+            if (slot != null && (slot.OwnerPermanentlyGone || slot.OwnerNotOnCrewYet))
                 return NoActiveChainOccupant;
 
             if (isReserved == null || !isReserved(slotOwnerName))
@@ -410,7 +428,7 @@ namespace Parsek
             if (slot == null || chainIndex < 0 || chainIndex >= slot.Chain.Count)
                 return false;
 
-            if (slot.OwnerPermanentlyGone)
+            if (slot.OwnerPermanentlyGone || slot.OwnerNotOnCrewYet)
                 return true;
 
             int activeIndex = GetActiveChainIndex(slot);

@@ -1113,12 +1113,13 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # station-pair-rcs-lko is the same builder's variant with an RCS ring on Station B
         # and Station A's Ore in one tank (the STY-0 / RDK-4 host).
         "station-pair-rcs-lko": True,
-        # The three dkn-* hosts are lab-lko-sandbox with every vessel replaced
-        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 / 2 / 3 hosts), so they
+        # The four dkn-* hosts are lab-lko-sandbox with every vessel replaced
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-6 hosts), so they
         # carry the base's node.
         "dkn-claw-lko": True,
         "dkn-drift-dock-lko": True,
         "dkn-drift-dock-descent": True,
+        "dkn-drift-dock-depot": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,
@@ -2964,6 +2965,20 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "career-earned-ksc-retired-milestone": {
             "trees": 1, "committedTrees": 1, "recordings": 2,
             "supersedes": 0, "tombstones": 1, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["1d611e7533a64508ae6f3b305a51615e",
+                             "5436a7e8840b4c5885afcbaedc9dc037"],
+            "schemaGeneration": 4,
+        },
+        # career-earned-ksc-jeb-home is career-earned-ksc plus ONE KerbalRecovered ledger row
+        # (harness/tools/build_career_earned_ksc_jeb_home.py, the RW-29 host); the save file
+        # is the base's.
+        "career-earned-ksc-jeb-home": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
             "terminalStates": {"Landed": 1},
             "branchPoints": {},

@@ -10,6 +10,55 @@ namespace Parsek
     {
         #region Part Events
 
+        /// <summary>
+        /// The events that change which parts of the vessel exist. The reduced distance tier skips
+        /// part events to save effects work, but not these: the dropped stage flies as its own ghost,
+        /// so the parent would draw it a second time (todo FAR-GHOST-KEEPS-DROPPED-STAGES).
+        /// </summary>
+        internal static bool ChangesWhichPartsAreDrawn(PartEventType type)
+        {
+            switch (type)
+            {
+                case PartEventType.Decoupled:
+                case PartEventType.Destroyed:
+                case PartEventType.ParachuteDestroyed:
+                case PartEventType.ShroudJettisoned:
+                case PartEventType.FairingJettisoned:
+                case PartEventType.InventoryPartPlaced:
+                case PartEventType.InventoryPartRemoved:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Whether an event of <see cref="ChangesWhichPartsAreDrawn"/> is due at <paramref name="ut"/>
+        /// and the part-event cursor has not passed it. The caller then runs the whole walk, so
+        /// every event keeps its order (an ignition before the decouple that stops its plume). The
+        /// lookup scans once per cursor position, so a frame costs two comparisons.
+        /// </summary>
+        internal static bool IsPartsChangeDue(List<PartEvent> events, GhostPlaybackState state, double ut)
+        {
+            if (events == null || state == null)
+                return false;
+            if (!ReferenceEquals(state.partsChangeEvents, events)
+                || state.partsChangeFromIndex != state.partEventIndex)
+            {
+                state.partsChangeEvents = events;
+                state.partsChangeFromIndex = state.partEventIndex;
+                state.partsChangeUT = double.PositiveInfinity;
+                for (int i = System.Math.Max(0, state.partEventIndex); i < events.Count; i++)
+                {
+                    if (!ChangesWhichPartsAreDrawn(events[i].eventType))
+                        continue;
+                    state.partsChangeUT = events[i].ut;
+                    break;
+                }
+            }
+            return state.partsChangeUT <= ut;
+        }
+
         internal static void ApplyPartEvents(
             int recIdx, IPlaybackTrajectory rec, double currentUT, GhostPlaybackState state,
             bool allowTransientEffects = true)

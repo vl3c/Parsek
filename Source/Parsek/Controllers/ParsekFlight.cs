@@ -815,7 +815,8 @@ namespace Parsek
         internal FlightRecorder pendingSplitRecorder;
         internal DeferredSplitCheckTrigger pendingDeferredSplitCheckTrigger;
         // True from HandleJointBreakDeferredCheck's coroutine start until its finally: that
-        // coroutine owns the decouple captures, so no flush feeds them a second time.
+        // coroutine owns the decouple captures, so no flush feeds them a second time. A scene exit
+        // finishes it first (CompleteDeferredSplitBeforeSceneExit): it would never run otherwise.
         internal bool deferredJointBreakCheckInFlight;
         internal double pendingSplitTriggerUT = double.NaN;
         // Vessel PIDs that existed before a joint break (for filtering pre-existing vessels)
@@ -1108,8 +1109,12 @@ namespace Parsek
         void OnVesselsUndocking(Vessel oldVessel, Vessel newVessel) =>
             SplitBrancher.OnVesselsUndocking(oldVessel, newVessel);
         // Always subscribed: a decouple of the post-switch watched vessel while nothing records.
-        private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel) =>
+        // And a piece off any ship: a recorded ship is not lost while a piece of it stands.
+        private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel)
+        {
+            policy?.ShipLosses.NotePieceSplit(originalVessel, newVessel);
             PostSwitchAutoRecorder.OnDecoupleNewVesselForPostSwitchWatch(originalVessel, newVessel);
+        }
         private void OnDecoupleNewVesselDuringSplitCheck(Vessel originalVessel, Vessel newVessel) =>
             SplitBrancher.OnDecoupleNewVesselDuringSplitCheck(originalVessel, newVessel);
 
@@ -1988,6 +1993,7 @@ namespace Parsek
             // transient reset clears a parked split recorder and the tree is finalized.
             if (activeTree != null && !restoringActiveTree)
             {
+                SplitBrancher.CompleteDeferredSplitBeforeSceneExit("OnSceneChangeRequested:" + scene);
                 SplitBrancher.FlushPendingSplits("OnSceneChangeRequested:" + scene);
 
                 // A rewind point authored in the last frame (by the flush above, or by the flush
@@ -2392,7 +2398,10 @@ namespace Parsek
             // rewind removes or holds it (todo REWIND-RESTORED-WORLD-PHASE-3 part B). A docking
             // absorption is no departure.
             if (v != null && !IsDockAbsorption(v.persistentId))
+            {
+                policy?.ShipLosses.NoteVesselEnding(v);
                 ParsekScenario.NoteUnrecordedVesselDestroyed(v, "destroyed-in-flight");
+            }
 
             // EVA-construction pocket: a DroppedPart/Debris vessel removed because its
             // part was picked up into an inventory is a deliberate disassembly, not a loss.
@@ -2767,6 +2776,9 @@ namespace Parsek
                 Log($"Crew swap on flight ready: {swapResult} crew swapped out of active vessel");
             else if (CrewReservationManager.CrewReplacements.Count > 0)
                 Log($"Crew swap on flight ready: 0 swapped ({CrewReservationManager.CrewReplacements.Count} reservations exist but no matches on active vessel)");
+
+            // After every step that can restore, start or change something on the active vessel.
+            PostSwitchAutoRecorder.ArmPostSwitchAutoRecordAtFlightReady();
 
             var committed = RecordingStore.CommittedRecordings;
             Log($"Timeline has {committed.Count} committed recording(s)");

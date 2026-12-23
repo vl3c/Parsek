@@ -332,6 +332,9 @@ namespace Parsek
                 case GameStateEventType.ModProgressMade:
                     return ConvertModProgressMade(evt, recordingId);
 
+                case GameStateEventType.VesselDestroyed:
+                    return ConvertVesselDestroyed(evt, recordingId);
+
                 case GameStateEventType.ScienceLabCredited:
                     return ConvertScienceLabCredited(evt, recordingId);
 
@@ -1421,6 +1424,49 @@ namespace Parsek
                 ModPayload = payload,
                 ModProgressClear = ExtractDetail(evt.detail, "clear") == "1",
                 ModLabel = string.IsNullOrEmpty(label) ? null : label
+            };
+        }
+
+        /// <summary>
+        /// Pure: the <see cref="GameStateEventType.VesselDestroyed"/> event for the ship
+        /// <paramref name="lostRecordingId"/> left in the world, untagged (the emitter tags it to
+        /// the flight that did it). <see cref="ConvertVesselDestroyed"/> reads it back.
+        /// </summary>
+        internal static GameStateEvent BuildVesselDestroyedEvent(
+            double ut, string lostRecordingId, uint pid, string guid, string vesselName)
+        {
+            return new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.VesselDestroyed,
+                key = lostRecordingId,
+                detail = "pid=" + pid.ToString(IC) + ";guid=" + (guid ?? "")
+                    + ";vessel=" + (vesselName ?? "").Replace(';', ','),
+            };
+        }
+
+        /// <summary>
+        /// VesselDestroyed -> VesselDestroyed: <c>evt.key</c> is the lost ship's own recording,
+        /// <paramref name="recordingId"/> the flight that destroyed it. Returns null for an event
+        /// that names no lost recording. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertVesselDestroyed(GameStateEvent evt, string recordingId)
+        {
+            if (string.IsNullOrEmpty(evt.key))
+            {
+                ParsekLog.Warn(Tag, "VesselDestroyed event names no lost recording - skipping");
+                return null;
+            }
+            uint.TryParse(ExtractDetail(evt.detail, "pid"), NumberStyles.Integer, IC, out uint pid);
+            return new GameAction
+            {
+                UT = evt.ut,
+                Type = GameActionType.VesselDestroyed,
+                RecordingId = recordingId,
+                LostRecordingId = evt.key,
+                LostVesselGuid = ExtractDetail(evt.detail, "guid"),
+                RecoveredVesselPid = pid,
+                RecoveredVesselName = ExtractDetail(evt.detail, "vessel"),
             };
         }
 

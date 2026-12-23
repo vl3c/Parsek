@@ -926,13 +926,13 @@ namespace Parsek
 
                 // Avoid duplicate events for modules already tracked via dedicated handlers.
                 if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) continue;
-                if (ModPartModulePoll.OwnsDeploy(modPartModules, p)) continue;
 
                 for (int m = 0; m < p.Modules.Count; m++)
                 {
                     ModuleAnimateGeneric animateModule = p.Modules[m] as ModuleAnimateGeneric;
                     if (animateModule == null || m == bayModuleIndex) continue;
                     if (string.IsNullOrEmpty(animateModule.animationName)) continue;
+                    if (ModPartModulePoll.OwnsClip(modPartModules, p, animateModule.animationName)) continue;
 
                     bool isDeployed;
                     bool isRetracted;
@@ -964,7 +964,8 @@ namespace Parsek
         }
 
         internal static void PollDeployables(Vessel v, HashSet<uint> brokenDeployables,
-            HashSet<uint> extendedDeployables, double ut, PartPollSink sink)
+            HashSet<uint> extendedDeployables, double ut, PartPollSink sink,
+            List<ModPartModuleEntry> modPartModules = null)
         {
             if (v == null || v.parts == null) return;
 
@@ -1003,7 +1004,8 @@ namespace Parsek
                 // rather than cosmetic: with the seed removed, a pose-less module's first poll
                 // would read EXTENDED against an empty set and emit the very DeployableExtended
                 // the seed no longer writes, one frame later. Both ends read the same predicate.
-                if (PartStateSeeder.DeployableHasNoPoseAnimation(deployable.animationName))
+                if (PartStateSeeder.DeployableHasNoPoseAnimation(deployable.animationName)
+                    || ModPartModulePoll.OwnsDeploy(modPartModules, p))
                 {
                     poselessDeployables++;
                     continue;

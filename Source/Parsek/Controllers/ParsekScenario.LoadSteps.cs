@@ -99,10 +99,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Loads crew replacement mappings, kerbal slots, and group hierarchy from the save node.
-        /// Skipped during rewind since in-memory state is the source of truth.
-        /// </summary>
-        /// <summary>
         /// Installs the stock pool reference the loaded node carries when the policy cell
         /// says the save owns it (every load kind today); otherwise keeps memory's and logs
         /// why. See <see cref="StockPoolReference.LoadFrom"/>.
@@ -189,6 +185,10 @@ namespace Parsek
                 KspStatePatcher.EnsureRescueDeferralDrainSubscribed();
         }
 
+        /// <summary>
+        /// Loads crew replacement mappings, kerbal slots, and group hierarchy from the save node.
+        /// Skipped during rewind since in-memory state is the source of truth.
+        /// </summary>
         private static void LoadCrewAndGroupState(ConfigNode node)
         {
             if (RewindContext.IsRewinding)

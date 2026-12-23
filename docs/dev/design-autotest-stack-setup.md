@@ -240,10 +240,10 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Eleven profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  Fourteen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
-  `modded-sites` and `modded-discovery`.
+  `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog` and `modded-discovery`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -483,11 +483,36 @@ configs with no models of their own. KSC Switcher moves nothing until a save nam
 one install serves both lanes. `test_provlib.ModdedSitesProfileTests` asserts every other key equal to
 stock-minimal's. kRPC port base 50180.
 
+`modded-planes.toml`, `modded-rockets.toml` and `modded-bluedog.toml` (2026-12-22, todo
+PART-PACK-SUPPORT) are each `modded-restock` plus one group of pinned part packs and what those need,
+appended after modded-restock's own optional mods, with their own `instanceDir` (`automation/<name>`);
+`test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. Three installs
+and not one, so that no install carries 6 GB of packs and a fix re-flies one group.
+
+- `modded-planes` (kRPC port base 50200): Mk2 Expansion (its pin also owns `CommunityResourcePack`,
+  whose resources the Mk2, Mk3, Mark IV and OPT tanks name), Mk3 Expansion, Mark IV (with
+  `NearFutureProps`), OPT Reconfig / Continued / Legacy, Airplane Plus /L (needs Firespitter),
+  Firespitter and Interstellar Fuel Switch (its plugin references the assembly in
+  `999_Scale_Redist.dll`, so that file comes with it; the bundled TweakScale does not). Zips 0.47 GB,
+  1.4 GB unpacked. Lanes PP-30 and PP-31.
+- `modded-rockets` (50220): Tantares, TantaresLV, TantaresSP, TantaresSAF (needs
+  SimpleAdjustableFairings), SpaceY Heavy Lifters and Expanded (one `GameData/SpaceY` folder, one
+  subfolder entry per pin; needs Firespitter), Tundra Exploration with Tundra Technologies (needs
+  Kerbal Reusability Expansion and KSPCommunityPartModules). SmokeScreen is left out: every use is
+  behind `NEEDS`. Zips 0.45 GB, 1.2 GB unpacked. Lanes PP-32 and PP-33.
+- `modded-bluedog` (50240): Bluedog Design Bureau with the plugins its zip bundles, Waterfall among
+  them, so an engine plume picture on it is reference and never judged. The bundled B9PartSwitch
+  2.20.0 stays in the zip because the dev install's 2.21.0.4 is newer, and so does `BD_Extras`. Zip
+  1.0 GB, 2.6 GB unpacked; its boot is the slowest of all the profiles, so the boot-stall watchdog
+  gives it 600 s to the main menu. Lanes PP-34 and PP-35.
+
+All three provisioned and flown 2026-12-23. The D17 registry dimension stays `modded-compat`'s.
+
 `modded-discovery.toml` (2026-12-23, todo RESEARCHBODIES-SUPPORT) is `stock-minimal` plus two pinned
 optional mods, ResearchBodies 1.13.0 (its `REPOSoftTech` folder, with the map library and agencies it
 ships) and the Contract Configurator 2.14.0.0 it needs. It is a profile of its own because the mod
 hides planets in every save flown on it. `test_provlib.ModdedDiscoveryProfileTests` asserts every other
-key equal to stock-minimal's. kRPC port base 50300 (50200 to 50280 are kept for the part pack profiles).
+key equal to stock-minimal's. kRPC port base 50300.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -596,6 +621,10 @@ table>"` is never looked up in the dev GameData. Its pins table is `kind =
 "gamedata-mod"` with `downloadUrl`, `sha256`, `version` and `gamedataFolders` (the
 GameData entries the zip installs: folders, and a bare `.dll` that sits directly in GameData, such as
 `999_Scale_Redist.dll`; everything else in the zip, a bundled copy of another mod included, stays out).
+An entry may be one level deeper (`SpaceY/SpaceYExpanded`), for two releases that share a GameData folder:
+each pin owns, clears and hashes its own subfolder, and a pin on the parent folder clashes with it. The
+optional `gamedataRoot` names the zip's GameData folder when it is nested or spelled another way
+(`Mk2Expansion-1.9.1.4/GameData`, `Gamedata`); only entries under it are then read.
 Every GameData entry has one owner: `provlib.pinned_mod_conflicts` aborts EC-13 before any download when
 two of a profile's pins declare the same name, or a pin declares one that the profile copies from the
 dev install or that the stack or the stock payload owns (case-insensitive). DOWNLOAD fetches it through the shared artifact
@@ -905,7 +934,8 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   slot's ports: profile base (stock-minimal 50000, stock-tree 50020,
   modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror 50100,
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
-  modded-sites 50180, modded-discovery 50300) + `2*(K-1)`
+  modded-sites 50180, modded-planes 50200, modded-rockets 50220,
+  modded-bluedog 50240, modded-discovery 50300) + `2*(K-1)`
   for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
