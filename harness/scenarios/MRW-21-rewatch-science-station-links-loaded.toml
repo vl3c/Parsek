@@ -20,7 +20,7 @@ id = "MRW-21-rewatch-science-station-links-loaded"
 #
 # THE ORDER IS THE TEST: one part before the station, one after it.
 #   RTG (before)          starts with no station in the world, so stock can not link it. The
-#                         station spawns about 3 s later; the restore registers the cluster 1 s
+#                         station spawns some seconds later; the restore registers the cluster 1 s
 #                         after that and links the RTG, before stock's scan (2 s after the
 #                         station's start): the type change is Parsek's to make.
 #   seismometer (after)   starts beside the running station: `OnStart` fires
@@ -33,12 +33,16 @@ id = "MRW-21-rewatch-science-station-links-loaded"
 # THE SHAPE (RLH-3's host, layout and commit; MRW-7's rewatch frame).
 #   place    EvaExit, StartRecording (Jeb's launch save), RTG at bearing 60, Central Station at
 #            80, seismometer at 100, all on a 13 m ring round the capsule; step clear
-#   tail     45 s of 1x, then one more step and 15 s. The parts sit still, so the commit's
-#            boring-tail trim cuts each to about 10 s past its placement (EVA-9), while Jeb's
-#            late step keeps his own recording alive to at least placement + 45 s: the parts
-#            spawn while the rewatch still watches him, before the end approach begins
+#   waits    35 s of 1x after the RTG and after the station. Stock rivets a placed part 3 to 33 s
+#            after the placement (`ModuleCargoPart`: `kinematicDelay` 3 s, then until it stops
+#            moving, at most ten times that), and the commit's boring-tail trim ends each part's
+#            recording 10 s after the rivet's own event (EVA-9). So a part ends 13 to 43 s after
+#            its placement, and 35 s between two placements keeps the ends in the order placed.
+#   tail     65 s of 1x, then one more step and 10 s: Jeb's late step keeps his own recording
+#            alive past the seismometer's latest end (43 s), so every part spawns while the
+#            rewatch still watches him, before the end approach (about 8 s before his end) begins
 #   commit   ExitToSpaceCenter: the scene exit's auto-commit
-#   rewatch  start on the tree, 1x to 30 s past the last placement: all three parts have
+#   rewatch  start on the tree, 1x to 50 s past the last placement: all three parts have
 #            spawned beside the camera; stop, and the save is put back
 #
 # WHAT IT PROVES:
@@ -55,11 +59,14 @@ id = "MRW-21-rewatch-science-station-links-loaded"
 # lines were wrong. Reading why found the progress loss above. Re-ordered 2026-12-23.
 # SECOND FLIGHT `2026-12-22_2347` INVALID: the rewatch did not start on `stock-minimal-2`, whose
 # longer folder name took one copied file to a 260 character path (todo REWATCH-REFUSED-LONG-PATH).
+# THIRD FLIGHT `2026-12-23_0042` PARSEK-FAIL on the seismometer's pin alone: stock riveted it
+# 33 s after its placement, so its recording ended at UT 1329.5 and the rewatch was stopped at
+# 1317. The RTG half read as pinned. The waits above are from that flight.
 #
 # FAST-LANE CHECKLIST: (1) reuse: RLH-3's host and placement, no launch, no new fixture.
-# (2) every wait is an explicit-UT WarpToUT keyed on the last placement. (3) dwells: the 60 s
-# tail (45 s keeps Jeb's end clear of the parts' spawns) and the rewatch's leg at 1x, because
-# the parts must spawn one by one. (4)/(5) no burn, no coast. (6) retry `none`: a red is the
+# (2) every wait is an explicit-UT WarpToUT keyed on the last placement. (3) dwells: the two 35 s waits and the 75 s
+# tail (stock's rivet bound, above) and the rewatch's leg at 1x, because the parts must spawn
+# one by one. (4)/(5) no burn, no coast. (6) retry `none`: a red is the
 # restore's or the rewatch's. (7) recordings 14 as RLH-3 measured for the same tree. (8) tier
 # operator until a p50 exists. (9) flight_efficiency.py after the first green flight.
 #
@@ -93,8 +100,8 @@ inventory = "DeployedCentralStation,DeployedSeismicSensor"
 [driver]
 kind = "seam"
 # Budget arithmetic: LoadGame 300 + EvaExit 120 + StartRecording 180 + 11 x 120
-# EvaGroundScience + two WarpToUT 180 + 120 + ExitToSpaceCenter 120 + two SaveGame 240 +
-# Rewatch start 300 + WarpToUT 180 + Rewatch stop 300 = 3360; runtime 3600 adds the inert steps.
+# EvaGroundScience + four WarpToUT 540 + ExitToSpaceCenter 120 + two SaveGame 240 +
+# Rewatch start 300 + WarpToUT 300 + Rewatch stop 300 = 3720; runtime 4000 adds the inert steps.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                   expect = "OK" },
@@ -110,21 +117,23 @@ steps = [
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "60" }, expect = "OK", budget = 120 },
   # Jeb's tree starts here; its start writes the launch save the rewind lands on.
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
-  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedRTG", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedRTG", faceAway = "true" }, label = "rtg", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${rtg.ut+35}", maxRate = "1" },         expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "3", bearing = "80" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "take",  part = "DeployedCentralStation" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "80" }, expect = "OK", budget = 120 },
-  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedCentralStation", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedCentralStation", faceAway = "true" }, label = "cs", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${cs.ut+35}", maxRate = "1" },          expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "3", bearing = "100" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "take",  part = "DeployedSeismicSensor" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "100" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, label = "last", expect = "OK", budget = 120 },
-  # Jeb walks to the far side of the capsule, clear of every part, and moves once more 45 s
+  # Jeb walks to the far side of the capsule, clear of every part, and moves once more 65 s
   # later, so his own recording outlives the parts' (see THE SHAPE).
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "4", bearing = "270" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${last.ut+45}", maxRate = "1" },        expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${last.ut+65}", maxRate = "1" },        expect = "OK", budget = 180 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "8", bearing = "270" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${last.ut+60}", maxRate = "1" },        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${last.ut+75}", maxRate = "1" },        expect = "OK", budget = 120 },
 
   # ---- the commit, the way a player makes it (EVA-9): the scene exit's auto-commit ----
   { cmd = "ExitToSpaceCenter",                                               expect = "OK", budget = 120 },
@@ -133,7 +142,7 @@ steps = [
   # ---- the rewatch: 1x past every part's own end; each spawns loaded beside the camera ----
   { cmd = "MissionMark", args = { label = "mrw21-rewatch" },                 expect = "OK" },
   { cmd = "Rewatch",     args = { op = "start", tree = "latest" }, label = "rw", expect = "OK", budget = 300 },
-  { cmd = "WarpToUT",    args = { ut = "${last.ut+30}", maxRate = "1" },     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",    args = { ut = "${last.ut+50}", maxRate = "1" },     expect = "OK", budget = 300 },
   { cmd = "Rewatch",     args = { op = "status" }, label = "st",             expect = "OK" },
   { cmd = "MissionMark", args = { label = "mrw21-spawned" },                 expect = "OK" },
   { cmd = "Rewatch",     args = { op = "stop" }, label = "out",              expect = "OK", budget = 300 },
@@ -206,7 +215,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 3600
+budgetSeconds = 4000
 
 [retry]
 policy = "none"
