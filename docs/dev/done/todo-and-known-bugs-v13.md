@@ -12623,3 +12623,13 @@ Two decisions that go a little past the wording of the ruling, told to the owner
 - Tests: `KscPadRetirementTests` (both spots, taxied or landed there, a kerbal stepping out there, rolled off, the overlap of the two circles, a moved KSC), `LaunchSiteOnlyGhostTests`; lane `LS-3-runway-start-every-level` flies all three levels.
 
 ---
+
+## ~~MAX-PROGRESSION-RECALC-STORM~~: one click on Max Progression in the cheat menu froze a career for over an hour [FOUND by the multiplayer spike flight SPIKE-S9-MS-LEFT on 2026-12-23 and FIXED 2026-12-23 (1.0.6), PR 3569; career, performance, medium]
+
+- Closed 2026-12-23: CHEAT-4 `2026-12-23_1553` PASS on its first flight: 392 nodes, 1176 rows, two recalculations of about 80 and 47 ms (44 ms of the first in the after-walk check), and the game ran on after about half a second. The old build was killed after 11 minutes with 143 of them done.
+- What a player saw: Alt+F12, Cheats, Max Progression in a career, and the game stood still.
+- Cause: the click completes 392 progress nodes in one stock call. Parsek books 1176 rows for them, and each row put off its own full recalculation by one frame (stock pays after the handler returns), so 1176 identical ones ran in the next frame. Each took 4.4 s, 4.36 s of it in the log-only check after the walk, which worked out every row's window again for every other row of the same moment. Any stock call that books several rows at once paid a small share of this.
+- Fix: a deferred recalculation is skipped when the deferred walk just before it, in the same frame, read the same ledger and recordings to the same cutoff with no other walk since (`DeferredLiveRecalc`); and `PostWalkActionReconciler` works out a row's coverage and a window's group once per pass (`PassAnswers`), with the same log lines (4000 random ledgers, old against new, plus 6000 in the review).
+- Tests: `LiveEventRecalcBurstTests`; lane `CHEAT-4-max-progression-no-freeze`, which presses the button through the new test command `KscAction action=max-progression`.
+
+---

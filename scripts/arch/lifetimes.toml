@@ -1288,6 +1288,13 @@ reason = "todo LEDGER-RECOVERY-RECALC-PER-SUBJECT: opened and closed with each R
 CoalesceRefusalForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.DeferredLiveRecalc"
+default = "process"
+reason = "todo MAX-PROGRESSION-RECALC-STORM: the walk counter and the last finished deferred walk (frame, cutoff, ledger and recordings versions); read only in the frame that wrote them, so nothing outlives a load or a scene change"
+[type.fields]
+FrameForTesting = "test-hook"
+
+[[type]]
 name = "Parsek.VesselPidLookupScope"
 default = "scoped"
 reason = "todo MAP-ICON-FRAME-COST: opened around one flight map presence drive (MapViewScene.DriveMapPresence, try/finally); the outermost close resets the index, so between drives the depth is 0 and the index holds no vessel"
