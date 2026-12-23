@@ -11354,6 +11354,14 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
     # each classified by hand. A NEW one reds
     # `test_every_untagged_candidate_is_classified` until someone decides.
     REVIEWED_UNTAGGED = {
+        # THE DEBUG ACTION SPIKE S9 (branch mp/spike-s9, never merged), 2026-12-23.
+        "SPIKE-S9-CONTROL-A.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-23, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S9-CONTROL-B.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-23, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S9-FLIGHT.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-23, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S9-KSC.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-23, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S9-MS-CONSOLE.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-23, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S9-MS-LEFT.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-23, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S9-MS-RIGHT.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-23, NEVER FLOWN; no promotion is ever owed",
         # THE FIRST PAIRED LANES (multiplayer T-54), 2026-11-17.
         "PAIR-1a-shared-folder-handshake.toml": "tier=operator by MECHANISM, NOT debt: half A of the pair PAIR-1, which needs two stock-minimal install copies started together by the parallel runner (`provision.py --profile stock-minimal --copy 2`), which no scheduled tier assumes. AUTHORED 2026-11-17, NEVER FLOWN; owed: its first paired flight (with PAIR-1b), then the ordinary promotion call",
         "PAIR-1b-shared-folder-handshake.toml": "tier=operator by MECHANISM, NOT debt: half B of the pair PAIR-1 (see PAIR-1a). AUTHORED 2026-11-17, NEVER FLOWN; owed: its first paired flight (with PAIR-1a), then the ordinary promotion call",

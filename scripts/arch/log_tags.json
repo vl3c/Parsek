@@ -83,12 +83,20 @@
  "generator": "scripts/arch/logtags.py",
  "nonLiteral": {
   "byKind": {
-   "call": 208,
+   "call": 224,
    "other": 28
   },
   "byMethod": {
    "Parsek.FlightRecorder::LogReFlyOrbitSegmentVelocityNonFinite": 1,
    "Parsek.GhostMarkerPopup::Show": 2,
+   "Parsek.InGameTests.Spikes.SpikeCheck::Write": 3,
+   "Parsek.InGameTests.Spikes.SpikeS9Cheats::Apply": 2,
+   "Parsek.InGameTests.Spikes.SpikeS9Cheats::Awake": 1,
+   "Parsek.InGameTests.Spikes.SpikeS9Cheats::Emit": 1,
+   "Parsek.InGameTests.Spikes.SpikeS9Cheats::TryPatch": 3,
+   "Parsek.InGameTests.Spikes.SpikeS9Cheats::WarnOnce": 1,
+   "Parsek.InGameTests.Spikes.SpikeS9Driver::MoveNext": 3,
+   "Parsek.InGameTests.Spikes.SpikeShot::MoveNext": 2,
    "Parsek.LiveStationIdentity::NoteOutcome": 2,
    "Parsek.LiveStationIdentityCache::EvictLeastRecentlyUsedHalf": 1,
    "Parsek.ModPartModulePoll::Append": 1,
@@ -3888,6 +3896,16 @@
    },
    "sites": 221
   },
+  "Spike": {
+   "levels": {
+    "INFO": 4,
+    "WARN": 2
+   },
+   "modules": {
+    "InGameTests": 6
+   },
+   "sites": 6
+  },
   "SplashFx": {
    "levels": {
     "INFO": 5,
@@ -4554,8 +4572,8 @@
  },
  "totals": {
   "forwarders": 79,
-  "nonLiteralSites": 236,
-  "sites": 13228,
-  "tags": 389
+  "nonLiteralSites": 252,
+  "sites": 13234,
+  "tags": 390
  }
 }
