@@ -187,7 +187,9 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
   Dres. Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
   A station or ship in an orbit round the Sun, at either end of the trip, is timed like a planet, with a
   new path for every window (example 36). A slingshot past a moon, such as Tylo on arrival at Jool, needs
-  that moon in place too, like a slingshot past a planet (example 38).
+  that moon in place too, like a slingshot past a planet (example 38). A loop whose planets or moons
+  rarely line up waits at most 10 years for a clean launch, else it flies the best one of those 10 years
+  (owner's card, 2026-12-23 22:23Z). What counts as clean is still a proposal of the simulator thread.
 - Step 7: a mission longer than its window launches at every window (row S7: Dres is every 2nd
   today, Jool every 3rd, Eeloo every 5th). It is a large build in all three scenes. Then moon tours
   (row S9), with new paths aimed between the moons
@@ -280,7 +282,7 @@ The four questions asked by card on 2026-12-23 are all answered (21:04 to 21:05Z
 4. 21:05Z, "Yes, keep the flown path": a wasteful flight up to a station is replayed as it was
    flown, which is what is built. No cleaner path is drawn; laps, waits and small burns may change.
 
-Asked when their step starts: how far the planets may be off for a slingshot (6), the ceiling for a
+Asked when their step starts: how far the planets may be off for a clean slingshot launch (6), the ceiling for a
 pushed station (4.2), what the 2% is measured on, what an aimed path may cost before Parsek falls back
 (the simulator uses 100 m/s), how far a ground launch may shift sideways for a tilted station (16 km
 today), a start station without a tank, whether a station round a far moon is timed.

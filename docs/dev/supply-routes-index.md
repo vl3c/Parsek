@@ -277,7 +277,9 @@ decisions behind it.
   21:22 from the opposite side the icon jumps at the edge to where the turned way in begins.
 - 12-23 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
-- 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight.
+- 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight. 22:23 (card, "At most
+  10 years") a loop with a rare alignment waits at most 10 years for a clean launch, else it flies the
+  best one of those 10 years.
 - 12-23 21:33, 21:49 ("35-38 look good", examples 35 to 38) from a moon of one planet to a moon of
   another: leave when the first moon is back in place, aim so that the second is in place on arrival. A
   station or ship round the Sun is timed like a planet, with a new path for every window. Two ships of one
