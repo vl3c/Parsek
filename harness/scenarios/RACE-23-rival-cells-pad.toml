@@ -18,8 +18,13 @@ tier = "operator"
 # records=True contracts=True.
 #
 # PREDICTED: RaceRivalLane 18 passed 2 skipped of 20 (LeftoverStaysInOrbit, RivalCoastIsBridged),
-# RaceRivalIsolation 3 of 3. The split is interim until the first flight
+# RaceRivalIsolation 3 of 3. The split is interim until the first green flight
 # (MultiCategoryBatchWiringGroupTests.INTERIM_PIN_IDS); each cell's own line stands in for it.
+#
+# FIRST FLIGHT `2026-12-23_1629` (259 s): PARSEK-FAIL. RaceRivalLane 18 / 0 / 2 as predicted, RaceRivalIsolation
+# 2 / 1: RivalSoiCrossingChangesNothing plays its flight at dates of its own, and the icon placement put the
+# vessel where the flight is at the game's date. The cell's fault, corrected there; the landing cell had the
+# same gap and now checks the whole way.
 #
 # PRE-REGISTERED READINGS:
 #   - failed above 0: the cell's FAILED line names it. A product defect until shown otherwise.
