@@ -2665,7 +2665,8 @@ namespace Parsek
             {
                 if (GhostMapPresence.TrySetReadyMapObjectTarget(
                         () => spawned.mapObject.GetName(),
-                        () => PlanetariumCamera.fetch.SetTarget(spawned.mapObject),
+                        () => MapCameraZoom.SetTargetKeepingZoom(
+                            PlanetariumCamera.fetch, spawned.mapObject, reason),
                         out string mapObjectName,
                         out string mapObjectError))
                 {

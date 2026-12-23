@@ -4176,7 +4176,7 @@ namespace Parsek
             LogMapFocusRestoreDecision(ghostPid, ghostVessel, planetariumCamera != null, restoreReason);
             if (DropMapFocusRestoreForPlayer(ghostVessel.vesselName))
                 return;
-            planetariumCamera.SetTarget(ghostVessel.mapObject);
+            MapCameraZoom.SetTargetKeepingZoom(planetariumCamera, ghostVessel.mapObject, "watch-focus-restore");
             pendingMapFocusRestore = false;
             ParsekLog.Info("GhostMap",
                 $"Restored map focus to watched ghost '{ghostVessel.vesselName}' (recIndex={watchedRecordingIndex})");

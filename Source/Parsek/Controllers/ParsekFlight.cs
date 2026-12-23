@@ -3961,7 +3961,8 @@ namespace Parsek
                 && activeVessel != null
                 && activeVessel.mapObject != null)
             {
-                PlanetariumCamera.fetch.SetTarget(activeVessel.mapObject);
+                MapCameraZoom.SetTargetKeepingZoom(
+                    PlanetariumCamera.fetch, activeVessel.mapObject, "watch-cleanup-guard");
                 ParsekLog.Verbose("GhostMap",
                     $"Watch cleanup guard: PlanetariumCamera retargeted to active vessel '{activeVessel.vesselName}' before {cleanupContext}");
                 return;

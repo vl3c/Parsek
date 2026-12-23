@@ -132,7 +132,7 @@ namespace Parsek
                 onWatchedVessel: onWatched);
             if (move == WatchMapFocusMove.TakenByDroneSwitch)
             {
-                camera.SetTarget(lastSeenMapFocus);
+                MapCameraZoom.SetTargetKeepingZoom(camera, lastSeenMapFocus, "player-focus-put-back");
                 focus = camera.target;
                 ParsekLog.Info("GhostMap", string.Format(CultureInfo.InvariantCulture,
                     "Map focus put back on the player's pick '{0}' after the camera drone's switch (recIndex={1})",
