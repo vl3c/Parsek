@@ -1095,14 +1095,17 @@ namespace Parsek
 
         /// <summary>
         /// Samples a standalone <c>ModuleAnimateGeneric</c> deploy clip at stock's animTime
-        /// endpoints (stowed 0, deployed 1) instead of scoring them.
+        /// endpoints (stowed 0, deployed 1, or the saved deploy limit's <paramref name="stop"/>)
+        /// instead of scoring them.
         /// </summary>
         private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleStandaloneAnimateGenericStates(
-            Part prefab, string animationName)
+            Part prefab, string animationName, float? stop)
         {
             string partKey = ProceduralPartCopy.CacheName(prefab);
-            string cacheKey = partKey + "|animateGeneric|" + (animationName ?? string.Empty);
+            float deployedTime = stop ?? AnimateGenericDeployedNormalizedTime;
+            string cacheKey = partKey + "|animateGeneric|" + (animationName ?? string.Empty)
+                + (stop.HasValue ? "|stop=" + stop.Value.ToString("R", CultureInfo.InvariantCulture) : string.Empty);
             if (animationSampleCache.TryGetValue(cacheKey, out var cached))
                 return cached;
 
@@ -1114,15 +1117,27 @@ namespace Parsek
 
             var result = SampleAnimationStates(prefab, animationName, "AnimateGeneric",
                 AnimLookup.ByTransformThenClipSearch, null,
-                AnimateGenericStowedNormalizedTime, AnimateGenericDeployedNormalizedTime,
+                AnimateGenericStowedNormalizedTime, deployedTime,
                 useScoring: false);
             if (result != null)
                 ParsekLog.Verbose("GhostVisual",
                     $"  AnimateGeneric '{partKey}': poses from stock animTime endpoints " +
                     $"(stowed=animTime {AnimateGenericStowedNormalizedTime:0}, " +
-                    $"deployed=animTime {AnimateGenericDeployedNormalizedTime:0})");
+                    $"deployed=animTime {deployedTime.ToString("0.##", CultureInfo.InvariantCulture)})");
             animationSampleCache[cacheKey] = result;
             return result;
+        }
+
+        /// <summary>The deploy-limit stop of the prefab module that plays <paramref name="animationName"/>,
+        /// by the limit saved in <paramref name="partNode"/>; null when its clip runs to the end.</summary>
+        private static float? AnimateGenericStop(Part prefab, ConfigNode partNode, string animationName)
+        {
+            System.Func<int, ConfigNode, float?> stops = PartStateSeeder.AnimateGenericStops(prefab);
+            ConfigNode[] saved = stops != null ? partNode?.GetNodes("MODULE") : null;
+            if (saved == null) return null;
+            for (int i = 0; i < prefab.Modules.Count && i < saved.Length; i++)
+                if (prefab.Modules[i] is ModuleAnimateGeneric g && g.animationName == animationName) return stops(i, saved[i]);
+            return null;
         }
 
         /// <summary>A mod module's clip (<see cref="ModPartModuleTable"/>) at the two ends its table row names.</summary>

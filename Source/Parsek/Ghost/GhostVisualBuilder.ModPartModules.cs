@@ -58,14 +58,14 @@ namespace Parsek
         /// row's marks its start.
         /// </summary>
         private static DeployableGhostInfo TryBuildModPartDeploy(
-            Part prefab, Transform modelNode, uint persistentId, string partName)
+            Part prefab, ConfigNode partNode, Transform modelNode, uint persistentId, string partName)
         {
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return null;
             List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
             if (several != null)
             {
-                DeployableGhostInfo grouped = BuildDeployClips(prefab, several, modelNode, persistentId, partName);
+                DeployableGhostInfo grouped = BuildDeployClips(prefab, partNode, several, modelNode, persistentId, partName);
                 if (grouped == null)
                     LogModPartMiss(partName, persistentId, row.moduleName, "none of its deploy clips moves anything");
                 return grouped;

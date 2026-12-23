@@ -41,6 +41,10 @@ namespace Parsek.TestCommands
         private const string Wing = ProceduralPartShape.WingModuleName;
         private const string Prefix = ProceduralPartShape.ShapeModulePrefix;
 
+        private const string MirrorKey = "mirrorTexturing";
+
+        // The booster works its bell's size out of its thrust (sqrt(thrust / 500), the thrust at most
+        // 500 * attachedEndSize^2), and a fairing petal whose hinge is off never opens.
         internal static readonly PartParityShapeCase[] All =
         {
             TankCase("cylinder", "Cylinder", 4.5, Tank + ".textureSet=Saturn", "diameter=2", "length=4.5"),
@@ -55,21 +59,21 @@ namespace Parsek.TestCommands
             TankCase("truss", "HollowTruss", 3.0, null, "topDiameter=1.2", "bottomDiameter=2.2", "length=3", "rodDiameter=0.1", "nbRods=8"),
             Case("vacuum-bell", ProceduralPartKind.ProceduralPart, Booster, 6.0,
                 Prefix + "Cylinder.diameter=1.5", Prefix + "Cylinder.length=5",
-                Booster + ".selectedBellName=Vacuum", Booster + ".bellScale=1.4", Booster + ".thrustDeflection=8"),
+                Booster + ".selectedBellName=Vacuum", Booster + ".attachedEndSize=1.5", Booster + ".thrust=980", Booster + ".bellScale=1.4", Booster + ".thrustDeflection=8"),
             Case("shield", ProceduralPartKind.ProceduralPart, Shield, 3.0,
                 Prefix + "BezierCone.topDiameter=3", Prefix + "BezierCone.length=0.4"),
             Case("wide", ProceduralPartKind.FairingBase, null, 6.0, Base + ".baseSize=3"),
             Case("narrow", ProceduralPartKind.FairingBase, null, 2.0, Base + ".baseSize=0.7"),
             Case("half-shell", ProceduralPartKind.FairingSide, null, 9.0,
                 Side + ".usePreset=False", Side + ".numSideParts=2", Side + ".numSegs=12", Side + ".baseRad=1.25",
-                Side + ".maxRad=2", Side + ".cylStart=1.5", Side + ".cylEnd=4", Side + ".inlineHeight=0"),
+                Side + ".maxRad=2", Side + ".hingeEnabled=True", Side + ".cylStart=1.5", Side + ".cylEnd=4", Side + ".inlineHeight=0"),
             Case("third-interstage", ProceduralPartKind.FairingSide, null, 6.0,
                 Side + ".usePreset=False", Side + ".numSideParts=3", Side + ".numSegs=8", Side + ".baseRad=1.25",
-                Side + ".maxRad=1.6", Side + ".topRad=0.6", Side + ".cylStart=1", Side + ".cylEnd=3", Side + ".inlineHeight=4.5"),
-            WingCase("swept", 7.0, "isMirrored=False", "sharedBaseLength=6", "sharedBaseWidthRoot=4", "sharedBaseWidthTip=1.5",
+                Side + ".maxRad=1.6", Side + ".hingeEnabled=True", Side + ".topRad=0.6", Side + ".cylStart=1", Side + ".cylEnd=3", Side + ".inlineHeight=4.5"),
+            WingCase("swept", 7.0, MirrorKey + "=False", "sharedBaseLength=6", "sharedBaseWidthRoot=4", "sharedBaseWidthTip=1.5",
                 "sharedBaseOffsetTip=2", "sharedBaseThicknessRoot=0.4", "sharedBaseThicknessTip=0.15",
                 "sharedEdgeTypeLeading=2", "sharedEdgeTypeTrailing=3"),
-            WingCase("mirrored-coloured", 4.0, "isMirrored=True", "sharedBaseLength=3", "sharedBaseWidthRoot=1.2", "sharedBaseWidthTip=0.8",
+            WingCase("mirrored-coloured", 4.0, MirrorKey + "=True", "sharedBaseLength=3", "sharedBaseWidthRoot=1.2", "sharedBaseWidthTip=0.8",
                 "sharedEdgeTypeLeading=3", "sharedEdgeTypeTrailing=2", "sharedEdgeWidthTrailingRoot=0.6",
                 "sharedMaterialST=2", "sharedColorSTOpacity=1", "sharedColorSTHue=0.6"),
         };
@@ -92,6 +96,10 @@ namespace Parsek.TestCommands
             foreach (string f in fields) all.Add(Wing + "." + f);
             return Case(label, ProceduralPartKind.Wing, null, size, all.ToArray());
         }
+
+        /// <summary>The live member a saved key is read back from: the wing saves its plain field
+        /// <c>isMirrored</c> under another name.</summary>
+        internal static string LiveMember(string savedKey) => savedKey == MirrorKey ? "isMirrored" : savedKey;
 
         /// <summary>The shapes a part offers, by its config's modules. The heat shield and the booster each
         /// take their own case and leave out the tank ones that would only repeat it.</summary>

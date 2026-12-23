@@ -376,9 +376,7 @@ namespace Parsek.TestCommands
         {
             uint flightId = GhostCoOrbitalRig.UniqueFlightIds(1)[0];
             ConfigNode part = GhostCoOrbitalRig.AuthorPartNode(info, flightId, 0, Vector3.zero, null, variantName, null);
-            optionAuthored = PartParitySkinRules.AuthorB9Subtype(part, skin)
-                || AuthorScale(part, info.partPrefab, skin, caseId)
-                || PartParityShapeRules.Author(part, info.partConfig, skin);
+            optionAuthored = PartParitySkinRules.AuthorB9Subtype(part, skin) || AuthorSize(part, info, skin, caseId);
             List<string> pose = AuthorStowedPose(part, info.partPrefab, -1);
             if (pose.Count > 0)
                 ParsekLog.Verbose(PartParitySweepRunner.Tag, $"case {caseId}: authored stowed pose {string.Join("; ", pose.ToArray())}");
@@ -389,13 +387,19 @@ namespace Parsek.TestCommands
                 PartParityCaseRules.VesselName(caseId), VesselType.Probe, placeholder, 0, new[] { part });
         }
 
+        /// <summary>Writes a scale or a shape option into the subject's PART node, in every kind of case.
+        /// False, and nothing written, for any other option.</summary>
+        internal static bool AuthorSize(ConfigNode partNode, AvailablePart info, PartParitySkinOption option, string caseId)
+            => AuthorScale(partNode, info.partPrefab, option, caseId)
+                || PartParityShapeRules.Author(partNode, info.partConfig, option);
+
         /// <summary>
         /// <see cref="PartParitySkinRules.AuthorScale"/> with what the prefab's own resize module says:
         /// which mod is installed (only Rescaled's module has
         /// <see cref="GhostPartScaleFields.FactorKey"/>) and the part's default size. False, and nothing
         /// written, for any other option.
         /// </summary>
-        internal static bool AuthorScale(ConfigNode partNode, Part prefab, PartParitySkinOption option, string caseId)
+        private static bool AuthorScale(ConfigNode partNode, Part prefab, PartParitySkinOption option, string caseId)
         {
             if (option == null || !option.IsScale || prefab == null || prefab.Modules == null) return false;
             PartModule resize = null;
@@ -505,7 +509,8 @@ namespace Parsek.TestCommands
         private static string LiveField(Part part, string module, string key)
         {
             foreach (PartModule m in part.Modules)
-                if (m != null && m.moduleName == module) return Convert.ToString(m.Fields[key]?.GetValue(m), Ic);
+                if (m != null && m.moduleName == module)
+                    return Convert.ToString(ProceduralPartCopy.FieldOf(m.GetType(), PartParityShapeRules.LiveMember(key))?.GetValue(m), Ic);
             return null;
         }
 

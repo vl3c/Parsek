@@ -593,7 +593,7 @@ namespace Parsek
             // A tracking mount leaves an info with the break subtree only.
             if ((deployableInfo == null || deployableInfo.transforms.Count == 0) && HasModPartVisualModule(prefab))
             {
-                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
+                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(prefab, partNode, modelNodeTransform, persistentId, partName);
                 if (modDeploy != null)
                 {
                     modDeploy.breakSubtreeRoot = deployableInfo?.breakSubtreeRoot;
@@ -606,7 +606,7 @@ namespace Parsek
             {
                 List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
                 if (several != null)
-                    deployableInfo = BuildDeployClips(prefab, several, modelNodeTransform, persistentId, partName);
+                    deployableInfo = BuildDeployClips(prefab, partNode, several, modelNodeTransform, persistentId, partName);
             }
 
             // Detect standalone ModuleAnimateGeneric deploy animations (e.g. science/inflatable parts).
@@ -614,13 +614,14 @@ namespace Parsek
             // pose is the inflated one.
             if (deployableInfo == null && hasStandaloneAnimateGenericDeploy)
             {
-                var sampledStates = SampleStandaloneAnimateGenericStates(prefab, standaloneAnimateGenericAnimName);
+                float? stop = AnimateGenericStop(prefab, partNode, standaloneAnimateGenericAnimName);
+                var sampledStates = SampleStandaloneAnimateGenericStates(prefab, standaloneAnimateGenericAnimName, stop);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
                     sampledStates, modelNodeTransform, persistentId, partName, "AnimateGeneric", logUnresolved: true);
                 // PollAnimateGeneric emits at animTime 0.99 / 0.01, the end of stock's clip, which
                 // the Toggle event plays at speed 1 in flight (decompiled UpdateAnimSwitch).
                 if (deployableInfo != null)
-                    StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "AnimateGeneric", 1f, 1f, 1f);
+                    StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "AnimateGeneric", 1f, 1f, stop ?? 1f);
             }
 
             // A mod's engine shroud or mode clip, which follows the recorded engine events.
@@ -730,7 +731,7 @@ namespace Parsek
                         List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
                         if (several != null)
                             deployableInfo = BuildDeployClips(
-                                prefab, several, modelNodeTransform, persistentId, partName, deployableInfo);
+                                prefab, partNode, several, modelNodeTransform, persistentId, partName, deployableInfo);
                     }
                 }
             }

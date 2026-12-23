@@ -280,7 +280,8 @@ namespace Parsek
                             SnapshotPartBaseline baseline = TryParseSnapshotPartBaseline(
                                 partNode, cargoClosedPosition, cargoDeployModuleIndex,
                                 cargoAllowDeployLimit, cargoRevClampPercent,
-                                ModPartModulePoll.PosesInStockPlace(ap.partPrefab));
+                                ModPartModulePoll.PosesInStockPlace(ap.partPrefab),
+                                PartStateSeeder.AnimateGenericStops(ap.partPrefab));
                             if (baseline != null)
                                 build.snapshotBaselines[persistentId] = baseline;
                         }
