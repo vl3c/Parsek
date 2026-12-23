@@ -291,7 +291,7 @@ namespace Parsek.Tests
             Assert.Equal("True", FactsIn(scenario));
             AfterLoad(Facts(race: true));
             Assert.True(FactCapture.TestToolingUsed);
-            Assert.True(RaceInstallFacts.ReadRunning().TestTooling);
+            Assert.True(ParsekRaceBoot.TestToolingUsed);
             Assert.Null(FactCapture.LiveTestTooling());
             Assert.Equal("True", FactsIn(scenario));
         }
@@ -310,7 +310,7 @@ namespace Parsek.Tests
             ParsekRaceScenario older = LoadRaceModule();
             AfterLoad(Facts(race: true));
             Assert.False(FactCapture.TestToolingUsed);
-            Assert.False(RaceInstallFacts.ReadRunning().TestTooling);
+            Assert.False(ParsekRaceBoot.TestToolingUsed);
             Assert.Null(FactsIn(older));
         }
 

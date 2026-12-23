@@ -154,7 +154,7 @@ namespace Parsek
         {
             bool verbatim = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnSave") || held;
             shared.Note(RaceSession.Current?.Sync.SharedThrough ?? 0);
-            facts.Note(FactCapture.TestToolingUsed);
+            facts.Note(ParsekRaceBoot.TestToolingUsed);
             int handlerWritten;
             int written = RaceScenarioChildren.WriteBack(
                 keptNode, node, verbatim ? null : childHandlers, out handlerWritten);

@@ -111,7 +111,7 @@ allow Source/Parsek/Controllers/ParsekRaceBoot.cs ParsekScenario reads what kind
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs NewSaveStarter creates and starts the new race's own save at the main menu, and removes it when the create or join fails
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs ProtoScenarioModule the race mark's node, put in that new save before its first start
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs GamePersistence writes that new save's persistent.sfs again, with the race mark in it
-allow Source/Parsek/Controllers/ParsekRaceBoot.cs FactCapture turns the race-only facts on and off for the loaded save; the switch is not in the save
+allow Source/Parsek/Controllers/ParsekRaceBoot.cs FactCapture turns the race-only facts on and off for the loaded save, and carries the test-tooling mark between it and the race node (the one key testTooling)
 allow Source/Parsek/RaceWorld/RaceScenery.cs PQSCity read only: the object a scenery copy is taken from
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Kerbin.cs PQSCity read only: where the stock space center stands, for the check that Kerbin is stock
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Move.cs PQSCity the stock space center object stood at the race site and back (design 15.4)

@@ -256,7 +256,7 @@ namespace Parsek
                 transport = session.OpenTransport();
                 transportKey = key;
             }
-            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(), inFlight, loadedSave);
+            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(TestToolingUsed), inFlight, loadedSave);
         }
 
         /// <summary>As the ledger writes them in a milestone's id; null with no game's bodies.</summary>
@@ -330,6 +330,8 @@ namespace Parsek
             opened.Attach();
             return opened;
         }
+
+        internal static bool TestToolingUsed => FactCapture.TestToolingUsed;
 
         /// <summary>
         /// Adds what the loaded save knows of the player's game to what this game knows. Once as the race module
