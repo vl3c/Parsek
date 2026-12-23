@@ -97,7 +97,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-D14 = ["career", "sandbox", "scene-ksc"]
+D14 = ["career", "scene-ksc"]
 D19 = ["stock-sites", "player-sites", "content-check"]
 
 [expectations]
