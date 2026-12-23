@@ -2095,7 +2095,39 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
 Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
 loaded from the save's own files; every number field of every row is judged alike by writer and loader).
 
-## MP-STANDING-EXPORT: a player's flights are written as a standing beside the save [BUILT 2026-12-22, branch `mp/r3e-04-write-standing`; multiplayer R3E-04 and R3E-28, design 6.1, 6.3, 6.5, 7.5; no player-visible change: only a race save writes, into its own `Parsek/Race/own/`, and nothing leaves the PC until R3E-16]
+## MP-COPY-OUT: a player's standings go to the shared folder [BUILT 2026-12-23, branch `mp/r3e-16-copy-out`; multiplayer R3E-16, design 6.3, 7.5, 15.3, 15.9; no player-visible change: only a race save with a shared folder set touches one]
+
+What: `IRaceTransport` is the way between the shared folder and the save's race directory while a game is
+played, and `RaceMainThreadTransport` does it on the main thread, 8 ms a frame and 50 ms a poll for files
+a sync program keeps online. `RaceSync.CopyOut` sends each own standing, the oldest first, after every
+file it names (`[RaceSync] copied out seq=...`, `shared folder: state=...`).
+
+Decided in it:
+
+- **Nothing in the shared folder is ever written over, and a copy is there whole or not at all.** It is written to a
+  `.parsek-part` file, checked against its proof, flushed and then renamed.
+- **What is out is read from the folder at every tick**, with a mark in the own index to spare the comparing. So a
+  copy that is cut off anywhere goes on from what is there.
+- **A new standing is held** while the folder has a higher number of this player than the own mirror
+  (`shared-newer:`), and while it would only take flights back (`withdrawal`). The own mirror does not get
+  it either. Only one written while the folder was away can have a number that is taken.
+- **Another race's folder, and one that says nothing of the race or of this player, gets nothing.** An unplugged
+  drive is `offline`, one WARN, and is never made anew as an empty folder.
+- **No file of the shared folder is open during a flight:** every scene request stops the exchange.
+- The setup keeps its own port (`IRaceSharedFolder`); the plan had folded the two.
+
+Owed: R3E-17 (the withdrawal decided by what changed, the 60 s poll, the copy on the way to the main menu:
+today a flight goes out at the next scene that is not one); R3E-18 (the first import before the first standing of a
+player with none in the folder; lengths and write times in a listing); R3E-29 (the end of `shared-newer:`
+for a save that lost its history; until then such a seat shares nothing); R3E-20 (`conflict:`, a second
+computer, a file that was changed there while its name stayed, which nothing notices today); R3E-21 (left
+`.parsek-part` files, marks of pruned files); R4-09 (the status text); S8a (whether KSP's mono passes the
+"always keep on this device" bit to Windows, and which programs obey it).
+
+Gates: `RaceSyncCopyOutTests`, `RaceMainThreadTransportTests`,
+`RaceExportSourceTests.ASave_GoesOutToTheSharedFolder_ThroughTheHost`.
+
+## MP-STANDING-EXPORT: a player's flights are written as a standing beside the save [BUILT 2026-12-22, branch `mp/r3e-04-write-standing`; multiplayer R3E-04 and R3E-28, design 6.1, 6.3, 6.5, 7.5; no player-visible change: only a race save writes, into its own `Parsek/Race/own/`; what leaves the PC is MP-COPY-OUT]
 
 What: `RaceSync.Run` is one run of the exchange. Its export stage writes the shared files of new
 flights, then the tree files with their `PROOFS`, then the standing that names them.
@@ -2119,8 +2151,9 @@ Decided in it:
   could not be written is tried again at the next scene. Each is a WARN once.
 
 Owed: R3E-27 (until then a shared flight whose files are damaged for good stops this player's
-sharing); R3E-17 (ticks after a commit and in flight, and the standing of an older save, which is written at
-once today); R3E-18 (a game that just joined must not write before its first import; today it does);
+sharing); R3E-17 (ticks after a commit and in flight, and the standing of an older save, which MP-COPY-OUT
+holds more broadly than it has to); R3E-18 (a game that just joined must not write before its first import; today it
+does when the folder has no standing of its player);
 R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
 about 2 s for 150 large ones; a `local.cfg` lost between the two renames of a fallback swap is not put back
 from its `.bak`, see `FileIOUtils.SweepStaleSafeWriteTemp`).

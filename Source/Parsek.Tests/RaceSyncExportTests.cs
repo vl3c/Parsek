@@ -65,7 +65,7 @@ namespace Parsek.Tests
             if (folder.Files.TryGetValue("local.cfg", out bytes) && RaceCfgText.TryParse(bytes, out node, out _))
                 RaceManifestCodec.TryReadLocal(node, out local, out _);
             var driver = new RaceSyncDriver(folder);
-            driver.OnSessionStart(source, clock, new SyncInputs
+            driver.OnSessionStart(source, clock, null, new SyncInputs
             {
                 PlayerId = Me, RaceFormat = raceFormat, Look = look, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
             });
@@ -276,7 +276,7 @@ namespace Parsek.Tests
             RaceSyncDriver driver = Begin();
             rewatching = true;
             Assert.False(driver.Step());
-            AssertNothingWritten("deriving stopped, reason=frozen:rewatch");
+            AssertNothingWritten("stopped, reason=frozen:rewatch");
             rewatching = false;
             Assert.False(driver.Step());
             Session();

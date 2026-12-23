@@ -214,7 +214,7 @@ namespace Parsek
             }
         }
 
-        private static void MakeDirectories(string directory, List<string> made)
+        internal static void MakeDirectories(string directory, List<string> made)
         {
             if (Directory.Exists(directory))
                 return;
@@ -268,6 +268,12 @@ namespace Parsek
                 reason = ReasonOf(ex);
                 return false;
             }
+        }
+
+        /// <summary>The absolute path of a file in this folder, for the copy to and from the shared one.</summary>
+        internal bool TryResolve(string relativePath, out string path, out string reason)
+        {
+            return TryResolve(root, relativePath, out path, out reason);
         }
 
         /// <summary>The absolute path of <paramref name="relativePath"/> when both halves are safe to use.</summary>

@@ -70,29 +70,15 @@ namespace Parsek
                 return state;
             }
 
-            var seqs = new List<int>();
-            foreach (string name in names)
-            {
-                RaceFileName file;
-                string ignored;
-                if (!RaceFileNames.TryParse(name, out file, out ignored) || file.FileKind != RaceFileKind.Standing)
-                    state.Ignored.Add(name + ":" + (ignored ?? RaceFileNames.IgnoredUnknown));
-                else
-                    seqs.Add(file.Seq);
-            }
-            seqs.Sort();
+            List<int> seqs = GivenOut(names, state.Ignored);
+            if (seqs.Count > 0)
+                state.HighestSeq = seqs[seqs.Count - 1];
 
             // The proof of every file whose bytes were read, a damaged one's too: the standing after
             // it says what they should have been.
             var proofs = new Dictionary<int, string>();
             foreach (int seq in seqs)
             {
-                if (seq - state.HighestSeq > MaxSeqStep)
-                {
-                    state.Ignored.Add(RaceFileNames.Standing(seq) + ":" + IgnoredSeqTooHigh);
-                    continue;
-                }
-                state.HighestSeq = seq;
                 byte[] bytes;
                 Standing standing = null;
                 if (folder.TryRead(RacePaths.OwnStanding(seq), StandingCodec.MaxBytes, out bytes, out reason))
@@ -114,6 +100,32 @@ namespace Parsek
                 state.Latest = standing;
             }
             return state;
+        }
+
+        /// <summary>
+        /// The numbers of the standings among the names of a folder, ascending, without those no game can
+        /// have given out.
+        /// </summary>
+        internal static List<int> GivenOut(string[] names, List<string> ignored)
+        {
+            var seqs = new List<int>();
+            foreach (string name in names)
+            {
+                RaceFileName file;
+                string why;
+                if (!RaceFileNames.TryParse(name, out file, out why) || file.FileKind != RaceFileKind.Standing)
+                    ignored.Add(name + ":" + (why ?? RaceFileNames.IgnoredUnknown));
+                else
+                    seqs.Add(file.Seq);
+            }
+            seqs.Sort();
+            int kept = 0;
+            while (kept < seqs.Count && seqs[kept] - (kept > 0 ? seqs[kept - 1] : 0) <= MaxSeqStep)
+                kept++;
+            for (int i = kept; i < seqs.Count; i++)
+                ignored.Add(RaceFileNames.Standing(seqs[i]) + ":" + IgnoredSeqTooHigh);
+            seqs.RemoveRange(kept, seqs.Count - kept);
+            return seqs;
         }
 
         private static void CheckLink(OwnMirrorState state, Dictionary<int, string> proofs, Standing standing)

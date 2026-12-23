@@ -44,15 +44,27 @@ namespace Parsek
         /// <summary>The shared folder is named and its location is safe to use; it may still not be there.</summary>
         internal readonly bool HasFolder;
 
+        private readonly IRaceFolder folder;
+
+        /// <summary>The way to the shared folder; null when there is none to go to. Touches no file.</summary>
+        internal IRaceTransport OpenTransport()
+        {
+            RaceFolder local = folder as RaceFolder;
+            return HasFolder && local != null ? RaceMainThreadTransport.Open(Local.SharedFolderPath, local) : null;
+        }
+
         /// <summary>
         /// Starts this session's exchange; <see cref="RaceSyncDriver.OnSessionStart"/> says when.
         /// </summary>
+        /// <param name="transport">Null: nothing leaves this PC.</param>
         /// <param name="memory">Of this save and player.</param>
-        internal void StartSync(IPublicStateSource source, SyncMemory memory)
+        internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory)
         {
-            Sync.OnSessionStart(source, new RaceClock(), new SyncInputs
+            Sync.OnSessionStart(source, new RaceClock(), transport, new SyncInputs
             {
                 PlayerId = Link.PlayerId,
+                RaceId = Link.RaceId,
+                HoldWithdrawal = true,
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 LastStandingDigest = Local?.LastStandingDigest,
@@ -63,6 +75,7 @@ namespace Parsek
         private RaceSession(RaceLink link, IRaceFolder folder)
         {
             Link = link;
+            this.folder = folder;
             Runtime = new RaceRuntime(this);
             Sync = new RaceSyncDriver(folder);
 

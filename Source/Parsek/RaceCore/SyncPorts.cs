@@ -16,6 +16,8 @@ namespace Parsek
         internal IRaceFolder Local;
         internal IRaceClock Clock;
         internal IPublicStateSource Own;
+        /// <summary>To the shared folder; null while the player has named none that can be used.</summary>
+        internal IRaceTransport Transport;
     }
 
     /// <summary>
@@ -32,12 +34,24 @@ namespace Parsek
         internal int UnsavedFiles;
         /// <summary>When each difference to the newest own standing was first seen, by the PC's clock.</summary>
         internal Dictionary<string, DateTime> FirstSeenUtc = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick does once.</summary>
+        internal SharedOwnFiles Shared;
+        /// <summary>What was warned of in this visit of the save, each once.</summary>
+        internal readonly HashSet<string> Warned = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>The state of the copy to the shared folder as it was last logged.</summary>
+        internal string LoggedShare;
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
     internal sealed class SyncInputs
     {
         internal string PlayerId;
+        internal string RaceId;
+        /// <summary>
+        /// A standing that only takes flights back is not written: an older save was loaded, and a look at
+        /// it costs nothing (design 7.5). R3E-17 replaces this with what tells the look from playing on.
+        /// </summary>
+        internal bool HoldWithdrawal;
         /// <summary>The race's own format (its <c>race.cfg</c>), which it keeps for life; 0 when that file did not read.</summary>
         internal int RaceFormat;
         internal StandingLook Look;
@@ -55,12 +69,28 @@ namespace Parsek
     {
         /// <summary>Nothing is shared now; <see cref="SyncResult.Reason"/> says why.</summary>
         NotShared,
+        /// <summary>The shared folder was asked what it holds. Run again when the transport has answered.</summary>
+        Asking,
         /// <summary>Some flights have no shared files yet. The caller derives them and runs again.</summary>
         Deriving,
         /// <summary>The newest own standing says it all.</summary>
         Unchanged,
         /// <summary>A standing was written.</summary>
         Exported,
+    }
+
+    /// <summary>Where this player's standings are on their way to the shared folder.</summary>
+    internal enum ShareState
+    {
+        /// <summary>No shared folder is named.</summary>
+        NoFolder,
+        /// <summary>It is named and not there. Everything goes out when it is back.</summary>
+        Offline,
+        /// <summary>Something waits, and <see cref="SyncResult.ShareReason"/> says for what.</summary>
+        Held,
+        /// <summary><see cref="SyncResult.ShareLeft"/> standings are on their way.</summary>
+        Sending,
+        UpToDate,
     }
 
     /// <summary>What one run of the exchange did.</summary>
@@ -72,6 +102,9 @@ namespace Parsek
         internal PublicState PublicState;
         /// <summary>Of the standing in effect; null unless the state is shared.</summary>
         internal string Digest;
+        internal ShareState Share;
+        internal string ShareReason;
+        internal int ShareLeft;
         /// <summary>One per rival. Empty until the import (R3E-18) fills it.</summary>
         internal readonly List<RivalStandingVerdict> Verdicts = new List<RivalStandingVerdict>();
         /// <summary>The race's screen messages, for one poster to say.</summary>

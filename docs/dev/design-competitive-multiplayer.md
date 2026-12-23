@@ -974,7 +974,12 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   A standing written while the folder was out of reach can find, when it is copied out, a
   file of the same seq that another machine wrote for this player meanwhile. It was never
   published, so no receipt names it: the exporter renumbers it and every later unpublished
-  standing to follow the folder's highest seq.
+  standing to follow the folder's highest seq. A game that finds a higher number of its own player
+  in the folder than its own mirror knows writes no standing at first: its save is new or older, or
+  another computer plays this seat, and a standing written from here would tell the rivals that the
+  flights in the unknown one are gone. It goes on once the own history is copied back from the folder.
+- **Never over a file.** A copy to the shared folder takes no name that is there. The same bytes count as
+  sent; other bytes are left as they are and stop the sharing until the difference is settled (7.15).
 - **Every standing is copied out, in order.** A standing is written to the local own mirror
   first and copied to the shared folder when it is reachable. Standings written while it was
   not are copied later, oldest first, so the chain in the folder has no hole of the writer's
@@ -3671,7 +3676,7 @@ library, thin I/O shell), applied to the whole feature.
 | Port (declared in `RaceCore`) | Real adapter | Test double |
 |------|------|------|
 | `IRaceFolder`: list, read, safe-write and delete files under the LOCAL race directory (the own mirror and the rival cache) | `RaceWorld`, on `FileIOUtils` | an in-memory folder; also the synthetic shared-folder fixture builder |
-| `IRaceTransport`: ask for files to be copied between the shared folder and the local race directory, ask for the listing of a shared directory (copy-out needs the folder's highest seq, import the list of standings) and for the proof of a shared file (to heal it), and report what has arrived | `RaceWorld`, the copy step of 15.9: a main-thread transport first, the copy worker if allowed. Both keep their own small copy routine, because `FileIOUtils` logs through `ParsekLog` and has no retry | an in-memory copy that completes at once, or on demand to test half-synced states |
+| `IRaceTransport`: ask for files to be copied between the shared folder and the local race directory, ask for the listing of a shared directory (copy-out needs the folder's highest seq, import the list of standings) and for the proof of a shared file (to heal it), and report what has arrived. A file that is to have a known proof gets its name only when it has it | `RaceWorld`, the copy step of 15.9: a main-thread transport first, the copy worker if allowed. Both keep their own small copy routine, because `FileIOUtils` logs through `ParsekLog` and has no retry | an in-memory copy that completes at once, or on demand to test half-synced states |
 | `IRaceClock`: real time in UTC | `RaceWorld`, system clock | a settable clock |
 | `IPublicStateSource`: the player's public state as one immutable `PublicState`, and the files its flights are shared as, derived in small steps (the trajectory from the save's sidecar version, the ghost; 6.3), never a file of the save | `RaceExport`, `RaceExportSource` | a hand-built `PublicState` |
 | `IRacePayload`: the content hash and the local path of a rival recording's files by id | `RaceWorld`, over the rival cache | byte arrays |
@@ -4003,10 +4008,9 @@ is blocking. So the design changes:
   talks to it only through `IRaceTransport` (ask for a copy, a listing or a proof, read what
   has arrived).
 - **The setup dialog is the one place that touches the shared folder from a button.**
-  Validate, Create, Join and the Settings folder change read and write it directly, through
-  the same `IRaceTransport` port on its main-thread adapter. Until the transport exists (R3),
-  the dialog uses a smaller shared-folder port with the same main-thread adapter, which the
-  transport then absorbs.
+  Validate, Create, Join and the Settings folder change read and write it directly, through a
+  small port of their own (`IRaceSharedFolder`) that answers at once: the setup writes a race
+  from memory, in one step that it can undo, before there is a save to copy from.
 
 This is an exception to a standing repository rule, so it needs the owner's yes (open:
 question Q-18, section 13). Spike S8 (15.11) measures the stall on the common sync programs
@@ -4021,7 +4025,8 @@ draft's budgeted main-thread steps:
   it is spent, no further one is opened in that poll, and what is left waits for the next;
 - no import and no copying during a flight (an export in flight writes the own mirror only
   and copies out after the flight, or in at most two seconds on the way to the main menu), so every
-  read of the shared folder happens outside flight;
+  read of the shared folder happens outside flight. A change of scene lets go of every file of the
+  shared folder;
 - only files whose names are exactly the ones the race expects are read; anything else in a
   player's folder, a sync program's conflict copies included, is ignored;
 - files already on the PC are read first. When a listing shows files a sync program keeps

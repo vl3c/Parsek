@@ -1,0 +1,407 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The transport on the game's own thread, a little each frame (design 15.9). It can choose not to
+    /// begin another operation, but nothing bounds the one it is in: a file that a sync program keeps
+    /// online is downloaded when it is opened, and the game stands still. So such a file is asked for first
+    /// (<see cref="RaceFileCalls.Pin"/>) and opened only when that did not help, within a budget of its own.
+    /// </summary>
+    internal sealed class RaceMainThreadTransport : IRaceTransport
+    {
+        private const string Tag = "RaceSync";
+
+        /// <summary>No operation begins in a frame after this much of it.</summary>
+        internal const double FrameMs = 8;
+        /// <summary>No file kept online is touched in a poll after this much was spent on such files.</summary>
+        internal const double PollMs = 50;
+        /// <summary>A file that held the game up this long is left alone in the next poll, once.</summary>
+        internal const double SlowMs = 250;
+        /// <summary>How many polls a sync program gets to bring a file that it was asked to keep here.</summary>
+        internal const int PinPolls = 3;
+        internal const int ChunkBytes = 256 * 1024;
+
+        /// <summary>When a file that something holds is tried again; after the last one the request fails.</summary>
+        private static readonly double[] RetryAfterMs = { 200, 1000, 5000 };
+
+        private sealed class Job
+        {
+            internal bool IsListing;
+            internal int MaxEntries;
+            internal RaceCopyRequest Copy;
+            internal string SharedFile, LocalFile;
+            internal int Tries;
+            internal double NotBefore;
+            internal int NotBeforePoll;
+            /// <summary>Only its name was on this PC when it was last looked at.</summary>
+            internal bool Online;
+            internal int OnlineSince, LookedAt;
+
+            internal Stream Input, Output;
+            internal SHA256 Sha;
+            internal int Read;
+            internal bool HasPart;
+            /// <summary>The name is taken, so nothing is written: the two files are compared.</summary>
+            internal bool Compares;
+            /// <summary>Of the local file, once it was read for the comparison.</summary>
+            internal string LocalProof;
+
+            internal bool IsOpen => Input != null;
+            internal string Path => Copy.SharedPath;
+            internal string PartFile => (Copy.Direction == RaceCopyDirection.ToShared ? SharedFile : LocalFile) + RaceFileNames.PartSuffix;
+        }
+
+        private readonly string sharedRoot;
+        private readonly RaceFolder local;
+        private readonly RaceFileCalls files;
+        private readonly Func<double> nowMs;
+        private readonly byte[] buffer = new byte[ChunkBytes];
+
+        private readonly List<Job> jobs = new List<Job>();
+        private readonly HashSet<string> open = new HashSet<string>(StringComparer.Ordinal);
+        private List<RaceArrival> arrivals = new List<RaceArrival>();
+        private readonly HashSet<string> pinned = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> restedOnce = new HashSet<string>(StringComparer.Ordinal);
+        private int poll;
+        private double onlineMs;
+
+        internal RaceMainThreadTransport(string sharedRoot, RaceFolder local, RaceFileCalls files, Func<double> nowMs)
+        {
+            this.sharedRoot = sharedRoot;
+            this.local = local;
+            this.files = files;
+            this.nowMs = nowMs;
+        }
+
+        /// <summary>Null when <paramref name="sharedRoot"/> is not an absolute path that is safe to use. Touches no file.</summary>
+        internal static RaceMainThreadTransport Open(string sharedRoot, RaceFolder local)
+        {
+            if (!RacePathRules.CheckRoot(sharedRoot))
+                return null;
+            Stopwatch clock = Stopwatch.StartNew();
+            return new RaceMainThreadTransport(sharedRoot, local, new RaceFileCalls(), () => clock.Elapsed.TotalMilliseconds);
+        }
+
+        public void BeginPoll()
+        {
+            poll++;
+            onlineMs = 0;
+        }
+
+        public void RequestListing(string sharedDirectory, int maxEntries)
+        {
+            Add(new Job { IsListing = true, MaxEntries = maxEntries, Copy = new RaceCopyRequest { SharedPath = sharedDirectory } });
+        }
+
+        public void RequestCopy(RaceCopyRequest request)
+        {
+            Add(new Job { Copy = request });
+        }
+
+        private void Add(Job job)
+        {
+            if (!open.Add(KeyOf(job)))
+                return;
+            string reason;
+            if (!RaceFolder.TryResolve(sharedRoot, job.Path, out job.SharedFile, out reason)
+                || !job.IsListing && !local.TryResolve(job.Copy.LocalPath, out job.LocalFile, out reason))
+                Answer(job, reason);
+            else
+                jobs.Add(job);
+        }
+
+        private static string KeyOf(Job job)
+        {
+            return (job.IsListing ? "list " : job.Copy.Direction == RaceCopyDirection.ToShared ? "out " : "in ") + job.Path;
+        }
+
+        public List<RaceArrival> Drain()
+        {
+            List<RaceArrival> done = arrivals;
+            arrivals = new List<RaceArrival>();
+            return done;
+        }
+
+        public bool HasWork => arrivals.Count > 0 || jobs.Exists(j => j.NotBeforePoll <= poll && (!j.Online || MayTouchOnline(j)));
+
+        /// <summary>
+        /// A file kept online is looked at once per poll, and opened when its sync program had its time.
+        /// One that is open is read to its end, or it would stay open until the next poll.
+        /// </summary>
+        private bool MayTouchOnline(Job job)
+        {
+            return job.IsOpen || job.LookedAt < poll || poll - job.OnlineSince >= PinPolls && onlineMs < PollMs;
+        }
+
+        public void Step()
+        {
+            string frozen;
+            if (jobs.Count > 0 && !RaceFreeze.WritesAllowed(out frozen))
+                FailAll(RaceReadReasons.FrozenPrefix + frozen);
+            double start = nowMs(), before = start;
+            Job job;
+            while ((job = Next(before)) != null)
+            {
+                bool online = job.Online;
+                Work(job);
+                double after = nowMs(), took = after - before;
+                if (online)
+                    onlineMs += took;
+                if (took > SlowMs)
+                    Rest(job, took);
+                before = after;
+                if (after - start >= FrameMs)
+                    return;
+            }
+        }
+
+        /// <summary>In the order asked for, and what is on this PC before what is not.</summary>
+        private Job Next(double now)
+        {
+            Job online = null;
+            foreach (Job job in jobs)
+            {
+                if (job.NotBeforePoll > poll || job.NotBefore > now)
+                    continue;
+                if (!job.Online)
+                    return job;
+                if (online == null && MayTouchOnline(job))
+                    online = job;
+            }
+            return online;
+        }
+
+        private void Rest(Job job, double took)
+        {
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "slow: ms={0:F0} file={1}", took, job.Path));
+            if (!jobs.Contains(job) || !restedOnce.Add(KeyOf(job)))
+                return;
+            Close(job);
+            job.NotBeforePoll = poll + 2;
+        }
+
+        private void Work(Job job)
+        {
+            try
+            {
+                // Asked each time, before anything is made: a folder that went away (an unplugged drive) must
+                // not come back as an empty one, and everything else that waits for it would fail one by one.
+                if (!Directory.Exists(sharedRoot))
+                    FailAll(RaceReadReasons.Offline);
+                else if (job.IsListing)
+                    List(job);
+                else if (!job.IsOpen)
+                    OpenFiles(job);
+                else
+                    CopyPart(job);
+            }
+            catch (Exception ex)
+            {
+                TryAgain(job, RaceReadReasons.IoPrefix + ex.GetType().Name);
+            }
+        }
+
+        private void List(Job job)
+        {
+            string[] names;
+            string reason;
+            if (RaceFolder.TryListNames(sharedRoot, job.Path, job.MaxEntries, out names, out reason))
+                Finish(job, null, names);
+            else if (reason == RaceReadReasons.NotFound)
+                Finish(job, null, new string[0]);
+            else if (reason.StartsWith(RaceReadReasons.IoPrefix, StringComparison.Ordinal))
+                TryAgain(job, reason);
+            else
+                Finish(job, reason);
+        }
+
+        private void OpenFiles(Job job)
+        {
+            bool toShared = job.Copy.Direction == RaceCopyDirection.ToShared;
+            int attributes;
+            bool isThere = files.TryGetAttributes(job.SharedFile, out attributes);
+            if (isThere && !MayOpen(job, (attributes & RaceFileCalls.OnlineOnly) != 0))
+                return;
+            if (toShared ? !File.Exists(job.LocalFile) : !isThere)
+            {
+                Finish(job, RaceReadReasons.NotFound);
+                return;
+            }
+            job.Compares = toShared && isThere;
+            job.LocalProof = null;
+            if (!BeginRead(job, toShared ? job.LocalFile : job.SharedFile) || job.Compares)
+                return;
+            RaceFolder.MakeDirectories(Path.GetDirectoryName(job.PartFile), null);
+            job.HasPart = true;
+            job.Output = new FileStream(job.PartFile, FileMode.Create, FileAccess.Write, FileShare.None);
+        }
+
+        /// <summary>Whether the shared file is opened now. One that is kept online only is asked for the first time it is seen so.</summary>
+        private bool MayOpen(Job job, bool online)
+        {
+            if (online && !job.Online)
+            {
+                job.OnlineSince = poll;
+                AskToKeep(job);
+            }
+            job.Online = online;
+            job.LookedAt = poll;
+            return !online || poll - job.OnlineSince >= PinPolls && onlineMs < PollMs;
+        }
+
+        private void AskToKeep(Job job)
+        {
+            if (pinned.Count == 0)
+            {
+                ParsekLog.Info(Tag, "files are kept online only, their sync program is asked to keep them on this PC: first=" + job.Path);
+                files.Pin(sharedRoot);
+            }
+            if (pinned.Add(job.Path))
+                files.Pin(job.SharedFile);
+        }
+
+        private bool BeginRead(Job job, string path)
+        {
+            double before = nowMs();
+            job.Input = files.OpenRead(path);
+            if (job.Online && path == job.SharedFile)
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "opened a file kept online: ms={0:F0} file={1}", nowMs() - before, job.Path));
+            job.Sha = SHA256.Create();
+            job.Read = 0;
+            if (job.Input.Length <= job.Copy.MaxBytes)
+                return true;
+            Finish(job, RaceReadReasons.TooLarge);
+            return false;
+        }
+
+        private void CopyPart(Job job)
+        {
+            int got = job.Input.Read(buffer, 0, buffer.Length);
+            if (got > 0)
+            {
+                if (got > job.Copy.MaxBytes - job.Read)
+                {
+                    Finish(job, RaceReadReasons.TooLarge);
+                    return;
+                }
+                job.Read += got;
+                job.Sha.TransformBlock(buffer, 0, got, null, 0);
+                job.Output?.Write(buffer, 0, got);
+                // The download was the slow part. Once it is over the rest is like any other file.
+                int attributes;
+                if (job.Online)
+                    job.Online = files.TryGetAttributes(job.SharedFile, out attributes) && (attributes & RaceFileCalls.OnlineOnly) != 0;
+                return;
+            }
+
+            string proof = RaceHash.EndProof(job.Sha);
+            if (job.LocalProof != null)
+            {
+                bool same = proof == job.LocalProof;
+                Finish(job, same ? null : RaceReadReasons.AlreadyExists, null, same ? proof : null);
+            }
+            else if (job.Copy.Proof != null && proof != job.Copy.Proof)
+                Finish(job, RaceReadReasons.OtherBytes);
+            else if (job.Compares)
+            {
+                job.LocalProof = proof;
+                int length = job.Read;
+                CloseStreams(job);
+                BeginRead(job, job.SharedFile);
+                if (job.IsOpen && job.Input.Length != length)
+                    Finish(job, RaceReadReasons.AlreadyExists);
+            }
+            else
+                GiveName(job, proof);
+        }
+
+        private void GiveName(Job job, string proof)
+        {
+            bool toShared = job.Copy.Direction == RaceCopyDirection.ToShared;
+            // A drive pulled out after the rename must not leave the name with nothing behind it. A local
+            // copy can be made again.
+            ((FileStream)job.Output).Flush(toShared);
+            CloseStreams(job);
+            if (!toShared && !RaceWriteTrail.TryDeleteFile(job.LocalFile))
+                throw new IOException();
+            // It fails when the name was taken meanwhile, and the next try then compares.
+            File.Move(job.PartFile, toShared ? job.SharedFile : job.LocalFile);
+            job.HasPart = false;
+            Finish(job, null, null, proof);
+        }
+
+        /// <summary>A sync program or a virus scanner holds a file for a moment.</summary>
+        private void TryAgain(Job job, string reason)
+        {
+            Close(job);
+            if (job.Tries == RetryAfterMs.Length)
+                Finish(job, reason);
+            else
+                job.NotBefore = nowMs() + RetryAfterMs[job.Tries++];
+        }
+
+        private void Finish(Job job, string reason, string[] names = null, string proof = null)
+        {
+            Close(job);
+            jobs.Remove(job);
+            Answer(job, reason, names, proof);
+        }
+
+        private void Answer(Job job, string reason, string[] names = null, string proof = null)
+        {
+            open.Remove(KeyOf(job));
+            arrivals.Add(new RaceArrival { SharedPath = job.Path, IsListing = job.IsListing, Reason = reason, Names = names, Proof = proof });
+        }
+
+        private void FailAll(string reason)
+        {
+            foreach (Job job in jobs)
+            {
+                Close(job);
+                Answer(job, reason);
+            }
+            jobs.Clear();
+        }
+
+        public void Stop()
+        {
+            jobs.ForEach(Close);
+            jobs.Clear();
+            open.Clear();
+            arrivals.Clear();
+        }
+
+        /// <summary>Lets go of the files. What was written so far is of no use: the copy begins anew.</summary>
+        private static void Close(Job job)
+        {
+            CloseStreams(job);
+            if (!job.HasPart)
+                return;
+            job.HasPart = false;
+            RaceWriteTrail.TryDeleteFile(job.PartFile);
+        }
+
+        private static void CloseStreams(Job job)
+        {
+            try
+            {
+                job.Input?.Dispose();
+                job.Output?.Dispose();
+            }
+            catch (IOException)
+            {
+                // The last bytes did not fit or the drive is gone; whoever needed them asks again.
+            }
+            job.Sha?.Dispose();
+            job.Input = job.Output = null;
+            job.Sha = null;
+        }
+    }
+}

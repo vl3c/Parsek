@@ -109,7 +109,7 @@ namespace Parsek.Tests
         {
             EffectiveState.ResetCachesForTesting();
             RaceSession session = RaceSession.Open(plan.Link, RaceFolder.ForSave(staging));
-            session.Sync.OnSessionStart(source, clock, new SyncInputs
+            session.Sync.OnSessionStart(source, clock, null, new SyncInputs
             {
                 PlayerId = plan.Link.PlayerId, RaceFormat = session.Manifest.RaceFormat, Memory = memory,
                 Look = new StandingLook { DisplayName = session.DisplayName, Look = session.Look, SiteSlot = plan.Link.SiteSlot },

@@ -32,7 +32,7 @@ Built by this plan:
   projection, the public ghost snapshot, the derived public trajectory, the own payload reader, the
   milestone, leftover, tool and disclosure blocks.
 - **`RaceWorld` adapters and driver**: move and exists on R1-08's `RaceFolder`, the system
-  clock, the main-thread transport (which absorbs R1-10's `IRaceSharedFolder`), the copy
+  clock, the main-thread transport, the copy
   worker (only with the owner's yes), and `RaceSyncDriver`, which runs the pipeline at the
   sync ticks of 7.5, applies its result and is the one producer of race screen messages.
 - **Base additions**, each additive, written in race saves only:
@@ -67,7 +67,7 @@ Explicitly not built here:
 | R1-03 (race mark, `RaceFormat.Current` and `Classify`, `RaceFormatPinTests`, the scenario's child Save / Load hook `IRaceScenarioChild`), R1-04 (`RaceGate`) | the format number every standing carries; the persisted facts child | R3E-01, R3E-04, R3E-06, R3E-15 |
 | R1-08 (`RaceSession` in `RaceWorld` and its Controllers composition point; `RaceLocal` codec with `lastStandingDigest`, `firstImportDone`, `lastSyncRealTime`; `RaceManifest` and `PlayerManifest` codecs; `IRaceFolder`, `RaceFolder` and the in-memory folder; `RaceTimestamp`; `RaceIds`) | the driver's owner and the place `RaceExportSource` is handed in; `sharedFolderPath`, rival ids, `endRealTime`; shared vocabulary R3E-01 extends | R3E-01, R3E-02, R3E-04, R3E-06, R3E-16, R3E-17, R3E-18, R3E-21 |
 | R1-09 (`RaceSlots.ResolveClashes`) | the clash re-check after a sync (E.1.7) | R3E-18 |
-| R1-10 (difficulty digest, `RaceFolderCheck`, `IRaceSharedFolder` and its adapter) | the disclosure digest; the shared-folder port R3E-16 folds into `IRaceTransport`; `RaceFolderCheck`'s path-length check, whose conservative constant R3E-01 replaces with `RacePaths.LongestExpected*` | R3E-01, R3E-15, R3E-16 |
+| R1-10 (difficulty digest, `RaceFolderCheck`, `IRaceSharedFolder` and its adapter) | the disclosure digest; the shared-folder port of the setup, which stays beside `IRaceTransport` (R3E-16 as built); `RaceFolderCheck`'s path-length check, whose conservative constant R3E-01 replaces with `RacePaths.LongestExpected*` | R3E-01, R3E-15, R3E-16 |
 | R1-11 (the join writes `firstImportDone = false`) | the just-joined exception | R3E-18 (soft) |
 | R1-12 (both race format rows, golden `v4`) | `v5` follows it | R3E-04 |
 | T-01 (`SaveWriterDriver`; merged) | the `v5` generator runs through it | R3E-04 |
@@ -1099,7 +1099,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     proof value) is specified here and lands with R3E-20, its first caller. Requests are
     idempotent by key; the port is what the worker (R3E-23) also implements. The streaming
     hash variants and the shared-folder layout of R3E-01 land here too.
-  - The fold (OV-25): `IRaceTransport` replaces R1-10's `IRaceSharedFolder`. R1-10's adapter
+  - The fold (OV-25; not built, see below): `IRaceTransport` replaces R1-10's `IRaceSharedFolder`. R1-10's adapter
     `RaceWorld/RaceSharedFolder.cs` and its pure `RaceFolderCheck` move onto the transport in
     this pull request, and `IRaceSharedFolder` is deleted with its last caller.
   - `RaceWorld/RaceMainThreadTransport.cs`: at most one operation per frame with a byte
@@ -1168,6 +1168,67 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   R1-10 (`IRaceSharedFolder` and its adapter), T-02. **PC:** no. It proceeds without S8, which
   runs last; it builds the main-thread form with the design's default poll numbers.
   **Risk:** medium.
+- **As built** (branch `mp/r3e-16-copy-out`; todo id `MP-COPY-OUT`), where the text above is wrong or
+  the next tasks need to know more:
+  - **`IRaceSharedFolder` stays.** The setup writes a race in one step that it can undo, from bytes in
+    memory, at the main menu, where no save and no race directory exists. A port of requests that are
+    answered later and copy from file to file cannot do that, and the worker would have to carry the
+    setup's members for nothing. The two share `RaceFolder`'s path checks and listing.
+  - **The port:** `BeginPoll()`, `RequestListing(directory, maxEntries)`,
+    `RequestCopy(RaceCopyRequest)`, `HasWork`, `Step()`, `Drain()`, `Stop()`. A request carries the most
+    bytes it takes and the proof the file must have; the proof is checked before the file gets its
+    name, so a file under its name is whole and right. A copy to the shared folder never writes over a
+    file: with the same bytes it was done, else `already-exists`. A copy to the PC replaces what is
+    there. A folder that is not there answers everything with `offline` and is never made. A listing has names only; R3E-18 adds
+    lengths and write times when it judges by them.
+  - **One tick:** the driver asks for `race.cfg` and the four listings of the own folder first, then
+    exports, then copies out. The export waits for that answer (its files are derived after it). So
+    the number is max(shared, own) + 1 with the own mirror alone: when the folder has a higher one, no
+    standing is written at all.
+  - **Two holds of a new standing** (`RaceSync.HoldNewStanding`), both before it enters the own
+    mirror. While the folder can be read, the mirror therefore gets no number that is taken. With the folder
+    away it can: a fresh save of a seat then writes its own 1, 2, ..., and once the folder is back
+    `shared-newer:` or `conflict:` stops it, and R3E-29 and R3E-20 have to renumber (6.3).
+    - `shared-newer:<file>`: the folder has a standing of this player above the own mirror's highest,
+      as for a seat played on in a fresh save, an older one or on another PC. Nothing is copied out
+      either. It ends by itself once the own mirror has that number: **R3E-29** copies the own history
+      back into `own/standings/`, and the next tick writes on from it. **R3E-18**'s
+      `firstImportDone` rule is one more reason in the same function; it is still needed for a player with no
+      standing anywhere, whose first one goes out at once today. **R3E-20** decides about a number that another computer
+      wrote. A number BELOW the own highest that the own mirror lacks holds nothing, or a pruned mirror
+      would wait for good.
+    - `withdrawal`: every flight in the new standing was in the last one and at least one is gone, by id.
+      `SyncInputs.HoldWithdrawal` turns it on, and `RaceSession.StartSync` does. It holds more than
+      R3E-17 will: a merged Re-Fly or an optimizer merge that only takes ids away waits for the next
+      new flight too, and a change that is no flight (a milestone, a name) does not release it.
+      **R3E-17** replaces it with its change token, and drops the input.
+  - **Whose folder it is** is asked at every tick: another race's `race.cfg` (`other-race`), one that
+    does not read (`shared-race:<reason>`), or neither that file nor the own `players/<id>/`
+    (`no-race`: a wrong folder, or an empty mount point) gets nothing.
+  - **What is out** is marked by name in `own/index.cfg` (`copiedOut`, one line per file; standings too),
+    and a file counts as out when it is marked AND listed. One that is listed and not marked is compared,
+    not sent, so a lost index costs reading. R3E-21 drops the marks of what it prunes.
+  - **An own standing that cannot go out whole is passed over**, when a file it names is gone from the own
+    mirror or has other bytes: the next one says more, and a gap in the numbers means nothing (6.3). An own file with
+    other bytes is deleted, so that the next export makes it again. The newest one passed over reads
+    `own-files`, never up to date.
+  - **`conflict:<file>`** stops the copy-out and is one WARN; **R3E-20** answers it.
+  - **Status:** `SyncResult.Share` (`NoFolder`, `Offline`, `Held`, `Sending`, `UpToDate`), `ShareReason`
+    (a held export's reason too) and `ShareLeft`, the standings still to go. It has no text and no reader but the log line
+    `shared folder: state=...`, one per change; R4-09 draws it. "receiving n of m" is R3E-18's, with
+    its cell of a first sync that counts up.
+  - **A file kept online** is asked for when it is wanted, not when it is seen in a listing: the own
+    payload of a year is not downloaded again for nothing. It is opened in the fourth poll that finds
+    it so. One that is open is read to its end, over the 50 ms if need be. Until R3E-17 a poll is a scene.
+  - **When:** the driver works in every scene but FLIGHT, and `ParsekRaceBoot` stops it at each scene
+    request, so nothing of the folder is open in a flight. The transport lives as long as its folder, in
+    `ParsekRaceBoot`: it remembers what it asked to be kept, and R3E-17's poll calls `BeginPoll`.
+  - **A `.parsek-part` file** of a copy that is never asked for again stays; R3E-21 deletes such files
+    in the own folder. The name grammar ignores them.
+  - **Not proven here:** whether KSP's mono hands the pinned bit through `File.SetAttributes`, and what
+    a sync program does with it. S8a looks at both. A refusal is logged and costs the mark alone.
+  - **Repaired on the way:** R3E-04's driver noted the digest in `local.cfg` even when the standing could not be
+    written, and with an empty own mirror that player's first share would never have been made.
 
 ### R3E-17 Sync ticks
 
@@ -1744,7 +1805,7 @@ Hot files that force an order: `RaceSync.cs` and `RaceSyncDriver.cs` (01, 02, 04
 that adds recording fields); `GameAction.cs` and the ledger switch files (R3E-12);
 `ParsekScenario.VesselLifecycle.cs` (R3E-13); `Fixtures/FormatGolden/` (R3E-04's `v5` after R1-12's
 `v4`); R1-08's `RacePorts.cs`, `RaceFolder.cs`, `RaceTimestamp.cs`, `RaceIds.cs` (R3E-01) and
-R1-10's `RaceSharedFolder.cs` (R3E-16), `RaceFolderCheck.cs` (R3E-01, R3E-16),
+R1-10's `RaceFolderCheck.cs` (R3E-01),
 `RaceExchangeTests.cs` (R3E-01, R3E-24), each after its R1 task; `Config/FactCapture.cs` (R3E-06,
 09, 15, 25); `RaceSync.Import.cs` (R3E-18, 25); `LoadReconcilePolicy.cs` (R3E-15); `lifetimes.toml`
 and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
@@ -1905,9 +1966,8 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
    seq). The plan adds `prevSeq`.
 5. **`IRaceTransport` cannot list or hash** in 15.3. Copy-out needs the folder's highest seq,
    import needs the standings list, heal needs proofs of shared files. The plan adds
-   `RequestListing` and `RequestProof`. Settled: R3E-04 declares the port in its `SyncPorts`
-   bundle and R3E-16 implements it, folding R1-10's `IRaceSharedFolder` into it (E.1.10,
-   OV-25).
+   `RequestListing` and `RequestProof`. Settled: R3E-16 declares the port with its adapter and
+   its slot in `SyncPorts`; R1-10's `IRaceSharedFolder` stays the setup's port (R3E-16 as built).
 6. **`IRacePayload`'s adapter is split.** 15.3 places it in `RaceWorld` "over the save's
    sidecar versions", but reading the save's sidecars is reading the own model, which only
    `RaceExport` may do (15.2), and `RaceWorld` may name Recording only in its loader. The own

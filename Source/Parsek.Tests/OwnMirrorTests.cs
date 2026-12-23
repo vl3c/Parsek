@@ -175,7 +175,7 @@ namespace Parsek.Tests
         private string[] Said(RaceSyncDriver driver)
         {
             logLines.Clear();
-            driver.OnSessionStart(source, clock, new SyncInputs
+            driver.OnSessionStart(source, clock, null, new SyncInputs
             {
                 PlayerId = Me, RaceFormat = 1, Look = new StandingLook { DisplayName = "Vera" }, Memory = new SyncMemory(),
             });

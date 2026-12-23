@@ -80,6 +80,8 @@ namespace Parsek
         private SyncMemory syncMemory;
         private RaceExportSource exportSource;
         private string syncKey;
+        private IRaceTransport transport;
+        private string transportKey;
 
         public void Awake()
         {
@@ -102,8 +104,9 @@ namespace Parsek
         private void OnSceneRequest(GameScenes scene)
         {
             requestSerial++;
+            RaceSession.Current?.Sync.Stop();
             if (scene == GameScenes.MAINMENU)
-                syncKey = null;
+                syncKey = transportKey = null;
             DecideAtRequest(scene, scene == GameScenes.MAINMENU
                 ? default(GameFacts)
                 : Entered(scene, announced, announcedFrame == Time.frameCount, ReadEnteredGame(scene)));
@@ -219,7 +222,14 @@ namespace Parsek
                 exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf);
                 syncKey = key;
             }
-            session.StartSync(exportSource, syncMemory);
+            // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
+            key += "|" + session.Local?.SharedFolderPath;
+            if (key != transportKey)
+            {
+                transport = session.OpenTransport();
+                transportKey = key;
+            }
+            session.StartSync(exportSource, transport, syncMemory);
         }
 
         /// <summary>Of a body of the loaded game; 0 for a name it does not have.</summary>

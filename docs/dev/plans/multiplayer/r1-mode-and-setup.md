@@ -973,9 +973,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     expected path under 250 characters for both the shared layout and the local cache).
     R1-10 creates the path-length check with a conservative constant for the longest
     expected path, held in this R1 file; R3E-01 (lands later) replaces the constant with
-    the computed longest expected path and updates this call site. R3E-16 replaces the
-    port with `IRaceTransport` and moves this check and the adapter onto it in the same
-    PR (OV-25).
+    the computed longest expected path and updates this call site. The port stays the
+    setup's own beside R3E-16's `IRaceTransport` (R3E-16 as built).
   - `RaceCore/RaceCalendar.cs`: the minimal date rule under R4-01's name and reason
     (OV-30): `TryAcceptDateRule(dateUnit, out reason)` refuses a `dateUnit`
     other than `SECOND` with `date-unit-not-second`; R1 does not check `calendar`. R4-01
@@ -2050,8 +2049,8 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
   started.
 - **A writer that ignores the freeze.** Seen in R1-25's source gate.
 - **Freeze on a cloud placeholder or offline share during Check or Join.** Seen by S8's
-  numbers. Answer: the port of section 9 item 9; R3E-16 replaces it with `IRaceTransport`
-  and R3 swaps in the worker if the owner allows it.
+  numbers. Answer: the port of section 9 item 9, which stays on the main thread; a button may
+  wait for its folder.
 - **A single-player regression from A7.** Seen in the existing suites of the replaced
   methods and in every harness lane. Answer: R1-02 keeps each caller's search order and log
   text.
@@ -2101,8 +2100,8 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
 9. **Setup touches the shared folder from a button.** 15.9 says the game never touches the
    shared folder from a Unity callback, but Check, Create, Join and the Settings folder
    change must, and R1 has no copy worker. The plan uses a port with 15.9's main-thread
-   fallback adapter; R3 replaces the adapter. Settled: R3E-16 folds `IRaceSharedFolder`
-   into `IRaceTransport` and moves the adapter and `RaceFolderCheck` onto it (OV-25).
+   fallback adapter. Settled by R3E-16 as built: `IRaceSharedFolder`, its adapter and
+   `RaceFolderCheck` stay as they are; `IRaceTransport` serves the running game.
 10. **UI-scale hosts.** 15.14 says the main menu window and the dialog need their own UI-scale
     host. Built from stock uGUI (`PopupDialog`) they follow the stock scale
     and need none; there is no IMGUI fallback.

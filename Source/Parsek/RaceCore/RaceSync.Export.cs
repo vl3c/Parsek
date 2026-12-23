@@ -106,6 +106,9 @@ namespace Parsek
                 bytes = StandingCodec.Write(next, inputs.RaceFormat);
             }
 
+            string hold = HoldNewStanding(inputs, latest, next);
+            if (hold != null)
+                return hold;
             // Never over a file that is there: a number is given out once.
             if (!ports.Local.SafeWriteNew(RacePaths.OwnStanding(next.Seq), bytes, out reason))
                 return WritePrefix + reason;
