@@ -1102,12 +1102,12 @@ File: `Source/Parsek/RewindInvoker.cs`.
 
 The numbers are names, not the order. `EvaluateCanInvoke` asks 9, 1, 2, 3, 10, 11, 4, 5, 12, 7, 8, 6, and the first refusal wins.
 
-**Confirmation dialog** (`ShowDialog`, `RewindInvoker.cs:138`). A `PopupDialog.SpawnPopupDialog` with a MultiOptionDialog. Title `Confirm: Re-Fly`, dialog id `ParsekRewindInvoke`. The message asks "Do you want to fly this again?" and says the player goes to the moment after the separation, in control of that craft. Then the advisory (`ComposeReFlyAdvisoryBody`) says, in this order:
+**Confirmation dialog** (`ShowDialog`, `RewindInvoker.cs:138`). A `PopupDialog.SpawnPopupDialog` with a MultiOptionDialog. Title `Confirm: Re-Fly`, dialog id `ParsekRewindInvoke`. The message asks "Fly this again?", names the date the clock goes back to (just after the separation) and the ship the player takes control of (`ComposeReFlyQuestion`). Then the advisory (`ComposeReFlyAdvisoryBody`) says, in this order:
 
-- The world goes back to the rewind point. The science, tech tree, funds, reputation, facility upgrades, milestones and contracts are carried forward (`PatchedCareerFacetsSummary`). This flight earned nothing after its separation, so a merge takes nothing back. Kerbal experience, resource surveys, contract waypoints and deployed science gathered since then go back with the clock.
+- The world goes back to the rewind point. The science, tech tree, funds, reputation, facility upgrades, milestones and contracts are carried forward (`PatchedCareerFacetsSummary`). This flight earned nothing after its separation, so a merge takes nothing back. Contract waypoint progress and deployed science gathered since then go back with the clock. Kerbal experience and resource surveys are not named: the ledger puts the first back at the merge or the discard and the second when the clock reaches it.
 - Which other craft of the same separation are put away and replayed as ghosts, by name.
-- That craft recovered after this point are back in flight and their recovery rewards are returned. (This sentence is out of date, see todo DESIGN-REVIEW-2026-12-23: such a craft is held as a ghost and its recovery stays, section 2.12 Rule 3.)
-- Everything else stays where it is.
+- That ships used or recovered later show as ghosts until then, and that what they earned stays (section 2.12 Rule 3).
+- That the player's other ships, stations, asteroids, comets and planted flags stay.
 
 Buttons: `Fly` (fires `StartInvoke`), `Cancel` (logs and dismisses).
 

@@ -38,9 +38,9 @@ namespace Parsek
             var selected = rp.ChildSlots[selectedSlotListIndex];
             int selectedSlotId = selected != null ? selected.SlotIndex : selectedSlotListIndex;
             string title = "Confirm: Re-Fly";
-            string message =
-                "Do you want to fly this again? This will take you to the moment after " +
-                "separation and you will be in control of the craft / Kerbal.";
+            string message = ComposeReFlyQuestion(
+                ResolveSlotVesselName(selected, RecordingStore.CommittedRecordings),
+                KSPUtil.PrintDateCompact(rp.UT, true));
 
             // Pre-invoke advisory (audit C2). Wrapped: a broken RecordingStore /
             // slot map must not cost the player the whole Re-Fly dialog, so the
@@ -206,12 +206,42 @@ namespace Parsek
             }
         }
 
+        /// <summary>The name of the vessel a slot flies (its origin recording's, by a raw id
+        /// lookup like the siblings'), or null.</summary>
+        internal static string ResolveSlotVesselName(ChildSlot slot, IReadOnlyList<Recording> recordings)
+        {
+            if (string.IsNullOrEmpty(slot?.OriginChildRecordingId) || recordings == null)
+                return null;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                if (string.Equals(recordings[i]?.RecordingId, slot.OriginChildRecordingId, StringComparison.Ordinal))
+                    return recordings[i].VesselName;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The dialog's question: how far back the clock goes and which ship is flown (never a
+        /// kerbal: Re-Fly is for vessel separations only, owner ruling 2026-09-27). Pure.
+        /// </summary>
+        internal static string ComposeReFlyQuestion(string vesselName, string dateText)
+        {
+            return "Fly this again? The clock goes back to "
+                + (string.IsNullOrEmpty(dateText) ? "" : dateText + ", ")
+                + "just after the separation, and you take control of "
+                + (string.IsNullOrEmpty(vesselName) ? "the ship" : "\"" + vesselName + "\"") + ".";
+        }
+
         /// <summary>
         /// Composes the player-facing advisory block appended to the Re-Fly
-        /// confirmation dialog body. Three statements, in the order a player
+        /// confirmation dialog body. Four statements, in the order a player
         /// needs them: what the revert takes back, which of this rewind point's
-        /// other craft become replays, and what is preserved. Pure — no KSP
-        /// singletons, no <see cref="RecordingStore"/> read.
+        /// other craft become replays, the ships the committed future uses or
+        /// recovers (held as ghosts, their rewards kept: <see cref="ReFlyInvokeHold"/>),
+        /// and what stays. Kerbal experience and resource surveys are not named as
+        /// lost: the first is put back at the merge or the discard, the second when
+        /// the clock reaches it. Pure: no KSP singletons, no
+        /// <see cref="RecordingStore"/> read.
         /// </summary>
         internal static string ComposeReFlyAdvisoryBody(IReadOnlyList<string> siblingNames)
         {
@@ -225,14 +255,12 @@ namespace Parsek
                 + PatchedCareerFacetsSummary + " are carried forward. This flight "
                 + "earned nothing after its separation, so a merge takes nothing back: "
                 + "it only adds what the new flight earns. Anything outside "
-                + "those goes back with the clock: kerbal experience earned since then, "
-                + "resource-survey unlocks, contract waypoint progress, and "
-                + "deployed-science gathered since then.\n\n"
+                + "those goes back with the clock, such as contract waypoint progress "
+                + "and deployed science gathered since then.\n\n"
                 + affected + "\n\n"
-                + "Craft you recovered after this point are back in flight, and their "
-                + "recovery rewards are returned to the ledger.\n\n"
-                + "Everything else stays where it is - your other vessels, stations, "
-                + "tracked asteroids and comets, and planted flags are all preserved.";
+                + "Ships that were used or recovered later show as ghosts until then. "
+                + "What they earned stays.\n\n"
+                + "Your other ships, stations, asteroids, comets and planted flags stay.";
         }
 
         /// <summary>
