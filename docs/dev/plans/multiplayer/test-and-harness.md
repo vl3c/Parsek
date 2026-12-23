@@ -1205,7 +1205,10 @@ so it is flown last, and only in such a window (2026-12-22).
     boot, so it takes `batchVacuityOptOut` as RACE-20 does.
   - Each cell writes one line after its last check and the lanes require those lines, so between them no
     cell can be skipped unseen. The splits stay interim until the first flights.
-  - Still open: RACE-10 for `RaceSitesFlight`, `RaceFacts`, `SpaceRaceFlight` and `RaceLooksFlight`.
+- **As built, the race-save half (2026-12-23, branch `mp/t-26-rival-lanes`):** RACE-10-flight-batch, as planned: it creates
+  and joins its own race and runs `SpaceRaceFlight`, `RaceFacts` and `RaceSitesFlight` on the player's own pad, then goes on
+  to the Tracking Station (T-36). A step per category, since a lane with batches in two scenes may name only one category a
+  step. `RaceLooksFlight` has no cell yet.
 
 ### T-36 Lane RACE-11-ts-batch (the TRACKSTATION host)
 
@@ -1224,8 +1227,10 @@ so it is flown last, and only in such a window (2026-12-22).
   categories join when they land). **PC:** yes.
 - **Risk:** low; a short batch in one scene.
 - **As built, the rival half (2026-12-23):** `RaceRivalLaneTrackingStation` runs at the end of RACE-24
-  (T-35's as-built note). Still open: RACE-11 for `RaceSitesTrackingStation`,
-  `RaceFactsTrackingStation` and `RaceRivalIsolationTrackingStation`.
+  (T-35's as-built note).
+- **As built, the race-save half (2026-12-23):** no lane RACE-11. `RaceSitesTrackingStation` and
+  `RaceFactsTrackingStation` run at the end of RACE-10, on the ship it left on the pad, which saves a boot and a race.
+  `RaceRivalIsolationTrackingStation` has no cell yet.
 
 ### T-37 The changed-file scenario and the keep rule after the end date (late half of T-31)
 

@@ -5257,7 +5257,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # RACE-24-rival-cells-orbit ENTERED on 2026-12-23 (multiplayer T-35, T-36: RaceRivalLane, `total=20`,
     # and RaceRivalLaneTrackingStation, `total=1`, pinned in one pattern, the splits regexed; 14 or 15
     # and 1 passed predicted). Not an H-series id.
+    # RACE-10-flight-batch ENTERED on 2026-12-23 (multiplayer T-35, T-36: five race categories, 1 / 4 / 6
+    # in flight and 1 / 1 in the Tracking Station, the running totals in one pattern, the splits regexed; every
+    # cell passed predicted). Not an H-series id.
     INTERIM_PIN_IDS: set = {
+        "RACE-10-flight-batch",
         "RACE-24-rival-cells-orbit",
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
@@ -11399,6 +11403,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-4-isolation-whole-save.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with a race folder of one rival: one session played twice from one save, without her and with her, and the two saves compared value by value (multiplayer T-27). AUTHORED 2026-12-23, NEVER FLOWN; owed: its reading runs, then sameSession.gating = true",
         "RACE-6-two-saves-in-turn.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the creator's short pad flight goes through the folder into the save of a second player, and out of the race again after the creator loads her save from before it and plays on (multiplayer T-39, the first form of T-28's lane). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with its first fourteen cells; owed: a flight with all twenty, which pins the split",
+        "RACE-10-flight-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, a ship on his pad, then the flight and Tracking Station race categories that need a race save (multiplayer T-35, T-36). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which pins the splits",
         "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_0802`, first flight, before the pictures)",
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). LIVE-PROVEN 2026-12-23 (`2026-12-23_0648`, 3 of 3 cells, 67 s; the first flight red on the cell's own lock count)",
         "SITES-1-four-sites.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created and joined three times, and in each player's save the space center, the recovery point, the pad, the runway and the ground read at the player's own site before a launch, in the flight and after a full-value recovery, with one revert at site 1 (multiplayer R2-12). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0503`, PASS attempt 1, 116 s; the first flight `2026-12-23_0451` red on windows taken from another building level)",
@@ -33656,7 +33661,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
     RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml",
                          "RACE-6-two-saves-in-turn.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
-                         "RACE-4-isolation-whole-save.toml",
+                         "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                          "RACE-19-setup-screens.toml",
                          "SITES-1-four-sites.toml", "SITES-2-sites-restore.toml",
                          "SITES-3-launch-rules.toml"}
@@ -33914,7 +33919,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
     SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2,
                             "RACE-6-two-saves-in-turn.toml": 2,
                             "RACE-2-import-generator-folder.toml": 1, "RACE-3-rival-ghosts-flight.toml": 1,
-                            "RACE-4-isolation-whole-save.toml": 1,
+                            "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-19-setup-screens.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
                             "SITES-3-launch-rules.toml": 3}
@@ -34178,10 +34183,10 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # reads that roster out of this file's source by name).
     # RACE-1 (T-13): authored 2026-12-22, never flown.
     # RACE-9 (T-29): first flown green 2026-12-23.
-    # RACE-6 (T-39), RACE-2 (T-24), RACE-3 (T-26) and RACE-4 (T-27): authored 2026-12-23, never flown.
+    # RACE-6 (T-39), RACE-2 (T-24), RACE-3 (T-26), RACE-4 (T-27) and RACE-10 (T-35): authored 2026-12-23, never flown.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
-                             "RACE-4-isolation-whole-save.toml",
+                             "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-9-sc-batch.toml"}
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
     # race section on purpose, so the row has no own player to scan that save for.

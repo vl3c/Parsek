@@ -427,8 +427,8 @@ went.
 | T-32 | Lane RACE-7-holder-change-folder-update | S | T-17, T-19, T-30, T-06, R4-07 | - | - | - | flight | - | 8 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | S | R1-10, T-21, R3E-16, T-59 | - | - | - | flight | - | 5 |
 | T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | S | T-54, T-21, T-30 | - | - | T Q3 (assumed a); optional | flight (whole machine) | - | 7 |
-| T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | 3 (rival half merged #PRNUM) |
-| T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | 3 (rival half merged #PRNUM) |
+| T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | merged #PRNUM |
+| T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | merged #PRNUM |
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | 11 |
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 6 (built with the board row of T-28, waits for its first flight) |
@@ -1180,7 +1180,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | T-60 | Campaign ladders under a copy lease | merged #3402 |
 | R3W-03 | Header loader from the tree file | merged #3503 |
 | T-12 | Seam action `RaceCommand action=set-folder`... | 2 |
-| T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | 3 (rival half merged #PRNUM) |
+| T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | merged #PRNUM |
 | T-21 | Race evaluator, part 2: structure facets an... | 4 |
 | R3E-17 | Sync ticks, and what holds an import or a withdrawal back | merged #3525 |
 | R3W-05 | `RivalStore` | merged #3533 |
@@ -1255,7 +1255,7 @@ R2-12 and T-50 lands second adds. S3 flies with or after T-53 (wave 8).
 | R2-05 | Parsek's own home position follows the home... | merged #3518 |
 | R2-06 | One scenery copy of the KSC, built inert | merged #3482 |
 | R2-11 | Every stock "home" surface at the home site | merged #3506 |
-| T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | 3 (rival half merged #PRNUM) |
+| T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | merged #PRNUM |
 | T-42 | Committed race-save fixtures and the refused-load lanes RACE-16, RACE-17 | 3 |
 | R2-07 | Copies at every other site, as part of apply | merged #3482 |
 | R2-09 | Science parity: the KSC mini-biomes at home... | merged #3506 |
