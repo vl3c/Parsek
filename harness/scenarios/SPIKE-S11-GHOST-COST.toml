@@ -1,0 +1,47 @@
+schema = 1
+id = "SPIKE-S11-GHOST-COST"
+# R0 spike lane, branch mp/spike-s11 only, never merged.
+tier = "operator"
+description = "Spike S11: a Kerbal X on the pad, then the frame time with 0 to 64 ghosts of it beside it, in flight and on the map"
+instanceProfile = "stock-minimal"
+tags = ["SPIKE-S11-GHOST-COST", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Kerbal X" }, expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 240 },
+  { cmd = "RunTests", args = { category = "SpikeS11" }, expect = "OK", budget = 1500 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[SpikeS11\\] cost count=64 map=True ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS11 ",
+]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike"
+forbidden = []
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
