@@ -86,6 +86,14 @@ Design, two ways to launch on whole days without drift:
 
 ---
 
+## SEAM-REFUSED-LOAD-KEEPS-SAVE-FOLDER: after a refused `LoadGame` the harness saves the running game into the refused save's folder [FILED 2026-12-23 from the space center test flights; test seam only, no player path; S; OPEN]
+
+`NewSaveStarter.LoadSave` sets `HighLogic.SaveFolder` to the asked save before it loads, and `RaceLoadGatePatch`
+can turn the start back afterwards (another race's site table, a changed Kerbin). The running game then goes on
+under the refused save's folder, so its next save lands there. A player's refused load goes back to the main
+menu, where no game runs. Fix: the seam's `LoadGame` puts the old folder back when the start is refused. No
+committed lane loads a refused save while a game runs.
+
 ## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
 
 - Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.

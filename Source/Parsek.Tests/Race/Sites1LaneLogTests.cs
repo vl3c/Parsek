@@ -37,27 +37,40 @@ namespace Parsek.Tests.Race
             ParsekLog.SuppressLogging = true;
         }
 
-        // The stock KSC as RACE-0 measured it.
+        // The point the stock KSC is placed and turned by (stock's own radial, RaceSitesSequenceTests).
+        private const double OriginLatitude = -0.0969, OriginLongitude = -74.6003;
+
+        // The space center is lifted flat, so higher up its points lie at smaller angles from its origin:
+        // a metre at the runway of site 3, more than the lane's windows allow for.
+        private static double Lifted(double degrees, double origin, SiteRow home)
+        {
+            const double groundRadius = 600066.0;
+            return origin + (degrees - origin) * groundRadius / (groundRadius + home.HeightAboveStockMeters);
+        }
+
+        // The stock KSC with its first buildings, as the lane measured it at site 0 on 2026-12-23.
         private static LaunchSitePointRow Point(SiteRow home, string name, string editor, double lat, double lon, double alt)
             => new LaunchSitePointRow
             {
                 SiteName = name, PointName = name, Facility = true, Editor = editor, Source = SitePointSource.Cache,
-                Latitude = lat, Longitude = SitePlacementMath.LongitudeEast(lon, home.LongitudeShift),
+                Latitude = Lifted(lat, OriginLatitude, home),
+                Longitude = SitePlacementMath.LongitudeEast(Lifted(lon, OriginLongitude, home), home.LongitudeShift),
                 Altitude = alt + home.HeightAboveStockMeters,
             };
 
         private void ReadSites(SiteRow home)
         {
-            double lon = SitePlacementMath.LongitudeEast(-74.629685, home.LongitudeShift);
+            double lon = SitePlacementMath.LongitudeEast(Lifted(-74.629685, OriginLongitude, home), home.LongitudeShift);
+            double latitude = Lifted(-0.09175, OriginLatitude, home);
             var reading = new SitesReading
             {
-                BodyName = "Kerbin", SpaceCenterFound = true, SpaceCenterLatitude = -0.09175, SpaceCenterLongitude = lon,
+                BodyName = "Kerbin", SpaceCenterFound = true, SpaceCenterLatitude = latitude, SpaceCenterLongitude = lon,
                 SpaceCenterAltitude = 67.525 + home.HeightAboveStockMeters,
-                RecoveryFound = true, RecoveryLatitude = -0.09175, RecoveryLongitude = lon,
+                RecoveryFound = true, RecoveryLatitude = latitude, RecoveryLongitude = lon,
                 LaunchSites = new List<LaunchSitePointRow>
                 {
-                    Point(home, "Runway", "SPH", -0.048585, -74.724465, 69.195),
-                    Point(home, "LaunchPad", "VAB", -0.0972, -74.557665, 72.515),
+                    Point(home, "Runway", "SPH", -0.0489043, -74.7101549, 68.98),
+                    Point(home, "LaunchPad", "VAB", -0.0972078, -74.5576803, 67.70),
                 },
                 Samples = TestCommandSitesReadback.SamplePoints.Select((p, i) => new TerrainSampleRow
                 {
@@ -120,8 +133,8 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData("home left at the stock KSC in one reading", "spaceCenter body=Kerbin lat=(\\S+) lon=18\\.8\\d+ alt=\\S+", "spaceCenter body=Kerbin lat=$1 lon=-74.6296850 alt=67.525")]
         [InlineData("recovery measured from the stock KSC", "recovery lat=(\\S+) lon=106\\.\\d+", "recovery lat=$1 lon=-74.6296850")]
-        [InlineData("a pad one metre off", "name='LaunchPad' (.*) lon=106\\.782335\\d", "name='LaunchPad' $1 lon=106.7824350")]
-        [InlineData("a pad one metre high", "alt=722\\.515", "alt=723.515")]
+        [InlineData("a pad one metre off", "name='LaunchPad' (.*) lon=106\\.78231\\d+", "name='LaunchPad' $1 lon=106.7824150")]
+        [InlineData("a pad one metre high", "alt=717\\.700", "alt=718.700")]
         [InlineData("the runway of another site", "name='Runway' (.*) lon=-166\\.\\d+", "name='Runway' $1 lon=18.7155350")]
         [InlineData("natural ground at a site", "name=siteTwoPad (.*) height=\\S+", "name=siteTwoPad $1 height=531.204")]
         [InlineData("ground of the stock KSC gone", "name=pad (.*) height=\\S+", "name=pad $1 height=61.002")]
