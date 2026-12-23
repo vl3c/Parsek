@@ -1113,12 +1113,13 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # station-pair-rcs-lko is the same builder's variant with an RCS ring on Station B
         # and Station A's Ore in one tank (the STY-0 / RDK-4 host).
         "station-pair-rcs-lko": True,
-        # The three dkn-* hosts are lab-lko-sandbox with every vessel replaced
-        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 / 2 / 3 hosts), so they
+        # The four dkn-* hosts are lab-lko-sandbox with every vessel replaced
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-6 hosts), so they
         # carry the base's node.
         "dkn-claw-lko": True,
         "dkn-drift-dock-lko": True,
         "dkn-drift-dock-descent": True,
+        "dkn-drift-dock-depot": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,
