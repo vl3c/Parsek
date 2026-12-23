@@ -1718,6 +1718,11 @@ Decided in it:
   from the objects again is wrong in a flight near another planet, by hundreds of metres.
 - **The Space Center camera** is lowered in every scene at a higher site, and placed at once: its own update
   does not run while the dialog after a recovery holds it.
+- **Parts stock holds outside its KSC object** (R2-02). While a Space Center is open, stock takes the carrier
+  of the camera out of the object and puts it back at the scene request. The sites of a race save are set up
+  before that request, so a load straight from one Space Center to a race's left the camera about 120 m low
+  (lane flight of 2026-12-23). `RaceSitesWorld.ReturnLooseParts` puts such parts back before the move.
+  Owed: the flight that proves it.
 - **An unknown site table** is a refused load too, with nothing changed.
 - **A scenery copy (R2-06, `RaceWorld/RaceScenery.cs`)** is the KSC at its top level with every stock
   behaviour, tag and trigger taken off. It is drawn only as near as stock draws the real one: above the
