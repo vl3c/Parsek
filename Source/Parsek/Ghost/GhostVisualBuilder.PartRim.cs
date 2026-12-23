@@ -11,7 +11,7 @@ namespace Parsek
         /// (<see cref="BuildStockPartRimBlock"/>), so a model's own rim colour (Tantares: white) never shows on
         /// the real part. Not on a shroud stock hands to the part below (<paramref name="carried"/>):
         /// <c>ModuleJettison.SetupJettisonState</c> takes it out of its own part's model and puts it beside
-        /// the other's, so neither part's renderer list has it and it keeps its rim light. Other
+        /// the other's, so nothing writes the block on it and it keeps its rim light. Other
         /// meshes get no block: one would keep them from being batched for nothing.
         /// </summary>
         private static void SwitchOffPartRim(

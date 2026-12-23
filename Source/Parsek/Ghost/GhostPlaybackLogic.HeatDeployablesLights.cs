@@ -349,10 +349,11 @@ namespace Parsek
                 // every other one starts at its event and runs the clip.
                 float fraction = ActiveTransitionFractionAt(info, currentUT, out bool complete);
 
-                if (!ApplyDeployableFraction(info, fraction))
+                if (!ApplyDeployableFraction(info, fraction) && HasDeployablePose(info))
                 {
                     // Every transform went null (part decoupled / destroyed mid-clip). Retire the
-                    // entry rather than re-walking a dead list every frame.
+                    // entry rather than re-walking a dead list every frame. An info that never had
+                    // a transform runs on to its end: its panel tracks from there.
                     info.transitionActive = false;
                     active.RemoveAt(i);
                     continue;

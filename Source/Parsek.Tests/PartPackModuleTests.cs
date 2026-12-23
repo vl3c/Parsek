@@ -769,6 +769,17 @@ namespace Parsek.Tests
             GhostPlaybackLogic.ApplyDeployableState(state, new PartEvent { partPersistentId = 5u, ut = 1.0 }, deployed: true);
             Assert.True(info.currentDeployed);
             Assert.Equal(1f, info.deployFraction);
+
+            // Unfolded while the replay runs: it counts as deployed when the clip's time is over.
+            GhostPlaybackLogic.ApplyDeployableState(state, new PartEvent { partPersistentId = 5u, ut = 2.0 }, deployed: false);
+            info.clipLengthSeconds = 3f;
+            GhostPlaybackLogic.ApplyDeployableState(
+                state, new PartEvent { partPersistentId = 5u, ut = 100.0 }, deployed: true, immediate: false);
+            GhostPlaybackLogic.UpdateActiveDeployables(state, 101.0);
+            Assert.True(info.transitionActive);
+            GhostPlaybackLogic.UpdateActiveDeployables(state, 104.0);
+            Assert.False(info.transitionActive);
+            Assert.Equal(1f, info.deployFraction);
         }
 
         [Theory]
