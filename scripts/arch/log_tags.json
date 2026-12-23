@@ -3597,13 +3597,13 @@
     "ERROR": 5,
     "INFO": 11,
     "VERBOSE": 15,
-    "WARN": 5
+    "WARN": 8
    },
    "modules": {
     "Controllers": 11,
-    "RaceWorld": 25
+    "RaceWorld": 28
    },
-   "sites": 36
+   "sites": 39
   },
   "RivalStore": {
    "levels": {
@@ -4221,14 +4221,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 182,
-    "INFO": 478,
+    "INFO": 480,
     "VERBOSE": 51,
-    "WARN": 445
+    "WARN": 447
    },
    "modules": {
-    "TestCommands": 1156
+    "TestCommands": 1160
    },
-   "sites": 1156
+   "sites": 1160
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4562,7 +4562,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13297,
+  "sites": 13304,
   "tags": 389
  }
 }

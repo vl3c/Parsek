@@ -429,7 +429,7 @@ namespace Parsek.Tests.Race
         [InlineData("ParsekTestCommandAddon.ListHandles.cs", "listhandles kind={0} count={1} truncated={2}{3}")]
         [InlineData("RaceSyncDriver.cs", MirrorLine)]
         [InlineData("RivalImport.Outcome.cs", OutcomeLine)]
-        [InlineData("RivalImport.Files.cs", WithdrawnLine)]
+        [InlineData("RivalImport.Witness.cs", WithdrawnLine)]
         [InlineData("RaceSync.CopyOut.cs", PassedOverLine)]
         [InlineData("RaceSync.CopyOut.cs", NotCopiedLine)]
         public void TheTypedLines_AreInTheSource(string file, string line)
