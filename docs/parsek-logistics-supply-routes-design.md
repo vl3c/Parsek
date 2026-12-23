@@ -1173,6 +1173,9 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
   - A looped mission keeps the shape it was flown in, however odd, and is only shifted or turned so it fits. A mission that fits no rule, such as a gravity assist, loops as recorded.
   - A supply route may fly a cleaner path than the recorded one, for at most 2% extra speed (8.3).
   - Launches, docks and landings stay exact in both, and a recording is never changed.
+- Planned for loops, not built (owner cards 19:15Z and 19:16Z):
+  - Between two stations a loop waits until A and B stand to each other as in the flight, then the whole flight is turned to fit. Where they never line up (tilted or almost equal orbits), only Station B is timed, as today.
+  - Long idle waits are shortened: about one lap stays of a wait in orbit, parked or docked, only the last part turn of a drift round the Sun, and about 10 s of a wait on the ground. More stays only where a landing, a dock or a launch window needs it.
 - So the turned paths of 8.4 and 8.5 are open to loops too, while circling (8.3) changes the flown shape and is for routes.
 
 ### 8.3 Two stations round one body: the ship circles until the station is in place

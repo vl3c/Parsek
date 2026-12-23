@@ -34,7 +34,9 @@ for the how:
 - 2026-12-23 19:09Z to 19:12Z, replacing the 17:36Z "same rules by default": one planner for loops
   and routes (card "Yes, one planner"), with two goals. A loop keeps the shape it was flown in,
   however odd, and is only shifted or turned so it fits; a route may fly a cleaner path for at most
-  2% extra speed. Launches, docks and landings stay exact in both (design doc 8.2a).
+  2% extra speed. Launches, docks and landings stay exact in both (design doc 8.2a). Cards of 19:15Z
+  and 19:16Z, for loops, not built: between two stations wait until A and B line up as flown, then
+  turn the flight; cut every long idle wait to about one lap.
 
 ## 2. Questions answered on 2026-12-20
 

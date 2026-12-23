@@ -64,6 +64,9 @@ own PR, built in the phases in `docs/dev/done/plans/mission-periodicity-phases.m
 > stay exact in both, and one planner times both. The turned paths of 8.4 and 8.5 there (a path
 > turned to where the moon is, a launch when the station passes over the pad) are open to loops
 > but not built for them: a looped mission today waits until everything stands as recorded.
+> Also planned for loops, not built (owner cards 19:15Z and 19:16Z, text in 8.2a there): between
+> two stations a loop waits until both stand to each other as flown, and long idle waits are cut
+> to about one lap.
 >
 > **Leaving the launch planet (owner rulings 2026-12-22, not built):** no jump at the edge of
 > the launch planet's sphere of influence, on every window. Text and state: missions doc 7.5.
