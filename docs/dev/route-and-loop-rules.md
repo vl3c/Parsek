@@ -27,7 +27,7 @@ How to read it:
 | **Decided** | A loop switched on just after its launch time shows nothing until the next launch (12-23 12:07). | One ship at a time per route (12-23 13:50). A trip longer than the time between two windows launches at every window (12-20, not built). |
 | **Decided** | Long waits are cut: "One lap, for every kind of wait" (12-23 19:16). See `long-wait`. | A stop is cut to the minimum, 10 seconds (12-23 16:28). Every trip goes forward, there is no return leg (12-23 16:29). |
 | **Decided** | | The 2% is "for certain segments like transfers between same-body stations". The new path between two planets is "a special rule", which "can use more or less fuel than what the flown mission did": the two are separate (12-23 19:51). |
-| **Decided** | The wait at the edge of a planet's space stays: "we still need it for the 'as flown' mission loops, to get them to work", when a flight went off directly from the launch or landed directly on arrival (12-23 20:21). | No wait at the edge of a planet's space: "if we can remove the SOI wait then it should be replaced". The ship circles at the planet it leaves and at its target instead (12-23 20:21). |
+| **Decided** | A flight that went off directly from the launch or landed directly on arrival gets a path between the planets that is aimed for its ground (12-23 20:29). The wait at the edge of a planet's space stays as the last resort: "we still need it for the 'as flown' mission loops, to get them to work", when a flight went off directly from the launch or landed directly on arrival (12-23 20:21). | No wait at the edge of a planet's space: "if we can remove the SOI wait then it should be replaced". The ship circles at the planet it leaves and at its target instead (12-23 20:21). |
 | **Open** | | What the 2% is measured on. Today it is 2% of the speed of Station A's orbit, per trip. |
 
 One launch planner serves both (12-23 19:09). Recordings themselves are never changed.
@@ -55,9 +55,11 @@ cannot do that (decided, 12-23 20:21).
 1. Turn the whole path (decided for two stations, 12-23 19:15; open for the other situations).
 2. Add or trim laps in an orbit that the recording has at that end (decided, 12-23 20:21). They are whole laps of the
    orbit as it was flown, so a rest shorter than one lap is still waited at the edge (how it works out, not a ruling).
-3. Wait at the edge of the planet's space, as today (decided, 12-23 20:21). It is the only place left when the
-   recording went off directly from the launch or landed directly on arrival. Leaving, at most 6 hours
-   (decided, 12-22 18:03).
+3. When the recording went off directly from the launch or landed directly on arrival: aim the new path between the
+   planets, so that the ship leaves or arrives when the ground there is in the right spot (decided, 12-23 20:29).
+   The flown launch and landing keep their shape and are only turned.
+4. Wait at the edge of the planet's space, as today (decided, 12-23 20:21): for Moho, for windows where aiming costs
+   too much, and for the rest of a lap in line 2. Leaving, at most 6 hours (decided, 12-22 18:03).
 
 A loop never gets an orbit that was not flown: it keeps its shape (decided, 12-23 19:11).
 
@@ -66,12 +68,12 @@ Edge cases, by what the recording shows at each end:
 | The recording | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | Leaves the ground, circles, then goes to another planet | Laps in that orbit, the rest at the edge. Decided. | Launches with its ground back in place, then laps in that orbit. Decided (examples 7 and 8). |
-| Leaves the ground and goes directly to another planet | The edge of the launch planet's space. Decided. | Leaves at the launch site's best moment near the window, at most 3 hours off, on a new path aimed for that. Decided, 12-23 20:23. |
+| Leaves the ground and goes directly to another planet | Aims the new path for the launch site, as a route does; the edge only as the last resort. Decided, 12-23 20:29. | Leaves at the launch site's best moment near the window, at most 3 hours off, on a new path aimed for that. Decided, 12-23 20:23. |
 | Leaves a station for another planet | Open: today the station is not timed. | Circles beside the station. Decided. |
 | Leaves a moon for another planet | The moon has to be back in its place first. From Minmus decided, 12-22 18:03. | Open. The simulator takes the cheapest path of each window that has the moon in place. |
 | Arrives in orbit, then docks | Laps in that orbit, the rest at the edge of the target's space. Decided. | Laps until the station comes round. Decided. |
 | Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided (example 8). |
-| Arrives and lands directly, with no orbit | The edge of the target's space. Decided. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: an orbit before the landing. Decided, 12-23 20:23. See "What aiming costs" below. |
+| Arrives and lands directly, with no orbit | Aims the new path for the landing place, as a route does; the edge only for Moho and windows that cost too much. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: an orbit before the landing. Decided, 12-23 20:23. See "What aiming costs" below. |
 | Lands on a body that always shows its planet the same side (Mun, Minmus, Ike) | Nothing to wait for on arrival from that planet. | The same. |
 | Arrives at a moon of another planet | The edge, until the moon is there. | Laps cannot bring the moon into place. Open. The simulator takes the cheapest path of each window that has the moon in place. |
 | Stays round one planet (its stations, its ground, its moons) | Never the edge: it waits before it leaves. | Never the edge: turn, wait docked, or circle. |
@@ -90,10 +92,8 @@ m/s for moving the arrival by up to half a turn of the target, then for moving t
 
 So the planner has to check the cost at every window, and take a nearby path or fall back where it is high. Moons of other
 planets were not checked with the real orbits. Aiming handles one target clock: a landing place or a station, not a landing
-place and a moon together. It is planned, not in the game: today the arrival is fixed on the loop clock.
-
-Open, for loops: the same aiming could come before the edge of the planet's space (laps in a flown orbit, then aim, then the
-edge for Moho and what is left).
+place and a moon together. It is planned, not in the game: today the arrival is fixed on the loop clock,
+and both loops and routes still wait at the edge.
 
 ## 1. `ground-to-orbit`: from the ground to an orbit, no station
 
