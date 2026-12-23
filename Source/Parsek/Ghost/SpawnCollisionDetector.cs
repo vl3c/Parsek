@@ -336,7 +336,7 @@ namespace Parsek
         internal static bool IsWithinKscExclusionZone(
             double latitude, double longitude, double bodyRadius, double exclusionRadiusMeters)
         {
-            HomeSpaceCenter home = HomeSpaceCenter.Current;
+            HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
             double padDist = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude, home.PadLatitude, home.PadLongitude, bodyRadius);
             double runwayDist = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude, home.RunwayThresholdLatitude, home.RunwayThresholdLongitude, bodyRadius);
 
@@ -368,7 +368,7 @@ namespace Parsek
         internal static KscExclusionZone ClassifyKscExclusionZone(
             double latitude, double longitude, double bodyRadius, double exclusionRadiusMeters)
         {
-            HomeSpaceCenter home = HomeSpaceCenter.Current;
+            HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
             LaunchArea pad = LaunchArea.Circle(home.PadLatitude, home.PadLongitude, exclusionRadiusMeters);
             if (LaunchAreaGeometry.Contains(pad, latitude, longitude, bodyRadius))
                 return KscExclusionZone.Pad;
@@ -437,12 +437,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The end-of-flight retirement predicate over EVERY stock launch site (owner ruling
-        /// 2026-09-27): the same rules as <see cref="DecideKscEndOfFlightRetirement"/> (which
-        /// is this with no non-KSC circles), with the KSC pad / runway circles checked first
-        /// and unchanged, then <paramref name="altSiteCircles"/> (the Making History sites,
-        /// <see cref="LaunchSiteExclusionZones.GetAltSiteCircles"/>). All stock sites are on
-        /// the home world. A snapshot-sourced position retires only when the known trajectory
+        /// The end-of-flight retirement predicate over EVERY launch site (owner ruling
+        /// 2026-09-27; mod sites on every body 2026-12-22): the same rules as
+        /// <see cref="DecideKscEndOfFlightRetirement"/> (which is this with no non-KSC circles),
+        /// with the KSC pad / runway circles checked first on the home world, then the
+        /// <paramref name="altSiteCircles"/> standing on <paramref name="bodyName"/> (the Making
+        /// History sites and every site a mod registered,
+        /// <see cref="LaunchSiteExclusionZones.GetAltSiteCircles"/>). A snapshot-sourced position retires only when the known trajectory
         /// endpoint also lies in a launch-site circle.
         /// </summary>
         internal static LaunchSiteZoneHit DecideLaunchSiteEndOfFlightRetirement(
@@ -455,20 +456,21 @@ namespace Parsek
             IList<LaunchSiteCircle> altSiteCircles,
             bool positionIsSnapshot = false,
             double endpointLatitude = double.NaN,
-            double endpointLongitude = double.NaN)
+            double endpointLongitude = double.NaN,
+            string bodyName = null)
         {
-            if (isEva || !bodyIsHomeWorld)
+            if (isEva)
                 return LaunchSiteZoneHit.None;
             if (!VesselSpawner.IsSurfaceTerminal(effectiveTerminal))
                 return LaunchSiteZoneHit.None;
-            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.Classify(
-                latitude, longitude, bodyRadius, DefaultKscExclusionRadiusMeters, altSiteCircles);
+            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody(
+                bodyName, bodyIsHomeWorld, latitude, longitude, bodyRadius, DefaultKscExclusionRadiusMeters, altSiteCircles);
             if (!hit.IsHit)
                 return hit;
             if (positionIsSnapshot
                 && !double.IsNaN(endpointLatitude) && !double.IsNaN(endpointLongitude)
-                && !LaunchSiteExclusionZones.Classify(
-                    endpointLatitude, endpointLongitude, bodyRadius,
+                && !LaunchSiteExclusionZones.ClassifyOnBody(
+                    bodyName, bodyIsHomeWorld, endpointLatitude, endpointLongitude, bodyRadius,
                     DefaultKscExclusionRadiusMeters, altSiteCircles).IsHit)
                 return LaunchSiteZoneHit.None;
             return hit;

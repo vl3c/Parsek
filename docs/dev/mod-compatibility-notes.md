@@ -53,6 +53,33 @@ audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11
   `vessel.situation` still sees the ghost as FLYING / SUB_ORBITAL / ORBITING / ESCAPING (never
   LANDED, SPLASHED or PRELAUNCH), so a poll that counts Owned vessels can still include it (T3).
 
+## Kerbal Konstructs and KSC Switcher (launch sites)
+Supported from 1.0.6 (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, tested with Kerbal Konstructs 1.12.3.0
+and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). The player rules are in
+`docs/parsek-flight-recorder-design.md` 13.1 "Which launch sites" and the supply routes design,
+"Launch sites".
+
+- **Where the sites are.** Kerbal Konstructs registers each site as a `PSystemSetup.SpaceCenterFacility`
+  (not in `PSystemSetup.LaunchSites`, where the Making History sites are), on any body, with one spawn
+  point; the editor's launch-site list is built from both. It replaces the array when a site is
+  added, so Parsek compares the array itself to notice a change (`LaunchSiteRegistry.ListVersion`).
+- **Never use the position a spawn point stores.** Stock reads it off the world position, which is a
+  float from the floating origin: at Duna's distance one step is 1 to 2 km. The mod registers its sites at
+  the main menu, with the origin at the KSC, so a site on another planet is stored tens to hundreds of metres off
+  (62 m and 138 m for the test pad on Duna in two runs, past the 50 m circle; the Mun's 0.1 m).
+  Parsek adds up the transforms on the planet instead (`LiveHomeSpaceCenter.TryReadSpawnPoint`).
+- **Stock's last site name is not cleared.** `FlightDriver.LaunchSiteName` keeps the last launch's site,
+  so Parsek records a site's name only for a ship standing on that site's body.
+- **KSC Switcher moves the scenery**, not the names: "LaunchPad" and "Runway" stay, their spawn points
+  move. Parsek reads the spawn points (`LiveHomeSpaceCenter`).
+- **Opening a site is paid as a cheat.** Kerbal Konstructs charges `OpenCost` with
+  `Funding.AddFunds(-cost, TransactionReasons.Cheating)`. Parsek files that as a pink Cheat row, which
+  a rewind keeps, while the mod's own record of the open site rolls back with the save: after a rewind
+  to before the purchase the site is closed and opening it again is paid a second time (todo
+  KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND). Sandbox games and sites with cost 0 are not affected.
+- **Hangars are not supported** (owner ruling 2026-12-16): a stored ship leaves the world without an
+  event Parsek could record.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods to support next (paused 2026-12-16) and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
@@ -273,6 +300,29 @@ Known conflicts, both outside Parsek: CKAN marks the mod as conflicting with For
 Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. Its asteroid science correction is booked, untagged (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED).
 
 **Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-27, run `2026-12-22_0423`), and PP-26 (run `2026-12-22_0358`) finds no difference on the stowed parts. The mod runs there beside KSPCommunityFixes 1.41.1.
+
+## Kerbal Planetary Base Systems - base modules, garages and corridors
+Todo KPBS-BASE-MODULES, version 1.6.16 (2022-05-12, the latest), read 2026-12-22 from the decompiled DLL, the part configs and the models. Licence CC-BY-NC-4.0: nothing of it is committed here. It bundles CommunityCategoryKit and CommunityResourcePack.
+
+| Module (parts) | What decides it | On the ghost |
+| --- | --- | --- |
+| `PlanetaryModule` (the science, greenhouse and MK2 habitat modules) | `nextIsReverse`, saved: where the clip was last sent, so it flips at the press. A `startMarked` row of `ModPartModuleTable`: DeployableExtended / DeployableRetracted at the clip's start | the `animationName` clip at speed 1 |
+| `ModuleKPBSDependentLight` (the same three) | its own `nextIsReverse`; folding the module clears it | its clip moves nothing and fades the alpha of `_EmissiveColor` |
+| `ModuleKPBSModelSwitch` (garage cover, garage adapter) | `numModel`, saved, picked in the editor | every other name of `transformNames` is left off the ghost |
+| `ModuleKPBSMeshToggle` (garage decoupler) | `transformsVisible`, saved, picked in the editor | the cover is left off when it is off |
+| `ModuleKPBSCorridorNodes` (corridors, crossing, drill) | nothing is saved: which of its nodes hold a part (the snapshot's `attN` rows) | `GhostAttachedMeshes`: an arm at each neighbour, a wall piece at each unused corner of the crossing |
+
+Two start-marked modules on one part. DMagic's play one clip between them (`SharesDeployClip`), these two each play their own (`ModPartModuleRow.ownClip`), so each keeps its row, its events under its own `moduleIndex`, and its own ghost clip on the layer its config names.
+
+The corridor rule, as the mod has it. An arm shows at a node that holds a part. A part with no neighbour at all shows every arm (the drill, with `showAllWithNoAttachment = false`, shows none). A corner wall shows while none of its two nodes holds a part and the part does not stand alone; with every node in use the mod leaves the walls as modelled, so they show. The mod looks again when the vessel changes in flight: when a neighbour is decoupled or destroyed the arm goes. On the ghost a neighbour counts while its part is still on the ghost, asked again wherever struts and fuel lines are. An undocking changes nothing, because stock leaves the attach nodes alone there.
+
+No outside look, so nothing to record: `ModuleKPBSNuclearStorage`, `ModuleKPBSConverter`, `PlanetaryGreenhouse`, `ModuleKPBSTransparendPodHelper`. The other doors, ramps, legs and lamps use stock modules and replay as those do.
+
+The garage side wall has two stock door animations and a stock cargo bay module that names one of them; the other is recorded as a deploy of its own (todo CARGO-BAY-SECOND-DOOR).
+
+Known gaps. A neighbour attached with EVA construction during a recording grows no arm on that recording's ghost. With Kerbalism the greenhouse has no `PlanetaryModule`; its light alone is covered by code and was not tested.
+
+**Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

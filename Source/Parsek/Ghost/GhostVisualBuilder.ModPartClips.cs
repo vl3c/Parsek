@@ -63,7 +63,9 @@ namespace Parsek
             var materials = new HashSet<Material>(
                 CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos).Keys);
             string partKey = prefab.partInfo?.name ?? prefab.name;
-            if (deployable != null && row.startMarked)
+            if (deployable?.clips != null)
+                AppendClipColorsPerModule(prefab, modelRoot, modelNode, cloneMap, materials, deployable, partKey);
+            else if (deployable != null && row.startMarked)
             {
                 AppendModPartDeployColors(
                     GetModClipSamples(modelRoot, partKey, ResolveModPartClipName(row, module)),
@@ -150,6 +152,26 @@ namespace Parsek
             if (hidden) SetModPartTransformsActive(objects, false);
             ParsekLog.VerboseRateLimited("GhostVisual", $"mod-stowed-{partName}",
                 $"    Mod stowed objects '{partName}' pid={persistentId}: {objects.Count} hidden={hidden}", 60.0);
+        }
+
+        /// <summary>
+        /// On a part with several deploy modules, the colours of each start-marked one's clip join
+        /// that clip's own info: a base module's light clip moves nothing and is all colour.
+        /// </summary>
+        private static void AppendClipColorsPerModule(
+            Part prefab, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
+            HashSet<Material> ownedMaterials, DeployableGhostInfo deployable, string partKey)
+        {
+            List<DeployClipModule> modules = CollectSeveralDeployModules(prefab);
+            for (int i = 0; modules != null && i < modules.Count; i++)
+            {
+                if (modules[i].row == null || !modules[i].row.startMarked) continue;
+                DeployableGhostInfo clip = GhostPlaybackLogic.SelectDeployableClip(deployable, modules[i].moduleIndex);
+                if (clip == null) continue;
+                AppendModPartDeployColors(
+                    GetModClipSamples(modelRoot, partKey, modules[i].animationName),
+                    modelRoot, modelNode, cloneMap, ownedMaterials, clip, default(DeployClipSpan));
+            }
         }
 
         /// <summary>The colours a start-marked deploy clip animates, written with its pose.</summary>

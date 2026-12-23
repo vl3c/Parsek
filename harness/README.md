@@ -1894,7 +1894,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
-50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160; copy k uses
+50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2024,9 +2024,14 @@ python tools/ksp_lease.py release                               # when the threa
   lease left behind simply expires.
 - **Claim.** Made while holding the machine lock for a moment (exit 3 when a
   serial run, a plain provision or the parallel runner owns the PC), refused
-  `cap-reached` beyond `--cap` live leases (default 2 while the owner uses the
+  `cap-reached` beyond `--cap` copies in use (default 2 while the owner uses the
   PC; `--cap 3` when the owner is away), `slot-leased` when the asked copy is
-  another thread's, `slot-locked` while a run still flies in it. Without
+  another thread's, `slot-flying` when a KSP runs from it with no lease,
+  `slot-locked` while a run still flies in it. A copy is in use when it has a
+  live lease or a KSP is running from it, told by the exe's install folder
+  under `automation/`; the owner's own game (Steam, or any other folder) is
+  never counted. `status` prints the same count. A worktree runs the claim code
+  of its own commit, so merge `origin/main` before claiming. Without
   `--copy` the lowest free copy is chosen, provisioned copies first; an
   unprovisioned one is named and must be provisioned under the lease. The
   claim pins the copy's deployed Parsek.dll sha256 (when it has one).
@@ -2035,7 +2040,9 @@ python tools/ksp_lease.py release                               # when the threa
   --remove`) aborts `EC-10` naming the lease, the parallel runner exits 3,
   `tier_runner.py` skips. Each takes the machine lock first and checks the
   registry while holding it (`leaseio.acquire_machine`), so a lease and a
-  machine owner never both hold the PC. Three cases fail closed: an expired
+  machine owner never both hold the PC. Four cases fail closed: a lease or slot
+  lock on a profile this checkout does not know (claimed from a newer branch)
+  counts like any other, and `status` marks it; an expired
   lease still counts as live while a live process holds its copy's slot lock
   (an attempt longer than the lease, whose next boundary renews it); a
   registry file that exists but cannot be read counts as live until its mtime
@@ -2202,7 +2209,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Steam install with all its mods), then `modded-realchute` (modded-restock plus RealChute,
   operator lanes PP-16 / PP-17 only), then `modded-parts` (modded-restock plus the pinned part
   mods, operator part parity lanes only), then `modded-planets` (modded-compat plus Outer Planets
-  Mod, operator lane OPM-1 only); inside that, spec file order. A test pins that every
+  Mod, operator lane OPM-1 only), then `modded-sites` (stock-minimal plus Kerbal Konstructs and
+  KSC Switcher, operator lanes KKS-1 / KSW-1 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
