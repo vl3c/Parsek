@@ -650,6 +650,8 @@ namespace Parsek.TestCommands
             detail = null;
             int shroudOwner = run.Option.Family == PartParityStateRules.FamilyJettison ? FindShroudOwner(part) : -1;
             if (shroudOwner >= 0) return InvokeEvent(run, part, shroudOwner, SigintJettisonEvent, out detail);
+            int lightsOwner = run.Option.Family == PartParityStateRules.FamilyAnimateGeneric ? FindLightsOwner(part) : -1;
+            if (lightsOwner >= 0) return InvokeEvent(run, part, lightsOwner, StationScienceLightsEvent, out detail);
             foreach (int idx in run.Option.ModuleIndices)
             {
                 PartModule m = idx >= 0 && idx < part.Modules.Count ? part.Modules[idx] : null;
@@ -690,6 +692,22 @@ namespace Parsek.TestCommands
             for (int i = 0; i < part.Modules.Count; i++)
                 if (part.Modules[i].moduleName == ModPartModuleTable.SigintModuleName
                     && part.Modules[i].Events[SigintJettisonEvent]?.active == true) return i;
+            return -1;
+        }
+
+        private const string StationScienceLightsEvent = "LightsMode";
+
+        /// <summary>
+        /// The Station Science module whose own button switches this lab's lights, or -1. The labs'
+        /// <c>ModuleAnimateGeneric</c> has <c>allowManualControl = false</c>, and stock's
+        /// <c>Toggle</c> then returns at once (decompiled); one press takes the lights from
+        /// "auto" to "on".
+        /// </summary>
+        private static int FindLightsOwner(Part part)
+        {
+            for (int i = 0; i < part.Modules.Count; i++)
+                if (part.Modules[i].GetType().Name == "StationScienceModule"
+                    && part.Modules[i].Events[StationScienceLightsEvent]?.active == true) return i;
             return -1;
         }
 

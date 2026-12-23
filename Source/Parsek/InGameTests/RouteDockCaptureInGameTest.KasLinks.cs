@@ -41,10 +41,15 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = KasCategory, Scene = GameScenes.FLIGHT,
             RestoreBatchFlightBaselineAfterExecution = true,
-            Description = "With a second docked pipe KAS joins the ships again in the frame the first one undocks: the recording goes on and gets no split")]
-        public IEnumerator ASecondKasPipeKeepsTheShipsTogether() => KasLinkCell("kas-two", VesselType.Probe, true);
+            Description = "A second pipe set to docked does not hold the ships together when the player undocks the first: one split, as with one pipe")]
+        public IEnumerator UndockingOneOfTwoKasPipesPartsTheShips() => KasLinkCell("kas-two-undock", VesselType.Probe, true);
 
-        private static IEnumerator KasLinkCell(string name, VesselType partnerType, bool secondPipe)
+        [InGameTest(Category = KasCategory, Scene = GameScenes.FLIGHT,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            Description = "When the docked pipe breaks off, KAS joins the ships again through the second one in the same frame: they stay one recorded ship")]
+        public IEnumerator ASecondKasPipeHoldsWhenTheFirstBreaks() => KasLinkCell("kas-two-break", VesselType.Probe, true, true);
+
+        private static IEnumerator KasLinkCell(string name, VesselType partnerType, bool secondPipe, bool breakFirst = false)
         {
             if (PrefabPart(KasSourcePart) == null || PrefabPart(KasTargetPart) == null)
                 InGameAssert.Skip("KAS is not installed");
@@ -107,24 +112,31 @@ namespace Parsek.InGameTests
                     InGameAssert.IsTrue(KasBool(second, "isLinked"), "the second pipe holds");
                 }
 
-                // ----- undocked: KAS keeps the joint, the ships are two again -----
                 int branchesDocked = ctx.Tree.BranchPoints.Count;
                 mark = ctx.CapturedCount;
-                SetKasDocked(first, false);
-                if (secondPipe)
+                if (breakFirst)
                 {
+                    // KAS looks for another docked link on onPartDeCoupleNewVesselComplete, which stock
+                    // fires from Part.decouple and never from the Part.Undock of the menu button.
+                    Part child = sources[0].parent == targets[0] ? sources[0] : targets[0];
+                    InGameAssert.IsTrue(child.parent == sources[0] || child.parent == targets[0], "the first pipe couples the ships");
+                    child.decouple();
                     pause = Wait(KasWatchSeconds);
                     while (pause.MoveNext()) yield return pause.Current;
                     InGameAssert.IsTrue(sources[0].vessel == targets[0].vessel, "the second pipe keeps one ship");
                     InGameAssert.IsTrue(ctx.FindFrom(mark, l => l.Contains(KasProducerLine)), "KAS joined the ships again");
-                    InGameAssert.IsTrue(ctx.Flight.IsRecording && ctx.Tree.ActiveRecordingId == merged
-                        && ctx.Tree.BranchPoints.Count == branchesDocked,
-                        "the recording goes on as it was: recording=" + ctx.Flight.IsRecording
+                    List<BranchPoint> added = ctx.Tree.BranchPoints.Skip(branchesDocked).ToList();
+                    InGameAssert.IsTrue(ctx.Flight.IsRecording && ctx.Tree.ActiveRecordingId != null
+                        && ctx.Tree.Recordings[ctx.Tree.ActiveRecordingId].VesselPersistentId == ctx.ActiveVessel.persistentId
+                        && (added.Count == 0 || added[added.Count - 1].Type == BranchPointType.Dock),
+                        "the joined ship is still recorded: recording=" + ctx.Flight.IsRecording
                         + " same=" + (ctx.Tree.ActiveRecordingId == merged)
-                        + " new branches=" + (ctx.Tree.BranchPoints.Count - branchesDocked).ToString(IC));
+                        + " new branches=" + string.Join(",", added.Select(b => b.Type.ToString()).ToArray()));
                     Pass(ctx, partnerType, secondPipe);
                     yield break;
                 }
+                // ----- undocked: KAS keeps the joint, the ships are two again -----
+                SetKasDocked(first, false);
                 IEnumerator undock = WaitUntil(() => ctx.Flight.IsRecording && ctx.Tree.BranchPoints.Count > branchesDocked,
                     UndockEventTimeoutSeconds, "the KAS undock split");
                 while (undock.MoveNext()) yield return undock.Current;

@@ -48,8 +48,11 @@ tier = "operator"
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
 # (8) Tier: operator, wall owed. (9) flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-23, NEVER FLOWN.
-description = "AUTHORED, NEVER FLOWN (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FLOWN ONCE 2026-12-23 (`2026-12-23_0221`, INVALID parity-state-press, 258 s wall): the sweep
+# could not switch the four Station Science labs on (it now presses the mod's own lights
+# button), and the two-pipe cell expected KAS to rejoin the ships after an undock, which its
+# code cannot do on `Part.Undock`. Not yet green.
+description = "FLOWN ONCE, NOT YET GREEN (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "PP-47"]
 
@@ -106,13 +109,14 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   # total= pinned, the split regexed until the first green flight.
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=InfernalRobotics scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KasLinks scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:2 scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KasLinks scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:2 scene=FLIGHT",
   # A cell skips without its mod; this install carries both, so each must pass.
   "PASSED: InfernalRoboticsGhostTests\\.AMovingArmAndItsGhostMatch ",
   "PASSED: RouteDockCaptureInGameTest\\.AKasPipeToASmallerShip ",
   "PASSED: RouteDockCaptureInGameTest\\.AKasPipeToAStation ",
-  "PASSED: RouteDockCaptureInGameTest\\.ASecondKasPipeKeepsTheShipsTogether ",
+  "PASSED: RouteDockCaptureInGameTest\\.UndockingOneOfTwoKasPipesPartsTheShips ",
+  "PASSED: RouteDockCaptureInGameTest\\.ASecondKasPipeHoldsWhenTheFirstBreaks ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

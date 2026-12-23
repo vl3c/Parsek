@@ -363,15 +363,16 @@ Todo KAS-LINK-READS-AS-DOCK, version 1.12, read 2026-12-23 from its source. A li
 | Sets a link to "docked" (or docks a winch connector) | stock `Part.Couple`: one ship. KAS lets the higher vessel type own it, then the heavier | a dock of kind `Unknown` |
 | Shoots a harpoon into an asteroid, or a grappling hook onto a ship | stock `Part.Couple` of the hook head (`KASModuleDart.WaitAndCouple`) | a dock of kind `Unknown`; read from the code, not flown |
 | Sets a docked link back, or breaks it | stock `Part.Undock`: two ships | an undock, each ship in its own recording |
-| Undocks one of two docked links | an undock, and at the end of the same frame KAS couples the ships again through the other link | nothing: the recording goes on (`DeferredUndockBranch` finds no ship that left) |
+| Undocks one of two docked links | stock `Part.Undock`: two ships. KAS hands the coupling to the other link only on `onPartDeCoupleNewVesselComplete`, which stock fires from `Part.decouple` alone | an undock, as with one link |
+| Loses one of two docked links (it breaks off) | stock `Part.decouple`, and at the end of the same frame KAS couples the ships again through the other link | one ship, still recorded |
 
 Three link sources never dock (`allowCoupling = false`): `KAS.TB60`, `KAS.PCB1` and `KAS.CH1`.
 
 Supply routes. A route needs a docking port or a claw, so a stop joined by a docked KAS pipe is refused (`ConnectionProducerClassifier`, kind `Unknown`). Resources pumped through an attached hose are no delivery.
 
-Known gap. KAS draws its pipes, cables and hoses at run time from the two ends, so a replay shows the two ends and not what joins them.
+Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends, so a replay shows the two ends and not what joins them. The CH-1 cable hook's model plays its own clip (`Lock`) when it appears and no module drives it, so the real hook ends with its hasp 1.6 cm further in than the replay's (todo KAS-CH1-HASP-POSE).
 
-**Status:** in-game cells `KasLinks` (3, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48.
+**Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48.
 
 ## Station Science - labs and long experiments
 Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and part configs. Nothing to build.

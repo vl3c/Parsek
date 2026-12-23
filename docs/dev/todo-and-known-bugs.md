@@ -908,6 +908,12 @@ No. An attached link is a physics joint and fires no event. A link the player se
 
 ---
 
+## KAS-CH1-HASP-POSE: the KAS CH-1 cable hook is drawn with its hasp and screw out on replays [FILED 2026-12-23 from lane PP-48 (`2026-12-23_0226`); mods, ghosts, small, cosmetic, no fix planned]
+
+The hook's model holds one clip (`Lock`) marked to play by itself, and no part module drives it. The live part plays it on appearing and stays at its end; the ghost keeps the model's authored pose, 1.6 cm off at the hasp and 0.4 cm at the screw. A fix would sample such a clip's end for a part none of whose modules names it. It has to leave out every clip a module drives, since modellers often leave the same mark on those, so it is not worth it for a 2 cm pin. Do it if a larger part turns up with the same shape.
+
+---
+
 ## SCANSAT-SCANNERS-AND-MAPS: SCANsat scanners unfold on replays and its maps follow the timeline [ASKED by the owner 2026-12-22 ("we need to add support for scansat with the maps also"); BUILT 2026-12-23, branch `claude/project-thread-flv94y` (1.0.6), flown green 2026-12-23 (PP-46, SCN-1); the rewind rule waits for the owner's word; mods, ghosts, career, medium]
 
 What a player saw: a replayed scanner stayed folded, and after a rewind the maps were back at the rewind point and stayed there, although the flights that scanned them were still on the timeline.

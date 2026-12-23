@@ -18,11 +18,10 @@ tier = "operator"
 # TweakScale Rescaled puts its module on most parts; every case here is at factor 1. Scaled
 # parts are another lane's.
 #
-# SIZING. The number of cases is NOT known: the packs were read from their configs, never
-# swept. So the lane is resumable, not sized: three run steps on one label, each stopping
+# SIZING. 110 cases (KAS 13, Station Science 21, Infernal Robotics Next 76), which one step
+# holds. The lane stays resumable: three run steps on one label, each stopping
 # itself after 480 s inside a 540 s budget and resuming where the last one stopped; a step
-# after the sweep is done answers at once. Measured on modded-compat: about 0.7 s per
-# stowed case, so three steps hold about 2000 cases.
+# after the sweep is done answers at once.
 # If the last step answers `done=false` the run reads INVALID(parity-incomplete): add run
 # steps (and 540 s each to the budget), never a longer step.
 #
@@ -37,12 +36,13 @@ tier = "operator"
 # (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the
 # measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
-# (8) Tier: operator, wall owed. (9) flight_efficiency.py check owed.
+# (8) Tier: operator (169 s wall). (9) flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-23, NEVER FLOWN.
-description = "AUTHORED, NEVER FLOWN (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FLOWN GREEN 2026-12-23 (`2026-12-23_0226`, PASS attempt 1, 169 s wall): 110 cases in the
+# first run step, 109 pass, KAS.CH1 differs by its hasp (todo KAS-CH1-HASP-POSE).
+description = "LIVE-PROVEN 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-48"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-48"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

@@ -8215,7 +8215,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         }),
         "PP-47-part-parity-kas-ir-states": ("FLIGHT", {
             "InfernalRobotics": 1,
-            "KasLinks": 3,
+            "KasLinks": 4,
         }),
     }
 
@@ -22230,7 +22230,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
-    UNFLOWN = {47, 48}
+    UNFLOWN = {47}
 
     def _lanes(self):
         for group, source in self.GROUPS.items():
