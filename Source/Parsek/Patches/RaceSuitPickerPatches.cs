@@ -64,7 +64,7 @@ namespace Parsek.Patches
         internal static MethodBase TargetMethod() => RaceSuitPicker.Target("SetupSuitTypeButtons",
             typeof(KSP.UI.CrewListItem), typeof(ProtoCrewMember), typeof(KSP.UI.CrewListItem.KerbalTypes));
 
-        static void Postfix(HelmetSuitPickerWindow __instance, ProtoCrewMember crew)
+        internal static void Postfix(HelmetSuitPickerWindow __instance, ProtoCrewMember crew)
         {
             if (!RaceGate.HasRaceMark)
                 return;
@@ -82,7 +82,7 @@ namespace Parsek.Patches
         private static readonly MethodInfo InitFromKerbal =
             AccessTools.Method(typeof(HelmetSuitPickerWindow), "InitFromProtoCrewData", Type.EmptyTypes);
 
-        static bool Prefix(HelmetSuitPickerWindow __instance)
+        internal static bool Prefix(HelmetSuitPickerWindow __instance)
         {
             if (!RaceGate.HasRaceMark || InitFromKerbal == null)
                 return true;
@@ -97,7 +97,7 @@ namespace Parsek.Patches
         internal static MethodBase TargetMethod() => RaceSuitPicker.Target("OnComboSelected",
             typeof(ComboSelector), typeof(string), typeof(int));
 
-        static bool Prefix(string comboId, ProtoCrewMember ___crew)
+        internal static bool Prefix(string comboId, ProtoCrewMember ___crew)
         {
             if (!RaceGate.HasRaceMark || ___crew == null || !RaceSuitPicker.Refuses(___crew.ComboId, comboId))
                 return true;
@@ -115,7 +115,7 @@ namespace Parsek.Patches
         internal static MethodBase TargetMethod() => RaceSuitPicker.Target("UpdateDisplayName",
             typeof(string), typeof(ProtoCrewMember.KerbalSuit));
 
-        static void Postfix(HelmetSuitPickerWindow __instance)
+        internal static void Postfix(HelmetSuitPickerWindow __instance)
         {
             if (!RaceGate.HasRaceMark)
                 return;
