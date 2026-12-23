@@ -134,7 +134,7 @@ went.
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
 | S0 | Spike branch and spike instances | S | go | - | - | r0 Q2 (answered: a) | spike | - | done 2026-12-22 |
-| S1b | Finer terrain scan of the three spots | S | - | S0, S4a | - | - | spike | - | 0 |
+| S1b | Finer terrain scan of the three spots | S | - | S0, S4a | - | - | spike | - | tool merged #3510 |
 | S2 | KSC science at a moved site, and none from... | M | - | S4b, S5 | - | - | spike | - | 0 |
 | S3 | The four looks, replacement sets, a missing... | M | - | S0 | - | - | spike | - | 0 |
 | S4a | Probe: where the KSC is and what reads it | S | - | S0 | - | - | spike | - | done 2026-12-22 |
@@ -249,16 +249,16 @@ went.
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
 | R2-01 | Site table and the reconcile decision, wire... | M | R1-03, R1-04, P1-02, R3W-02 | - | S1b (the final spots; R2-12 needs them) | r2 Q1 (answered: refuse the load, R2-02) | in-game | - | merged #3466 |
-| R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | 1 (in review) |
-| R2-03 | The three terrain patches in every race save | M | R2-01 | - | - | - | in-game | - | 1 |
-| R2-04 | Move the working space center to the home site | M | R2-03 | - | - | - | in-game | - | 2 |
-| R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | 3 |
-| R2-06 | One scenery copy of the KSC, built inert | M | R2-04 | - | - | - | in-game | - | 3 |
-| R2-07 | Copies at every other site, as part of apply | M | R2-06 | - | - | - | in-game | - | 4 |
+| R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | merged #3507 |
+| R2-03 | The three terrain patches in every race save | M | R2-01 | - | - | - | in-game | - | merged #3482 |
+| R2-04 | Move the working space center to the home site | M | R2-03 | - | - | - | in-game | - | merged #3482 |
+| R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | in review #3518 |
+| R2-06 | One scenery copy of the KSC, built inert | M | R2-04 | - | - | - | in-game | - | merged #3482 |
+| R2-07 | Copies at every other site, as part of apply | M | R2-06 | - | - | - | in-game | - | merged #3482 |
 | R2-08 | Launch rules: the own site and, when the ra... | M | R2-01, R1-03, R1-10 | - | - | r2 Q2 (answered: greyed) | in-game | - | merged #3489 |
-| R2-09 | Science parity: the KSC mini-biomes at home... | S | R2-04, R2-07 | S2 | - | - | in-game | - | 5 |
-| R2-10 | (conditional on S2) Biome override around t... | S-M | R2-09 | S2 | - | S2 result | in-game | - | 6 |
-| R2-11 | Every stock "home" surface at the home site | S-M | R2-04 | - | - | - | in-game | - | 3 |
+| R2-09 | Science parity: the KSC mini-biomes at home... | S | R2-04, R2-07 | S2 | - | - | in-game | - | merged #3506 |
+| R2-10 | (conditional on S2) Biome override around t... | S-M | R2-09 | S2 | - | S2 result | in-game | - | dropped: S2 shows no override is needed |
+| R2-11 | Every stock "home" surface at the home site | S-M | R2-04 | - | - | - | in-game | - | merged #3506 |
 | R2-12 | Harness lane SITES-1: a launch, a recovery... | M | R2-04, R2-05, R2-07, R2-08, R2-09, R2-11, R1-10, R1-11, T-03, T-07 | S1b | T-46 | - | flight | - | 6 |
 | R2-13 | Harness lane SITES-2: back to stock Kerbin,... | M | R2-12, T-07, R1-20 | - | T-46 | - | flight | - | 7 |
 | R2-14 | Harness lane SITES-3: launch rules and the... | S-M | R2-08, R2-12 | - | - | - | flight | - | 7 |
@@ -1062,7 +1062,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | merged #2669 |
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | merged #2643 |
 | T-49 | Campaign chain runner | merged #2650 |
-| S1b | Finer terrain scan of the three spots | 0 |
+| S1b | Finer terrain scan of the three spots | tool merged #3510 |
 | S2 | KSC science at a moved site, and none from... | 0 |
 | S3 | The four looks, replacement sets, a missing... | 0 |
 | S7 | Flag replica with the stock plaque dialog | 0 |
@@ -1253,19 +1253,19 @@ R2-12 and T-50 lands second adds. S3 flies with or after T-53 (wave 8).
 
 | Id | Title | Wave |
 |---|---|---|
-| R2-02 | Kerbin fingerprint and the modified-Kerbin... | 1 |
-| R2-03 | The three terrain patches in every race save | 1 |
+| R2-02 | Kerbin fingerprint and the modified-Kerbin... | merged #3507 |
+| R2-03 | The three terrain patches in every race save | merged #3482 |
 | R2-08 | Launch rules: the own site and, when the ra... | 1 |
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | 1 |
 | R1-20 | The tree and part-value check at create,... | 2 |
-| R2-04 | Move the working space center to the home site | 2 |
-| R2-05 | Parsek's own home position follows the home... | 3 |
-| R2-06 | One scenery copy of the KSC, built inert | 3 |
-| R2-11 | Every stock "home" surface at the home site | 3 |
+| R2-04 | Move the working space center to the home site | merged #3482 |
+| R2-05 | Parsek's own home position follows the home... | in review #3518 |
+| R2-06 | One scenery copy of the KSC, built inert | merged #3482 |
+| R2-11 | Every stock "home" surface at the home site | merged #3506 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | 3 |
 | T-42 | Committed race-save fixtures and the refused-load lanes RACE-16, RACE-17 | 3 |
-| R2-07 | Copies at every other site, as part of apply | 4 |
-| R2-09 | Science parity: the KSC mini-biomes at home... | 5 |
+| R2-07 | Copies at every other site, as part of apply | merged #3482 |
+| R2-09 | Science parity: the KSC mini-biomes at home... | merged #3506 |
 | R1-27 | The later of two same-moment joiners moves | 6 |
 | R2-12 | Harness lane SITES-1: a launch, a recovery... | 6 |
 | R2-15 | Fold the findings into the design and the p... | 6 |
@@ -1488,6 +1488,6 @@ is built with R5-04, ahead of r3w question 2, because it is small and changes no
 | P3b-03 | Enter and follow by target | 2 |
 | P3b-04 | Lane-qualified watch query for the playback... | 3 |
 | R2-16 | Recolour the grass plates of a space center to its site | 5 |
-| R2-10 | (conditional on S2) Biome override around t... | 6 |
+| R2-10 | (conditional on S2) Biome override around t... | dropped: S2 shows no override is needed |
 | R3W-26 | Watching a live rival ghost (optional) | 11 |
 | R5-06 | Watch overlay title carries the prefix (con... | 12 |
