@@ -2815,7 +2815,8 @@
     "ERROR": 5,
     "INFO": 15,
     "VERBOSE": 4,
-    "WARN": 5
+    "WARN": 5,
+    "mixed": 1
    },
    "modules": {
     "Controllers": 20,
@@ -2823,7 +2824,7 @@
     "RaceCore": 2,
     "RaceWorld": 6
    },
-   "sites": 29
+   "sites": 30
   },
   "RaceExchangeInGame": {
    "levels": {
@@ -4358,7 +4359,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12865,
+  "sites": 12874,
   "tags": 371
  }
 }
