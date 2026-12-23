@@ -23,19 +23,9 @@ namespace Parsek
         internal double SpaceCenterRise;
         internal double SpaceCenterAngle;
 
-        /// <summary>Ground heights at <see cref="KerbinFingerprint.Points"/>, in that order, metres above
+        /// <summary>Ground heights at <c>KerbinFingerprint.Points</c>, in that order, metres above
         /// sea level.</summary>
         internal double[] Heights;
-
-        /// <summary>Every number in full, for the log.</summary>
-        public override string ToString()
-        {
-            return "mod=" + (PlanetMod ?? "none") + " radius=" + KerbinFingerprint.F(RadiusMeters)
-                + " rotation=" + KerbinFingerprint.F(RotationSeconds) + " gravity=" + KerbinFingerprint.F(GravParameter)
-                + " center=" + (HasSpaceCenter ? KerbinFingerprint.F(SpaceCenterX, SpaceCenterY, SpaceCenterZ,
-                    SpaceCenterRise, SpaceCenterAngle) : "none")
-                + " heights=" + (Heights != null ? KerbinFingerprint.F(Heights) : "none");
-        }
     }
 
     /// <summary>
@@ -138,12 +128,20 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>Every number of <paramref name="kerbin"/> in full, for the log.</summary>
+        internal static string Describe(KerbinReading kerbin)
+            => "mod=" + (kerbin.PlanetMod ?? "none") + " radius=" + F(kerbin.RadiusMeters)
+                + " rotation=" + F(kerbin.RotationSeconds) + " gravity=" + F(kerbin.GravParameter)
+                + " center=" + (kerbin.HasSpaceCenter ? F(kerbin.SpaceCenterX, kerbin.SpaceCenterY,
+                    kerbin.SpaceCenterZ, kerbin.SpaceCenterRise, kerbin.SpaceCenterAngle) : "none")
+                + " heights=" + (kerbin.Heights != null ? F(kerbin.Heights) : "none");
+
         // False for a value that is no number.
         private static bool Near(double value, double stock, double tolerance)
             => Math.Abs(value - stock) <= tolerance;
 
         /// <summary>The numbers in full, with commas between.</summary>
-        internal static string F(params double[] values)
+        private static string F(params double[] values)
             => string.Join(",", Array.ConvertAll(values, v => v.ToString("R", CultureInfo.InvariantCulture)));
     }
 }

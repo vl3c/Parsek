@@ -45,7 +45,7 @@ namespace Parsek
             {
                 KerbinReading kerbin = World.ReadKerbin();
                 difference = KerbinFingerprint.FindDifference(kerbin);
-                ParsekLog.Verbose(Tag, "Kerbin read: " + kerbin + " difference=" + (difference ?? "none"));
+                ParsekLog.Verbose(Tag, "Kerbin read: " + KerbinFingerprint.Describe(kerbin) + " difference=" + (difference ?? "none"));
             }
             catch (Exception ex)
             {
