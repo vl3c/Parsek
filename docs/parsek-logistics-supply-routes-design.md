@@ -1169,7 +1169,11 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
 ### 8.2a How timing rules are decided (owner, 2026-12-23)
 
 - The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, then written here, then built.
-- "loops and route should always use the same rules by default, because routes are built on loops". A rule of 8.3 to 8.5 is also the rule of looped missions; a loop pays no fuel for it. Loops follow each step after the route version is proven.
+- One planner times loops and routes (owner, 19:09Z, card "Yes, one planner"), with two goals (owner, 19:11Z and 19:12Z; this replaces his 17:36Z "loops and route should always use the same rules by default"):
+  - A looped mission keeps the shape it was flown in, however odd, and is only shifted or turned so it fits. A mission that fits no rule, such as a gravity assist, loops as recorded.
+  - A supply route may fly a cleaner path than the recorded one, for at most 2% extra speed (8.3).
+  - Launches, docks and landings stay exact in both, and a recording is never changed.
+- So the turned paths of 8.4 and 8.5 are open to loops too, while circling (8.3) changes the flown shape and is for routes.
 
 ### 8.3 Two stations round one body: the ship circles until the station is in place
 

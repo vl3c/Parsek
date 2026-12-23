@@ -200,8 +200,8 @@ on). On `depot-route-recorded` the lead is 2,434 s and the limit 67.3 km; the re
 **Which flights** (`MissionLoopUnitBuilder.Overhead.cs`, `ReadStationOverhead`): the only constraints are the launch body's turn
 and one locked station round it; no recorded orbit round another body; no docked time left out; and the mean wait for a good
 pass is no longer than the mean wait of today's windows, `T_planet * max(1, T_station / (2 * margin))`. Everything else keeps
-its windows, with one log line naming why. Only routes ask so far (`Mission.RouteLaunchesFromGround`); looped missions follow
-(design doc 8.2a). The switch is `StationLadder.GroundLaunchesTurn`.
+its windows, with one log line naming why. Only routes ask (`Mission.RouteLaunchesFromGround`); a loop may be turned
+the same way once the one planner is there (design doc 8.2a). The switch is `StationLadder.GroundLaunchesTurn`.
 
 **The schedule** is a station ladder whose start grid is the station's passes (`StationLadder.TryBuildOverheadSchedule`,
 `MissionRelaunchSchedule.LadderResolveOverhead`), with only rung 1. Base, pins, the run under way and the cadence work as for

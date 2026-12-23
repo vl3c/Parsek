@@ -151,7 +151,7 @@ Fix: a switch to another ship eases nothing, in the near and the far watch: a ru
 - What happens: the launch is timed to the pad, the dock to the station with laps added or left out of the parking orbit (`PhasingKnobInput`). Everything recorded against the ground after those laps is turned with them (`ComputeScheduledBodyFixedShiftSeconds`), a landing included, and `MissionPeriodicity.ExtractConstraints` makes one Rotation constraint per body, from its earliest ground part, so nothing asks for the landing place.
 - Size: the added time over the planet's day. On lane LSD-13's run (5,582 s, two laps) 93 degrees of Kerbin; that recording does not land.
 - Owner ruling 2026-12-23 17:10Z: the start and the end of a flight on the ground stay exact in every replay.
-- Fix: a round station over the equator needs no added laps once a loop is launched when the station passes over the pad, path turned (the routes' rule, for loops too since 2026-12-23): pad, station and landing turn together. For any other station: a wait after the dock, docked or in the last orbit, that brings the landing place back (plan-one-wait-schedule.md, `WaitPlanSolver`).
+- Fix: a round station over the equator needs no added laps once a loop is launched when the station passes over the pad, path turned (the routes' rule; a loop may be turned too, design doc 8.2a): pad, station and landing turn together. For any other station: a wait after the dock, docked or in the last orbit, that brings the landing place back (plan-one-wait-schedule.md, `WaitPlanSolver`).
 - Wanted: a recorded flight of the shape (launch, dock, undock, land at home) and its loop.
 
 ---
