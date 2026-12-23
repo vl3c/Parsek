@@ -2102,6 +2102,9 @@ The rest of R1-26 (2026-12-23, branch `mp/r1-26-continue-notes`):
 
 - **The page itself picked the save without its files** (RACE-19 and RACE-21, `2026-12-23_1007` and
   `_1011`): it took the last played save that loads. It takes the last played one without a note, or none.
+- **It also picked a save whose shared folder is gone** (RACE-21, 2026-12-23): it picked before the folders
+  answered, and the pick stayed. It picks again after the last answer, unless the player has picked a row
+  himself (`RaceSetupDialog.AskFolder`; `RaceSetupDialogTests`). In-game proof: RACE-21, re-flight owed.
 - **Two notes joined:** the shared folder is not found, and two saves of the same game and player. The
   folder is asked for once per row, one a frame, after the rows are up. No file says which of two such
   saves is the copy, so each names the other; the paused sharing is R3E-20's.
