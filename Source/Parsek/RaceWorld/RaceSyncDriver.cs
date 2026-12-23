@@ -67,6 +67,11 @@ namespace Parsek
 
         /// <summary><see cref="SyncMemory.Board"/>.</summary>
         internal RaceBoard Board => inputs?.Memory.Board;
+        /// <summary><see cref="SyncMemory.Final"/>.</summary>
+        internal RaceFinal Final => inputs?.Memory.Final;
+
+        /// <summary><see cref="SyncMemory.SharedThrough"/>; 0 before the scene's exchange began.</summary>
+        internal int SharedThrough => inputs?.Memory.SharedThrough ?? 0;
 
         internal RaceSyncDriver(IRaceFolder folder)
         {
@@ -86,6 +91,7 @@ namespace Parsek
                 return;
             inputs = start;
             ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport };
+            inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, inputs.SharedThrough);
             Guarded(() =>
             {
                 if (inputs.LoadedSave)
@@ -93,6 +99,7 @@ namespace Parsek
                 inputs.Mirror = OwnMirror.Scan(folder, inputs.PlayerId);
                 LogOwnMirror(inputs.Mirror);
                 ReadFiles();
+                inputs.Mirror.History.Add(inputs.Memory.Files.History);
                 Poll();
             });
         }
@@ -225,7 +232,10 @@ namespace Parsek
                 }
             }
             else
+            {
                 RaceSync.CopyOut(ports, inputs, last);
+                Prune();
+            }
             ImportSome();
             LogShare();
             if (inputs.Memory.UnsavedFiles >= FilesPerSave || !ports.Transport.HasWork)
@@ -238,7 +248,8 @@ namespace Parsek
             if (isDone)
             {
                 inputs.Memory.Board = last.Board;
-                LogBoard();
+                inputs.Memory.Final = last.Final;
+                LogBoard(last.Final);
             }
             bool wasFirst = isDone && inputs.FirstImportDone == false;
             if (wasFirst)
@@ -336,12 +347,18 @@ namespace Parsek
         {
             sharedToken = ports.Own.ChangeToken();
             sharedPending = ports.Own.HasPendingFlight();
+            if (inputs.Memory.FilesReason != null)
+            {
+                ReadFiles();
+                inputs.Mirror.History.Add(inputs.Memory.Files.History);
+            }
             SyncResult result = last = RaceSync.Run(ports, inputs);
             if (result.Outcome == SyncOutcome.Asking)
                 return;
             frozen = !RaceFreeze.WritesAllowed(out _);
             inputs.Memory.Board = result.Board;
-            LogBoard();
+            inputs.Memory.Final = result.Final;
+            LogBoard(result.Final);
             Post(result);
             // Not before the files are tried: one that fails at every poll would be news twice each time.
             if (result.Outcome != SyncOutcome.Deriving)
@@ -362,6 +379,7 @@ namespace Parsek
             {
                 derivedToken = null;
                 Say("import", result.ImportHold != null ? "import held: reason=" + result.ImportHold : said.ContainsKey("import") ? "import free" : null);
+                Prune();
                 return;
             }
             if (derivedToken == sharedToken)
@@ -375,17 +393,26 @@ namespace Parsek
             derive = ports.Own.Derive(result.PublicState, Keep);
         }
 
+        /// <summary>Deletes what is of no use any more, when nothing else is left to do in this tick.</summary>
+        private void Prune()
+        {
+            List<string> names = RaceSync.FindUnkept(ports, inputs, last);
+            if (names.Count == 0)
+                return;
+            SaveFiles();
+            if (inputs.Memory.UnsavedFiles == 0)
+                RaceSync.Prune(ports, inputs, names);
+        }
+
         /// <summary>
         /// The one place where a race speaks on the screen. The note of what was said comes after it: a game that
-        /// ends between the two says it twice, which is better than never.
+        /// ends between the two says it twice, which is better than never. One that comes while a scene loads waits for
+        /// the scene, and is dropped in the main menu: the next game can be another one.
         /// </summary>
         internal void Post(SyncResult result)
         {
             foreach (string message in result.Messages)
-            {
-                ParsekLog.ScreenMessage(message, MessageSeconds);
-                ParsekLog.Info(Tag, "Message posted: " + message);
-            }
+                SettledSceneNotices.Post(message, MessageSeconds, scene => scene != GameScenes.MAINMENU, () => ParsekLog.Info(Tag, "Message posted: " + message));
             result.Messages.Clear();
             if (result.Told == null)
                 return;
@@ -448,11 +475,19 @@ namespace Parsek
             SyncMemory memory = inputs.Memory;
             if (memory.FilesRead)
                 return;
-            memory.FilesRead = true;
             byte[] bytes;
             string reason;
-            bool read = folder.TryRead(RacePaths.OwnIndex, StandingCodec.MaxBytes, out bytes, out reason)
-                && memory.Files.TryRead(bytes, out reason);
+            bool read = folder.TryRead(RacePaths.OwnIndex, StandingCodec.MaxBytes, out bytes, out reason);
+            // Another program holds it for a moment. What it says is not lost.
+            memory.FilesReason = !read && reason.StartsWith(RaceReadReasons.IoPrefix, StringComparison.Ordinal) ? reason : null;
+            if (memory.FilesReason != null)
+            {
+                if (memory.Warned.Add("index " + reason))
+                    ParsekLog.Warn(Tag, "own index not opened, reason=" + reason);
+                return;
+            }
+            memory.FilesRead = true;
+            read = read && memory.Files.TryRead(bytes, out reason);
             if (!read && reason != RaceReadReasons.NotFound)
                 ParsekLog.Info(Tag, "own index not used, reason=" + reason);
         }
@@ -464,7 +499,7 @@ namespace Parsek
         private void SaveFiles()
         {
             SyncMemory memory = inputs.Memory;
-            if (memory.UnsavedFiles == 0 || indexFailed)
+            if (memory.UnsavedFiles == 0 || indexFailed || memory.FilesReason != null)
                 return;
             byte[] bytes;
             string reason;
@@ -516,7 +551,7 @@ namespace Parsek
             return reason == null;
         }
 
-        private void LogBoard()
+        private void LogBoard(RaceFinal final)
         {
             bool isNew = IsNews("board", Board == null ? "" : "held " + Board.HoldersText());
             if (Board == null && isNew)
@@ -525,10 +560,16 @@ namespace Parsek
                 return;
             string line = string.Format(CultureInfo.InvariantCulture, "Board computed: players={0} rows={1} held={2}",
                 Board.Players.Count, Board.Rows.Length, Array.FindAll(Board.Rows, r => r.Holders.Count > 0).Length);
+            if (inputs.Race.NoRetakes)
+                line += string.Format(CultureInfo.InvariantCulture, " seenFirst={0} historyIncomplete={1}",
+                    Board.CountOf(ClaimStatus.SeenFirst), Board.CountOf(ClaimStatus.HistoryIncomplete));
             if (isNew)
                 ParsekLog.Info(BoardTag, line);
             else
                 ParsekLog.Verbose(BoardTag, line);
+            line = final != null ? "Final board: " + final.Describe() + " held " + final.Board.HoldersText() : null;
+            if (IsNews("final", line))
+                ParsekLog.Info(BoardTag, line);
         }
 
         private void LogPublicState(PublicState state)

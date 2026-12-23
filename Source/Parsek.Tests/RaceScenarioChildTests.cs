@@ -114,6 +114,41 @@ namespace Parsek.Tests
             Assert.Equal("1", saved.GetNode("BEFORE").GetValue("x"));
         }
 
+        /// <summary>How much was shared: it only grows, and a save without a shared standing has no such node.</summary>
+        [Theory]
+        [InlineData(null, 0, null)]
+        [InlineData("7", 0, "7")]
+        [InlineData("7", 5, "7")]
+        [InlineData("7", 9, "9")]
+        [InlineData(null, 2, "2")]
+        [InlineData("-3", 0, null)]
+        [InlineData("many", 1, "1")]
+        public void TheSharedMark_KeepsTheHighestNumber(string inSave, int now, string expected)
+        {
+            ConfigNode loaded = RaceLinkCodecTests.BuildLinkNode();
+            if (inSave != null)
+                loaded.AddNode(RaceSharedMark.NodeName).AddValue(RaceSharedMark.KeyThrough, inSave);
+            var mark = new RaceSharedMark();
+            RaceScenarioChildren.DispatchLoad(loaded, new List<IRaceScenarioChild> { mark });
+            mark.Note(now);
+            ConfigNode saved = StockSaveNode(loaded);
+            RaceScenarioChildren.WriteBack(loaded, saved, new List<IRaceScenarioChild> { mark }, out _);
+            Assert.Equal(expected, saved.GetNode(RaceSharedMark.NodeName)?.GetValue(RaceSharedMark.KeyThrough));
+        }
+
+        [Fact]
+        public void TheScenario_WritesTheSharedMarkBack()
+        {
+            ConfigNode loaded = RaceLinkCodecTests.BuildLinkNode();
+            loaded.AddNode(RaceSharedMark.NodeName).AddValue(RaceSharedMark.KeyThrough, "12");
+            ParsekRaceScenario scenario = NewScenario();
+            scenario.OnLoad(loaded);
+            Assert.Contains(logLines, l => l.Contains("Mark loaded:") && l.Contains("children=1 handled=1"));
+            ConfigNode saved = StockSaveNode(loaded);
+            scenario.OnSave(saved);
+            Assert.Equal("12", saved.GetNode(RaceSharedMark.NodeName).GetValue(RaceSharedMark.KeyThrough));
+        }
+
         [Fact]
         public void HandlerWhoseChildTheSaveLacks_IsNotLoaded_AndAppendsWhatItWrites()
         {

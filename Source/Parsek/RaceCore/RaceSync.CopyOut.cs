@@ -78,8 +78,13 @@ namespace Parsek
         {
             if (!IsAsking(ports, inputs))
                 return;
-            inputs.Memory.Shared.Answered = true;
-            inputs.Memory.Shared.Stop = inputs.Memory.Shared.Stop ?? ReasonNoAnswer;
+            SharedOwnFiles shared = inputs.Memory.Shared;
+            shared.Answered = true;
+            // Only the own flights' files are missing, which can be derived again.
+            if (shared.HistoryJudged)
+                shared.Open.Clear();
+            else
+                shared.Stop = shared.Stop ?? ReasonNoAnswer;
         }
 
         /// <summary>
@@ -167,11 +172,10 @@ namespace Parsek
             if (hash == null)
                 return;
             string name = RaceFileNames.Payload(id, hash, suffix);
-            bool isTree = suffix == RaceFileNames.TreeSuffix;
+            RaceFileKind kind = suffix == RaceFileNames.TreeSuffix ? RaceFileKind.Tree : RaceFileKind.Trajectory;
             inputs.Memory.Shared.Files.Add(new RaceCopyRequest
             {
-                SharedPath = (isTree ? RacePaths.SharedTrees(inputs.PlayerId) : RacePaths.SharedPayload(inputs.PlayerId)) + "/" + name,
-                LocalPath = (isTree ? RacePaths.OwnTrees : RacePaths.OwnPayload) + "/" + name,
+                SharedPath = SharedFolderOf(inputs, kind) + "/" + name, LocalPath = OwnFolderOf(kind) + "/" + name,
                 // Without the index nothing else says what the file must hold, and it is never replaced there.
                 MaxBytes = MaxPayloadBytes, Proof = proof ?? inputs.Memory.Files.ProofOf(name), Name64 = hash,
             });
@@ -226,19 +230,23 @@ namespace Parsek
                 }
                 if (arrival.Reason == RaceReadReasons.Offline)
                     shared.Stop = arrival.Reason;
+                else if (arrival.IsDeletion)
+                    TakeDeletion(ports, inputs, arrival);
                 else if (arrival.IsListing)
                     TakeListing(shared, arrival, inputs);
                 else if (arrival.SharedPath == RaceManifestCodec.RaceFileName)
                     TakeRaceFile(ports, inputs, arrival.Reason);
+                else if (!shared.Answered)
+                    TakeOwnCopy(ports, inputs, arrival);
                 else
                     TakeCopy(ports, inputs, arrival);
             }
             if (shared.Answered || shared.Open.Count > 0)
                 return;
-            shared.Answered = true;
             shared.IsThisRace |= shared.NoRaceFile && shared.HasPlayerFolder;
             if (shared.Stop == null && shared.NoRaceFile && !shared.HasPlayerFolder)
                 shared.Stop = ReasonNoRace;
+            shared.Answered = !IsBringingHistory(ports, inputs);
         }
 
         private static void TakeListing(SharedOwnFiles shared, RaceArrival arrival, SyncInputs inputs)
@@ -258,6 +266,7 @@ namespace Parsek
                 return;
             shared.StandingsListed = true;
             List<int> seqs = OwnMirror.GivenOut(arrival.Names, new List<string>());
+            shared.Seqs = seqs;
             if (seqs.Count > 0)
                 shared.HighestSeq = seqs[seqs.Count - 1];
         }
@@ -268,7 +277,7 @@ namespace Parsek
             shared.NoRaceFile = reason == RaceReadReasons.NotFound;
             if (shared.NoRaceFile)
                 return;
-            byte[] bytes;
+            byte[] bytes = null;
             ConfigNode node;
             RaceManifest race = null;
             if (reason == null && ports.Local.TryRead(RacePaths.SharedRaceCopy, RaceCfgText.MaxBytes, out bytes, out reason)
@@ -279,7 +288,11 @@ namespace Parsek
             else if (race.RaceId != inputs.RaceId)
                 shared.Stop = ReasonOtherRace;
             else
+            {
                 shared.IsThisRace = true;
+                if (inputs.RaceFormat == 0)
+                    PutRaceFileBack(ports, inputs, race, bytes);
+            }
         }
 
         private static void TakeCopy(SyncPorts ports, SyncInputs inputs, RaceArrival arrival)
@@ -325,6 +338,9 @@ namespace Parsek
 
         private static void NoteOut(SyncInputs inputs, string name)
         {
+            RaceFileName file;
+            if (RaceFileNames.TryParse(name, out file, out _) && file.FileKind == RaceFileKind.Standing)
+                inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, file.Seq);
             inputs.Memory.Shared.Names.Add(name);
             if (inputs.Memory.Files.NoteCopiedOut(name))
                 inputs.Memory.UnsavedFiles++;
