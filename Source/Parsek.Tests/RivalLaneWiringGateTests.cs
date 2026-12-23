@@ -24,6 +24,7 @@ namespace Parsek.Tests
             LaneFile,
             "Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs",
             "Source/Parsek/RaceWorld/RivalGhostRoom.cs",
+            "Source/Parsek/RaceWorld/RivalLaneCost.cs",
             "Source/Parsek/RaceWorld/RivalLaneFrame.cs",
             "Source/Parsek/RaceWorld/RivalMapPresence.cs",
             PolicyFile,

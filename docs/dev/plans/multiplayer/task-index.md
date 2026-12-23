@@ -336,7 +336,7 @@ went.
 | R3W-29 | Headless byte-identity test | M | R3W-08, R3W-11, R3W-23, T-01, T-16 | - | - | - | no | - | 11 |
 | R3W-30 | In-game isolation category | M | R3W-18, R3W-20, R3W-24 | - | - | - | in-game | - | 12 |
 | R3W-31 | Whole-save harness lane | - | dropped: work moved to T-27 | - | - | - | - | - | - |
-| R3W-32 | Per-frame cost check | S | R3W-14 | - | T-47 (the scale folder) | - | in-game | - | 9 |
+| R3W-32 | Per-frame cost check | S | R3W-14 | - | T-47 (the scale folder) | - | in-game | - | 9 (in review) |
 | R3W-33 | A foreign lane's ghost gives its own map pose | S-M | P3-05, R3W-17 | - | - | - | in-game | - | merged #3413 |
 
 ### A.9 `r4-r6-board-and-rules.md` (26 tasks, 2 dropped, 1 merged, 16 pull requests left)
@@ -1326,7 +1326,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-12 | Launch areas kept clear | 9 |
 | R3W-16 | Labels on rival ghosts in flight | merged #3537 |
 | R3W-18 | `RivalMapPresence` | merged #3540 |
-| R3W-32 | Per-frame cost check | 9 |
+| R3W-32 | Per-frame cost check | 9 (in review) |
 | R3W-19 | "Whose ghost" answers for rivals | 10 (in review) |
 | R3W-23 | Rival flag records | 10 |
 | R3W-20 | Tracking Station composition | 11 (in review) |

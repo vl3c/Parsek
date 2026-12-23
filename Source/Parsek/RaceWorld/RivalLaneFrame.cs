@@ -191,8 +191,10 @@ namespace Parsek
         private readonly List<RivalFlight> next = new List<RivalFlight>(1);
         private RivalFlight opening;
         private Func<bool> step;
-        private int opened;
         private bool capLogged;
+
+        /// <summary>How many flights were begun.</summary>
+        internal int Opened { get; private set; }
 
         /// <param name="begin">Starts to open a flight and returns its steps, one per call, which answer
         /// whether there is another. The last one leaves the flight with its payload or unplayable.</param>
@@ -234,19 +236,19 @@ namespace Parsek
             RivalLaneFrame.SelectOpens(flights, ut, leadSeconds, isShown, 1, next);
             if (next.Count == 0)
                 return false;
-            if (opened == MaxOpensPerScene)
+            if (Opened == MaxOpensPerScene)
             {
                 if (!capLogged)
                     ParsekLog.Warn(RivalFlight.LogTag, "no more flights are opened in this scene: opened="
-                        + opened.ToString(CultureInfo.InvariantCulture));
+                        + Opened.ToString(CultureInfo.InvariantCulture));
                 capLogged = true;
                 return false;
             }
-            opened++;
+            Opened++;
             opening = next[0];
             ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "opening player={0} rec={1} startUT={2:F2} ut={3:F2} lead={4:F0} opened={5}", opening.Header.PlayerId,
-                opening.Header.RecordingId, opening.StartUT, ut, leadSeconds, opened));
+                opening.Header.RecordingId, opening.StartUT, ut, leadSeconds, Opened));
             return true;
         }
     }

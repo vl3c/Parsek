@@ -1508,6 +1508,14 @@ Dropped: replaced by T-27 (OV-05).
 - **Size:** S. **Depends on:** R3W-14; soft: T-47 (the scale folder). **PC:** yes.
 - **Risk:** low.
 
+- **As built** (branch `mp/r3w-32-lane-cost`):
+  - `RivalLaneCost` sums the lane's `Tick` over ten seconds of real time; the line has the mean and the longest frame.
+    The placement again in `LateUpdate` and before the camera draws is not in it.
+  - The cell needs no fixture: three rivals each share the loaded save's missions, 816 flights on H15's save. T-47's
+    scale folder stays useful for a committed race and is not waited for.
+  - Limit of the median frame, written on 2026-12-23 before any run: 1 ms for the bookkeeping and 0.5 ms a standing
+    ghost (S11's dearest step was 0.44 ms, for a 73-part ship near the player).
+
 ### R3W-33 A foreign lane's ghost gives its own map pose
 
 New 2026-12-22. Main places every ghost map icon each frame (`Controllers/GhostIconPlacementPass.cs`):
