@@ -285,13 +285,18 @@ about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees a
 | **Today** | Round one planet, laps are cut only to meet a station or a moon. Between planets, a parking orbit is already cut to one lap, or up to about 10 before a landing. A stop on the ground is cut to 10 seconds for each dock in it, when everything before it or everything after it stays on the ground too; with a flight on both sides it is played as recorded, and so is every stop of a flight between planets. | A stop on the ground is cut as for loops. A stop in orbit may keep up to one lap. Between planets, a parking orbit is cut as for loops. |
 | **Decided** | A parking orbit or a wait docked in orbit: about one lap. Drifting round the Sun: only the last part of a turn. Landed and idle: about 10 seconds, once per stop, also when the ship docked there several times (12-19 17:20). More stays only where a landing, a dock or a launch window needs it (12-23 19:16). Not built. | Stops are cut to 10 seconds (12-23 16:28), once per stop, not per dock (12-19 17:20). Other waits: same as loops (12-23 21:04). |
 
-## 16. `planet-to-tilted-moon`: between Kerbin and Minmus, whose orbit is tilted by 6 degrees
+## 16. `planet-to-tilted-moon`: to or from a moon on a tilted orbit (Minmus 6 degrees, Pol 4, Gilly 12, Bop 15)
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
 | **Today** | Waits until the moon is back at its recorded place, about 50 days. | Same. |
 | **Decided** | Same as routes (12-23 21:04). Not built. | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). The plane is changed on the way to Minmus, for at most 41 m/s, not in the low orbit, where it costs 235 m/s (12-23 20:07). The way back from Minmus follows the same rule (12-23 20:07). Not built. |
-| **Open** | Same question. | The other tilted or stretched moons (Gilly, Bop, Pol). |
+| **Decided** | Same as routes. | Gilly, Bop and Pol the same way, with one burn on the way: "mid-flight correction burn?" (12-23 21:52). Not built. |
+
+What that burn costs, on round orbits (page's model): from a low orbit round the planet at most 41 m/s for Minmus, 130 for Pol,
+160 for Gilly and 560 for Bop, and nearly nothing when the moon crosses the level of the ship's orbit on arrival. Straight from
+another planet it is only a few m/s (an estimate; the page does not show it), because a small push halfway moves the arrival
+point a long way. The orbits of Gilly, Bop and Pol are also stretched: the path is aimed at where the moon really is then.
 
 ## Coverage check
 
@@ -333,7 +338,7 @@ examples 35 to 38 on the page (from PR 3594 on). For loops and routes alike. Not
    place too. The page draws the bend at the moon in a simple form.
 
 Open before this check, in their own sections: a big burn round the Sun (13), how far planets may be off for a slingshot (14),
-stations in a tilted orbit (2), Gilly, Bop and Pol (16), a rest shorter than one lap of Station A (9), a Station A without a
+stations in a tilted orbit (2), a rest shorter than one lap of Station A (9), a Station A without a
 tank (3), what the 2% is measured on, and the 100 m/s limit for aiming.
 
 ## Where the rules are built
