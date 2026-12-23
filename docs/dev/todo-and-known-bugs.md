@@ -1976,7 +1976,8 @@ R3E-11 has to handle:
   before the moon rows of the seven Jool, Duna and Eve moon-hop fixtures.
 
 Gates: `LadderStandard1Tests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`. Owed: the
-in-game cell `SpaceRace.LadderMembersExistInStock` (Space Center, any save), hosted by RACE-9 (T-29).
+in-game cell `SpaceRace.LadderMembersExistInStock` (Space Center, any save), on lane RACE-9-sc-batch
+(T-29, authored 2026-12-23, not flown).
 
 ## MP-RACE-TEST-GAME: a race the test tools make is a test game and says so [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer R1-23, design 7.12; no player-visible change until a lane's folder is shared]
 

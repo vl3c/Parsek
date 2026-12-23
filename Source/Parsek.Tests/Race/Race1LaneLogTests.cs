@@ -20,7 +20,7 @@ namespace Parsek.Tests.Race
         private const string Seam = "TestCommands";
         private const string SharedPath = "C:\\Sync\\Race";
 
-        private readonly List<string> log = new List<string>();
+        internal readonly List<string> log = new List<string>();
         private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
         private readonly InMemoryRaceFolder shared = new InMemoryRaceFolder();
         private DateTime now = RaceCreatePlanTests.Now;
@@ -48,7 +48,7 @@ namespace Parsek.Tests.Race
 
         // ------------------------------------------------------------------ the lane's steps
 
-        private sealed class Player
+        internal sealed class Player
         {
             internal RaceSavePlan Plan;
             internal RaceSetupRunTests.FakeSave Save;
@@ -61,13 +61,13 @@ namespace Parsek.Tests.Race
             return node;
         }
 
-        private void MainMenu()
+        internal void MainMenu()
         {
             boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
         }
 
         /// <summary>The Space Center of a save, null for the single-player one: both decisions of the gate.</summary>
-        private void Enter(string saveName, RaceLink link)
+        internal void Enter(string saveName, RaceLink link)
         {
             var facts = new ParsekRaceBoot.GameFacts
             {
@@ -99,7 +99,7 @@ namespace Parsek.Tests.Race
             return install;
         }
 
-        private Player Create()
+        internal Player Create()
         {
             RaceCreatePlan plan;
             string reason;
@@ -126,7 +126,7 @@ namespace Parsek.Tests.Race
             return reason;
         }
 
-        private Player Joined(RaceJoinRequest request, string saveName)
+        internal Player Joined(RaceJoinRequest request, string saveName)
         {
             RaceJoinPlan plan;
             Assert.Null(Join(request, saveName, out plan));
@@ -147,7 +147,7 @@ namespace Parsek.Tests.Race
             Refused(Join(request, "fresh-career-x", out _));
         }
 
-        private RaceSession Status(Player player)
+        internal RaceSession Status(Player player)
         {
             RaceSession session = player == null ? null : RaceSession.Open(player.Plan.Link, player.Save.Folder);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildStatusPayload(
@@ -166,7 +166,7 @@ namespace Parsek.Tests.Race
                 TestCommandListHandles.ChainsLogTail(payload, ListHandlesKind.Committed)));
         }
 
-        private void Label(string label)
+        internal void Label(string label)
         {
             ParsekLog.Info(Seam, TestCommandMissionMark.FormatMarkMessage(label, 12.5));
         }
@@ -220,7 +220,7 @@ namespace Parsek.Tests.Race
 
         // ------------------------------------------------------------------ the lane's patterns
 
-        private static string Repo(params string[] path)
+        internal static string Repo(params string[] path)
         {
             return Path.Combine(new[] { AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".." }.Concat(path).ToArray());
         }

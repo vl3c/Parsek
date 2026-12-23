@@ -18,11 +18,7 @@ namespace Parsek.InGameTests
                 + "alike get different short ids.")]
         public void LocalFolderAndShortIds()
         {
-            if (RaceSession.Current == null)
-            {
-                InGameAssert.Skip("requires a loaded race save (RACE-9) with Parsek running in it");
-                return;
-            }
+            RaceTestContext.RequireSession();
             IRaceFolder folder = RaceFolder.ForCurrentSave();
             // Like a temporary file, which every reader of the folder passes over.
             string token = "exchange-check-" + Guid.NewGuid().ToString("N");
