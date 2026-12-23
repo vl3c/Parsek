@@ -2,7 +2,8 @@ schema = 1
 id = "SCN-3-mod-added-after-separation-refly"
 tier = "operator"
 # RE-FLY AND DISCARD RE-FLY WAKE A MOD INSTALLED AFTER THE SEPARATION (todo
-# MOD-ADDED-LATER-MISSING-AFTER-REWIND). SCN-2 for the two other loads Parsek makes of an older save.#
+# MOD-ADDED-LATER-MISSING-AFTER-REWIND). SCN-2 for the two other loads Parsek makes of an older save.
+#
 # HOW THE SAVE COMES WITHOUT THE MOD. The fixture was made without SCANsat, and the one load here
 # goes straight into flight, which adds no scenario module of a newly installed mod (the main
 # menu's load and stock's F9 do; decompiled GamePersistence.UpdateScenarioModules callers).
@@ -18,10 +19,10 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): QL-5 flies stock-minimal, which has no SCANsat. One
 # TimeJump past the split, no warp waits, no burns.
 #
-# AUTHORED 2026-12-23, NEVER FLOWN.
-description = "AUTHORED 2026-12-23, NEVER FLOWN (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND): re-fly the crashed booster of the B9 split from a rewind point saved without SCANsat, then discard the attempt: both loads add SCANsat's scenario module, and SCANsat maps at the Space Center."
+# LIVE-PROVEN 2026-12-23 (run 2026-12-23_0217, PASS attempt 1, 96 s).
+description = "LIVE-PROVEN 2026-12-23 (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND): re-fly the crashed booster of the B9 split from a rewind point saved without SCANsat, then discard the attempt: both loads add SCANsat's scenario module, and SCANsat maps at the Space Center."
 instanceProfile = "modded-parts"
-tags = ["SCN-3", "scansat", "mod-progress", "rewind", "refly", "discard-refly", "ingame-batch", "modded-parts", "timeline-ops"]
+tags = ["SCN-3", "scansat", "mod-progress", "rewind", "refly", "discard-refly", "ingame-batch", "modded-parts", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/gloops-airshow"

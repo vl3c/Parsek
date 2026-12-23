@@ -924,7 +924,7 @@ Mod facts and gaps: `docs/dev/mod-compatibility-notes.md`, "SCANsat". Left: the 
 
 ---
 
-## ~~MOD-ADDED-LATER-MISSING-AFTER-REWIND: a mod installed during a career may be asleep after a rewind to before it was installed~~ [FILED 2026-12-23 while flying SCN-1; FIXED the same day, branch `claude/project-thread-flv94y`; lanes SCN-2 and SCN-3 authored; rewind, mods, low]
+## ~~MOD-ADDED-LATER-MISSING-AFTER-REWIND: a mod installed during a career may be asleep after a rewind to before it was installed~~ [FILED 2026-12-23 while flying SCN-1; FIXED the same day, branch `claude/project-thread-flv94y`; lanes SCN-2 and SCN-3 flown green (`2026-12-23_0213`, `2026-12-23_0217`); rewind, mods, low]
 
 KSP adds the scenario module of a newly installed mod (SCANsat's `SCANcontroller`) to an existing save in `GamePersistence.UpdateScenarioModules`. The main menu's load and stock's F9 call it (decompiled `QuickSaveLoad.onQuickloadPipelineFinished`); Parsek's own loads of an older save do not: `RewindLauncher` (Rewind to Launch, Warp back), `RewindInvoker` (Re-Fly) and `RevertInterceptor` (the discard's return). So after a rewind to before the mod was installed the mod has no scenario until the save is loaded from the main menu. Seen on the harness's direct flight load of a save made without SCANsat, which skips the call too. What Parsek filed for such a mod is not lost: it is given back at that next load.
 

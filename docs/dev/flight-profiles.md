@@ -25,8 +25,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 186 |
 | seam-only lanes | 734 |
-| LIVE-PROVEN date in status row | 801 |
-| no LIVE-PROVEN date | 119 |
+| LIVE-PROVEN date in status row | 803 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -174,7 +174,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | SAVE | 2 | - | - | 2 | - | - | 2 |
 | SB | 2 | - | 1 | 1 | - | - | 2 |
 | SCI | 1 | - | - | 1 | - | 1 | 1 |
-| SCN | 3 | - | - | 3 | - | - | 1 |
+| SCN | 3 | - | - | 3 | - | - | 3 |
 | SD | 1 | - | - | 1 | - | 1 | 1 |
 | SDM | 1 | - | - | 1 | - | - | 1 |
 | SE | 1 | - | 1 | - | - | - | 1 |
@@ -458,7 +458,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 624 | 152 | 553 | FW 29, RF 29, B 28, PP 28, RW 28, QL 26, V 25, EVA 23 +135 |
+| Kerbin | 624 | 152 | 554 | FW 29, RF 29, B 28, PP 28, RW 28, QL 26, V 25, EVA 23 +135 |
 | Mun | 103 | 16 | 93 | RW 24, FW 8, V 8, B 6, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +26 |
 | Minmus | 18 | 7 | 14 | B 7, V 6, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -475,7 +475,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 4 | 1 | 1 | V 2, B 1, OPM 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 188 | 9 | 162 | H 62, RVR 23, CS 8, IR 8, S 8, GUI 7, VN 7, L 5, CN 4 +40 |
+| (none derived) | 188 | 9 | 163 | H 62, RVR 23, CS 8, IR 8, S 8, GUI 7, VN 7, L 5, CN 4 +40 |
 
 ## Lanes per timeline operation
 
@@ -2519,8 +2519,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | SCN-1-scansat-map-across-rewind | operator | gloops-airshow | seam | - | rewind-to-launch, reload, warp, scene-change | ScanSatMaps | LIVE-PROVEN 2026-12-23 |
-| SCN-2-mod-added-after-launch-rewind | operator | gloops-airshow | seam | - | rewind-to-launch, warp, scene-change | ScanSatMaps | AUTHORED 2026-12-23, NEVER FLOWN |
-| SCN-3-mod-added-after-separation-refly | operator | gloops-airshow +inj rewind-b9 | seam | Kerbin | re-fly, revert, time-jump | ScanSatMaps | AUTHORED 2026-12-23, NEVER FLOWN |
+| SCN-2-mod-added-after-launch-rewind | operator | gloops-airshow | seam | - | rewind-to-launch, warp, scene-change | ScanSatMaps | LIVE-PROVEN 2026-12-23 |
+| SCN-3-mod-added-after-separation-refly | operator | gloops-airshow +inj rewind-b9 | seam | Kerbin | re-fly, revert, time-jump | ScanSatMaps | LIVE-PROVEN 2026-12-23 |
 
 ### SD (1)
 

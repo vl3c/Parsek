@@ -5,7 +5,8 @@ tier = "operator"
 #
 # The player's case: a mission was launched, SCANsat was installed later, and the player rewinds to
 # that launch. The rewind save holds no SCANsat data, so before the fix SCANsat stayed off until the
-# save was loaded from the main menu.#
+# save was loaded from the main menu.
+#
 # HOW THE SAVE COMES WITHOUT THE MOD. The fixture was made without SCANsat, and the one load here
 # goes straight into flight, which adds no scenario module of a newly installed mod (the main
 # menu's load and stock's F9 do; decompiled GamePersistence.UpdateScenarioModules callers).
@@ -18,10 +19,10 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): SCN-1 cannot carry this check, its save has the scenario
 # from its first load on purpose. Explicit-UT waits, no burns, no coasts, one pad recording.
 #
-# AUTHORED 2026-12-23, NEVER FLOWN.
-description = "AUTHORED 2026-12-23, NEVER FLOWN (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND): a pad flight launched before SCANsat had a scenario in the save, then a Rewind-to-Launch: the rewind adds SCANsat's scenario module, and SCANsat maps at the Space Center."
+# LIVE-PROVEN 2026-12-23 (run 2026-12-23_0213, PASS attempt 1, 169 s).
+description = "LIVE-PROVEN 2026-12-23 (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND): a pad flight launched before SCANsat had a scenario in the save, then a Rewind-to-Launch: the rewind adds SCANsat's scenario module, and SCANsat maps at the Space Center."
 instanceProfile = "modded-parts"
-tags = ["SCN-2", "scansat", "mod-progress", "rewind", "rewind-to-launch", "ingame-batch", "modded-parts", "timeline-ops"]
+tags = ["SCN-2", "scansat", "mod-progress", "rewind", "rewind-to-launch", "ingame-batch", "modded-parts", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/gloops-airshow"
