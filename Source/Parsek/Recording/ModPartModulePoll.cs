@@ -49,8 +49,18 @@ namespace Parsek
                 return ModPartModuleRow.SentClipState(row.Classify(state.ReadText(module)), sharedClipSpeed?.Invoke());
             ModPartStateRead read = row.WithVeto(row.WithPresence(row.Classify(state.ReadText(module)),
                 present != null ? present.ReadText(module) : null), veto?.ReadText(module));
-            return read == ModPartStateRead.On && panels != null && ModPartModulePoll.AnyPanelKept(part, panels)
+            return read == ModPartStateRead.On && panels != null && AnyPanelKept(part, panels)
                 ? ModPartStateRead.Off : read;
+        }
+
+        /// <summary>Whether one of the panels is still in sight on the part. The module unparents a
+        /// panel it throws and switches off the ones of a part that starts without them.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool AnyPanelKept(Part p, Transform[] panels)
+        {
+            for (int i = 0; panels != null && i < panels.Length; i++)
+                if (panels[i] != null && panels[i].gameObject.activeSelf && panels[i].IsChildOf(p.transform)) return true;
+            return false;
         }
 
         /// <summary>Whether one of the module's clips is this one.</summary>
@@ -208,16 +218,6 @@ namespace Parsek
         private static Transform[] FindPanels(Part p, PartModule module, ModPartModuleRow row)
             => p.partTransform != null ? p.FindModelTransforms(ModPartMember.ReadText(module, row.transformField)) : null;
 
-        /// <summary>Whether one of the panels is still in sight on the part. The module unparents a
-        /// panel it throws and switches off the ones of a part that starts without them.</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool AnyPanelKept(Part p, Transform[] panels)
-        {
-            for (int i = 0; panels != null && i < panels.Length; i++)
-                if (panels[i] != null && panels[i].gameObject.activeSelf && panels[i].IsChildOf(p.transform)) return true;
-            return false;
-        }
-
         /// <summary>Marks, in a snapshot of the live vessel, the named shrouds flagged as jettisoned
         /// whose panel is still on (<see cref="ModPartModuleRow.PanelKeptKey"/>). Never throws.</summary>
         internal static void StampKeptPanels(Vessel v, ConfigNode vesselNode)
@@ -233,7 +233,7 @@ namespace Parsek
                     {
                         ModPartModuleRow row = Array.Find(ModPartModuleTable.RowsOf(names[m]), r => r.transformField != null);
                         if (row == null || row.Classify(ModPartMember.ReadText(p.Modules[m], row.stateField)) != ModPartStateRead.On
-                            || !AnyPanelKept(p, FindPanels(p, p.Modules[m], row))) continue;
+                            || !ModPartModuleEntry.AnyPanelKept(p, FindPanels(p, p.Modules[m], row))) continue;
                         bool stamped = ApplyPanelStamp(vesselNode, p.persistentId, m, names[m]);
                         ParsekLog.Verbose("Snapshot", $"Named shroud still on: '{p.partInfo?.name ?? "unknown"}' " +
                             $"pid={p.persistentId} midx={m.ToString(CultureInfo.InvariantCulture)} module={names[m]} " +
