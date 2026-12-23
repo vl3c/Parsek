@@ -142,6 +142,9 @@ namespace Parsek
 
         internal bool IsStopped => stopped;
 
+        /// <summary>How many flights were begun to be opened.</summary>
+        internal int Opened => opens.Opened;
+
         internal RivalLaneVerdict VerdictOf(int slot) => verdicts[slot];
 
         private void Tick(double ut)

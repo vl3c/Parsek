@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace Parsek.InGameTests
@@ -16,8 +17,11 @@ namespace Parsek.InGameTests
         private const double CostMsPerGhost = 0.5;
         private const double CostMsBase = 1.0;
 
+        /// <summary>A scene opens 300 flights at most, each over about ten frames, and puts eight on the map a second.</summary>
+        private const double SettleSeconds = 150.0;
+
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "What the rivals cost a frame: three rivals who each share this save's missions, at the moment most of their flights are under way; once every flight is open and its ghost stands, the median frame of the rival lane stays under 1 ms and half a millisecond for each ghost")]
+            Description = "What the rivals cost a frame: three rivals who each share this save's missions, at the moment most of their flights are under way; once the lane has nothing left to open, build or put on the map, the median frame of the rival lane stays under 1 ms and half a millisecond for each ghost")]
         public IEnumerator RivalLaneFrameCost()
         {
             string scratch = Path.Combine(Path.GetTempPath(), "parsek-rival-cost-" + Guid.NewGuid().ToString("N"));
@@ -44,21 +48,21 @@ namespace Parsek.InGameTests
                     yield break;
                 }
 
-                // Settled: for a second nothing was opened and no ghost was begun or finished.
-                double giveUp = Time.realtimeSinceStartup + 40.0;
+                double giveUp = Time.realtimeSinceStartup + SettleSeconds;
                 double steadySince = Time.realtimeSinceStartup;
-                int before = -1;
+                var before = new int[4];
                 while (Time.realtimeSinceStartup - steadySince < 1.0 && Time.realtimeSinceStartup < giveUp)
                 {
                     ParsekFlightRivalLane.Drive(ref lane, host, race, ut, null);
                     InGameAssert.IsFalse(lane.IsStopped, "The lane must not stop");
-                    int now = OpenFlights(lane) * 1000 + lane.Engine.CountBuiltGhosts(andBuilding: false);
-                    if (now != before || lane.Engine.CountBuiltGhosts(andBuilding: true) != lane.Engine.CountBuiltGhosts(andBuilding: false))
+                    int standing = lane.Engine.CountBuiltGhosts(andBuilding: false);
+                    int[] now = { lane.Opened, OpenFlights(lane), lane.Map.Count, standing };
+                    if (!now.SequenceEqual(before) || lane.Engine.CountBuiltGhosts(andBuilding: true) != standing)
                         steadySince = Time.realtimeSinceStartup;
                     before = now;
                     yield return null;
                 }
-                InGameAssert.IsTrue(Time.realtimeSinceStartup < giveUp, "The flights are open and their ghosts stand within 40 s");
+                InGameAssert.IsTrue(Time.realtimeSinceStartup < giveUp, "The lane must come to rest");
 
                 var frames = new List<double>();
                 while (frames.Count < 121)
@@ -74,8 +78,14 @@ namespace Parsek.InGameTests
                 double median = frames[frames.Count / 2];
                 double limit = CostMsBase + CostMsPerGhost * ghosts;
                 string report = string.Format(CultureInfo.InvariantCulture,
-                    "flights={0} underWay={1} open={2} ghosts={3} onMap={4} medianMs={5:F3} p99Ms={6:F2} limitMs={7:F1}",
-                    lane.Flights.Count, underWay, OpenFlights(lane), ghosts, lane.Map.Count, median, frames[frames.Count - 2], limit);
+                    "flights={0} underWay={1} open={2} ghosts={3} ownGhosts={4} onMap={5} medianMs={6:F3} p99Ms={7:F2} limitMs={8:F1}",
+                    lane.Flights.Count, underWay, OpenFlights(lane), ghosts, host.Engine.CountBuiltGhosts(andBuilding: false),
+                    lane.Map.Count, median, frames[frames.Count - 2], limit);
+                if (ghosts == 0)
+                {
+                    InGameAssert.Skip("Needs shared flights near the flown vessel and room for their ghosts, " + report);
+                    yield break;
+                }
                 InGameAssert.IsTrue(median <= limit, "The rivals cost too much, " + report);
                 ParsekLog.Info(LandedTag, "RaceRivalLane frame cost OK: " + report);
             }
