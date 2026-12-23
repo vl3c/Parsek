@@ -817,7 +817,8 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 - Fix: (1) `SeamCrossingTracker` reads both sides at one live instant, that of the frame around the outer body; a ship that waits on the outer orbit still reads its jump. (2) `GhostPlaybackLogic.RecordedUTPastArrivalHold`, the one mapping from the held clock to the recorded instant, read by the span clock and by the early second copy, never answers before the entry once the wait has begun. Everything else is bit for bit the old mapping; landings, docks and deliveries do not move.
 - Tests: `ArrivalHoldSeamTests` (every unit and window, the lanes' own warp steps, a unit that rounds short, 20000 random clocks) and three cells of `SeamCrossingTrackerTests`; each half of the fix fails them when taken out.
 - Not this: arrivals that do not turn (moon tours, stations, duna-one) keep their 0.9 to 1.34 radii change AT the entry, REAIM-SOI-EDGE-ARRIVAL-JUMP and step S5.
-- Owed: V3L and V3L2 again. Both must print `from=Sun to=Eve|Duna verdict=clean ratio=0.00..`, with no `jump` or `unmeasured`, and no icon jump or line blink over the new 50x steps at both ends of the wait.
+- V3L2 PASS `2026-12-23_0012`, clean at 39 m. V3L `2026-12-23_0026` PARSEK-FAIL (build 091d3bfa7c) with both edges clean (44 m, 39 m) and 60 `unmeasured` lines after them, the third part of the instrument: a ghost's loop shift is registered each half second, so during the wait the census's recorded instant ran on 25 s and fell back, and it took the same ship for a new launch each time and counted every edge again. `SeamCrossingTracker.SameLaunch` now goes by the loop's own launch name on one map vessel (`AWaitingShip_IsOneFlight_WhileItsShiftLagsTheClock`, red without it on Eve 3).
+- Owed: V3L again. It must print `from=Sun to=Eve|Duna verdict=clean ratio=0.00..`, with no `jump` or `unmeasured`, and no icon jump or line blink over the new 50x steps at both ends of the wait.
 
 ---
 

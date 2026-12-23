@@ -1001,7 +1001,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     is the same, whatever the launch token, or the loop's own token is (a hold moves the offset). An
     `r` token counts restarts per map vessel, so it names no launch on another one. Ghosts that left the
     map are settled before the frame's ghosts are read, so a vessel replaced within one frame keeps its
-    change.
+    change. A map vessel's offset is registered each half second, so while its clock waits the recorded
+    instant read from it runs on and falls back (25 s at 50x): on one map vessel the loop's own token
+    alone names the flight then, as long as the live clock has not run back.
   - A RE-AIMED loop's legs do not meet at the recorded instants, so its drawn body, not its clock, says
     which leg it is on. The changes up to the first leg ahead around that body are counted when it is
     drawn, read on that frame (`readAt=frame`) against the ghost's fresh seed; a step over 600 s is
