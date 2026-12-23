@@ -189,7 +189,7 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static SkinnedMeshRenderer PrefabBody(string partName)
+        internal static SkinnedMeshRenderer PrefabBody(string partName)
             => PartLoader.getPartInfoByName(partName)?.partPrefab?.FindModuleImplementing<KerbalEVA>()?.bodyMesh;
 
         private static uint Pid(int index) => (uint)(100000 + index * 1111);
@@ -201,7 +201,7 @@ namespace Parsek.InGameTests
             return part.GetComponentsInChildren<Renderer>(true);
         }
 
-        private static Renderer Body(GameObject ghost, int index, SkinnedMeshRenderer prefabBody)
+        internal static Renderer Body(GameObject ghost, int index, SkinnedMeshRenderer prefabBody)
         {
             Renderer body = PartRenderers(ghost, index).OfType<SkinnedMeshRenderer>()
                 .FirstOrDefault(r => r.sharedMesh == prefabBody.sharedMesh);
@@ -213,7 +213,7 @@ namespace Parsek.InGameTests
             => renderers.Length > 0 && renderers.All(r => r.sharedMaterials.Length > 0
                 && r.sharedMaterials.All(m => m != null && m.mainTexture == marker));
 
-        private static Recording BuildRecording(string[] parts)
+        internal static Recording BuildRecording(string[] parts)
         {
             var snapshot = new ConfigNode("VESSEL");
             snapshot.AddValue("name", "ParsekTest_Dressing");

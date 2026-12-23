@@ -1109,7 +1109,8 @@ exception to the "no threads" rule.
 - Source: r3-export-and-exchange.md:930-935; design 15.9 (lines 2239-2243) and 13.B (line 1849)
   ask for this yes. Waits: R3E-23, R6-10. Spike first: S8. Class: AFTER-SPIKE S8.
 
-**Q-19 Should the two replacement suit sets appear in the stock suit picker?**
+**Q-19 Should the two replacement suit sets appear in the stock suit picker?** (Moot 2026-12-23:
+stock's own blue and orange base suits are used, R5-12.)
 - Options: (a) yes: every save, single player too, lists two extra suits in the Astronaut
   Complex; (b) no: they are applied only to race kerbals and rival ghosts, and single-player
   saves see nothing new.
@@ -1119,8 +1120,8 @@ exception to the "no threads" rule.
   Class: AFTER-SPIKE S3. Note: (a) puts a race item into every single-player save, which design
   0 (line 113) and 15.8 rule out unless you allow it.
 
-**Q-20 Where does the replacement suit art come from?** The expansions' textures cannot be
-shipped.
+**Q-20 Where does the replacement suit art come from?** (Answered by S3, 2026-12-23: the base game
+has both suits, R5-12.) The expansions' textures cannot be shipped.
 - Options: (a) original stock-like art drawn for Parsek (needs an artist, ships files); (b)
   Parsek recolors the player's own base suit in memory at load (nothing shipped).
 - Recommended: (b) first; (a) only if it looks wrong.

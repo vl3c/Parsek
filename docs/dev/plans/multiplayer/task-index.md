@@ -380,12 +380,12 @@ went.
 | R5-04 | Ghost map vessels carry the style (A5) | S | P3-04, R5-03 | - | S3a (colors); in-file order after R3W-17 | r5 Q3 (answered: a) | no (read by R3W-18) | - | merged #3451 |
 | R5-05 | Parsek-drawn map overlays take the style (c... | S | R5-03 | - | - | r3w Q2 = b only (assumed a: not built) | no | - | merged #3451 |
 | R5-06 | Watch overlay title carries the prefix (con... | S | P3b-03, R5-03, R3W-26 | - | - | deferred with P3b, R3W-26 | no | - | 12 |
-| R5-07 | The look table's visual half (RaceCore) | S | R1-03 | - | S3a, S3b (placeholder colors) | - | in-game | - | merged #3441 |
-| R5-08 | The rival ghost dresser (RaceWorld) | M | R5-02, R5-07, R5-12 | S3 | - | - | in-game | - | 2 |
+| R5-07 | The look table's visual half (RaceCore) | S | R1-03 | - | S3a, S3b (done 2026-12-23) | - | in-game | - | merged #3441 |
+| R5-08 | The rival ghost dresser (RaceWorld) | M | R5-02, R5-07, R5-12 | - | - | - | in-game | - | 0 (in review) |
 | R5-09 | The rival lane wears the looks and colors | M | R3W-09, R3W-15, R3W-18, R3W-20, R3W-21, R5-03, R5-04, R5-08 | - | S3c | - | in-game | - | 12 |
 | R5-10 | The dress rules (RaceCore, pure) | S | R5-07 | S3 | - | - | no | R5-11 | 3 |
 | R5-11 | `RaceLooks`: own roster dressing | M | R1-03, R1-08, R1-09, R5-08, R5-10, R5-12 | S3 | - | - | in-game | - | 3 |
-| R5-12 | The replacement suit sets | M | R3W-02 | S3 | - | r5 Q1, Q2 | in-game | - | 1 |
+| R5-12 | The replacement suit sets (stock's own suits) | S | R3W-02 | S3 (answered) | - | - | in-game | R5-08 | 0 (in review) |
 | R5-13 | A harness lane pins the `RaceLooks` category | - | dropped: work moved to T-29 | - | - | - | - | - | - |
 | R5-14 | Block the suit choice of the stock suit picker in a race save | M | R5-11, R1-04 | - | - | - | in-game | - | 4 |
 
@@ -709,10 +709,10 @@ One agent per track, tasks in order.
 | Exchange facts | - | R3E-08, R3E-13 | R3E-08 and R3E-13 one batch each | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs` |
 | Rival lane | R3W-03 (being built) | - | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
 | Engine and lane | - | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
-| Board | R4-01 with R4-02 (built) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
+| Board | R4-01 with R4-02 (in review) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-03, R2-04, R2-06, R2-07, R2-08 (in review) | R2-02 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
 | Harness | - | T-46; T-48 (its writer), T-29 when T-13 is in | T-44's lane RACE-20 is owed | the race specs, `test_hlib.py` |
-| Looks | - | R5-08, R5-12 (after S3) | R5-07 on H15 (8 cells) is owed | `RaceCore/`, `GhostVisualBuilder.cs` |
+| Looks | R5-08 with R5-12 (in review) | R5-10, R5-11 | R5-07 on H15 (8 cells) is owed | `RaceCore/`, `GhostVisualBuilder.cs` |
 | Spikes | - | S2, S9, S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
 
 What still waits for a spike, beside its other needs: R2-12 for S1b; R2-09, R2-10 and R2-15 for S2;
@@ -1103,7 +1103,7 @@ lanes (wave 8).
 | R1-23 | The test game key in the race manifest | 2 |
 | T-13 | Lane RACE-1-setup-create-join | 2 |
 | T-29 | In-game race context helper and the Space Center host lane RACE-9 | 2 |
-| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | 3 |
+| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | 3 (staging half merged #3483) |
 
 ### F.3 MS-1c Headless skeleton: two machines, one board (22 tasks, 4 merged; left: waves 1 to 7)
 
@@ -1393,17 +1393,17 @@ DO / SEE: each player's kerbals wear their look's suit at the Space Center and o
 rival's EVA ghost wears the rival's look even without Making History; the stock suit picker is
 blocked in a race save and free in a single-player one.
 
-Exit proof: `RaceLooks` on RACE-9, including `SuitChoiceBlockedInRaceSave` and
-`ReplacementSetsResolve` (R5-11, R5-14, R5-12); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
+Exit proof: `RaceLooks` on RACE-9, including `SuitChoiceBlockedInRaceSave`
+(R5-11, R5-14); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
 RACE-10 (R5-09); the `GhostVisuals` cells on H15 (R5-02, R5-08); `RaceLookDresserDecideTests`
-and `RaceLookDressTests`; R5-12's zip-listing cell; the single-player halves on RACE-20
+and `RaceLookDressTests`; the single-player halves on RACE-20
 (R5-11's log contract, R5-14's `SuitChoiceFreeInSinglePlayer`).
 
 | Id | Title | Wave |
 |---|---|---|
 | R5-02 | Ghost build: a material override at the clo... | merged #3405 |
-| R5-12 | The replacement suit sets | 1 |
-| R5-08 | The rival ghost dresser (RaceWorld) | 2 |
+| R5-12 | The replacement suit sets (stock's own suits) | 0 (in review) |
+| R5-08 | The rival ghost dresser (RaceWorld) | 0 (in review) |
 | R5-10 | The dress rules (RaceCore, pure) | 3 |
 | R5-11 | `RaceLooks`: own roster dressing | 3 |
 | R5-14 | Block the suit choice of the stock suit picker in a race save | 4 |
