@@ -82,8 +82,10 @@ required  = [
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=CrewReservationLive scene=FLIGHT",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=LoopTailTurn scene=FLIGHT",
   "BATCH_COMPLETE v1 total=20 passed=9 failed=0 skipped=11 category=multi:5 scene=FLIGHT",
-  # The two placement readings: the fall past Ike stays one path, the dropped stage turns with Kerbin.
-  "loop tail past Ike: turnDeg=-10[0-9]\\.[0-9] enterGapKm=[0-9.]+ leaveGapKm=[0-9.]+ rawEnterGapKm=[0-9.]+ rawLeaveGapKm=[0-9.]+ worstMapM=[0-9.]+ ",
+  # The two placement readings: the fall past Ike stays one path (with
+  # and without recorded points before it), the dropped stage turns with Kerbin.
+  "loop tail past Ike: points=0 turnDeg=-10[0-9]\\.[0-9] enterGapKm=[0-9.]+ leaveGapKm=[0-9.]+ rawEnterGapKm=[0-9.]+ rawLeaveGapKm=[0-9.]+ worstMapM=[0-9.]+ ",
+  "loop tail past Ike: points=2 turnDeg=-10[0-9]\\.[0-9] enterGapKm=[0-9.]+ leaveGapKm=[0-9.]+ rawEnterGapKm=[0-9.]+ rawLeaveGapKm=[0-9.]+ worstMapM=[0-9.]+ ",
   "landing rider turn Kerbin: cases=2 worstLatDeg=",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
