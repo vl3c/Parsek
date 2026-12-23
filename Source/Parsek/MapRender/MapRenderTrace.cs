@@ -994,6 +994,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: does a conic icon step end on a time jump's settle frame in a turning world frame? The
+        /// clock has moved but <c>Planetarium.InverseRotAngle</c> has not, so the turn read for the pair
+        /// is not the turn the positions carry (lane V3S: 3.81 degrees, 229 s of Kerbin's spin, read as 0).
+        /// Such a step is not judged; one that stays wrong is reported by the off-orbit check.
+        /// </summary>
+        internal static bool IsJumpStepInTurningFrame(
+            RotatingFrameCompensation.PairKind framePair, int currentFrame, int lastTimeJumpFrame)
+        {
+            return framePair == RotatingFrameCompensation.PairKind.Rotating
+                && IsTimeJumpSettleFrame(currentFrame, lastTimeJumpFrame);
+        }
+
+        /// <summary>
         /// Pure: is a ghost's stock map icon off the screen this frame? True when Parsek suppresses it
         /// or when its orbit renderer's <c>drawIcons</c> reads <c>NONE</c> (a loop member outside its
         /// run's window is hidden that way with the suppression flag already cleared; stock draws no node

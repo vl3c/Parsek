@@ -327,7 +327,7 @@ namespace Parsek
                         // the same shift. A re-aimed parent's is its launch cut's: a stage dropped
                         // after the cut parking orbit moves with the ship. 0 for every other parent.
                         double parentKnobShift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
-                            parentIdx, ctx.currentUT, parentLoopUT, currentLoopUnits);
+                            parentIdx, ctx.currentUT, parentLoopUT, currentLoopUnits, i);
                         if (state != null)
                             state.bodyFixedShiftSeconds = parentKnobShift;
                         // A turned rider is stamped before anything places it or measures its
@@ -339,7 +339,7 @@ namespace Parsek
                         {
                             LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle);
                             if (state != null)
-                                state.launchCut = launchCutUnit.Value.LaunchCutForCycle(parentCycle);
+                                state.launchCut = launchCutScope;
                         }
                         try
                         {

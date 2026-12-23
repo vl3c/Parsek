@@ -1095,6 +1095,27 @@ class V16CalibrationSeedTests(unittest.TestCase):
                     + self.PARK_FRACTION * (self.SPAN_END - self.LAST_SEG_END))
         self.assertAlmostEqual(uts[3], round(anchor + park_off), delta=0.5)
 
+    def _seam_waits(self):
+        """The 1x waits right after each cycle's -60 s jump."""
+        cmds = [s.get("cmd") for s in self.m["driver"]["steps"]]
+        jumps = [i for i, c in enumerate(cmds) if c == "TimeJump"]
+        return [d for d in _dwells(self.m) if d[0] in (jumps[1] + 1, jumps[5] + 1)]
+
+    def _census_dwell(self):
+        rest = [d for d in _dwells(self.m) if d not in self._seam_waits()]
+        self.assertEqual(1, len(rest))
+        return rest[0]
+
+    def test_each_cycle_waits_on_its_last_leg_before_the_seam(self):
+        """A copy is drawn about ten frames after a jump, and only copy 0 is on
+        the leg that leads into Laythe: with the jumps back to back the seam check
+        never measured it (`2026-12-23_0439`)."""
+        waits = self._seam_waits()
+        self.assertEqual(2, len(waits))
+        for _index, seconds in waits:
+            self.assertGreaterEqual(seconds, 5.0)
+            self.assertLess(seconds, 60.0, "the wait runs over the seam")
+
     def test_the_park_epoch_is_inside_the_parked_tail_not_just_the_phase(self):
         """WHY THE PARK OFFSET'S BASE MOVED, pinned so nobody "restores" the
         V14M/V15M fraction-of-the-whole-phase form here.
@@ -1115,9 +1136,8 @@ class V16CalibrationSeedTests(unittest.TestCase):
         clearance = (anchor + (self.SPAN_END - self.UT0)) - park_ut
         self.assertGreater(clearance, 100.0)
         # The 1x dwell must fit inside that clearance with 4x margin.
-        dwells = _dwells(self.m)
-        self.assertEqual(1, len(dwells))
-        self.assertGreater(clearance, 4.0 * dwells[0][1],
+        dwell = self._census_dwell()
+        self.assertGreater(clearance, 4.0 * dwell[1],
                            "the 1x dwell has under 4x margin against the "
                            "recorded tail remaining at the park epoch")
 
@@ -1183,9 +1203,8 @@ class V16CalibrationSeedTests(unittest.TestCase):
         # seconds are a floor on its wall seconds; the poll floor no longer bounds
         # anything (an inert step is one frame since PR #2017).
         window = 5.0               # ParsekLog.VerboseRateLimited(..., 5.0)
-        dwells = _dwells(self.m)
-        self.assertEqual(1, len(dwells))
-        self.assertGreaterEqual(dwells[0][1], 2.0 * window,
+        dwell = self._census_dwell()
+        self.assertGreaterEqual(dwell[1], 2.0 * window,
                                 "the 1x dwell does not clear the rate-limiter "
                                 "window twice")
 
@@ -1194,9 +1213,8 @@ class V16CalibrationSeedTests(unittest.TestCase):
         census emission (the third cycle-1 bracket jump) and the cycle-2 one, or
         they buy no separation at all."""
         cmds = [s.get("cmd") for s in self.m["driver"]["steps"]]
-        dwells = _dwells(self.m)
-        self.assertEqual(1, len(dwells))
-        first_tick = last_tick = dwells[0][0]
+        dwell = self._census_dwell()
+        first_tick = last_tick = dwell[0]
         jumps = [i for i, c in enumerate(cmds) if c == "TimeJump"]
         # 4 cycle-1 jumps, then the block, then the 4 cycle-2 jumps.
         self.assertGreater(first_tick, jumps[3])

@@ -114,6 +114,10 @@ namespace Parsek.Reaim
             /// <summary>No member or loop rider touches the launch planet's ground or air
             /// (<see cref="ReasonLaunchOrbitOnly"/>).</summary>
             public bool LaunchOrbitOnly;
+            /// <summary>A flight aimed from a burn round the Sun (<see cref="KeptFirstLeg"/>): one that never
+            /// touches the launch planet turns where it stands, and nothing else of the unit may be round
+            /// the Sun, where only the transfer member turns.</summary>
+            public bool KeepsFirstLeg;
             /// <summary>A member or loop rider is drawn past the timing span.</summary>
             public bool FallsPastSpan;
             public Recording TransferMember;
@@ -166,7 +170,8 @@ namespace Parsek.Reaim
             double day = Math.Abs(i.LaunchDaySeconds);
             if (!fromMoon && (!(day > 0.0) || !(day <= MaxLaunchDaySeconds)))
                 return ReasonLaunchDay;
-            if (!fromMoon && i.LaunchOrbitOnly)
+            bool inPlace = i.KeepsFirstLeg && i.LaunchOrbitOnly;
+            if (!fromMoon && i.LaunchOrbitOnly && !inPlace)
                 return ReasonLaunchOrbitOnly;
             if (!HasExitState(i))
                 return ReasonExitState;
@@ -176,7 +181,15 @@ namespace Parsek.Reaim
             Func<string, string> refOf = i.ReferenceBodyOf;
             if (AnyRecording(i, r => HoldsMisplacedDataAfterExit(r, tm, launch, exit, refOf), out detail))
                 return ReasonLaunchDataAfterExit;
-            if (!fromMoon && double.IsNaN(LaunchHoldUT(i, out detail)))
+            string sun = i.CommonAncestor;
+            double from = i.SpanStartUT, arrival = i.RecordedArrivalUT;
+            // A stage that leaves the target for the Sun is none of the first leg's: it stays where every aimed
+            // landing's does. A member there may be the way home, which this loop does not aim.
+            if (i.KeepsFirstLeg && AnyRecording(i, r => !ReferenceEquals(r, tm)
+                    && !(r.IsDebris && r.StartUT >= arrival) && OrbitArrivalTurn.AnyBodyAfter(
+                    r, from, b => string.Equals(b, sun, StringComparison.Ordinal)), out detail))
+                return KeptFirstLeg.ReasonOtherAtSun;
+            if (!fromMoon && !inPlace && double.IsNaN(LaunchHoldUT(i, out detail)))
                 return ReasonNoCoastBeforeExit;
             detail = null;
             if (i.Members != null)
@@ -203,7 +216,10 @@ namespace Parsek.Reaim
                     return ReasonDebrisNotTurnable;
                 }
             }
-            return i.FallsPastSpan ? ReasonFallPastSpan : null;
+            // A loop aimed from its burn flies as recorded when refused, so it has no aimed look with a falling
+            // copy per launch to keep: with the hold on, each launch's fall plays on in the wait
+            // (TryComputeFallLoopUT). A launch turned in place has no hold.
+            return i.FallsPastSpan && (!i.KeepsFirstLeg || inPlace) ? ReasonFallPastSpan : null;
         }
 
         private static bool AnyRecording(in EligibilityInputs i, Func<Recording, bool> test, out string id)

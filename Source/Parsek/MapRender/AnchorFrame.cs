@@ -16,7 +16,8 @@ namespace Parsek.MapRender
     /// Phase 7).</para>
     ///
     /// <para><b>Loud-assertion carry-forward (design §6, <c>RenderSegment.cs:94-98</c>):</b> a
-    /// <see cref="ParentAnchoredChild"/> is NEVER handed a re-aimed / generated segment list. The
+    /// <see cref="ParentAnchoredChild"/> is NEVER handed a generated segment list (its own orbits
+    /// turned with the window are no such list, <see cref="PhaseFactory.IsOwnListTurned"/>). The
     /// factory/assembler must keep that failure loud (assert) rather than silently body-framing it, so
     /// the transfer-leg-debris fail-closed (Phase 7) degrades loudly, not silently.</para>
     /// </summary>

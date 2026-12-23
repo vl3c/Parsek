@@ -1,0 +1,814 @@
+// ---- whole routes: the page part
+const E = (i) => document.getElementById(i),
+  MO = [
+    ["plan", "Planned rules"],
+    ["old", "Today's game"],
+  ];
+let ST = [],
+  BK = false,
+  mo = "plan",
+  R,
+  RU = {},
+  T = 0,
+  END = 1,
+  T0 = 0,
+  go = false,
+  lt = 0,
+  vw = "auto",
+  DR = null;
+const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
+  K = () => RU[mo] || [],
+  nl = (s) =>
+    s.g
+      ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
+      : `${The(s.b)}, ${km(s.h)}`;
+const nm = (p) => "stop " + p.o.no,
+  KSC = { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6 },
+  OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
+  GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
+const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
+  EXR = [
+    ["Space Center to station", () => [[ksc(), OR("Kerbin", 150)], false]],
+    ["Three stations in a row", () => [[OR("Kerbin", 100), OR("Kerbin", 250), OR("Kerbin", 500)], false]],
+    ["Station, Mun station, Mun base", () => [[OR("Kerbin", 100), OR("Mun", 20), GD("Mun", 10, 20)], false]],
+    ["Mun base to Mun station", () => [[GD("Mun", 5, 30), OR("Mun", 20)], false]],
+    ["Space Center, station, Minmus base", () => [[ksc(), OR("Kerbin", 100), GD("Minmus", 0, 10)], false]],
+    ["Space Center to Duna base", () => [[ksc(), GD("Duna", 10, 40)], false]],
+    ["Duna and Ike tour", () => [[ksc(), OR("Kerbin", 100), OR("Duna", 60), GD("Ike", 0, 0)], false]],
+    ["Laythe base to Vall station", () => [[GD("Laythe", 5, 60), OR("Laythe", 70), OR("Vall", 20)], false]],
+    ["Kerbin hop", () => [[ksc(), GD("Kerbin", 20, 10)], false]],
+  ];
+// ---- why a wait happens
+const inPlace = (l) => {
+    const c = l.c;
+    return c.turn
+      ? `${c.k1 ? The(c.k1) : cap(nm(l.X))} and ${c.k2 ? the(c.k2) : nm(l.Y)} are in the right position to each other`
+      : mo == "plan" && turns(l)
+        ? `${cap(nm(c.k1 ? l.Y : l.X))} and ${the(c.k1 || c.k2)} fit together`
+        : `${the(c.k1 || c.k2)} is back at its recorded place`;
+  },
+  cap = (s) => s[0].toUpperCase() + s.slice(1),
+  low = (s) => (/^The /.test(s) ? "the " + s.slice(4) : s);
+function why2(p) {
+  const r = p.r,
+    l = r.l,
+    X = l.X,
+    Y = l.Y;
+  if (p.k == "load") return "the planned stop";
+  if (p.k == "circ")
+    return l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
+  if (p.k == "circ2")
+    return r.hold
+      ? "today the ship is held far out until the landing site is under it"
+      : Y.g
+        ? "until the landing site has turned under the ship"
+        : `until ${nm(Y)} comes round`;
+  if (p.k == "wait")
+    return mo == "old"
+      ? "the game times the next flight here, or it is as recorded"
+      : l.kind == "cross"
+        ? `until ${low(inPlace(l))}`
+        : l.kind == "same"
+          ? mo == "plan" && turns(l)
+            ? `until ${nm(X)} and ${nm(Y)} are the right distance apart`
+            : `until ${nm(X)} and ${nm(Y)} are close enough to meet for circling to do the rest`
+          : "";
+  if (p.k == "trip") {
+    const e = Math.max(r.x, 0);
+    return e >= 0.05 ? `${nf(e, e < 10 ? 1 : 0)} m/s extra fuel in all` : "";
+  }
+  return "";
+}
+function what(p) {
+  const l = p.r.l,
+    X = l.X,
+    Y = l.Y,
+    r = p.r;
+  return {
+    load: `${X.g ? "On the ground" : "Docked"} at ${nm(X)}, loading and unloading`,
+    wait: `${X.g ? "Waits on the ground" : "Waits docked"} at ${nm(X)}`,
+    up: `Takes off from ${nm(X)}`,
+    circ: `Circles ${the(X.b)}, ${r.n} lap${r.n > 1 ? "s" : ""} of ${dur(r.Tp)}`,
+    trip:
+      l.kind == "hop"
+        ? `Flies to ${nm(Y)}`
+        : `Flies ${l.kind == "cross" ? `from ${the(X.b)} to ${the(Y.b)}` : `up or down to ${nm(Y)}`.replace("up or down", Y.o.r > X.o.r * 1.0001 ? "up" : Y.o.r < X.o.r * 0.9999 ? "down" : "across")}`,
+    circ2: r.hold
+      ? `Waits far out from ${the(Y.b)}`
+      : `Circles ${the(Y.b)}, ${r.nb} lap${r.nb > 1 ? "s" : ""} of ${dur(r.Tb)}`,
+    down: `Lands at ${nm(Y)}`,
+  }[p.k];
+}
+// ---- where things are
+const bang = (k, u) => O[k].l0 + (TAU * u) / O[k].T,
+  pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)],
+  rotv = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+const grd = (s) => O[s.b].R * Math.cos(s.lat * RAD),
+  spot = (o, u) => pol(o.g ? O[o.b].R * Math.cos(o.lat * RAD) : o.r, R.ang(o, u));
+const frameOf = (p) =>
+  p.k == "trip"
+    ? p.r.l.kind == "cross"
+      ? p.r.l.c.anc
+      : p.r.l.X.b
+    : p.k == "circ2" || p.k == "down"
+      ? p.r.l.Y.b
+      : p.r.l.X.b;
+const otherEnd = (p) => {
+  const r = p.r,
+    b = p.k == "circ" ? r.l.X : r.l.Y,
+    T = p.k == "circ" ? r.Tp : r.Tb;
+  return 2 * Math.cbrt(O[b.b].mu * (T / TAU) ** 2) - b.o.r;
+};
+function ship(p, u) {
+  const r = p.r,
+    l = r.l,
+    X = l.X,
+    Y = l.Y,
+    f = Math.min(1, Math.max(0, (u - p.a) / (p.b - p.a)));
+  if (p.k == "load" || p.k == "wait") return spot(X.o, u);
+  if (p.k == "up") {
+    const q = Math.sin((f * Math.PI) / 2);
+    return pol(grd(X) + (X.o.r - grd(X)) * q, R.ang(X.o, p.a) + X.sw * f * f);
+  }
+  if (p.k == "down") {
+    const g = 1 - f,
+      q = Math.sin((g * Math.PI) / 2);
+    return pol(grd(Y) + (Y.o.r - grd(Y)) * q, R.ang(Y.o, p.b) - Y.sd * g * g);
+  }
+  if (p.k == "circ") return rotv(pos(O[X.b].mu, X.o.r, otherEnd(p), u - p.a), R.ang(X.o, r.L) + X.sw);
+  if (p.k == "circ2")
+    return r.hold ? null : rotv(pos(O[Y.b].mu, Y.o.r, otherEnd(p), u - p.a), R.ang(Y.o, r.dock) - Y.sd);
+  if (l.kind == "hop") {
+    const v = (s) => [
+        Math.cos(s.lat * RAD) * Math.cos(s.lon * RAD),
+        Math.cos(s.lat * RAD) * Math.sin(s.lon * RAD),
+        Math.sin(s.lat * RAD),
+      ],
+      a = v(X),
+      b = v(Y),
+      w = l.arc || 1e-6,
+      s = Math.sin(w) || 1e-6,
+      m = Math.sin((1 - f) * w) / s,
+      n = Math.sin(f * w) / s,
+      h = 1 + 4 * f * (1 - f) * Math.min(0.35, 0.08 + w * 0.12);
+    return rotv([(m * a[0] + n * b[0]) * h * O[X.b].R, (m * a[1] + n * b[1]) * h * O[X.b].R], (TAU * u) / X.o.T);
+  }
+  if (l.kind == "same") return rotv(pos(O[X.b].mu, X.o.r, Y.o.r, f * l.c.tau), R.ang(X.o, r.L) + X.sw);
+  const c = l.c,
+    off = mo == "old" && r.miss >= 1e9,
+    Gt = off ? l.G0 : r.G,
+    Et = off ? l.E0 : r.E,
+    g1 = c.k1 ? bang(c.k1, Gt) : R.ang(X.o, off ? l.s0 : r.L) + X.sw,
+    g2 = c.k2 ? bang(c.k2, Et) : R.ang(Y.o, off ? l.e0 : r.dock) - Y.sd,
+    sw = c.turn ? mod(g2 - g1, TAU) : Math.PI;
+  const e = Math.abs(c.r1 - c.r2) / (c.r1 + c.r2),
+    out = c.r1 < c.r2,
+    Ek = kep(Math.PI * f + (out ? 0 : Math.PI), e),
+    nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(Ek / 2), Math.sqrt(1 - e) * Math.cos(Ek / 2)),
+    w = f >= 1 ? Math.PI : mod(nu - (out ? 0 : Math.PI), TAU) || 0;
+  return pol(((c.r1 + c.r2) / 2) * (1 - e * Math.cos(Ek)), g1 + (w * sw) / Math.PI);
+}
+// moments of a trip that lie evenly along its path
+const even = (p, j) => {
+  const l = p.r.l,
+    c = l.c;
+  if (p.k != "trip" || !c) return j;
+  const a = l.kind == "cross" ? c.r1 : l.X.o.r,
+    b = l.kind == "cross" ? c.r2 : l.Y.o.r,
+    e = Math.abs(a - b) / (a + b),
+    g = (x) => x - (e * Math.sin(Math.PI * x)) / Math.PI;
+  return a < b ? g(j) : 1 - g(1 - j);
+};
+const inside = (b, f) => {
+    for (; b; b = O[b].par) if (O[b].par == f) return b;
+    return null;
+  },
+  run = () => {
+    const q = K();
+    let i = q.findIndex((r) => T <= r.end);
+    if (i < 0) i = q.length - 1;
+    return i;
+  },
+  phase = (r, u) => r.ph.find((p) => u <= p.b) || r.ph[r.ph.length - 1];
+// ---- the drawing
+const bodiesIn = () => {
+  const s = new Set();
+  R.P.forEach((p) => s.add(p.b));
+  R.legs.forEach((l) => l.kind == "cross" && s.add(l.c.anc) && [l.c.k1, l.c.k2].forEach((k) => k && s.add(k)));
+  return NAMES.filter((n) => s.has(n));
+};
+function draw() {
+  const q = K(),
+    id = "rorb";
+  if (!q.length) {
+    E(id).innerHTML = '<text x="280" y="250" text-anchor="middle">No launch found</text>';
+    return;
+  }
+  const i = run(),
+    r = q[i],
+    p = T < r.L ? null : phase(r, T),
+    p1 = p || r.ph[0],
+    b = vw == "auto" ? frameOf(p1) : vw,
+    l = p1.r.l,
+    W = 560,
+    H = 520;
+  // what has to fit
+  let m = O[b].R;
+  const auto = vw == "auto";
+  if (auto) {
+    if (p1.k == "trip" && l.kind == "cross") m = Math.max(l.c.r1, l.c.r2);
+    else {
+      for (const s of [l.X, l.Y])
+        if (s.b == b && !(l.kind == "cross" && s.b != frameOf(p1)))
+          m = Math.max(m, s.o.g && l.kind == "hop" ? s.o.r : s.o.r);
+      for (const z of r.ph)
+        if (z.r === p1.r && frameOf(z) == b && (z.k == "circ" || (z.k == "circ2" && !z.r.hold)))
+          m = Math.max(m, otherEnd(z));
+    }
+  } else {
+    R.ob.forEach((o) => {
+      if (o.b == b) m = Math.max(m, o.r);
+    });
+    bodiesIn().forEach((n) => {
+      if (O[n].par == b) m = Math.max(m, O[n].a);
+    });
+  }
+  const k = (H / 2 - 34) / m,
+    cx = W / 2,
+    cy = H / 2,
+    pr = (v) => [cx + k * v[0], cy - k * v[1]],
+    far = 290 / k;
+  let s = `<text x="4" y="18" class="hd">Around ${the(b)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(b == "Sun" ? 6 : 4, k * O[b].R)}" fill="${COL[b]}"/>`,
+    top = "";
+  const D = (pts) =>
+    pts
+      .map((v, j) => {
+        const z = pr(v);
+        return (j ? "L" : "M") + z[0].toFixed(1) + " " + z[1].toFixed(1);
+      })
+      .join("");
+  const mark = (v, cl, t, rr, dy) => {
+    const z = pr(v);
+    if (Math.hypot(z[0] - cx, z[1] - cy) > 300) return "";
+    return `<g transform="translate(${z[0].toFixed(1)} ${z[1].toFixed(1)})"><circle r="${rr}" fill="${cl}" stroke="var(--bg)" stroke-width="2"/><text y="${dy}" text-anchor="middle" class="tg">${t}</text></g>`;
+  };
+  for (const n of bodiesIn())
+    if (O[n].par == b && O[n].a < far * 1.02) {
+      s += `<circle cx="${cx}" cy="${cy}" r="${k * O[n].a}" fill="none" stroke="var(--soft)" stroke-width="1.3" opacity=".7"/>`;
+      top += mark(pol(O[n].a, bang(n, T)), COL[n], n, k * O[n].a > 30 ? 7 : 4.5, -13);
+    }
+  R.ob.forEach((o, j) => {
+    if (o.b != b) return;
+    const z = (o.g ? O[b].R : o.r) * k;
+    if (!o.g && o.r < far)
+      s += `<circle cx="${cx}" cy="${cy}" r="${z}" fill="none" stroke="${sc(o.no - 1)}" stroke-width="2"/>`;
+    if (z > 12) top += mark(spot(o, T), sc(o.no - 1), o.no, o.g ? 6 : 8, -12);
+  });
+  // this run's path seen from here
+  for (const z of r.ph) {
+    if (frameOf(z) != b || z.k == "load" || z.k == "wait" || (z.r.hold && z.k == "circ2")) continue;
+    const lap = z.k == "circ" ? z.r.Tp : z.k == "circ2" ? z.r.Tb : z.b - z.a,
+      N = z.k == "up" || z.k == "down" ? 24 : 90,
+      at = [];
+    for (let j = 0; j <= N; j++) at.push(ship(z, z.a + lap * even(z, j / N)));
+    const now = z === p;
+    s += `<path d="${D(at)}" class="${now ? "cir" : "plan"}" ${now ? "" : 'opacity=".75"'}/>`;
+    if (now && (z.k == "trip" || z.k == "up" || z.k == "down")) {
+      const f = (T - z.a) / (z.b - z.a),
+        d = [];
+      for (let j = 0; j <= N; j++) {
+        const u = even(z, j / N);
+        if (u < f) d.push(ship(z, z.a + (z.b - z.a) * u));
+      }
+      d.push(ship(z, T));
+      s += `<path d="${D(d)}" class="cir" style="stroke-width:5"/>`;
+    }
+  }
+  s += top;
+  q.forEach((w, j) => {
+    if (j != i && !(T >= w.L && T <= w.end)) return;
+    const y = j == i ? p1 : phase(w, T),
+      at = j == i && !p ? spot(w.o[0].l.X.o, T) : null,
+      f = frameOf(y);
+    let v = null;
+    if (at && f == b) v = at;
+    else if (f == b) v = ship(y, T);
+    else {
+      const c = inside(f, b);
+      if (c) v = pol(O[c].a, bang(c, T));
+    }
+    if (v) s += mark(v, "var(--ship)", q.length > 1 ? "Ship " + (j + 1) : "Ship", j == i ? 6 : 4.5, 20);
+  });
+  E(id).innerHTML = s;
+}
+// ---- timelines
+const KN = { circ: "c", circ2: "c", trip: "f", up: "f", down: "f", load: "l", wait: "w" },
+  FI = {
+    c: 'fill="var(--ship)" opacity=".32"',
+    f: 'fill="var(--ship)"',
+    l: 'fill="var(--ink)"',
+    w: 'fill="var(--soft)" opacity=".55"',
+  };
+function bars(Q, y, h, X, end, old) {
+  let d = { c: "", f: "", l: "", w: "", x: "" },
+    ln = [];
+  for (const r of Q) {
+    if (r.L > end) break;
+    let j = ln.findIndex((e) => e <= r.L + 1);
+    if (j < 0) j = ln.length;
+    ln[j] = r.end;
+    r.lane = j;
+  }
+  const hh = h / Math.max(1, ln.length);
+  let n = 0;
+  for (const r of Q) {
+    if (r.L > end) break;
+    const y0 = y + r.lane * hh,
+      y1 = y0 + Math.max(2, hh - (ln.length > 1 ? 2 : 0));
+    if (r.end <= end) n++;
+    const bad = old && r.o.some((z) => z.miss || z.miss0);
+    for (const p of r.ph) {
+      if (p.a > end) break;
+      const a = X(p.a),
+        b = Math.max(X(p.b), a + (p.k == "trip" ? (old ? 3 : 0.8) : 0));
+      if (b - a < 0.25) continue;
+      d[bad && KN[p.k] == "f" ? "x" : KN[p.k]] +=
+        `M${a.toFixed(1)} ${y0.toFixed(1)}H${b.toFixed(1)}V${y1.toFixed(1)}H${a.toFixed(1)}Z`;
+    }
+  }
+  return {
+    n,
+    s: `<path d="${d.w}" ${FI.w}/><path d="${d.c}" ${FI.c}/><path d="${d.f}" ${FI.f}/><path d="${d.l}" ${FI.l}/><path d="${d.x}" fill="var(--soft)"/>`,
+  };
+}
+let ENDS = {};
+const cad = (Q) => (Q.length > 1 ? (Q[Q.length - 1].end - Q[0].end) / (Q.length - 1) : null);
+let x0 = 0,
+  x1 = 1;
+function lines() {
+  const W = E("rtl").clientWidth || 1160,
+    sm = W < 700,
+    rowsH = sm ? 66 : 48;
+  x0 = sm ? 0 : 236;
+  x1 = W - (sm ? 0 : 118);
+  const X = (u) => x0 + (x1 - x0) * Math.min(1, Math.max(0, (u - T0) / (END - T0)));
+  let s = "",
+    y = sm ? 20 : 4;
+  MO.forEach(([m, n]) => {
+    const Q = RU[m] || [],
+      c = cad(Q);
+    if (sm) y += 0;
+    s += `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="36" fill="var(--sea)" opacity=".45"/>`;
+    const b = bars(Q, y, 36, X, END, m == "old");
+    s +=
+      b.s +
+      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + sh(c) : Q.length ? "once" : "never"}</text>`;
+    if (!Q.length) s += `<text x="${x0 + 10}" y="${y + 23}">No fitting launch in 4,096 days</text>`;
+    else if (Q[0].L > END)
+      s += `<text x="${x0 + 10}" y="${y + 23}">First launch on ${ck(Q[0].L - T0).split(",")[0]}, after the end of this chart</text>`;
+    y += rowsH;
+  });
+  y += sm ? -18 : -4;
+  s +=
+    axis(x0, x1, y, END - T0, sm ? 4 : 8, 14) +
+    `<g id="rph"><path d="M0 0V${y}" stroke="var(--ink)" stroke-width="2.5"/></g>`;
+  E("rtl").setAttribute("viewBox", `0 0 ${W} ${y + 30}`);
+  E("rtl").innerHTML = s;
+  DR = X;
+}
+let ri = -1;
+function one() {
+  const Q = K();
+  if (!Q.length) {
+    E("rone").innerHTML = "";
+    E("rtab").innerHTML = "";
+    return;
+  }
+  const i = run(),
+    r = Q[i],
+    W = E("rone").clientWidth || 1160;
+  ri = i;
+  const X = (u) => (W * (u - r.L)) / (r.end - r.L);
+  let s = bars([r], 0, 40, X, r.end, mo == "old").s;
+  E("rone").setAttribute("viewBox", `0 0 ${W} 46`);
+  E("rone").innerHTML = s + `<g id="rp1"><path d="M0 0V46" stroke="var(--ink)" stroke-width="2.5"/></g>`;
+  E("ronet").textContent = `Ship ${i + 1}: ${dur(r.end - r.L)} from start to end`;
+  E("rtab").innerHTML =
+    '<thead><tr><th class="l">Part of the flight</th><th>Starts</th><th>Takes</th></tr></thead><tbody>' +
+    r.ph
+      .map((p, j) => {
+        const w = why2(p),
+          z = p.r,
+          k =
+            p.k == "down" ||
+            (p.k == "trip" && !z.l.Y.g && z.nb == 0) ||
+            (p.k == "circ2" && !z.l.Y.g) ||
+            z.l.kind == "hop",
+          ms =
+            mo == "old" && k && z.miss
+              ? `<br><b>${z.miss >= 1e9 ? `${The(z.l.c.k2 || z.l.c.k1 || z.l.Y.b)} is somewhere else` : `${cap(nm(z.l.Y))} is ${km(Math.round(z.miss / 1e3))} away`}</b>`
+              : mo == "old" && !j && z.miss0
+                ? `<br><b>${cap(nm(z.l.X))} is ${km(Math.round(z.miss0 / 1e3))} away</b>`
+                : "";
+        return `<tr data-j="${j}"><td class="l"><button type="button" class="ln">${what(p)}</button>${w ? `<br><small>${w}</small>` : ""}${ms}</td><td>${ck(p.a - T0)}</td><td>${dur(p.b - p.a)}</td></tr>`;
+      })
+      .join("") +
+    "</tbody>";
+}
+function nums() {
+  const Q = K(),
+    f = E("rfig");
+  if (!Q.length) {
+    f.innerHTML = "";
+    E("rbad").textContent =
+      mo == "old" ? "Today no launch day fits: every place has to be right by itself." : "No launch found.";
+    return;
+  }
+  const n = Q.length,
+    av = (g) => Q.reduce((a, r) => a + g(r), 0) / n,
+    sum = (r, ...k) => r.ph.reduce((a, p) => a + (k.includes(p.k) ? p.b - p.a : 0), 0),
+    x = av((r) => r.o.reduce((a, z) => a + z.x, 0)),
+    c = cad(Q),
+    tot = av((r) => r.end - r.L);
+  f.innerHTML = [
+    [c ? dur(c) : "only once", "between deliveries, on average"],
+    [dur(tot), "for one ship, from start to end"],
+    [dur(av((r) => sum(r, "trip", "up", "down"))), "of that is flying"],
+    [dur(av((r) => sum(r, "circ", "circ2"))), "is circling"],
+    [dur(av((r) => sum(r, "wait"))), "is waiting docked or on the ground"],
+    [x >= 0.05 ? nf(x, x < 10 ? 1 : 0) + " m/s" : "none", "extra fuel per run"],
+  ]
+    .map(([b, s]) => `<div><b>${b}</b>${s}</div>`)
+    .join("");
+  let W = null;
+  for (const r of Q) for (const p of r.ph) if (p.k != "trip" && p.k != "load" && (!W || p.b - p.a > W.b - W.a)) W = p;
+  const idle = c ? c - tot : 0,
+    first = R.legs[0];
+  let s =
+    W && W.b - W.a > 3600
+      ? `Longest wait: ${dur(W.b - W.a)}. ${what(W)}${why2(W) ? ", " + why2(W) : ""}.`
+      : "No long waits inside the flight.";
+  if (idle > c * 0.25 && idle > 7200) s += ` Between two ships ${nm(first.X)} waits ${dur(idle)} for the next launch.`;
+  if (R.over && mo != "old")
+    s += " One flight takes longer than the wait for the next launch window, so several ships are under way at once.";
+  if (mo == "old") {
+    const m = new Set();
+    Q.forEach((r) =>
+      r.o.forEach((z, j) => {
+        if (z.miss) m.add(z.l.Y.o.no);
+        if (z.miss0) m.add(z.l.X.o.no);
+      }),
+    );
+    if (m.size)
+      s += ` The ship misses stop ${[...m].sort().join(" and ")} in at least one run, because ${Q.some((r) => r.near) ? "today's game finds no launch where everything fits, so it takes the closest one" : "today's game does not check it"}.`;
+  }
+  E("rbad").textContent = s;
+}
+// ---- compute
+function solve() {
+  const keep = mo;
+  try {
+    R = build(ST, BK);
+  } catch (e) {
+    R = null;
+  }
+  RU = {};
+  stopR();
+  if (R) {
+    T0 = 0;
+    R.over = false;
+    const n = runsNew(R, 6),
+      o = runsOld(R, 6),
+      L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
+    T0 = R.end0;
+    const base = L(n);
+    END = base ? base : L(o);
+    if (o.length > 2 && o[2].end < T0 + 5 * (END - T0)) END = Math.max(END, o[2].end);
+    END = T0 + (END - T0) * 1.02;
+    ENDS = { plan: END, old: o.length ? Math.max(END, T0 + (o[Math.min(2, o.length - 1)].end - T0) * 1.02) : END };
+    END = ENDS.old;
+    const fill = (q, f) => {
+      for (let z = 0; z < 6 && q.length > 5 && q.length < 1500 && q[q.length - 1].end < END; z++) {
+        const n = q.length;
+        q = f(R, Math.min(1500, Math.ceil((1.05 * n * (END - T0)) / (q[n - 1].end - T0)) + 3));
+        if (q.length <= n) break;
+      }
+      return q;
+    };
+    RU.plan = fill(n, runsNew);
+    RU.old = fill(o, runsOld);
+    END = ENDS[mo];
+  }
+  T = K().length ? K()[0].L : T0;
+  if (!R) RU = {};
+  show();
+}
+function show() {
+  if (!R) {
+    E("rorb").innerHTML = '<text x="280" y="250" text-anchor="middle">No flight found between these places</text>';
+    E("rtl").innerHTML = E("rone").innerHTML = E("rtab").innerHTML = E("rfig").innerHTML = "";
+    E("rsay").textContent = "";
+    E("rbad").textContent = "";
+    return;
+  }
+  const bs = bodiesIn();
+  if (vw != "auto" && !bs.includes(vw)) vw = "auto";
+  E("rvw").innerHTML = [["auto", "Follow the ship"], ...bs.map((b) => [b, The(b)])]
+    .map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v == vw}">${l}</button>`)
+    .join("");
+  lines();
+  nums();
+  one();
+  tickR();
+}
+function tickR() {
+  const Q = K();
+  if (!R) return;
+  E("rt").value = ((T - T0) / (END - T0)) * 1000;
+  E("rto").textContent = clk(T - T0);
+  const g = E("rph");
+  g && g.setAttribute("transform", `translate(${DR(T)} 0)`);
+  if (!Q.length) {
+    E("rsay").textContent = "";
+    draw();
+    return;
+  }
+  const i = run();
+  if (i != ri) one();
+  const r = Q[i],
+    p = T < r.L ? null : phase(r, T),
+    j = p ? r.ph.indexOf(p) : -1;
+  E("rp1").setAttribute(
+    "transform",
+    `translate(${Math.min(1, Math.max(0, (T - r.L) / (r.end - r.L))) * (E("rone").clientWidth || 1160)} 0)`,
+  );
+  E("rtab")
+    .querySelectorAll("tbody tr")
+    .forEach((e, z) => e.classList.toggle("now", z == j));
+  const w = p && why2(p);
+  E("rsay").textContent = p
+    ? `Ship ${i + 1}: ${what(p)[0].toLowerCase() + what(p).slice(1)}${w ? ", " + w : ""}. ${dur(p.b - T)} left.`
+    : `Ship ${i + 1} is at ${nm(r.o[0].l.X)}. It leaves in ${dur(r.L - T)}.`;
+  draw();
+}
+const PT = { load: 1.2, wait: 2.5, up: 2.2, down: 2.2, trip: 5 };
+function stopR() {
+  go = false;
+  E("rplay").textContent = "Play";
+}
+function stepR(n) {
+  if (!go) return;
+  const Q = K(),
+    r = Q[run()],
+    p = T < r.L ? null : phase(r, T),
+    a = p ? p.a : Math.max(T0, ...Q.filter((z) => z.end < r.L).map((z) => z.end)),
+    b = p ? p.b : r.L,
+    z = p ? PT[p.k] || Math.min(8, 2.2 * (p.k == "circ" ? p.r.n : p.r.nb || 1)) : 1.8;
+  let x = T + (Math.min(0.1, (n - lt) / 1000) * Math.max(1, b - a)) / z;
+  if (x >= b) x = b + 0.01;
+  T = x;
+  lt = n;
+  if (T >= END || T >= Q[Q.length - 1].end) {
+    T = Math.min(END, Q[Q.length - 1].end);
+    stopR();
+  }
+  tickR();
+  if (go) requestAnimationFrame(stepR);
+}
+E("rplay").onclick = () => {
+  if (go) return stopR();
+  if (!K().length) return;
+  if (T >= Math.min(END, K()[K().length - 1].end) - 1) T = T0;
+  go = true;
+  E("rplay").textContent = "Pause";
+  lt = performance.now();
+  requestAnimationFrame(stepR);
+};
+E("rt").oninput = (e) => {
+  stopR();
+  T = T0 + (e.target.value / 1000) * (END - T0);
+  tickR();
+};
+E("rtl").onclick = (e) => {
+  const b = E("rtl").getBoundingClientRect(),
+    x = e.clientX - b.left;
+  if (x < x0 - 6 || x > x1 + 6) return;
+  stopR();
+  T = T0 + Math.max(0, Math.min(1, (x - x0) / (x1 - x0))) * (END - T0);
+  tickR();
+};
+E("rone").onclick = (e) => {
+  const Q = K();
+  if (!Q.length) return;
+  const b = E("rone").getBoundingClientRect(),
+    r = Q[run()];
+  stopR();
+  T = r.L + ((e.clientX - b.left) / b.width) * (r.end - r.L);
+  tickR();
+};
+E("rtab").onclick = (e) => {
+  const q = e.target.closest("tr[data-j]");
+  if (!q) return;
+  stopR();
+  const p = K()[run()].ph[+q.dataset.j];
+  T = p.a + (p.b - p.a) * 0.3;
+  tickR();
+};
+E("rvw").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  vw = b.dataset.v;
+  E("rvw")
+    .querySelectorAll("button")
+    .forEach((z) => z.setAttribute("aria-pressed", z === b));
+  draw();
+};
+seg("rmo", MO, "plan", (v) => {
+  mo = v;
+  END = ENDS[v];
+  stopR();
+  T = K().length ? K()[0].L : T0;
+  ri = -1;
+  show();
+});
+// ---- the list of stops
+function edit() {
+  E("rst").innerHTML =
+    ST.map((s, i) => {
+      const last = i == ST.length - 1 && !BK,
+        d = (n) => `data-i="${i}" data-p="${n}"`;
+      return `<li><div class="sh"><i style="background:${sc(R && R.P[i] ? R.P[i].o.no - 1 : i)}">${R && R.P[i] ? R.P[i].o.no : i + 1}</i><b>${i ? (last ? "Ends here" : "Stop") : "Starts here"}</b><span class="mv">${i ? `<button type="button" ${d("up")} aria-label="Move place ${i + 1} up">Up</button>` : ""}${ST.length > 2 ? `<button type="button" ${d("del")} aria-label="Remove place ${i + 1}">Remove</button>` : ""}</span></div>
+<div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n, z) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${z ? "\u00a0\u00a0" : ""}${n}</option>`).join("")).join("")}</select></label><label>Place<select ${d("g")}><option value="0">Orbit</option>${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>Ground</option>` : ""}</select></label></div>
+${s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
+    }).join("") + `<li class="ad"><button type="button" id="radd">Add a stop</button></li>`;
+}
+const lat = (v) => (Math.abs(v) < 0.5 ? "equator" : `${nf(Math.abs(v), v % 1 ? 1 : 0)}° ${v < 0 ? "south" : "north"}`),
+  lon = (v) => `${nf(Math.abs(v), v % 1 ? 1 : 0)}° ${v < 0 ? "west" : "east"}`;
+const fixS = () => {
+    for (let i = 1; i < ST.length; i++)
+      if (keyOf(ST[i]) == keyOf(ST[i - 1])) {
+        const s = ST[i];
+        if (s.g) s.lon = s.lon > 150 ? s.lon - 30 : s.lon + 30;
+        else s.h = s.h == O[s.b].mid ? O[s.b].lo : O[s.b].mid;
+      }
+  },
+  redo = () => {
+    fixS();
+    E("rex")
+      .querySelectorAll("button")
+      .forEach((b) => b.setAttribute("aria-pressed", false));
+    solve();
+    edit();
+  };
+const spot0 = (s) => {
+  const k = s.b == "Kerbin";
+  s.lat = k ? KSC.lat : 0;
+  s.lon = k ? KSC.lon : 0;
+};
+E("rst").onchange = (e) => {
+  const q = e.target,
+    s = ST[q.dataset.i],
+    p = q.dataset.p;
+  if (!s || q.type == "range") return;
+  if (p == "b") {
+    s.b = q.value;
+    s.h = O[s.b].lo;
+    if (!hasGround(s.b)) s.g = 0;
+    if (s.g) spot0(s);
+  } else if (p == "g") {
+    s.g = +q.value;
+    s.h = s.h || O[s.b].lo;
+    if (s.g) spot0(s);
+  }
+  redo();
+  const f = E("rst").querySelector(`[data-i="${q.dataset.i}"][data-p="${p}"]`);
+  f && f.focus();
+};
+E("rst").oninput = (e) => {
+  const q = e.target,
+    s = ST[q.dataset.i],
+    p = q.dataset.p,
+    i = q.dataset.i;
+  if (!s || q.type != "range") return;
+  if (p == "h") {
+    s.h = s2h(s.b, +q.value);
+    const z = ST.find((z) => z != s && !z.g && z.b == s.b && Math.abs(z.h - s.h) < 0.03 * (z.h + s.h));
+    if (z) s.h = z.h;
+    E("rh" + i).textContent = km(s.h);
+  } else {
+    s[p] = +q.value;
+    if (s.b == "Kerbin" && Math.abs(s.lat - KSC.lat) < 0.6 && Math.abs(s.lon - KSC.lon) < 0.6) {
+      s.lat = KSC.lat;
+      s.lon = KSC.lon;
+    }
+    E(p == "lat" ? "rla" + i : "rlo" + i).textContent = (p == "lat" ? lat : lon)(s[p]);
+  }
+  clearTimeout(solve.h);
+  solve.h = setTimeout(() => {
+    const k = (a, b) => keyOf(a) == keyOf(b);
+    if (ST.some((z, j) => j && k(z, ST[j - 1]))) return;
+    solve();
+  }, 60);
+};
+E("rst").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id == "radd") {
+    const l = ST[ST.length - 1];
+    ST.push({ ...l, g: l.g ? 0 : l.g, h: l.g ? O[l.b].lo : O[l.b].mid, stay: 10 });
+    return redo();
+  }
+  const i = +b.dataset.i;
+  if (b.dataset.p == "del") ST.splice(i, 1);
+  else ST.splice(i - 1, 0, ...ST.splice(i, 1));
+  redo();
+};
+E("rex").innerHTML = EXR.map(([n], i) => `<button type="button" data-i="${i}">${n}</button>`).join("");
+function load(i) {
+  [ST, BK] = EXR[i][1]();
+  vw = "auto";
+  solve();
+  edit();
+  E("rex")
+    .querySelectorAll("button")
+    .forEach((b, j) => b.setAttribute("aria-pressed", i == j));
+}
+E("rex").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (b) load(+b.dataset.i);
+};
+let ow = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth != ow) {
+    ow = innerWidth;
+    if (!E("vR").hidden) show();
+  }
+});
+function view(v) {
+  E("vR").hidden = v != "r";
+  E("vS").hidden = v == "r";
+  stopR();
+  stop();
+  if (v == "r") show();
+  else {
+    tline();
+    frame();
+    lists();
+  }
+}
+seg(
+  "tabs",
+  [
+    ["r", "Whole routes"],
+    ["s", "Two stations in detail"],
+  ],
+  "r",
+  view,
+);
+load(2);
+{
+  const p = K()[1].ph.find((z) => z.k == "trip");
+  T = p.a + 0.45 * (p.b - p.a);
+  tickR();
+}
+window.RT = {
+  ship,
+  frameOf,
+  bang,
+  get K() {
+    return K();
+  },
+  draw,
+  get R() {
+    return R;
+  },
+  get RU() {
+    return RU;
+  },
+  get END() {
+    return END;
+  },
+  get T0() {
+    return T0;
+  },
+  load,
+  set(v) {
+    T = v;
+    tickR();
+  },
+  mode(m) {
+    mo = m;
+    END = ENDS[m];
+    show();
+  },
+  view(v) {
+    vw = v;
+    draw();
+  },
+  st(a, b) {
+    ST = a;
+    BK = b;
+    solve();
+    edit();
+  },
+};

@@ -15,6 +15,11 @@ namespace Parsek.Reaim
     // the two are solved together, by feeding each the other: the planet moves about 1/70 as fast as the
     // Mun does and 1/9 as fast as Minmus, so the rounds close in on it by about that much each.
     //
+    // From the ground of a moon that turns under its pad the launch time is not free: the climb is drawn over
+    // that ground, so the ground has to have turned by theta too. It has once per moon day as the planet sees
+    // it (MoonGroundSteps; every 41,974 s on Minmus, 14.03 degrees apart), and the launch nearest the one
+    // wanted is taken. What is left, up to half a step, is a bend at the planet's edge.
+    //
     // PURE: the solve itself is a delegate (ReaimPlaybackResolver.SolveMoonTurnAt).
 
     /// <summary>One window's turn, or why it launches on a whole moon orbit.</summary>
@@ -39,6 +44,23 @@ namespace Parsek.Reaim
         public double PsiDeg;
     }
 
+    /// <summary>The launches a pad on a turning moon allows: whole steps from the recorded launch.</summary>
+    internal sealed class MoonGroundSteps
+    {
+        internal double StepSeconds { get; }
+        /// <summary>How long after the recorded one a window on its whole moon orbit launches.</summary>
+        internal Func<long, double> WholeShift { get; }
+        /// <summary>Whether a planet departure at a live UT solves with the moon where it stands then.</summary>
+        internal Func<double, MoonTurnAnswer> SolvesAt { get; }
+
+        internal MoonGroundSteps(double stepSeconds, Func<long, double> wholeShift, Func<double, MoonTurnAnswer> solvesAt)
+        {
+            StepSeconds = stepSeconds;
+            WholeShift = wholeShift;
+            SolvesAt = solvesAt;
+        }
+    }
+
     /// <summary>
     /// The turns of one unit's windows, each solved when first asked for and kept, so every reader of the
     /// unit's launch times (<c>MoonLaunchTiming.WindowAt</c>) gets one answer. A window whose solve declines or does not
@@ -56,16 +78,19 @@ namespace Parsek.Reaim
         private readonly Func<long, double> wholeOffBestSeconds;
         private readonly double moonPeriodSeconds;
         private readonly Func<double, MoonTurnAnswer> solveAt;
+        private readonly MoonGroundSteps ground;
         private readonly Dictionary<long, MoonWindowTurn> byWindow = new Dictionary<long, MoonWindowTurn>();
 
         /// <param name="wholeDepartureUT">Each window's planet departure without a turn.</param>
         /// <param name="wholeOffBestSeconds">How far that is from the window's best day.</param>
         /// <param name="moonPeriodSeconds">One orbit of the moon.</param>
         /// <param name="solveAt">The departure turn wanted for a planet departure at a live UT.</param>
+        /// <param name="ground">The launch steps of a start on the ground of a turning moon, else null.</param>
         internal MoonLaunchTurns(
             Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds,
-            double moonPeriodSeconds, Func<double, MoonTurnAnswer> solveAt)
+            double moonPeriodSeconds, Func<double, MoonTurnAnswer> solveAt, MoonGroundSteps ground = null)
         {
+            this.ground = ground;
             this.wholeDepartureUT = wholeDepartureUT;
             this.wholeOffBestSeconds = wholeOffBestSeconds;
             this.moonPeriodSeconds = moonPeriodSeconds;
@@ -79,9 +104,37 @@ namespace Parsek.Reaim
             if (!byWindow.TryGetValue(window, out MoonWindowTurn turn))
             {
                 turn = Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, solveAt);
+                if (ground != null && turn.Decline == null)
+                    turn = OnStep(turn, wholeDepartureUT(window), ground.WholeShift(window), moonPeriodSeconds, ground);
                 byWindow[window] = turn;
             }
             return turn;
+        }
+
+        /// <summary>
+        /// <paramref name="wanted"/> moved to the launch step nearest it, or, when no window solves from there,
+        /// to the next nearest; its turn is then how far the moon has gone round by that step. Declined when
+        /// neither solves. Pure.
+        /// </summary>
+        internal static MoonWindowTurn OnStep(in MoonWindowTurn wanted, double wholeDepartureUT,
+            double wholeShiftSeconds, double moonPeriodSeconds, MoonGroundSteps ground)
+        {
+            double exact = (wholeShiftSeconds + wanted.ShiftSeconds) / ground.StepSeconds, nearest = Math.Round(exact);
+            var declined = default(MoonWindowTurn);
+            foreach (double step in new[] { nearest, exact >= nearest ? nearest + 1.0 : nearest - 1.0 })
+            {
+                double launch = step * ground.StepSeconds, shift = launch - wholeShiftSeconds;
+                MoonTurnAnswer a = ground.SolvesAt(wholeDepartureUT + shift);
+                if (a.Decline == null)
+                    return new MoonWindowTurn
+                    {
+                        TurnDegrees = OrbitArrivalTurn.Wrap180(launch / moonPeriodSeconds % 1.0 * 360.0),
+                        ShiftSeconds = shift,
+                    };
+                if (declined.Decline == null)
+                    declined = new MoonWindowTurn { Decline = a.Decline, Detail = a.Detail };
+            }
+            return declined;
         }
 
         /// <summary>

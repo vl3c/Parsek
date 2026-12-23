@@ -66,7 +66,7 @@ namespace Parsek.Reaim
                 lan = OrbitArrivalTurn.TurnTerminalLan(lan, inner.TerminalOrbitBody, turnedBody, turnDeg);
             else if (!string.IsNullOrEmpty(turnedBody)
                 && string.Equals(inner.TerminalOrbitBody, turnedBody, System.StringComparison.Ordinal))
-                axis.Turn(turnDeg).TurnElements(ref inclination, ref lan, ref argPe);
+                axis.Turn(turnDeg, turnedBody).TurnElements(ref inclination, ref lan, ref argPe);
         }
 
         // === Delegated (the piece replays at its recorded UTs on the unit's clock) ===

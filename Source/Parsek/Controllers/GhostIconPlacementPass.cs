@@ -636,9 +636,9 @@ namespace Parsek
                 && GhostIconPlacement.IsLowPointAboveSurface(orbit.semiMajorAxis, orbit.eccentricity, body.Radius);
             bool clip = !above && orbit != null
                 && GhostOrbitArcPatch.PredictClipThisFrame(pid, orbit, ut, frame, DrawModeAtStock(renderer, pid),
-                    lineFadedOut: StockLineOpacity.TryRead(renderer, out float opacity) && opacity <= 0f,
                     sampleBufferLength: renderer.OrbitPoints?.Length ?? 0);
-            return GhostIconPlacement.ResolveLineRule(true, above, clip);
+            return GhostIconPlacement.ResolveLineRule(true, above, clip, carrierOrbit: false,
+                lineFadedOut: clip && StockLineOpacity.TryRead(renderer, out float opacity) && opacity <= 0f);
         }
 
         // The draw mode stock will read on a Conic frame: the renderer's own, or, when a frame off

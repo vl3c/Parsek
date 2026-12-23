@@ -1392,6 +1392,10 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 #     recorded inside the span does not recur at shifted epochs - a benign
 #     shape this entry had not catalogued). V8F REQUIRES outsideSoi=[1-9]:
 #     on that lane the raise IS the designed reading.
+#     CORRECTED 2026-12-23 (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN): only
+#     the raise on the leg that leads into the seam was real (Sun->Eve, copy 0). The
+#     others were read on orbits the ship left by a burn, the Mun one on the Kerbin
+#     parking orbit; the lens now skips those (`skip.orbit-changes-before-seam`).
 #     THE CALIBRATION FACT THAT NOW BLOCKS GATING OUTRIGHT: the benign ratios
 #     (4.80-203.2) STRADDLE the defect reading (4.6216). Ratio cannot separate
 #     the populations; any gate must discriminate on unit MODE and seed
@@ -1447,10 +1451,12 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # same todo landed above it.
     # The two probe pointers moved 577 -> 584 and 2855 -> 2956 on 2026-12-22: the seam
     # census's per-ghost accounting and next-recording lookup landed above them.
+    # The seam pointer moved 2975 -> 3010 on 2026-12-23: the lens reads the drawn legs
+    # (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN).
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3000"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3035"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
