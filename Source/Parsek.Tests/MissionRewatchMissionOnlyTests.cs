@@ -226,7 +226,7 @@ namespace Parsek.Tests
             Assert.Contains("Input.GetKeyDown(KeyCode.Tab)", handler);
             Assert.Contains("RewatchMissionOnly.DecideTabRecenter(", handler);
             Assert.Contains("InputLockManager.IsUnlocked(ControlTypes.CAMERACONTROLS)", handler);
-            Assert.Contains("camera.SetTarget(to);", handler);
+            Assert.Contains("MapCameraZoom.SetTargetKeepingZoom(camera, to, \"rewatch-tab\");", handler);
             Assert.Contains("Map Tab: camera back on the watched vessel", handler);
             Assert.Equal(1, CountOf(watch + handler, "HandleRewatchTabRecenter();"));
         }

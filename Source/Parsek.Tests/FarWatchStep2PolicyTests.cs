@@ -371,6 +371,7 @@ namespace Parsek.Tests
         [InlineData("AlarmJump", null, true)]
         [InlineData("EnterMapView", null, true)]
         [InlineData("ExitMapView", null, true)]
+        [InlineData("MapCamera", null, true)]
         [InlineData("EnterWatchMode", null, false)]
         [InlineData(null, null, false)]
         public void AllowedDuringFarWatch(string verb, string save, bool allowed)

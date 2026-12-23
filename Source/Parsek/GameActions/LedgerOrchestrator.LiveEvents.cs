@@ -1514,6 +1514,15 @@ namespace Parsek
                 $"method={scienceActions[0].Method} ut={subject.captureUT.ToString("F1", CultureInfo.InvariantCulture)} " +
                 $"recordingId={recordingId ?? "(none)"} vessel='{vesselName ?? ""}'");
 
+            // A rewatch visit's career is thrown away at its end, and a deployed station can send
+            // results through the whole of it: the visit's next recalculation reads the row.
+            if (RewatchHooks.CallIsInVisitFlight())
+            {
+                ParsekLog.Verbose(Tag,
+                    $"KSC science left to the next recalculation of this rewatch: subject='{subject.subjectId}'");
+                return true;
+            }
+
             RecalculateAndPatchForLiveTimelineEvent(subject.captureUT, "ksc-science");
             return true;
         }

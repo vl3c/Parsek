@@ -22,7 +22,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING: watching a ship round the Sun from the launch pad, the camera's ship is taken for lost on every tick~~ FIXED 2026-12-23, a flight owed (V3S) [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; far watch, medium]
+## ~~FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING: watching a ship round the Sun from the launch pad, the camera's ship is taken for lost on every tick~~ FIXED 2026-12-23, flown green on lane V3S `2026-12-23_1710` [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; far watch, medium]
 
 - Was: `drone follow target jumped kind=SameBody` 5,981 times, 79.4 km each tick, and no deviation sample in the whole watch of the burn round the Sun.
 - Why: on the pad KSP's world frame turns with Kerbin, and so does the ghost's velocity as the follow reads it: 4 million m/s at 13.6 million km. The first follow write moves the camera's ship to the Sun, which stops the frame. The next tick still expected the ghost to go on turning, read a jump, and a jump keeps the last velocity, so it never recovered. V20M's watch starts from an orbit, where the frame does not turn.
@@ -31,7 +31,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN: a ship on its way in to a planet, on a path aimed under the ground, has no icon and no line on the map~~ FIXED 2026-12-23, a flight owed (V3S) [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; residue (2) of MAP-ICON-STOCK-LINE-UNDERGROUND; map view, Tracking Station, medium]
+## ~~MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN: a ship on its way in to a planet, on a path aimed under the ground, has no icon and no line on the map~~ FIXED 2026-12-23, flown green on lane V3S `2026-12-23_1710` [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; residue (2) of MAP-ICON-STOCK-LINE-UNDERGROUND; map view, Tracking Station, medium]
 
 - Was: from Duna's edge to the capture burn (50,000 s, and the loop's wait before it) neither the ship nor its line showed; for a frame or two after a time jump the icon stood on the old orbit round the Sun, billions of metres off.
 - Why: an orbit whose low point is under the ground is left to the recorded samples beside it. On an approach from the planet's edge there are none on that side, so the map had a hole there: the Director held the last orbit (the Sun's), and for a looped trip that one is then hidden (`shadow frame ... skipReaim=1`).
@@ -42,7 +42,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~SEAM-CROSSING-UNMEASURED-ON-FADED-APPROACH: the map tracer does not measure a planet's edge when the way in is aimed under the ground and the map looks at another planet~~ FIXED 2026-12-23, a flight owed (V3S) [FILED 2026-12-23 from lane V3S `2026-12-23_1641`; map render tracer, low, test tooling only]
+## ~~SEAM-CROSSING-UNMEASURED-ON-FADED-APPROACH: the map tracer does not measure a planet's edge when the way in is aimed under the ground and the map looks at another planet~~ FIXED 2026-12-23, flown green on lane V3S `2026-12-23_1710` [FILED 2026-12-23 from lane V3S `2026-12-23_1641`; map render tracer, low, test tooling only]
 
 - Was: `seam-crossing` for the Sun to Duna edge said `unmeasured why=reaimed-seam-instant-unknown` on launch 0 and nothing on launch 1, while the ship waited beside Duna with its orbit on the map.
 - Why: stock fades every orbit round another planet than the one the map looks at to nothing (`OrbitRendererBase.SplineOpacityUpdate`, no recompute of the line at opacity 0). An orbit above the ground stays on its conic through that; one aimed under the ground counted as held (`lineRule=held-underground`), so the ghost read as off its orbit for the whole wait. The player sees no difference: both are invisible until the map turns to that planet.
@@ -144,6 +144,32 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Cause: product, not only the lane. A ghost far away has its visuals unloaded and keeps an empty state. When its row left the loop's window the engine dropped only ghosts with visuals, so the empty state stayed until the next cycle, and `WatchModeController.HasActiveGhost` reads it as a live ghost. The Missions window's Watch, the supply route's and the lane verb's `tree=` pick all take the first row that has one.
 - Fix: a row hidden outside its window, or before its first sample, gives up its state with or without visuals (`GhostPlaybackEngine.ShouldDropHiddenUnitMemberGhost`); the watched row keeps its own. No watch rule changed.
 - Tests: `LoopFallEndTests.Hidden_AGhostWithItsVisualsUnloaded_GivesUpItsState`. In the game: V49G `2026-12-23_1045` took the flying row #2 in its watch of the burn (and in the one at Duna); the lane requires that second watch on `rec=#2` and forbids a watch with `samples=0`.
+
+---
+
+## ~~WATCH-MAP-ZOOMS-OUT-AT-SOI~~: the map camera jumped far out while a watched ship left for another planet [FILED and FIXED 2026-12-23, owner report on his Steam rewatch of Duna 4 from the map; branch `claude/project-thread-15tdhl` (1.0.6); xUnit `MapCameraZoomTests`, `WatchModeControllerTests`; lane MRW-15 `2026-12-23_1628` green; map, watch, medium]
+
+- What the owner saw: "when vessel goes on a trajectory which exits the SOI, in map view there's an automatic zoom out which I think is too sudden and also the stock game does not do auto zoom out/in during map view events" (2026-12-23; `logs/2026-12-23_1658_steam-map-rewatch` on his PC).
+- Cause: `PlanetariumCamera.SetTarget(MapObject)` (decompiled 1.12.5) raises the distance to at least half the target vessel's semi-major axis. Stock calls it for a focus the player picks and for a vessel switch, never at a sphere of influence change. A watch called it 17 times in that rewatch, by itself: at a burn's end the ghost's icon is missing for one frame, the watch moved the focus to the camera drone and back 26 to 120 ms later, and by then the orbit was the transfer's (76,000 km at Kerbin, 69,000 km at Duna). Each pair also printed stock's focus message twice.
+- Fix: every focus move of Parsek's own (hand-over, restore, retarget off a dying ghost, drone switch, Tab in a rewatch) writes the player's distance back (`MapCameraZoom`), and the focus leaves a hidden icon only after 0.25 s of it (`WatchModeController.HiddenIconOutlastsGap`). A focus the player clicks keeps stock's behaviour.
+
+---
+
+## GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END: a ghost's map icon and line are missing for one frame where a burn ends and the orbit begins [FILED 2026-12-23 from the log of WATCH-MAP-ZOOMS-OUT-AT-SOI; read in the log, not looked at in the game; map, visual, low]
+
+In the first frame past a burn's end the clock already lies in the orbit segment, while the frame is still decided as the traced path (`director-traced-path-suppress`): the path has no leg there, and the fallback marker is refused (`checkpoint-section`), so nothing draws the ghost for that frame. 17 times in an 11 minute rewatch, 26 to 120 ms each. The map focus no longer reacts to it. Next step: a test on the decision at the exact boundary UT, then let the orbit own the frame its segment starts in.
+
+---
+
+## REWATCH-SPAWN-CHECK-ONE-SECOND-STALL: one frame of a rewatch took a second in the check whether a recording's ship should be spawned [FILED 2026-12-23 from lane MRW-15 `2026-12-23_1628`; seen once, cause not proven; performance, low]
+
+`Playback flags pass slow: total=988.6ms recordings=607 slowest=985.5ms index=418 rec=6a54c6877eae49a99591ef1bbc64dbcb (spawn=985.5ms)`, 95 s into the visit. The gap falls after that recording's leaf check logged and before the next recording's, so not in the one heavy step (the snapshot read, which comes earlier), and no garbage collection ran. A second test copy of KSP and a CI job were running on the PC at that second, so the process being held up from outside is the likely cause, not proven. Next step: none unless the same recording stalls again; the warning names it.
+
+---
+
+## REWATCH-UNEXPLAINED-SHORT-STALLS: 63 stalls of 0.1 to 0.35 s in an 11 minute rewatch that no log line explains [FILED 2026-12-23 from the same log; cause unknown, no Parsek line at them; performance, low]
+
+All 63 fell while a test copy of KSP also ran on the PC: 12 a minute with it, 2.2 a minute without. No garbage collection line stands at them. So the likely cause is the busy machine, not proven. Next step: count them again in a rewatch log with no test copy running; if they stay near 2 a minute, close this. The long freezes of that rewatch belong to other mods: Parallax at Duna 3.1 s, EVE at Kerbin 1.9 s and at Duna 0.8 s, Scatterer at Duna 1.0 s.
 
 ---
 
@@ -545,8 +571,8 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 - Flown green 2026-12-23: V20M `_1202` (both launches; `Coast attitude: ... lead=engines-ahead source=as-recorded cos=-0.99`), V20K `_1057`, OC-2 `_1058` (on the forced faithful setting). Left: V20T (`_1212` red on TS-GHOST-MISSING-FROM-ID-TABLE, fixed); the lanes are modelled in `ReaimKeptFirstLegLaneSpecTests` / `SeamCrossingTrackerTests`.
 - Built 2026-12-23, step 4, landings: `duna3-landing-stock` is aimed from its burn in launches 0 to 10. Kerbin's edge 0 m (27,000,000 km before), Duna's edge one sphere of Duna, 47,920 km (4,800,000 to 41,400,000 km before), since its arrival may not turn (`arrival=moon-pass` on the loop's line; the same flight without Ike reads 0 m), the landing over the recorded ground, one ship every 2 windows instead of 20 at once, the nose on the push through the burn. Tests: `ReaimKeptFirstLegLandingTests`, `ReaimKeptFirstLegReaderTests`.
 - Built 2026-12-23, step 4, long stays: `moho2-landing-stock` waits 5.4 turns round the Sun, flown whole (no loiter cut in the stay), and is aimed in launches 0 to 10, one every 18 windows. Kerbin's edge 0 m (27,100,000 km before), Moho's edge one sphere, 9645 km (238,000 to 10,500,000 km before, `arrival=debris-leaves-target`), the landing over the recorded ground. Its dropped stage's own minute round the Sun after leaving Moho is drawn where it was recorded.
-- Flown twice: lane V3S (loops `duna3-landing-stock`), PARSEK-FAIL both times. `2026-12-23_1641`: everything held but the measure of Duna's edge (SEAM-CROSSING-UNMEASURED-ON-FADED-APPROACH, fixed). `2026-12-23_1551`: The trip itself held on both launches (Kerbin's edge 8 and 7 m, the burn joined at 0 m); it failed on FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING, MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN and TRACER-JUMP-FRAME-TURN-FALSE-TELEPORT, all fixed 2026-12-23.
-- Left: V3S on the fixed build; the owner's answer on moving the `duna-park` shape here (plan section 10, question 2; measured better at Kerbin, the same at Duna); steps 5 to 8.
+- Flown green: lane V3S (loops `duna3-landing-stock`) `2026-12-23_1710`, both launches. Red twice before. `2026-12-23_1641`: everything held but the measure of Duna's edge (SEAM-CROSSING-UNMEASURED-ON-FADED-APPROACH, fixed). `2026-12-23_1551`: The trip itself held on both launches (Kerbin's edge 8 and 7 m, the burn joined at 0 m); it failed on FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING, MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN and TRACER-JUMP-FRAME-TURN-FALSE-TELEPORT, all fixed 2026-12-23.
+- Left: moving the `duna-park` shape here (plan section 10, question 2; measured better at Kerbin, the same at Duna); steps 5 to 8.
 
 ---
 
@@ -681,10 +707,11 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## LEDGER-CLOCK-CROSSING-STALL: a slow frame each time the flight clock reaches a committed ledger row [OPEN: the walks that are left, and their bursts in a rewatch jump]
+## LEDGER-CLOCK-CROSSING-STALL: a slow frame each time the flight clock reaches a committed ledger row [the bursts in a rewatch FIXED 2026-12-23 (branch `claude/project-thread-15tdhl`, lane MRW-15 `2026-12-23_1628` green); OPEN: the walks outside a rewatch]
 
 - What is built: crew names are read once and kept, crew assignment rows are passed without a walk, and the per-row lines are summed. A calm walk now takes 26 to 30 ms in the owner's 2026-12-19 play log (median 76 ms before).
-- Left, bursts: a rewatch jump or fast warp crosses many committed rows, 15 to 20 walks within seconds, worst frame 227 ms (REWATCH-ATMO-ENTRY-RECALC and REWATCH-LEDGER-RECALC-PER-SITUATION-SAMPLE hand this here). Option: at most one walk per 0.5 to 1 real second inside a rewatch jump, with a last walk at its end.
+- Bursts in a rewatch, fixed: the owner's rewatch of 2026-12-23 (`logs/2026-12-23_1658_steam-map-rewatch` on his PC) ran 49 walks in 11 minutes, 2947 ms together, 40 ms typical and 219 ms at most, about one a second at Duna, and 5 more for results of a deployed station (0.00009 science each, 60 to 212 ms). At least 44 of the 49 crossed only crew assignments and rows that move a pool or record a world-first. In a visit such rows now wait for the next walk that something else needs (`LedgerOrchestrator.ClockPassesCrewAndPoolRows`, `TryRecordKscScienceSubject`; game actions design, "Ledger walks in a Mission Rewatch visit"). xUnit `CrewRowCrossingTests`: the career after the next walk is the one that walked at each row.
+- Left: a fast warp outside a rewatch still walks at each such row, 15 to 20 within seconds, worst frame 227 ms. That career is kept, so a pass there needs its own proof.
 - Left, small: the silent projection walk, about 5 ms per crossing; its result cannot be kept as is because it writes onto shared rows. The second walk per deployed-experiment result is gone since 2026-12-22 (LEDGER-RECOVERY-RECALC-PER-SUBJECT).
 
 Full history: `done/todo-and-known-bugs-v13.md`.

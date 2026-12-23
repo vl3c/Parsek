@@ -3,7 +3,7 @@ id = "V3S-duna-sun-burn-landing-loop"
 # =====================================================================================
 # A LOOPED LANDING ON DUNA THAT LEAVES KERBIN WEAKLY, WAITS 27 DAYS ROUND THE SUN AND BURNS THERE FOR DUNA IS
 # AIMED FROM THAT BURN: NO JUMP AT KERBIN OR AT THE BURN, ONE STEP OF ONE SPHERE AT DUNA'S EDGE, AND IT LANDS.
-# FLOWN TWICE 2026-12-23 (`2026-12-23_1551` and `_1641`, red on faults since fixed), NOT YET GREEN. Step 4 of docs/dev/plans/plan-reaim-two-arc-trips.md (section 8), todo
+# LIVE-PROVEN 2026-12-23 (`2026-12-23_1710`; `_1551` and `_1641` red on faults since fixed). Step 4 of docs/dev/plans/plan-reaim-two-arc-trips.md (section 8), todo
 # FLYBY-SEAM-CENSUS-MISSES-JUMPS.
 #
 # HOST: `duna3-landing-stock`, a recorded flight. It leaves Kerbin's sphere at UT 44070129.8 at 88 m/s, burns
@@ -28,8 +28,8 @@ id = "V3S-duna-sun-burn-landing-loop"
 # census there and runs every pattern over the lines the code writes. As V20M: 12 s at 1x on the map at each stop,
 # and a body change is measured only between two stops under 600 s apart.
 #
-# NOT PINNED YET: the census total. Ike's two edges are crossed inside a jump, off the map, and how the census books
-# them when the map opens again is read from the first flight.
+# CENSUS, read not pinned: crossings=6 measured=4 jumps=2 clean=2 unmeasured=2. Ike's two edges are crossed inside a
+# jump, off the map, and booked `not-drawn-after-seam` when the map opens again.
 #
 # FAST-LANE CHECKLIST (harness/README.md):
 #   1 reuse: V20M has no landing; no flown lane uses this host.   2 waits: explicit UTs, time jumps between them.
@@ -38,9 +38,9 @@ id = "V3S-duna-sun-burn-landing-loop"
 #   8 expected wall about 550 s (V20M: 274 s for one watch and no launch).   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "Loops a recorded landing on Duna that burned for Duna while it was circling the Sun (duna3-landing-stock). From a Jumping Flea on the pad, stops on both sides of Kerbin's edge, of that burn and of Duna's edge on two launches running, and far watches through the burn, the capture burn at Duna and the landing. Gates the loop aimed from the burn, no jump at Kerbin or at the burn, one step of one sphere at Duna and no jump beside the ship. Not flown yet."
+description = "Loops a recorded landing on Duna that burned for Duna while it was circling the Sun (duna3-landing-stock). From a Jumping Flea on the pad, stops on both sides of Kerbin's edge, of that burn and of Duna's edge on two launches running, and far watches through the burn, the capture burn at Duna and the landing. Gates the loop aimed from the burn, no jump at Kerbin or at the burn, one step of one sphere at Duna and no jump beside the ship."
 instanceProfile = "stock-minimal"
-tags = ["V3S", "player-loop", "loop-playback", "re-aim", "kept-first-leg", "far-watch", "seam-census", "interplanetary", "duna", "kerbin", "sun", "map-render", "parking-orbit-cut", "editor-route", "pending-flight"]
+tags = ["V3S", "player-loop", "loop-playback", "re-aim", "kept-first-leg", "far-watch", "seam-census", "interplanetary", "duna", "kerbin", "sun", "map-render", "parking-orbit-cut", "editor-route"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna3-landing-stock"
@@ -120,7 +120,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# None until it has flown.
+D14 = ["duna", "kerbin", "scene-flight", "scene-map", "scene-ksc", "scene-editor", "sandbox"]
 
 [expectations]
 allowedAnomalies = []
