@@ -632,6 +632,7 @@ namespace Parsek.TestCommands
                 bool pending = false;
                 foreach (var wc in cases)
                 {
+                    PartParitySweepRunner.Guard(ctx, wc, "fx-ghost-plumes", () => AdvanceWaterfallPlumes(wc));
                     if (wc.Status != null || wc.Fx.WarmupDone) continue;
                     if (PartParitySweepRunner.CaseVesselLost(wc))
                     {
@@ -799,6 +800,7 @@ namespace Parsek.TestCommands
                     {
                         yield return new WaitForEndOfFrame();
                         if (PartParitySweepRunner.CaseVesselLost(wc)) { LoseVessel(wc); yield break; }
+                        PartParitySweepRunner.Guard(ctx, wc, "fx-ghost-plumes", () => AdvanceWaterfallPlumes(wc));
                         PartParitySweepRunner.Guard(ctx, wc, "fx-sample", () => SampleFrame(ctx, wc, i));
                         // The idle frames between rounds (IdleFramesAfterRound): no shot, so a
                         // view's rounds do not all land on one frame parity.
@@ -839,6 +841,16 @@ namespace Parsek.TestCommands
             GhostPlaybackLogic.UpdateNozzleGlows(wc.Ghost?.State, ut);
             GhostPlaybackLogic.UpdateNozzleGlows(wc.State?.StartGhost?.State, ut);
             GhostPlaybackLogic.UpdateNozzleGlows(wc.Fx?.BrokenGhost?.State, ut);
+            AdvanceWaterfallPlumes(wc);
+        }
+
+        /// <summary>The per-frame plume pass playback runs on every drawn ghost, on the case's
+        /// ghosts: a Waterfall plume flickers and ramps frame by frame, as the real one does.</summary>
+        private static void AdvanceWaterfallPlumes(WaveCase wc)
+        {
+            GhostPlaybackLogic.UpdateWaterfallPlumes(wc.Ghost?.State);
+            GhostPlaybackLogic.UpdateWaterfallPlumes(wc.State?.StartGhost?.State);
+            GhostPlaybackLogic.UpdateWaterfallPlumes(wc.Fx?.BrokenGhost?.State);
         }
 
         /// <summary>One line on an engine case's glow at its first body view: how far each of the real
@@ -1120,7 +1132,7 @@ namespace Parsek.TestCommands
                 { "throttle", PartParityJson.Num(o.Throttle) },
                 { "samples", PartParityJson.Int(fx.SampleCount) },
                 { "cullingMask", PartParityJson.Int(fx.CullingMask) },
-                { "reference", o.Reference == null ? "null" : PartParityJson.Str(o.Reference) },
+                { "reference", "null" },
             };
             ReadThrottle(wc);
             if (fx.Engine != null || fx.Rcs != null)

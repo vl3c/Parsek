@@ -22,6 +22,30 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~GHOST-WATERFALL-PLUMES~~: replayed engines and thrusters show the Waterfall plume the real part shows [DONE 2026-12-23, PR 3487, on the owner's go of 2026-12-22, which reverses his ruling of 2026-11-21; flown green]
+
+What it does: in flight, a ghost of a part with `ModuleWaterfallFX` builds that part's own Waterfall effects and drives them from the recorded engine and thruster power, the air, the speed and Waterfall's own randomness. Contract: `docs/dev/mod-compatibility-notes.md`, "Waterfall plumes on ghosts".
+
+Left out on purpose, each named in the `Waterfall plume plan` log line of the part where it applies:
+- An effect with a particle asset, a scrolling texture or a `custom` / `velocity` controller is not drawn. No effect of the installs `modded-compat` and `steam-mirror` has one (538 and 539 effects parsed, 0 left out).
+- An engine started again after a cut to zero throttle shows its ignition flash again, because the recording holds its power and not its on / off switch. Gimbal-driven bends stay straight.
+- The Space Center view and the VAB preview keep the particle flame, as Waterfall itself draws only in flight.
+
+Flights: MC-1 `2026-12-23_0012` PARSEK-FAIL (8 of 10 pass, 1 designed skip). Driving 100 lit engines took 0.64 ms a frame. The failing cell counted meshes the config packs turn off with a brightness of 0 (drawn black by Waterfall too; the ghost now leaves them out) and lit engines of a recording with no engine event (a debris rule the test did not allow for). PP-8 `2026-12-23_0014` (first build): 50 of 60 full-throttle plumes and all thrusters alike, 13 of 42 low-throttle ones. The rest had one cause: the ghost named the plume model without Unity's `(Clone)`, so its root's size, position, material and brightness were never applied (too wide and short at low throttle, a solid bar on the Nerv, RAPIER and Vector). Fixed. On the fixed build MC-1 `2026-12-23_0126` PASS and PP-8 `2026-12-23_0128`: 154 pass, 7 warn, 3 fail of 164. PP-6 `2026-12-23_0153` (jets in the air) PASS: 14 pass, 2 warn, 2 fail of 18, and the two fails show no difference in the pictures.
+
+Left as it is:
+- `restock-engine-schnauzer-1` with ReStock and Waterfall: its config names a parent the model lacks, so the real engine shows no flame at all. The ghost keeps the recovered particle flame.
+- `restock-engine-cherenkov`, seen from straight behind: a nearly black disc on both sides, smaller on the ghost.
+- The Juno's plume is too faint to photograph on either side, so no picture proves it; MC-1 shows its ghost plume lights and goes out.
+
+---
+
+## ~~LEASE-NO-WAITING-ORDER~~: a freed KSP copy went to whichever session asked at the right second, so a short lane could wait for hours [FILED 2026-12-23, about 15 threads on 3 copies, one single-lane thread waiting since 02:10; FIXED 2026-12-23, branch `ksp-copy-waiting-list`; Python cells; harness, small]
+
+- Fix: a claim refused because the copies are taken keeps a place on a waiting list, a freed place goes to the longest waiting worktree that could take it, and one that stops asking for five minutes drops out. `ksp_lease.py claim --wait MINUTES` asks in turn by itself. Contract: `harness/README.md` -> "Copy leases", "Waiting in turn".
+- Limits: the list only orders claims, so a session that keeps its copy for hours still holds everybody up; a checkout without this change claims without looking at the list.
+- Tests: `test_ksp_lease.WaitingListTests`.
+
 ## ~~LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END: a recording looped on its own shows no ghost from its second pass on~~ [FILED 2026-12-22 by the reviewer of PR 3461; CLOSED 2026-12-23, PR 3484; flight scene]
 
 - Who meets it: a single recording set to loop (Recordings window), not a mission loop, whose pass ends in a crash or is followed by a wait. Mission loops build the ghost again on every launch.
@@ -912,7 +936,35 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, the rest not built here; mods, ghosts, medium]
+## SCANSAT-SCANNERS-AND-MAPS: SCANsat scanners unfold on replays and its maps follow the timeline [ASKED by the owner 2026-12-22 ("we need to add support for scansat with the maps also"); BUILT 2026-12-23, branch `claude/project-thread-flv94y` (1.0.6), flown green 2026-12-23 (PP-46, SCN-1); the rewind rule waits for the owner's word; mods, ghosts, career, medium]
+
+What a player saw: a replayed scanner stayed folded, and after a rewind the maps were back at the rewind point and stayed there, although the flights that scanned them were still on the timeline.
+
+- Scanners: one row of `ModPartModuleTable` for the module `SCANsat`. The deploy state is where the clip was last sent, not `scanning`, which SCANsat clears when the power runs out while the dish stays out.
+- Maps: `ScanSatProgressAdapter` on the shared part (MOD-PROGRESS-RETURNS-ON-ITS-DATE). A row holds the map cells found since the last row, per planet and scanner type; the write only adds cells.
+- A satellite Parsek spawns at the end of its recording away from the player is told to SCANsat, which otherwise scans only for vessels it saw loaded.
+
+Mod facts and gaps: `docs/dev/mod-compatibility-notes.md`, "SCANsat". Left: the owner's answer on the rule; a save that maps every planet with every scanner type holds rows that are never joined together (bounded by the 4 % threshold per planet and type, measured small, watch it).
+
+---
+
+## MOD-ADDED-LATER-MISSING-AFTER-REWIND: a mod installed during a career may be asleep after a rewind to before it was installed [FILED 2026-12-23 while flying SCN-1; OPEN; read from the code, NOT seen in game; rewind, mods, low]
+
+KSP adds the scenario module of a newly installed mod (SCANsat's `SCANcontroller`) to an existing save in `GamePersistence.UpdateScenarioModules`. The main menu's load and stock's F9 call it (decompiled `QuickSaveLoad.onQuickloadPipelineFinished`); Parsek's own loads of an older save do not: `RewindLauncher` (Rewind to Launch, Warp back), `RewindInvoker` (Re-Fly) and `RevertInterceptor` (the discard's return). So after a rewind to before the mod was installed the mod has no scenario until the save is loaded from the main menu. Seen on the harness's direct flight load of a save made without SCANsat, which skips the call too. What Parsek filed for such a mod is not lost: it is given back at that next load. Fix: the same call in the three loads, before the game is written as `persistent.sfs`, with one lane per kind of load.
+
+---
+
+## MOD-PROGRESS-RETURNS-ON-ITS-DATE: progress a mod keeps in its own save data comes back on the date it was made [FILED and BUILT 2026-12-23 with SCANSAT-SCANNERS-AND-MAPS; shared with ResearchBodies; the rule waits for the owner's word; career, mods, medium]
+
+Rule (built on the recommendation of two independent reviews, after the owner's resource scan ruling of 2026-10-06): after a rewind a mod's maps or discoveries go back to the rewind point, and each piece returns when the clock reaches the date it was first made. Getting it earlier by a new flight is allowed. Nothing arrives before its date and nothing is taken away while the clock runs forward. Player rule and mechanism: `docs/parsek-game-actions-and-resources-recorder-design.md` 3.16.
+
+Shape: ledger action `ModProgress` (46) with the mod, a key and packed data; `ModProgressKeeper` polls each `IModProgressAdapter`, files what is new and writes what is due. The rows carry no money and ask for no recalculation. A mod is one adapter.
+
+Two decisions that go a little past the wording of the ruling, told to the owner with the pull request: an undone Re-Fly that reloads the world drops the rows it made; and maps a save already holds when Parsek first sees them are filed at that date, not at the unknown date they were made.
+
+---
+
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) built 2026-12-23, the rest not built here; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 

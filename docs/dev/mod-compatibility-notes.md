@@ -33,7 +33,9 @@ ClickThroughBlocker or ToolbarControl keeps `Parsek.dll` from loading at all, so
 report it.
 
 ## Any mod with its own saved state (rewind scope)
-A rewind or Re-Fly restores stock state only. Four limits follow from that, stated for the
+A rewind or Re-Fly restores stock state only, except for a mod with an adapter: SCANsat's maps come
+back on their dates (`ModProgressKeeper`, `IModProgressAdapter`; design
+`docs/parsek-game-actions-and-resources-recorder-design.md` 3.16). For every other mod four limits follow from that, stated for the
 player in the user guide ("Other Mods and Rewinds"); none is fixable inside Parsek (replay-theory
 audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11-04.md`):
 
@@ -330,6 +332,28 @@ Known gaps. A neighbour attached with EVA construction during a recording grows 
 
 **Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
+## SCANsat - scanners that unfold and maps that follow the timeline
+Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.
+
+**Scanners.** Sixteen parts carry the module `SCANsat` with a clip (13 play one named `Deploy`, three older ones their own). The row in `ModPartModuleTable` is `startMarked` and `clipSpeedIsState`: the state is the direction the clip was last sent, falling back to `scanning` before anything played. `scanning` alone is wrong, because SCANsat clears it when the power runs out, leaves the dish out and tries again 30 physics frames later. A module without a clip is skipped. The resource scanners (`ModuleSCANresourceScanner`) do not move.
+
+**Maps.** SCANsat keeps, per body, a 360 x 180 grid with one bit per scanner type (1 to 256); scanning only sets bits, its reset button clears them. `ScanSatProgressAdapter` reads the grids by reflection and files the new cells of one type on one body as one `ModProgress` row, packed.
+- A row waits until a type gained 4 % of a body, so an active scan does not write a row per poll. A save, a scene change and a rewind file what is left at once.
+- Writing is add-only and marks the map for a redraw. A row can arrive one poll late, never early.
+- A reset with SCANsat's own button is filed too, dated: the map stays empty after it, and a rewind to before the reset shows the map again until the clock reaches it.
+- Maps a save already holds when Parsek first reads them are filed at that moment.
+- Rows are never joined together. A full map of one type on one body is at most 25 rows.
+- Discarding a flight at the merge question keeps its map, because the world is kept too; an undone Re-Fly that loads its rewind point loses it.
+- A row belongs to no flight: a satellite scans while the player is elsewhere, and SCANsat does not say which vessel found a cell. A Re-Fly of the scanner's launch therefore keeps the map.
+
+**A satellite Parsek spawns.** SCANsat learns of a scanner when its vessel loads. A recorded satellite that spawns at the end of its recording away from the player never does, so Parsek registers its running scanners (`RegisterRunningScanners`), and it goes on mapping. A replaying ghost never scans.
+
+**Looks.** 27 stowed cases photographed 2026-12-23 (`2026-12-23_0116`): shapes are exact on all; the altimetry sensor (`SCANsat.Scanner`) shades its small folded arm slightly differently on the replay, as does the bottom of `SCANsat.Scanner2`. No action (owner ruling 2026-11-30: similar is enough).
+
+If a new SCANsat version renames what Parsek reads, Parsek says so once in the log and leaves the maps alone.
+
+**Status:** xUnit-proven (`ScanSatTests`, `ModProgressTests`). In-game cells `ScanSatParts` (3, FLIGHT) and `ScanSatMaps` (1), each skips without the mod; lanes PP-46 and SCN-1 on the `modded-parts` install (green 2026-12-23: `2026-12-23_0134`, `2026-12-23_0138`).
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
@@ -389,7 +413,7 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
   and the `EFFECTTEMPLATE` library, behind `PartHasWaterfallModule`; the pure parse / integrator is
   `WaterfallLightFxPlan.cs`. Only light and atmosphere-density controllers are modelled: an effect that
   needs another controller, randomness, particles or a non-float modifier is left out with a logged
-  reason (an engine plume is never built this way). The shader comes through reflection on
+  reason (engine and thruster plumes have their own path, next section). The shader comes through reflection on
   `Waterfall.ShaderLoader.GetShader`, no compile-time reference. The effects are written only when the
   lamp's level or, for a beam, the ghost's air density moves; reentry FX and ghost length skip
   `Waterfall_FX_` subtrees.
@@ -401,6 +425,39 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
   writes `Spot` back. The ghost reads that shared node at its build
   (`WaterfallLightFxPlan.ResolveLiveParentName`), as a real part starting then would
   (GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT).
+
+## Waterfall plumes on ghosts
+
+A replayed engine or thruster shows the Waterfall plume the real part shows (owner go 2026-12-22, which
+reverses the 2026-11-21 ruling "no Waterfall on ghosts"; todo GHOST-WATERFALL-PLUMES). Rules transcribed
+from the decompiled Waterfall 0.11:
+
+- Files: `Ghost/WaterfallPlumePlan.cs` reads the config (pure), `Ghost/GhostVisualBuilder.WaterfallPlumeFx.cs`
+  builds, `Ghost/GhostWaterfallPlumes.cs` holds the runtime types and the per-frame evaluation
+  (`WaterfallPlumeEval`, pure but for the writes), `Ghost/GhostPlaybackLogic.WaterfallPlumeFx.cs` runs a frame.
+- Built in FLIGHT only, as Waterfall itself. A module that gets a plume needs no recovered particles: it
+  skips the pristine and white-flame stand-ins, but keeps the patched part's own EFFECTS and legacy
+  children (smoke a config pack left in). A heat shimmer or glow alone is no plume, so such a module
+  keeps the stand-in. A missing model or shader leaves that effect out.
+- Controllers: throttle, thrust, engine on, engine event (ignition, flameout), RCS per nozzle, air
+  density, Mach, random, Perlin, remap and light. Throttle and thrust are the recorded engine power;
+  "on" is a power above 0. Gimbal reads 0. The response rates, legacy config upgrades, B9 `MODULE` rules
+  and part variants apply as on the real part.
+- An effect with a particle asset, `UVOFFSETMODIFIER` or a `custom` / `velocity` / unknown controller is
+  left out and named in the log.
+- Cost: a dark plume at rest costs one compare per controller, a value that did not move is not written,
+  effects that Waterfall shows only close up (shimmer) stop past 1 km, and a ghost hidden by zone or warp
+  has its plumes off. `Waterfall plume cost:` logs the measured time per ghost every 10 s; the in-game
+  test `ManyLitGhostsCostStaysUnderTheLimit` measures 100 lit engines.
+- The model object keeps Unity's `(Clone)` name: the configs address the model's root by it
+  (`Waterfall/FX/fx-cylinder(Clone)`), for the size, position, material and brightness of 1,134 nodes in
+  `modded-compat`. `missingTargets` in the `plumes built` line counts a config transform the model lacks.
+- An engine whose Waterfall config names a parent the model lacks (`restock-engine-schnauzer-1`) shows no flame
+  at all when real; its ghost keeps the recovered particles.
+- A mesh of the plume model the config pack turned off with a brightness of 0 (`CylinderMesh` in about half
+  the packs' core effects) is not drawn: Waterfall draws it black every frame.
+- A ghost's plume moves with it at a chain seam (a spool up or an ignition flash runs on), starts at the engine's power after a loop or a hidden
+  stretch, and is skipped by the distance fidelity pass (`Waterfall_FX_` subtrees).
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)
 
@@ -430,11 +487,12 @@ metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches t
 off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
 the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
 the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
-uses one on a part) and `MODULE` rules; the parity sweep flags a subtype carrying either
+uses one on a part) and `MODULE` rules other than one for `ModuleWaterfallFX`, whose plume the ghost
+draws; the parity sweep flags a subtype carrying either
 `skin-not-modelled:b9`. On `modded-parts` the `MODULE` rules are Near Future Solar's panels (charge rate
 only, nothing to see; lane PP-25 photographed 16 of them, all alike) and Near Future Launch Vehicles'
-RCS and engines, where a rule can name another plume (`ModuleRCSFX` `runningEffectName`,
-`ModuleWaterfallFX`): a ghost of such a subtype keeps the part's default plume. Also not modelled:
+RCS and engines, where a rule can name another particle plume (`ModuleRCSFX` `runningEffectName`): a
+ghost of such a subtype keeps the part's default particles. Also not modelled:
 B9's tank / resource switching, which changes nothing visible.
 
 Two B9 modules with one `moduleID` on a part: `CustomPartModule.Start` logs an error and removes the

@@ -166,6 +166,9 @@ namespace Parsek
                 $"Re-Fly (Rewind-to-Separation) StartInvoke: sess={sessionId} rp={rp.RewindPointId} " +
                 $"slot={selected.SlotIndex}. Re-fly from a RewindPoint, NOT a plain Rewind-to-Launch");
 
+            // Before the bundle copies the ledger.
+            ModProgressHooks.RaiseLedgerLeaving("re-fly");
+
             // Step 1: capture reconciliation bundle (synchronous, no yield).
             ReconciliationBundle bundle;
             try

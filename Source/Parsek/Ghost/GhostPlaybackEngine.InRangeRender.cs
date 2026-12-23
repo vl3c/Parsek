@@ -665,6 +665,7 @@ namespace Parsek
             GhostPlaybackLogic.StopAllEngineFx(state);
             GhostPlaybackLogic.StopAllRcsFx(state);
             GhostPlaybackLogic.StopAllRcsEmissions(state);
+            GhostPlaybackLogic.HideWaterfallPlumes(state);
             GhostPlaybackLogic.ResetReentryFx(state, index);
             DriveLaunchDustToZero(state);
             GhostPlaybackLogic.MuteAllAudio(state);
@@ -814,6 +815,9 @@ namespace Parsek
 
             // A lit lamp's Waterfall beam is drawn by the air it shines through (none in vacuum).
             GhostPlaybackLogic.UpdateWaterfallLightFxAir(state);
+
+            // The engines' and thrusters' Waterfall plumes, from the powers the events above set.
+            GhostPlaybackLogic.UpdateWaterfallPlumes(state);
         }
 
         private static GhostRenderTrace.RenderSurface ResolveRenderSurface(

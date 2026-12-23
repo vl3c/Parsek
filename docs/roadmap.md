@@ -713,7 +713,8 @@ differs. Per-mod contracts and status: [`docs/dev/mod-compatibility-notes.md`](d
 
 Done:
 
-- **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects), ReStock and
+- **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
+  replayed engines draw the Waterfall plume itself), ReStock and
   ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
 - **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
   chutes (unit tests only so far, one in-game check owed).
@@ -725,6 +726,8 @@ Done:
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod, Kronometer's calendar, Kerbal Konstructs
   launch sites, KSC Switcher.
 - **Career** - rewards a mod pays are kept once across a rewind.
+- **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
+  date it was scanned (1.0.6). The shared part serves any mod that keeps its own progress.
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
   `modded-planets`, `modded-sites`, and `steam-mirror`, a copy of the owner's own modded game.

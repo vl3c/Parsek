@@ -28,6 +28,7 @@ C:PreRewindWorldCapture.OnScenarioLoad
 S:"OnLoad"
 C:GroundScienceClusterRestore.OnScenarioLoad
 C:ParsekRemovalContractGuard.ResetForLoad
+C:ModProgressKeeper.OnScenarioLoad
 C:KerbalOccupancyAudit.OnScenarioLoad
 C:ResolveRestoredWorldAuditContext
 C:InFlightRecoveryRequest.Clear
