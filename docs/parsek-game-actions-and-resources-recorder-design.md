@@ -2263,7 +2263,7 @@ KerbalRescue (recording-associated action)
 KerbalRecovered (ledger action written at a real-vessel recovery; implementation 2026-09-23)
   ut:             double — the recovery instant
   recordingId:    string — the committed recording the recovered vessel continues
-  kerbalName:     string — the recovered kerbal (reservation owner's name)
+  kerbalName:     string — the recovered kerbal, the name his crew row carries (who flew, not whose seat it was)
   role:           PILOT | ENGINEER | SCIENTIST
   effect:         ends the kerbal's STRANDED / Unknown holds from that recording's tree
                   that ended by the recovery, at ut
@@ -2340,7 +2340,7 @@ A kerbal cannot be assigned to a recording that starts before their existence UT
 
 ### 9.11 Verified scenarios
 
-Note (2026-12-23): where a stand-in flies and lives, these scenarios and 9.6 / 9.7 show the intended rule. Today his flight holds the slot owner, not him, and he gets no stand-in of his own (not met today, see todos STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT and DESIGN-REVIEW-2026-12-23). He is not kept as RETIRED yet either (todo STAND-IN-WHO-FLEW-IS-DELETED). A death is filed under the stand-in, as shown.
+Note (2026-12-23): these scenarios and 9.6 / 9.7 hold as written: a flight holds the kerbal who flew it, a stand-in held for his own flight gets a stand-in of his own, and one who flew is kept as RETIRED. A death is filed under the stand-in, as shown. Limit: a flight with no seat record (before 2026-11-03) is read as the slot owner's.
 
 **Simple reservation and return:**
 
