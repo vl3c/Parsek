@@ -266,6 +266,13 @@ namespace Parsek.Tests.Race
             { "RaceSuitPickerInitPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceSuitPickerInitPatch.Prefix(null))) } },
             { "RaceSuitPickerChoicePatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceSuitPickerChoicePatch.Prefix("another suit", null))) } },
             { "RaceSuitPickerLabelPatch.Postfix", new Entry { Invoke = v => WithoutAMark(v, () => RaceSuitPickerLabelPatch.Postfix(null)) } },
+            {
+                "RaceSitesWorld.TintNewBuilding", new Entry
+                {
+                    Ungated = "heard only while a race's space center stands away from the stock place, and does nothing without one",
+                    Invoke = v => new RaceSitesWorld().TintNewBuilding(null, 0),
+                }
+            },
             { "RaceLooks.OnKerbalAdded", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
             { "RaceLooks.OnKerbalTypeChange", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
         };

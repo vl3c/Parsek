@@ -363,7 +363,7 @@ MAX_OFFSET_DEG = 3.5
 RING_LIMIT = 1.5  # times the stock KSC's own step
 CENTRE_STEP_DEG = 0.02
 # Slot -> (the centre in the site table now, its ground level).
-SITES = {1: (106.7, 135.0), 2: (18.8, 520.0), 3: (-162.3, 676.0)}
+SITES = {1: (106.7, 135.0), 2: (18.8, 520.0), 3: (-166.56, 716.0)}
 
 
 # From how far north of a shape's middle a row runs, the metres east where it enters and leaves the shape;
@@ -523,7 +523,7 @@ def rescore(stock: Band, bands: Dict[int, Band]) -> Dict[str, object]:
     out: Dict[str, object] = {"stock": ksc, "sites": {}}
     for slot, band in sorted(bands.items()):
         ideal = wrap_lon(SITE_CENTER[1] + {1: 180.0, 2: 90.0, 3: -90.0}[slot])
-        passing, reasons = [], {}
+        passing, high_edge, reasons = [], [], {}
         steps = int(round(MAX_OFFSET_DEG / CENTRE_STEP_DEG))
         for i in range(-steps, steps + 1):
             c = score_centre(band, lat, ideal + i * CENTRE_STEP_DEG)
@@ -532,12 +532,17 @@ def rescore(stock: Band, bands: Dict[int, Band]) -> Dict[str, object]:
                 reasons[reason] = reasons.get(reason, 0) + 1
             if not why:
                 passing.append(c)
+            elif why == ["step at the edge"]:
+                high_edge.append(c)
         passing.sort(key=lambda c: c["ringP95"])
+        high_edge.sort(key=lambda c: c["ringP95"])
         now = score_centre(band, lat, SITES[slot][0], SITES[slot][1])
         out["sites"][slot] = {  # type: ignore[index]
             "idealLon": ideal, "now": now,
             "nowFailures": ["outside the band"] if now is None else failures(now, ideal, ksc["ringP95"]),
-            "passing": len(passing), "failed": reasons, "best": passing[:5]}
+            "passing": len(passing), "failed": reasons, "best": passing[:5],
+            # With none that passes, the plan takes a dry place with a higher edge.
+            "highEdge": [] if passing else high_edge}
     return out
 
 
@@ -556,6 +561,7 @@ def format_rescore(result: Dict[str, object]) -> str:
         else:
             out.append("  now       outside the band")
         out.extend("  best #%d   " % (i + 1) + line(c) for i, c in enumerate(s["best"]))
+        out.extend("  dry  #%d   " % (i + 1) + line(c) for i, c in enumerate(s["highEdge"]))
     return "\n".join(out) + "\n"
 
 

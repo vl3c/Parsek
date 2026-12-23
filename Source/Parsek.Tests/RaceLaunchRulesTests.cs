@@ -32,7 +32,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private static RaceLink Link(bool alternateSites)
+        internal static RaceLink Link(bool alternateSites)
         {
             ConfigNode node = RaceLinkCodecTests.BuildLinkNode();
             node.SetValue(RaceLinkCodec.KeyAlternateSites, alternateSites ? "True" : "False");
