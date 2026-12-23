@@ -10,9 +10,9 @@ namespace Parsek
     /// </summary>
     internal sealed class RivalLeftoverRange
     {
-        /// <summary>A ghost is drawn from <see cref="DistanceThresholds.GhostVisualRangeMeters"/> on; the rest is
-        /// the way a craft goes while the files are read.</summary>
-        internal const double OpenMeters = 150000.0;
+        /// <summary>A ghost has a mesh from <see cref="DistanceThresholds.GhostFlight.LoopSimplifiedMeters"/> on; the
+        /// rest is the way a craft goes while the files are read.</summary>
+        internal const double OpenMeters = DistanceThresholds.GhostFlight.LoopSimplifiedMeters + 30000.0;
         internal const double TickSeconds = 0.5;
 
         private readonly HashSet<RivalFlight> near = new HashSet<RivalFlight>();

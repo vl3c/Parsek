@@ -114,8 +114,10 @@ namespace Parsek.InGameTests
                 Vector3 upward = (place - body.position).normalized;
                 Bounds box = BoundsOf(shown);
                 float tall = 2f * (Mathf.Abs(upward.x) * box.extents.x + Mathf.Abs(upward.y) * box.extents.y + Mathf.Abs(upward.z) * box.extents.z);
-                InGameAssert.IsTrue(Vector3.Dot(box.center - (Vector3)place, upward) > 0.5f && tall > 1.5f, "It stands upright, got height "
-                    + tall.ToString("F2", CultureInfo.InvariantCulture));
+                float middle = Vector3.Dot(box.center - (Vector3)place, upward);
+                // Stock's flag is 1.4 m tall and about 1 m wide, and its foot is below its place.
+                InGameAssert.IsTrue(middle > 0.1f && tall > 1.2f, string.Format(CultureInfo.InvariantCulture,
+                    "It stands upright, got height {0:F2} middle {1:F2}", tall, middle));
                 InGameAssert.IsTrue(shown.GetComponentsInChildren<Renderer>(true).Any(r =>
                     r.sharedMaterial != null && r.sharedMaterial.mainTexture == GameDatabase.Instance.GetTexture(flag.FlagUrl, false)), "It has its picture");
                 InGameAssert.AreEqual(vessels, VesselsWithoutGhosts(), "It is no vessel");
@@ -134,7 +136,7 @@ namespace Parsek.InGameTests
                 lane.Dispose();
                 yield return null;
                 InGameAssert.IsTrue(shown == null, "It is gone with the lane");
-                ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture, "RaceRivalLane flag OK: off={0:F3} height={1:F2}", off, tall));
+                ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture, "RaceRivalLane flag OK: off={0:F3} height={1:F2} middle={2:F2}", off, tall, middle));
             }
             finally
             {
@@ -150,9 +152,10 @@ namespace Parsek.InGameTests
         {
             Vessel active = FlightGlobals.ActiveVessel;
             Camera camera = FlightCamera.fetch != null ? FlightCamera.fetch.mainCamera : null;
-            if (active == null || camera == null || MapView.MapIsEnabled)
+            // In orbit the vessel leaves a flag, which turns with the planet, behind in a frame.
+            if (active == null || !active.LandedOrSplashed || camera == null || MapView.MapIsEnabled)
             {
-                InGameAssert.Skip("Needs an active vessel in the flight view");
+                InGameAssert.Skip("Needs a landed or splashed active vessel in the flight view");
                 yield break;
             }
             CelestialBody body = active.mainBody;

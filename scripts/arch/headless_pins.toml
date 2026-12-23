@@ -44,7 +44,7 @@ modules = [
     { name = "MapRender", headless = false, methods = 846, reachMethods = 129, directMethods = 57, instructions = 35540, reachInstructions = 11967, directInstructions = 6859 },
     { name = "Rewind", headless = false, methods = 1439, reachMethods = 290, directMethods = 117, instructions = 124929, reachInstructions = 42284, directInstructions = 14389 },
     { name = "Crew", headless = false, methods = 408, reachMethods = 100, directMethods = 73, instructions = 32721, reachInstructions = 12276, directInstructions = 7250 },
-    { name = "RaceWorld", headless = false, methods = 547, reachMethods = 154, directMethods = 108, instructions = 27581, reachInstructions = 10551, directInstructions = 6679 },
+    { name = "RaceWorld", headless = false, methods = 547, reachMethods = 154, directMethods = 108, instructions = 27553, reachInstructions = 10523, directInstructions = 6651 },
     { name = "Rendering", headless = false, methods = 218, reachMethods = 52, directMethods = 32, instructions = 17441, reachInstructions = 7755, directInstructions = 3577 },
     { name = "Display", headless = false, methods = 386, reachMethods = 90, directMethods = 71, instructions = 34442, reachInstructions = 16530, directInstructions = 14595 },
     { name = "Ghost", headless = false, methods = 4691, reachMethods = 1583, directMethods = 1158, instructions = 362238, reachInstructions = 203968, directInstructions = 164030 },

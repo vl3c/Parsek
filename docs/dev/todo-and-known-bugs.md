@@ -2074,12 +2074,14 @@ flight in which a rival's ghost of many parts is built to the end and seen (RACE
 
 What: a craft that a rival's flight left in orbit or on the ground stays visible from the flight's end until the date the
 rival's own game gives. On the map and in the Tracking Station it has its icon at once, of the type its owner
-gave it, with no file opened; in flight its files are opened within 150 km. Nothing left in a launch area is
+gave it, with no file opened; in flight its files are opened within 80 km. Nothing left in a launch area is
 shown: the pads and runways of the four space centers and stock's other four launch sites, in every race.
 `RivalLeftover` decides, `RivalFlight` carries it, `RivalLeftoverRange` opens it, `SiteTable.IsInLaunchArea` keeps the pads clear.
 
 Log: `[RivalStore] built ... leftovers=N notLeft[reason]=N`; lane verdict `far`. Gates: `RivalLeftoverTests`, `RivalStoreBuildTests`, `RivalFlightLoaderPayloadTests`.
-In-game cells `RaceRivalLane.LeftoverStaysInOrbit` and `LeftoverStandsOnSurface`, not flown yet.
+In-game cells `RaceRivalLane.LeftoverStaysInOrbit` and `LeftoverStandsOnSurface`: red on their first flight
+(2026-12-23), both on what the cells expected (a mesh at 80 km, a new ghost visible in its first frame); corrected,
+re-flight owed.
 
 Known limits, each minor:
 
@@ -2102,7 +2104,8 @@ holds it, `RivalFlags` draws it and reads the pointer.
 
 Log: `[RivalStore] built ... flags=N notPlanted[no-body|no-place|launch-area|too-many]=N`, `[RivalFlight] flag up` and
 `plaque opened`. Gates: `RivalFlagRecordTests`, `RivalStoreBuildTests`. In-game cells `RaceRivalLane.RivalFlagRecordsFromStanding`,
-`RivalFlagIsNotAVessel` and `RivalPlaqueOpensStockDialog`, not flown yet.
+`RivalPlaqueOpensStockDialog` (both green on 2026-12-23) and `RivalFlagIsNotAVessel` (red on its first flight: it wanted
+a flag taller than stock's 1.4 m; corrected, re-flight owed).
 
 Known limits, each minor:
 

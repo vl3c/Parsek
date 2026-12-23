@@ -333,8 +333,8 @@ went.
 | R3W-26 | Watching a live rival ghost (optional) | M | P3b-04, R3W-19 | - | - | optional; deferred with P3b | in-game | - | 11 |
 | R3W-27 | Grep gates: rival store names and the loade... | S | R3W-05, R1-06 | - | - | - | no | R3W-08 | merged #3533 |
 | R3W-28 | Source gate: what the rival lane never calls | S | R3W-09 | - | - | - | no | - | merged #3535 |
-| R3W-29 | Headless byte-identity test | M | R3W-08, R3W-11, R3W-23, T-01, T-16 | - | - | - | no | - | PRNUM |
-| R3W-30 | In-game isolation category | M | R3W-18, R3W-20, R3W-24 | - | - | - | in-game | - | PRNUM |
+| R3W-29 | Headless byte-identity test | M | R3W-08, R3W-11, R3W-23, T-01, T-16 | - | - | - | no | - | merged #3567 |
+| R3W-30 | In-game isolation category | M | R3W-18, R3W-20, R3W-24 | - | - | - | in-game | - | merged #3567 |
 | R3W-31 | Whole-save harness lane | - | dropped: work moved to T-27 | - | - | - | - | - | - |
 | R3W-32 | Per-frame cost check | S | R3W-14 | - | T-47 (the scale folder) | - | in-game | - | merged #3548 |
 | R3W-33 | A foreign lane's ghost gives its own map pose | S-M | P3-05, R3W-17 | - | - | - | in-game | - | merged #3413 |
@@ -1331,9 +1331,9 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-23 | Rival flag records | merged #3567 |
 | R3W-20 | Tracking Station composition | merged #3543 |
 | R3W-24 | Plaque replicas in flight | merged #3567 |
-| R3W-29 | Headless byte-identity test | PRNUM |
+| R3W-29 | Headless byte-identity test | merged #3567 |
 | R3W-25 | Reading a rival plaque | merged #3567 |
-| R3W-30 | In-game isolation category | PRNUM |
+| R3W-30 | In-game isolation category | merged #3567 |
 
 ### F.9 MS-5 Messages and the finished window (6 tasks, 1 merged; left: waves 7 to 9)
 

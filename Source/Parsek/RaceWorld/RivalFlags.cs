@@ -35,7 +35,6 @@ namespace Parsek
             internal GameObject Object;
             internal double Meters;
             internal readonly List<Renderer> Renderers = new List<Renderer>();
-            internal readonly List<Material> Materials = new List<Material>();
         }
 
         private readonly IReadOnlyList<RivalFlag> flags;
@@ -154,6 +153,8 @@ namespace Parsek
                 return;
             var one = new Replica { Object = UnityEngine.Object.Instantiate(model), Meters = meters };
             one.Object.name = "ParsekRivalFlag";
+            // Frees the picture's material with the flag, whatever removes it.
+            GhostAssetOwner.Attach(one.Object);
             Texture2D picture = string.IsNullOrEmpty(flag.FlagUrl) ? null : GameDatabase.Instance.GetTexture(flag.FlagUrl, false);
             bool own = picture != null;
             if (!own)
@@ -162,10 +163,7 @@ namespace Parsek
             foreach (Renderer renderer in one.Object.GetComponentsInChildren<Renderer>(true))
             {
                 if (renderer.name == quad && picture != null)
-                {
-                    renderer.material.mainTexture = picture;
-                    one.Materials.Add(renderer.material);
-                }
+                    GhostAssetOwner.InstanceMaterial(renderer).mainTexture = picture;
                 if (renderer.enabled && renderer.gameObject.activeSelf)
                     one.Renderers.Add(renderer);
             }
@@ -183,8 +181,6 @@ namespace Parsek
         private void Remove(RivalFlag flag, Replica one)
         {
             standing.Remove(flag);
-            foreach (Material material in one.Materials)
-                UnityEngine.Object.Destroy(material);
             UnityEngine.Object.Destroy(one.Object);
         }
 

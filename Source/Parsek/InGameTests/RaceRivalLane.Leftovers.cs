@@ -9,28 +9,26 @@ namespace Parsek.InGameTests
 {
     public partial class RaceRivalLane
     {
-        private const double LeftoverOrbitMeters = 80000.0;
+        private const double LeftoverAheadMeters = 10000.0;
         private const double LeftoverNorthMeters = 2000.0;
         private const double LeftoverPlaceToleranceMeters = 50.0;
         private const float LeftoverWatchSeconds = 3f;
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "The ship a rival's flight left in orbit: the flight, whose last orbit passes over the active vessel, ended ten seconds ago; its ghost and its map vessel, with the icon of the type its owner gave it, move along that orbit as stock's own orbit math has it, and both are still there long after")]
+            Description = "The ship a rival's flight left in orbit, 10 km ahead of the active vessel on the active vessel's own orbit: the flight ended ten seconds ago; its ghost and its map vessel, with the icon of the type its owner gave it, move along that orbit as stock's own orbit math has it, and both are still there one and two rounds later")]
         public IEnumerator LeftoverStaysInOrbit()
         {
             Vessel active = FlightGlobals.ActiveVessel;
-            if (active == null || !active.LandedOrSplashed || active.mainBody.sphereOfInfluence < active.mainBody.Radius + 2.0 * LeftoverOrbitMeters)
+            if (active == null || active.situation != Vessel.Situations.ORBITING)
             {
-                InGameAssert.Skip("Needs a landed or splashed active vessel on a body that has room for a low orbit");
+                InGameAssert.Skip("Needs an active vessel in orbit: a ghost has a mesh only within 50 km");
                 yield break;
             }
             CelestialBody body = active.mainBody;
             double now = Planetarium.GetUniversalTime();
-            Vector3d up = (active.GetWorldPos3D() - body.position).normalized;
-            double radius = body.Radius + LeftoverOrbitMeters;
-            Vector3d along = Vector3d.Cross((Vector3d)body.transform.up, up).normalized;
-            var orbit = new Orbit();
-            orbit.UpdateFromStateVectors((up * radius).xzy, (along * Math.Sqrt(body.gravParameter / radius)).xzy, body, now);
+            Orbit own = active.orbit;
+            var orbit = new Orbit(own.inclination, own.eccentricity, own.semiMajorAxis, own.LAN, own.argumentOfPeriapsis,
+                own.meanAnomalyAtEpoch + LeftoverAheadMeters / own.semiMajorAxis, own.epoch, body);
 
             RivalFlightHeader header = LeftoverHeader("orbit", TerminalState.Orbiting, now);
             header.TerminalOrbitBody = body.bodyName;
@@ -41,8 +39,12 @@ namespace Parsek.InGameTests
             header.TerminalOrbitArgumentOfPeriapsis = orbit.argumentOfPeriapsis;
             header.TerminalOrbitMeanAnomalyAtEpoch = orbit.meanAnomalyAtEpoch;
             header.TerminalOrbitEpoch = orbit.epoch;
-            TrajectoryPoint last = PointOver(active, active.latitude, active.longitude, LeftoverOrbitMeters);
-            yield return CheckLeftover(header, last, VesselType.Station, null, ut => orbit.getPositionAtUT(ut), body);
+            // Stock turns a place into a longitude with the planet as it stands now.
+            Vector3d end = orbit.getPositionAtUT(header.EndUT);
+            TrajectoryPoint last = PointOver(active, body.GetLatitude(end),
+                body.GetLongitude(end) + (now - header.EndUT) * 360.0 / body.rotationPeriod, body.GetAltitude(end));
+            yield return CheckLeftover(header, last, VesselType.Station, null, new[] { orbit.period, 2.0 * orbit.period },
+                ut => orbit.getPositionAtUT(ut), body);
         }
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
@@ -71,7 +73,7 @@ namespace Parsek.InGameTests
                 body = body.bodyName, latitude = lat, longitude = lon, altitude = alt, rotation = active.srfRelRotation,
                 rotationRecorded = true, situation = SurfaceSituation.Landed,
             };
-            yield return CheckLeftover(header, PointOver(active, lat, lon, alt), VesselType.Lander, now + 600.0,
+            yield return CheckLeftover(header, PointOver(active, lat, lon, alt), VesselType.Lander, now + 600.0, new[] { 500.0, 700.0 },
                 ut => body.GetWorldSurfacePosition(lat, lon, alt), body);
         }
 
@@ -95,7 +97,7 @@ namespace Parsek.InGameTests
         }
 
         private static IEnumerator CheckLeftover(RivalFlightHeader header, TrajectoryPoint last, VesselType type, double? until,
-            Func<double, Vector3d> place, CelestialBody body)
+            double[] laterBy, Func<double, Vector3d> place, CelestialBody body)
         {
             string scratch = Path.Combine(Path.GetTempPath(), "parsek-rival-left-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(scratch);
@@ -135,7 +137,8 @@ namespace Parsek.InGameTests
 
                 GhostPlaybackState state = null;
                 double giveUp = Time.realtimeSinceStartup + 20.0;
-                while ((state?.ghost == null || lane.Map.PidOf(flight) == 0u) && Time.realtimeSinceStartup < giveUp)
+                // The engine hides a new ghost for its first frames.
+                while ((state?.ghost == null || !state.ghost.activeInHierarchy || lane.Map.PidOf(flight) == 0u) && Time.realtimeSinceStartup < giveUp)
                 {
                     ParsekFlightRivalLane.Drive(ref lane, host, race, Planetarium.GetUniversalTime(), null);
                     InGameAssert.IsFalse(lane.IsStopped, "The lane must not stop");
@@ -143,6 +146,7 @@ namespace Parsek.InGameTests
                     yield return null;
                 }
                 InGameAssert.IsTrue(state?.ghost != null, "It has a ghost, verdict " + lane.VerdictOf(0));
+                InGameAssert.IsTrue(state.ghost.activeInHierarchy, "Its ghost is shown");
                 uint pid = lane.Map.PidOf(flight);
                 InGameAssert.IsTrue(FlightGlobals.FindVessel(pid, out Vessel icon), "It is on the map");
                 InGameAssert.AreEqual(type, icon.vesselType, "Its icon");
@@ -168,8 +172,9 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(offMap < LeftoverPlaceToleranceMeters, "Its icon is at its place, off by "
                     + offMap.ToString("F1", CultureInfo.InvariantCulture));
 
-                foreach (double later in new[] { begin + 500.0, begin + 700.0 })
+                foreach (double after in laterBy)
                 {
+                    double later = begin + after;
                     bool stands = !until.HasValue || later <= until.Value;
                     // The map looks every quarter of a second.
                     for (float end = Time.realtimeSinceStartup + 0.6f; Time.realtimeSinceStartup < end;)
@@ -177,8 +182,8 @@ namespace Parsek.InGameTests
                         ParsekFlightRivalLane.Drive(ref lane, host, race, later, null);
                         yield return null;
                     }
-                    InGameAssert.AreEqual(stands, lane.Map.PidOf(flight) != 0u, "On the map at +" + (later - begin));
-                    InGameAssert.AreEqual(stands, lane.Engine.TryGetGhostState(0, out _), "As a ghost at +" + (later - begin));
+                    InGameAssert.AreEqual(stands, lane.Map.PidOf(flight) != 0u, "On the map at +" + after);
+                    InGameAssert.AreEqual(stands, lane.Engine.TryGetGhostState(0, out _), "As a ghost at +" + after);
                 }
 
                 ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,

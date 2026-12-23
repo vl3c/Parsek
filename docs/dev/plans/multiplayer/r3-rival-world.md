@@ -949,7 +949,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
     under way" asks the first: the scan for uncovered spans of a decoupled piece ran to `EndUT` and would have
     hidden its leftover for good.
   - The map takes the place from the header (`RivalMapPresence.LeftoverPlace`), so no file is opened for it. The flight
-    scene opens a leftover's files within 150 km of the active vessel (`RivalLeftoverRange`, asked twice a second;
+    scene opens a leftover's files within 80 km of the active vessel (`RivalLeftoverRange`, asked twice a second;
     verdict `far` until then). The camera drone IS the active vessel during a far watch, so nothing resolves it.
   - The orbit tail starts at the last point or at the end of the last recorded orbit and keeps that orbit's
     attitude. It ends where the orbit leaves the body's sphere of influence, worked out from the elements
@@ -1506,7 +1506,7 @@ Tracking Station and as ghosts nearby, without the Watch camera.
 - **Size:** M. **Depends on:** R3W-08, R3W-11, R3W-23, T-01, T-16. **PC:** no.
 - **Risk:** low; it can only see what a headless run reaches, which is why R3W-30 and
   T-27's RACE-4 exist.
-- **As built** (branch `mp/r3w-29-save-isolation`): `Race/RivalIsolationByteIdentityTests`, over `SaveWriterDriver`'s state, with the
+- **As built** (branch `mp/r3w-23-rival-flags`): `Race/RivalIsolationByteIdentityTests`, over `SaveWriterDriver`'s state, with the
   rivals of the committed folders `rival-station` and `three-rivals`. Every file of every rival is opened and played
   over at the start, middle and end of each flight before the walk and the save. Compared: the save's node, every file of the
   save folder, the pools and the ids of the effective recordings and rows; the rivals' own files stay as they were too. A second
@@ -1539,7 +1539,7 @@ Tracking Station and as ghosts nearby, without the Watch camera.
 - **Size:** M. **Depends on:** R3W-18, R3W-20 (the TS cells), R3W-24. **PC:** yes.
 - **Risk:** medium; stock progress events can lag a frame, so each test waits a fixed
   settle window and says so.
-- **As built** (branch `mp/r3w-29-save-isolation`): category `RaceRivalIsolation` with `RivalSoiCrossingChangesNothing`,
+- **As built** (branch `mp/r3w-23-rival-flags`): category `RaceRivalIsolation` with `RivalSoiCrossingChangesNothing`,
   `RivalLandingChangesNothing` (both also ask at every date that the map vessel is no node of the network) and
   `FrozenRaceShowsRivals`. The others are not written twice; the cells that hold them already:
   - `RivalFlagIsNotAVessel` is in `RaceRivalLane` (R3W-24);
