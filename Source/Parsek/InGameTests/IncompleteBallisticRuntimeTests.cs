@@ -669,6 +669,57 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>
+        /// A path out of the Sun's system, on the bodies the scene exit reads live (todo
+        /// SUN-ESCAPE-RUNS-TO-THE-HORIZON). Stock's Sun answers itself as its own reference body, which
+        /// only the live game shows: read as a parent, it ran the path to the 50-year horizon as an orbit.
+        /// </summary>
+        [InGameTest(Category = "IncompleteBallistic", Scene = GameScenes.FLIGHT,
+            Description = "SUN ESCAPE: an open path round the live Sun ends at once as out of the system, not at the 50-year horizon")]
+        public void SunEscape_OnTheLiveBodies_EndsAtOnceNotAtTheHorizon()
+        {
+            double now = Planetarium.GetUniversalTime();
+            InGameAssert.IsTrue(IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies(
+                "sun-escape-live", now, out Dictionary<string, ExtrapolationBody> bodies),
+                "the scene exit's body table is empty");
+            CelestialBody sun = Planetarium.fetch.Sun;
+            CelestialBody home = FlightGlobals.GetHomeBody();
+            InGameAssert.IsTrue(ReferenceEquals(sun.referenceBody, sun),
+                "stock's Sun is expected to be its own reference body");
+            List<string> roots = bodies.Values.Where(b => string.IsNullOrEmpty(b.ParentBodyName))
+                .Select(b => b.Name).ToList();
+
+            ExtrapolationResult result = BallisticExtrapolator.Extrapolate(
+                OpenPathOutOfTheSystem(bodies[sun.name], home.orbit.semiMajorAxis, now), bodies);
+
+            ParsekLog.Info("IncompleteBallistic", string.Format(CultureInfo.InvariantCulture,
+                "SunEscapeLive: noParent=[{0}] terminal={1} body={2} afterSeconds={3:F1} finalConic={4} segments={5}",
+                string.Join(",", roots.ToArray()), result.terminalState, result.terminalBodyName,
+                result.terminalUT - now, result.endedOnFinalConic, result.segments.Count));
+            InGameAssert.AreEqual(1, roots.Count, "exactly one live body has no parent");
+            InGameAssert.AreEqual(sun.name, roots[0], "the body with no parent is the Sun");
+            InGameAssert.AreEqual(TerminalState.SubOrbital, result.terminalState,
+                "a path out of the system is not an orbit");
+            InGameAssert.IsTrue(result.endedOnFinalConic
+                && System.Math.Abs(result.terminalUT - now - BallisticExtrapolator.FinalConicSettleSeconds) < 0.01,
+                "the path ends its settle span after the exit, not at the 50-year horizon; afterSeconds="
+                + (result.terminalUT - now).ToString("F1", CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>A ship at twice the home planet's distance, leaving straight up out of the planets'
+        /// plane at 1.5 times escape speed, so it meets no planet. Zup, as every start state.</summary>
+        internal static BallisticStateVector OpenPathOutOfTheSystem(ExtrapolationBody sun, double homeOrbitRadius, double ut)
+        {
+            double r = 2.0 * homeOrbitRadius;
+            return new BallisticStateVector
+            {
+                ut = ut,
+                bodyName = sun.Name,
+                position = new Vector3d(r, 0.0, 0.0),
+                velocity = new Vector3d(0.0, 0.0, 1.5 * System.Math.Sqrt(2.0 * sun.GravitationalParameter / r))
+            };
+        }
+
+        /// <summary>
         /// Signed shortest angular distance from <paramref name="other"/> to
         /// <paramref name="longitude"/> in degrees, wrapped into [-180, 180) so a probe
         /// reading 179.99 against a vessel at -179.99 measures 0.02, not 359.98.

@@ -1433,7 +1433,7 @@ namespace Parsek.Tests
                         GhostPlaybackLogic.StampLoopTurnBack(state, bodies, ut + hold,
                             ReaimedPieceTrajectory.TurnedConicBodyOf(piece));
                         Assert.Equal(-hold, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
-                            GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, ut), "Moho"), 3);
+                            GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, ut), "Moho").Seconds, 3);
                         checkedConics++;
                     }
             }

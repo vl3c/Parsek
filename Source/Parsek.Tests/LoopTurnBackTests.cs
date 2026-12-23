@@ -313,12 +313,12 @@ namespace Parsek.Tests
         public void OffsetZero_IsIdentity_KnobShiftUnchanged()
         {
             var bodies = BodiesOf(Ga2LikeRecording());
-            Assert.Equal(0.0, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Minmus", 0.0, 0.0, bodies));
-            Assert.Equal(-120.0, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Minmus", -120.0, 0.0, bodies));
-            Assert.Equal(-120.0, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Minmus", -120.0, 1e-6, bodies));
-            Assert.Equal(-120.0, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Minmus", -120.0, double.NaN, bodies));
+            Assert.Equal(0.0, LoopTurnBack.ResolveShiftSeconds("Minmus", 0.0, 0.0, bodies));
+            Assert.Equal(-120.0, LoopTurnBack.ResolveShiftSeconds("Minmus", -120.0, 0.0, bodies));
+            Assert.Equal(-120.0, LoopTurnBack.ResolveShiftSeconds("Minmus", -120.0, 1e-6, bodies));
+            Assert.Equal(-120.0, LoopTurnBack.ResolveShiftSeconds("Minmus", -120.0, double.NaN, bodies));
             // Outside a loop there is no set: every body keeps the knob shift whatever the offset.
-            Assert.Equal(-120.0, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Minmus", -120.0, LoopOffsetSeconds, null));
+            Assert.Equal(-120.0, LoopTurnBack.ResolveShiftSeconds("Minmus", -120.0, LoopOffsetSeconds, null));
             Assert.False(default(LoopTurnBack).IsActive);
             Assert.Equal(7.0, default(LoopTurnBack).ShiftFor("Minmus", 7.0));
         }
@@ -327,8 +327,8 @@ namespace Parsek.Tests
         public void LandingBody_KeepsTheKnobShift()
         {
             var bodies = BodiesOf(Ga2LikeRecording());
-            Assert.Equal(-120.0, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Kerbin", -120.0, LoopOffsetSeconds, bodies));
-            Assert.Equal(0.0, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Kerbin", 0.0, LoopOffsetSeconds, bodies));
+            Assert.Equal(-120.0, LoopTurnBack.ResolveShiftSeconds("Kerbin", -120.0, LoopOffsetSeconds, bodies));
+            Assert.Equal(0.0, LoopTurnBack.ResolveShiftSeconds("Kerbin", 0.0, LoopOffsetSeconds, bodies));
         }
 
         [Fact]
@@ -356,7 +356,7 @@ namespace Parsek.Tests
             var tb = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, RecordedWarpOutUT);
             Assert.True(tb.IsActive);
             Assert.Equal(LoopOffsetSeconds, state.loopReplayOffsetSeconds, 6);
-            Assert.Equal(LoopOffsetSeconds, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Minmus"), 6);
+            Assert.Equal(LoopOffsetSeconds, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Minmus").Seconds, 6);
             Assert.Equal(0.0, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Kerbin"));
 
             // The next frame drives it as a non-loop ghost: the stamp clears the offset.
@@ -382,7 +382,7 @@ namespace Parsek.Tests
             Assert.Equal(knob + (launchUT - spanStartUT), offset, 6);
 
             var bodies = BodiesOf(Ga2LikeRecording());
-            double minmusShift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Minmus", knob, offset, bodies);
+            double minmusShift = LoopTurnBack.ResolveShiftSeconds("Minmus", knob, offset, bodies);
             Assert.Equal(offset, minmusShift, 6);
 
             // The resolved shift lands Minmus's body-fixed point on its conic; knob + offset would not.
@@ -391,7 +391,7 @@ namespace Parsek.Tests
             Assert.True(MismatchDeg(minmus, loopUT, currentUT, knob + offset) > 1.0);
 
             // Kerbin keeps the knob shift alone (today's behaviour, pad alignment unchanged).
-            Assert.Equal(knob, GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Kerbin", knob, offset, bodies), 6);
+            Assert.Equal(knob, LoopTurnBack.ResolveShiftSeconds("Kerbin", knob, offset, bodies), 6);
         }
 
         // ---- GA-2 arithmetic ----
@@ -410,7 +410,7 @@ namespace Parsek.Tests
             double before = MismatchDeg(minmus, RecordedWarpOutUT, currentUT, knob);
             Assert.InRange(360.0 - before, 241.1, 241.3);
 
-            double shift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds(
+            double shift = LoopTurnBack.ResolveShiftSeconds(
                 "Minmus", knob, currentUT - RecordedWarpOutUT, bodies);
             double after = MismatchDeg(minmus, RecordedWarpOutUT, currentUT, shift);
             double chordMeters = 2.0 * WarpOutRadiusMeters * Math.Sin(after * Math.PI / 360.0);
@@ -431,12 +431,12 @@ namespace Parsek.Tests
             double currentUT = RecordedWarpOutUT + offset;
 
             CelestialBody minmus = FakeBody();
-            double minmusShift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Minmus", 0.0, offset, bodies);
+            double minmusShift = LoopTurnBack.ResolveShiftSeconds("Minmus", 0.0, offset, bodies);
             Assert.True(MismatchDeg(minmus, RecordedWarpOutUT, currentUT, minmusShift) < 1e-6);
 
             rotationPeriodSeconds = KerbinSiderealSeconds;
             CelestialBody kerbin = FakeBody();
-            double kerbinShift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds("Kerbin", 0.0, offset, bodies);
+            double kerbinShift = LoopTurnBack.ResolveShiftSeconds("Kerbin", 0.0, offset, bodies);
             Assert.Equal(0.0, kerbinShift);
             Assert.True(MismatchDeg(kerbin, RecordedWarpOutUT, currentUT, kerbinShift) < 0.001);
         }

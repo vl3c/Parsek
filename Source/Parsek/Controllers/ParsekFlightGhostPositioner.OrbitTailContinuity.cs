@@ -240,8 +240,8 @@ namespace Parsek
             if (!activeLoopTurnBack.IsActive)
                 return anchorWorld;
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
-            double shift = ResolveBodyFixedShiftSeconds(body);
-            if (shift == 0.0
+            BodyFixedTurn shift = ResolveBodyFixedShiftSeconds(body);
+            if (shift.IsNone
                 || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
                 return anchorWorld;
             return turn.Apply(body.position, anchorWorld);

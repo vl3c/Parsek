@@ -124,7 +124,7 @@ namespace Parsek.Tests
             {
                 { "Moho", 2215754.219684322 }, { "Eve", 5657995.146483038 }, { "Kerbin", 9203544.617501417 },
                 { "Duna", 17315400.142569777 }, { "Dres", 47893063.1385932 }, { "Jool", 104661432.10798863 },
-                { "Eeloo", 156992048.3973586 },
+                { "Eeloo", 156992048.3973586 }, { "Mun", 138984.37657447575 }, { "Minmus", 1077310.5210188075 },
             };
             private readonly bool gameYears;
             internal RotatingStockBodies(bool gameYears = false) { this.gameYears = gameYears; }

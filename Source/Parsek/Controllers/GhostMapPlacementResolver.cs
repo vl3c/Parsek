@@ -504,14 +504,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The longitude shift (seconds) a body-fixed placement of <paramref name="plan"/> uses:
+        /// The turn a body-fixed placement of <paramref name="plan"/> uses:
         /// the phasing knob's <paramref name="knobShiftSeconds"/>, or, in a loop, the replay
         /// offset for a sample on an orbit-only body (<see cref="LoopTurnBack"/>),
         /// the flight positioner's rule. A Relative shadow sample follows its section's anchor
         /// (turned iff the anchor is drawn turned, else the knob shift); an orbit tail reads no
         /// shift. Pure.
         /// </summary>
-        internal static double ResolvePlacementShiftSeconds(
+        internal static BodyFixedTurn ResolvePlacementShiftSeconds(
             PlacementPlan plan, double knobShiftSeconds, LoopTurnBack turnBack)
         {
             switch (plan.Source)
@@ -610,13 +610,13 @@ namespace Parsek
                 return Refused(ref placement, PlacementRefusal.MissingBody, rec, recordingIndex, ut);
             placement.Body = body;
 
-            double shiftSeconds = ResolvePlacementShiftSeconds(plan, bodyFixedShiftSeconds, turnBack);
-            if (shiftSeconds != bodyFixedShiftSeconds && plan.Source != PlacementSource.OrbitTail
+            BodyFixedTurn shift = ResolvePlacementShiftSeconds(plan, bodyFixedShiftSeconds, turnBack);
+            if (shift != bodyFixedShiftSeconds && plan.Source != PlacementSource.OrbitTail
                 && ParsekLog.IsVerboseEnabled)
                 GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, keyPrefix,
-                    rec.RecordingId, plan.BodyName, shiftSeconds,
+                    rec.RecordingId, plan.BodyName, shift.Seconds,
                     GhostPlaybackLogic.LoopTurnBackDegrees(
-                        shiftSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
+                        shift.Seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
             GhostPlaybackLogic.TailPlanetTurn tailTurn =
                 ResolveLiveTailTurn(rec, plan, ut, turnBack, body);
             Vector3d world;
@@ -631,16 +631,13 @@ namespace Parsek
                     break;
                 case PlacementSource.TailSlide:
                     if (!GhostPlaybackLogic.TryGetTailSlideWorldPosition(
-                            rec, plan.Segment, body, plan.LastPointUT, ut, shiftSeconds, out world, tailTurn))
+                            rec, plan.Segment, body, plan.LastPointUT, ut, shift, out world, tailTurn))
                         return Refused(ref placement, PlacementRefusal.TailSlideFailed, rec, recordingIndex, ut);
                     LogSlide(rec, ut, plan.LastPointUT, plan.Segment);
                     break;
                 default:
-                    world = body.GetWorldSurfacePosition(
-                        plan.Sampled.latitude,
-                        TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                            plan.Sampled.longitude, shiftSeconds, body),
-                        plan.Sampled.altitude);
+                    world = shift.WorldPosition(
+                        body, plan.Sampled.latitude, plan.Sampled.longitude, plan.Sampled.altitude);
                     if (plan.SurfaceHold)
                         LogSurfaceHold(rec, recordingIndex, ut, plan);
                     else
