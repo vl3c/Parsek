@@ -317,10 +317,13 @@ namespace Parsek.Tests.Race.Sim
                 .Select(o => o.Value.Value).OrderByDescending(s => s.Seq).Take(count).ToArray();
         }
 
-        /// <summary>Its files may be gone.</summary>
+        /// <summary>
+        /// Its files may be gone. Without a week going by too when two PCs play the seat: one puts back a standing of the
+        /// other that is too old to have its files kept.
+        /// </summary>
         private bool IsOld(Standing s)
         {
-            return deletes && !NewestShared(s.PlayerId, KeepRule.StandingsWithFiles).Any(n => n.Seq <= s.Seq);
+            return (deletes || records.Count(r => r.Machine.PlayerId == s.PlayerId) > 1) && !NewestShared(s.PlayerId, KeepRule.StandingsWithFiles).Any(n => n.Seq <= s.Seq);
         }
 
         /// <summary>Nothing that is of no use is left after a week, in the shared folder and on every PC.</summary>
@@ -461,6 +464,14 @@ namespace Parsek.Tests.Race.Sim
                     r.OfAnotherPc.Add(seq);
                 return;
             }
+            // Killed while it gave its standings other numbers: until it does so again it has some of them twice.
+            if (r.WasKilled && !IsAlone(r) && r.Own.Values.Any(o => SaidWhen(o.Value) == SaidWhen(s)))
+            {
+                r.Own.Add(seq, new KeyValuePair<byte[], Standing>(bytes, s));
+                r.MayWrite += LinesPerStanding;
+                written.Add(KeyOf(s));
+                return;
+            }
             if (s.Seq != seq || s.PlayerId != m.PlayerId || (IsAlone(r) && !everTouched ? seq != LastOwn(r) + 1 : seq <= LastOwn(r))
                 || s.PrevSeq != (before != null ? before.Seq : 0) || before != null && s.PrevHash != RaceHash.Proof256(r.Own[before.Seq].Key))
                 throw new SimFailure("chain", name + " does not go on from " + (before != null ? before.Seq : 0).ToString(CultureInfo.InvariantCulture));
@@ -472,7 +483,8 @@ namespace Parsek.Tests.Race.Sim
                 throw new SimFailure("stamp", name + " is dated ahead of its own clock");
             Standing said = r.GoesOnFromAnotherPc ? null : r.Own.Values.LastOrDefault().Value, sent = r.GoesOnFromAnotherPc ? null : NewestSent(r);
             r.GoesOnFromAnotherPc = false;
-            if (sent != null)
+            // What has another number now was asked this under its first one, before the player may have flown it again.
+            if (sent != null && !isRenumbered)
             {
                 foreach (StandingRecording was in sent.Recordings)
                 {

@@ -631,6 +631,35 @@ namespace Parsek.Tests.Race
             Assert.Empty(transport.Sent);
         }
 
+        // catches: a game that ends in the middle of it and goes on with an older result as its newest.
+        [Fact]
+        public void ARenumberingThatIsCutOff_LeavesTheNewestContentNewest()
+        {
+            transport.Missing = true;
+            Share(2);
+            string newest = StandingCodec.Digest(Own(2));
+            transport.Missing = false;
+            store.Write(Pc, Mine + "standings/000001.pstd", Other);
+            Dictionary<string, byte[]> before = folder.Files.ToDictionary(f => f.Key, f => f.Value);
+            folder.Writes.Clear();
+            Scene();
+            Assert.Equal(new[] { 3, 4 }, Seqs(false));
+            Assert.Equal(new[] { 4, 3 }.Select(RacePaths.OwnStanding), folder.Writes.Where(w => w.StartsWith("own/standings/")));
+            byte[] first = folder.Files[RacePaths.OwnStanding(4)];
+            folder.Files.Clear();
+            foreach (KeyValuePair<string, byte[]> file in before)
+                folder.Files[file.Key] = file.Value;
+            // The first of the two writes was done.
+            folder.Files[RacePaths.OwnStanding(4)] = first;
+            Assert.True(store.Delete(Pc, Mine + "standings/000003.pstd"));
+            Assert.True(store.Delete(Pc, Mine + "standings/000004.pstd"));
+            StartGame();
+            Scene();
+            Assert.Equal(new[] { 5, 6, 7 }, Seqs(false));
+            Assert.Equal(newest, StandingCodec.Digest(Own(7)));
+            Assert.Equal(new[] { 1, 5, 6, 7 }, Seqs(true));
+        }
+
         /// <summary>The file that is there can be the own one, sent by a game that ended before it noted so.</summary>
         [Fact]
         public void ANumberThatIsTakenByTheOwnFile_IsKept()

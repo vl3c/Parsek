@@ -199,11 +199,13 @@ namespace Parsek.Tests.Race.Sim
             return machine;
         }
 
-        /// <summary>A player joins once the race has arrived.</summary>
+        /// <summary>A player joins once the race has arrived. The Join page takes no race file that somebody damaged.</summary>
         private bool Join(RaceSimMachine m)
         {
             byte[] race;
-            if (m.Joined || !store.TryOpen(m.Name, RaceFile, out race, out _) || !RaceCfgText.TryParse(race, out _, out _))
+            ConfigNode node;
+            if (m.Joined || !store.TryOpen(m.Name, RaceFile, out race, out _) || !RaceCfgText.TryParse(race, out node, out _)
+                || !RaceManifestCodec.TryReadRace(node, out _, out _))
                 return false;
             byte[] record = Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.PlayerCfg(m.PlayerId, m.Name, m.Seat, m.Seat)));
             m.Files.Files[RacePaths.OwnPlayer] = record;
@@ -779,8 +781,9 @@ namespace Parsek.Tests.Race.Sim
             int sent = m.Transport.Sent.Count;
             Play(m, MaxFrames);
             Leave(m);
-            // The race file of the folder is fetched and the time is noted at every poll, and here no time goes by.
-            return string.Join(" ", m.Files.Files.Where(f => !before.ContainsKey(f.Key) || before[f.Key] != f.Value
+            // The race file of the folder is fetched and the time is noted at every poll, and here no time goes by. So are
+            // own standings that this PC does not know, and they stay there while the folder does not say whose it is.
+            return string.Join(" ", m.Files.Files.Where(f => !f.Key.StartsWith("incoming/own/", StringComparison.Ordinal)).Where(f => !before.ContainsKey(f.Key) || before[f.Key] != f.Value
                     && (f.Key != RacePaths.SharedRaceCopy && f.Key != RaceManifestCodec.LocalFileName || !before[f.Key].SequenceEqual(f.Value)))
                 .Select(f => f.Key).Concat(m.Transport.Sent.Skip(sent)));
         }

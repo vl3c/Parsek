@@ -3279,6 +3279,7 @@ Decided in it:
 - **An own number that rivals can have seen is never given to another standing.**
 - **While the player has done nothing in a loaded save, an unknown newer standing is its own history** when it fits, however late
   it comes: an older backup must not withdraw what came after it. One that does not fit waits until the player plays on.
+- **Own standings get other numbers with the newest first**, so a game that is killed in between keeps its newest content newest.
 - **An own standing that was passed over and whose number is taken stays behind** when a later one is out.
 - **An unknown standing that is there at the load and does not fit the own history** holds the sharing (`shared-newer:`), as
   before. It can be the player's own newer one.
@@ -3297,7 +3298,8 @@ standing after it.
 
 Open, found by the simulator, and there without this change too: seed 1765 of `LostDirectory` (`accused`: a file that stayed half
 for days marks an honest player), seeds 460 and 517 of `LongRace` (`clutter`: `rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off
-stays). Both belong to the import (MP-WITNESS, MP-RIVAL-CLEANUP).
+stays), and seed 60176 of `TwoPcsOneSeat` (a copied save goes by a rival's standing before a file of it is there). All belong to the
+import (MP-WITNESS, MP-RIVAL-CLEANUP).
 
 Not measured: what the write times of the own subfolder's listing cost on KSP's mono in a long race.
 

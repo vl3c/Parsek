@@ -170,6 +170,8 @@ namespace Parsek
                 proof = RaceHash.Proof256(bytes);
                 files.Add(new KeyValuePair<string, byte[]>(RacePaths.OwnStanding(next), bytes));
             }
+            // The newest first, there and here: a game that is killed in between leaves the newest content as the newest standing.
+            files.Reverse();
             before.Reverse();
             if (!files.TrueForAll(f => ports.Local.SafeWriteNew(f.Key, f.Value, out reason)) || !before.TrueForAll(f => ports.Local.Delete(f.Key, out reason)))
             {
