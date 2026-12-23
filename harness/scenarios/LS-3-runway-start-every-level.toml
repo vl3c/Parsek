@@ -32,7 +32,7 @@ id = "LS-3-runway-start-every-level"
 # coast. (6) retry `once`. (7) recordings 3 exactly. (8) nightly on stock-minimal until measured.
 # (9) flight_efficiency.py after the first green flight.
 #
-# STATUS: NEVER FLOWN. Authored 2026-12-23.
+# STATUS: LIVE-PROVEN 2026-12-23 (`2026-12-23_1200`, 187 s, and `2026-12-23_1208`, 200 s).
 # =====================================================================================
 tier = "nightly"
 description = "A plane left on the Runway's start spot is put away at its flight's end on every Runway level (owner ruling 2026-12-22): on career-pad-craft a Settings Probe is launched onto the Runway, recorded 12 s and committed on the first, second and third level of the building, each time followed by a Rewind-to-Launch whose replay must end in the runway retirement and no real ship."
