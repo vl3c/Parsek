@@ -88,10 +88,10 @@ namespace Parsek
                 InfernalRoboticsServo.Correction0Key, InfernalRoboticsServo.Correction1Key,
                 InfernalRoboticsServo.SizeFactorKey,
                 // The part packs: which mesh and paint is shown (GhostMeshSwitches), a fairing's walls
-                // (GhostAdjustableFairing), a propeller's blades and engine (PropellerTweakPlan), the side
-                // a gear is mounted on.
+                // (GhostAdjustableFairing), a propeller's blades and engine (PropellerTweakPlan), a garage's
+                // model and its extra meshes (GhostAttachedMeshes), the side a gear is mounted on.
                 "selectedObject", "selectedTexture", "isSideA", "selectedIndex", "toggleSoot", "numSegments",
-                "bladeNumber", "bladeLengthSlider", "engineLengthSlider", "invertMotion",
+                "bladeNumber", "bladeLengthSlider", "engineLengthSlider", "invertMotion", "numModel", "transformsVisible",
                 // Asteroids and comets.
                 "seed", "currentState", "prefabBaseURL")
             .With("XSECTION", new PublicKeys("h", "r"))
