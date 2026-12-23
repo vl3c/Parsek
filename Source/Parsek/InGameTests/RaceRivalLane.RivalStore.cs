@@ -54,7 +54,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "What a scene calls on the race: a session over a race folder of its own, with a rival made from what this save shares, has no rival store until the scene is ready, has every shared flight then, reads that rival as hidden and any other as shown from local.cfg, and has no store after the scene; the session that runs is not touched")]
+            Description = "What a scene calls on the race: a session over a race folder of its own, with a rival made from what this save shares, has no rival store until the scene is ready, has every shared flight then and no store after the scene, and has none of that rival's flights once local.cfg hides him; the session that runs is not touched")]
         public void RaceRuntimeSceneCalls()
         {
             string scratch = Path.Combine(Path.GetTempPath(), "parsek-rival-scene-" + Guid.NewGuid().ToString("N"));
@@ -67,13 +67,6 @@ namespace Parsek.InGameTests
                     InGameAssert.Skip(NeedsSharedMission + why);
                     return;
                 }
-                var show = new ConfigNode(RaceManifestCodec.NodeShow);
-                ConfigNode row = show.AddNode(RaceManifestCodec.NodeShowRival);
-                row.AddValue(RaceLinkCodec.KeyPlayerId, playerId);
-                row.AddValue(RaceManifestCodec.KeyShow, "False");
-                WriteText(folder, RaceManifestCodec.LocalFileName,
-                    RaceCfgText.Text(RaceManifestCodec.WriteLocal(new RaceLocal { DisplayName = "Scene", Show = show }), "\n"));
-
                 RaceSession running = RaceSession.Current;
                 var link = new RaceLink(1, RaceIds.NewRaceId(), RaceIds.NewPlayerId(), 0, "", "", "", "", false, "SANDBOX", "", new string[0]);
                 RaceRuntime race = RaceSession.Open(link, folder).Runtime;
@@ -82,10 +75,21 @@ namespace Parsek.InGameTests
                 int flights = race.Rivals.Flights.Count;
                 InGameAssert.IsTrue(flights > 0, "The shared flights are there");
                 InGameAssert.AreEqual(playerId, race.Rivals.Flights[0].Header.PlayerId, "They are the rival's");
-                InGameAssert.IsFalse(race.IsRivalShown(playerId), "The rival local.cfg hides");
-                InGameAssert.IsTrue(race.IsRivalShown(RaceIds.NewPlayerId()), "A rival it does not name");
                 race.SceneExit();
                 InGameAssert.IsNull(race.Rivals, "No store after the scene");
+
+                var show = new ConfigNode(RaceManifestCodec.NodeShow);
+                ConfigNode row = show.AddNode(RaceManifestCodec.NodeShowRival);
+                row.AddValue(RaceLinkCodec.KeyPlayerId, playerId);
+                row.AddValue(RaceManifestCodec.KeyShow, "False");
+                WriteText(folder, RaceManifestCodec.LocalFileName,
+                    RaceCfgText.Text(RaceManifestCodec.WriteLocal(new RaceLocal { DisplayName = "Scene", Show = show }), "\n"));
+                race = RaceSession.Open(link, folder).Runtime;
+                race.SceneReady(GameScenes.FLIGHT, CoastBridgePlayback.LiveBodies);
+                InGameAssert.IsFalse(race.IsRivalShown(playerId), "The rival local.cfg hides");
+                InGameAssert.IsTrue(race.IsRivalShown(RaceIds.NewPlayerId()), "A rival it does not name");
+                InGameAssert.AreEqual(0, race.Rivals.Flights.Count, "A hidden rival has no flight in the scene");
+                race.SceneExit();
                 InGameAssert.IsTrue(ReferenceEquals(running, RaceSession.Current), "The running session stays");
 
                 ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,

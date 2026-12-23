@@ -732,7 +732,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
   - `SHOW { RIVAL { playerId show } }`, read by `RaceManifestCodec.ReadHiddenRivals`; a row that does not
     read shows the rival. R4-10's setter writes the same row and must clear the ids the runtime
     remembers.
-  - A hidden rival's flights are in the store; leaving them out of the lane is R3W-13.
+  - A hidden rival's flights were in the store; since R3W-13 the scene's store is built without him.
   - **No `CreatePlaybackPolicy`**: the lane writes `new RivalPlaybackPolicy(engine)`.
   - The cell opens a session of its own over a scratch folder with a made-up rival, so it runs in any save
     with a mission to share, not in a race save only.
@@ -974,6 +974,10 @@ cells and stay their own pull requests; the one member that waits for a later ta
 - **Registers:** none.
 - **Size:** S. **Depends on:** R3W-09, R1-08 (`RaceLocal` and its `SHOW` key). **PC:** no.
 - **Risk:** low.
+- **As built** (branch `mp/r3w-28-rival-lane-gates`): the filter is in `RaceRuntime.SceneReady`, before
+  the store is built, so every scene that draws rivals has it and not one file of a hidden rival's flights is
+  read. The line is `scene ready scene=S flights=M hiddenRivals=H`. `ReadRivals` (the automation read) still
+  lists him. The skip as `hidden` during the scene was built with R3W-07.
 
 ### R3W-14 A5: one ghost budget for both engines
 
@@ -1371,6 +1375,11 @@ Tracking Station and as ghosts nearby, without the Watch camera.
 - **Registers:** none.
 - **Size:** S. **Depends on:** R3W-09. **PC:** no.
 - **Risk:** low.
+- **As built** (branch `mp/r3w-28-rival-lane-gates`): `RivalLaneWiringGateTests` over the three files that exist,
+  with `RecordingStore` and `IsGhostHeld` added to the names; a file named like the lane's that the list does
+  not hold is red, so R3W-16, R3W-18 and R3W-24 must join theirs. The shared positioner does ask for a
+  tail lift by the rival's playback id, which names the player too: it finds no own recording, and stores nothing
+  (`CacheInactiveTailLiftPlanIfStable` keeps no `recording-missing`); todo MP-RIVAL-TAIL-LIFT.
 
 ### R3W-29 Headless byte-identity test
 

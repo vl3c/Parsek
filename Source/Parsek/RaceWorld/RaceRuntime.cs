@@ -73,18 +73,17 @@ namespace Parsek
         /// <summary>
         /// A scene that draws rivals begins: builds <see cref="Rivals"/> from what this PC keeps of them.
         /// It reads local files only, never the shared folder, and writes nothing, so a Mission Rewatch
-        /// shows the rivals as they were known when it began.
+        /// shows the rivals as they were known when it began. A rival the player hides is left out, so he
+        /// costs nothing; one shown again during the scene is back in the next.
         /// </summary>
         /// <param name="bodies">The install's bodies (<see cref="CoastBridgePlayback.LiveBodies"/>).</param>
         internal void SceneReady(GameScenes scene, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
-            Rivals = RivalStore.Build(RivalCache.ReadVerdicts(folder), folder, bodies);
-            int hidden = 0;
-            foreach (RivalFlight flight in Rivals.Flights)
-                if (!IsRivalShown(flight.Header.PlayerId))
-                    hidden++;
+            List<RivalStandingVerdict> rivals = RivalCache.ReadVerdicts(folder);
+            int hidden = rivals.RemoveAll(r => !IsRivalShown(r.PlayerId));
+            Rivals = RivalStore.Build(rivals, folder, bodies);
             ParsekLog.Info(RivalFlightLoader.StoreLogTag, string.Format(CultureInfo.InvariantCulture,
-                "scene ready scene={0} flights={1} hidden={2}", scene, Rivals.Flights.Count, hidden));
+                "scene ready scene={0} flights={1} hiddenRivals={2}", scene, Rivals.Flights.Count, hidden));
         }
 
         /// <summary>What this PC keeps of every rival, read from the disk now: for the automation seam.</summary>

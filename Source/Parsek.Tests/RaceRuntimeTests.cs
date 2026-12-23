@@ -74,7 +74,7 @@ namespace Parsek.Tests
             RivalStore first = race.Rivals;
             Assert.Equal(3, first.Flights.Count);
             Assert.Single(StoreLines("built "));
-            Assert.EndsWith("scene ready scene=FLIGHT flights=3 hidden=0", Assert.Single(StoreLines("scene ready")));
+            Assert.EndsWith("scene ready scene=FLIGHT flights=3 hiddenRivals=0", Assert.Single(StoreLines("scene ready")));
             Assert.Empty(RecordingStore.CommittedRecordings);
 
             race.SceneReady(GameScenes.TRACKSTATION, RivalFlightFlattenTests.Body);
@@ -89,7 +89,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ARivalThePlayerHasHidden_ReadsHidden_AndEveryOtherOneShown()
+        public void ARivalThePlayerHasHidden_IsLeftOut_AndEveryOtherOneIsThere()
         {
             string cat = InMemoryRaceFolder.PlayerId('c'), dan = InMemoryRaceFolder.PlayerId('d');
             RaceRuntime race = Open("playerId=" + bo.Id + " show=False", "playerId=" + ana.Id + " show=True",
@@ -99,8 +99,10 @@ namespace Parsek.Tests
 
             Assert.False(race.IsRivalShown(bo.Id));
             Assert.All(new[] { ana.Id, cat, dan, InMemoryRaceFolder.PlayerId('e') }, id => Assert.True(race.IsRivalShown(id)));
-            // Hidden is not forgotten: the store has all of them.
-            Assert.EndsWith("flights=3 hidden=2", Assert.Single(StoreLines("scene ready")));
+            Assert.Equal(ana.Id, Assert.Single(race.Rivals.Flights).Header.PlayerId);
+            Assert.EndsWith("flights=1 hiddenRivals=1", Assert.Single(StoreLines("scene ready")));
+            Assert.DoesNotContain(folder.Reads, r => r.Contains("/trees/") && r.Contains(bo.Id));
+            Assert.Equal(2, race.ReadRivals().Count);
         }
 
         [Fact]

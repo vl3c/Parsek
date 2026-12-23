@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// What the rival lane never names (multiplayer plan R3W-28). A rival is only seen (design 7.7), so the
+    /// files that draw the rivals reach nothing that spawns a vessel, loops, relays, writes the player's
+    /// career or reads the player's own recordings, nor a static cache keyed by the bare recording id: an
+    /// own save can hold the same ids as a rival's.
+    /// </summary>
+    public class RivalLaneWiringGateTests
+    {
+        /// <summary>A new file that draws rivals goes here.</summary>
+        private static readonly string[] Files =
+        {
+            "Source/Parsek/Controllers/ParsekFlightRivalLane.cs",
+            "Source/Parsek/RaceWorld/RivalLaneFrame.cs",
+            "Source/Parsek/RaceWorld/RivalPlaybackPolicy.cs",
+        };
+
+        private static readonly string[] Banned =
+        {
+            // A vessel out of a ghost, and what the own lane keeps to make one.
+            "VesselSpawner", "SpawnVesselOrChainTip", "TryRetireEndedFlightAtKsc", "heldGhosts", "pendingSpawn", "spawnFailures",
+            // The network, the own lane's map vessels, loops and routes.
+            "GhostCommNetManager", "DriveGhostCommNet", "CheckPendingMapVessels", "CoastLineEndGhost", "SetLoopUnits", "Reaim",
+            // The player's own recordings, career and replay state.
+            "PlaybackScopeTracker", "RemovedReplayFlags", "Ledger", "GameStateRecorder", "CommittedRecording", "RecordingStore",
+            // Static caches keyed by the bare recording id (playback plan 9.6).
+            "tailLiftPlan", "TailLiftPlan", "previewRecordingForTailLift", "SectionAnnotationStore", "RenderSessionState",
+        };
+
+        private static readonly Regex BannedName = new Regex(string.Join("|", Banned), RegexOptions.CultureInvariant);
+
+        // Only null may be given to these: the engine reads it as "none", and the own lane's answers are of its own list.
+        private static readonly Regex NullOnly = new Regex(
+            @"(?<![A-Za-z0-9_])(activeReFlyMarker|ResolveChainNextIndex|IsGhostHeld)\s*=(?!=)(?!\s*null\s*[,;}])", RegexOptions.CultureInvariant);
+
+        private static List<string> Violations(string file, string text)
+        {
+            string code = GrepAuditTests.RaceLexFile(file, "", text).MaskedText;
+            return BannedName.Matches(code).Cast<Match>().Select(m => m.Value)
+                .Concat(NullOnly.Matches(code).Cast<Match>().Select(m => m.Groups[1].Value + " not null"))
+                .Distinct().OrderBy(v => v, StringComparer.Ordinal).ToList();
+        }
+
+        private static string Read(string file)
+        {
+            return SourceTextCache.ReadAllText(Path.Combine(GrepAuditTests.ResolveRepoRoot(), file));
+        }
+
+        [Fact]
+        public void TheRivalLane_NamesNothingThatActsOnTheGame()
+        {
+            string[] found = Files.SelectMany(f => Violations(f, Read(f)).Select(v => f + ": " + v)).ToArray();
+            Assert.True(found.Length == 0, "a rival is only seen (design 7.7), so the files that draw the rivals must not name:\n"
+                + string.Join("\n", found));
+        }
+
+        [Fact]
+        public void TheRivalLane_SaysNullWhereTheOwnLaneAnswers()
+        {
+            Assert.Contains("activeReFlyMarker = null", Read(Files[0]));
+            Assert.Contains("engine.ResolveChainNextIndex = null;", Read(Files[2]));
+            Assert.Contains("engine.IsGhostHeld = null;", Read(Files[2]));
+        }
+
+        /// <summary>A file of the lane that the list does not know is found by its name.</summary>
+        [Fact]
+        public void EveryFileOfTheLane_IsInTheList()
+        {
+            string source = Path.Combine(GrepAuditTests.ResolveRepoRoot(), "Source", "Parsek");
+            string[] lane = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
+                .Select(f => f.Substring(source.Length).Replace('\\', '/'))
+                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane\w*|RivalPlayback\w*|RivalMap\w*|RivalFlags\w*)\.cs$") && !f.StartsWith("/InGameTests/"))
+                .Select(f => "Source/Parsek" + f).OrderBy(f => f, StringComparer.Ordinal).ToArray();
+            Assert.Equal(Files, lane);
+        }
+
+        [Fact]
+        public void EveryBannedName_IsRedWhenItIsPlanted_AndQuietInACommentOrAText()
+        {
+            string clean = Read(Files[2]);
+            int end = clean.LastIndexOf('}');
+            string Plant(string line) => clean.Substring(0, end) + line + "\n}";
+            foreach (string name in Banned)
+            {
+                Assert.Equal(new[] { name }, Violations(Files[2], Plant("class P { object x = " + name + ".Current; }")));
+                Assert.Empty(Violations(Files[2], Plant("// " + name + "\nclass P { string s = \"" + name + "\"; }")));
+            }
+            Assert.Equal(new[] { "ResolveChainNextIndex not null" }, Violations(Files[2], Plant("class P { void F() { engine.ResolveChainNextIndex = i => i; } }")));
+            Assert.Equal(new[] { "activeReFlyMarker not null" }, Violations(Files[2], Plant("class P { object c = new F { activeReFlyMarker = marker }; }")));
+        }
+    }
+}
