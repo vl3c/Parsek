@@ -2878,13 +2878,13 @@
    "levels": {
     "ERROR": 1,
     "INFO": 5,
-    "VERBOSE": 7,
+    "VERBOSE": 8,
     "WARN": 4
    },
    "modules": {
-    "RaceWorld": 17
+    "RaceWorld": 18
    },
-   "sites": 17
+   "sites": 18
   },
   "RaceSitesInGame": {
    "levels": {
@@ -4365,7 +4365,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12893,
+  "sites": 12894,
   "tags": 372
  }
 }
