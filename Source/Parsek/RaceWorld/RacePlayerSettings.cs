@@ -154,7 +154,7 @@ namespace Parsek
 
         private static string OwnDirectory(RaceSession session)
         {
-            return RacePlayerFolders.DirectoryName + "/" + session.Link.PlayerId;
+            return RacePaths.SharedPlayers + "/" + session.Link.PlayerId;
         }
 
         /// <summary>

@@ -123,7 +123,7 @@ namespace Parsek.Tests.Generators
 
         private static string PathOf(RacePlayerBuilder player, string path)
         {
-            return RacePlayerFolders.DirectoryName + "/" + player.Id + "/" + path;
+            return RacePaths.SharedPlayers + "/" + player.Id + "/" + path;
         }
 
         /// <summary>

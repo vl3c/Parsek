@@ -134,7 +134,7 @@ namespace Parsek.Tests.Generators
     /// </summary>
     internal sealed class RaceDamage
     {
-        private const string Standings = RacePlayerFolders.StandingsDirectoryName + "/";
+        private const string Standings = RacePaths.SharedStandingsFolder + "/";
         private const string Payload = "payload/";
         private const string Trees = Payload + "trees/";
 

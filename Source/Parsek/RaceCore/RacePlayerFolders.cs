@@ -10,11 +10,6 @@ namespace Parsek
     /// </summary>
     internal sealed class RacePlayerFolders
     {
-        internal const string DirectoryName = "players";
-
-        /// <summary>Where a player's shared standings lie, in his own folder (design 4.1).</summary>
-        internal const string StandingsDirectoryName = "standings";
-
         internal const string ReasonPlayerIdMismatch = "player-id-mismatch";
 
         /// <summary>
@@ -57,7 +52,7 @@ namespace Parsek
         {
             var result = new RacePlayerFolders();
             string[] names;
-            if (!shared.TryList(DirectoryName, MaxEntries, out names, out result.ListReason))
+            if (!shared.TryList(RacePaths.SharedPlayers, MaxEntries, out names, out result.ListReason))
                 return result;
             foreach (string name in names)
             {
@@ -67,7 +62,7 @@ namespace Parsek
                 ConfigNode node;
                 PlayerManifest player = null;
                 string reason;
-                bool read = shared.TryRead(DirectoryName + "/" + name + "/" + RaceManifestCodec.PlayerFileName,
+                bool read = shared.TryRead(RacePaths.SharedPlayers + "/" + name + "/" + RaceManifestCodec.PlayerFileName,
                         RaceCfgText.MaxBytes, out bytes, out reason)
                     && RaceCfgText.TryParse(bytes, out node, out reason)
                     && RaceManifestCodec.TryReadPlayer(node, out player, out reason);

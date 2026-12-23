@@ -481,7 +481,7 @@ namespace Parsek.Tests.Race.Sim
         {
             foreach (Record r in records)
             {
-                foreach (SyncedFileInfo file in store.List(r.Machine.Name, RacePlayerFolders.DirectoryName))
+                foreach (SyncedFileInfo file in store.List(r.Machine.Name, RacePaths.SharedPlayers))
                 {
                     byte[] bytes;
                     Standing s;
