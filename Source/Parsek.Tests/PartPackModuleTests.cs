@@ -229,8 +229,32 @@ namespace Parsek.Tests
         [InlineData("FSengineBladed", "EngineIgnited=False|flameout=True", "Off")]
         [InlineData("ModuleSimpleAdjustableFairing", "deployed=True", "On")]
         [InlineData("ModuleBdbScuppers", "isJettisoned=False", "Off")]
+        [InlineData("ModuleBdbJettison", "isJettisoned=True", "On")]
+        [InlineData("ModuleBdbJettison", "isJettisoned=True|parsekPanelKept=True", "Off")]
         public void TheSavedModule_SaysWhereItStands(string module, string values, string state)
             => Assert.Equal(state, Saved(module, values).ToString());
+
+        [Fact]
+        public void AShroudStillInSight_IsMarkedOnItsOwnModuleOfTheSnapshot()
+        {
+            var vessel = new ConfigNode("VESSEL");
+            foreach (string pid in new[] { "7", "8" })
+            {
+                ConfigNode part = vessel.AddNode("PART");
+                part.AddValue("persistentId", pid);
+                part.AddNode(Node("MODULE", "name=ModuleB9PartSwitch"));
+                part.AddNode(Node("MODULE", "name=ModuleBdbJettison|isJettisoned=True"));
+            }
+            Assert.True(ModPartModulePoll.ApplyPanelStamp(vessel, 8, 1, "ModuleBdbJettison"));
+            Assert.False(ModPartModulePoll.ApplyPanelStamp(vessel, 8, 0, "ModuleBdbJettison"));
+            Assert.False(ModPartModulePoll.ApplyPanelStamp(vessel, 8, 2, "ModuleBdbJettison"));
+            Assert.False(ModPartModulePoll.ApplyPanelStamp(vessel, 9, 1, "ModuleBdbJettison"));
+            Assert.False(ModPartModulePoll.ApplyPanelStamp(null, 8, 1, "ModuleBdbJettison"));
+            ConfigNode[] parts = vessel.GetNodes("PART");
+            Assert.True(GhostVisualBuilder.IsJettisonedInSnapshot(parts[0]));
+            Assert.False(GhostVisualBuilder.IsJettisonedInSnapshot(parts[1]));
+            Assert.Null(parts[1].GetNodes("MODULE")[0].GetValue(ModPartModuleRow.PanelKeptKey));
+        }
 
         internal sealed class PackStub : PartModule
         {

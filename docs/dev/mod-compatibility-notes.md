@@ -379,7 +379,7 @@ Todo PART-PACK-SUPPORT, read 2026-12-23 from the packs' configs and the decompil
 | `DMModuleScienceAnimateGeneric` (Bluedog science) | as DMagic's own class: deploy events, ModuleClipPlayed for one-way and sample clips | the same clips |
 | `ModuleBdbDecouplerAnimation`, `ModuleBdbMercuryLandingBag` | `animPosition` above 0: DeployableExtended | the `animationName` clip from that moment |
 | `ModuleBdbAnimatedEngine` | `deployed` | the same |
-| `ModuleBdbJettison`, `ModuleBdbScuppers` | `isJettisoned`: ShroudJettisoned | the objects `jettisonName` names are hidden |
+| `ModuleBdbJettison`, `ModuleBdbScuppers` | `isJettisoned`: ShroudJettisoned, unless a named panel is still in sight on the part | the objects `jettisonName` names are hidden |
 | `ModuleBdbSymmetricalPart` | nothing | the side saved in `isSideA` |
 | `ModuleAdvancedLookAtConstraint` (Bluedog engine actuators) | nothing | each strut turns to its target, with the target's up |
 | `ModuleDeployableEngine` (Bluedog nozzle extensions) | nothing | see the table above |

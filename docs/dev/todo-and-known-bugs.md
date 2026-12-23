@@ -1077,6 +1077,11 @@ The sweep also skips a stack node a pack parks far from its part (SpaceY's adapt
 
 On the fixed builds: PP-32 `2026-12-23_0333` PASS, 1931 of 1958 alike; PP-33 `2026-12-23_0401` PASS, 302 of 330 alike. It showed that a shroud stock hands to the part below keeps its rim light on the real ship (four Tantares parts), so the replay leaves it there too. Runs after an install's second provision draw blurrier textures than those before it, on the real part and the ghost alike; cause not found, so small decal differences are judged less strictly there.
 
+PP-34 (2026-12-23, `2026-12-23_0501`, PASS, 491 of 536 cases alike, 20 not judged: `ModuleBdbDepthMask` cannot be repaired on the test's part) showed two, both fixed:
+- Ten outer covers were missing on the replay (Apollo's bay door, Centaur's insulation, Skylab's shields). `ModuleBdbJettison` sets `isJettisoned` when it finds no panel of the name as it wakes, and then leaves the panel in sight; on the live parts the flag was True and the panel on. The recorder looks at the panel too, and a snapshot marks such a module (`parsekPanelKept`, additive, written only then). Why the module misses its panel was not found.
+- Two B9 switches with one `moduleID` on a part (boilerplate Apollo, docking node adapter): the ghost read the first one's choice for both; they are matched in their order now.
+Not a replay defect or left: `bluedog_LRV_HingePlate_Aft` stands at its saved `targetAngle` on the ghost and on its way there on the unpowered live part of the sweep; `ModuleBdbAccelAnimation`'s whip antennas; the folded lines of `Mercury.AntennaNose`; a hidden dummy part (`Delta118XUpgrade`).
+
 Left as they are: a landing leg's strut pair that looks at each other (`vela.landing.leg.srf.2`, `ye85.landing.leg.srf.1`) rolls to another angle on every real run; colliders without a mesh count as a difference in the sweep (11 cases).
 
 Still open: a flap already open on a ship that splits off and is flown at once gets no angle event, so its replay keeps the side its config names.

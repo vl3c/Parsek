@@ -188,7 +188,8 @@ namespace Parsek
     /// The shown subtype is the snapshot's <c>currentSubtype</c> (the persisted key) when it names
     /// a SUBTYPE of the module; otherwise the first subtype with the highest
     /// <c>defaultSubtypePriority</c>, B9's default for a module without tanks. A snapshot node is
-    /// matched to a config module by <c>moduleID</c> (B9's <c>CustomPartModule</c> routing), and a
+    /// matched to a config module by <c>moduleID</c> (B9's <c>CustomPartModule</c> routing; modules
+    /// that share one id, as on Bluedog's docking node adapter, are matched in their order), and a
     /// module without one takes the snapshot's B9 node at its own position. The shown subtype's
     /// textures and material floats go on the first material of the renderers they pick
     /// (<c>TextureSwitchInfo</c>, <c>MaterialModifierInfo</c>). A <c>MODULE</c> rule is given to the
@@ -244,7 +245,7 @@ namespace Parsek
                     continue;
                 }
 
-                ConfigNode snapNode = FindSnapshotNode(snapModules, id, i);
+                ConfigNode snapNode = FindSnapshotNode(snapModules, id, i, result.FindAll(r => r.ModuleId == id).Count);
                 string requested = Trimmed(snapNode != null ? snapNode.GetValue(SubtypeKey) : null);
                 int shown = requested != null ? IndexOfSubtype(subtypes, requested) : -1;
                 if (shown >= 0)
@@ -566,13 +567,15 @@ namespace Parsek
             return best;
         }
 
-        private static ConfigNode FindSnapshotNode(List<ConfigNode> snapModules, string moduleId, int index)
+        private static ConfigNode FindSnapshotNode(
+            List<ConfigNode> snapModules, string moduleId, int index, int sameIdBefore)
         {
             if (snapModules.Count == 0) return null;
             if (moduleId != null)
             {
                 foreach (ConfigNode n in snapModules)
-                    if (string.Equals(Trimmed(n.GetValue(ModuleIdKey)), moduleId, StringComparison.Ordinal)) return n;
+                    if (string.Equals(Trimmed(n.GetValue(ModuleIdKey)), moduleId, StringComparison.Ordinal)
+                        && sameIdBefore-- == 0) return n;
                 return null;
             }
             return index < snapModules.Count ? snapModules[index] : null;

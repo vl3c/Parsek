@@ -171,15 +171,25 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the state of a saved MODULE node of this module. A shroud whose
-        /// <see cref="presentField"/> is False reads On (gone), as its live twin does.
+        /// <see cref="presentField"/> is False reads On (gone), as its live twin does, and one the
+        /// snapshot saw still in place (<see cref="PanelKeptKey"/>) reads Off.
         /// </summary>
         internal ModPartStateRead ReadSaved(ConfigNode module)
         {
             if (module == null || string.IsNullOrEmpty(stateField)) return ModPartStateRead.Unreadable;
+            if (transformField != null && module.GetValue(PanelKeptKey) == "True") return ModPartStateRead.Off;
             return WithVeto(WithPresence(Classify(module.GetValue(stateField)),
                 presentField != null ? module.GetValue(presentField) : null),
                 vetoField != null ? module.GetValue(vetoField) : null);
         }
+
+        /// <summary>
+        /// The key a snapshot carries on a named shroud's MODULE whose flag says jettisoned while the
+        /// panel is still on the part. <c>ModuleBdbJettison.OnStart</c> sets the flag when
+        /// <c>OnAwake</c> found no panel of the name, and then leaves the panel in sight. The module's
+        /// own loader ignores the key.
+        /// </summary>
+        internal const string PanelKeptKey = "parsekPanelKept";
 
         /// <summary>Pure: folds the veto flag into a state.</summary>
         internal ModPartStateRead WithVeto(ModPartStateRead state, string vetoRaw)

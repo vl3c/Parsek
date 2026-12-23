@@ -19,6 +19,8 @@ namespace Parsek
         internal ModPartMember spin;
         internal ModPartMember broken;
         internal ModPartMember veto;
+        /// <summary>A named shroud's panels on the live model; null for every other row.</summary>
+        internal Transform[] panels;
         /// <summary>Deploy rows: the clip the module poses the part with, and the second one with it.</summary>
         internal string deployClip;
         internal string secondClip;
@@ -45,8 +47,10 @@ namespace Parsek
             }
             if (row.clipSpeedIsState)
                 return ModPartModuleRow.SentClipState(row.Classify(state.ReadText(module)), sharedClipSpeed?.Invoke());
-            return row.WithVeto(row.WithPresence(row.Classify(state.ReadText(module)),
+            ModPartStateRead read = row.WithVeto(row.WithPresence(row.Classify(state.ReadText(module)),
                 present != null ? present.ReadText(module) : null), veto?.ReadText(module));
+            return read == ModPartStateRead.On && panels != null && ModPartModulePoll.AnyPanelKept(part, panels)
+                ? ModPartStateRead.Off : read;
         }
 
         /// <summary>Whether one of the module's clips is this one.</summary>
@@ -189,12 +193,73 @@ namespace Parsek
                     // The spin is one state per part, so one module reports it.
                     if (spinFound) entry.spin = null;
                     spinFound |= entry.spin != null;
+                    if (row.transformField != null) entry.panels = FindPanels(p, module, row);
                     BindClipAnimations(p, entry.clips);
                     BindSharers(p, names, entry, logTag);
                     if (result == null) result = new List<ModPartModuleEntry>();
                     result.Add(entry);
                 }
             }
+        }
+
+        /// <summary>The transforms the named shroud's config names, on the live model; null for a
+        /// part without one.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Transform[] FindPanels(Part p, PartModule module, ModPartModuleRow row)
+            => p.partTransform != null ? p.FindModelTransforms(ModPartMember.ReadText(module, row.transformField)) : null;
+
+        /// <summary>Whether one of the panels is still in sight on the part. The module unparents a
+        /// panel it throws and switches off the ones of a part that starts without them.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool AnyPanelKept(Part p, Transform[] panels)
+        {
+            for (int i = 0; panels != null && i < panels.Length; i++)
+                if (panels[i] != null && panels[i].gameObject.activeSelf && panels[i].IsChildOf(p.transform)) return true;
+            return false;
+        }
+
+        /// <summary>Marks, in a snapshot of the live vessel, the named shrouds flagged as jettisoned
+        /// whose panel is still on (<see cref="ModPartModuleRow.PanelKeptKey"/>). Never throws.</summary>
+        internal static void StampKeptPanels(Vessel v, ConfigNode vesselNode)
+        {
+            for (int i = 0; v != null && v.parts != null && i < v.parts.Count; i++)
+            {
+                Part p = v.parts[i];
+                if (p == null || !HasTableModule(p)) continue;
+                try
+                {
+                    List<string> names = ModuleNames(p);
+                    for (int m = 0; m < names.Count; m++)
+                    {
+                        ModPartModuleRow row = Array.Find(ModPartModuleTable.RowsOf(names[m]), r => r.transformField != null);
+                        if (row == null || row.Classify(ModPartMember.ReadText(p.Modules[m], row.stateField)) != ModPartStateRead.On
+                            || !AnyPanelKept(p, FindPanels(p, p.Modules[m], row))) continue;
+                        bool stamped = ApplyPanelStamp(vesselNode, p.persistentId, m, names[m]);
+                        ParsekLog.Verbose("Snapshot", $"Named shroud still on: '{p.partInfo?.name ?? "unknown"}' " +
+                            $"pid={p.persistentId} midx={m.ToString(CultureInfo.InvariantCulture)} module={names[m]} " +
+                            $"says jettisoned, its panel is in sight, stamped={stamped}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("Snapshot", $"Named shroud stamp failed for part pid={p.persistentId}: " +
+                        $"{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>Pure: writes the stamp on the part's MODULE at the index; false when the snapshot
+        /// has no such module.</summary>
+        internal static bool ApplyPanelStamp(ConfigNode vesselNode, uint partPid, int moduleIndex, string moduleName)
+        {
+            string pid = partPid.ToString(CultureInfo.InvariantCulture);
+            ConfigNode part = vesselNode == null ? null
+                : Array.Find(vesselNode.GetNodes("PART"), n => n.GetValue("persistentId")?.Trim() == pid);
+            ConfigNode[] modules = part?.GetNodes("MODULE");
+            if (modules == null || moduleIndex >= modules.Length || modules[moduleIndex].GetValue("name") != moduleName)
+                return false;
+            modules[moduleIndex].SetValue(ModPartModuleRow.PanelKeptKey, "True", true);
+            return true;
         }
 
         /// <summary>
