@@ -818,6 +818,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void WhatTheInstallDiffersIn_IsShared_AndIsAChange_AlsoWhenItIsOver()
+        {
+            Assert.Null(SessionAt(At(18, 0)).Game.ContentDiffers);
+            game.ContentDiffers = "tree,parts";
+            Assert.Equal("tree,parts", SessionAt(At(19, 0)).Game.ContentDiffers);
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+            game.ContentDiffers = null;
+            Standing whole = SessionAt(At(20, 0));
+            Assert.Equal(At(20, 0), whole.ExportedRealTime);
+            Assert.Null(whole.Game.ContentDiffers);
+        }
+
+        [Fact]
         public void TheModsAndTheDifficulty_AreShared_AndAChangeOfEitherIsShared()
         {
             ConfigNode difficulty = new ConfigNode("DIFFICULTY"), mods = Race.RaceDisclosureTests.Mods("FAR 0.16", "Parsek 1.1.0");

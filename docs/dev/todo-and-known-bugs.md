@@ -1684,6 +1684,13 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
+## MP-NOT-SCORING-IN-WINDOW: the Space Race window says which dates, players and installed parts do not score [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R6-12, design 7.2, 7.8, 7.12, 7.13]
+
+A date flown with a part that does not count, or after a mark on the whole save, gets 0 points and a mark (`p`, `m`), and its
+hover says why. A player whose tech tree, physics settings or planets are not the game's reads "not scoring", and the header
+counts the installed parts that do not count. The debug actions that mark a save come with R3E-09. As built:
+`docs/dev/plans/multiplayer/r4-r6-board-and-rules.md`, R6-12.
+
 ## MP-UNCOUNTED-IN-STANDING: a shared flight says which of its parts keep it from scoring [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R3E-25, design 7.12; the import check is open; not seen in game]
 
 Each flight a player shares lists the parts on the way to its vessel that are outside the race's part sets or

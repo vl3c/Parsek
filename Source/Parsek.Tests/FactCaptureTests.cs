@@ -375,14 +375,17 @@ namespace Parsek.Tests
                 ParsekScenario.ResetSaveScopedSessionState("boot");
                 AfterLoad(race);
                 Assert.Equal("tree rtg", Differs());
+                Assert.Equal("tree,parts", ParsekRaceBoot.ContentDiffers());
 
                 // A scene later the session is kept, and the physics settings are asked for again.
                 world.Physics["KerbalCrewMass"][0] = 2;
                 AfterLoad(race);
                 Assert.Equal("tree physics rtg", Differs());
+                Assert.Equal("tree,physics,parts", ParsekRaceBoot.ContentDiffers());
 
                 ParsekScenario.ResetSaveScopedSessionState("save-file");
                 Assert.Equal("", Differs());
+                Assert.Null(ParsekRaceBoot.ContentDiffers());
                 AfterLoad(Facts(race: true));
                 Assert.Equal("", Differs());
             }

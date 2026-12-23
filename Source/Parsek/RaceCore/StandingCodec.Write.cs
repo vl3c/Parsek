@@ -136,6 +136,8 @@ namespace Parsek
             AddMarks(disclosure, NodeSaveMark, KeyKind, KeyDetail, s.SaveMarks);
             if (s.Game.TestTooling)
                 disclosure.AddValue(KeyTestTooling, bool.TrueString);
+            if (!string.IsNullOrEmpty(s.Game.ContentDiffers))
+                disclosure.AddValue(KeyContentDiffers, s.Game.ContentDiffers);
             if (disclosure.nodes.Count + disclosure.values.Count > 0)
                 node.AddNode(disclosure);
         }

@@ -35,7 +35,7 @@ namespace Parsek
 
         /// <summary>What the running game has now; the player may change its difficulty at any time.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static StandingGame ReadRunning(bool testTooling)
+        internal static StandingGame ReadRunning(bool testTooling, string contentDiffers)
         {
             GameParameters parameters = HighLogic.CurrentGame?.Parameters;
             return new StandingGame
@@ -44,6 +44,7 @@ namespace Parsek
                 Mods = AssemblyLoader.loadedAssemblies == null ? null : ReadMods(),
                 Difficulty = parameters == null ? null : ReadDifficulty(parameters),
                 TestTooling = testTooling,
+                ContentDiffers = contentDiffers,
             };
         }
 

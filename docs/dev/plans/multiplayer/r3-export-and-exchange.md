@@ -2128,7 +2128,7 @@ made while it differs; a node bought while it differs marks the save from its da
     no file is read. The parts that do not count are kept per snapshot content for as long as the exporter lives.
     A mission whose files did not load is not shared at all.
   - The log line is `[RaceExport] uncounted parts: tree=.. recordings=N marked=M`, for a mission that has any.
-  - `contentDiffers` of the standing, the board and the window are R4-10's and R6-12's half, not this one.
+  - `contentDiffers` of the standing, the board and the window: R6-12, "As built".
   - For the import check, when it is built: a payload does NOT show everything the writer saw. The shared ghosts
     keep no `STOREDPARTS` except a kerbal's, and a tree file holds neither replaced recordings nor the branch
     points that name one. So only a name that the payload shows and the standing does not list can be held

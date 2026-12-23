@@ -255,7 +255,7 @@ namespace Parsek.Tests
             var texts = new List<string>
             {
                 SpaceRaceText.ByMilestoneHover, SpaceRaceText.ByDateHover, SpaceRaceText.PointsHover,
-                SpaceRaceText.SiteHover, SpaceRaceText.FrontierHover,
+                SpaceRaceText.SiteHover, SpaceRaceText.FrontierHover(new RacePlayerBlock()),
                 SpaceRaceText.NameHover(new RacePlayerBlock { DisplayName = longName, SharedAt = new DateTime(2020, 1, 1) },
                     new DateTime(2029, 1, 1)),
             };
@@ -268,7 +268,9 @@ namespace Parsek.Tests
                          ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere,
                          ClaimStatus.SeenFirst | ClaimStatus.AfterTheEnd | ClaimStatus.CannotWatchHere,
                          ClaimStatus.SeenFirst | ClaimStatus.ArrivedLate | ClaimStatus.CannotWatchHere, ClaimStatus.ArrivedLate,
-                         ClaimStatus.SeenFirst | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere })
+                         ClaimStatus.SeenFirst | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere,
+                         ClaimStatus.UncountedParts, ClaimStatus.UncountedParts | ClaimStatus.CannotWatchHere,
+                         ClaimStatus.UncountedParts | ClaimStatus.NotCheckedHere, ClaimStatus.AfterSaveMark | ClaimStatus.UncountedParts })
             {
                 foreach (string why in new[] { FlightCover.NoFlight, FlightCover.NotCovered, FlightCover.FlightNotListed })
                 {
@@ -286,6 +288,8 @@ namespace Parsek.Tests
                                 Entry = new BoardEntry(new StandingMilestone())
                                 {
                                     Marks = marks, Unproved = why, SeenFirstOf = 1,
+                                    Uncounted = new[] { new StandingMark { MarkKind = "outside", Detail = longName }, new StandingMark { MarkKind = "changed", Detail = longName } },
+                                    SaveMark = new StandingMark { MarkKind = "x", UT = 123456789 },
                                     SeenFirst = new BoardEntry(new StandingMilestone { UT = 123456789 }),
                                     Tool = (marks & ClaimStatus.ToolMarked) != 0 || marks == ClaimStatus.None
                                         ? new StandingMark { MarkKind = marks == ClaimStatus.None ? FlightTools.TestTooling : nameof(ToolKind.CheatCurrency) } : (StandingMark?)null,

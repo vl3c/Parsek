@@ -257,7 +257,7 @@ namespace Parsek
                 transport = session.OpenTransport();
                 transportKey = key;
             }
-            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(TestToolingUsed), inFlight, loadedSave,
+            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(TestToolingUsed, ContentDiffers()), inFlight, loadedSave,
                 SaveMarks());
         }
 
@@ -345,6 +345,21 @@ namespace Parsek
         {
             RaceContentDiff differs = session.Link.ContentTableId != null ? session.ContentDiff : RaceContentDiff.None;
             FactCapture.NoteContentDiffers(differs.TreeDiffers, differs.PhysicsDiffers, differs.PlanetsDiffer, differs.Changed);
+        }
+
+        /// <summary><see cref="StandingGame.ContentDiffers"/> of this game.</summary>
+        internal static string ContentDiffers()
+        {
+            var differs = new List<string>();
+            if (FactCapture.ContentTreeDiffers)
+                differs.Add(RaceDisclosure.DiffersInTree);
+            if (FactCapture.ContentPhysicsDiffers)
+                differs.Add(RaceDisclosure.DiffersInPhysics);
+            if (FactCapture.ContentPlanetsDiffer)
+                differs.Add(RaceDisclosure.DiffersInPlanets);
+            if (FactCapture.ChangedPartNames != null)
+                differs.Add(RaceDisclosure.DiffersInParts);
+            return differs.Count > 0 ? string.Join(",", differs) : null;
         }
 
         internal static bool TestToolingUsed => FactCapture.TestToolingUsed;

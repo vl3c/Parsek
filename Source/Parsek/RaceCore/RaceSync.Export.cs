@@ -257,7 +257,8 @@ namespace Parsek
             carried.Recordings.ForEach(r => before.Remove(r.Id));
             bool other = latest != null && (!SameLook(latest.Look, inputs.Look)
                 || TextOf(latest.Game.Mods) != TextOf(inputs.Game.Mods) || TextOf(latest.Game.Difficulty) != TextOf(inputs.Game.Difficulty)
-                || latest.Game.TestTooling != inputs.Game.TestTooling || !latest.SaveMarks.SequenceEqual(inputs.SaveMarks));
+                || latest.Game.TestTooling != inputs.Game.TestTooling || latest.Game.ContentDiffers != inputs.Game.ContentDiffers
+                || !latest.SaveMarks.SequenceEqual(inputs.SaveMarks));
             foreach (PublicRecording rec in state.Recordings)
             {
                 StandingRecording was;

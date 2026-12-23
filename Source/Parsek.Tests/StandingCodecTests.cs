@@ -78,6 +78,7 @@ namespace Parsek.Tests
             Assert.Null(s.Game.Mods);
             Assert.Null(s.Game.Difficulty);
             Assert.False(s.Game.TestTooling);
+            Assert.Null(s.Game.ContentDiffers);
         }
 
         private static string Text(StandingMark mark)

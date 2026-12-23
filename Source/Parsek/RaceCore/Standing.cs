@@ -20,6 +20,11 @@ namespace Parsek
         internal ConfigNode Difficulty;
         /// <summary>Parsek's test tools ran in this save, at any time.</summary>
         internal bool TestTooling;
+        /// <summary>
+        /// What the install differs in from the race's content table (<see cref="RaceDisclosure.DiffersInTree"/> and
+        /// its like), with commas between; null when in nothing.
+        /// </summary>
+        internal string ContentDiffers;
     }
 
     /// <summary>

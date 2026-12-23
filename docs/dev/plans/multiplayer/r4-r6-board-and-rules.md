@@ -1190,6 +1190,22 @@ game differs shows "not scoring"; the header counts the installed parts that do 
 - **Size:** S-M. **Depends on:** R4-05, R4-10, R6-01, R6-06, R3E-25, R1-19, T-16. **PC:** no.
 - **Risk:** low; each check compares two dates, and the path itself is the exporter's
   (R3E-25).
+- **As built (2026-12-23, branch `mp/r3e-15b-race-facts`):**
+  - The checks are in `RaceBoard.CheckClaims`, beside the tool check (`ClaimChecks.cs` was never made): `UncountedParts`
+    and `AfterSaveMark`. Only the earliest row of a flight, and of the save, is compared, because a file can hold
+    thousands of dates and of parts; the hover alone goes through the names.
+  - A cell shows every mark (`!pm`), like the marks before it.
+  - `contentDiffers` lists what differs, with commas between: `tree`, `physics`, `planets`, `parts`. The writer takes it from
+    what `FactCapture` marks the flights with, so the two agree, and a change of it is a new share.
+  - "Not scoring" stands behind the frontier while the tree, the physics settings or the planets differ. Parts with other
+    values alone do not bring it: only a flight with one of them gets 0 points, and the hover of the name says it.
+  - A save mark also says so at the name ("Nothing scores from day 15 on"), because it lasts when the mod is gone.
+  - The parts of the header are those under one of the editor's tabs and under a tech node, without launch clamps
+    (`RaceRuntime.UncountedInstalledParts`), with those with changed values; worked out once per session. The line is short,
+    "12 parts do not count", because its column is 190 pixels wide.
+  - A tool use `ContentDiffers` reads "flown with another tech tree" and the like.
+  - The seam's `kind=board` names both marks (`parts:`, `save-mark:`). The gallery has them in its race under way.
+  - `RaceFolderBuilder` got no writers of its own: `Says` changes a shared standing in any way a test needs.
 
 ## 5. Parallel tracks
 
