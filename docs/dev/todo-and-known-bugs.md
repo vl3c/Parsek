@@ -1387,7 +1387,7 @@ Each background vessel refreshes its cache (a full tail guess) every 5 s, now wi
 
 ---
 
-## ~~ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP~~: asteroid capture and looped tails that cross more than one SOI are not checked [FILED 2026-11-21 (gameplay edge-case review); CLOSED 2026-12-22 (1.0.6), branch `claude/loop-checks-local`: one of three tail shapes was wrong and is FIXED (a stage that passes Ike on its way down to Duna), the rest checked and correct; xUnit `MultiSoiLoopTailTests`, in-game `LoopTailPastMoonInGameTest` (lane LT-4, flight owed)]
+## ~~ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP~~: asteroid capture and looped tails that cross more than one SOI are not checked [FILED 2026-11-21 (gameplay edge-case review); CLOSED 2026-12-22 (1.0.6), branch `claude/loop-checks-local`: one of three tail shapes was wrong and is FIXED (a stage that passes Ike on its way down to Duna), the rest checked and correct; xUnit `MultiSoiLoopTailTests`, in-game `LoopTailPastMoonInGameTest` (lane LT-4, green `2026-12-23_0332`)]
 
 **Asked:** a tail that meets a captured asteroid or comet, and a looped replay whose predicted path changes body.
 
@@ -1402,7 +1402,7 @@ Each background vessel refreshes its cache (a full tail guess) every 5 s, now wi
 
 ---
 
-## ~~LOOP-FALL-DISTANCE-READ-UNTURNED~~: the distance to a looped falling stage is read a planet turn away from where it is drawn [FILED and FIXED 2026-12-23 (1.0.6) by lane LT-4's `LoopTailPastMoonInGameTest`, runs `2026-12-23_0147` and `2026-12-23_0230` PARSEK-FAIL; re-flight owed]
+## ~~LOOP-FALL-DISTANCE-READ-UNTURNED~~: the distance to a looped falling stage is read a planet turn away from where it is drawn [FILED and FIXED 2026-12-23 (1.0.6) by lane LT-4's `LoopTailPastMoonInGameTest`, runs `2026-12-23_0147` and `2026-12-23_0230` PARSEK-FAIL, `2026-12-23_0332` PASS]
 
 - A loop cycle draws a predicted tail that ends on the ground turned with the planet (owner ruling R4b), so it falls on its real crash site. The query that answers "how far away is this ghost" without placing it (`TryResolvePlaybackWorldPosition`, read by the distance zones and the far watch) turned only a landing rider, so for every other looped falling stage it answered with the unturned path: up to a planet's width off (9,535 km at Duna in the lane), enough to hide a stage that falls beside the player.
 - Fix: `ResolveQueryTailTurn` gives the query the turn the placement uses (`ResolveLoopTailPlanetTurnSeconds`, else the rider's), for the tail, its continuity offset and the slide before it. The re-flight `2026-12-23_0230` (PARSEK-FAIL, same 5,196 km) found the second reader: a recording with no points has no tail to find, so its fall is read by `TryResolveOrbitWorldPosition`, which now takes the same turn when the segments are the ghost's own. Pinned by `LandingRiderTurnSourceGateTests` and the in-game cell, which flies the path with and without recorded points.

@@ -32,7 +32,7 @@ tier = "nightly"
 # FLOWN (four-constituent re-pin): run `2026-09-08_1040`, PASS attempt 1, wall 58 s,
 # every per-constituent line above matched verbatim and every verifier PASS or REPORT.
 #
-# FIFTH CONSTITUENT, ADDED 2026-12-23, NOT FLOWN YET: `LoopTailTurn`, two cells that place a probe
+# FIFTH CONSTITUENT, ADDED 2026-12-23, green `2026-12-23_0332`: `LoopTailTurn`, two cells that place a probe
 # ghost with the real flight positioner. `LoopTailPastMoonInGameTest` draws the dropped stage of
 # `duna3-landing-stock` past Ike one loop later (todo ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP);
 # it needs Duna turned at least 60 degrees from the recording, and at this save's UT 36138 it is
