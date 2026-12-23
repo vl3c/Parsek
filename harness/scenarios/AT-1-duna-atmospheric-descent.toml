@@ -84,7 +84,10 @@ steps = [
   # line are both VERBOSE.
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
-  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true" }, expect = "OK" },
+  # olderClock: the loop as a save from before the true transfer windows holds it, which is also the clock a
+  # supply route flies. It keeps the descent trigger, which a loop switched on
+  # now no longer flies on this fixture (LH-3 flies that one).
+  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, expect = "OK", budget = 300 },
   # L - inside the loiter: entry 5,357,371,357.65 < L < trigger 5,357,413,107.27.
   { cmd = "TimeJump", args = { ut = "5357371500" }, expect = "OK", budget = 300 },

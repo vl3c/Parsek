@@ -842,11 +842,11 @@ Lanes per family (rows) per timeline operation (columns).
 | RouteCommand | 69 | RVR 23, LSD 12, IR 11, H 5, GUI 4, RDK 4, MINE 3, RS 2, AST 1 +4 |
 | ReadVesselResources | 64 | MINE 14, LSD 11, RVR 9, IR 7, RDK 7, LAB 4, CI 2, PHC 2, STY 2 +6 |
 | AnswerMergeDialog | 57 | RF 18, CI 4, QL 4, RW 4, S 4, RB 2, RFK 2, RFN 2, RFQ 2, AJ 1 +14 |
-| EnterMapView | 50 | V 13, TP 7, FW 6, MRW 3, GUI 2, RF 2, SLM 2, FRM 1, GS 1, H 1 +12 |
+| EnterMapView | 51 | V 13, TP 7, FW 6, MRW 3, GUI 2, RF 2, SLM 2, FRM 1, GS 1, H 1 +13 |
+| ExitMapView | 47 | FW 19, V 9, MRW 3, GUI 2, RF 2, GS 1, H 1, KEY 1, LCO 1, LF 1, LH 1 +6 |
 | EnterWatchMode | 46 | FW 12, V 10, GA 2, GGH 2, LH 2, WL 2, WRC 2, AP 1, FAR 1, FXC 1 +11 |
-| ExitMapView | 46 | FW 19, V 9, MRW 3, GUI 2, RF 2, GS 1, H 1, KEY 1, LCO 1, LF 1 +6 |
 | Recover | 46 | RW 12, CS 10, L 4, PADX 3, QL 3, CX 2, CI 1, CPR 1, CRP 1, FFC 1 +8 |
-| FarWatch | 44 | FW 32, V 9, LCO 1, LH 1, OPM 1 |
+| FarWatch | 45 | FW 32, V 9, LH 2, LCO 1, OPM 1 |
 | KscMarkerRecover | 41 | RW 19, RLH 5, RSQ 5, CT 3, WTT 2, CI 1, CPR 1, CRP 1, EVA 1, RS 1 +2 |
 | ExportRenderManifest | 38 | V 35, B 1, FAR 1, H 1 |
 | PartParitySweep | 38 | PP 38 |

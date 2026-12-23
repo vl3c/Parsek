@@ -83,7 +83,7 @@ namespace Parsek
                             committed[transferMember].OrbitSegments, decided, schedule.Value,
                             KeptFirstLeg.LaunchesAskedAtBuild)
                         : -1,
-                    keepsPlace));
+                    keepsPlace, TurnsInPlace(decided)));
             return reason == null;
         }
 
@@ -113,7 +113,7 @@ namespace Parsek
         }
 
         /// <summary>True on a plan whose launch side turns where it stands: no launch moves, nothing waits.</summary>
-        private static bool TurnsInPlace(in ReaimMissionPlan plan) => plan.KeptLeg != null && plan.KeptLeg.TurnsInPlace;
+        private static bool TurnsInPlace(in ReaimMissionPlan plan) => plan.DepartureTurnInPlace;
 
         /// <summary>
         /// The turn each window gave the launch side of a loop that turns it in place, for the unit's shift

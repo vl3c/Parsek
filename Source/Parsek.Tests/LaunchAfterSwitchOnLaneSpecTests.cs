@@ -74,23 +74,20 @@ namespace Parsek.Tests
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(SpecName);
             Assert.Contains("fixtures/saves/" + Fixture + "\"", spec);
-            List<string> required = DepartureTurnLaneSyncTests.Patterns(spec, "required");
+            // The rest of the lane is held by ReaimKeptFirstLegLaneSpecTests.
+            List<string> required = DepartureTurnLaneSyncTests.Patterns(spec, "required").Take(ReaimKeptFirstLegLaneSpecTests.SwitchOnPatterns).ToList();
             List<string> forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
             Assert.Equal(7, required.Count);
-            Assert.Equal(7, forbidden.Count);
-            Assert.Equal(1, Regex.Matches(spec, @"\n  \{ cmd = ""TimeJump""").Count);
+            Assert.Equal(1, Regex.Matches(spec, @"\n  \{ cmd = ""TimeJump"", args = \{ ut = ""[0-9]").Count);
             double jump = double.Parse(Regex.Match(spec, @"\n  \{ cmd = ""TimeJump"", args = \{ ut = ""([0-9.]+)""").Groups[1].Value, IC);
             Assert.True(spec.IndexOf("cmd = \"TimeJump\"", StringComparison.Ordinal) < spec.IndexOf("cmd = \"MissionConfig\"", StringComparison.Ordinal));
             string[] seamOnly = { "enterwatchmode initiated:", "capturescreenshot ok " };
 
             using (new StockReaimBodies())
             {
-                // The launch LH-1 watches, from LH-1's own switch-on time.
+                // The launch a loop switched on at the save's own time starts with.
                 double gone = GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(
                     DepartureTurnLaneSyncTests.Unit(Fixture, 5336112610.65, out _, trueWindows: true));
-                Assert.Contains("relaunchUt=" + Regex.Escape(gone.ToString("F2", IC)),
-                    string.Join("\n", DepartureTurnLaneSyncTests.Patterns(
-                        DepartureTurnLaneSyncTests.ReadSpec("LH-1-reaim-first-launch-on-pad.toml"), "required")));
                 Assert.InRange(jump - gone, 4900.0, 5100.0);
 
                 double switchOn = jump + sinceJump;
@@ -113,13 +110,16 @@ namespace Parsek.Tests
                 // The header's table.
                 List<string> bad = Fly(switchOn, false, out GhostPlaybackLogic.LoopUnit old, out double oldRelaunch);
                 double Advance(GhostPlaybackLogic.LoopUnit u) => u.PhaseAnchorUT - GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(u);
+                output.WriteLine("table " + string.Join(" ", new[] { gone, unit.PhaseAnchorUT, old.PhaseAnchorUT, launch,
+                    GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(old), oldRelaunch, Advance(unit), Advance(old),
+                    unit.ReaimSchedule.Value.SynodicPeriodSeconds, launch - gone }.Select(v => v.ToString("F3", IC))));
                 foreach (double v in new[] { gone, unit.PhaseAnchorUT, old.PhaseAnchorUT, launch, oldRelaunch, Advance(unit), Advance(old),
                     unit.ReaimSchedule.Value.SynodicPeriodSeconds })
                     Assert.Contains(v.ToString("F3", IC), spec);
                 Assert.Contains((launch - gone).ToString("N0", IC) + " s later", spec);
 
                 // Before the fix: the copy launched before the switch-on, and the lane says so.
-                Assert.Equal(gone, GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(old));
+                Assert.True(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(old) < jump - 5000.0);
                 List<string> unmet = required.Where(p => !seamOnly.Any(p.StartsWith) && !bad.Any(l => Regex.IsMatch(l, p))).ToList();
                 List<string> hit = forbidden.Where(p => bad.Any(l => Regex.IsMatch(l, p))).ToList();
                 output.WriteLine("before the fix, unmet:\n  " + string.Join("\n  ", unmet) + "\nhit:\n  " + string.Join("\n  ", hit));

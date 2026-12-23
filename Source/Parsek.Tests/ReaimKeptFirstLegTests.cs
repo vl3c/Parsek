@@ -111,7 +111,7 @@ namespace Parsek.Tests
                 foreach (string l in lines.Where(l => l.Contains("kept first leg") || l.Contains("departure turn") || l.Contains("[Reaim]")))
                     output.WriteLine(l);
                 Assert.NotNull(plan.KeptLeg);
-                Assert.True(plan.KeptLeg.TurnsInPlace);
+                Assert.True(plan.DepartureTurnInPlace);
                 Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ")
                     && l.EndsWith(" launch=in-place refusedLaunches=0/11"));
                 Assert.Equal(4, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
@@ -459,7 +459,7 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 int index = u.TransferMemberIndex, stage = u.Committed.FindIndex(r => r.IsDebris);
                 Assert.Equal(index, u.Committed[stage].LoopSyncParentIdx);
-                Assert.True(u.Plan.KeptLeg != null && u.Plan.KeptLeg.TurnsInPlace);
+                Assert.True(u.Plan.KeptLeg != null && u.Plan.DepartureTurnInPlace);
                 double exitUT = u.Plan.RecordedSoiExitUT;
                 for (long k = 0; k <= 5; k++)
                 {
@@ -560,7 +560,7 @@ namespace Parsek.Tests
                 Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ") && l.EndsWith(" launch=early refusedLaunches=0/11"));
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 ReaimMissionPlan plan = u.Plan;
-                Assert.False(plan.KeptLeg.TurnsInPlace);
+                Assert.False(plan.DepartureTurnInPlace);
                 Assert.True(unit.LaunchHoldEngaged);
                 CelestialBody sun = stock["Sun"], kerbin = stock["Kerbin"], duna = stock["Duna"];
                 double exitUT = plan.RecordedSoiExitUT, burnUT = plan.RecordedDepartureUT, entryUT = plan.RecordedArrivalUT, day = kerbin.rotationPeriod;
@@ -719,11 +719,13 @@ namespace Parsek.Tests
             var sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
             var seen = new HashSet<ulong> { ReaimWindowDigest.Compute(null, plan, sched) };
             KeptFirstLeg leg = LegOf(3e6, 10e6, (0.0, 3e6, 14e9));
-            foreach (KeptFirstLeg l in new[] { leg, leg.InPlace(true), LegOf(3.1e6, 10e6, (0.0, 3e6, 14e9)), LegOf(3e6, 10e6, (1.0, 3e6, 14e9)), LegOf(3e6, 10e6, (0.0, 3e6, 14.1e9)) })
+            foreach (KeptFirstLeg l in new[] { leg, LegOf(3.1e6, 10e6, (0.0, 3e6, 14e9)), LegOf(3e6, 10e6, (1.0, 3e6, 14e9)), LegOf(3e6, 10e6, (0.0, 3e6, 14.1e9)) })
             {
                 plan.KeptLeg = l;
                 seen.Add(ReaimWindowDigest.Compute(null, plan, sched));
             }
+            plan.DepartureTurnInPlace = true;
+            seen.Add(ReaimWindowDigest.Compute(null, plan, sched));
             Assert.Equal(6, seen.Count);
         }
 
@@ -811,7 +813,7 @@ namespace Parsek.Tests
                     if (off != Dump(fx, true)) changed.Add(fx);
                 }
                 Assert.True(units > 30, units.ToString(IC));
-                Assert.Equal(new[] { "duna3-landing-stock", Return, "moho2-landing-stock" }, changed.OrderBy(f => f, StringComparer.Ordinal));
+                Assert.Equal(new[] { "duna-park-recorded", "duna3-landing-stock", Return, "moho2-landing-stock" }, changed.OrderBy(f => f, StringComparer.Ordinal));
             }
         }
 

@@ -28,11 +28,6 @@ namespace Parsek.Reaim
                         || string.Equals(bodyName, Moon, StringComparison.Ordinal));
         }
 
-        /// <summary>The mission never touches the launch planet's ground or air (a selection that
-        /// starts in orbit), so the loop draws its burn points where they were in space instead of
-        /// over the turned ground, psiD off the turned orbits.</summary>
-        internal const string ReasonLaunchOrbitOnly = "launch-orbit-only";
-
         /// <summary>
         /// Every member that has no window of its own (<paramref name="hasOwnWindow"/>: a Sun leg, so
         /// its window turns it) and every dropped stage holding an orbit about the launch planet the

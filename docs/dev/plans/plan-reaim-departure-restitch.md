@@ -222,7 +222,7 @@ Tilting the parking orbit as well is not an option: the ascent would no longer s
 Decided once per loop unit, from stored data, reason logged once. Reasons already used by the arrival
 keep their names. Built (P2, `OrbitDepartureTurn.DecideEligibility`), first failing reason in this
 order: `no-transfer-member`, `not-heliocentric`, `solar-park`, `launch-moon`, `launch-station`,
-`loop-anchor`, `launch-day`, `launch-orbit-only`, `exit-state`, `launch-data-after-exit`, `no-coast-before-exit`,
+`loop-anchor`, `launch-day`, `exit-state`, `launch-data-after-exit`, `no-coast-before-exit`,
 `piece-not-turnable`, `debris-not-turnable`, `fall-past-span`.
 
 | Case | Decision | Why |
@@ -236,10 +236,10 @@ order: `no-transfer-member`, `not-heliocentric`, `solar-park`, `launch-moon`, `l
 | Another controlled vessel of the mission with orbits at the launch planet | turned, its orbits after the ship's exit too (duna-one's probe stays at Kerbin, orbits only) | an orbit does not care where the planet stands. Ground or air data there after the exit declines, `launch-data-after-exit`: the advance is repaid by then and that data would sit psiD off the orbit. So do a burn recorded as points, a predicted fall still going then, and any data of the ship itself back there |
 | Dock, undock or station at the launch planet; a supply route loading there | declined, `launch-station` | the live station is where it is. Cargo and delivery are untouched. A route that loads on the pad turns like any mission. Every dock and undock counts, a partner recorded in the mission's own tree too (a depot joins the tree as a background member, interbody-route), so a craft that turns round and docks with its own lander in Kerbin orbit declines as well; telling the two apart is a later refinement |
 | Pass by a moon of the launch planet before leaving, or a mission whose FIRST recording starts at a moon | declined, `launch-moon` (eve-orbit and eve-gilly: 54 minutes in the Mun's SOI) | the moon would not be there after a turn; it is not there in today's loop either, whose windows do not wait for it. The rule reads the mission's launch body: the transfer row of a moon launch with a kept Kerbin parking orbit says Kerbin |
-| Mission leaving a solar park | declined, `solar-park` | that path already meets the live launch planet (duna-park) |
+| Mission leaving a solar park | declined, `solar-park`, in an older loop or a route; turned in a loop switched on from 1.0.6 on (2026-12-23) | the kept first leg of `plan-reaim-two-arc-trips.md` section 8 |
 | Launch from a moon | aimed by its own launch timing (`Reaim/MoonLaunchTiming.cs`: each window's copy leaves when the moon is back in place, one launch per window), with no launch hold and no early second copy; declined here, `launch-moon` | belongs to S5, `plan-reaim-moon-launch.md` |
 | Moon-to-moon loops | declined, `not-heliocentric` | owner ruling: no per-leg solve inside moon systems |
-| Mission whose recordings never touch the launch planet's air or ground (its selection starts in orbit) | declined, `launch-orbit-only` | playback then draws its burn points where they were in space (the loop turn-back), not over the turned ground, so they would sit psiD off the turned orbits |
+| Mission whose recordings never touch the launch planet's air or ground (its selection starts in orbit) | turned where it stands since 2026-12-23 (`DepartureTurnInPlace`; declined before, `launch-orbit-only`) | its burn points are drawn where they were in space (the loop turn-back) and take the same turn, so nothing depends on the planet's day: no early launch, no wait, no coast needed before the exit. The clock of older loops and routes does not move |
 | Launch planet that does not turn, or whose day is over 100,000 s | declined, `launch-day` | Moho's day is 1.21 million s: up to 14 days standing at the SOI edge. Kerbin, Duna and Eve pass |
 | Something falls on past the loop's span | declined, `fall-past-span` | trap 3 of section 3: its separate falling copies need uniform cycles |
 | Live loop anchor, Drop alignment | `loop-anchor` declines; Drop alignment turns | Drop concerns the target's rotation, not the launch |

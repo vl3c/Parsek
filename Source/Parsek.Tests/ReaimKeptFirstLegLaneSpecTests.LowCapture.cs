@@ -52,7 +52,8 @@ namespace Parsek.Tests
             Assert.All(samples, p => Assert.True(double.IsNaN(p.recordedGroundClearance), $"sample at {p.ut.ToString("R", IC)}"));
         }
 
-        // Beside Dres before and after the wait at its edge, then beside the ship through the low capture burn and
+        // Beside Kerbin and round the Sun on either side of Kerbin's edge (the flight starts in orbit, so it turns
+        // where it stands), beside Dres before and after the wait at its edge, then beside the ship through the low capture burn and
         // through the burn that raises its low point 6.5 turns later; and the edge again on the next launch.
         [Fact]
         public void LCO1_StopsAtDresEdge_AndFliesBesideBothBurns()
@@ -77,8 +78,11 @@ namespace Parsek.Tests
                 double edge = unit.ReaimPlan.Value.RecordedArrivalUT;
                 double[] burns = chain.TargetArcs.Skip(1).Select(a => a.FromUT).ToArray(); // each arc starts at its burn's end
                 Assert.Equal(2, burns.Length);
+                double exit = unit.ReaimPlan.Value.RecordedSoiExitUT;
                 for (long w = 0; w <= 1; w++)
                 {
+                    Stop(w, exit, -60.0, -48.0, "Kerbin");
+                    Stop(w, exit, 60.0, 72.0, "Sun");
                     Stop(w, edge - 1.0, -59.0, -47.0, "Sun");
                     Stop(w, edge - 1.0, 181.0, 193.0, "Dres");
                     if (w != 0) continue;
@@ -93,7 +97,9 @@ namespace Parsek.Tests
                 Assert.Contains("{ cmd = \"TimeJump\", args = { ut = \"" + jumpPast.ToString("F0", IC) + "\" }", spec);
                 Assert.Contains("injectedRecordings = \"low-capture-orbit\"", spec);
                 Assert.Equal(2, Regex.Matches(spec, Regex.Escape("{ cmd = \"FarWatch\", args = { op = \"start\", tree = \"" + LowCaptureOrbitFixture.TreeId + "\", mode = \"follow\" }")).Count);
-                Check(spec, 6,
+                Check(spec, 9,
+                    "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
+                    "departure turn declined: member=x",
                     "seam-crossing pid=1 recId=x cycle=u1 from=Sun to=Dres verdict=jump ratio=1.0",
                     "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Dres verdict=unmeasured ratio=",
                     "MissionLoopUnit: mission='x' orbit-arrival cut-at-target",

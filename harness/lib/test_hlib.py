@@ -2201,7 +2201,8 @@ class SpecValidationRejectTests(unittest.TestCase):
                 # MissionConfig.
                 ("loop-arg-invalid%20loop%3Dyes", "driver-arg"),
                 ("interval-arg-invalid%20intervalSeconds%3D-1", "driver-arg"),
-                ("unit-arg-invalid%20unit%3Dmin", "driver-arg")):
+                ("unit-arg-invalid%20unit%3Dmin", "driver-arg"),
+                ("older-clock-arg-invalid", "driver-arg")):
             with self.subTest(msg=msg):
                 self.assertEqual(expected, hlib.classify_seam_refusal_subkind(msg))
                 self.assertIn(expected, hlib.RETRYABLE_INVALID_SUBKINDS)

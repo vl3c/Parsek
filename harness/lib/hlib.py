@@ -16022,6 +16022,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "interval-arg-invalid": "driver-arg",
     # MissionConfig `unit=` (GS-12): present and not exactly `sec` / `auto`.
     "unit-arg-invalid": "driver-arg",
+    # MissionConfig `olderClock=`: present and not exactly `true` / `false`.
+    "older-clock-arg-invalid": "driver-arg",
     # Gate half: the live state declined. Nothing is misspelled - the run reached a
     # state these verbs do not drive. `loop-not-armed` wants a MissionConfig step
     # first; `unit-not-built` / `no-next-window` mean the mission resolved no loop unit
@@ -16795,7 +16797,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",
-    "pid-arg-invalid", "pointer-arg-conflict", "pointer-arg-invalid",
+    "older-clock-arg-invalid", "pid-arg-invalid", "pointer-arg-conflict",
+    "pointer-arg-invalid",
     "pointer-arg-missing", "popup-arg-missing",
     "readvesselresources-expect-arg-invalid",
     "readvesselresources-expect-snapshot-arg-invalid",
