@@ -51,8 +51,10 @@ namespace Parsek
         /// <summary>No race file could be written when it was last asked.</summary>
         private bool frozen;
         private DateTime lastLook, lastPoll;
-        /// <summary><see cref="IPublicStateSource.ChangeToken"/> at the last run.</summary>
-        private ulong sharedToken;
+        /// <summary><see cref="IPublicStateSource.ChangeToken"/> at the last run; null when it failed in a flight.</summary>
+        private ulong? sharedToken;
+        /// <summary><see cref="IPublicStateSource.HasPendingFlight"/> at the last run.</summary>
+        private bool sharedPending;
         /// <summary>What the last run could not share for want of files; null when it wanted none.</summary>
         private ulong? derivedToken;
         /// <summary>The shared folder is being asked, and local.cfg does not say so yet.</summary>
@@ -80,11 +82,11 @@ namespace Parsek
             ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport };
             Guarded(() =>
             {
+                if (inputs.LoadedSave)
+                    RaceSync.NoteLoadedContent(source, inputs.Memory);
                 inputs.Mirror = OwnMirror.Scan(folder, inputs.PlayerId);
                 LogOwnMirror(inputs.Mirror);
                 ReadFiles();
-                if (inputs.LoadedSave)
-                    inputs.Memory.JustLoaded = true;
                 Poll();
             });
         }
@@ -149,7 +151,8 @@ namespace Parsek
             // These two end in a run, which reads the newest state.
             if (preparing || derive != null || IsAsking)
                 return;
-            if (ports.Own.ChangeToken() != sharedToken)
+            // A discarded mission can leave the content as it was.
+            if (ports.Own.ChangeToken() != sharedToken || sharedPending && !ports.Own.HasPendingFlight())
                 BeginRun();
             else if (!inputs.InFlight && !HasWork && IsPast(lastPoll, PollEvery))
                 Poll();
@@ -278,6 +281,9 @@ namespace Parsek
             catch (Exception ex)
             {
                 LetGo();
+                // There is no poll in a flight that would try it again.
+                if (inputs.InFlight)
+                    sharedToken = null;
                 // The next look comes in a second, and may well fail again.
                 if (inputs.Memory.Warned.Add("failed " + ex.Message))
                     ParsekLog.Error(Tag, "failed: " + ex);
@@ -287,16 +293,20 @@ namespace Parsek
         private void Run()
         {
             sharedToken = ports.Own.ChangeToken();
+            sharedPending = ports.Own.HasPendingFlight();
             SyncResult result = last = RaceSync.Run(ports, inputs);
             if (result.Outcome == SyncOutcome.Asking)
                 return;
             frozen = !RaceFreeze.WritesAllowed(out _);
-            if (result.PublicState != null)
-                LogPublicState(result.PublicState);
-            Say("carried", result.Carried);
+            // Not before the files are tried: one that fails at every poll would be news twice each time.
             if (result.Outcome != SyncOutcome.Deriving)
+            {
+                if (result.PublicState != null)
+                    LogPublicState(result.PublicState);
+                Say("carried", result.Carried);
                 Say("outcome", result.Outcome == SyncOutcome.NotShared ? "not shared: reason=" + result.Reason
                     : result.Outcome == SyncOutcome.Unchanged ? "nothing new: digest=" + result.Digest : null);
+            }
             // Not of a standing that was held or could not be written: with an empty mirror the next game
             // would take it for shared.
             if ((result.Outcome == SyncOutcome.Unchanged || result.Outcome == SyncOutcome.Exported)

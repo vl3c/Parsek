@@ -766,16 +766,21 @@ Dropped: replaced by R1-06 (OV-11).
   - **It drives the driver, not `RaceSync.Run`.** Asking, deriving and copying go on over frames, so a scene
     can end, and a game can be killed, after any frame and at any write to the disk. The flights come from
     `FakePublicState`, not from T-16's builder: the live model is one per process.
+  - **Since R3E-17 it drives the ticks too:** what a player does is found by the next scene or, as often, by the look
+    of the scene he is in; missions are launched, merged and discarded, a flight scene leaves the folder alone and
+    can end at the main menu, and older saves are loaded in the air, played on without a flight, and left for the save of
+    before. `LookAtOlderSave` draws every save but one that holds a flight never shared and lacks one that was (R3E-17's one exception).
   - **A run is `RaceSim.Run(shape, seed)`**: 90 drawn steps, then everything comes to rest. A failure starts
     with that call, names the rule and lists the last steps, deliveries and log lines; the same call fails the
     same way. Four shapes: `Race` (two to four PCs, late joiners, all that games and sync programs do), `Meddled`
     (a person edits, renames and deletes, own files are damaged, and in the end it is all put back),
-    `TwoPcsOneSeat` and `LostDirectory`. Sixty runs of each are committed; ten thousand more were looked at once.
+    `TwoPcsOneSeat` and `LostDirectory`. Sixty runs of each are committed; 1 to 2500 of each were looked at once, the last time with R3E-17.
   - **The rules, after every frame:** `order` (no standing in its writer's folder before its files), `turn`
     (they go out in the order of their numbers), `bytes`, `overwritten`, `number` and `chain` (own numbers go up by one, none twice), `taken`
     (none that the folder in reach already has), `whole`, `own-files`, `stamp`,
-    `vanished` (a flight leaves only when its player took it back), `invented`, `incomplete` and `back` (what
-    is taken of a rival), `log` (at most 12 lines a scene and 3 a standing, a warning once a game), `error`,
+    `vanished` (a flight leaves only when its player took it back; compared with the last standing said, also when its file is lost), `look`
+    (a look at an older save changes no flight), `invented`, `incomplete` and `back` (what
+    is taken of a rival), `log` (at most 12 lines a scene, 4 a doing in it and 3 a standing, a warning once a game), `error`,
     `ends`; and at rest `agree` (each PC goes by the newest standing of each rival, which says what his save says,
     and each standing in sight has its files) and `rest` (another scene changes nothing).
   - **Anti-vacuity:** each shape names the controls and acts that have to occur in its runs, and six planted
@@ -786,15 +791,15 @@ Dropped: replaced by R1-06 (OV-11).
     messages, "receiving n of m" and nothing imported while the own flight is not out.
   - **What R3E-20 and R3E-29 have to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
     one seat, and a PC without its race directory, which may stay held as `shared-newer:` or `conflict:`. The other rules
-    hold there today. R3E-19 (a refused file) and R1-27 (the later joiner moves) add theirs; R3E-17 lifts the
-    condition in `LookAtOlderSave`.
+    hold there today. R3E-19 (a refused file) and R1-27 (the later joiner moves) add theirs.
   - **The store learned two things:** an upload with the bytes the cloud has is no conflict, as sync programs
     compare contents, and `TryPeek` looks without opening. `FakeRaceTransport` answers a file kept online that is opened
     without a connection with an error; it threw.
   - **Found by it and repaired:** when the file of the newest own standing was damaged, the export compared with
     an older one, so a standing that had not gone out was never said again, and one that rivals had was
     not followed by a new one when the flight in it was taken back. Both read `UpToDate`
-    (`RaceSync.DigestSharedLast`).
+    (`RaceSync.DigestSharedLast`). That repair could take a flight from the rivals, which `vanished` did not see then:
+    `own-newest:` in R3E-17's notes.
 
 ### T-19 `RaceCommand action=sync`
 

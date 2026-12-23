@@ -40,9 +40,10 @@ namespace Parsek
             string reason;
             if (!RaceFreeze.WritesAllowed(out reason))
                 return RaceReadReasons.FrozenPrefix + reason;
-            NoteLoadedContent(ports, inputs.Memory);
             if (inputs.RaceFormat == 0)
                 return ReasonNoRaceFile;
+            if (OwnMirror.ReadNewestAgain(ports.Local, inputs.PlayerId, inputs.Mirror))
+                ParsekLog.Info("RaceSync", "own standing reads again: " + RaceFileNames.Standing(inputs.Mirror.HighestSeq));
             HashSet<string> payload, treeFiles;
             if (inputs.Mirror.ListReason != null)
                 return OwnMirrorPrefix + inputs.Mirror.ListReason;
@@ -57,6 +58,7 @@ namespace Parsek
             PublicState state = result.PublicState = snapshot.Shared;
             if (state == null)
                 return snapshot.NotReadyReason;
+            ForgetLoadedContent(ports, inputs.Memory);
 
             DateTime now = ports.Clock.UtcNow;
             Standing latest = inputs.Mirror.Latest;
@@ -86,8 +88,8 @@ namespace Parsek
             if (!StandingCodec.TryRead(bytes, out back, out reason))
                 return StandingPrefix + reason;
             string digest = StandingCodec.Digest(back);
-            bool unchanged = digest == DigestSharedLast(inputs);
-            bool setsClockRight = unchanged && latest != null && latest.ExportedRealTime > now + MaxStampAhead;
+            bool unchanged = digest == DigestSharedLast(ports, inputs);
+            bool setsClockRight = unchanged && latest != null && !inputs.Mirror.NewestIsUnread && latest.ExportedRealTime > now + MaxStampAhead;
             if (!unchanged || setsClockRight)
             {
                 string missing = MissingCarriedFile(ports.Local, carried, payload, treeFiles, inputs.Memory.Verified);
@@ -116,7 +118,7 @@ namespace Parsek
                 bytes = StandingCodec.Write(next, inputs.RaceFormat);
             }
 
-            string hold = HoldNewStanding(ports, inputs, latest, next);
+            string hold = HoldNewStanding(ports, inputs, state, next);
             if (hold != null)
                 return hold;
             // Never over a file that is there: a number is given out once.
@@ -140,13 +142,12 @@ namespace Parsek
         /// <c>local.cfg</c>; null when it never went out either: nobody can get it any more, so its content is
         /// shared again under the next number.
         /// </summary>
-        private static string DigestSharedLast(SyncInputs inputs)
+        private static string DigestSharedLast(SyncPorts ports, SyncInputs inputs)
         {
             OwnMirrorState mirror = inputs.Mirror;
-            if (mirror.Latest != null && mirror.Latest.Seq == mirror.HighestSeq)
-                return StandingCodec.Digest(mirror.Latest);
-            return mirror.HighestSeq > 0 && !inputs.Memory.Files.IsCopiedOut(RaceFileNames.Standing(mirror.HighestSeq))
-                ? null : inputs.LastStandingDigest;
+            if (mirror.NewestIsUnread)
+                return CanBeOut(ports, inputs) ? inputs.LastStandingDigest : null;
+            return mirror.Latest != null ? StandingCodec.Digest(mirror.Latest) : inputs.LastStandingDigest;
         }
 
         /// <summary>

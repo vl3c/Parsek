@@ -2222,9 +2222,14 @@ Decided in it:
 
 - **A look at an older save changes nothing for the others; playing on in it does.** The game keeps a number
   made of the content of the loaded save (`IPublicStateSource.ChangeToken`: the flights that count with their
-  ends, and the ledger rows). While that is the same, a standing that says less than the last one
-  is held (`[RaceSync] not shared: reason=withdrawal`). Only loading a save sets the number anew, never a scene change.
+  ends, and the ledger rows). While that is the same, a standing with other flights than the last one, all of
+  them shared before, is held (`[RaceSync] not shared: reason=withdrawal`): a look takes nothing back and puts nothing back. Only
+  loading a save sets the number anew, never a scene change. The end of a mission that the save was loaded with is
+  a doing also when it is discarded, which leaves the number as it was.
   A flight taken back in the newest save is shared at once; before, it waited for the next new flight.
+- **While the file of the newest own standing does not read and rivals can have it, nothing is shared that could
+  take a flight from them** (`own-newest:<file>`): not in a save that is as it was loaded, nor while a mission cannot be
+  read. The file is read again at every run. Before, one locked file and one unreadable mission withdrew a flight.
 - **A flight writes the own mirror only**, in parts of 2 ms a frame, and touches nothing of the shared folder.
   In the first scene after the main menu even that waits (`not-asked`): the folder may hold a newer number.
 - **What a rival sent may not be taken in before the own flight is out** (`SyncResult.ImportHold`,
@@ -2237,15 +2242,18 @@ Decided in it:
 - A state is logged once per scene and then when it changes, or a poll a minute would fill the log.
 
 Known limits: when the game ends within a second after a discard, the next start holds that withdrawal until
-the player does something new. The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
+the player does something new. A look at an older save that holds a flight which could never be shared passes for playing on. Both would
+end with the number of the newest standing kept in the save. An own standing that is damaged for good holds the
+sharing for as long as a mission is unreadable for good too (R3E-20). The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
 recordings, on the build machine).
 
-Owed: R3E-18 (the import, behind `ImportHold`, with the source gate that no step of it runs in flight); R3E-21 (it
-keeps the ids of the standings it prunes: a flight that no own standing lists counts as new); R4-09 (Sync now, the
+Owed: R3E-18 (the import, behind `ImportHold`, with the source gate that no step of it runs in flight); R3E-20 (puts a damaged own standing right from the shared folder); R3E-21 (it
+keeps the ids and ends of the flights in the standings it prunes: a flight that no own standing lists counts as new); R4-09 (Sync now, the
 status text, the last sync's time, which is in `local.cfg` as `lastSyncRealTime`); R6-10 (the minute); S8a and the
 first race lane (that the handlers run in this order in the game, and what a frame of a flight costs there).
 
-Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the token, the parts, the kept flight).
+Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the token, the parts, the kept flight, a
+flight discarded in its quicksave), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
 
 ## MP-COPY-OUT: a player's standings go to the shared folder [BUILT 2026-12-23, branch `mp/r3e-16-copy-out`; multiplayer R3E-16, design 6.3, 7.5, 15.3, 15.9; no player-visible change: only a race save with a shared folder set touches one]
 
@@ -2293,7 +2301,8 @@ repeats the run.
 Repaired in it: with the file of the newest own standing damaged, `RaceSync.Export` compared with an older one.
 A standing that had not gone out was never said again, and a flight taken back since stayed with the
 rivals, both under `state=UpToDate`. Now the digest in `local.cfg` stands in for the damaged file, and one
-that never went out is written again under the next number.
+that never went out is written again under the next number. What that could take from the rivals: `own-newest:` in
+MP-SYNC-TICKS.
 
 Found and left: a save that keeps `local.cfg` and loses `own/` before its first standing went out says
 `nothing new` and `UpToDate`, though the shared folder has nothing of the player, until his next change.
@@ -2301,8 +2310,8 @@ Whether it may write number 1 then depends on whether the sync program has broug
 R3E-29's to decide.
 
 Owed: R3E-18 (answers in `RaceSim.Rival` with its verdict, in the place of `PlainRivalReader`); R3E-20 and R3E-29
-(end what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs, a lost race directory); R3E-17 (drops
-the condition in `LookAtOlderSave`); R3E-19 and R1-27 (their cases).
+(end what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs, a lost race directory); R3E-19 and R1-27
+(their cases).
 
 Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
 `RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.

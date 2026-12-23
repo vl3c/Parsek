@@ -15,6 +15,8 @@ namespace Parsek.Tests.Race.Sim
     {
         /// <summary>Lines of one scene: its start and end, each deriving and each way the share can be held.</summary>
         private const int LinesPerScene = 12;
+        /// <summary>For each thing the player does in it.</summary>
+        private const int LinesPerDoing = 4;
         /// <summary>For each standing that is written or goes out.</summary>
         private const int LinesPerStanding = 3;
 
@@ -30,10 +32,12 @@ namespace Parsek.Tests.Race.Sim
             internal readonly Dictionary<string, int> TakenOfRival = new Dictionary<string, int>(StringComparer.Ordinal);
             /// <summary>The warnings since the game was started.</summary>
             internal readonly HashSet<string> Warnings = new HashSet<string>(StringComparer.Ordinal);
-            internal int Lines, Standings;
+            internal int Lines, MayWrite;
             /// <summary>The highest number its shared folder has of this player as the scene begins.</summary>
             internal int HighestThere;
             internal bool LostDirectory;
+            /// <summary>Why this scene shares nothing, as it said last; null: it does, or has not said.</summary>
+            internal string NotShared;
 
             /// <summary>The newest of <see cref="Own"/> that still reads; null with none.</summary>
             internal Standing Newest => Own.Values.LastOrDefault(o => !Lost.Contains(RacePaths.OwnStanding(o.Value.Seq))).Value;
@@ -91,14 +95,28 @@ namespace Parsek.Tests.Race.Sim
             Of(m).Warnings.Clear();
         }
 
-        internal void NewScene(RaceSimMachine m)
+        internal void NewScene(RaceSimMachine m, bool inFlight)
         {
             Record r = Of(m);
-            r.Lines = r.Standings = 0;
-            // What the game is told when it asks. What a person renamed or takes away does not count.
-            r.HighestThere = m.FolderIsAway || m.SharedFileHeld != null || everTouched ? 0
+            r.Lines = 0;
+            r.MayWrite = LinesPerScene;
+            r.NotShared = null;
+            // What the game is told when it asks, which it does not in a flight. What a person renamed or takes away does
+            // not count.
+            r.HighestThere = inFlight || m.FolderIsAway || m.SharedFileHeld != null || everTouched ? 0
                 : OwnMirror.GivenOut(store.List(m.Name, RacePaths.SharedStandings(m.PlayerId))
                     .Select(f => f.Path.Substring(f.Path.LastIndexOf('/') + 1)).ToArray(), new List<string>()).LastOrDefault();
+        }
+
+        internal void NoteDoing(RaceSimMachine m)
+        {
+            Of(m).MayWrite += LinesPerDoing;
+        }
+
+        /// <summary>All of it once more, over the folder that a flight leaves alone.</summary>
+        internal void NoteLeaving(RaceSimMachine m)
+        {
+            Of(m).MayWrite += LinesPerScene;
         }
 
         internal void NoteLost(RaceSimMachine m, string ownPath)
@@ -122,12 +140,27 @@ namespace Parsek.Tests.Race.Sim
         }
 
         /// <summary>By the own standings that still read, which is all the game can know.</summary>
-        internal bool AllWereShared(RaceSimMachine m, IEnumerable<string> flights)
+        internal bool AllWereShared(RaceSimMachine m, List<FakePublicState.Flight> flights)
         {
             Record r = Of(m);
-            var known = new HashSet<string>(r.Own.Values.Where(o => !r.Lost.Contains(RacePaths.OwnStanding(o.Value.Seq)))
-                .SelectMany(o => o.Value.Recordings).Select(x => x.Id), StringComparer.Ordinal);
-            return known.IsSupersetOf(flights);
+            StandingRecording[] known = r.Own.Values.Where(o => !r.Lost.Contains(RacePaths.OwnStanding(o.Value.Seq)))
+                .SelectMany(o => o.Value.Recordings).ToArray();
+            return flights.All(f => known.Any(x => x.Id == f.Id && x.EndUT >= f.EndUT));
+        }
+
+        internal bool LacksAShared(RaceSimMachine m, List<FakePublicState.Flight> flights)
+        {
+            Record r = Of(m);
+            return r.Own.Count > 0 && r.Own.Values.Last().Value.Recordings.Exists(x => !flights.Exists(f => f.Id == x.Id && f.EndUT >= x.EndUT));
+        }
+
+        private const string NotSharedLine = "[RaceSync] not shared: reason=";
+
+        /// <summary>In its last scene this PC waited for its player to do something.</summary>
+        internal bool IsHeldUntilAFlight(RaceSimMachine m)
+        {
+            string reason = Of(m).NotShared;
+            return reason != null && (reason == RaceSync.ReasonWithdrawal || reason.StartsWith(RaceSync.OwnNewestPrefix, StringComparison.Ordinal));
         }
 
         /// <summary>A person changes this file of the shared folder.</summary>
@@ -159,8 +192,8 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>After something this PC did.</summary>
         internal void Look(RaceSimMachine m)
         {
-            LookAtLog(Of(m));
             LookAtOwn(Of(m));
+            LookAtLog(Of(m));
             Look();
             if (!m.Joined)
                 return;
@@ -271,14 +304,17 @@ namespace Parsek.Tests.Race.Sim
                     + r.HighestThere.ToString(CultureInfo.InvariantCulture));
             if (s.ExportedRealTime > m.Clock.UtcNow)
                 throw new SimFailure("stamp", name + " is dated ahead of its own clock");
-            if (before != null)
+            Standing said = r.Own.Values.LastOrDefault().Value;
+            if (said != null)
             {
-                foreach (StandingRecording was in before.Recordings)
+                foreach (StandingRecording was in said.Recordings)
                 {
                     if (!s.Recordings.Exists(x => x.Id == was.Id) && !m.TakenBack.Contains(was.Id))
                         throw new SimFailure("vanished", was.Id + " is not in " + name + ", and its player never took it back");
                 }
             }
+            if (said != null && m.Today != null && !m.LookIsNews && FlightsOf(s) != FlightsOf(said))
+                throw new SimFailure("look", name + " says " + FlightsOf(s) + " after " + FlightsOf(said) + ", and its player only looks at an older save");
             foreach (string path in s.Recordings.SelectMany(x => new[] { RacePaths.OwnPayload + "/" + RaceFileNames.Payload(x.Id, x.Prec, RaceFileNames.TrajectorySuffix),
                 RacePaths.OwnPayload + "/" + RaceFileNames.Payload(x.Id, x.Ghost, RaceFileNames.GhostSuffix) })
                 .Concat(s.Trees.Select(t => RacePaths.OwnTrees + "/" + RaceFileNames.Payload(t.Id, t.Hash, RaceFileNames.TreeSuffix))))
@@ -289,8 +325,13 @@ namespace Parsek.Tests.Race.Sim
                     throw new SimFailure("own-files", name + " names " + path + ", which is not there");
             }
             r.Own.Add(seq, new KeyValuePair<byte[], Standing>(bytes, s));
-            r.Standings++;
+            r.MayWrite += LinesPerStanding;
             written.Add(KeyOf(s));
+        }
+
+        private static string FlightsOf(Standing s)
+        {
+            return string.Join(" ", s.Recordings.Select(x => x.Id + ":" + x.EndUT.ToString("R", CultureInfo.InvariantCulture)));
         }
 
         private static string KeyOf(Standing s)
@@ -340,17 +381,22 @@ namespace Parsek.Tests.Race.Sim
             foreach (string line in heard)
             {
                 r.Lines++;
+                int reason = line.IndexOf(NotSharedLine, StringComparison.Ordinal);
+                if (reason >= 0)
+                    r.NotShared = line.Substring(reason + NotSharedLine.Length);
+                else if (line.Contains("[RaceSync] exported seq=") || line.Contains("[RaceSync] nothing new: "))
+                    r.NotShared = null;
                 if (line.Contains("copied out seq=") || line.Contains("standing passed over"))
-                    r.Standings++;
+                    r.MayWrite += LinesPerStanding;
                 if (line.Contains("[ERROR]") && !r.Machine.Disk.Killed)
                     throw new SimFailure("error", line);
                 // That the folder is away is said each time it goes.
                 if (line.Contains("[WARN]") && !line.Contains("state=Offline") && !r.Warnings.Add(line))
                     throw new SimFailure("log", r.Machine.Name + " warns again: " + line);
             }
-            if (r.Lines > LinesPerScene + LinesPerStanding * r.Standings)
-                throw new SimFailure("log", r.Machine.Name + " wrote " + r.Lines.ToString(CultureInfo.InvariantCulture) + " lines in one scene with "
-                    + r.Standings.ToString(CultureInfo.InvariantCulture) + " standings");
+            if (r.Lines > r.MayWrite)
+                throw new SimFailure("log", r.Machine.Name + " wrote " + r.Lines.ToString(CultureInfo.InvariantCulture)
+                    + " lines in one scene, and it had things to say for " + r.MayWrite.ToString(CultureInfo.InvariantCulture));
         }
 
         // ------------------------------------------------------------------ at rest

@@ -100,8 +100,8 @@ namespace Parsek
             {
                 foreach (int seq in inputs.Mirror.Standings.Keys)
                     result.ShareLeft += inputs.Memory.Files.IsCopiedOut(RaceFileNames.Standing(seq)) ? 0 : 1;
-                result.ShareReason = result.ShareLeft > 0 ? HoldInFlight : null;
-                result.Share = result.ShareLeft > 0 ? ShareState.Held : ShareState.UpToDate;
+                result.ShareReason = result.ShareLeft > 0 ? HoldInFlight : result.Reason;
+                result.Share = result.ShareReason != null ? ShareState.Held : ShareState.UpToDate;
                 return;
             }
             if (shared == null)

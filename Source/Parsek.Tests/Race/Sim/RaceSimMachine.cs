@@ -177,6 +177,15 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>The flights of today, while an older save is looked at; null otherwise.</summary>
         internal List<FakePublicState.Flight> Today;
         internal List<FakePublicState.Flight> OlderSave;
+        /// <summary>A mission is flown, or waits for its merge; in this save, today's and the older one.</summary>
+        internal bool Flies, TodayFlies, OlderSaveFlies;
+        /// <summary>
+        /// While an older save is looked at: it holds a flight that was never shared, so the game shares it, by its
+        /// one exception (design 7.5).
+        /// </summary>
+        internal bool LookIsNews;
+        /// <summary>What the player did beside flying.</summary>
+        internal int Booked;
 
         // The PC.
         internal bool Joined;
@@ -194,7 +203,6 @@ namespace Parsek.Tests.Race.Sim
         private FakePublicState own;
         private SimPublicState source;
         private RaceSyncDriver driver;
-        private bool isNewGame;
         internal SimDisk Disk { get; private set; }
         internal FakeRaceTransport Transport { get; private set; }
 
@@ -208,6 +216,9 @@ namespace Parsek.Tests.Race.Sim
         }
 
         internal bool InScene => driver != null;
+        internal bool InFlight { get; private set; }
+        /// <summary>The save is loaded, and its scenes follow each other.</summary>
+        internal bool IsLoaded { get; private set; }
         /// <summary>How the copy to the shared folder stands, as the game last said it.</summary>
         internal string Share => memory.LoggedShare;
 
@@ -223,7 +234,7 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>From the main menu: what the last game remembered is gone.</summary>
         internal void NewGame()
         {
-            isNewGame = true;
+            IsLoaded = false;
             driver = null;
             memory = new SyncMemory();
             own = new FakePublicState(memory.Files);
@@ -232,10 +243,10 @@ namespace Parsek.Tests.Race.Sim
             Transport = new FakeRaceTransport(store, Name, Disk);
         }
 
-        internal void EnterScene()
+        internal void EnterScene(bool inFlight = false)
         {
-            own.Flights.Clear();
-            own.Flights.AddRange(Flights);
+            InFlight = inFlight;
+            TakeSave();
             own.Held.Clear();
             foreach (KeyValuePair<string, string> held in Held)
                 own.Held.Add(held.Key, held.Value);
@@ -266,10 +277,26 @@ namespace Parsek.Tests.Race.Sim
             // As RaceSession.StartSync does.
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
-                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, LoadedSave = isNewGame,
+                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
                 Look = new StandingLook { DisplayName = Name, Look = 1, SiteSlot = 2 }, LastStandingDigest = local.LastStandingDigest,
             });
-            isNewGame = false;
+            IsLoaded = true;
+        }
+
+        private void TakeSave()
+        {
+            own.Flights.Clear();
+            own.Flights.AddRange(Flights);
+            own.Pending = Flies;
+            // Planted: a scene change counts as something the player did.
+            own.Booked = Booked + (Plant == SimPlant.LookTakenForPlayingOn && IsLoaded ? 1 : 0);
+        }
+
+        /// <summary>The player did something in the scene that goes on, and a second has gone by.</summary>
+        internal void ChangeInScene()
+        {
+            TakeSave();
+            Clock.AdvanceReal(TimeSpan.FromSeconds(1));
         }
 
         /// <summary>False when there is no work left in this scene.</summary>
@@ -278,13 +305,17 @@ namespace Parsek.Tests.Race.Sim
             return driver.Step();
         }
 
-        internal void LeaveScene()
+        internal void LeaveScene(bool toMainMenu = false)
         {
             if (driver == null)
                 return;
             try
             {
-                driver.Stop();
+                // Not cut off by the real time, which no run would repeat.
+                if (toMainMenu)
+                    driver.Leave(60000);
+                else
+                    driver.Stop();
             }
             catch (SimKilled)
             {

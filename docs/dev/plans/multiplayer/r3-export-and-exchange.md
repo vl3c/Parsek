@@ -1333,17 +1333,34 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - **The look at an older save.** `ChangeToken()` is a `ulong`: a sum of hashes over the effective recordings (id and
     end) and ledger rows (id), so it does not depend on the order. The end is in it because a flight that is flown on in place keeps
     its id. The rows a load books by itself are left out (the three `...Initial`, `StockPoolAdjustment`, `KerbalAssignment`,
-    `KerbalStandIn`): a cold load gives them new ids. The base is `SyncMemory.LoadedContent`, taken at the first
-    run after a load of kind `Cold` or `QuickloadFlight` (`ParsekScenario.LoadedAs`) and dropped when the token
+    `KerbalStandIn`): a cold load gives them new ids. The base is `SyncMemory.LoadedContent`, taken in
+    `OnSessionStart` after a load of kind `Cold` or `QuickloadFlight` (`ParsekScenario.LoadedAs`), before the
+    folder is asked, so what the player does until it answers is a doing. It is dropped when the token
     differs and no mission is flown or waits for its merge: those take their flights out of ERS, which is no doing yet.
-    While it stands, a standing is held (`withdrawal`) when it says LESS than the newest one: a flight of that
-    one is gone, or ends earlier, as in a save from before it was flown on. A new name or a clock
-    correction waits with it, but in a save that lacks nothing they go out. So a merged Re-Fly, an optimizer
-    merge or a discard in today's save is no longer held.
-  - **One exception:** a state with a flight that no own standing ever listed is never held. The player played on in that save
+    A mission that the save was loaded WITH (`LoadedPending`: a quicksave in flight) drops it too when it is no longer pending,
+    because a discard gives the token of the load again; the driver's look sees that end as well as the token. A
+    mission begun after the load and discarded drops nothing. While an open Re-Fly holds everything the base is left alone.
+  - **What is held while the base stands** (`withdrawal`): any difference to the newest standing in the flights or
+    their ends, when every flight of the next one was already out. So not only a standing that says less: after
+    playing on from an older save, a look at the save that was left does not put its flights back. A new name or a clock
+    correction waits with it, but in a save with the same flights they go out. A merged Re-Fly, an optimizer
+    merge or a discard in today's save is not held.
+  - **One exception:** a state with a flight that is not out is never held. The player played on in that save
     before, and the game ended before it could be shared; without this the next start would hold it until
-    something new is done. **R3E-21** must therefore keep the ids of what it prunes, or a look at an older save
-    can pass for playing on.
+    something new is done. "Out" is by id AND end (`IsNotOut`, which `HoldImport` asks too): `OwnMirrorState.Flights`
+    keeps every end a flight was shared with, so one that was flown on in place and not shared yet is not out, and one from before it was
+    flown on is. **R3E-21** must therefore keep the ids and the ends of what it prunes, or a look at an older save
+    can pass for playing on. The same misreading is left where an older save holds a flight that could never be
+    shared (its file did not read, or it was replaced before): such a look is shared. A number of the newest standing in the save
+    itself would tell the two apart, and end the case below too.
+  - **The newest own standing does not read** (found with T-18's simulator): `own-newest:<file>`. When rivals can have it, by the
+    own notes, by the folder's listing, or because the folder does not answer, the digest in `local.cfg` stands in
+    for it. If the state has that digest nothing happens, and the import is free. Else the new standing is held while the base
+    stands or any mission is not ready: `Carry` and `NoteChanges` know only the older standing, so a
+    flight that only the unread one lists would leave. `OwnMirror.ReadNewestAgain` tries the file again in every
+    run. It is not fetched from the shared folder: nothing here but `local.cfg`'s digest proves which bytes are right, so
+    the copy has to go to a file beside it and be checked first. **R3E-20** does it, and with that ends the one case that can last: this file damaged
+    for good and a mission unreadable for good.
   - **What stays open there:** when the game ends between a doing without a new flight (a discard) and its export,
     which is about a second, the next start takes the save for a look and waits for the next doing.
   - **A kept flight and the save in flight.** `Recording.SidecarUnreadableKept` goes with a save in flight and
@@ -1354,7 +1371,8 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     and the next `Snapshot` takes them (measured on 110 recordings in 18 missions: 11 ms in one piece, 2.5 ms
     prepared, the longest single mission 7 ms). What cannot be cut: one mission, one step of deriving (reading one
     sidecar file), and the write of the standing. The transport gets no call at all. `Share` says
-    `Held reason=in-flight` while a standing waits.
+    `Held reason=in-flight` while a standing waits, and the reason of the export when that is held. A run that fails with an
+    exception is tried again at the next look: no poll would do it there.
   - **`not-asked`:** a game that begins in a flight has not asked the folder which numbers it holds. The new
     standing waits until the next scene; the flight files are made meanwhile, and it is dated by when it was first
     seen.

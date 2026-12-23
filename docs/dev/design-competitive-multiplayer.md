@@ -1855,8 +1855,11 @@ name, look and site, disclosure facts. If it differs from `lastStandingDigest` i
 file, it writes any new payload, then the standing (to the local `own/` folder first, from where it
 is copied to the shared folder), and stores the new digest. While the newest own standing reads, it
 says for itself what was shared last, and the stored digest is not asked. One whose file was
-damaged before it went out is written again under the next number, since nobody else has it. The receipts (`SEEN`) are not part of
-the digest: seeing a rival does not by itself cause an export.
+damaged before it went out is written again under the next number, since nobody else has it. One that
+rivals can have, and whose file here does not read, may say something the next one would leave out. So nothing new
+is shared while the save is as it was loaded or a mission cannot be read; it goes on when the file reads again (a
+program may have held it for a moment), or once the player did something and every mission can be read. The
+receipts (`SEEN`) are not part of the digest: seeing a rival does not by itself cause an export.
 
 What "effective committed" means is exactly what single player already means by it (ERS): a
 flight that was merged and is not superseded, retired or discarded. So:
@@ -1886,11 +1889,15 @@ flight that was merged and is not superseded, retired or discarded. So:
 - A load that drops flights (a quickload, a loaded older save) drops them from the next standing
   (principle 7; the co-op rule "shared stays shared" is gone because nothing depends on a shared
   flight). That standing is written once the player does something new in the older save, a flight
-  or anything else that changes its history. An older save is one that lacks a flight of the newest
-  standing or has an earlier version of it that ends sooner. A mission still in the air there is
-  nothing new until it is merged or discarded. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
+  or anything else that changes its history. An older save is one whose flights were all shared before
+  and are not those of the newest standing: one is missing or ends sooner, or one is back that the player
+  took back since. So whoever plays on from an older save, and then looks into the one he left, brings
+  nothing back with that. A mission that is in the air in the loaded save is
+  nothing new until it is merged or discarded; discarding it counts, although it leaves the save as it was
+  loaded. One that is begun there and discarded changes nothing. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
   Station and back is nothing new, although the game loads its data again each time. Looking into an
-  old save and going back to the newest one leaves the race untouched. A date that comes back that
+  old save and going back to the newest one leaves the race untouched. A save with a flight that was never
+  shared is always shared: the player had played on in it, and the game ended before it could be. A date that comes back that
   way keeps the standing it first appeared in (`since`, 7.11). The player is told once, after the
   load: "2 shared flights left the race", because under the no-retakes rule a dropped first may not
   be retakable (7.11).

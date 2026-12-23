@@ -25,7 +25,7 @@ namespace Parsek.Tests.Race.Sim
     {
         Frames, WholeScene, LeaveScene, QuitGame, KillGame, Wait, Join,
         Fly, FlyOn, TakeBack, Replace, Rename, CannotRead, ReadAgain, ReFly,
-        LookAtOlderSave, BackToToday, PlayOlderSave,
+        Launch, Discard, LookAtOlderSave, BackToToday, PlayOlderSave,
         Connection, SharedFolderAway, SharedFileHeld, DiskFull, Rewatch, WrongClock,
         OwnFileLost, Meddle,
     }
@@ -33,7 +33,7 @@ namespace Parsek.Tests.Race.Sim
     /// <summary>A defect that a run is given, to see that its checks find it.</summary>
     internal enum SimPlant
     {
-        None, StandingBeforeItsFiles, StandingKeptBack, HeldMissionLeftOut, SaysItAgain, NumberGivenTwice, OlderStandingShown,
+        None, StandingBeforeItsFiles, StandingKeptBack, HeldMissionLeftOut, SaysItAgain, NumberGivenTwice, OlderStandingShown, LookTakenForPlayingOn,
     }
 
     /// <summary>A rule that did not hold.</summary>
@@ -215,7 +215,8 @@ namespace Parsek.Tests.Race.Sim
         {
             W(SimAct.Frames, 26), W(SimAct.WholeScene, 14), W(SimAct.LeaveScene, 5), W(SimAct.QuitGame, 3), W(SimAct.KillGame, 5), W(SimAct.Wait, 24),
             W(SimAct.Fly, 13), W(SimAct.FlyOn, 5), W(SimAct.TakeBack, 2), W(SimAct.Replace, 3), W(SimAct.Rename, 2), W(SimAct.CannotRead, 8),
-            W(SimAct.ReadAgain, 10), W(SimAct.ReFly, 2), W(SimAct.LookAtOlderSave, 8), W(SimAct.BackToToday, 4), W(SimAct.PlayOlderSave, 3), W(SimAct.Connection, 5),
+            W(SimAct.ReadAgain, 10), W(SimAct.ReFly, 2), W(SimAct.LookAtOlderSave, 8), W(SimAct.BackToToday, 4), W(SimAct.PlayOlderSave, 4), W(SimAct.Connection, 5),
+            W(SimAct.Launch, 8), W(SimAct.Discard, 2),
             W(SimAct.SharedFolderAway, 3), W(SimAct.SharedFileHeld, 4), W(SimAct.DiskFull, 2), W(SimAct.Rewatch, 2), W(SimAct.WrongClock, 2),
             W(SimAct.Join, 5), W(SimAct.OwnFileLost, 3), W(SimAct.Meddle, 6),
         };
@@ -303,9 +304,23 @@ namespace Parsek.Tests.Race.Sim
                     m.IsRewatching = !m.IsRewatching;
                     return m.IsRewatching ? "begins" : "ends";
             }
-            // The next scene finds the rest changed.
-            Leave(m);
-            return ChangeSave(act, m);
+            // What the player does is found by the next look of the scene he is in, or by the next scene. All else
+            // is found by the next scene.
+            bool inScene = m.InScene && IsDoing(act) && OneIn(2);
+            if (!inScene)
+                Leave(m);
+            string what = ChangeSave(act, m);
+            if (!inScene || what == null)
+                return what;
+            m.ChangeInScene();
+            checks.NoteDoing(m);
+            return what + " (in the scene)";
+        }
+
+        private static bool IsDoing(SimAct act)
+        {
+            return act == SimAct.Fly || act == SimAct.FlyOn || act == SimAct.TakeBack || act == SimAct.Replace || act == SimAct.Rename
+                || act == SimAct.Discard || act == SimAct.PlayOlderSave;
         }
 
         private void Wait(int ticks)
@@ -331,8 +346,9 @@ namespace Parsek.Tests.Race.Sim
             onTurn(m);
             if (!m.InScene)
             {
-                checks.NewScene(m);
-                m.EnterScene();
+                bool inFlight = m.Flies && OneIn(2);
+                checks.NewScene(m, inFlight);
+                m.EnterScene(inFlight);
                 checks.Look(m);
             }
             int done = 0;
@@ -351,9 +367,12 @@ namespace Parsek.Tests.Race.Sim
         private void Leave(RaceSimMachine m)
         {
             onTurn(m);
-            m.LeaveScene();
+            bool toMainMenu = m.InScene && m.InFlight && OneIn(3);
+            if (toMainMenu)
+                checks.NoteLeaving(m);
+            m.LeaveScene(toMainMenu);
             checks.Look(m);
-            if (m.Disk.Killed)
+            if (m.Disk.Killed || toMainMenu)
                 StartGame(m);
         }
 
@@ -379,6 +398,18 @@ namespace Parsek.Tests.Race.Sim
             {
                 case SimAct.Fly:
                     return looks ? null : Fly(m);
+                case SimAct.Launch:
+                    if (m.Flies)
+                        return null;
+                    m.Flies = true;
+                    if (!looks && OneIn(2))
+                        KeepSave(m);
+                    return "";
+                case SimAct.Discard:
+                    if (!m.Flies || looks)
+                        return null;
+                    m.Flies = false;
+                    return "";
                 case SimAct.ReFly:
                     m.InReFly = !m.InReFly;
                     return m.InReFly ? "begins" : "ends";
@@ -441,10 +472,17 @@ namespace Parsek.Tests.Race.Sim
             string id = m.Name + "f" + (++flights).ToString(CultureInfo.InvariantCulture);
             mission = mission ?? (m.Flights.Count > 0 && OneIn(3) ? Pick(m.Flights).Tree : m.Name + "m" + flights.ToString(CultureInfo.InvariantCulture));
             m.Flights.Add(new FakePublicState.Flight { Id = id, Tree = mission, EndUT = 100 + flights });
+            m.Flies = false;
             // The game is saved now and then.
             if (OneIn(2))
-                m.OlderSave = Copy(m.Flights);
+                KeepSave(m);
             return id;
+        }
+
+        private static void KeepSave(RaceSimMachine m)
+        {
+            m.OlderSave = Copy(m.Flights);
+            m.OlderSaveFlies = m.Flies;
         }
 
         private static List<FakePublicState.Flight> Copy(List<FakePublicState.Flight> of)
@@ -453,23 +491,29 @@ namespace Parsek.Tests.Race.Sim
         }
 
         /// <summary>
-        /// Only one all of whose flights were shared: the export takes a flight that no standing lists for a new
-        /// one, and the look for playing on (R3E-17 tells the two apart).
+        /// Not at one that holds a flight that was never shared and lacks one that was: the game takes it for one
+        /// that is played on. It cannot tell it from the save of a game that ended before it could share.
         /// </summary>
         private string LookAtOlderSave(RaceSimMachine m)
         {
-            if (m.OlderSave == null || !checks.AllWereShared(m, m.OlderSave.Select(f => f.Id)))
+            if (m.OlderSave == null)
+                return null;
+            m.LookIsNews = !checks.AllWereShared(m, m.OlderSave);
+            if (m.LookIsNews && checks.LacksAShared(m, m.OlderSave))
                 return null;
             StartGame(m);
             m.Today = m.Flights;
+            m.TodayFlies = m.Flies;
             m.Flights = Copy(m.OlderSave);
-            return "with " + string.Join(" ", m.Flights.Select(f => f.Id));
+            m.Flies = m.OlderSaveFlies;
+            return "with " + string.Join(" ", m.Flights.Select(f => f.Id)) + (m.Flies ? " in flight" : "");
         }
 
         private string BackToToday(RaceSimMachine m)
         {
             StartGame(m);
             m.Flights = m.Today;
+            m.Flies = m.TodayFlies;
             m.Today = null;
             return "";
         }
@@ -480,8 +524,30 @@ namespace Parsek.Tests.Race.Sim
                 m.TakenBack.Add(flight.Id);
             foreach (FakePublicState.Flight flight in m.Flights)
                 m.TakenBack.Remove(flight.Id);
+            List<FakePublicState.Flight> today = Copy(m.Today);
+            bool flew = m.TodayFlies;
             m.Today = null;
-            return "and flies " + Fly(m);
+            string what;
+            // Without a flight it is playing on only for a game that saw the save as it was loaded.
+            if (m.IsLoaded && m.Flies && OneIn(2))
+            {
+                m.Flies = false;
+                what = "and discards";
+            }
+            else if (m.IsLoaded && !m.Flies && OneIn(2))
+            {
+                m.Booked++;
+                what = "and hires";
+            }
+            else
+                what = "and flies " + Fly(m);
+            // The save of today is an older one now.
+            if (OneIn(2))
+            {
+                m.OlderSave = today;
+                m.OlderSaveFlies = flew;
+            }
+            return what;
         }
 
         private string LoseOwnFile(RaceSimMachine m)
@@ -540,6 +606,7 @@ namespace Parsek.Tests.Race.Sim
             foreach (KeyValuePair<string, byte[]> file in a.Files.Files)
                 b.Files.Files[file.Key] = file.Value;
             b.Flights = Copy(a.Today ?? a.Flights);
+            b.Flies = a.Today != null ? a.TodayFlies : a.Flies;
             b.TakenBack.UnionWith(a.TakenBack);
             b.Joined = true;
             // The folder's files come to the new PC.
@@ -581,6 +648,7 @@ namespace Parsek.Tests.Race.Sim
                 m.ClearHindrances();
                 if (m.Today != null)
                     BackToToday(m);
+                m.Flies = false;
             }
             store.RunUntilQuiet();
             checks.Look();
@@ -597,7 +665,7 @@ namespace Parsek.Tests.Race.Sim
                 foreach (RaceSimMachine m in machines)
                 {
                     Leave(m);
-                    if (m.Share == "Held reason=" + RaceSync.ReasonWithdrawal)
+                    if (checks.IsHeldUntilAFlight(m))
                         Fly(m);
                     Play(m, MaxFrames);
                     store.RunUntilQuiet();

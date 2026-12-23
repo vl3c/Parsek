@@ -53,7 +53,8 @@ namespace Parsek.Tests
             var acts = new HashSet<SimAct>();
             var controls = new HashSet<SimEventKind>();
             int taken = 0, exported = 0;
-            for (int seed = 1; seed <= Runs; seed++)
+            // And two in which an own standing that does not read once took a flight from the rivals.
+            foreach (int seed in Enumerable.Range(1, Runs).Concat(shape == SimShape.Meddled ? new[] { 615, 1280 } : new int[0]))
             {
                 RaceSim sim = RaceSim.Run(shape, seed);
                 acts.UnionWith(sim.Acts.Keys);
@@ -95,6 +96,7 @@ namespace Parsek.Tests
         [InlineData("StandingKeptBack", "agree")]
         [InlineData("OlderStandingShown", "agree")]
         [InlineData("HeldMissionLeftOut", "vanished")]
+        [InlineData("LookTakenForPlayingOn", "look")]
         [InlineData("SaysItAgain", "log")]
         [InlineData("NumberGivenTwice", "number")]
         public void APlantedDefect_IsFound(string plantName, string rule)

@@ -68,6 +68,8 @@ namespace Parsek.Tests.Generators
         internal int PrepareSteps, Prepared;
         internal int PrepareMs;
         internal int Snapshots, TokensAsked;
+        /// <summary>So many snapshots more fail with an exception.</summary>
+        internal int Faults;
         /// <summary>Of the last <see cref="Snapshot"/>.</summary>
         internal ICollection<string> AskedWith;
 
@@ -95,6 +97,11 @@ namespace Parsek.Tests.Generators
         {
             Snapshots++;
             AskedWith = sharedFlights;
+            if (Faults > 0)
+            {
+                Faults--;
+                throw new InvalidOperationException("planted fault");
+            }
             if (NotReady != null)
                 return new PublicStateResult { NotReadyReason = NotReady };
             var recs = new List<PublicRecording>();
