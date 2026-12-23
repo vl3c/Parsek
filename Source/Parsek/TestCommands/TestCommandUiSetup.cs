@@ -83,7 +83,8 @@ namespace Parsek.TestCommands
         internal const string FromCheck = "settingsCheck";
         internal const string FromFolder = "settingsFolder";
         internal const string FromPlayer = "settingsPlayer";
-        internal static readonly string[] FromTokens = { FromStartNew, FromCheck, FromFolder, FromPlayer };
+        internal const string FromSync = "settingsSync";
+        internal static readonly string[] FromTokens = { FromStartNew, FromCheck, FromFolder, FromPlayer, FromSync };
 
         internal const string PageClosed = nameof(RaceSetupPage.Closed);
         internal const string PageStartOver = "StartOver";

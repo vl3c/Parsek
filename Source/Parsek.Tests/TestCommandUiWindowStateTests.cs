@@ -179,6 +179,7 @@ namespace Parsek.Tests
         [InlineData(TestCommandUiWindowState.RaceFolderKey)]
         [InlineData(TestCommandUiWindowState.RaceStatusKey)]
         [InlineData(TestCommandUiWindowState.RacePlayerKey)]
+        [InlineData(TestCommandUiWindowState.RaceSyncKey)]
         public void TheMultiplayerSectionsKeys_AreReadOnlyValuesOfSettingsAlone(string key)
         {
             Assert.True(TestCommandUiWindowState.TryResolveKey(

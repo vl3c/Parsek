@@ -93,6 +93,21 @@ namespace Parsek
             Highest = Math.Max(Highest, seq);
         }
 
+        /// <summary>
+        /// The earliest time at which one of these numbers was first taken; null when none was. A game that was
+        /// closed for a while takes only the newest, which holds what the ones before it said.
+        /// </summary>
+        internal DateTime? FirstSeen(int from, int to)
+        {
+            DateTime? first = null;
+            foreach (KeyValuePair<int, SeenStanding> seen in Seen)
+            {
+                if (seen.Key >= from && seen.Key <= to && !(first <= seen.Value.FirstSeenUtc))
+                    first = seen.Value.FirstSeenUtc;
+            }
+            return first;
+        }
+
         internal void Forget(int seq)
         {
             Seen.Remove(seq);

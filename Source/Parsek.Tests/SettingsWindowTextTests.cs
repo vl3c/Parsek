@@ -23,6 +23,7 @@ namespace Parsek.Tests
             yield return new object[] { nameof(SettingsWindowUI.VerboseLoggingTooltip), SettingsWindowUI.VerboseLoggingTooltip };
             yield return new object[] { nameof(SettingsWindowUI.ReadableMirrorsTooltip), SettingsWindowUI.ReadableMirrorsTooltip };
             yield return new object[] { nameof(RaceSettingsText.CheckHover), RaceSettingsText.CheckHover };
+            yield return new object[] { nameof(RaceSettingsText.SyncHover), RaceSettingsText.SyncHover };
             yield return new object[] { nameof(RaceSettingsText.ChangeFolderHover), RaceSettingsText.ChangeFolderHover };
             yield return new object[] { nameof(RaceSettingsText.ChangePlayerHover), RaceSettingsText.ChangePlayerHover };
             yield return new object[] { nameof(RaceSettingsText.SetFolderFirst), RaceSettingsText.SetFolderFirst };
@@ -70,6 +71,75 @@ namespace Parsek.Tests
                 Assert.DoesNotContain("join", line);
                 Assert.DoesNotContain("start over", line);
             }
+        }
+
+        // catches: the line beside Sync now calling a pause "up to date", or showing a reason's token.
+        [Fact]
+        public void SyncLine_SaysWhatIsGoingOn()
+        {
+            var now = new DateTime(2026, 12, 23, 20, 0, 0, DateTimeKind.Utc);
+            RaceSyncReport done = new RaceSyncReport { LookedAt = now.AddMinutes(-3), Outcome = SyncOutcome.Unchanged, Share = ShareState.UpToDate };
+            Func<RaceSyncReport, string> line = r => RaceSettingsText.Sync(r, now);
+            Assert.Equal("Up to date, looked 3 minutes ago.", line(done));
+            Assert.Equal("The folder was not looked at yet.", line(new RaceSyncReport()));
+
+            RaceSyncReport other = done;
+            other.FilesDone = 120;
+            other.FilesTotal = 900;
+            Assert.Equal("Receiving: 120 of 900 files are here.", line(other));
+            other.Share = ShareState.Sending;
+            Assert.Equal("Sending your flights.", line(other));
+            other.Share = ShareState.Offline;
+            other.WaitsFor = RaceReadReasons.Offline;
+            Assert.Contains("when it is back", line(other));
+            other.InFlight = true;
+            Assert.Equal("Sharing goes on after this flight.", line(other));
+            other.ToSend = 1;
+            Assert.Equal("What you flew goes out after this flight.", line(other));
+            other.Freeze = RaceFreeze.ReasonRewatch;
+            Assert.Equal(RewatchHooks.NotWhileRewatchingText, line(other));
+
+            other = done;
+            other.Outcome = SyncOutcome.Asking;
+            other.Share = ShareState.NoFolder;
+            Assert.Equal("Looking at the folder.", line(other));
+            other.Outcome = SyncOutcome.Unchanged;
+            Assert.Equal("Sharing begins in the next scene.", line(other));
+            other = done;
+            other.ImportHold = RaceSync.HoldNotMerged;
+            Assert.Contains("merge or discard your flight", line(other));
+            other.ImportHold = RaceSync.OwnFlightPrefix + "files-dirty";
+            Assert.Equal("What you flew goes out once the game was saved.", line(other));
+            other.ImportHold = RaceSync.OwnFlightPrefix + "withdrawal";
+            Assert.Contains("tries again every minute", line(other));
+            other.ImportHold = null;
+            other.IsArriving = true;
+            other.NeverOut = 1;
+            Assert.StartsWith("Something the others shared", line(other));
+            other.IsArriving = false;
+            Assert.StartsWith("1 of your missions cannot be shared", line(other));
+        }
+
+        [Fact]
+        public void SyncLine_EveryReasonIsASentence()
+        {
+            var seen = new HashSet<string>();
+            foreach (string reason in new[]
+                     {
+                         RaceSync.ReasonOtherRace, RaceSync.ReasonNoRace, RaceSync.ReasonNoRaceFile, RivalImport.ReasonNoSeat, RaceSync.ReasonFirstImport,
+                         RaceSync.ReasonOwnHistory, RaceSync.SharedNewerPrefix + "s-000012.cfg", RaceSync.ConflictPrefix + "s-000012.cfg", RaceSync.ReasonWithdrawal,
+                         RaceExportSource.ReasonReFly, RaceSync.SharedRacePrefix + "io:IOException",
+                     })
+            {
+                string line = RaceSettingsText.Sync(new RaceSyncReport { LookedAt = DateTime.UtcNow, Share = ShareState.Held, WaitsFor = reason }, DateTime.UtcNow);
+                Assert.EndsWith(".", line);
+                Assert.DoesNotContain(reason, line);
+                Assert.True(seen.Add(line), reason + " reads as another one: " + line);
+            }
+            foreach (string reason in new[] { RaceSync.SharedListPrefix + "x", RaceSync.ReasonNoAnswer, RaceSync.CopyPrefix + "x", RaceSync.ReasonOwnFiles,
+                         RaceSync.OwnIndexPrefix + "x", RaceSync.OwnMirrorPrefix + "x", RaceSync.SharedTreePrefix + "x", RaceSync.WritePrefix + "x", RaceSync.ReasonNotAsked })
+                Assert.Contains("tries again every minute", RaceSettingsText.Sync(
+                    new RaceSyncReport { LookedAt = DateTime.UtcNow, Share = ShareState.Held, WaitsFor = reason }, DateTime.UtcNow));
         }
 
         // The name the main window's launcher for each surface carries, or null for a

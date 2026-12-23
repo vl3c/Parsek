@@ -20,6 +20,8 @@ namespace Parsek
         internal const string PointsHeader = "Points";
         internal const string PointsHover = "What the first is worth. Players who reach it in the same second share it.";
         internal const string NeverShared = "Nothing shared yet.";
+        internal const string NoGoodShare = "Nothing that can be used yet.";
+        internal const string NewerParsek = " Plays with a newer Parsek: update yours to see everything.";
         internal const string FinalBoard = "Final board";
         internal const string FinalBoardHover = "What everybody had shared when the race ended. It decides the race.";
         internal const string BoardNow = "Now";
@@ -32,6 +34,7 @@ namespace Parsek
         private const int OthersNamed = 3;
         /// <summary>A player's file can hold thousands of mods.</summary>
         private const int DifferencesNamed = 8;
+        private const int PartsNamed = 10;
 
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
@@ -78,6 +81,7 @@ namespace Parsek
                 + ((marks & ClaimStatus.SeenFirst) != 0 ? "s" : "")
                 + ((marks & ClaimStatus.HistoryIncomplete) != 0 ? "#" : "")
                 + ((marks & ClaimStatus.AfterTheEnd) != 0 ? ">" : "")
+                + ((marks & ClaimStatus.ArrivedLate) != 0 ? "<" : "")
                 + ((marks & ClaimStatus.NotCheckedHere) != 0 ? "~" : "")
                 + ((marks & ClaimStatus.CannotWatchHere) != 0 ? "*" : "");
         }
@@ -145,7 +149,8 @@ namespace Parsek
                 text.Append(" Cannot be watched here: your game does not have this body.");
             string dayLength = date.When.IsKnown ? "A race day is " + DayLength(view.Calendar) + "." : null;
             string allowedTool = tool != null && (marks & ClaimStatus.ToolMarked) == 0 ? "Flown with " + tool + "." : null;
-            string late = (marks & ClaimStatus.AfterTheEnd) != 0 ? "First shared after the end." : null;
+            string late = (marks & ClaimStatus.AfterTheEnd) != 0 ? "First shared after the end."
+                : (marks & ClaimStatus.ArrivedLate) != 0 ? "Shared before the end, and here only after it." : null;
             string unknown = (marks & ClaimStatus.HistoryIncomplete) != 0 ? "Not checked for a retake: an old share is missing." : null;
             foreach (string extra in new[] { late, unknown, allowedTool, SightSentence(sight, date.FlightDay), others, dayLength })
             {
@@ -266,7 +271,8 @@ namespace Parsek
 
         internal static string NameHover(RacePlayerBlock player, DateTime utcNow)
         {
-            string shared = player.SharedAt == null ? NeverShared : "Shared " + Ago(utcNow - player.SharedAt.Value) + ".";
+            string shared = player.SharedAt != null ? "Shared " + Ago(utcNow - player.SharedAt.Value) + "."
+                : player.Notes.IsAny ? NoGoodShare : NeverShared;
             string text = player.IsLocal ? "You. " + shared
                 : shared + " Tick to see " + ShortName(player) + "'s flights, from the next scene on.";
             RaceDisclosure differs = player.Disclosure;
@@ -274,15 +280,57 @@ namespace Parsek
                 .Concat(differs.Mods.OtherVersion.Select(m => m + " other version")).Take(DifferencesNamed).ToList();
             int modCount = differs.Mods.Count;
             List<string> settings = RaceSettingNames.Of(differs.Settings);
-            string modsAtLeast = Some("Other mods: ", mods, modCount, 0);
-            text += Some("Other settings: ", settings, settings.Count, HoverMost - text.Length - modsAtLeast.Length);
-            return text + Some("Other mods: ", mods, modCount, HoverMost - text.Length);
+            int modsAtLeast = Some("Other mods: ", mods, modCount, 0).Length;
+            int differencesAtLeast = modsAtLeast + Some("Other settings: ", settings, settings.Count, 0).Length;
+            text = WithIfItFits(text, FilesChangedSentence(player), 0);
+            text = WithIfItFits(text, DisagreesSentence(player), differencesAtLeast);
+            text = WithIfItFits(text, player.Notes.NewerParsek ? NewerParsek : null, differencesAtLeast);
+            text = WithIfItFits(text, Some("Other settings: ", settings, settings.Count, HoverMost - text.Length - modsAtLeast), 0);
+            text = WithIfItFits(text, Some("Other mods: ", mods, modCount, HoverMost - text.Length), 0);
+            IReadOnlyList<string> lacking = player.Notes.MissingParts;
+            return WithIfItFits(text, Some("Parts you do not have: ", lacking.Take(PartsNamed).ToList(), lacking.Count, HoverMost - text.Length), 0);
+        }
+
+        /// <param name="more">Null or empty for nothing.</param>
+        /// <param name="keep">So many characters stay free behind it.</param>
+        private static string WithIfItFits(string text, string more, int keep)
+        {
+            return !string.IsNullOrEmpty(more) && text.Length + more.Length + keep <= HoverMost ? text + more : text;
+        }
+
+        /// <summary>
+        /// It says nothing of who changed them: nobody can tell, and the likeliest one to be hurt by it is the player
+        /// whose folder it is (design 7.15). Null when none were.
+        /// </summary>
+        private static string FilesChangedSentence(RacePlayerBlock player)
+        {
+            if (!player.Notes.FilesChanged)
+                return null;
+            string how;
+            switch (player.Notes.Cause)
+            {
+                case WitnessLog.WordTwoVersions: how = ": one share has two versions, as from two computers."; break;
+                case WitnessLog.WordBackwards: how = ": the newest share is gone."; break;
+                case WitnessLog.WordChain: how = ": two shares do not fit together."; break;
+                case WitnessLog.WordChanged: how = ": a file is not what it was."; break;
+                default: how = "."; break;
+            }
+            return " Files in " + ShortName(player) + "'s folder were changed" + how + (player.SharedAt != null ? " The last good share counts." : "");
+        }
+
+        private static string DisagreesSentence(RacePlayerBlock player)
+        {
+            if (player.Notes.DisagreesOnSeq == 0)
+                return null;
+            string whose = player.DisagreesOnLocal ? "your"
+                : player.DisagreesOnName != null ? RaceText.ShortName(player.DisagreesOnName, true) + "'s" : "another player's";
+            return " Saw another version of " + whose + " share " + player.Notes.DisagreesOnSeq.ToString(Ic) + " than you.";
         }
 
         /// <summary>The name above a column. The mark stands first: a long name is cut at its end.</summary>
         internal static string HeaderName(RacePlayerBlock player)
         {
-            return (player.Disclosure.IsAny ? "! " : "") + Name(player);
+            return (player.Disclosure.IsAny || player.Notes.IsAny ? "! " : "") + Name(player);
         }
 
         /// <summary>

@@ -1548,7 +1548,14 @@ dates stay in the race (owner, 2026-11-15; 8, cases 6 and 7a).
 In a race save the existing Settings window gains a Multiplayer section: the shared folder
 location, the player's display name and look (both cosmetic, changeable to any free one; the
 change reaches the others with the player's next standing, 6.1),
-Sync now, and status text (last sync, rivals' last shared time, anything not yet complete).
+Sync now, and status text: how far the sharing is, in one line. "Up to date" is said only when nothing
+waits; otherwise the line says what is under way ("Receiving: 120 of 900 files are here.") or what it
+waits for and what the player can do about it. Nothing waits when the player's own flights are out and every
+rival's newest share was looked at and is all here; a mission whose files are missing or damaged can never go
+out, and the line says that instead. A folder that is named during a scene is shared in from the next one, and
+until then the line says so and Sync now is grey. Sync now looks at the folder at once instead of within
+the minute, and once more for a press that comes while a look is under way. It is grey during a rewatch, like the other buttons there, and during a flight it leaves the folder alone
+(7.5). The rivals' last shared times are in the Space Race window.
 
 **Changing the location in Settings** (owner ruling 2026-11-14). The location can be edited at
 any time; the new one is validated before it is accepted:
@@ -2432,8 +2439,10 @@ the final board.
   the folder cannot count.
 - **The clock is the writer's own.** A standing stamped before the end that a machine first sees
   more than 1 hour after the end date (a tunable constant) is marked "arrived late" on every
-  machine that saw it late (7.12). It still counts, so a final board can still change after the
-  end date, when such a file arrives. Among friends a wrong clock is visible and talked about; a
+  machine that saw it late (7.12). The hour is for a sync that is slow: a share of the last evening
+  gets no mark. "First saw" is the earliest time the machine saw the date in any share of that player from
+  before the end. A machine that joined later, or that lost its copy, says nothing about what it saw then.
+  A late share still counts, so a final board can still change after the end date, when such a file arrives. Among friends a wrong clock is visible and talked about; a
   group that wants more gets it from the hardening steps of 7.15.
 - **Said once.** "The race is over" is posted once for the end date, not once per session: a
   game started a week later says nothing again, because the local race file remembers the
@@ -2726,7 +2735,14 @@ from the setup dialog, both would score 0 and nobody would hold the orbit. A per
 joins a test game by hand plays by the same rules as the harness's players (8, case 38).
 
 A standing stamped before the end date that the local machine first saw more than 1 hour
-after it is marked "arrived late" locally (7.10).
+after it is marked "arrived late" locally (7.10), on each of its dates: "Shared before the end, and here only
+after it."
+
+What is known of a player's files is said at the player's name, with the settings and mods, and never moves a
+point: files in the folder were changed and how it was noticed (7.15); the player saw another version of
+somebody's share than this game did; the player has a newer Parsek; and which parts of the player's ships this
+game does not have, known once one of their flights was opened here. A planet that is missing needs no such line:
+a game with other planets cannot join (7.2).
 
 ### 7.13 The Space Race window
 

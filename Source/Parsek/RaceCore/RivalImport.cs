@@ -285,6 +285,7 @@ namespace Parsek
                 Warn("rival's folder not listed: folder=" + arrival.SharedPath + " reason=" + arrival.Reason);
                 rival.Unlisted = true;
                 rival.Failed |= IsFailure(arrival.Reason);
+                rival.ListFailed |= arrival.Reason != RaceReadReasons.NotFound;
             }
             string[] names = arrival.Names ?? new string[0];
             var ignored = new List<string>();
@@ -325,6 +326,7 @@ namespace Parsek
 
         private void Walk(RivalState rival)
         {
+            rival.IsWithoutRecord = rival.Record == null && rival.Seqs.Count > 0;
             // Without a record nobody can tell whose race his standings are of.
             if (rival.Unlisted || rival.Record == null || !IsOfThisRace(rival))
                 rival.Seqs.Clear();

@@ -32,6 +32,7 @@ namespace Parsek
             if (result.ImportHold != null)
                 inputs.Memory.Rivals.Pause();
             inputs.Memory.Rivals.Report(ports, PlayerOf(inputs), result);
+            result.NeverOut = CountNeverOut(inputs, result.PublicState);
             FillBoard(ports, inputs, result);
             return result;
         }
@@ -50,7 +51,7 @@ namespace Parsek
             result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
             result.Final = RaceFinal.Compute(inputs.Race, players, inputs.KnownBodies, ports.Clock.UtcNow);
             if (result.Final != null)
-                RaceFinal.NoteAfterTheEnd(result.Board);
+                RaceFinal.NoteShares(result.Board, inputs.Race.EndRealTime);
             if (result.Board != null && result.ImportHold == null
                 && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared) && !inputs.Memory.Rivals.AwaitsFirstOnes
                     && !IsOwnEndOnItsWay(inputs, result)))

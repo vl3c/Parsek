@@ -14,6 +14,7 @@ namespace Parsek.Tests.Race
 
         private readonly SortedDictionary<string, List<Standing>> shares = new SortedDictionary<string, List<Standing>>(StringComparer.Ordinal);
         private readonly RaceManifest race = new RaceManifest { LadderId = RaceFormat.LadderStandard1, EndRealTime = End };
+        private readonly Dictionary<string, WitnessLog> seen = new Dictionary<string, WitnessLog>();
         private DateTime now = End.AddDays(3);
 
         /// <summary>A standing with these dates, all shown by one long flight.</summary>
@@ -28,7 +29,10 @@ namespace Parsek.Tests.Race
             standing.Recordings.Add(new StandingRecording { Id = "f", TreeId = "f", StartUT = 0, EndUT = Day(400) });
             standing.Milestones.AddRange(dates);
             if (!shares.ContainsKey(player))
+            {
                 shares[player] = new List<Standing>();
+                seen[player] = new WitnessLog();
+            }
             shares[player].Add(standing);
             return standing;
         }
@@ -49,6 +53,7 @@ namespace Parsek.Tests.Race
                 {
                     PlayerId = player.Key, Shared = all.OrderBy(s => s.Seq).Last(), BeforeEnd = all.Find(s => s.Seq == last),
                     Kept = seq => all.Find(s => s.Seq == seq),
+                    SeenFrom = seq => seen[player.Key].FirstSeen(seq, last),
                 });
             }
             RivalStandingVerdict own = verdicts[0];
@@ -63,7 +68,7 @@ namespace Parsek.Tests.Race
         private RaceBoard Present()
         {
             RaceBoard board = RaceBoard.Compute(race, Players(), null);
-            RaceFinal.NoteAfterTheEnd(board);
+            RaceFinal.NoteShares(board, End);
             return board;
         }
 
@@ -89,6 +94,61 @@ namespace Parsek.Tests.Race
             Assert.Contains(Bogdan + " @" + Day(28), Held(Final().Board));
             Assert.Equal(Bogdan, Winners());
             Assert.Equal("winners=bogdan cutoffs=ana:7,bogdan:9", Final().Describe());
+        }
+
+        /// <summary>This PC took the player's standing so many hours after the end.</summary>
+        private void Took(string player, int seq, double hours)
+        {
+            seen[player].See(seq, new SeenStanding { FirstSeenUtc = End.AddHours(hours) });
+        }
+
+        private ClaimStatus MarksOf(string player, string milestone)
+        {
+            RaceBoard final = Final().Board;
+            ClaimStatus marks = Cell(final, milestone, player).Entries.Single().Marks;
+            // The board of now says the same of a date that counts.
+            Assert.Equal(marks, Cell(Present(), milestone, player).Entries.Single().Marks);
+            return marks;
+        }
+
+        [Theory]
+        [InlineData(-3, false)]
+        [InlineData(1, false)]
+        [InlineData(1.01, true)]
+        [InlineData(24, true)]
+        public void T9_WhatGotHereLongAfterTheEnd_IsMarked_AndCounts(double hours, bool isLate)
+        {
+            Share(Ana, 7, -24, On(Landing, 31, 7));
+            Share(Bogdan, 9, -1.0 / 6, On(Landing, 28, 9));
+            Took(Bogdan, 9, hours);
+            Assert.Equal(isLate ? ClaimStatus.ArrivedLate : ClaimStatus.None, MarksOf(Bogdan, Landing));
+            Assert.Equal(Bogdan, Winners());
+        }
+
+        [Fact]
+        public void OnlyWhatWasNewInTheLateStanding_IsMarked()
+        {
+            Share(Ana, 1, -100);
+            Share(Bogdan, 4, -90, On(Orbit, 3, 4));
+            Share(Bogdan, 6, -2, On(Orbit, 3, 4), On(Flyby, 9, 5), On(Landing, 28, 6));
+            Share(Bogdan, 7, 5, On(Orbit, 3, 4), On(Flyby, 9, 5), On(Landing, 28, 6));
+            // Number 5 was never seen here: its date came with the one after it.
+            Took(Bogdan, 4, -80);
+            Took(Bogdan, 6, 30);
+            Took(Bogdan, 7, 31);
+            Assert.Equal(ClaimStatus.None, MarksOf(Bogdan, Orbit));
+            Assert.Equal(ClaimStatus.ArrivedLate, MarksOf(Bogdan, Flyby));
+            Assert.Equal(ClaimStatus.ArrivedLate, MarksOf(Bogdan, Landing));
+        }
+
+        [Fact]
+        public void WhenNobodyKnowsWhenItCame_AndForTheOwnPlayer_NothingIsSaid()
+        {
+            Share(Ana, 1, -5, On(Landing, 20, 1));
+            Share(Bogdan, 1, -5, On(Landing, 28, 1));
+            Took(Ana, 1, 50);
+            Assert.Equal(ClaimStatus.None, MarksOf(Ana, Landing));
+            Assert.Equal(ClaimStatus.None, MarksOf(Bogdan, Landing));
         }
 
         [Fact]

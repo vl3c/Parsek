@@ -24553,7 +24553,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         acts = re.search(r"ActTokens = \{([^}]*)\}", text).group(1)
         self.assertEqual(hlib.UISETUP_ACT_VALUES, tuple(re.findall(r'"(\w+)"', acts)))
         self.assertEqual(hlib.UISETUP_FROM_VALUES, tuple(
-            consts[k] for k in ("FromStartNew", "FromCheck", "FromFolder", "FromPlayer")))
+            consts[k] for k in ("FromStartNew", "FromCheck", "FromFolder", "FromPlayer", "FromSync")))
         with open(os.path.join(PARSEK_SOURCE_DIR, "RaceCore", "RaceSetupFlow.cs"),
                   encoding="utf-8-sig") as fh:
             flow = _strip_cs_comment_lines(fh.read())
