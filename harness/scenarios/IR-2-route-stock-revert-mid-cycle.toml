@@ -46,9 +46,9 @@ tier = "nightly"
 #
 # RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
 # at least one stop has room for some of its cargo, and is held `DestinationFull` only when
-# nothing fits at any stop). RE-FLIGHT OWED: live-proven under the old rule on `2026-10-24_1023`.
+# nothing fits at any stop). FLOWN GREEN `2026-12-23_1456`; live-proven under the old rule on `2026-10-24_1023`.
 # =====================================================================================
-description = "On rover-route-recorded create the rover route, activate it in the VAB, launch Kerbal X on the launch pad, TimeJump across twelve runs, Revert to Launch. Run 0 delivers its full 97.6 LiquidFuel and three parts (endpoint 297.6 -> 395.2), run 1 the 4.8 that still fits and no part (-> 400), runs 2 to 11 are held DestinationFull because nothing fits. The in-session revert must retire the route rows after the launch (route read-back: completed=0, no dispatch or delivery row, cursor back to the launch state's) and the endpoint tank must read 297.6 again; the second jump must then fly the same twelve runs once each, tank 400. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); run 1 used to be held. RE-FLIGHT OWED; live-proven under the old rule on 2026-10-24_1023."
+description = "On rover-route-recorded create the rover route, activate it in the VAB, launch Kerbal X on the launch pad, TimeJump across twelve runs, Revert to Launch. Run 0 delivers its full 97.6 LiquidFuel and three parts (endpoint 297.6 -> 395.2), run 1 the 4.8 that still fits and no part (-> 400), runs 2 to 11 are held DestinationFull because nothing fits. The in-session revert must retire the route rows after the launch (route read-back: completed=0, no dispatch or delivery row, cursor back to the launch state's) and the endpoint tank must read 297.6 again; the second jump must then fly the same twelve runs once each, tank 400. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); run 1 used to be held. FLOWN GREEN `2026-12-23_1456`; live-proven under the old rule on 2026-10-24_1023."
 instanceProfile = "stock-minimal"
 tags = ["IR-2", "logistics", "route", "revert", "timeline-ops", "recorded-fixture"]
 

@@ -45,9 +45,9 @@ tier = "nightly"
 #
 # RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
 # at least one stop has room for some of its cargo, and is held `DestinationFull` only when
-# nothing fits at any stop). RE-FLIGHT OWED: live-proven under the old rule on `2026-10-24_1022`.
+# nothing fits at any stop). FLOWN GREEN `2026-12-23_1455`; live-proven under the old rule on `2026-10-24_1022`.
 # =====================================================================================
-description = "Create and activate the rover route on rover-route-recorded, F5, TimeJump across twelve runs, F9 (a Cold save-file load). Run 0 delivers its full 97.6 LiquidFuel and three parts (endpoint 297.6 -> 395.2), run 1 the 4.8 that still fits and no part (-> 400), runs 2 to 11 are held DestinationFull because nothing fits. After the F9 the route read-back (ListHandles kind=routes) must show the quicksave's route (Active, cursor -1, no cycle, no route event) and the endpoint tank 297.6 again; the second jump must then fly the same twelve runs once each, tank 400. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); run 1 used to be held. RE-FLIGHT OWED; live-proven under the old rule on 2026-10-24_1022."
+description = "Create and activate the rover route on rover-route-recorded, F5, TimeJump across twelve runs, F9 (a Cold save-file load). Run 0 delivers its full 97.6 LiquidFuel and three parts (endpoint 297.6 -> 395.2), run 1 the 4.8 that still fits and no part (-> 400), runs 2 to 11 are held DestinationFull because nothing fits. After the F9 the route read-back (ListHandles kind=routes) must show the quicksave's route (Active, cursor -1, no cycle, no route event) and the endpoint tank 297.6 again; the second jump must then fly the same twelve runs once each, tank 400. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); run 1 used to be held. FLOWN GREEN `2026-12-23_1455`; live-proven under the old rule on 2026-10-24_1022."
 instanceProfile = "stock-minimal"
 tags = ["IR-1", "logistics", "route", "quickload", "timeline-ops", "recorded-fixture"]
 

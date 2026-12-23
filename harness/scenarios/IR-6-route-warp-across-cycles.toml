@@ -9,7 +9,7 @@ tier = "nightly"
 # RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
 # at least one stop has room for some of its cargo, and is held `DestinationFull` only when
 # nothing fits at any stop): the first run of phase C tops the tank up with 4.8 and only the
-# runs after it are held. RE-FLIGHT OWED, for this and for the warp catch-up re-pin of
+# runs after it are held. FLOWN GREEN `2026-12-23_1459`, for this and for the warp catch-up re-pin of
 # 2026-12-19 it has not flown yet: live-proven under the old rules on `2026-11-01_0029`.
 #
 # THE STORY. The player creates and activates the rover route, warps in flight past one
@@ -94,7 +94,7 @@ tier = "nightly"
 #   - phase C read-back short of skipped=1177 cursor=1179: a run that came due was not
 #     flown (product defect: the 2b rule is every owed run).
 # =====================================================================================
-description = "On rover-route-recorded with the endpoint set so two full deliveries fit (LiquidFuel 200 / 400, inventory cleared: six slots, three items per run), create and activate the rover route and drive REAL warp across several cycles: FLIGHT at 10x past one crossing (tank 297.6), the Space Center at 10x past one more (unloaded path, tank 395.2), then a same-instant reload at the Space Center and 100000x across hundreds of periods: the first of those runs delivers the 4.8 LiquidFuel that still fits and no part (tank 400), every later one is held DestinationFull because nothing fits, and frames longer than a period fly several owed runs in one tick. The read-back must show completed=3 dispatched=3 delivered=3 and every other crossed cycle held (skipped=1177 cursor=1179): cargo conserved, no run lost or doubled at any warp. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop). RE-FLIGHT OWED; live-proven under the old rules on 2026-11-01_0029."
+description = "On rover-route-recorded with the endpoint set so two full deliveries fit (LiquidFuel 200 / 400, inventory cleared: six slots, three items per run), create and activate the rover route and drive REAL warp across several cycles: FLIGHT at 10x past one crossing (tank 297.6), the Space Center at 10x past one more (unloaded path, tank 395.2), then a same-instant reload at the Space Center and 100000x across hundreds of periods: the first of those runs delivers the 4.8 LiquidFuel that still fits and no part (tank 400), every later one is held DestinationFull because nothing fits, and frames longer than a period fly several owed runs in one tick. The read-back must show completed=3 dispatched=3 delivered=3 and every other crossed cycle held (skipped=1177 cursor=1179): cargo conserved, no run lost or doubled at any warp. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop). FLOWN GREEN `2026-12-23_1459`; live-proven under the old rules on 2026-11-01_0029."
 instanceProfile = "stock-minimal"
 tags = ["IR-6", "logistics", "route", "warp", "timeline-ops", "recorded-fixture"]
 

@@ -8,7 +8,7 @@ tier = "nightly"
 #
 # RE-PINNED 2026-12-23 with RVR-8 to the fill-until-full rule (owner ruling of that day):
 # rover A's tank is staged empty, so the second run still has somewhere to deliver and is held
-# on the spent source rather than on a full destination. RE-FLIGHT OWED: last flown green
+# on the spent source rather than on a full destination. FLOWN GREEN `2026-12-23_1455`; last flown green
 # under the old rule on `2026-12-13_0347`.
 #
 # THE FIXTURE is H74's: `rover-relay-c-recorded` converted to CAREER by
@@ -48,7 +48,7 @@ tier = "nightly"
 # CHECKED 2026-12-22 (todo ROUTE-DOCKED-TIME-IN-RUN): a run of this route is now 116.02 s
 # (162.74 s recorded; the docked wait at B beyond 10 s is left out). The jumps here send
 # one run far past its end, so no pin moves; `cMin` (regexed) counts more, shorter runs.
-description = "RVR-8-rover-relay-c-second-cycle-hold-career style: RVR-8's delivered cycle, held second cycle (OriginLacksCargo) and player activate over rover-relay-c-recorded-career, the same relay save converted to CAREER by build_route_career.py, gating mode=CAREER on the route build, the career-save seeds (funds 500000, science 100), and no Parsek pool write, drawdown clamp or ledger-oracle pool drift across dispatch, delivery, hold and activate. RE-PINNED 2026-12-23 with RVR-8 to the fill-until-full rule (rover A's tank staged empty, so the second run is still held on the spent source); RE-FLIGHT OWED, last green under the old rule 2026-12-13_0347."
+description = "RVR-8-rover-relay-c-second-cycle-hold-career style: RVR-8's delivered cycle, held second cycle (OriginLacksCargo) and player activate over rover-relay-c-recorded-career, the same relay save converted to CAREER by build_route_career.py, gating mode=CAREER on the route build, the career-save seeds (funds 500000, science 100), and no Parsek pool write, drawdown clamp or ledger-oracle pool drift across dispatch, delivery, hold and activate. RE-PINNED 2026-12-23 with RVR-8 to the fill-until-full rule (rover A's tank staged empty, so the second run is still held on the spent source); FLOWN GREEN `2026-12-23_1455`, last green under the old rule 2026-12-13_0347."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-hold", "origin-lacks-cargo",
         "route-activate", "career", "recorded-fixture", "H75", "flown",
