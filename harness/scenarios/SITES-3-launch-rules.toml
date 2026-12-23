@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # WHERE A RACE MAY LAUNCH FROM (multiplayer R2-14, docs/dev/plans/multiplayer/r2-sites.md; the rules are
 # R2-08's, todo MP-LAUNCH-RULES; design docs/dev/design-competitive-multiplayer.md 7.3).
-# AUTHORED and LIVE-PROVEN 2026-12-23, the runway part too; a flight with the RaceEditor cell, added the same day, is owed.
+# AUTHORED and LIVE-PROVEN 2026-12-23, with the runway part and the RaceEditor cell in `2026-12-23_1947`.
 #
 # WHAT IT PROVES.
 #   The first race, "Own Pads", is created without the other launch sites. Bob joins it at site 1:
@@ -28,7 +28,8 @@ tier = "operator"
 #
 # ONE FOLDER HOLDS ONE RACE, so the two `raceFolder` steps take the first one out of it before the
 # second is created. Bob's game is then still open and has nothing left to do; a race whose
-# folder is gone plays on (design 7.2).
+# folder is gone plays on (design 7.2). The report-only `raceParse` row reads ERROR for it: the saves of
+# Ana and Bob say that standings of theirs are shared, and the folder no longer has them.
 #
 # THE RUNWAY PART: recorded for about 20 s from UT 100, then Rewind-to-Launch, and both upgrades right after it,
 # so that they are done before the replay ends (the second level alone proves nothing: its spot is 32 m
