@@ -708,12 +708,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH: the Logistics window's next-launch countdown on an interplanetary route can name a time up to a day after the ship leaves [FILED 2026-12-22 by code read while building step P3 of REAIM-SOI-EDGE-DEPARTURE-JUMP; not fixed, not flown; logistics, low]
+## ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH: a run of an interplanetary route that left early is taken for not yet launched when the route changes to a station ladder [FILED 2026-12-22 by code read while building step P3 of REAIM-SOI-EDGE-DEPARTURE-JUMP; the countdown half FIXED the same day in PR 3449 as ROUTE-REAIM-COUNTDOWN-LATE; OPEN: the ladder half, logistics, low]
 
-- `RouteOrchestrator.TryComputeSecondsToNextDispatchWindow` (`RouteOrchestrator.LoopClock.cs:229`, basis `ReaimWindows`) works out `anchor + k * cadence`. A looped re-aimed unit with the launch hold (cadence not one synodic period, or the pad snap declined) launches up to one launch-planet day earlier (5.99 h at Kerbin), and the Missions window's countdown and the ghost both say so.
-- Today no committed route is affected: both interbody route units are pad-snapped, advance 0. A landing route whose cadence the room reserve raised is, and every pad-snapped route becomes one when the departure turn is switched on (P5).
-- Deliveries are right: they read the clock (`RouteLoopClock`), not this line. `RouteLadderChain.ResolveForBuild` (`:133`) also uses the nominal launch, to tell a run in flight when a route changes to a station ladder: inside the early-launch stretch it takes the run for not yet launched.
-- Fix: subtract the window's advance as `MissionsWindowUI.ComputeNextRelaunchUT` does, or ask it for the window; owner thread: Logistics.
+- ~~The Logistics window's next-launch countdown named a time up to a day after the ship leaves.~~ `RouteOrchestrator.TryResolveNextReaimLaunch` takes the window's early launch off, for window 0 and the later ones, moves on to the next window once the ship has left, and `NextRunTransitSeconds` adds the same time to the dock (xUnit `RouteWindowBasisPresentationTests.CountdownPresentation_ReaimWindows_CountsToTheEarlyLaunch`). It reads the unit, so a pad-snapped route that gets an early launch from the departure turn (P5) is counted right too.
+- Left: `RouteLadderChain.ResolveForBuild` tells a run in flight by the nominal launch of the stored clock, so inside the early-launch stretch it takes the run for not yet launched. It needs a route that changes from an interplanetary schedule to a station ladder during those hours; no committed route does.
 
 ---
 
