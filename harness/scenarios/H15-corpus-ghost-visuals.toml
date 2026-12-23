@@ -103,13 +103,17 @@ count = { min = 274, max = 274 }
 # leftAfterGhosts=0 is the no-leak reading, keptAlive=True the lent-material one.
 # An EIGHTH cell, RaceLookPartsMatchStock (R5-07): the race look table's kerbal part names against
 # stock's own choice and the loaded parts; no skip, no corpus. ownSuit + replaced is always 8.
-# total=8 is ATTRIBUTE-EXACT (8 GhostVisuals declarations) and DERIVED, flown last at 7;
-# passed=8 follows from failed=0 and skipped=0.
+# A NINTH cell, EvaGhostDressedForEachLook (R5-08): eight recorded kerbals in the four race looks,
+# as installed and as if no expansion were, draw stock's suit of the look; no skip, no corpus.
+# 64 kerbals are built, at least the 16 of the two expansion looks as replaced ones.
+# total=9 is ATTRIBUTE-EXACT (9 GhostVisuals declarations) and flown at 9 on 2026-12-23;
+# passed=9 follows from failed=0 and skipped=0.
 required  = [
-  "BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=GhostVisuals scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=9 passed=9 failed=0 skipped=0 category=GhostVisuals scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[InGameTest\\] FlagDecalGhost: flag=Squad/Flags/[a-z]+ decalParts=[1-9][0-9]* flagParts=[0-9]+ \\[[^\\]]*\\] failures=0",
   "\\[Parsek\\]\\[INFO\\]\\[InGameTest\\] GhostDressing: colorChangerSuit=(True|False) steps=[23] made=[1-9][0-9]* heldMade=[1-9][0-9]* heldFreed=[1-9][0-9]* leftAfterGhosts=0 keptAlive=True undressedClean=True prefabUntouched=True",
   "\\[Parsek\\]\\[INFO\\]\\[InGameTest\\] RaceLookParts: ownSuit=[468] replaced=[024] kerbalParts=[1-9][0-9]* femaleParts=[1-9][0-9]*",
+  "\\[Parsek\\]\\[INFO\\]\\[InGameTest\\] RaceLookDresser: ownSuit=[1-9][0-9]* replaced=(16|24|32) copiesLeft=0 prefabsChanged=0",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
