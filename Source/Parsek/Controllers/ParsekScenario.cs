@@ -1481,10 +1481,8 @@ namespace Parsek
             // return each reach the session here (design-mission-rewatch.md 5.3, 6.3).
             RewatchSession.OnScenarioLoad(HighLogic.LoadedScene, coldReason);
             if (earlyLoadKind != EarlyLoadKind.InSession)
-            {
-                LoadedAs = LoadReconcilePolicy.ToLoadKind(earlyLoadKind);
-                LogLoadClassification(earlyLoadKind, LoadedAs.Value, classification);
-            }
+                LogLoadClassification(earlyLoadKind,
+                    (LoadedAs = LoadReconcilePolicy.ToLoadKind(earlyLoadKind)).Value, classification);
 
             // A save-file load replaces everything from the save (design 4.1): the cold
             // branch below runs, and the handoff the torn-down scenario captured is not
@@ -1856,11 +1854,9 @@ namespace Parsek
             LoadKind refinedLoadKind = LoadReconcilePolicy.ClassifyRefined(
                 earlyLoadKind, isRevert, isFlightToFlight, utWentBackwards);
             ctx.RefinedLoadKind = refinedLoadKind;
+            LoadedAs = refinedLoadKind;
             if (earlyLoadKind == EarlyLoadKind.InSession)
-            {
-                LoadedAs = refinedLoadKind;
                 LogLoadClassification(earlyLoadKind, refinedLoadKind, classification);
-            }
 
             // The saveStamp canary (design 4.1): an in-session read of a save this
             // process did not write last is a load no stock path announced. One Warn;
