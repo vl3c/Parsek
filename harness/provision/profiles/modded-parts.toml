@@ -30,8 +30,11 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # ONE TWEAKSCALE. TweakScale Rescaled and TweakScale by Lisias install the same folder and
 # module and cannot be installed together; this profile plays Rescaled.
 #
-# EVERY other key is modded-restock's, byte for byte in meaning: the same devSourcedMods in
-# the same order, the same stack components, the same pinned optional mods ahead of the new
+# KSPTextureLoader is PINNED here, not copied from the dev install: SCANsat 22.3 needs 1.0.36
+# and the dev install has 1.0.35, on which KSP does not load SCANsat.dll at all.
+#
+# EVERY other key is modded-restock's, byte for byte in meaning: the same devSourcedMods
+# (KSPTextureLoader apart) in the same order, the same stack components, the same pinned optional mods ahead of the new
 # entries, the same [settings]. test_provlib.ModdedPartsProfileTests asserts it key for key.
 # The D17 registry dimension stays modded-compat's. It is a profile of its own because
 # SystemHeat patches the stock radiators and TweakScale puts a module on most parts, which
@@ -52,7 +55,7 @@ devSourcedMods = [
   # --- modded-compat additions, the four Waterfall folders left out ---
   "ReStock", "ReStockPlus", "BetterTimeWarp",
   "Kopernicus", "ModularFlightIntegrator", "B9PartSwitch", "KSPCommunityFixes",
-  "DistantObject", "KSPTextureLoader", "HideEmptyTechTreeNodes",
+  "DistantObject", "HideEmptyTechTreeNodes",
 ]
 
 # Stack components installed by the script (not from dev GameData): kRPC,
@@ -175,6 +178,12 @@ name = "KerbalPlanetaryBaseSystems"
 required = true
 pin = "kerbalplanetarybasesystems"
 reason = "Owner request 2026-12-22: Kerbal Planetary Base Systems 1.6.16 with CommunityCategoryKit; lanes PP-28 / PP-29."
+
+[[optionalMods]]
+name = "KSPTextureLoader"
+required = true
+pin = "ksptextureloader"
+reason = "SCANsat 22.3 needs KSPTextureLoader 1.0.36 or newer; the dev install has 1.0.35. 1.0.47 is the version the owner plays with."
 
 [[optionalMods]]
 name = "SCANsat"
