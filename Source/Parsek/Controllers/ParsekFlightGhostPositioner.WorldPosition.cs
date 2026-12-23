@@ -171,6 +171,24 @@ namespace Parsek
                             }
                             return bodyFixedResolved;
                         }
+                        // Past the section's last sample the draw goes on with the neighbour's
+                        // (TryDrawRelativeSectionEdgeSeam). Refusing here would read as an infinite
+                        // distance, and the zone rule would hide the ghost before it is drawn.
+                        if (TryGetRelativeEdgeSeamSurface(
+                                traj, sectionIdx, playbackUT, relativeEdgeSeamReadPair,
+                                out List<TrajectoryPoint> seamSamples, out int seamDrawnIndex,
+                                out CoastArcScope seamScope))
+                        {
+                            int seamCachedIndex = 0;
+                            if (!TryResolvePointWorldPosition(
+                                    seamSamples, ref seamCachedIndex, playbackUT, out worldPos,
+                                    coastScope: seamScope))
+                                return false;
+                            worldPos = TurnLoopWorldPositionBack(relativeTurnBack,
+                                seamSamples[0].bodyName, worldPos,
+                                GhostPlaybackLogic.TurnBackAnchorKey(traj.TrackSections[seamDrawnIndex]));
+                            return true;
+                        }
                         if (skipRecordedRelativeResolverForAuthoredFrameGap)
                         {
                             LogPlaybackWorldPositionParentAnchoredDebrisBodyFixedFailClosed(

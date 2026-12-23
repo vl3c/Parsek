@@ -247,7 +247,7 @@ namespace Parsek.Tests
         private static bool EdgeSeam(List<TrackSection> sections, int sectionIndex, double ut)
         {
             return DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
-                sections, sectionIndex, ut, out _, out _);
+                sections, sectionIndex, ut, out _, out _, out _, out _);
         }
 
         // The Duna return craft of the owner's Steam rewatch 2026-12-23 (recording 966ee34d), UTs
@@ -340,7 +340,10 @@ namespace Parsek.Tests
         public void TryGetRelativeSectionEdgeSeam_ReturnsTheBodyFixedSamplesAroundTheUT()
         {
             Assert.True(DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
-                ReturnCraftSections(), 3, 512.25, out TrajectoryPoint before, out TrajectoryPoint after));
+                ReturnCraftSections(), 3, 512.25, out int neighbour, out bool covers,
+                out TrajectoryPoint before, out TrajectoryPoint after));
+            Assert.Equal(4, neighbour);
+            Assert.True(covers);
             Assert.Equal(512.182, before.ut);
             Assert.Equal(512.282, after.ut);
             Assert.Equal(1.0, before.latitude);
@@ -386,7 +389,7 @@ namespace Parsek.Tests
             Assert.Contains("return TryDrawRelativeSectionEdgeSeam(",
                 source.Substring(fallback, end - fallback));
             int seam = source.IndexOf(
-                "private bool TryDrawRelativeSectionEdgeSeam(", StringComparison.Ordinal);
+                "private static bool TryGetRelativeEdgeSeamSurface(", StringComparison.Ordinal);
             int seamEnd = source.IndexOf(
                 "private void RetireUnresolvedRecordedRelative(", seam, StringComparison.Ordinal);
             string body = source.Substring(seam, seamEnd - seam);

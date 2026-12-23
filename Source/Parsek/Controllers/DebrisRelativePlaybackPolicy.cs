@@ -380,9 +380,10 @@ namespace Parsek
         /// <paramref name="sectionIndex"/> but past its last body-fixed sample (or before its
         /// first), and the neighbouring section carries on from there: its own samples already
         /// cover the UT (most sections start with the previous one's last sample, and the neighbour
-        /// draws that same stretch from its start on), or its nearest sample is at most
-        /// <see cref="SectionSeamMaxGapSeconds"/> away. The two body-fixed samples around the UT
-        /// come back in <paramref name="before"/> and <paramref name="after"/>. The recorder may
+        /// draws that same stretch from its start on; <paramref name="neighbourCovers"/>), or its
+        /// nearest sample is at most <see cref="SectionSeamMaxGapSeconds"/> away. The neighbour comes
+        /// back in <paramref name="neighbourIndex"/>, the two body-fixed samples around the UT in
+        /// <paramref name="before"/> and <paramref name="after"/>. The recorder may
         /// close a section up to a sample interval after its last sample. An anchor that has a
         /// pose covers that stretch; once the anchor's recording has ended, the body-fixed samples
         /// are the only surface and they stop short (todo GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL).
@@ -390,8 +391,11 @@ namespace Parsek
         /// </summary>
         internal static bool TryGetRelativeSectionEdgeSeam(
             IList<TrackSection> sections, int sectionIndex, double playbackUT,
+            out int neighbourIndex, out bool neighbourCovers,
             out TrajectoryPoint before, out TrajectoryPoint after)
         {
+            neighbourIndex = -1;
+            neighbourCovers = false;
             before = default(TrajectoryPoint);
             after = default(TrajectoryPoint);
             if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count
@@ -411,11 +415,11 @@ namespace Parsek
             }
 
             bool found = false;
-            bool neighbourCovers = false;
             if (playbackUT > own[own.Count - 1].ut)
             {
                 before = own[own.Count - 1];
-                List<TrajectoryPoint> next = NeighbourSurfaceSamples(sections, sectionIndex + 1);
+                neighbourIndex = sectionIndex + 1;
+                List<TrajectoryPoint> next = SurfaceSamples(sections, neighbourIndex);
                 neighbourCovers = next != null && next.Count > 0 && next[0].ut <= playbackUT;
                 for (int i = 0; next != null && i < next.Count && !found; i++)
                 {
@@ -433,7 +437,8 @@ namespace Parsek
             else if (playbackUT < own[0].ut)
             {
                 after = own[0];
-                List<TrajectoryPoint> previous = NeighbourSurfaceSamples(sections, sectionIndex - 1);
+                neighbourIndex = sectionIndex - 1;
+                List<TrajectoryPoint> previous = SurfaceSamples(sections, neighbourIndex);
                 neighbourCovers = previous != null && previous.Count > 0
                     && previous[previous.Count - 1].ut >= playbackUT;
                 for (int i = previous != null ? previous.Count - 1 : -1; i >= 0 && !found; i--)
@@ -456,8 +461,8 @@ namespace Parsek
                         <= SectionSeamMaxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon);
         }
 
-        // The body-fixed samples of a neighbouring section, or null when it has none.
-        private static List<TrajectoryPoint> NeighbourSurfaceSamples(
+        // The body-fixed samples of a section, or null when it has none.
+        internal static List<TrajectoryPoint> SurfaceSamples(
             IList<TrackSection> sections, int index)
         {
             if (index < 0 || index >= sections.Count)
