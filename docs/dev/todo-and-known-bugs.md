@@ -151,6 +151,12 @@ committed lane loads a refused save while a game runs.
 - Where: after stock's `HighlightingSystem : Framebuffer depth data is not available` warning and before
   `[UiApp] Awake: EngineersReport`. The same build passed that gap in 3 ms on each of SITES-1's four editor loads
   minutes earlier, and neither green run logs a Parsek line in it. Parsek's race sync starts later (`[RaceSync] own mirror`).
+- Not seen again: 13 editor loads on b583515ce the same day (SITES-3 three times, SITES-1 once), one flight beside two
+  other games with 2.2 GB of RAM free. A watcher stood by to dump the thread stacks; run it beside SITES-3 again
+  when the lane flies next.
+- Two of those SITES-3 flights logged stock's `[AlarmClockUIAddPane]: There are no alarm types loaded` and a
+  NullReferenceException while the toolbar apps started, the step after the point where the frozen run stopped.
+  Stock says so while no `AlarmClockScenario` runs yet. Both flights went on; no link shown.
 - Not known: whether stock, Parsek or the machine stood still. KSP.log ends about 60 lines before Player.log, which
   has the real end.
 
