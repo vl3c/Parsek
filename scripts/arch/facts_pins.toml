@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 395
+bound = 394
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -172,7 +172,6 @@ keys = [
     "Parsek.IRecordingsTableWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
     "Parsek.ISettingsWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
     "Parsek.ITestRunnerWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
-    "Parsek.InertRecordingTrees::ContainsTreeId(string)",
     "Parsek.InputFocusGuard::ResetTestOverrides()",
     "Parsek.KerbalsModule::CollectCrewCarriedAwayBySplit(Parsek.Recording,Parsek.RecordingTree,System.Collections.Generic.IReadOnlyDictionary`2<string,string>)",
     "Parsek.KerbalsModule::InvalidateCrewEndStatesForTerminalStamp(Parsek.Recording,System.Nullable`1<Parsek.TerminalState>,System.Nullable`1<Parsek.TerminalState>,string)",
@@ -511,7 +510,6 @@ keys = [
     "Parsek.MapRenderProbe::Sample",
     "Parsek.MissionCompositionBuilder::BuildNode",
     "Parsek.MissionLoopUnitBuilder::ApplyReaim",
-    "Parsek.MissionLoopUnitBuilder::BuildPhasingKnobInput",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit",
     "Parsek.MissionPeriodicity::ExtractConstraints",
     "Parsek.ParsekFlight::ApplyCapturedLogisticsMetadataToRecording",
