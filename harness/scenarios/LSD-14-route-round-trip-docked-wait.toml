@@ -20,7 +20,7 @@ tier = "operator"
 #
 # WHY STATION B IS MOVED, AND BY 1.5 DEGREES. A run is launched when Station A stands where the
 # recording left it. At the first such launch Station B, left where the flight ended, is 8.0 s off
-# its recorded place, past its tolerance of about 5.3 s, and the route would go on B's launch grid
+# its recorded place, past its tolerance of 5.66 s, and the route would go on B's launch grid
 # (rung 4). 1.5 degrees ahead along its own orbit (8.15 s) puts B 0.1 s off at the first launch and
 # 2.5 s off at the second, so both are rung 1. What the return misses A by depends on A's orbit and
 # on the laps left out, not on where B is: 1.5 s with all 4 whole laps left out, on both runs. From
