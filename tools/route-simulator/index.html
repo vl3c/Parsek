@@ -809,11 +809,13 @@ select:focus-visible {
           </p>
           <p>
             <span
-              ><b>Today's game.</b> The first station, or the moon or planet the ship flies to, is timed. Everything
-              after it is flown as recorded, so later stops can be missed. When no launch fits, the game takes the
-              closest one. These rules were compared with ten recorded test flights of the game: all launch and dock
+              ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
+              the ship circles as in the planned rules, and again on the way to a third station. On every other route
+              the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
+              recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with ten recorded test flights of the game: all launch and dock
               times agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here.
-              Not compared: a landing on Minmus, and a start from a station to another body.</span
+              Not compared: a landing on Minmus, and a start from a station to another body. The laps between two stations
+              can differ from the game by a few, because real station orbits are never quite round.</span
             >
           </p>
           <p>
@@ -965,8 +967,8 @@ select:focus-visible {
             moon is back in its place. "Whole routes" shows them with the planned rules.
           </li>
           <li>
-            <b>"Today"</b> is shown only for one body, because today's game never checks that Station A is in place on
-            longer flights.
+            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used"
+            is what it does today, for one body.
           </li>
           <li>
             <b>One ship at a time:</b> the next ship leaves after the previous one has docked. Flights to Dres, Jool and
@@ -2002,7 +2004,7 @@ function axis(x0, x1, y, end, max, fs) {
 const rows = (c) =>
   c.kind == "same"
     ? [
-        ["Today", "RO"],
+        ["Before", "RO"],
         ["Exact window", "RE"],
         ["Fuel Used", "RN"],
       ]
@@ -2293,7 +2295,7 @@ function seg(id, opts, val, cb) {
 function segs() {
   seg(
     "mode",
-    [...(cur.kind == "same" ? [["old", "Today"]] : []), ["ex", "Exact window"], ["new", "Fuel Used"]],
+    [...(cur.kind == "same" ? [["old", "Before"]] : []), ["ex", "Exact window"], ["new", "Fuel Used"]],
     mode,
     (v) => {
       mode = v;
@@ -2733,6 +2735,34 @@ function oldPlanet({ syn, span, due, day }) {
   return L;
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
+// Between two stations round one body today's game circles as the planned rules do, and circles again on the leg to a
+// third station. Every place after those two is flown as recorded.
+function oldCircling(R, d) {
+  const o = [];
+  let on = true;
+  R.legs.forEach((l, i) => {
+    on = on && i < 2 && l.kind == "same" && !l.X.g && !l.Y.g;
+    const pd = i ? o[i - 1].dock : d,
+      sh = i ? pd - R.legs[i - 1].e0 : 0;
+    let r = on ? fly(l, i ? pd + (l.X.stay || 0) : pd) : null;
+    if (!r) {
+      const up = l.kind == "hop" ? 0 : l.X.up,
+        dn = l.kind == "hop" ? 0 : l.Y.dn;
+      r = { l, due: 0, x: 0, n: 0, nb: 0, L: l.s0 + sh, G: l.s0 + sh + up, dock: l.e0 + sh };
+      r.E = l.kind == "cross" ? l.E0 + sh : r.dock - dn;
+    }
+    const T = l.Y.o.T,
+      e = near(r.dock - l.e0, T);
+    r.off = (Math.abs(e) / T) * 360;
+    r.miss = lost(l, null, sh)
+      ? 1e9
+      : l.kind != "hop" && r.off > (l.Y.g ? 5.01 : 3.01)
+        ? ((Math.abs(e) * TAU) / T) * (l.Y.g ? O[l.Y.b].R * Math.cos(l.Y.lat * RAD) : l.Y.o.r)
+        : 0;
+    o.push(r);
+  });
+  return o;
+}
 function runsOld(R, N = 12) {
   const o = [],
     l0 = R.legs[0],
@@ -2745,7 +2775,15 @@ function runsOld(R, N = 12) {
   const lap = per(O[X.b].mu, O[X.b].R + O[X.b].lo * 1e3),
     anyOrbit = R.legs.some((l) => l.kind != "hop"),
     parked = R.legs.find((l) => l.kind != "hop");
+  const circles = R.cr < 0 && l0.kind == "same" && !X.g && !l0.Y.g;
   for (let i = 0; i < N; i++) {
+    if (circles) {
+      const r = pack(R, oldCircling(R, d));
+      r.old = true;
+      o.push(r);
+      d = r.end;
+      continue;
+    }
     let nf = false,
       L = null,
       ex = 0,

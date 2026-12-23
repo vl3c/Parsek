@@ -27,6 +27,8 @@ namespace Parsek.Tests
             Reset();
             ParsekLog.TestSinkForTesting = l => lines.Add(l);
             ParsekLog.VerboseOverrideForTesting = true;
+            // The extra laps of a direct hop alone, as a flight with no circling orbit flies them.
+            StationLadder.CirclingEnabledForTesting = false;
         }
 
         public void Dispose()
@@ -37,6 +39,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
+            StationLadder.CirclingEnabledForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.ResetRateLimitsForTesting();
             MissionLoopUnitBuilder.SuppressLogging = false;

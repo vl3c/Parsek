@@ -509,8 +509,8 @@ Not released yet.
   at your own ship. (ROUTES-FINISH-1-0-6)
 - **A supply route no longer waits forever because it misread the station's speed** right after a
   recorded dock and took it as moved. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
-- **A supply route between orbiting stations waits for the line-up that docks soonest,** as flown or
-  with extra laps of any coast; with none in 2 days it leaves at once. (ROUTES-FINISH-1-0-6)
+- **A supply ship between two stations circles on the way until the other station is in place,** for
+  at most a little extra fuel, which the first station pays. (ROUTES-FINISH-1-0-6)
 - **A route that flies from one station to another and back picks its wait there for each trip,** so
   both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
 - **A supply route on to a third station waits docked at the second one** until the third lines up,
