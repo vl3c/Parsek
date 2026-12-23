@@ -12,11 +12,12 @@ shared folder").
 | `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(true)` |
 | `pair-handshake` | One token file for the paired lanes; no race | by hand |
 | `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag | `RaceFixtureFolders.RivalStation` |
-| `three-rivals` | Ada, Bela and Cora with eight flights; Ada and Cora reach space in the same second | `RaceFixtureFolders.ThreeRivals` |
+| `three-rivals` | Ada, Bela and Cora with eight flights; Bela and Cora reach space in the same second | `RaceFixtureFolders.ThreeRivals` |
 | `three-rivals-faults` | The same race with conflict copies (Ada), a newest standing that is half there (Bela), an older one changed by hand and a newer Parsek (Cora) | `RaceFixtureFolders.ThreeRivalsWithFaults` |
 
-- The rivals sit on sites 1 to 3 with looks 1 to 3. Site 0, the stock space center, and the
-  white suit are left for the player of the lane.
+- The players have the sites and looks a race gives them: Ada, the creator, the stock space
+  center (0) and the white suit, Bela 1, Cora 2. Each flight takes off from its player's own
+  pad. A lane's own player joins as the next one and gets the next site.
 - Every race is a test game. Its content facts are the ones of the test library, not those of an
   install.
 - Never edit a file here by hand. The builders are in

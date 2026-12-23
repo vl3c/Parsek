@@ -5,13 +5,13 @@ STANDING
 	playerId = p_33333333333333333333333333333333
 	exportedRealTime = 2026-12-22T19:30:00Z
 	prevSeq = 2
-	prevHash = 9ae9af6da94e0f7d95f5192691d2e077113a626c0168c850274ca534ac172390
+	prevHash = b94888c67c43fb8bbe8d504dbc1b973d4d981ff7b6804ff01a44c5240b6a50fe
 	frontierUT = 26000
 	LOOK
 	{
 		displayName = Cora
-		look = 3
-		siteSlot = 3
+		look = 2
+		siteSlot = 2
 	}
 	RECORDINGS
 	{
@@ -21,7 +21,7 @@ STANDING
 			tree = tree-cora-hop
 			startUT = 60
 			endUT = 460
-			prec = 800a27ca83e1830a
+			prec = 5f90d988f3895599
 			ghost = b9ca06ea87ecc392
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
@@ -32,7 +32,7 @@ STANDING
 			tree = tree-cora-orbit
 			startUT = 20000
 			endUT = 26000
-			prec = 25d692c10202586e
+			prec = 4aba5a27ef228baf
 			ghost = b9ca06ea87ecc392
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
@@ -43,7 +43,7 @@ STANDING
 			tree = tree-cora-second
 			startUT = 700
 			endUT = 1100
-			prec = 2d0e06679714ba33
+			prec = 478f10d4c999bd02
 			ghost = b9ca06ea87ecc392
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
@@ -54,7 +54,7 @@ STANDING
 			tree = tree-cora-second
 			startUT = 740
 			endUT = 1140
-			prec = 6ec6f1801c7d53f7
+			prec = 1702acfaf39bc229
 			ghost = b9ca06ea87ecc392
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
@@ -65,20 +65,20 @@ STANDING
 		TREE
 		{
 			id = tree-cora-hop
-			hash = 4de79b8c1e9eabcd
-			proof = bf593e7ffc321da73ae6b0ca42a0e6c8fbdd70f7181fdf0bf3900b6047c7d9c5
+			hash = cca4bb7d5d616bf9
+			proof = 03d9fa0a2642efd92f6862d50cb1ae85b450e967bbf2c57517f537f6064186c4
 		}
 		TREE
 		{
 			id = tree-cora-orbit
-			hash = 4755d28b655cdb72
-			proof = de5717929b421f18df9f388942cf6c08b9c40960f0501fa2f4bb841a8453c942
+			hash = 66b39e1224246b24
+			proof = dc2510fd74eb4696e2924a2832f98ff81fae24ed39929b6530e0f1249f0a9512
 		}
 		TREE
 		{
 			id = tree-cora-second
-			hash = 7478c8558e92053a
-			proof = 67738405360b03f5f14ca197337a50e8c6f8cc747d807f5adb92f85db9ef2619
+			hash = c134430ef9517f0f
+			proof = 2702768271a7cdc456ecdd79defdb198ebbaf993685108408b0501626e8a19c8
 		}
 	}
 	MILESTONES
@@ -137,4 +137,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2225 592d1128400c29fd314ddaef83dcafeee354ffe0edf8c5ec9d0c7fc62596fdb8
+// parsek-proof 2225 eee3259acdd9fa9c80eddb1ea83f9967d6d97976c00b3590b5fe42ce341b5285

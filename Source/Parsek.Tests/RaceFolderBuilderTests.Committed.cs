@@ -78,8 +78,14 @@ namespace Parsek.Tests
             Assert.True(RaceJoinView.TryRead(folder, out view, out refused), refused);
             RaceFolderBuilder race = RaceFixtureFolders.All[name]();
             Assert.Equal(expected, string.Join("|", race.Players.Select(p => p.Look.DisplayName + " " + Verdict(folder, p))));
-            // The first site and the first look are left for the player of the lane.
-            Assert.Equal(race.Players.Select((p, i) => i + 1), race.Players.Select(p => p.Look.SiteSlot));
+
+            // A lane's own player gets a seat, and nobody has to move for it.
+            RaceJoinRequest request = RaceJoinPlanTests.Request();
+            request.JoinAnyway = false;
+            RaceJoinPlan plan;
+            Assert.True(RaceJoinPlan.TryBuild(request, view, RaceJoinPlanTests.Install(), taken => false, out plan, out refused), refused);
+            Assert.Equal(race.Players.Count, plan.Link.SiteSlot);
+            Assert.Equal(race.Players.Select((p, i) => i + " " + i), race.Players.Select(p => p.Look.SiteSlot + " " + p.Look.Look));
         }
 
         /// <summary>What the scoreboard and the lanes count on: who reached what, and when.</summary>
@@ -88,12 +94,12 @@ namespace Parsek.Tests
         {
             Func<string, int, string> dates = (name, player) => string.Join(" ", RaceFixtureFolders.All[name]().Players[player].Newest.Milestones
                 .Select(m => m.MilestoneId + "@" + m.UT + ":" + m.RecordingId + "/" + m.Since));
-            Assert.Equal("Kerbin/Orbit@3200:ada-orbit/2 ReachedSpace@220:ada-hop/1", dates("three-rivals", 0));
-            Assert.Equal("Kerbin/Orbit@1200:bela-orbit/1 Mun/Flyby@38568:bela-mun/2 ReachedSpace@1160:bela-orbit/1", dates("three-rivals", 1));
+            Assert.Equal("Kerbin/Orbit@1200:ada-orbit/1 Mun/Flyby@38513:ada-mun/2 ReachedSpace@1160:ada-orbit/1", dates("three-rivals", 0));
+            Assert.Equal("Kerbin/Orbit@3200:bela-orbit/2 ReachedSpace@220:bela-hop/1", dates("three-rivals", 1));
             Assert.Equal("Kerbin/Orbit@20200:cora-orbit/3 ReachedSpace@220:cora-hop/1", dates("three-rivals", 2));
             Assert.Equal("ReachedSpace@220:bela-hop/1", dates("holder-gen1", 1));
             Assert.Equal("Kerbin/Orbit@1200:bela-orbit/2 ReachedSpace@220:bela-hop/1", dates("holder-gen2", 1));
-            Assert.Equal("Kerbin/Orbit@1200:ada-station/1 Mun/FlagPlant@70300:ada-lander/3 Mun/Flyby@38568:ada-mun/2 Mun/Landing@70200:ada-lander/3", dates("rival-station", 0));
+            Assert.Equal("Kerbin/Orbit@1200:ada-station/1 Mun/FlagPlant@70300:ada-lander/3 Mun/Flyby@38513:ada-mun/2 Mun/Landing@70200:ada-lander/3", dates("rival-station", 0));
         }
     }
 }

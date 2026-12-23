@@ -3,23 +3,23 @@ STANDING
 	raceFormat = 1
 	seq = 1
 	playerId = p_22222222222222222222222222222222
-	exportedRealTime = 2026-12-22T18:40:00Z
-	frontierUT = 5000
+	exportedRealTime = 2026-12-22T18:30:00Z
+	frontierUT = 460
 	LOOK
 	{
 		displayName = Bela
-		look = 2
-		siteSlot = 2
+		look = 1
+		siteSlot = 1
 	}
 	RECORDINGS
 	{
 		REC
 		{
-			id = bela-orbit
-			tree = tree-bela-orbit
-			startUT = 1000
-			endUT = 5000
-			prec = 47eef1e795d58331
+			id = bela-hop
+			tree = tree-bela-hop
+			startUT = 60
+			endUT = 460
+			prec = 63dc58772072144a
 			ghost = b9ca06ea87ecc392
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
@@ -29,25 +29,18 @@ STANDING
 	{
 		TREE
 		{
-			id = tree-bela-orbit
-			hash = e73726316614ac2f
-			proof = 054612eac8f4c4b98dd266d40ab1c9c77beaf33516f83bddb6a3830fb9fb5a15
+			id = tree-bela-hop
+			hash = 375d5e00e45da289
+			proof = bd6e375ddaaf967c2ad6064a3e711cdb209a76941a39b643bacd6db30de5f359
 		}
 	}
 	MILESTONES
 	{
 		M
 		{
-			id = Kerbin/Orbit
-			ut = 1200
-			recordingId = bela-orbit
-			since = 1
-		}
-		M
-		{
 			id = ReachedSpace
-			ut = 1160
-			recordingId = bela-orbit
+			ut = 220
+			recordingId = bela-hop
 			since = 1
 		}
 	}
@@ -55,14 +48,14 @@ STANDING
 	{
 		VESSEL
 		{
-			id = bela-orbit
-			name = Bela One
+			id = bela-hop
+			name = Bela Hopper
 		}
 		MISSION
 		{
-			id = tree-bela-orbit
-			name = Bela One
+			id = tree-bela-hop
+			name = Bela Hopper
 		}
 	}
 }
-// parsek-proof 909 c43164faae3f3306a9053b89df29a826487075dfc3f9c001df600820ae118f59
+// parsek-proof 811 78b279b39d3595b03cb46fba14ff3cfad229f5f4121d5024887868e3bc85146f

@@ -740,11 +740,13 @@ Dropped: replaced by R1-06 (OV-11).
     that class's readers. `PARSEK_WRITE_RACE_FIXTURES=1` on its currency cell writes them. The trajectory
     files are also rows of `TrajectoryCodecFixtureIdentityTests`' manifest, written anew in the same commit.
   - **Dates** come through the ledger and the real export (R3E-11): `RacePlayerBuilder.Reaches(...)`.
-  - **Sites and looks:** the rivals have 1 to 3, so a lane's own player takes the stock space center and the
-    white suit, and no campaign pin moves.
+  - **Sites and looks** are the ones a race gives: the first rival is the creator on the stock space center,
+    and a lane's own player joins on the next site, because no joiner ever gets the creator's. The cell joins
+    each folder through `RaceJoinPlan`. A lane that needs its player at the stock space center (T-48's slot 0)
+    stages an overlay whose race that player created, so these folders are not for it.
   - **Every folder is a test game,** and its content digests are the test library's, not an install's, so a
     lane that compares installs (R1-23's rows) sees a difference.
-  - **The flights fit the planets:** the ascent ends where its orbit begins, the way past the Mun is one
+  - **The flights fit the planets:** each takes off from its player's own pad, the ascent ends where its orbit begins, the way past the Mun is one
     computed path in two pieces, and the lander stands where `mun-landing-recorded`'s does.
   - **Waits:** `noretakes-seen-first` needs the receipts a standing cannot hold yet (R3E-19), and brings its
     folder with it. The lander's leftover and the flag come into `rival-station`'s standing with R3E-14; the

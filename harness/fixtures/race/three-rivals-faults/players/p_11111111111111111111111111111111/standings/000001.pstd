@@ -3,23 +3,23 @@ STANDING
 	raceFormat = 1
 	seq = 1
 	playerId = p_11111111111111111111111111111111
-	exportedRealTime = 2026-12-22T18:30:00Z
-	frontierUT = 460
+	exportedRealTime = 2026-12-22T18:40:00Z
+	frontierUT = 5000
 	LOOK
 	{
 		displayName = Ada
-		look = 1
-		siteSlot = 1
+		look = 0
+		siteSlot = 0
 	}
 	RECORDINGS
 	{
 		REC
 		{
-			id = ada-hop
-			tree = tree-ada-hop
-			startUT = 60
-			endUT = 460
-			prec = 900e068478f9da61
+			id = ada-orbit
+			tree = tree-ada-orbit
+			startUT = 1000
+			endUT = 5000
+			prec = c26e2c438353d811
 			ghost = b9ca06ea87ecc392
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
@@ -29,18 +29,25 @@ STANDING
 	{
 		TREE
 		{
-			id = tree-ada-hop
-			hash = 57d0d5422eef8ffb
-			proof = fb8dbe7d54826abf658e9f07c2cc841f99692d49747673603eb3649ed42c7da9
+			id = tree-ada-orbit
+			hash = 8ee49be3558f8262
+			proof = bc54374eb45d467c2ed6eb85927cb761ed64f86ce2d0aec7af3ae10daac9a94d
 		}
 	}
 	MILESTONES
 	{
 		M
 		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = ada-orbit
+			since = 1
+		}
+		M
+		{
 			id = ReachedSpace
-			ut = 220
-			recordingId = ada-hop
+			ut = 1160
+			recordingId = ada-orbit
 			since = 1
 		}
 	}
@@ -48,14 +55,14 @@ STANDING
 	{
 		VESSEL
 		{
-			id = ada-hop
-			name = Ada Hopper
+			id = ada-orbit
+			name = Ada One
 		}
 		MISSION
 		{
-			id = tree-ada-hop
-			name = Ada Hopper
+			id = tree-ada-orbit
+			name = Ada One
 		}
 	}
 }
-// parsek-proof 802 54b4d58801cbba54bdafdbf2a802eebaf81c78d74cfdc771718e586f2ebbd3bd
+// parsek-proof 899 fe354ba27b2caffd9a0816780e948a3d59fd921254c3b350e6c40d0013c76185

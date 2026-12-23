@@ -8,8 +8,8 @@ STANDING
 	LOOK
 	{
 		displayName = Bela
-		look = 2
-		siteSlot = 2
+		look = 1
+		siteSlot = 1
 	}
 	RECORDINGS
 	{
@@ -19,7 +19,7 @@ STANDING
 			tree = tree-bela-hop
 			startUT = 60
 			endUT = 460
-			prec = 5524d1b3b32cca02
+			prec = 63dc58772072144a
 			ghost = b9ca06ea87ecc392
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
@@ -30,8 +30,8 @@ STANDING
 		TREE
 		{
 			id = tree-bela-hop
-			hash = f5c312155a58e275
-			proof = 278e6847c30b89ce07a8bc9a8cf4a6564898281269e7c9c8f4aea757938023b1
+			hash = 375d5e00e45da289
+			proof = bd6e375ddaaf967c2ad6064a3e711cdb209a76941a39b643bacd6db30de5f359
 		}
 	}
 	MILESTONES
@@ -58,4 +58,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 811 6661e5888dc41f329f44c27e489dc155ab36ee99c06206d6536a3c4f3de2fec2
+// parsek-proof 811 cb0e98c73cc94b5e22c496f8d97adb6f21a8f37237b1ea5380c75004e4e21733

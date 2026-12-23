@@ -8,8 +8,8 @@ STANDING
 	LOOK
 	{
 		displayName = Cora
-		look = 3
-		siteSlot = 3
+		look = 2
+		siteSlot = 2
 	}
 	RECORDINGS
 	{
@@ -19,7 +19,7 @@ STANDING
 			tree = tree-cora-hop
 			startUT = 60
 			endUT = 460
-			prec = 800a27ca83e1830a
+			prec = 5f90d988f3895599
 			ghost = b9ca06ea87ecc392
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
@@ -30,8 +30,8 @@ STANDING
 		TREE
 		{
 			id = tree-cora-hop
-			hash = 4de79b8c1e9eabcd
-			proof = bf593e7ffc321da73ae6b0ca42a0e6c8fbdd70f7181fdf0bf3900b6047c7d9c5
+			hash = cca4bb7d5d616bf9
+			proof = 03d9fa0a2642efd92f6862d50cb1ae85b450e967bbf2c57517f537f6064186c4
 		}
 	}
 	MILESTONES
@@ -58,4 +58,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 811 c65e18d89cc62c1f5a948c1335ad9ad867a4e0612cdca1f17e3cd4cdcb5e0dce
+// parsek-proof 811 ebf7213bf0e6b04008074f062eb7ae0474076ace0f1bd4e31cf2d3c435478f16

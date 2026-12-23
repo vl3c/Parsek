@@ -8,8 +8,8 @@ STANDING
 	LOOK
 	{
 		displayName = Ada
-		look = 1
-		siteSlot = 1
+		look = 0
+		siteSlot = 0
 	}
 	RECORDINGS
 	{
@@ -19,7 +19,7 @@ STANDING
 			tree = tree-ada-station
 			startUT = 1000
 			endUT = 9000
-			prec = a1a7dc92e8d570d5
+			prec = 1820e91a6bf4c366
 			ghost = 93a29017a0e2485c
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
@@ -30,8 +30,8 @@ STANDING
 		TREE
 		{
 			id = tree-ada-station
-			hash = 0f66ac4888745cff
-			proof = 5760eab3a05faa5ee507bfb5fe7948571322f519c04921733bc8db0dac235bcc
+			hash = e3afcc2c17e8783f
+			proof = 9c8bb41c62be721dbe330bed5f8b9de90fb44720b9c19b22836ce670175fb1cf
 		}
 	}
 	MILESTONES
@@ -58,4 +58,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 833 9022ab75fc94b81c672ebf3c91613436094b7fc19fbbd7221fcad1d41f99b236
+// parsek-proof 833 21800b4948b7d4b25e9d44404cd509d6d50823d6bcafc587e0844b385b0e3442
