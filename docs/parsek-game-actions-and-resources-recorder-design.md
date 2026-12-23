@@ -663,7 +663,7 @@ Each step ships its oracle and Timeline changes.
 - The plan ends it exact.
 - An F9 needs no rule: it is a cold load, and pools, ledger and stock state all come from the quicksave (`docs/dev/design-load-restores-the-save.md`).
 
-### 3.16 Progress a mod keeps in its own save data (built 2026-12-23, owner's word on the rule owed)
+### 3.16 Progress a mod keeps in its own save data (built 2026-12-23, owner ruling 2026-12-23)
 
 **Game rule.** Some mods keep progress of their own: the maps SCANsat has scanned, the planets ResearchBodies has discovered. After a rewind that progress is back where it was at the rewind point, and every later piece returns when the clock reaches the date it was first made. It never arrives before its date, and nothing the player holds is taken away while the clock runs forward. Making a piece earlier with a new flight is allowed; the old date then adds nothing. This is the resource scan ruling of 2026-10-06 (section 15.1) applied to mods.
 

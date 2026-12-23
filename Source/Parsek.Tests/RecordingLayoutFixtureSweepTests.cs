@@ -194,8 +194,10 @@ namespace Parsek.Tests
         // recordings are new-layout rows, checked at format 2 by the same byte check.
         private static readonly HashSet<string> HarvestedAtFormatTwo = new HashSet<string>(StringComparer.Ordinal)
         {
+            "bdock-origin-redock-recorded",
             "bdock-redock-transfer-recorded",
             "bdock-relative-recorded",
+            "bdock-station-flown-recorded",
             "duna-direct-landing-recorded",
             "duna3-landing-stock",
             "eve3-landing-stock",
@@ -208,6 +210,8 @@ namespace Parsek.Tests
             "mun-duna-recorded",
             "station-direct-recorded",
             "station-phasing-recorded",
+            "station-stay-recorded",
+            "station-trio-recorded",
         };
 
         // One committed recording: loads at its stored format, hydrates at it, the save gate

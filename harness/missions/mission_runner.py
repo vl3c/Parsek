@@ -511,6 +511,7 @@ class KrpcMissionControl(MissionControl):
         # The targeted port's position, velocity and axis: off until a mission sets the
         # port target with value 1.0 (station_pair_dock's return). About six RPCs per poll.
         self._read_target_port_on = False
+        self._targeted_port = None          # the port last set as the target
         self._warned_target_port_read = False
         # OPT-IN landing telemetry (B13/B14 LANDING lane): MechJeb
         # LandingAutopilot.Enabled (the OBSERVED channel the descent supervisor
@@ -4388,10 +4389,14 @@ class KrpcMissionControl(MissionControl):
     def _read_target_port(self, sc, v):
         """(position, velocity, axis) of the targeted docking port in the active vessel's
         axes, as TelemetrySnapshot.target_port_* names them; the velocity as
-        _read_klaw_target takes it. NaN triples with no port target or on any fault, which
-        is named once per run."""
+        _read_klaw_target takes it. NaN triples with no port ever targeted or on any fault,
+        which is named once per run."""
         try:
             port = sc.target_docking_port
+            if port is None:
+                # Stock swaps a port target for its vessel beyond 200 m (ModuleDockingNode),
+                # so farther out the position comes from the port that was asked for.
+                port = self._targeted_port
             if port is None:
                 return mlib.NAN3, mlib.NAN3, mlib.NAN3
             frame = v.reference_frame
@@ -4942,6 +4947,7 @@ class KrpcMissionControl(MissionControl):
                 path = "live-ready" if str(states[idx]).strip().lower() == "ready" else "live-first"
         if live_port is not None:
             sc.target_docking_port = live_port
+            self._targeted_port = live_port
             try:
                 st = getattr(live_port.state, "name", "?")
             except Exception:

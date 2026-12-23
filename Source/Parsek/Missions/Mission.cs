@@ -63,6 +63,15 @@ namespace Parsek
         public double LoopTrueWindowsFromUT = double.NaN;
         internal bool LoopFliesTrueWindows => LoopTrueWindowsFromUT == LoopAnchorUT;
 
+        // True on a supply route's backing mission (RouteBackingMission.BuildMission; never saved):
+        // the route plans its own docked time (DockedStayCuts), so the loop-unit build plans none.
+        public bool IsRouteOwned;
+
+        // The docked time on the ground the loop of a player's mission leaves out, as the last
+        // loop-unit build planned it (MissionLoopUnitBuilder.ResolveStayCuts). A cache only: checked
+        // against its inputs at every build, never saved, copied or shown.
+        internal MissionStayCutPlan StayCutPlan;
+
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved,
         // never in MissionStore): recording id -> part persistentIds the loop ghost of that
         // recording hides. A multi-stop route's docked stretch at a middle stop draws only
@@ -120,11 +129,28 @@ namespace Parsek
 
         // Route-owned backing missions only (never saved): the docked time a supply route's loop
         // leaves out, sorted by start (Logistics/RouteStayCuts, plan-route-instant-docks.md). The
-        // loop-unit build puts them on a flat unit and refuses them on any other
-        // (MissionLoopUnitBuilder.RefuseRouteStayCuts). Null = the loop plays every second.
+        // loop-unit build puts them on a flat unit or into every launch of a relaunch schedule and
+        // refuses them on any other (MissionLoopUnitBuilder.RefuseRouteStayCuts). Null = the loop plays every second.
         // RouteBackingMission.BuildMission sets it while the route runs the cut run
         // (Route.RunLengthSeconds).
         public IReadOnlyList<GhostPlaybackLogic.LoopCut> DockedStayCuts;
+
+        // How many of DockedStayCuts, from the first on, lie before the run leaves the ground
+        // (RouteStayCutPlan.LeadCuts): the loop starts that much later. Never saved; 0 = none.
+        public int DockedStayLeadCuts;
+
+        // Route-owned backing missions only (never saved): the run goes back to its start station
+        // after the destination (Logistics/RouteStayCuts), so every launch picks how long it stays
+        // docked and how many laps it coasts back. RouteLadderStay is the docked wait whose laps
+        // may change; unset when it holds no whole one.
+        public bool RouteGoesBack;
+        public StationLadderStay RouteLadderStay;
+
+        // Route-owned backing missions only (never saved): the one other station the route flies on
+        // to after its destination, and its recorded dock there (Logistics/RouteStayCuts, only
+        // while StationLadder.NextStationWaitsEnabled). Every launch then waits docked at the
+        // destination (RouteLadderStay) until that station lines up. Unset for every other route.
+        public StationLockFocus RouteNextStation;
 
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and

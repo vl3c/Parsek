@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **One broken recording no longer stops the other ghosts and their ships from appearing,** and
+  a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
   day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **A looped ship that brakes in another planet's air and stays in orbit no longer jumps** as it
@@ -468,8 +470,8 @@ Not released yet.
 
 ### Supply routes
 
-- **A supply route driving between ground stops waits about 10s per dock there,** not as long as
-  you did; existing routes too, from their next run. (ROUTE-DOCKED-TIME-IN-RUN)
+- **Supply routes and looped missions wait about 10s per dock at a ground stop,** not as long as
+  you did. A mission's loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
   each delivering or held at its own time; a long warp is one Route History row per stop.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
@@ -478,8 +480,16 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
   at your own ship. (ROUTES-FINISH-1-0-6)
+- **A supply route no longer waits forever because it misread the station's speed** right after a
+  recorded dock and took it as moved. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
 - **A supply route between orbiting stations waits for the line-up that docks soonest,** as flown or
   with extra laps of any coast; with none in 2 days it leaves at once. (ROUTES-FINISH-1-0-6)
+- **A route that flies from one station to another and back picks its wait there for each trip,** so
+  both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
+- **A supply route on to a third station waits docked at the second one** until the third lines up,
+  and its ship docks at each real station. (ROUTES-FINISH-1-0-6)
+- **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
+  its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a route between orbiting stations runs no longer delivers at once:** the
   ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
 - **After a rewind, a supply route waits for a station a saved flight still uses,** and says until

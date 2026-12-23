@@ -32,6 +32,9 @@ tags = ["V20", "tracking-station", "loop-arrival", "re-aim", "kept-first-leg", "
 saveTemplate       = "fixtures/saves/kerbin-return-recorded"
 injectedRecordings = "none"
 craft              = []
+# Stock's new-game intro locks time warp in the Tracking Station (`warp-locked holders=intro_TS`, runs
+# `2026-12-23_1056` / `_1057_a2`): the stage step ends it in the staged copy.
+trackingStationIntroDone = true
 
 [driver]
 kind = "seam"

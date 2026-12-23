@@ -707,7 +707,9 @@ namespace Parsek.Tests
             // unit each, none of which may turn: the pad-snapped and the held units are as they were.
             // 138 since career-earned-ksc-jeb-home (one pad flight).
             // 139 since minmus-ground-duna-recorded (a launch from a moon, which does not turn either).
-            Assert.Equal("139 units, 10 pad-snapped (uniform 2), 10 held",
+            // 140 since the derived fixture depot-route-ground-stop-derived (its two trees, a unit each, neither may turn).
+            // 144 since the four recorded station round trips (origin re-dock, station-flown re-dock, stay, trio), a unit each.
+            Assert.Equal("145 units, 10 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));

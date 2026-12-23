@@ -22532,6 +22532,10 @@ def evaluate_tdock_assertions(frames, params: TDockParams, phases_reached=(),
 #     DOCK (this leg only)  the port distance holding still (return_stall_meters) for
 #                  return_stall_seconds with the autopilot on is a stall: autopilot off,
 #                  back to SP-RT-FRONT once (SPAIR_RT_MAX_DOCKS), then a named give-up.
+#
+#                  third_target_name (T5.0b, lane STY-1) sends that return, unchanged, to
+#                  another vessel than the first station: first, second, third. "" = the
+#                  first station.
 #   redock_from_station  (T6.6, lane RDK-4) first, second, then the second station flies
 #                  onto the tug: leg 2's undock, back-off and coast are the tug's as ever,
 #                  then
@@ -22672,6 +22676,8 @@ class SPairParams:
     # and redock_second.
     redock_first: bool = False
     return_first: bool = False
+    # return_first only: the vessel leg 3 returns to; "" = first_target_name.
+    third_target_name: str = ""
     redock_from_station: bool = False
     # SP-STAY: laps docked at the second station on rails (0 = none), and its give-up.
     stay_laps: float = 0.0
@@ -22684,6 +22690,8 @@ class SPairParams:
     # arrival by about 1,350 m, so a smaller tolerance asks for burns that cannot land
     # inside it. SP-RT-FRONT covers this distance: at return_front_speed it is about 470 s
     # of return_front_timeout, and the station's ports are loaded (within about 2.2 km).
+    # Stock keeps a port as the target only within 200 m, so the runner reads the port it
+    # asked for and the port becomes the target again at the front point.
     return_tolerance: float = 1400.0
     return_max_miss: float = 1500.0
     return_arrive_lead: float = 20.0
@@ -22745,6 +22753,8 @@ def spair_params_from_dict(params: Dict) -> SPairParams:
         raise ValueError("station_pair_dock flies one third leg, got %s" % ", ".join(shapes))
     if float(params.get("stayLaps", 0)) > 0 and shapes != ["returnToFirstTarget"]:
         raise ValueError("stayLaps needs returnToFirstTarget")
+    if str(params.get("thirdTargetName", "")) and shapes != ["returnToFirstTarget"]:
+        raise ValueError("thirdTargetName needs returnToFirstTarget")
     return SPairParams(
         bdock=bdock_params_from_dict(params),
         craft_name=str(params.get("tugName", "LSD5 Tug")),
@@ -22769,6 +22779,7 @@ def spair_params_from_dict(params: Dict) -> SPairParams:
         second_transfer_amount=float(params.get("secondTransferAmount", 0)),
         redock_first=_spair_bool(params.get("redockFirstTarget", False)),
         return_first=_spair_bool(params.get("returnToFirstTarget", False)),
+        third_target_name=str(params.get("thirdTargetName", "")),
         redock_from_station=_spair_bool(params.get("redockFromStation", False)),
         stay_laps=float(params.get("stayLaps", 0)),
         stay_timeout=float(params.get("stayTimeoutSeconds", 12000)),
@@ -22829,6 +22840,11 @@ def spair_has_third_leg(p: "SPairParams") -> bool:
     return p.redock_second or p.redock_first or p.return_first or p.redock_from_station
 
 
+def spair_return_target_name(p: "SPairParams") -> str:
+    """The vessel the one-lap return flies to (return_first)."""
+    return p.third_target_name or p.first_target_name
+
+
 def spair_itinerary(p: "SPairParams") -> Tuple[str, ...]:
     """The vessel each leg docks with, in order. Leg 3 of redock_from_station is flown by
     the second station and docks with the tug."""
@@ -22836,7 +22852,7 @@ def spair_itinerary(p: "SPairParams") -> Tuple[str, ...]:
     if p.redock_first:
         return (first, first, second)
     if p.return_first:
-        return (first, second, first)
+        return (first, second, spair_return_target_name(p))
     if p.redock_from_station:
         return (first, second, p.craft_name)
     return (first, second, second) if p.redock_second else (first, second)
@@ -23679,8 +23695,8 @@ def spair_front_translation(to_waypoint, rel_velocity,
 
 
 def _spair_front_target(p: SPairParams) -> List[Action]:
-    """The first station's port as the target, with the port reads on."""
-    return [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL, text=p.first_target_name),
+    """The return's port as the target, with the port reads on."""
+    return [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL, text=spair_return_target_name(p)),
             Action(ACTION_SET_TARGET_DOCKING_PORT, value=1.0)]
 
 
@@ -23712,13 +23728,15 @@ def _spair_front_decide(state: SPairState,
             return (_spair_dock_enter(state, snapshot, rt_front_streak=streak,
                                       rt_docks=state.rt_docks + 1,
                                       rt_stall_mark=(float("nan"), float("nan"))),
-                    [stop, Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0)])
+                    # Stock dropped the port target if the flight began beyond 200 m.
+                    [stop, Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0)]
+                    + _spair_front_target(p))
         state = replace(state, rt_front_streak=streak)
     if _spair_elapsed(state, snapshot) > p.return_front_timeout:
         return _spair_flake(state, (
             "the tug never reached the point %.0f m in front of %r's port in %.0f s (leg=%r, "
             "%s m from its waypoint, port at %s m, relative speed %s m/s, monoprop=%s)"
-            % (p.return_front_distance, p.first_target_name, p.return_front_timeout,
+            % (p.return_front_distance, spair_return_target_name(p), p.return_front_timeout,
                state.rt_front_leg or "port unread",
                _obs_fmt(_klaw_distance(way[0]) if way is not None else float("nan")),
                _obs_fmt(_klaw_distance(snapshot.target_port_position)),
@@ -23764,8 +23782,8 @@ def _spair_dock_stalled(state: SPairState,
     return _spair_flake(state, (
         "the return dock stalled: %s m from %r's port, unchanged for %.0f s with the "
         "docking autopilot on (attempt %d of %d, status=%r, monoprop=%s)"
-        % (_obs_fmt(snapshot.target_distance), p.first_target_name, p.return_stall_seconds,
-           state.rt_docks, SPAIR_RT_MAX_DOCKS, snapshot.docking_ap_status,
+        % (_obs_fmt(snapshot.target_distance), spair_return_target_name(p),
+           p.return_stall_seconds, state.rt_docks, SPAIR_RT_MAX_DOCKS, snapshot.docking_ap_status,
            _obs_fmt(snapshot.monopropellant)))), [off]
 
 
@@ -23782,7 +23800,8 @@ def _spair_return_decide(state: SPairState,
         if _is_finite(d) and d >= p.return_min_separation:
             return (_spair_enter(state, SPAIR_RT_ALIGN, ut, rt_streak=0),
                     _spair_xfer_align_actions()
-                    + [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL, text=p.first_target_name)])
+                    + [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL,
+                              text=spair_return_target_name(p))])
         if _spair_elapsed(state, snapshot) > p.xfer_separation_timeout:
             return _spair_flake(state, (
                 "the tug never drew %.0f m clear of %r (target_distance=%s after %.0f s)"
@@ -23816,7 +23835,7 @@ def _spair_return_decide(state: SPairState,
                 "the return burn was never ready in %.0f s (ap_error=%s deg, limit %.1f; "
                 "lead of %r=%s m, its sma=%s m, own sma=%s m)"
                 % (p.xfer_align_timeout, _obs_fmt(err), p.xfer_align_error,
-                   p.first_target_name, _obs_fmt(lead), _obs_fmt(station),
+                   spair_return_target_name(p), _obs_fmt(lead), _obs_fmt(station),
                    _obs_fmt(own)))), []
         return replace(state, rt_streak=streak), []
 
@@ -23862,7 +23881,8 @@ def _spair_return_decide(state: SPairState,
             if abs(miss) > p.return_max_miss:
                 return _spair_flake(state, (
                     "the return lap would end %.0f m from %r after %d burns (limit %.0f m)"
-                    % (miss, p.first_target_name, state.rt_burns, p.return_max_miss))), []
+                    % (miss, spair_return_target_name(p), state.rt_burns,
+                       p.return_max_miss))), []
             state = replace(state, **_spair_rails_start(ut + lap - p.return_arrive_lead))
         state, actions, arrived = _spair_rails_wait(
             state, snapshot, state.rail_target_ut, "return lap")

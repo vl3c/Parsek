@@ -78,8 +78,9 @@ namespace Parsek
         /// station (the origin's, a middle stop's), logged and ignored instead of making the
         /// state <see cref="StationLockState.MultipleStations"/>.</summary>
         public int IgnoredDockCount;
-        /// <summary>Route focus only: true when <see cref="Dock"/> holds the destination dock the
-        /// lock chose by the route's dock UT (lock plan gap 9).</summary>
+        /// <summary>Route focus only: true when <see cref="Dock"/> holds the dock the reading
+        /// chose by the route's dock UT (lock plan gap 9): the destination's, or on the reading of
+        /// a later dock (<see cref="StationOriginLock.ReadDock"/>) that one.</summary>
         public bool HaveDock;
         /// <summary>Route focus only: the destination dock the lock chose (its branch point id,
         /// carrier and UT), in the tree or out of it. The station approach plan docks there
@@ -720,7 +721,12 @@ namespace Parsek
                 && (!a.HasVelocity
                     || (a.InertialVelocity.x == b.InertialVelocity.x
                         && a.InertialVelocity.y == b.InertialVelocity.y
-                        && a.InertialVelocity.z == b.InertialVelocity.z));
+                        && a.InertialVelocity.z == b.InertialVelocity.z))
+                && a.HasSettledVelocity == b.HasSettledVelocity
+                && (!a.HasSettledVelocity
+                    || (a.SettledVelocity.x == b.SettledVelocity.x
+                        && a.SettledVelocity.y == b.SettledVelocity.y
+                        && a.SettledVelocity.z == b.SettledVelocity.z));
         }
 
         private static bool SameElements(in OrbitSegment a, in OrbitSegment b)
