@@ -73,7 +73,7 @@ namespace Parsek
         private RaceSession(RaceLink link, IRaceFolder folder)
         {
             Link = link;
-            Runtime = new RaceRuntime(this);
+            Runtime = new RaceRuntime(this, folder);
             Sync = new RaceSyncDriver(folder);
 
             RaceLocal local = null;
