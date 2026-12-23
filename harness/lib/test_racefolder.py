@@ -273,6 +273,21 @@ class PlantedLeakTests(_FolderCase):
         self.assert_only(rf.LEAK_MONEY, self.scan(
             {ANA_STANDING: standing(extra="\tscienceEarned = 4\n")}), ANA_STANDING)
 
+    def test_what_a_flight_left_standing_is_shared(self):
+        """The rows as Ana's second share has them in RACE-6, with a flag beside the ship."""
+        rows = ("\tLEFTOVERS\n\t{\n\t\tL\n\t\t{\n\t\t\trecordingId = %s\n\t\t\tfromUT = 15.039999999999768\n"
+                "\t\t\tuntilUT = \n\t\t\tvtype = Ship\n\t\t}\n\t}\n"
+                "\tFLAGS\n\t{\n\t\tF\n\t\t{\n\t\t\trecordingId = %s\n\t\t\tsite = Jebediah Kerman was here\n"
+                "\t\t\tplacedBy = Jebediah Kerman\n\t\t\tplaque = First\n\t\t\tflagUrl = Squad/Flags/default\n"
+                "\t\t\tbody = Kerbin\n\t\t\tlat = 1\n\t\t\tlon = 2\n\t\t\talt = 3\n\t\t\trot = 0,0,0,1\n"
+                "\t\t\tut = 16\n\t\t\tpickupUT = \n\t\t}\n\t}\n" % (FLIGHT, FLIGHT))
+        report = self.scan({ANA_STANDING: standing(extra=rows)})
+        self.assertEqual((rf.STATUS_PASS, ()), (report.status, report.findings))
+        self.assert_only(rf.LEAK_KEY, self.scan(
+            {ANA_STANDING: standing(extra=rows.replace("vtype", "crew"))}), ANA_STANDING, "crew")
+        self.assert_only(rf.LEAK_NAME, self.scan({ANA_STANDING: standing(
+            extra=rows.replace("body = Kerbin", "body = Jebediah Kerman"))}), ANA_STANDING, "body")
+
     def test_money_inside_a_node_that_is_not_shared_keeps_its_name(self):
         report = self.scan(self.with_line(ANA_RECORD, "CAREER\n{\n\tfunds = 7\n}"))
         self.assertEqual({rf.LEAK_KEY, rf.LEAK_MONEY}, {f.leak for f in report.findings})
@@ -909,10 +924,41 @@ class WriterSourceSyncTests(unittest.TestCase):
         return found
 
     def test_the_standing(self):
-        text = self._source("RaceCore", "StandingCodec.cs")
-        found = set(self._constants(text, "(?:Key|Node)").values())
-        self.assertGreater(len(found), 25)
+        parts = [self._source(*os.path.relpath(path, SOURCE).split(os.sep)) for path in
+                 sorted(glob.glob(os.path.join(SOURCE, "RaceCore", "StandingCodec*.cs")))]
+        self.assertGreater(len(parts), 2)
+        text = "\n".join(parts)
+        consts = self._constants(text, "(?:Key|Node)")
+        found = set(consts.values())
+        self.assertGreater(len(found), 40)
         self.assertEqual(set(), found - self._names(rf.STANDING))
+
+        # And where each is written: the rows are followed from node to node through the writers.
+        for name in ("RaceLink.cs", "RaceManifest.cs"):
+            consts.update(self._constants(self._source("RaceCore", name), "(?:Key|Node)"))
+        at = {"node": ("STANDING",)}
+        written = set()
+        for line in text.splitlines():
+            made = re.search(r"ConfigNode (\w+) = (?:(\w+)\.AddNode|new ConfigNode)\((?:\w+\.)?(Node\w+)\)", line)
+            if made and made.group(3) != "NodeStanding":
+                at[made.group(1)] = at[made.group(2) or "node"] + (consts[made.group(3)],)
+                written.add(at[made.group(1)])
+            value = re.search(r"\b(\w+)\.AddValue\((?:\w+\.)?(Key\w+),", line) \
+                or re.search(r"\bAddIfSet\((\w+), (Key\w+),", line)
+            # A row that came in as a parameter is written for several nodes; the names above cover it.
+            if re.search(r"static void (?:WriteMilestone|AddNames|AddMarks)\(", line):
+                at.pop("row", None)
+            if value and value.group(1) in at:
+                written.add(at[value.group(1)] + (consts[value.group(2)],))
+        self.assertGreater(len(written), 50)
+        self.assertLessEqual({("STANDING", "LEFTOVERS", "L", "vtype"), ("STANDING", "FLAGS", "F", "pickupUT"),
+                              ("STANDING", "SEEN", "RIVAL", "seq")}, written)
+        for path in sorted(written):
+            with self.subTest(path="/".join(path)):
+                node = rf.STANDING
+                for name in path[:-1]:
+                    node = node.nodes[name]
+                self.assertIn(path[-1], node.values | set(node.nodes))
 
     def test_the_race_file_and_the_join_record(self):
         keys = self._constants(self._source("RaceCore", "RaceManifest.cs"), "(?:Key|Node)")
