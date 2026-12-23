@@ -334,6 +334,27 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Whoever has a craft in the world keeps his space center (R1-27). Without a planetarium, as in the
+        /// editor, there are no live vessels and the saved ones count; when neither is there he keeps it too.
+        /// </summary>
+        [Theory]
+        [InlineData("Ship", null, true)]
+        [InlineData("SpaceObject", null, false)]
+        [InlineData("", null, false)]
+        [InlineData("", "Ship", false)]
+        [InlineData(null, "Ship", true)]
+        [InlineData(null, "SpaceObject,Unknown", false)]
+        [InlineData(null, "SpaceObject,EVA", true)]
+        [InlineData(null, "", false)]
+        [InlineData(null, null, true)]
+        public void ACraftInTheWorld_IsLookedForWhereTheSceneHasThem(string live, string saved, bool own)
+        {
+            IEnumerable<KeyValuePair<uint, VesselType>> Read(string types) => types?.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => new KeyValuePair<uint, VesselType>(4000000001, (VesselType)Enum.Parse(typeof(VesselType), t)));
+            Assert.Equal(own, ParsekRaceBoot.AnyOwnCraft(Read(live), Read(saved)));
+        }
+
+        /// <summary>
         /// The later of two on one site moves (multiplayer R1-27). The scene that stands stays as it was built.
         /// After it every way into a save of this folder leads to the new site, though the save itself still has
         /// the old one: a quickload to before the move is such a save.

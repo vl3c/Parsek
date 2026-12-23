@@ -183,6 +183,19 @@ namespace Parsek.InGameTests
                 + " ownVessel=" + ParsekRaceBoot.HasOwnVessel());
         }
 
+        [InGameTest(Category = "RaceEditor", Scene = GameScenes.EDITOR,
+            Description = "In the editor, where stock has no live vessels, a craft that stands in the world "
+                + "still counts as the player's own, so a player who has launched keeps his space center.")]
+        public void ACraftInTheWorldCountsInTheEditor()
+        {
+            int saved = HighLogic.CurrentGame?.flightState?.protoVessels?.FindAll(v => v.vesselType == VesselType.Ship).Count ?? 0;
+            if (saved == 0)
+                InGameAssert.Skip("requires a ship left in the world");
+            ParsekLog.Info(Tag, "ACraftInTheWorldCountsInTheEditor: ships=" + saved + " live=" + FlightGlobals.Vessels.Count
+                + " ownVessel=" + ParsekRaceBoot.HasOwnVessel());
+            InGameAssert.IsTrue(ParsekRaceBoot.HasOwnVessel(), "a craft in the world, asked from the editor");
+        }
+
         private static SitesState NextSites()
         {
             RaceLink next = ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadEnteredGame(GameScenes.EDITOR)).Link;

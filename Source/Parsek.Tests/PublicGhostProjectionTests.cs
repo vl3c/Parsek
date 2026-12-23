@@ -656,6 +656,20 @@ namespace Parsek.Tests
             Assert.DoesNotContain("selectedBellName", Project(own.Replace("name = " + module, "name = ModuleOther"), out reason));
         }
 
+        /// <summary>The builder on the other PC makes what the numbers say, so one no part needs stays here.</summary>
+        [Fact]
+        public void ASizeNoPartHas_IsNotShared()
+        {
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = side\nMODULE\n{\nname = ProceduralFairingSide\nnumSegs = 10000000\n"
+                + "noseConeSegments = 7\nmaxRad = 1e17\ncylEnd = 4\n}\n}"), out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("numSegs", shared);
+            Assert.DoesNotContain("maxRad", shared);
+            Assert.Contains("noseConeSegments = 7", shared);
+            Assert.Contains("cylEnd = 4", shared);
+        }
+
         [Fact]
         public void TheModulesThatShapeAPart_AreTheGhostBuildersOwn()
         {

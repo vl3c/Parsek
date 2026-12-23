@@ -1671,6 +1671,12 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
   within 1e-9 of 1, so a flight that stored an orbit there is refused. No committed recording has one.
 - **Numbers in the ghost file.** Only the values the ghost is placed or shaped by are looked at
   (`DropBadPlaces`), so a ship named Infinity or 1e20 plays.
+- **What a procedural part is shaped by** (Procedural Parts, Procedural Fairings, B9 Procedural Wings) goes to
+  the mod's own code, which builds whatever number is saved in one call: ten million segments of a fairing
+  would hang the reader's game. Such a value above 100000 is left out, and one of the six that count
+  pieces (`numSegs`, `numSideParts`, `baseConeSegments`, `noseConeSegments`, `cornerCount`, `nbRods`)
+  outside 1 to 100; the part then falls back to its own (`RacePayloadLimits.HoldsBadShapeNumber`, asked by the
+  loader and by the one who shares).
 - **Text limits.** Stock's `ConfigNode` parser overflows the stack on deep nesting and takes minutes over a
   few hundred kilobytes of blank lines, shared brace lines or values in one node.
   `SnapshotSidecarCodec.TryReadUntrusted` measures the text first; an own file is read as before.
@@ -2386,7 +2392,9 @@ How it is made:
 - **Flown decides, not shared.** Everybody writes an empty standing right after the join, before he can know of
   the other, so "has shared" would have pinned both. For another player it is a flight in his newest standing
   (`PlayerManifest.HasFlown`). For the player himself it is that, a committed or held-back flight, or a craft of
-  his in the world (`ParsekRaceBoot.HasOwnVessel`). While a mission is flown or waits for its merge the import
+  his in the world (`ParsekRaceBoot.HasOwnVessel`). In the editor the game's saved world is asked, because
+  stock has no live vessels there (`Game.Load` loads them only into a scene with a planetarium); when
+  neither can be read he does not move. While a mission is flown or waits for its merge the import
   does not conclude, and in a rewatch nothing is written, so nothing moves then.
 - **The move is one note, `MOVED { playerId siteSlot }` in `local.cfg`**, written by the driver
   (`RaceSyncDriver.Move`) before the message and the standing. When it cannot be written nothing has happened
@@ -2408,9 +2416,10 @@ off leaves nothing behind, so its player still moves, and the others do not know
 Gates: `RaceSlotsTests`, `RaceSessionTests`, `RaceSitesTests.AfterAMove_EveryWayIn_LeadsToTheNewSite`,
 `RaceSyncImportTests`, `RaceSyncSimulatorTests` (five told cases, and the drawn runs of `SimShape.Race`, whose
 players join on one site in one look), `RaceJoinPlanTests.WhoeverMoved_CountsWhereHeIsNow`. In-game cell
-`RaceExchange.AMoveCountsFromTheNextScene` on RACE-9.
+`RaceExchange.AMoveCountsFromTheNextScene` on RACE-9, and `RaceEditor.ACraftInTheWorldCountsInTheEditor` on
+SITES-3, where a rocket without a recording stands on the pad.
 
-Owed: RACE-9 with it; two real PCs that join at once.
+Owed: RACE-9 and SITES-3 with them; two real PCs that join at once.
 
 ## MP-RACE-FORMATS: the race formats are registered and frozen in a golden folder [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-12; no player-visible change]
 
@@ -2656,7 +2665,8 @@ loaded from the save's own files; every number field of every row is judged alik
 commits a flight in which stock pays her the first orbit of Kerbin, Bob joins, receives it and has her date on
 his board, Ana loads her save from before the flight and plays on, and the flight and the date leave the race.
 `RaceCommand action=sync` waits for the exchange instead of a dwell. `Race6LaneLogTests` plays the lane on two
-saves and a shared folder on the disk.
+saves and a shared folder on the disk. When the Space Center shares Ana's flight twice, the second share finds
+its files copied already (`files=0 of=3`): the lane takes both, and the first must have copied them all.
 
 She gets to orbit by `CheatTeleport op=orbit-direct`, 10 s instead of the ten minutes of a flown ascent. The price: the
 date carries the teleport's mark, so nobody holds the row and it gives no points.

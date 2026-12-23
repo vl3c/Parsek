@@ -57,6 +57,8 @@ namespace Parsek.Tests.Race
             Write("launchfromeditor refused reason=" + TestCommandEditorRoute.GateReason(LaunchFromEditorGate.SiteInvalid)
                 + " gate=" + LaunchFromEditorGate.SiteInvalid + " scene=EDITOR parts=5 unlocked=true site=" + Desert + " obstructing=0");
             Write(TestCommandEditorRoute.FormatLaunchCompleteLine("Jumping Flea", 7, "LaunchPad", "PRELAUNCH", 8.0));
+            ParsekLog.Info("RaceExchangeInGame", "ACraftInTheWorldCountsInTheEditor: ships=1 live=0 ownVessel=True");
+            ParsekLog.Info("TestRunner", InGameTestRunner.FormatBatchCompleteLine(1, 1, 0, 0, "RaceEditor", "EDITOR"));
             Write(TestCommandLaunchSiteProbe.FormatStartLine(
                 new LaunchSiteProbeRequest { Path = LaunchSiteProbePath.Editor, Press = LaunchSiteProbePress.Abort },
                 "EDITOR", "LaunchPad", 1, "Jumping Flea"));
@@ -78,7 +80,7 @@ namespace Parsek.Tests.Race
         {
             string text = Fly();
             string[] required = Patterns("required"), forbidden = Patterns("forbidden");
-            Assert.Equal(7, required.Length);
+            Assert.Equal(8, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(forbidden, p => Assert.DoesNotMatch(p, text));
         }
@@ -87,6 +89,7 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData("a cell that skipped", "total=3 passed=2 failed=0 skipped=1", "total=3 passed=1 failed=0 skipped=2")]
         [InlineData("no editor batch", "category=RaceLaunch scene=EDITOR", "category=RaceLaunch scene=SPACECENTER")]
+        [InlineData("his rocket not seen from the editor", "ownVessel=True", "ownVessel=False")]
         [InlineData("another site in the editor's list", "sites=LaunchPad", "sites=LaunchPad,Island_Airfield")]
         [InlineData("the desert launch let through", "launchfromeditor refused reason=\\S+", "launchfromeditor start")]
         [InlineData("the desert launch refused for another reason", "gate=SiteInvalid", "gate=NoShip")]

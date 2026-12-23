@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
@@ -286,15 +287,27 @@ namespace Parsek
 
         /// <summary>
         /// A craft of the player is in the loaded game's world. An asteroid or comet is nobody's, and a ghost
-        /// is a recording. The editor has no live vessels, so there the game itself is asked.
+        /// is a recording. Stock loads vessels only into a scene with a planetarium, but keeps the empty
+        /// FlightGlobals over the editor and the other scenes (decompiled <c>Game.Load</c>), so there the
+        /// game's saved world is asked.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool HasOwnVessel()
         {
-            if (FlightGlobals.fetch != null)
-                return FlightGlobals.Vessels.Exists(v => v != null && IsOwnCraft(v.vesselType, v.persistentId));
-            FlightState world = HighLogic.CurrentGame?.flightState;
-            return world != null && world.protoVessels.Exists(p => IsOwnCraft(p.vesselType, p.persistentId));
+            List<Vessel> live = HighLogic.LoadedSceneHasPlanetarium && FlightGlobals.fetch != null ? FlightGlobals.Vessels : null;
+            return AnyOwnCraft(
+                live?.Where(v => v != null).Select(v => new KeyValuePair<uint, VesselType>(v.persistentId, v.vesselType)),
+                HighLogic.CurrentGame?.flightState?.protoVessels?
+                    .Select(p => new KeyValuePair<uint, VesselType>(p.persistentId, p.vesselType)));
+        }
+
+        /// <summary>
+        /// The live vessels where the scene has them, else the saved ones. With neither list the answer is yes,
+        /// because no is what lets a space center move (R1-27).
+        /// </summary>
+        internal static bool AnyOwnCraft(IEnumerable<KeyValuePair<uint, VesselType>> live, IEnumerable<KeyValuePair<uint, VesselType>> saved)
+        {
+            return (live ?? saved)?.Any(v => IsOwnCraft(v.Value, v.Key)) ?? true;
         }
 
         private static bool IsOwnCraft(VesselType type, uint persistentId)

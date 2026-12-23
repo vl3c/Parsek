@@ -278,7 +278,9 @@ namespace Parsek
             if (value.IndexOf('{') >= 0 || value.IndexOf('}') >= 0 || value.IndexOf("//", StringComparison.Ordinal) >= 0)
                 return;
             // A name is a name, also one that reads like a number.
-            if (key != "name" && RacePayloadLimits.HoldsBadNumber(value))
+            if (key != "name" && (frame.HasShape
+                ? RacePayloadLimits.HoldsBadShapeNumber(key, value)
+                : RacePayloadLimits.HoldsBadNumber(value)))
             {
                 if (frame.Keys.Places.Contains(key))
                     Reason = ReasonBadNumber;

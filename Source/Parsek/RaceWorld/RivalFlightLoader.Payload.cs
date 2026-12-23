@@ -639,7 +639,8 @@ namespace Parsek
             {
                 for (int i = node.values.Count - 1; i >= 0; i--)
                 {
-                    if (node.values[i].name != "name" && RacePayloadLimits.HoldsBadNumber(node.values[i].value))
+                    if (node.values[i].name != "name"
+                        && RacePayloadLimits.HoldsBadShapeNumber(node.values[i].name, node.values[i].value))
                         node.values.Remove(node.values[i]);
                 }
             }

@@ -201,9 +201,10 @@ required = [
   # ---- one race, and Bob is the second player in it ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=p_[0-9a-f]{32} save=fresh-career-a slot=0 [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=p_[0-9a-f]{32} save=fresh-career-b slot=1 ",
 
-  # ---- Ana shares an empty save, then her flight with all its files ----
+  # ---- Ana shares an empty save, then her flight with all its files. When the Space Center shares once
+  #      more, that share finds the files there already: files=0 of the same number ----
   "\\[Race\\] Create: [\\s\\S]*?\\[RaceSync\\] exported seq=1 flights=0 trees=0 [\\s\\S]*?copied out seq=1 files=0 of=0\\s[\\s\\S]*?racecommand sync: lastSync=\\d{4}-\\S+Z ownSeq=1 ownFlights=0 rivals=0\\s[\\s\\S]*?MISSIONMARK label=race6-a-created ut=",
-  "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\1 ownFlights=\\2 rivals=0\\s[\\s\\S]*?listhandles kind=committed count=\\2 [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=",
+  "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s(?:[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=\\2 trees=1 [\\s\\S]*?copied out seq=\\4 files=0 of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\4|[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\1) ownFlights=\\2 rivals=0\\s[\\s\\S]*?listhandles kind=committed count=\\2 [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=",
 
   # ---- stock pays her the first orbit, and the date is the same on her board and on Bob's ----
   "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?Tool used in this flight: kind=CheatTeleport [\\s\\S]*?cheatteleport direct: [^\\n]* from=Kerbin to=Kerbin [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
