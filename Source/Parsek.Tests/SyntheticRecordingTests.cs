@@ -8783,6 +8783,117 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- spawn-missing-part: one landed ship with a part no install has -----
+        //
+        // The S14-G1 subject of CI-13. One committed single-recording tree, "Missing Part
+        // Lander": a crewed pod that settles onto the KSC grass (spawn-stack's spot, outside both
+        // KSC circles) and ends Landed. Its ghost snapshot is the pod alone, so the ghost builds;
+        // its end snapshot carries one more part whose name no part config has, the shape a save
+        // keeps after a parts mod is removed. The end must hold the ship before stock sees it.
+
+        internal const string SpawnMissingPartVesselName = "Missing Part Lander";
+        internal const string SpawnMissingPartRecordingId = "spawn-missing-part-a";
+        internal const string SpawnMissingPartPartName = "parsekTest.missingPart";
+        internal const string SpawnMissingPartCrew = "Bill Kerman";
+        /// <summary>Opens and ends this long after the save's clock.</summary>
+        internal const double SpawnMissingPartStartOffsetSeconds = 20.0;
+        internal const double SpawnMissingPartEndOffsetSeconds = 32.0;
+
+        internal static RecordingBuilder SpawnMissingPartRecording(double baseUT)
+        {
+            const string id = SpawnMissingPartRecordingId;
+            double t0 = baseUT + SpawnMissingPartStartOffsetSeconds;
+            double tEnd = baseUT + SpawnMissingPartEndOffsetSeconds;
+            var b = new RecordingBuilder(SpawnMissingPartVesselName)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic");
+            b.AddPoint(t0, SpawnStackLat, SpawnStackLon, SpawnStackAlt + 20.0);
+            b.AddPoint((t0 + tEnd) * 0.5, SpawnStackLat, SpawnStackLon, SpawnStackAlt + 2.0);
+            b.AddPoint(tEnd, SpawnStackLat, SpawnStackLon, SpawnStackAlt);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerminalPosition("Kerbin", SpawnStackLat, SpawnStackLon, SpawnStackAlt);
+            b.WithTerrainHeightAtEnd(SpawnStackAlt - 2.0);
+            b.WithGhostVisualSnapshot(SpawnMissingPartShip());
+            b.WithVesselSnapshot(SpawnMissingPartShip()
+                .AddPart(SpawnMissingPartPartName, position: "0,-1,0"));
+            return b;
+        }
+
+        private static VesselSnapshotBuilder SpawnMissingPartShip() =>
+            VesselSnapshotBuilder.CrewedShip(SpawnMissingPartVesselName, SpawnMissingPartCrew,
+                    pid: ScenarioWriter.DeriveVesselPersistentId(SpawnMissingPartRecordingId))
+                .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(SpawnMissingPartRecordingId))
+                .AsLanded(SpawnStackLat, SpawnStackLon, SpawnStackAlt);
+
+        [Fact]
+        public void SpawnMissingPart_EndSnapshotHoldsAPartNoInstallHasAndTheGhostDoesNot()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting =
+                name => name != SpawnMissingPartPartName;
+            VesselSpawner.ResetMissingPartsAnnouncedForTesting();
+            string dir = Path.Combine(Path.GetTempPath(), "parsek-spawn-missing-part-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                const double saveUT = 30.0;
+                Recording rec = MaterializeSpawnSafetyRecording(
+                    SpawnMissingPartRecording(saveUT), SpawnMissingPartRecordingId);
+                Assert.Equal(TerminalState.Landed, rec.TerminalStateValue);
+                Assert.True(rec.StartUT > saveUT, "the load must see the playhead before the start");
+                Assert.False(RewindInvoker.PartLoaderPrecondition.TryFindMissingParts(
+                    rec.GhostVisualSnapshot, out _), "the ghost must build");
+
+                // The same bytes the injector writes, read back.
+                var writer = new ScenarioWriter().WithV3Format();
+                writer.AddRecordingAsTree(SpawnMissingPartRecording(saveUT));
+                writer.WriteSidecarFiles(dir);
+                string recDir = Path.Combine(dir, "Parsek", "Recordings");
+                var loaded = new Recording { RecordingId = SpawnMissingPartRecordingId };
+                Assert.True(RecordingSidecarStore.LoadRecordingFilesFromPathsForTesting(
+                    loaded,
+                    Path.Combine(recDir, SpawnMissingPartRecordingId + ".prec"),
+                    Path.Combine(recDir, SpawnMissingPartRecordingId + "_vessel.craft"),
+                    Path.Combine(recDir, SpawnMissingPartRecordingId + "_ghost.craft")));
+                loaded.VesselName = rec.VesselName;
+                loaded.TerminalStateValue = rec.TerminalStateValue;
+
+                // The line CI-13 requires, from the gate itself.
+                Assert.True(VesselSpawner.TryHoldEndSpawnForMissingParts(loaded, 0, "FLIGHT"));
+                Assert.Contains(logLines, l => l.Contains(
+                    "End spawn held for missing parts (FLIGHT) #0 \"" + SpawnMissingPartVesselName +
+                    "\" rec=" + SpawnMissingPartRecordingId + ": missing=1 [" + SpawnMissingPartPartName +
+                    "] - no attempt counted (attempts=0), crew untouched, playerTold=now"));
+            }
+            finally
+            {
+                VesselSpawner.ResetMissingPartsAnnouncedForTesting();
+                RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = null;
+                ParsekLog.ResetTestOverrides();
+                if (Directory.Exists(dir))
+                    Directory.Delete(dir, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>spawn-missing-part</c> preset behind <c>CI-13</c>:
+        /// <see cref="SpawnMissingPartRecording"/> as one committed single-recording tree, no
+        /// RewindPoint sidecar. Same env contract and guarded purge as every sibling injector.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("spawn-missing-part-fixture")]
+        public void InjectSpawnMissingPart()
+        {
+            InjectSingleSubjectPreset("spawn-missing-part-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(SpawnMissingPartRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + SpawnMissingPartVesselName, content);
+                    Assert.Contains(SpawnMissingPartRecordingId, content);
+                });
+        }
+
         // ----- future-recording-map: one recording that starts well after the save's clock -----
         //
         // The subject of FRM-1-future-recording-draws-nothing-early (todo

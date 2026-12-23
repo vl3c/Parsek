@@ -716,8 +716,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Regenerate per-part identity fields (persistentId, flightID, missionID, launchID)
-        /// on all PART sub-nodes. Returns old→new persistentId mapping for robotics patching. (#234)
+        /// Regenerate per-part identity fields (persistentId, flightID, missionID)
+        /// on all PART sub-nodes. <c>launchID</c> is left as launched: stock reads it only to tell
+        /// whether a ship is newer than a contract that asks for a new one
+        /// (<c>VesselUtilities.VesselLaunchedAfterID</c>), and a returning ship is not.
+        /// Returns old→new persistentId mapping for robotics patching. (#234)
         /// When <paramref name="uidMap"/> is non-null it receives the old -> new part flightID
         /// (<c>uid</c>) mapping, for the dock records that name parts by flightID.
         /// Delegate injection allows pure unit testing without KSP runtime.
@@ -727,14 +730,12 @@ namespace Parsek
             Func<uint> generatePersistentId,
             Func<uint> generateFlightId,
             uint missionId,
-            uint launchId,
             Dictionary<uint, uint> uidMap = null)
         {
             var pidMap = new Dictionary<uint, uint>();
             if (spawnNode == null) return pidMap;
 
             string mid = missionId.ToString(CultureInfo.InvariantCulture);
-            string lid = launchId.ToString(CultureInfo.InvariantCulture);
 
             foreach (ConfigNode partNode in spawnNode.GetNodes("PART"))
             {
@@ -762,10 +763,28 @@ namespace Parsek
                     uidMap[oldUid] = newUid;
                 partNode.SetValue("uid", newUid.ToString(CultureInfo.InvariantCulture), true);
                 partNode.SetValue("mid", mid, true);
-                partNode.SetValue("launchID", lid, true);
             }
 
             return pidMap;
+        }
+
+        /// <summary>The lowest and highest <c>launchID</c> on the node's parts, for a log line
+        /// ("7", "7..9", "none"). Pure.</summary>
+        internal static string DescribeLaunchNumbers(ConfigNode vesselNode)
+        {
+            uint low = uint.MaxValue, high = 0;
+            foreach (ConfigNode partNode in vesselNode.GetNodes("PART"))
+                if (uint.TryParse(partNode.GetValue("launchID"), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out uint number))
+                {
+                    low = Math.Min(low, number);
+                    high = Math.Max(high, number);
+                }
+            if (low > high)
+                return "none";
+            return low == high
+                ? low.ToString(CultureInfo.InvariantCulture)
+                : string.Format(CultureInfo.InvariantCulture, "{0}..{1}", low, high);
         }
 
         /// <summary>

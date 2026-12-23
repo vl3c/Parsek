@@ -210,6 +210,90 @@ namespace Parsek
                 : ParsekFlight.PostSwitchAutoRecordArmDecision.ArmOutsider;
         }
 
+        /// <summary>
+        /// Pure: why the flight-ready setup leaves the first-change watch off, or null to arm it.
+        /// The scene's own vessel change arms it too, but the flight-ready reset clears that one,
+        /// so a ship no saved flight owns, flown from the Tracking Station or a Space Center
+        /// marker, would record nothing while it stays on the ground. Off where something else
+        /// owns the next start: a tree or a restore in this scene, a Re-Fly, a ship on the pad
+        /// (its launch or first stage starts it) and a ship a saved flight owns (the 1 Hz
+        /// committed-tree retry takes it over).
+        /// </summary>
+        internal static string FlightReadyWatchSkipReason(
+            bool restoreScheduled,
+            bool hasActiveTree,
+            bool hasPendingTree,
+            bool reFlyActive,
+            bool onThePad,
+            bool freshRollout,
+            bool savedFlightOwnsVessel,
+            ParsekFlight.PostSwitchAutoRecordArmDecision armDecision)
+        {
+            if (restoreScheduled) return "restore-scheduled";
+            if (hasActiveTree) return "active-tree";
+            if (hasPendingTree) return "pending-tree";
+            if (reFlyActive) return "re-fly";
+            if (onThePad) return "on-the-pad";
+            if (freshRollout) return "fresh-rollout";
+            if (savedFlightOwnsVessel) return "saved-flight-owns-vessel";
+            return armDecision == ParsekFlight.PostSwitchAutoRecordArmDecision.ArmOutsider
+                ? null
+                : "not-armable";
+        }
+
+        /// <summary>
+        /// The last step of the flight-ready setup: arms the first-change watch for the ship the
+        /// scene opened on, unless <see cref="FlightReadyWatchSkipReason"/> names another owner.
+        /// </summary>
+        internal void ArmPostSwitchAutoRecordAtFlightReady()
+        {
+            Vessel vessel = FarWatchPlayerVessel.Resolve();
+            if (vessel == null)
+            {
+                ParsekLog.Verbose("Flight", "Flight-ready watch not armed: no active vessel");
+                return;
+            }
+
+            uint pid = vessel.persistentId;
+            bool ghost = GhostMapPresence.IsGhostOrDroneVessel(pid);
+            var armDecision = EvaluatePostSwitchAutoRecordArmDecision(
+                ShouldArmPostSwitchAutoRecord(
+                    ParsekSettings.Current?.autoRecordOnFirstModificationAfterSwitch != false,
+                    host.IsRecording,
+                    hasNewVessel: true,
+                    newVesselIsGhost: ghost),
+                trackedInActiveTree: false,
+                newVesselIsEva: vessel.isEVA);
+            string skip = FlightReadyWatchSkipReason(
+                restoreScheduled: ParsekFlight.restoringActiveTree
+                    || ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady
+                        != ParsekScenario.ActiveTreeRestoreMode.None,
+                hasActiveTree: host.activeTree != null,
+                hasPendingTree: PendingTreeSlot.HasPendingTree,
+                reFlyActive: RewindInvokeContext.Pending
+                    || ParsekScenario.Instance?.ActiveReFlySessionMarker != null,
+                onThePad: vessel.situation == Vessel.Situations.PRELAUNCH,
+                freshRollout: pid != 0u && pid == SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid,
+                savedFlightOwnsVessel: ParsekFlight.TryFindCommittedTreeForSpawnedVessel(
+                    RecordingStore.CommittedTrees, pid, out _, out _,
+                    vessel.id != Guid.Empty ? vessel.id.ToString("N") : null),
+                armDecision: armDecision);
+            if (skip != null)
+            {
+                ParsekLog.Info("Flight",
+                    $"Flight-ready watch not armed: vessel='{vessel.vesselName}' pid={pid} " +
+                    $"sit={vessel.situation} reason={skip} recording={host.IsRecording} " +
+                    $"ghost={ghost} eva={vessel.isEVA}");
+                return;
+            }
+
+            ArmPostSwitchAutoRecord(
+                vessel,
+                "flight ready with nothing recording",
+                trackedInActiveTree: false,
+                freshStartParentRecordingId: null);
+        }
+
         internal static ParsekFlight.PostSwitchAutoRecordSuppressionReason EvaluatePostSwitchAutoRecordSuppression(
             bool autoRecordOnFirstModificationAfterSwitchEnabled,
             bool isRecording,

@@ -83,6 +83,7 @@ id = "RW-5-rewind-refly-discard"
 #   185800     WarpToUT at the Space Center (RW-1's reason: clear of the fixture's last rows).
 #   H          launch ~185800.1, StartRecording, warp in flight to 186000, commit, recover.
 #   F          ~186000.3 at the Space Center: accept f1fb89dc (+37500).
+#   X          launch ~186001 unrecorded, recovered at once (the higher launch counter).
 #   rewind     InvokeRewindToLaunch tree=latest: clock ~185785.2.
 #   G          launch ~185785.4 (rollout -3982 expected), StartRecording, decouple, 1x to
 #              185797, StopRecording, CommitTree, StashSlot slot 0.
@@ -231,6 +232,25 @@ id = "RW-5-rewind-refly-discard"
 # (7) recordings window 37..37; (8) operator, ~15 min expected; (9) flight_efficiency.py after
 # the first green flight.
 #
+# ADDED 2026-12-23, FLIGHT OWED (todo DESIGN-REVIEW-2026-12-23, X2-G2: the launch counter went
+# back over a rewind, so the next ship read as launched before a contract that asks for a new
+# one). Launch X: one more Jumping Flea, unrecorded (autoRecordOnLaunch is false), launched and
+# recovered at ~186001 after F and before the rewind, so the game left holds a higher counter
+# than the save the rewind loads. Stock raises Game.launchID once per launch
+# (ShipConstruction.AssembleForLaunch, decompiled ShipConstruction.cs:1086); the host's save has
+# launchID = 14 (persistent.sfs:15), so H's launch makes it 15 (what H's rewind save holds) and
+# X's makes it 16. LaunchCounterCarry.KeepHigher (Rewind/LaunchCounterCarry.cs) then prints
+#   Rewind: launch counter save=15 before=16 now=16        (the rewind keeps X's number)
+#   Re-Fly: launch counter save=17 before=17 now=17        (G raised it to 17 before the split)
+#   DiscardReFly: launch counter save=17 before=17 now=17
+# The required token relates the three by backreference and pins no number. ON THE OLD CODE
+# none of the three lines exists, so the token is missing and the run reds on it alone (the
+# rewind went on with 15 and G was handed X's number 16).
+# X's own ledger rows (rollout -2932, recovery +2932, both ahead of the rewound clock) sit
+# more than 60 s from H's rollout (185800) and from the check Flea's (186100), clear of the
+# rollout adoption window (LedgerRolloutAdoption), and every pool pin below is a
+# backreference or a floor, so no other pin moves.
+#
 # STATUS: LIVE-PROVEN 2026-10-28 on the fix, `2026-10-28_1200` PASS attempt 1 (DLL 0216c8e5 built from 530e783, the Discard Re-fly pool fix). The CS Flea Probe pad decouple
 # authored the rewind point, the Re-Fly started (by-design lift 150632.18 -> 191064.18), the pad
 # EVA world-first was earned, and the Discard Re-fly returned the walk to 150632.18 with the rewind
@@ -243,7 +263,7 @@ id = "RW-5-rewind-refly-discard"
 # pool loss (PatchFunds 150632.2 -> 110200.2, a -40432 leak row). Original note: every pinned literal is
 # derived from source (file:line above), the host and the flown RW-1 / RW-2 / RW-3 logs.
 tier = "operator"
-description = "Rewind ledger campaign, a Re-Fly started and discarded inside a rewound timeline (plan row 8): on cs-career-mun4 a pad flight H is recorded and committed and a contract accepted at the Space Center; after a Rewind-to-Launch a two-command craft G is recorded on the pad, decoupled into two controllable vessels (a rewind point), committed and its pod slot stashed; a Re-Fly of that slot earns Kerbin's SurfaceEVA world-first from the ladder, then Discard Re-fly restores the ledger to exactly the pools and row count it held before the Re-Fly started, with G's recordings, rows and rewind point kept and nothing superseded or tombstoned; warping past the committed rows applies each once and LedgerGroundTruth closes the career."
+description = "Rewind ledger campaign, a Re-Fly started and discarded inside a rewound timeline (plan row 8): on cs-career-mun4 a pad flight H is recorded and committed, a contract accepted at the Space Center and one more Flea launched and recovered unrecorded (the launch counter must not go back over the rewind, the Re-Fly start or the discard); after a Rewind-to-Launch a two-command craft G is recorded on the pad, decoupled into two controllable vessels (a rewind point), committed and its pod slot stashed; a Re-Fly of that slot earns Kerbin's SurfaceEVA world-first from the ladder, then Discard Re-fly restores the ledger to exactly the pools and row count it held before the Re-Fly started, with G's recordings, rows and rewind point kept and nothing superseded or tombstoned; warping past the committed rows applies each once and LedgerGroundTruth closes the career."
 instanceProfile = "stock-tree"
 tags = ["RW-5", "career", "ledger", "rewind", "rewind-to-launch", "refly", "discard-refly",
         "revert-dialog", "stash", "unfinished-flights", "controlled-child", "milestone", "eva",
@@ -258,10 +278,10 @@ craft = []
 [driver]
 kind = "seam"
 
-# Budget arithmetic: 300 LoadGame + 5 x 120 warps + 3 x (120 GoToEditor + 180 LaunchFromEditor)
-# + 2 x 180 StartRecording + 2 x 120 CommitTree + 120 Recover + 60 KscAction + 300 rewind
+# Budget arithmetic: 300 LoadGame + 5 x 120 warps + 4 x (120 GoToEditor + 180 LaunchFromEditor)
+# + 2 x 180 StartRecording + 2 x 120 CommitTree + 2 x 120 Recover + 60 KscAction + 300 rewind
 # + 300 InvokeRewind + 120 EvaExit + 240 EvaBoard + 300 ReFlyRevert + 2 x 120 TS recover
-# + 9 x 120 SaveGame + 540 RunTests = 5900; runtime 7000 adds the inert steps and FlushAndQuit.
+# + 9 x 120 SaveGame + 540 RunTests = 6320; runtime 7500 adds the inert steps and FlushAndQuit.
 steps = [
   # scene = "spacecenter": the host's three vessels are Mun debris (RW-1's boot).
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
@@ -288,6 +308,12 @@ steps = [
   { cmd = "KscAction",      args = { action = "accept-contract", contract = "f1fb89dc-a471-42cf-94da-de4bb1080512" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "rw5-f-committed" },                          expect = "OK" },
   { cmd = "SaveGame",       args = { name = "rw05-02-after-f-accept" },                   expect = "OK", budget = 120 },
+
+  # ---- X: one more launch, unrecorded, recovered at once (the launch counter, X2-G2) ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "x",             expect = "OK", budget = 180 },
+  { cmd = "Recover",        args = { pid = "${x.pid}" },                                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw5-x-recovered" },                          expect = "OK" },
 
   # ---- the rewind to H's launch ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
@@ -383,9 +409,9 @@ count = { min = 37, max = 37 }
 
 [expectations.logContracts]
 required = [
-  # ---- three Flea-family launches: H and the check (the Jumping Flea), G (CS Flea Probe) ----
-  "\\A(?:[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH){2}",
-  "\\A(?:[\\s\\S]*?Game state: FundsChanged -2932 \\(VesselRollout\\)){2}",
+  # ---- four Flea-family launches: H, X and the check (the Jumping Flea), G (CS Flea Probe) ----
+  "\\A(?:[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH){3}",
+  "\\A(?:[\\s\\S]*?Game state: FundsChanged -2932 \\(VesselRollout\\)){3}",
   "Game state: FundsChanged \\+2932 \\(VesselRecovery\\)[\\s\\S]*?MISSIONMARK label=rw5-h-committed ut=",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=",
 
@@ -398,6 +424,11 @@ required = [
   "MISSIONMARK label=rw5-f-committed ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rw5-rewound ut=",
   "MISSIONMARK label=rw5-f-committed ut=[\\s\\S]*?Load classified: early=PlainRewind refined=PlainRewind [\\s\\S]*?MISSIONMARK label=rw5-rewound ut=",
   "invokerewindtolaunch invoking tree=[0-9a-f]{32} rec=[0-9a-f]{32} startUT=1858[0-9]{2}\\.[0-9] - plain Rewind-to-Launch \\(NOT a Re-Fly\\)",
+
+  # ---- the launch counter (X2-G2): the rewind keeps X's number, and neither the Re-Fly start
+  # nor Discard Re-Fly lowers G's ----
+  "MISSIONMARK label=rw5-f-committed ut=[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [\\s\\S]*?Game state: FundsChanged \\+2932 \\(VesselRecovery\\)[\\s\\S]*?MISSIONMARK label=rw5-x-recovered ut=",
+  "\\[Rewind\\] Rewind: launch counter save=([0-9]+) before=(?!\\1 )([0-9]+) now=\\2(?![0-9])[\\s\\S]*?\\[Rewind\\] Re-Fly: launch counter save=(?!\\2 )([0-9]+) before=\\3 now=\\3(?![0-9])[\\s\\S]*?\\[Rewind\\] DiscardReFly: launch counter save=\\3 before=\\3 now=\\3(?![0-9])",
 
   # ---- G: launched, its stand decoupled on the pad into a second controllable vessel ----
   "MISSIONMARK label=rw5-rewound ut=[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=CS Flea Probe pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
@@ -572,7 +603,7 @@ supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [runtime]
-budgetSeconds = 7000
+budgetSeconds = 7500
 
 [retry]
 policy = "once"

@@ -297,6 +297,7 @@ namespace Parsek
                 // active vessel focused. The deferred post-load Strip then
                 // switches focus to the slot's target vessel.
                 DifficultySettingsCarry.ApplyTo(game, liveParameters, "Re-Fly");
+                LaunchCounterCarry.KeepHigher(game, HighLogic.CurrentGame, "Re-Fly");
                 RewindMissingScenarios.AddTo(game, "Re-Fly");
                 int activeIdx = game.flightState != null ? game.flightState.activeVesselIdx : 0;
                 if (activeIdx < 0)

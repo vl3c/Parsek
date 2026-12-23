@@ -478,7 +478,7 @@ namespace Parsek.Tests
 
             uint nextUid = 900, nextPid = 50;
             var uidMap = new Dictionary<uint, uint>();
-            VesselSnapshotOps.RegeneratePartIdentities(v, () => nextPid++, () => nextUid++, 7u, 8u, uidMap);
+            VesselSnapshotOps.RegeneratePartIdentities(v, () => nextPid++, () => nextUid++, 7u, uidMap);
             Assert.Equal(900u, uidMap[100]);
             Assert.Equal(901u, uidMap[200]);
 
@@ -533,7 +533,7 @@ namespace Parsek.Tests
 
             uint nextUid = 900, nextPid = 50;
             var uidMap = new Dictionary<uint, uint>();
-            VesselSnapshotOps.RegeneratePartIdentities(v, () => nextPid++, () => nextUid++, 7u, 8u, uidMap);
+            VesselSnapshotOps.RegeneratePartIdentities(v, () => nextPid++, () => nextUid++, 7u, uidMap);
             Assert.Equal(902u, uidMap[300]);
 
             Assert.Equal(1, VesselSnapshotOps.RemapSeatOccupantUids(v, uidMap));

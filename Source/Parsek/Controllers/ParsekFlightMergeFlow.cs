@@ -973,7 +973,8 @@ namespace Parsek
             // (both route through CommitTreeFlight); the merge-dialog path
             // hooks in MergeDialog.MergeCommit. Internally gated (test batch,
             // restore window, prompted-once, dismissed) and never throws.
-            Logistics.RouteRunPrompt.NotifyTreeCommitted(committedTree);
+            using (SettledSceneNotices.SceneChangeFollows(leavesFlightScene))
+                Logistics.RouteRunPrompt.NotifyTreeCommitted(committedTree);
         }
 
         /// <summary>

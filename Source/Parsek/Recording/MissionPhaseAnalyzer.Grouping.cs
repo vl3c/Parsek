@@ -21,6 +21,9 @@ namespace Parsek
         internal const double DriveMergeSeconds = 60.0;
 
         internal const string RuleAbortedAscent = "aborted-ascent";
+        internal const string RuleTouchdown = "touchdown";
+        // A launch that drove away from its pad or runway and did not take off.
+        internal const string RuleLaunchDrive = "launch-drive";
 
         private sealed class Mark
         {
@@ -124,7 +127,7 @@ namespace Parsek
             }
             bool lastItem = k == ctx.Items.Count - 1;
             if (lastItem && it.End - it.Start < SurfaceFoldSeconds) return;
-            Begin(st, it.Start, ProfilePhaseKind.SurfaceStay, it.Body, "touchdown");
+            Begin(st, it.Start, ProfilePhaseKind.SurfaceStay, it.Body, RuleTouchdown);
         }
 
         // A takeoff is a launch, a suborbital flight or an atmospheric flight depending on what
@@ -430,7 +433,9 @@ namespace Parsek
         // ------------------------------------------------------------------ docks
 
         // A dock cuts the line into a Docked phase up to the undock (or the line's end); the
-        // phase that was flying resumes after the undock (a rendezvous resumes as the orbit).
+        // phase that was flying resumes after the undock (a rendezvous resumes as the orbit, and
+        // a launch that docked before it left the ground resumes as a stay on the surface: it is
+        // no longer waiting for its launch, and a Prelaunch phase has no row).
         private static void ApplyDockMarks(GroupState st)
         {
             var docks = new List<ProfileAnchorInput>();
@@ -454,7 +459,8 @@ namespace Parsek
                 });
                 if (undock == null || resume == null) continue;
                 ProfilePhaseKind kind = resume.Kind == ProfilePhaseKind.Rendezvous || resume.Kind == ProfilePhaseKind.Docked
-                    ? ProfilePhaseKind.Orbit : resume.Kind;
+                    ? ProfilePhaseKind.Orbit
+                    : resume.Kind == ProfilePhaseKind.Prelaunch ? ProfilePhaseKind.SurfaceStay : resume.Kind;
                 InsertMark(st.Marks, new Mark { UT = undock.UT, Kind = kind, Body = resume.Body, Rule = "undock" });
             }
         }
@@ -603,10 +609,21 @@ namespace Parsek
 
         private static void BuildSubPhases(Ctx ctx, GroupState st)
         {
-            foreach (ProfilePhase p in ctx.Plan.Phases)
+            List<ProfilePhase> phases = ctx.Plan.Phases;
+            for (int i = 0; i < phases.Count; i++)
             {
+                ProfilePhase p = phases[i];
+                bool docksNext = i + 1 < phases.Count && phases[i + 1].Kind == ProfilePhaseKind.Docked;
                 if (p.Kind == ProfilePhaseKind.Transfer) AddFlybys(ctx, p);
-                if (p.Kind == ProfilePhaseKind.SurfaceStay) AddDrives(ctx, p);
+                if (p.Kind == ProfilePhaseKind.SurfaceStay) AddDrives(ctx, p, docksNext);
+                if (p.Kind != ProfilePhaseKind.Prelaunch || !(docksNext || i + 1 == phases.Count)) continue;
+                // A rover: it left the pad on its wheels. Its Prelaunch has no row for the drive
+                // to hang under, so what it did there is a stay on the surface. A launch that
+                // takes off keeps its Prelaunch, taxi and takeoff roll included.
+                AddDrives(ctx, p, docksNext);
+                if (p.SubPhases.Count == 0) continue;
+                p.Kind = ProfilePhaseKind.SurfaceStay;
+                p.Rule = RuleLaunchDrive;
             }
             foreach (ProfileSpan span in st.AtmosphericFlybys)
             {
@@ -651,8 +668,9 @@ namespace Parsek
         }
 
         // A drive is surface motion inside a surface stay (a takeoff or landing roll at the
-        // stay's edge is not one); stop-go runs closer than DriveMergeSeconds merge.
-        private static void AddDrives(Ctx ctx, ProfilePhase p)
+        // stay's edge is not one); stop-go runs closer than DriveMergeSeconds merge. docksNext:
+        // the stay ends at a dock, so the vessel drove up to it on the ground.
+        private static void AddDrives(Ctx ctx, ProfilePhase p, bool docksNext)
         {
             Sec runFirst = null, runLast = null;
             foreach (Sec s in ctx.Secs)
@@ -664,19 +682,21 @@ namespace Parsek
                     runLast = s;
                     continue;
                 }
-                AddDrive(ctx, p, runFirst, runLast);
+                AddDrive(ctx, p, runFirst, runLast, docksNext);
                 runFirst = runLast = s;
             }
-            AddDrive(ctx, p, runFirst, runLast);
+            AddDrive(ctx, p, runFirst, runLast, docksNext);
         }
 
-        private static void AddDrive(Ctx ctx, ProfilePhase p, Sec first, Sec last)
+        private static void AddDrive(Ctx ctx, ProfilePhase p, Sec first, Sec last, bool docksNext)
         {
             if (first == null || last == null) return;
             if (last.End - first.Start <= DriveMinSeconds) return;
-            bool atStart = first.Start <= p.StartUT + 1.0 && p.StartUT > ctx.Plan.StartUT + 1.0;
-            bool atEnd = last.End >= p.EndUT - 1.0 && p.EndUT < ctx.PhasesEndUT - 1.0;
-            if (atStart || atEnd) return;
+            // A roll touches the flight it belongs to: the landing before the stay, or the takeoff
+            // after it. A stay that opens at the line's start or at an undock had no landing.
+            bool landingRoll = first.Start <= p.StartUT + 1.0 && p.Rule == RuleTouchdown;
+            bool takeoffRoll = last.End >= p.EndUT - 1.0 && p.EndUT < ctx.PhasesEndUT - 1.0 && !docksNext;
+            if (landingRoll || takeoffRoll) return;
             double meters = SurfaceDistance(ctx, first, last);
             if (double.IsNaN(meters) || meters <= DriveMinMeters) return;
             p.SubPhases.Add(new ProfilePhase

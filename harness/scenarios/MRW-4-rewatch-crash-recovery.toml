@@ -58,6 +58,19 @@ id = "MRW-4-rewatch-crash-recovery"
 #      attempt 1 (505 s wall, `leftAlone=1`) and, on the final code, `2026-12-15_2331` PASS attempt 1 (488 s).
 #   3. The save boot 2 loads equals the save before the entry (careerCompare mrw4-ref vs
 #      mrw4-after, gating), and saving works after the recovery.
+#   4. (added 2026-12-23, flown `2026-12-23_0444` PASS, todo DESIGN-REVIEW-2026-12-23, S6-G1: a Rewatch of a
+#      mission whose ghosts are switched off showed an empty pad) The mission's ghosts are
+#      switched off (`UiAction op=playback state=false`, the Recordings tab's own writer)
+#      before mrw4-ref is saved. The visit switches them on for itself (`ghosts switched on
+#      for the visit mission=<id> count=<n> of <m>`, RewatchSession.ShowMissionGhostsForVisit,
+#      after the return point was copied), the root's ghost stands on the pad through the
+#      countdown (`[Engine] Pre-start hold: ghost #<i> ... drawn at its first point`), and
+#      after the crash the switches are off again: in boot 2 the same op reads `changed=0`, so
+#      every recording of the recovered save was already off. ON THE OLD CODE the first two
+#      lines are missing (the engine leaves a switched-off recording before the hold,
+#      GhostPlaybackEngine.UpdatePlaybackEntry's skipGhost return), so that token reds. The
+#      wait to 2 s past the root's start (about 12 s from the countdown's 10 s) is there for
+#      the ghost to be drawn before boot 1 quits.
 #
 # LOG VALIDATION: the C# validator reads the latest session only (boot 2's); boot 2 records
 # nothing, so its REC rules are suppressed (hlib.spec_expects_live_recording_in_last_boot).
@@ -65,8 +78,9 @@ id = "MRW-4-rewatch-crash-recovery"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: MRW-1's prefix up to the start; a lane of its own because it quits.
-#   2 no idle waits: none; the relaunch waits for the exit (bounded at 120 s).
-#   3 minimal dwells: no warp; the abandon follows the start.
+#   2 no idle waits: one explicit-UT WarpToUT keyed on the captured root start (the ghost
+#     on the pad, item 4); the relaunch waits for the exit (bounded at 120 s).
+#   3 minimal dwells: 2 s past the root's start.
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
 #   7 tight windows: verified pinned, the folder pinned, counts non-zero.
@@ -74,7 +88,7 @@ id = "MRW-4-rewatch-crash-recovery"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch crash recovery on b1-pad-craft, the first two-boot lane: B1's pad hop records a mission; at the Space Center Rewatch op=start enters the rewatch and op=abandon quits the game mid-rewatch, keeping the return point; run.py relaunches KSP on the same install without re-staging; boot 2's main-menu recovery puts the folder back (verified) with its one screen message, and the save it loads equals the save before the entry (careerCompare). First flown 2026-12-01 (`2026-12-01_1918`): the facility, the verified recovery and careerCompare green; the recovery's screen message was dropped (todo REWATCH-RECOVERY-MESSAGE-NOT-SHOWN), fixed on this branch: it now posts from a later main-menu frame."
+description = "Mission Rewatch crash recovery on b1-pad-craft, the first two-boot lane: B1's pad hop records a mission whose ghosts are then switched off; at the Space Center Rewatch op=start enters the rewatch, which shows them for the visit, and op=abandon quits the game mid-rewatch, keeping the return point; run.py relaunches KSP on the same install without re-staging; boot 2's main-menu recovery puts the folder back (verified) with its one screen message, and the save it loads equals the save before the entry (careerCompare). First flown 2026-12-01 (`2026-12-01_1918`): the facility, the verified recovery and careerCompare green; the recovery's screen message was dropped (todo REWATCH-RECOVERY-MESSAGE-NOT-SHOWN), fixed on this branch: it now posts from a later main-menu frame."
 instanceProfile = "stock-minimal"
 tags = ["MRW-4", "rewatch", "two-boot", "relaunch", "crash-recovery", "save-compare", "flown"]
 
@@ -89,8 +103,8 @@ mission = "b1_pad_hop"
 
 # `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
 # Budget arithmetic: boot 1 LoadGame 240 + mission 900 + ExitToSpaceCenter 120 + SaveGame
-# 120 + Rewatch start 300 + status + abandon + the exit wait 120; boot 2's boot and
-# LoadGame 300 + SaveGame 120 + FlushAndQuit; about 2300; runtime 3000.
+# 120 + Rewatch start 300 + WarpToUT 120 + status + abandon + the exit wait 120; boot 2's
+# boot and LoadGame 300 + SaveGame 120 + FlushAndQuit; about 2500; runtime 3200.
 steps = [
   # ---- boot 1 ----
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
@@ -100,9 +114,13 @@ steps = [
   { phase = "mission",                                                                     expect = "MISSION-OK", budget = 900 },
   # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # S6-G1: the player has this mission's ghosts switched off when pressing Rewatch.
+  { cmd = "UiAction",          args = { op = "playback", state = "false" },                expect = "OK" },
   # The reference save: the save as it stands before the entry.
   { cmd = "SaveGame",          args = { name = "mrw4-ref" },                               expect = "OK", budget = 120 },
-  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },                   expect = "OK", budget = 300 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  # Through the countdown and 2 s past the liftoff at 1x, so the root's ghost is drawn.
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+2}", maxRate = "1" },           expect = "OK", budget = 120 },
   # The start's OK is state=Watching with the drone adopted; status reads it once more.
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   # Boot 1 ends here: OK, then the game quits mid-rewatch keeping the return point.
@@ -110,6 +128,8 @@ steps = [
   # ---- boot 2: the recovery addon ran at the main menu before this LoadGame ----
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame",          args = { name = "mrw4-after" },                             expect = "OK", budget = 120 },
+  # The recovered save has the ghosts off as the player left them: nothing is left to switch.
+  { cmd = "UiAction",          args = { op = "playback", state = "false" },                expect = "OK" },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
 
@@ -148,6 +168,10 @@ required = [
   "\\[Rewatch\\] Rewinding mission=[0-9a-z_]+ root=[0-9a-z_]+ save=parsek_rw_",
   "\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin ",
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # S6-G1: the ghosts are off before the entry, on for the visit, and one stands on the pad.
+  "uiaction playback recording=all state=false changed=[1-9][0-9]* total=[1-9][0-9]*[\\s\\S]*?\\[Rewatch\\] Return point saved [\\s\\S]*?\\[Rewatch\\] ghosts switched on for the visit mission=[0-9a-z_]+ count=[1-9][0-9]* of [1-9][0-9]*[\\s\\S]*?\\[Engine\\] Pre-start hold: ghost #[0-9]+ \"[^\"\\r\\n]*\" drawn at its first point [\\s\\S]*?\\[Rewatch\\] Quit state=",
+  # S6-G1: after the crash recovery every recording is switched off again.
+  "\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*?savegame name=mrw4-after [\\s\\S]*?uiaction playback recording=all state=false changed=0 total=[1-9][0-9]*",
   "rewatch abandon: OK, then the game quits mid-rewatch",
   "\\[Rewatch\\] Quit state=[A-Za-z]+: the seam's abandon keeps the return point for the next start's recovery",
   # Boot 2: the recovery put the folder back, verified, and showed its one message.
@@ -180,7 +204,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 3000
+budgetSeconds = 3200
 
 [retry]
 policy = "none"
