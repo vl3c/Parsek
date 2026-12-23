@@ -272,7 +272,8 @@ namespace Parsek
         /// Regenerate vessel identity fields to avoid PID collisions with the original vessel.
         /// After revert, the original vessel is back on the pad with the same PIDs.
         /// Spawning a copy with identical PIDs causes map view / tracking station issues.
-        /// Regenerates vessel-level GUID + per-part persistentId/flightID/missionID/launchID (#234),
+        /// Regenerates vessel-level GUID + per-part persistentId/flightID/missionID (#234; the
+        /// parts keep the launch numbers they were launched with),
         /// cleans old PIDs from global registry (#237), patches robotics references (#238).
         /// The fresh guid is linked to the source recording's guid (a Spawn link, design
         /// vessel names 7.5; the snapshot's own guid when no recording is known), and the
@@ -309,11 +310,10 @@ namespace Parsek
                 return uidMap;
             }
             uint missionId = (uint)Guid.NewGuid().GetHashCode();
-            uint launchId = game.launchID++;
             var pidMap = VesselSnapshotOps.RegeneratePartIdentities(spawnNode,
                 () => FlightGlobals.GetUniquepersistentId(),
                 () => ShipConstruction.GetUniqueFlightID(game.flightState),
-                missionId, launchId, uidMap);
+                missionId, uidMap);
 
             // Ground-science parts name their controller part by persistentId: unlink them and
             // queue the cluster for registration (todo REWIND-RESTORED-WORLD-PHASE-3).
@@ -342,7 +342,8 @@ namespace Parsek
                 (roboticsPatched > 0 ? $", {roboticsPatched} robotics ref(s) patched" : "") +
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
                 $" scienceDataRemapped={scienceDataRemapped}" +
-                $" dockAbsorbRowsCopied={dockRowsCopied}");
+                $" dockAbsorbRowsCopied={dockRowsCopied}" +
+                $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}");
             return uidMap;
         }
 

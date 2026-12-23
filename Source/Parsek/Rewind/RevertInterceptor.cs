@@ -882,6 +882,7 @@ namespace Parsek
                 }
 
                 DifficultySettingsCarry.ApplyTo(game, liveParameters, "DiscardReFly");
+                LaunchCounterCarry.KeepHigher(game, HighLogic.CurrentGame, "DiscardReFly");
                 HighLogic.CurrentGame = game;
                 TryDeleteTemp(tempPath);
                 return true;
