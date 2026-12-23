@@ -102,8 +102,9 @@ namespace Parsek.Tests
         public void SourceGate_ACutEasesNothing_NearAndFar()
         {
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
-            InOrder(FarWatchSource.Body(watch, "private void StepWatchOrbitClass("), "carryView: !steppedGhost,",
-                "cut: WatchCameraOrbitSwitch.IsGhostSwitchCut(steppedGhost, ReadRollFrameCore() - watchStepFrame)");
+            InOrder(FarWatchSource.Body(watch, "private void StepWatchOrbitClass("),
+                "int framesSinceSwitch = ReadRollFrameCore() - watchStepFrame;",
+                "bool cut = WatchCameraOrbitSwitch.IsGhostSwitchCut(steppedGhost, framesSinceSwitch);", "carryView: !steppedGhost, cut: cut);");
             InOrder(FarWatchSource.Body(watch, "private void ChangeWatchCameraMode("), "if (cut)",
                 "StopWatchCameraRoll(\"ghost-switch\");", "else", "ArmWatchCameraRoll(");
             string near = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.CameraFrame.cs"));

@@ -3465,10 +3465,17 @@ namespace Parsek
                 from, to, reading.Eccentricity, reading.PeriapsisAltitude, reading.PeriapsisPressureAtm,
                 reading.Altitude, bodyName, farWatch));
             if (entryFraming)
+            {
                 PlaceEntryFramingInMode(state, to);
-            else
-                ChangeWatchCameraMode(state, next, byPlayer: false, carryView: !steppedGhost,
-                    cut: WatchCameraOrbitSwitch.IsGhostSwitchCut(steppedGhost, ReadRollFrameCore() - watchStepFrame));
+                return;
+            }
+            int framesSinceSwitch = ReadRollFrameCore() - watchStepFrame;
+            bool cut = WatchCameraOrbitSwitch.IsGhostSwitchCut(steppedGhost, framesSinceSwitch);
+            if (steppedGhost)
+                ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                    "Watch camera mode set by the new ghost's first reading: rec=#{0} mode={1} framesSinceSwitch={2} cut={3}",
+                    watchedRecordingIndex, next, framesSinceSwitch, cut));
+            ChangeWatchCameraMode(state, next, byPlayer: false, carryView: !steppedGhost, cut: cut);
         }
 
         /// <summary>
