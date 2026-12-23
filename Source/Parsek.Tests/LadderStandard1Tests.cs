@@ -94,5 +94,20 @@ namespace Parsek.Tests
             foreach (string other in new[] { "standard-2", "Standard-1", "", null })
                 Assert.False(RaceLadder.IsKnown(other));
         }
+
+        [Fact]
+        public void EveryStockIdFindsItsRow()
+        {
+            RaceLadder ladder;
+            int row;
+            Assert.True(RaceLadder.TryGet("standard-1", out ladder));
+            Assert.Same(LadderStandard1.Rows, ladder.Rows);
+            for (int i = 0; i < ladder.Rows.Count; i++)
+            {
+                Assert.All(ladder.Rows[i].StockIds, id => Assert.True(ladder.TryGetRow(id, out row) && row == i));
+                Assert.Equal(ladder.Rows[i].Id == "ReachedSpace" ? null : ladder.Rows[i].Id.Split('/')[0], RaceLadder.BodyOf(ladder.Rows[i].Id));
+            }
+            Assert.False(ladder.TryGetRow("Mun/landing", out row));
+        }
     }
 }

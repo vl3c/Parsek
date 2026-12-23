@@ -2635,9 +2635,8 @@ window. **It must look like stock KSP**, as every multiplayer screen does (owner
 stock's own UI skin: same background, borders, buttons and text colors. A stock popup window would
 not do for a table: it would hold hundreds of text objects, jump back to the top at every sync, and
 carry no hover text, and here the hover says why a date scores or not. Spike S6 proved the copy
-(2026-12-22: under 10 ms and 0.2 MB, made once at the first use); one piece, the on/off switch, still
-needs work. If a piece does not come out right, the window uses the older stock skin Parsek's windows
-have today, for that piece. It follows KSP's UI
+(2026-12-22: under 10 ms and 0.2 MB, made at the window's first use in a scene). If a piece is missing,
+the whole window uses the older stock skin instead, never half of each. It follows KSP's UI
 scale like every Parsek window; the board itself is new drawing (the existing log-table window has
 four fixed text columns and cannot draw a column per player). Like every Parsek window it exists in
 the Flight and Space Center scenes, the two scenes that host the Parsek UI, and not in the Tracking
@@ -2666,7 +2665,8 @@ Station (owner, 2026-11-15).
   ("day 31, 2:14:05"). The window formats them itself, because the existing date formatters
   follow the player's own calendar setting.
 - **A cell's hover** says at which game date that flight flies, which is where to rewind to
-  see it. Sending the Watch camera to the flight's ghost from the cell comes with the camera
+  see it: "It flies on day 30", "Rewind, or rewatch one of your flights from day 30, to see it" once
+  that day is past, and "Flying now: look for it on the map" while it flies. Sending the Watch camera to the flight's ghost from the cell comes with the camera
   groundwork for rival flights, not in the first build (7.7).
 - **View switch:** by ladder order, or chronological by game date (the "timeline" reading:
   what happened when, across all players).

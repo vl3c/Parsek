@@ -2886,7 +2886,7 @@
    "helperSites": 2,
    "levels": {
     "ERROR": 6,
-    "INFO": 26,
+    "INFO": 27,
     "VERBOSE": 4,
     "WARN": 9,
     "mixed": 2
@@ -2895,9 +2895,19 @@
     "Controllers": 24,
     "Patches": 2,
     "RaceCore": 3,
-    "RaceWorld": 18
+    "RaceWorld": 19
    },
-   "sites": 47
+   "sites": 48
+  },
+  "RaceBoard": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 2
+   },
+   "modules": {
+    "RaceWorld": 3
+   },
+   "sites": 3
   },
   "RaceDevInGame": {
    "levels": {
@@ -3800,12 +3810,12 @@
   },
   "SpaceRaceInGame": {
    "levels": {
-    "INFO": 1
+    "INFO": 2
    },
    "modules": {
-    "InGameTests": 1
+    "InGameTests": 2
    },
-   "sites": 1
+   "sites": 2
   },
   "SpawnCollision": {
    "levels": {
@@ -4337,16 +4347,16 @@
   "UI": {
    "levels": {
     "INFO": 137,
-    "VERBOSE": 180,
-    "WARN": 32
+    "VERBOSE": 185,
+    "WARN": 33
    },
    "modules": {
     "Config": 1,
     "Controllers": 10,
     "Missions": 1,
-    "UI": 337
+    "UI": 343
    },
-   "sites": 349
+   "sites": 355
   },
   "UIScale": {
    "levels": {

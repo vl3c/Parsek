@@ -3,6 +3,12 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+STRUCTURAL CHANGE 2026-12-23, the Space Race window (owner rulings 2026-11-14 and 2026-12-22,
+multiplayer plan R4-09 and R4-10, todo MP-SPACE-RACE-WINDOW): one new window (3.7d) with a launcher in
+the main window (3.1), both only in a running multiplayer game, in both modes and both scenes. So
+the window population is **15** (was 14; 3.0). It is the first window that wears the look of stock's
+own dialogs (`UI/StockSkin.cs`). A single-player save shows none of it.
+
 SURFACE CHANGE 2026-12-23, race suits are locked (multiplayer R5-14, todo MP-SUIT-CHOICE-BLOCKED): no
 producer, window, dialog or control joins, and nothing changes in single player. In a race save stock's
 suit window greys its suit, color and arrow buttons and adds `Set by your race look`
@@ -801,7 +807,7 @@ not these lines.
 
 ### 3.0 Window index
 
-The 14 IMGUI windows Parsek draws (13 from the 2026-12-09 removal of the group picker until the Route Trim window of 2026-12-12), in the main window's own button order (the order
+The 15 IMGUI windows Parsek draws (14 until the Space Race window of 2026-12-23, 13 from the 2026-12-09 removal of the group picker until the Route Trim window of 2026-12-12), in the main window's own button order (the order
 `TestCommands/TestCommandUiAction.cs` pins for the same reason). Rows 5 and 11 are unused
 numbers kept so the rows other sections cite keep their numbers, and so is row 14 since the
 group picker's removal (2026-12-09); the Route History is row 8b,
@@ -822,6 +828,7 @@ the second instance of row 8's class, the Mission Profile row 8c (owner ruling 2
 | 8b | `Parsek - Route History: <route>` | `UI/StructureListWindowUI.cs` (second instance, `RouteHistoryWindowIdKey`) | FLIGHT, SPACECENTER | `routehistory` (`op=target route=`) | `ib-routehistory-advanced` (GUI-3) |
 | 8c | `Parsek - Profile: <mission>` (bare `Parsek - Profile` untargeted) | `UI/MissionProfileWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`) | FLIGHT, SPACECENTER | `profile` (`op=target mission=`; `op=mock` states `profile.mission.mun-return`, `profile.mission.empty`) | `ksc-profile-mission-advanced/basic` (GUI-1), `bd-profile-mission-advanced/basic`, `mock-profile-mission-mun-return-advanced`, `mock-profile-mission-empty-advanced` (GUI-4); flown 2026-11-23 (GUI-4) and 2026-11-24 (GUI-1) |
 | 8d | `Parsek - Trim Route: <route>` (a route's `Trim...`) / `Parsek - Create Route: <name>` (a candidate's `Create Route`) | `UI/RouteTrimWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`, pure `UI/RouteTrimPresentation.cs`) | FLIGHT, SPACECENTER | `routetrim` (`op=target route=` or `mission=`; driven by `op=trim`) | `rr-routetrim-create` (GUI-26); not flown yet |
+| 8e | `Parsek - Space Race` | `UI/SpaceRaceWindowUI.cs` (frame `UI/LogTableWindowFrame.cs` through `UI/TableWindowChrome.cs`) | FLIGHT, SPACECENTER, in a running multiplayer game | `spacerace` (tabs `milestones`, `dates`) | none yet |
 | 9 | `Parsek - Settings` | `UI/SettingsWindowUI.cs:128` | FLIGHT, SPACECENTER | `settings` | `ksc-settings-advanced/basic` |
 | 10 | `Parsek - Real Spawn Control` | `UI/SpawnControlUI.cs` | FLIGHT only | `spawncontrol` | `rsc-spawncontrol-before-warp` (RSC-1, one candidate row) |
 | 11 | (unused number) | - | - | - | - |
@@ -857,9 +864,9 @@ stock toolbar button handlers and the window's `Close`. Both hosts draw the wind
 `GUILayout.Width(250)` and reset its height to 0 each frame, so it is always exactly as tall as
 its content; it has no resize handle. The title `Parsek` uses `GetMainWindowStyle()`, the
 shared opaque window style, bold and 2 px larger than every sub-window title. No `UiSurface`
-key gates the window itself. After it, the flight host draws eleven sub-windows (Missions,
-Timeline, Kerbals, Logistics, Log, Route History, Mission Profile, Route Trim, Settings,
-Real Spawn Control, Test Runner) and the KSC host ten (the same minus Real Spawn Control).
+key gates the window itself. After it, the flight host draws twelve sub-windows (Missions,
+Timeline, Kerbals, Logistics, Log, Route History, Mission Profile, Route Trim, Space Race, Settings,
+Real Spawn Control, Test Runner) and the KSC host eleven (the same minus Real Spawn Control).
 The flight host also draws the ghost map markers outside the `showUI` gate (3.13).
 
 Contents, top-down (`ParsekUI.DrawWindow`): a 10 px gap, the launcher column, the Supply
@@ -874,6 +881,7 @@ the rest.
 | `Missions` | `Your missions, and the recordings they are built from.` | `IsVisible(MainButtonRecordings)` | `ToggleRecordingsWindow()` |
 | `Logistics` | `Supply routes that repeat a delivery you already flew.` | `IsVisible(MainButtonLogistics)` | toggles the Logistics window; tinted red when `LogisticsButtonState.AnyRouteHardBroken`, else cyan while a Supply Route candidate banner is pending (broken outranks the hint) |
 | `Kerbals` | `Who is reserved, flying or retired on timeline.` | `IsVisible(MainButtonKerbals)` | toggles the Kerbals window; a gap opens the group only when the button draws |
+| `Space Race` | `Who holds each first, and the points.` | a running multiplayer game (`ISpaceRaceWindow.CanOpen`), no `UiSurface` key | `ToggleSpaceRaceWindow()` |
 | `Settings` | `Interface, ghosts and data - plus more in Advanced.` | `IsVisible(MainButtonSettings)` | `ToggleSettingsWindow()` |
 
 The Supply Route candidate banner (`RouteRunPrompt.HasPendingPrompt`): a boxed label
@@ -885,7 +893,7 @@ a Layout pass only, so Layout and Repaint draw the same controls.
 Basic vs Advanced: every launcher reads the frame-latched mode through its `UiSurface` key.
 Basic drops `Real Spawn Control`, so both modes draw five buttons at the Space Center
 (`Timeline`, `Missions`, `Logistics`, `Kerbals`, `Settings`), and in flight Advanced draws six
-and Basic five. Each separator lives inside the block it separates, so a hidden button never
+and Basic five; a running multiplayer game adds `Space Race` everywhere. Each separator lives inside the block it separates, so a hidden button never
 leaves a double gap.
 
 Pictures: `ksc-main-basic` / `ksc-main-advanced` (GUI-1, `2026-10-01_1221`),
@@ -1828,6 +1836,55 @@ the buttons. An invalid selection, or (trim form) one equal to the current trim,
 confirm buttons with the reason as their hover. The window closes itself when a trim form's
 route is deleted, goes dormant, leaves Paused or starts a run, when a create form's tree is
 gone, and on a scene change. Rewatch: every tick and confirm refuses through the edit lock.
+
+### 3.7d Parsek - Space Race (the board of a multiplayer game)
+
+`UI/SpaceRaceWindowUI.cs`, one instance owned by `ParsekUI` (`ISpaceRaceWindow`), on
+`TableWindowChrome` (position log `SpaceRace`, input lock `Parsek_SpaceRaceWindow`; first opens 40 px
+right of and below the main window's edge, 760 x 420, floor 480 x 200), drawn by both scene hosts after the
+log-table windows, closed by Esc (row `space-race`), remembered by the window layout like the others.
+It is there while `RaceGate.IsRaceActive` holds and a race session is open, and closes itself when
+not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design
+`docs/dev/design-competitive-multiplayer.md` 7.13.
+
+**The look.** The window and everything in it are drawn with `UI/StockSkin.cs`: a skin that wears the
+pictures, fonts and text colors of stock's own dialogs (`HighLogic.UISkin`), with the on/off switch
+put together from the box and the check mark of stock's toggle prefab. It is made at the window's
+first draw in a scene and freed with the scene. If a piece is missing the whole window wears
+`HighLogic.Skin`, stock's older skin.
+
+Top to bottom:
+
+| part | what it shows |
+|---|---|
+| title line | the game's name, `<name> - Test game` for a test game |
+| first column of the header | `By milestone` / `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
+| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held); `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
+| by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |
+| by date | every date of every player in the order of game time: date, player, milestone, points; `No milestone reached yet.` when there is none |
+| hover strip | two lines (`TooltipEchoBox`), then `Close` |
+
+In flight the window shows the board as the last visit to the Space Center (or the Tracking Station or an
+editor) worked it out, because a flight shares and receives nothing. Before the first one it says `There
+is no board yet: it is worked out when you come to the Space Center.`, and when the race's own file does
+not read, `The rules of this game could not be read, so there is no board.`
+
+A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another player's date in the row
+is on the same day, and `+2` when the player has two more dates there. The date that holds the first
+stands on the player's color, paler when the first is shared. A date that does not count is grey. Marks:
+`?` nothing shared proves it, `~` written by a newer Parsek and not checked here, `*` cannot be watched here
+because this game lacks the body.
+
+The hover says all of it in words, with the time of day to the second and why a date counts or not. For
+a rival's date it adds how to see that flight: `It flies on day 30.`, `Flying now: look for it on the
+map.` (`Flying now: in a flight, look for it on the map.` at the Space Center), or `Rewind, or rewatch
+one of your flights from day 30, to see it.`; nothing while that rival's flights are hidden. A cell is
+not a button. What does not fit the strip's 208 characters is left out, the least useful first.
+
+The words are `UI/SpaceRaceText.cs`, the numbers `RaceCore/RaceBoardPresentation.cs`, the show or hide
+choice `RaceCore/RaceShow.cs` (kept in this PC's `local.cfg`). Only rows in view are drawn: a rival's
+file can hold thousands of dates. Pictures: none yet; GUI-4 takes `mock-spacerace-*-advanced`, five
+sample boards from the state gallery (`UI/Gallery/GuiMockSpaceRaceStates.cs`), at its next flight.
 
 ### 3.8 Parsek - Settings
 
@@ -3020,4 +3077,4 @@ annotation exception (D1) stays in CLAUDE.md in full. A new exception is added t
 - **Exception: the Parsek menus key row** (owner request 2026-12-14, todo PARSEK-MENUS-KEY, `docs/dev/design-gui-inventory.md` "SURFACE CHANGE 2026-12-14"). The stock main-menu Settings Input page that holds Toggle UI carries one group "Parsek" with one stock key row "Show/Hide Parsek" (`Patches/StockInputSettingsPatches.cs`: added to stock's own `SettingsInput.inputSettings`, accessor pointed at `ParsekKeyBindings.TOGGLE_MENUS`), drawn, captured, applied and reset by stock; the key (Y by default) opens and closes the Parsek windows like the toolbar button (`ParsekToggleKeyInput`). It is not a precedent for other rows on stock screens.
 - **Exception: the Start New window** (owner, 2026-12-22: "we will need a new window to pick between multiplayer and singleplayer, before career type selection"; `docs/dev/design-competitive-multiplayer.md` 7.1). Start New in the main menu opens a stock popup in the skin, width and parts of stock's own new game window (`UI/RaceSetupDialog.cs`, page `StartNew`; `Controllers/ParsekRaceMenu.cs` replaces what the button calls and keeps what it called): the choice Singleplayer or Multiplayer, a picture box with one white explanation per choice, `Cancel` and `Next`, with stock's keyboard navigation. Singleplayer calls the kept callback, so stock's window opens unchanged; Multiplayer opens the race setup dialog. It holds the menu's input lock while it is open and gives it back on every way out. If it cannot be built, stock's window opens in its place. It is the one multiplayer surface a single-player player meets, and nothing hides it. It is not a precedent for other main menu windows.
 - **Exception: the race setup dialog** (owner rulings 2026-11-14 and 2026-12-22; `docs/dev/design-competitive-multiplayer.md` 7.2). The pages behind Multiplayer in the Start New window, one stock popup each, in the same look ("the multiplayer UI will have to be visually similar to stock ksp UI"): `Multiplayer` (create, join or continue a game), `New Multiplayer Game` in two pages (the creator's choices; the suit is picked from four pictures, each with its player color, under the words `Your color and suit:`, owner 2026-12-22) and `Continue a Multiplayer Game` (this PC's multiplayer saves by name and date, last played first; `Load` runs the code behind stock's Resume Saved, which lists them too). `Join a Multiplayer Game`, two pages as well, reads the shared folder first, then shows the game, the same suit row with the taken ones greyed under their player's name, and `Start over as` for a lost save, which asks in a stock confirmation dialog what it costs before anything is made. In a running game the Multiplayer section of Settings opens two pages of it (`Shared Folder`; `Your Name, Color and Suit`, with the same suit row), and moving the game to an empty folder asks in a stock confirmation dialog. It is not a precedent for other new dialogs.
-- **Exception: the Space Race window** (owner ruling 2026-11-14; `docs/dev/design-competitive-multiplayer.md` 7.13). In FLIGHT and SPACECENTER of a race save, the table of milestones by player. NOT BUILT YET: the multiplayer plan's R4-09 builds it and completes this entry. It is not a precedent for other new windows.
+- **Exception: the Space Race window** (owner ruling 2026-11-14; `docs/dev/design-competitive-multiplayer.md` 7.13). In FLIGHT and SPACECENTER of a running multiplayer game, "Parsek - Space Race" (3.7d, `UI/SpaceRaceWindowUI.cs`), opened by a `Space Race` button in the main Parsek window, in Basic and Advanced: who holds each first, every player's dates by milestone or by date, the points, and per rival a switch that shows or hides that rival's flights. It must look like stock KSP (owner, 2026-12-22), so it is drawn with a copy of stock's dialog skin. It is not a precedent for other new windows.

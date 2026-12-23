@@ -89,6 +89,8 @@ namespace Parsek
         private IMissionProfileWindow missionProfileUI;
         // The Route Trim window (a route's Trim... and a candidate's Create route).
         private IRouteTrimWindow routeTrimUI;
+        // The Space Race window (multiplayer games only).
+        private ISpaceRaceWindow spaceRaceUI;
 
         // Logistics window (v0 — Supply Routes tab + Send Once button)
         private ILogisticsWindow logisticsUI;
@@ -267,6 +269,7 @@ namespace Parsek
             this.routeHistoryUI = windows.RouteHistory;
             this.missionProfileUI = windows.MissionProfile;
             this.routeTrimUI = windows.RouteTrim;
+            this.spaceRaceUI = windows.SpaceRace;
             activeInstance = this;
             InitializeAppliedUiComplexityModeFromSettings();
             timelineUI.SubscribeTimelineDataChanged();
@@ -594,7 +597,8 @@ namespace Parsek
         /// route's Log in both modes), <c>missionProfileUI</c> (the Mission Profile, reachable
         /// from every mission's Profile button in both modes), <c>routeTrimUI</c> (the Route Trim
         /// window, reachable from a route's Trim... and a candidate's Create route in both
-        /// modes), <c>kerbalsUI</c> (drawn in Basic since the 2026-09-22 owner
+        /// modes), <c>spaceRaceUI</c> (the Space Race window, whose launcher asks for a running
+        /// race and not for a mode), <c>kerbalsUI</c> (drawn in Basic since the 2026-09-22 owner
         /// re-ruling: it is the only surface that explains why a reserved kerbal is
         /// missing from stock crew assignment), and the ungated <c>timelineUI</c> /
         /// <c>logisticsUI</c> / <c>settingsUI</c> / <c>missionsUI</c>.</para>
@@ -784,7 +788,8 @@ namespace Parsek
             //   1. Real Spawn Control  (InFlight-only; its trailing separator is inside the block)
             //   2. Timeline / Recordings
             //   3. Kerbals
-            //   4. Settings
+            //   4. Space Race  (in a running multiplayer game only)
+            //   5. Settings
             //
             // Basic / Advanced gating (design 7.1): EVERY launcher is wrapped in an
             // IsVisible check reading the FRAME-LATCHED mode below, never the settings
@@ -868,6 +873,14 @@ namespace Parsek
                     kerbalsUI.IsOpen = !kerbalsUI.IsOpen;
                     ParsekLog.Verbose("UI", $"Kerbals window toggled: {(kerbalsUI.IsOpen ? "open" : "closed")}");
                 }
+            }
+
+            // --- Space Race: in a running multiplayer game, in both modes ---
+            if (spaceRaceUI.CanOpen)
+            {
+                GUILayout.Space(SpacingLarge);
+                if (GUILayout.Button(new GUIContent("Space Race", SpaceRaceText.LauncherHover)))
+                    ToggleSpaceRaceWindow();
             }
 
             GUILayout.Space(SpacingLarge);
@@ -980,6 +993,17 @@ namespace Parsek
             routeHistoryUI.DrawIfOpen(mainWindowRect);
             missionProfileUI.DrawIfOpen(mainWindowRect);
             routeTrimUI.DrawIfOpen(mainWindowRect);
+        }
+
+        public void DrawSpaceRaceWindowIfOpen(Rect mainWindowRect)
+        {
+            spaceRaceUI.DrawIfOpen(mainWindowRect);
+        }
+
+        internal void ToggleSpaceRaceWindow()
+        {
+            spaceRaceUI.IsOpen = !spaceRaceUI.IsOpen;
+            ParsekLog.Verbose("UI", $"Space Race window toggled: {(spaceRaceUI.IsOpen ? "open" : "closed")}");
         }
 
         /// <summary>Opens the Route History window on one supply route (the route's Log
@@ -2054,8 +2078,10 @@ namespace Parsek
             routeHistoryUI.ReleaseInputLock();
             missionProfileUI.ReleaseInputLock();
             routeTrimUI.ReleaseInputLock();
+            spaceRaceUI.ReleaseInputLock();
             logisticsUI.ReleaseInputLock();
             testRunnerUI.ReleaseInputLock();
+            spaceRaceUI.DropLook();
             ResetCachedWindowStylesForSceneChange();
             // Map marker resources (icon atlas, fallback diamond, label style) are
             // owned by MapMarkerRenderer and reset per scene via ResetForSceneChange.

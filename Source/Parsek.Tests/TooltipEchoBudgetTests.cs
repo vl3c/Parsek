@@ -169,6 +169,9 @@ namespace Parsek.Tests
             // strip; floor 0 - its hovers are RouteTrimPresentation consts and runtime row
             // hovers; RouteTrimHovers_FitTheirStrips pins the consts.
             yield return new object[] { "UI/RouteTrimWindowUI.cs", RouteTrimWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.SingleLine };
+            // Space Race (SpaceRaceWindowUI): first-open DefaultWindowWidth = 760. Two-line strip;
+            // floor 0 - its words are SpaceRaceText's; SpaceRaceHovers_FitTheirStrips pins them.
+            yield return new object[] { "UI/SpaceRaceWindowUI.cs", SpaceRaceWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.DoubleLine };
             // Test runner (Settings-launched) and the global Ctrl+Shift+T twin: 440.
             yield return new object[] { "UI/TestRunnerUI.cs", 440f, 3, TooltipEchoBox.DoubleLine };
             yield return new object[] { "InGameTests/TestRunnerShortcut.cs", 440f, 2, TooltipEchoBox.DoubleLine };
@@ -236,6 +239,54 @@ namespace Parsek.Tests
             foreach (string caret in new[] { MissionProfileWindowUI.CaretExpandedTooltip,
                                              MissionProfileWindowUI.CaretCollapsedTooltip })
                 Assert.True(caret.Length <= profileBudget, caret);
+        }
+
+        // catches: the Space Race window's hovers outgrowing its strip, at the longest its own
+        // names, dates and counts make them.
+        [Fact]
+        public void SpaceRaceHovers_FitTheirStrips()
+        {
+            Assert.True(SpaceRaceText.LauncherHover.Length <= BudgetChars(250f, TooltipEchoBox.DoubleLine));
+            int budget = BudgetChars(SpaceRaceWindowUI.DefaultWindowWidth, TooltipEchoBox.DoubleLine);
+            string longName = new string('W', 40);
+            var view = new SpaceRaceView { Calendar = GameCalendar.StockKerbin };
+            for (int i = 0; i < 4; i++)
+                view.Players.Add(new RacePlayerBlock { DisplayName = longName + i, Points = RacePoints.FromWhole(1) });
+            var texts = new List<string>
+            {
+                SpaceRaceText.ByMilestoneHover, SpaceRaceText.ByDateHover, SpaceRaceText.PointsHover,
+                SpaceRaceText.SiteHover, SpaceRaceText.FrontierHover,
+                SpaceRaceText.NameHover(new RacePlayerBlock { DisplayName = longName, SharedAt = new DateTime(2020, 1, 1) },
+                    new DateTime(2029, 1, 1)),
+            };
+            Assert.Equal(budget, SpaceRaceText.HoverMost);
+            RaceDate late = RaceDate.Of(123456789, view.Calendar);
+            foreach (ClaimStatus marks in new[] { ClaimStatus.None, ClaimStatus.BadDate, ClaimStatus.Unverified,
+                         ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere, ClaimStatus.Unverified | ClaimStatus.CannotWatchHere })
+            {
+                foreach (string why in new[] { FlightCover.NoFlight, FlightCover.NotCovered, FlightCover.FlightNotListed })
+                {
+                    foreach (RivalFlightSight sight in Enum.GetValues(typeof(RivalFlightSight)))
+                    {
+                        var row = new BoardRow(null, 4) { Share = RacePoints.FromWhole(24) };
+                        bool holds = marks == ClaimStatus.None || marks == ClaimStatus.CannotWatchHere;
+                        if (holds)
+                            row.Holders.AddRange(marks == ClaimStatus.None ? new[] { 0, 1, 2, 3 } : new[] { 0 });
+                        var cell = new RaceCellView
+                        {
+                            Date = new RaceDateView
+                            {
+                                Player = 0, Row = row, When = late, FlightDay = late, Holds = holds,
+                                Entry = new BoardEntry(new StandingMilestone()) { Marks = marks, Unproved = why },
+                            },
+                        };
+                        for (int i = 0; i < 12; i++)
+                            cell.Others.Add(late);
+                        texts.Add(SpaceRaceText.CellHover(view, cell, sight));
+                    }
+                }
+            }
+            Assert.All(texts, t => Assert.True(t.Length <= budget, t.Length + " > " + budget + ": " + t));
         }
 
         // catches: the Route Trim window's button and row hovers (RouteTrimPresentation

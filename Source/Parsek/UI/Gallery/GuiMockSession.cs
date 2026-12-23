@@ -62,6 +62,7 @@ namespace Parsek.UI.Gallery
         internal const string KerbalsWindow = "kerbals";
         internal const string StructureWindow = "structure";
         internal const string ProfileWindow = "profile";
+        internal const string SpaceRaceWindow = "spacerace";
 
         // ----- the suppression sites (design 7.4) -----
 

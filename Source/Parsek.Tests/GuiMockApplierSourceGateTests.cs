@@ -281,6 +281,7 @@ namespace Parsek.Tests
                 case "KerbalsWindow": return GuiMockSession.KerbalsWindow;
                 case "StructureWindow": return GuiMockSession.StructureWindow;
                 case "ProfileWindow": return GuiMockSession.ProfileWindow;
+                case "SpaceRaceWindow": return GuiMockSession.SpaceRaceWindow;
                 default:
                     throw new InvalidOperationException(
                         "install arm names an unknown window constant: " + constantName);

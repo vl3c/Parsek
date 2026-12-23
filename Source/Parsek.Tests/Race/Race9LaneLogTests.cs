@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Parsek.UI.Gallery;
 using Parsek.InGameTests;
 using Parsek.Tests.Generators;
 using Xunit;
@@ -129,6 +130,8 @@ namespace Parsek.Tests.Race
             Line("SpaceRaceInGameTests.cs", "SpaceRaceInGame", "LadderMembersExistInStock: rows=",
                 LadderStandard1.Rows.Count.ToString(), " found=", LadderStandard1.Rows.Sum(r => r.StockIds.Count).ToString(),
                 " wrong=", "0", " absentBodies=", "0");
+            Line("SpaceRaceInGameTests.cs", "SpaceRaceInGame", "WindowDraws: scene=", "SPACECENTER",
+                " boards=", GuiMockCatalogue.ForWindow(GuiMockSession.SpaceRaceWindow).Count.ToString(), " dates=", "40", " closed=true");
         }
 
         /// <summary>The whole lane, in the order of its steps.</summary>
@@ -147,9 +150,9 @@ namespace Parsek.Tests.Race
             Batch("RaceSites", 4, () => Sites(bob.Plan.Link));
             // SharedFilesAreDerivedInSteps has no committed flight here.
             Batch("RaceExchange", 3, RaceExchange, skipped: 1);
-            Batch("SpaceRace", 1, SpaceRace);
+            Batch("SpaceRace", 2, SpaceRace);
             Batch("RaceLooks", 2, () => Looks(bob.Plan.Link));
-            Tally("multi:5", 16, 1);
+            Tally("multi:5", 17, 1);
             lane.Status(bob);
             lane.Label("race9-done");
             return string.Join("\n", lane.log) + "\n";
@@ -173,7 +176,7 @@ namespace Parsek.Tests.Race
             string text = Fly();
             Assert.Contains("category = \"" + Categories + "\"", Spec());
             string[] required = Patterns("required");
-            Assert.Equal(25, required.Length);
+            Assert.Equal(26, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -205,6 +208,8 @@ namespace Parsek.Tests.Race
         [InlineData("a look left out", "looks=4", "looks=3")]
         [InlineData("a misspelt milestone", "wrong=0", "wrong=1")]
         [InlineData("a missing body", "absentBodies=0", "absentBodies=1")]
+        [InlineData("skipped: the window", ".*WindowDraws.*", "")]
+        [InlineData("a sample board not drawn", "boards=5", "boards=4")]
         [InlineData("the save is not put back", ".*Disk-only batch isolation torn down.*", "")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {

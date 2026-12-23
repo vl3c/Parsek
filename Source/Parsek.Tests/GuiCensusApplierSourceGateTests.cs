@@ -313,6 +313,7 @@ namespace Parsek.Tests
                 case "RouteHistoryWindow": return TestCommandUiAction.RouteHistoryWindow;
                 case "ProfileWindow": return TestCommandUiAction.ProfileWindow;
                 case "RouteTrimWindow": return TestCommandUiAction.RouteTrimWindow;
+                case "SpaceRaceWindow": return TestCommandUiAction.SpaceRaceWindow;
                 case "SettingsWindow": return TestCommandUiAction.SettingsWindow;
                 case "SpawnControlWindow": return TestCommandUiAction.SpawnControlWindow;
                 case "TestRunnerWindow": return TestCommandUiAction.TestRunnerWindow;

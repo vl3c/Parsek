@@ -91,6 +91,14 @@ namespace Parsek.Tests
                 Why = "the Structure window's terminal Event cell draws exactly "
                       + "this vocabulary, and six of its words have no capture",
             },
+            new GuardedEnum
+            {
+                EnumType = typeof(ClaimStatus),
+                ShortName = "ClaimStatus",
+                RelativePath = "UI/SpaceRaceText.cs",
+                MethodMarker = "internal static string Marks(ClaimStatus marks)",
+                Why = "each mark is a character after a date of the Space Race board",
+            },
         };
 
         /// <summary>
@@ -117,6 +125,7 @@ namespace Parsek.Tests
                 // its Docked / Boarded branch row already says it
                 // (MissionStructureListBuilder's terminal pass skips both words). The
                 // structure.mission.terminal-docked state photographs that absence.
+                { "ClaimStatus.None", "a date nothing is said against carries no mark" },
                 { "TerminalState.Docked",
                   "the Log's terminal pass skips a leg that ended Docked; its Docked branch "
                   + "row carries the event" },
