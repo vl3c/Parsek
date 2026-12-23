@@ -955,8 +955,10 @@ Logging (tag `RaceSites`, design section 10):
 - **Proof:** the lane; pre-registered readings in its header (a `Sites apply failed` line,
   a `ListHandles kind=sites` value off its row, a launch that lands at the stock pad in a
   slot 1-3 save). No batch, so no `INTERIM_PIN_IDS` entry.
-- **As built (2026-12-23, not flown).** The values are regex windows, as in RACE-0 (T-46's comparator does not
-  exist yet): RACE-0's measured values turned to the site and raised to its height. xUnit
+- **As built (2026-12-23, green the same day, `2026-12-23_0503`).** The values are regex windows, as in RACE-0
+  (T-46's comparator does not exist yet): the lane's own site 0 turned to the site and raised to its height.
+  The pad and runway differ from RACE-0's: stock remembers the launch points of the models that stood before
+  the last placement, which are the fully built ones only in the first game of a process. xUnit
   `Sites1LaneLogTests` turns the same values by `SiteTable`, so a changed row is red there before a flight.
   The sample table gained three points, not four patches: the pads of sites 1 to 3 (site 0's is `pad`). The
   third reading is taken where `Recover` ends, so there is no `ExitToSpaceCenter` step. The launch is proven
@@ -1023,7 +1025,7 @@ Logging (tag `RaceSites`, design section 10):
 - **Size:** S to M. **Depends on:** R2-08, R2-12.
 - **PC:** yes.
 - **Risk:** low.
-- **As built** (2026-12-23, never flown): `LaunchFromEditor` had its `site` argument already, so no
+- **As built** (2026-12-23, green on its first flight, `2026-12-23_0453`): `LaunchFromEditor` had its `site` argument already, so no
   verb changed. The category is R2-08's own `RaceLaunch` (its Space Center cells and its editor cell),
   not `RaceSitesEditor`. The forced launch behind the seam's own check is that category's
   `OtherSiteLaunchRefused`, which calls stock's launch straight; the seam's desert launch in the editor
@@ -1062,6 +1064,23 @@ Logging (tag `RaceSites`, design section 10):
   without it.
 - **PC:** yes (pictures).
 - **Risk:** low.
+- **As built** (todo id `MP-RACE-SITES`): `SiteRow.GrassRed` / `GrassGreen` / `GrassBlue`, a factor per
+  channel, and `RaceWorld/RaceSitesWorld.Grass.cs`. The plates are the 13 materials
+  `ksc_exterior_terrain_grass_*` with the shader `KSP/Scenery/Diffuse Ground KSC`, which holds the grass
+  colour (`_GrassColor`) apart from the paving's, and no building uses it. So no material is copied: the
+  colour is laid over the material per renderer and material slot (`MaterialPropertyBlock`), and the way back
+  clears it. A building's new model, after a load or an upgrade, gets it at `OnUpgradeableObjLevelChange`.
+  - The factors are ground over plate on the daylight pictures of the 2026-12-23 flights, divided by the same
+    ratio at the stock KSC (1.02 / 1.03 / 0.91), so the faint difference stock has stays.
+  - Tests: `SiteTableTests.GrassTint_DarkensEverySiteButStocks`; in-game `RaceSites.GrassPlates` and
+    `RaceSitesStock.GrassPlatesWhenStock`.
+  - Flown 2026-12-23 (ground over plate, red / green / blue): stock KSC 1.019 / 1.025 / 0.911, site 1
+    1.018 / 1.024 / 0.918, site 2 1.028 / 1.033 / 0.922, site 3 at its new place 1.017 / 1.030 / 0.913. No
+    factor needs a correction. In single player afterwards the plates have stock's colour again.
+  - Known difference from stock: the glow under the mouse (`SpaceCenterBuilding.HighLightBuilding` sets a
+    block on the whole renderer) does not reach a coloured plate, since a block on a material slot replaces
+    the renderer's. The buildings glow as before. A block on the whole renderer is no way out: the first
+    hover would wipe the colour.
 
 ### 4.2 Order
 

@@ -66,6 +66,18 @@ namespace Parsek.Tests
             Assert.Equal(Strip(s).EndLongitude - s.CentreLongitude, Strip(r).EndLongitude - r.CentreLongitude, 9);
         }
 
+        /// <summary>The stock KSC keeps stock's grass; the ground everywhere else is darker.</summary>
+        [Fact]
+        public void GrassTint_DarkensEverySiteButStocks()
+        {
+            foreach (SiteRow r in SiteTable.Get(RaceFormat.SiteTableKerbinEquator1))
+            {
+                Assert.Equal(r.Slot != 0, r.HasGrassTint);
+                foreach (float channel in new[] { r.GrassRed, r.GrassGreen, r.GrassBlue })
+                    Assert.InRange(channel, r.Slot == 0 ? 1f : 0.5f, r.Slot == 0 ? 1f : 0.8f);
+            }
+        }
+
         [Fact]
         public void PointsPastTheDateLine_AreWrapped()
         {

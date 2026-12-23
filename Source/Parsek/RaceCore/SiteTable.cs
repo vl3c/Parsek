@@ -55,8 +55,21 @@ namespace Parsek
         /// <see cref="LaunchAreaGeometry.Contains"/>.</summary>
         internal readonly IReadOnlyList<LaunchArea> LaunchAreas;
 
-        internal SiteRow(int slot, double centreLongitude, double groundHeightMeters)
+        /// <summary>What the grass plates under the buildings are multiplied by, per channel, so that
+        /// they match the ground here as they match the stock KSC's (measured on daylight pictures, the
+        /// faint difference stock has kept); all 1 at the stock KSC. Looks only.</summary>
+        internal readonly float GrassRed;
+        internal readonly float GrassGreen;
+        internal readonly float GrassBlue;
+
+        internal bool HasGrassTint => GrassRed != 1f || GrassGreen != 1f || GrassBlue != 1f;
+
+        internal SiteRow(int slot, double centreLongitude, double groundHeightMeters,
+            float grassRed = 1f, float grassGreen = 1f, float grassBlue = 1f)
         {
+            GrassRed = grassRed;
+            GrassGreen = grassGreen;
+            GrassBlue = grassBlue;
             double shift = LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(centreLongitude, StockCentreLongitude);
             Slot = slot;
             CentreLatitude = StockCentreLatitude;
@@ -85,6 +98,7 @@ namespace Parsek
     /// The site tables a race can name (<c>RaceLink.SiteTableId</c>, design 7.3): plain data every
     /// game of a race must agree on. Once a build with a table is released its rows are frozen: a
     /// changed site is a new table id, because vessels stand on the old one.
+    /// The grass tint alone may change: nothing stands on it.
     /// </summary>
     internal static class SiteTable
     {
@@ -96,9 +110,9 @@ namespace Parsek
         private static readonly SiteRow[] KerbinEquator1 =
         {
             new SiteRow(0, SiteRow.StockCentreLongitude, SiteRow.StockGroundHeightMeters),
-            new SiteRow(1, 106.7, 135.0),
-            new SiteRow(2, 18.8, 520.0),
-            new SiteRow(3, -166.56, 716.0),
+            new SiteRow(1, 106.7, 135.0, 0.56f, 0.71f, 0.56f),
+            new SiteRow(2, 18.8, 520.0, 0.69f, 0.72f, 0.60f),
+            new SiteRow(3, -166.56, 716.0, 0.59f, 0.73f, 0.63f),
         };
 
         /// <summary>The rows of a table, indexed by slot; null for an id this build does not know.</summary>

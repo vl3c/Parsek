@@ -2878,22 +2878,22 @@
    "levels": {
     "ERROR": 1,
     "INFO": 5,
-    "VERBOSE": 6,
+    "VERBOSE": 8,
     "WARN": 4
    },
    "modules": {
-    "RaceWorld": 16
+    "RaceWorld": 18
    },
-   "sites": 16
+   "sites": 18
   },
   "RaceSitesInGame": {
    "levels": {
-    "INFO": 17
+    "INFO": 18
    },
    "modules": {
-    "InGameTests": 17
+    "InGameTests": 18
    },
-   "sites": 17
+   "sites": 18
   },
   "RaceSync": {
    "levels": {
@@ -4365,7 +4365,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12891,
+  "sites": 12894,
   "tags": 372
  }
 }

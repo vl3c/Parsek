@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # WHERE A RACE MAY LAUNCH FROM (multiplayer R2-14, docs/dev/plans/multiplayer/r2-sites.md; the rules are
 # R2-08's, todo MP-LAUNCH-RULES; design docs/dev/design-competitive-multiplayer.md 7.3).
-# AUTHORED 2026-12-23, NEVER FLOWN.
+# AUTHORED and LIVE-PROVEN 2026-12-23.
 #
 # WHAT IT PROVES.
 #   The first race, "Own Pads", is created without the other launch sites. Bob joins it at site 1:
@@ -32,12 +32,11 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - SITES-1 makes a race without the sites too,
 # but its flights end in a recovery and the option belongs to a race as a whole, so the second race
 # is needed here; (2)-(5) no waits, dwells, burns or coasts; (6) every step is deterministic, retry none;
-# (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the
-# first flight. Expected 130 to 170 s.
+# (7) recordings {0,0}; (8) operator, as every race lane; (9) first flight 77 s.
 # =====================================================================================
-description = "The launch rules of a race (multiplayer R2-14, AUTHORED, NEVER FLOWN): in a race created without the other launch sites the option is held off and grey, the editor offers the own launch pad only and a desert launch is turned down, while a rocket left on the player's own pad at site 1 is found there by stock; in a race created with them the desert launch goes through."
+description = "The launch rules of a race (multiplayer R2-14): in a race created without the other launch sites the option is held off and grey, the editor offers the own launch pad only and a desert launch is turned down, while a rocket left on the player's own pad at site 1 is found there by stock; in a race created with them the desert launch goes through."
 instanceProfile = "stock-tree"
-tags = ["race", "SITES-3", "sites", "launch-site", "career", "new-game", "editor", "ingame-batch", "pending-flight"]
+tags = ["race", "SITES-3", "sites", "launch-site", "career", "new-game", "editor", "ingame-batch"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
