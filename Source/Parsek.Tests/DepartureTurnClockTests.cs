@@ -911,6 +911,7 @@ namespace Parsek.Tests
         [InlineData(-3000.0, -20.0, 19.0)]
         [InlineData(-3000.0, -1.5, 0.0)]
         [InlineData(-3000.0, 5000.0, 60.0)] // still going at the exit: its end is off the orbit wherever the wait is
+        [InlineData(-20.0, 5000.0, 19.0)] // and it starts on the orbit
         [InlineData(90000.0, 95000.0, 60.0)] // back at Kerbin later in the mission
         public void AUnitThatMayNotTurn_WaitsShortOfTheExit_AfterThePlanetsLastData(double from, double to, double lead)
         {
