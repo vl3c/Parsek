@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 
 namespace Parsek
@@ -93,13 +92,7 @@ namespace Parsek
             var text = new StringBuilder();
             foreach (ConfigNode.Value value in difficulty.values)
                 text.Append(value.name).Append(" = ").Append(value.value).Append('\n');
-            using (SHA256 sha = SHA256.Create())
-            {
-                var hex = new StringBuilder(64);
-                foreach (byte b in sha.ComputeHash(Encoding.UTF8.GetBytes(text.ToString())))
-                    hex.Append(b.ToString("x2", CultureInfo.InvariantCulture));
-                return hex.ToString();
-            }
+            return RaceHash.Proof256(Encoding.UTF8.GetBytes(text.ToString()));
         }
     }
 }

@@ -112,3 +112,6 @@ allow Source/Parsek/Controllers/ParsekRaceSetup.cs ProtoScenarioModule the race 
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs GamePersistence writes that new save's persistent.sfs again, with the race mark in it
 allow Source/Parsek/Controllers/ParsekRaceBoot.cs FactCapture turns the race-only facts on and off for the loaded save; the switch is not in the save
 allow Source/Parsek/RaceWorld/RaceLooks.cs .suit the suit of the player's OWN kerbals, stock roster field, cosmetic (design 15.4)
+allow Source/Parsek/RaceExport/RaceExportSource.cs MissionStore reads a mission's name to share it; writes nothing
+allow Source/Parsek/RaceExport/RaceExportSource.cs InertRecordingTrees reads which missions this build could not read at load, to say they are not shared; writes nothing
+allow Source/Parsek/RaceExport/RacePublicNames.cs CrewReservationManager reads the stand-ins and the crew in a snapshot, whose names are never shared (R3E-02)
