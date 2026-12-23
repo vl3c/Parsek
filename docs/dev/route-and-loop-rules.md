@@ -94,7 +94,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | **Today** | A new path for every transfer window. The ship leaves up to 6 hours early and waits at the edge of the launch planet's space, then waits at the target's edge for the landing place, the station or the moon. | Same path, but the windows are rounded to whole Kerbin days, so they drift. |
-| **Decided** | Leaves with no jump, up to 6 hours early, and waits at the edge (12-22 18:03). A flight to a tilted planet may bend slightly on the way (12-22 18:04). New loops keep to the best windows, loops from before 1.0.6 keep their clock (12-23 12:09). | The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). |
+| **Decided** | Leaves with no jump, up to 6 hours early, and waits at the edge (12-22 18:03). A flight to a tilted planet may bend slightly on the way (12-22 18:04). New loops keep to the best windows, loops from before 1.0.6 keep their clock (12-23 12:09). | A new path for every launch window, then circling at the target until the station or the landing place fits: confirmed on the simulator from the ground to a Duna station and a Duna base (examples 7 and 8, 12-23 20:17). The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). |
 | **Open** | A new path changes the shape that was flown. Is that still right for loops? | Exact windows for new routes, as loops have. |
 
 ## 9. `station-to-planet`: from a station to another planet
