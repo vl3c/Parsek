@@ -1868,13 +1868,13 @@
   },
   "InGameTest": {
    "levels": {
-    "INFO": 27,
+    "INFO": 28,
     "VERBOSE": 1
    },
    "modules": {
-    "InGameTests": 28
+    "InGameTests": 29
    },
-   "sites": 28
+   "sites": 29
   },
   "IncompleteBallistic": {
    "levels": {
@@ -2807,12 +2807,14 @@
   },
   "RaceLooks": {
    "levels": {
-    "WARN": 1
+    "VERBOSE": 1,
+    "WARN": 2
    },
    "modules": {
-    "RaceCore": 1
+    "RaceCore": 1,
+    "RaceWorld": 2
    },
-   "sites": 1
+   "sites": 3
   },
   "RaceModeInGame": {
    "levels": {
@@ -4282,7 +4284,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12821,
+  "sites": 12824,
   "tags": 364
  }
 }
