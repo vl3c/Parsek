@@ -3,14 +3,21 @@ using System.Collections;
 using System.Globalization;
 using System.IO;
 using Parsek.InGameTests.Helpers;
+using Parsek.Patches;
 using UnityEngine;
 
 namespace Parsek.InGameTests
 {
     public partial class RaceRivalLane
     {
+        private static bool IsOnScreen(Vessel ghost, string action)
+        {
+            string text = ForeignLaneGhostRefusal.RefusedText(ghost.persistentId, ghost.vesselName, action, null);
+            return ScreenMessages.Instance.ActiveMessages.Exists(m => m.message == text);
+        }
+
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "A rival's flight on the map: at a moment inside it the rival lane builds one map vessel, named after the rival and the craft and in the rival's color, whose icon the placement pass shows at the flight's place; it is a guarded ghost, no node of the network, may be targeted, is in no save, and is gone once the clock is past the flight and with the lane")]
+            Description = "A rival's flight on the map: at a moment inside it the rival lane builds one map vessel, named after the rival and the craft and in the rival's color, whose icon the placement pass shows at the flight's place; it is a guarded ghost, no node of the network, may be targeted but not flown, renamed or watched, is in no save, and is gone once the clock is past the flight and with the lane")]
         public IEnumerator RivalMapVesselIsGuarded()
         {
             string suffix = Guid.NewGuid().ToString("N");
@@ -86,6 +93,21 @@ namespace Parsek.InGameTests
                 yield return null;
                 InGameAssert.IsTrue(ReferenceEquals(FlightGlobals.fetch.VesselTarget as Vessel, ghost), "It may be targeted");
                 FlightGlobals.fetch.SetVesselTarget(target);
+
+                int entries = GhostIconClickPatch.OpenGhostIconMenu(ghost, "in-game test").Length;
+                bool hasWatch = GhostIconClickPatch.CurrentGhostMenuWatchButton != null;
+                GhostIconClickPatch.DismissCurrentMenu();
+                InGameAssert.AreEqual(2, entries, "Its menu is Focus and Set As Target");
+                InGameAssert.IsFalse(hasWatch, "It cannot be watched");
+
+                Vessel active = FlightGlobals.ActiveVessel;
+                FlightGlobals.SetActiveVessel(ghost);
+                InGameAssert.IsTrue(ReferenceEquals(FlightGlobals.ActiveVessel, active), "It cannot be flown");
+                InGameAssert.IsTrue(IsOnScreen(ghost, "flown"), "The screen says whose ghost it is");
+                string name = ghost.vesselName;
+                HarmonyLib.AccessTools.Method(typeof(Vessel), "onVesselRenameAccept").Invoke(ghost, new object[] { "Mine", VesselType.Ship });
+                InGameAssert.AreEqual(name, ghost.vesselName, "It cannot be renamed");
+                InGameAssert.IsTrue(IsOnScreen(ghost, "renamed"), "The screen says so");
 
                 string saved = GamePersistence.SaveGame(saveSlot, HighLogic.SaveFolder, SaveMode.OVERWRITE);
                 InGameAssert.IsFalse(string.IsNullOrEmpty(saved), "The game must save");
