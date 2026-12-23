@@ -41,6 +41,23 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = true;
         }
 
+        /// <summary>
+        /// Left on by a game Parsek leaves alone, the cheat would make the race loaded next refuse its Kerbin.
+        /// </summary>
+        [Fact]
+        public void ARaceReadsKerbinWithTheCheatPutBack()
+        {
+            var sites = new List<string>();
+            GravityHackDetector.RestoreOverrideForTesting = site =>
+            {
+                sites.Add(site);
+                return 1;
+            };
+            // This host has no planets to read.
+            Assert.ThrowsAny<Exception>(() => new RaceSitesWorld().ReadKerbin());
+            Assert.Equal(new[] { "RaceSitesWorld.ReadKerbin" }, sites);
+        }
+
         [Theory]
         [InlineData(1.0, false)]
         [InlineData(1.0000001, false)]
