@@ -232,6 +232,40 @@ namespace Parsek.Tests
             Assert.Equal(500.0, StationPhaseLock.ClipLeadToCarrierWindow(500.0, 200.0, candidate, docks, windows, committed), 9);
         }
 
+        // catches: the lock meeting the station outside the docking member's window (an earlier pass
+        // by an earlier chain piece, or the piece an undock put in the tree) and keeping the lead of
+        // THAT meeting, so the schedule took launches the docking ship's short ramp cannot absorb.
+        // The lead is then cut at the docking member's own meeting, the one the plan ramps to.
+        [Fact]
+        public void LockLead_MeetingOutsideTheDockingMembersWindow_IsCutAtItsOwnMeeting()
+        {
+            RecordingTree tree = StationMeetingDiagnosticTests.DockTree(
+                StationMeetingDiagnosticTests.StationElements(), out List<Recording> committed);
+            var windows = StationMeetingDiagnosticTests.Windows((0, 150.0, 200.0), (1, 200.0, 300.0));
+            List<StationMeetingCandidate> docks = StationMeetingDiagnostic.FindForeignDocks(tree, windows, committed);
+            StationMeetingCandidate candidate = Locked().Candidate;
+            double Clip(double lead, double meetingUT) => StationPhaseLock.ClipLeadToCarrierWindow(
+                lead, meetingUT, candidate, docks, windows, committed);
+
+            // Timing only: the docking member meets the station at its dock, 50 s into its window.
+            Assert.Equal(50.0, Clip(500.0, 120.0), 9);
+            Assert.Equal(50.0, Clip(500.0, 260.0), 9);
+            Assert.Equal(40.0, Clip(40.0, 120.0), 9);
+
+            // A live approach meets it where its run starts, 20 s in, and the plan ramps the same 20 s.
+            committed[0].TrackSections.Add(Piece(170.0, 200.0, 170.0, 200.0, 3000.0, 2.0));
+            SetForeignAnchor(committed[0], StationMeetingDiagnosticTests.StationPid, StationMeetingDiagnosticTests.StationGuid, 170.0);
+            foreach (double meetingUT in new[] { 120.0, 260.0 })
+            {
+                double lead = Clip(500.0, meetingUT);
+                Assert.Equal(20.0, lead, 9);
+                LoopStationApproachPlan plan = StationApproachPlanBuilder.TryBuild(
+                    Locked(lead), tree, windows, committed, StationLockedSchedule(), out string reason);
+                Assert.True(plan != null, reason);
+                Assert.Equal(lead, plan.MeetingUT - plan.RampStartUT, 9);
+            }
+        }
+
         // ------------------------------------------------------------------
         // The run readers
         // ------------------------------------------------------------------

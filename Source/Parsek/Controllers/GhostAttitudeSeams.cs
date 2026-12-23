@@ -30,6 +30,10 @@ namespace Parsek
         /// <summary>The ghost's position minus the body's (floating-origin free).</summary>
         public Vector3d BodyRelativePosition;
         public double PlaybackUT;
+        /// <summary>Seconds the orbit was read ahead of <see cref="PlaybackUT"/> (a direct hop's
+        /// held coast, 0 otherwise): the playback UT stands still while the ghost flies on, so the
+        /// distance a frame may cover counts both.</summary>
+        public double OrbitLeadSeconds;
         /// <summary>Real seconds (Unity unscaled time), so the ease reads the same at any warp.</summary>
         public float RealTime;
         public int FrameCount;
@@ -97,6 +101,7 @@ namespace Parsek
             public string bodyName;
             public Vector3d lastBodyRelativePosition;
             public double lastUT;
+            public double lastOrbitLeadSeconds;
             public float lastRealTime;
             public int lastFrame;
 
@@ -654,7 +659,8 @@ namespace Parsek
             if (!string.IsNullOrEmpty(f.BodyName) && f.BodyName == t.bodyName)
             {
                 double allowed = TeleportBaseMeters
-                    + System.Math.Abs(f.PlaybackUT - t.lastUT) * TeleportMaxSpeedMetersPerSecond;
+                    + (System.Math.Abs(f.PlaybackUT - t.lastUT)
+                        + System.Math.Abs(f.OrbitLeadSeconds - t.lastOrbitLeadSeconds)) * TeleportMaxSpeedMetersPerSecond;
                 if ((f.BodyRelativePosition - t.lastBodyRelativePosition).magnitude > allowed)
                     return "teleport";
             }
@@ -736,6 +742,7 @@ namespace Parsek
             t.bodyName = f.BodyName;
             t.lastBodyRelativePosition = f.BodyRelativePosition;
             t.lastUT = f.PlaybackUT;
+            t.lastOrbitLeadSeconds = f.OrbitLeadSeconds;
             t.lastRealTime = f.RealTime;
             t.lastFrame = f.FrameCount;
             return applied;

@@ -147,6 +147,10 @@ namespace Parsek
         /// every other placement): a Relative section anchored to it is drawn where the
         /// recording had the station, not where the live one is (<see cref="StartStationPhase"/>).</summary>
         public StartStationPhase StartStation;
+        /// <summary>The coast lead of the placement (seconds flown since a direct hop's hold
+        /// began, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds; 0 for every other
+        /// placement): an orbit is read at the drawn UT plus it, everything else at the drawn UT.</summary>
+        public double CoastLeadSeconds;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
         /// ground launch waits round); null for every other placement.</summary>
@@ -154,6 +158,9 @@ namespace Parsek
         /// <summary>The launch turn of the placement's window (<see cref="LaunchSideTurn"/>), null past the
         /// planet's edge and on every unit but a moon launch that turns.</summary>
         public LaunchSideTurn LaunchTurn;
+
+        /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
+        internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;
 
         internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)
         {
@@ -264,16 +271,6 @@ namespace Parsek
         /// own <see cref="KnobShiftSeconds"/>. Pure.</summary>
         internal double AnchoredBodyFixedShiftFor(string anchorRecordingId, string bodyName)
             => AnchoredShiftFor(anchorRecordingId, bodyName, KnobShiftSeconds);
-
-        /// <summary>
-        /// The turn-back alone (no knob): the replay offset for an orbit-only body, else 0.
-        /// For the one placement drawn without the phasing knob, a checkpoint section's (todo
-        /// LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED). Pure.
-        /// </summary>
-        internal double TurnBackOnlyFor(string bodyName)
-        {
-            return ResolveShiftSeconds(bodyName, 0.0, ReplayOffsetSeconds, Bodies);
-        }
     }
 
     /// <summary>

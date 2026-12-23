@@ -457,7 +457,7 @@ namespace Parsek
             // never reads it, so a windowed row should not pay the string.Format.
             string nxTooltip = LogisticsIntervalPresentation.BuildNxCellTooltip(
                 windowed, n, leg.BasisLabel ?? string.Empty,
-                windowed ? null : FormatDuration(route.TransitDuration));
+                windowed ? null : FormatDuration(route.RunSeconds));
             GUILayout.Label(
                 new GUIContent(
                     string.Format(CultureInfo.InvariantCulture, "{0}x", n),
@@ -490,7 +490,7 @@ namespace Parsek
                 return;
             }
             string typed = intervalEditText;
-            double span = route != null ? route.TransitDuration : 0.0;
+            double span = route != null ? route.RunSeconds : 0.0;
             if (RouteCadence.ParseAndSnapInterval(typed, span, out int multiplier))
             {
                 bool changed = RouteCadence.ApplyMultiplier(route, multiplier);
@@ -682,7 +682,7 @@ namespace Parsek
                 wrapCellStyle, GUILayout.Width(ColW_WouldDeliver));
 
             // Transit: read-only, under the route tables' Every column.
-            GUILayout.Label(new GUIContent(FormatDuration(CandidateTransit(candidate)),
+            GUILayout.Label(new GUIContent(FormatDuration(display?.RunSeconds ?? CandidateTransit(candidate)),
                     candidate.OfferedTrim != null
                         ? LogisticsRoutePresentation.PartOfFlightTransitTooltip
                         : LogisticsRoutePresentation.CandidateTransitTooltip),

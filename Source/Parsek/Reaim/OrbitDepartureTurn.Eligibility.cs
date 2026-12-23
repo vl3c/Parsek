@@ -61,7 +61,8 @@ namespace Parsek.Reaim
 
         /// <summary>Ships on: every eligible window whose departure solves turns, whatever bend is
         /// left (owner ruling 2026-12-22, option A of plan-reaim-departure-restitch.md section 5).
-        /// Off, no unit's launch moves and no window solves a turn.</summary>
+        /// Off, no unit's launch moves, no window solves a turn, and a unit that launches early waits
+        /// on the exit itself, as before the turn was built.</summary>
         internal const bool DepartureTurnSwitch = true;
 
         /// <summary>Test-only: turns the departure turn off.</summary>
