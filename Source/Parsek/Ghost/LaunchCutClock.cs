@@ -15,6 +15,11 @@ namespace Parsek
         /// <summary>The recorded sphere-of-influence exit: from here on nothing is shifted.</summary>
         internal double EndUT { get; }
 
+        /// <summary>Set on the clock of a wait round a launch moon: that moon, whose recorded orbits are
+        /// drawn where they stand in space on every lap (<c>LoopTurnBack.TurnedConicBody</c>). The moon
+        /// turns under them through the wait, and the recorded time of a lap does not tell which lap it is.</summary>
+        internal string InertialConicBody { get; set; }
+
         /// <summary><paramref name="cutEnds"/> and <paramref name="cutLengths"/> are one entry a cut.
         /// Plain numbers, so the ghost state can hold this without naming the playback logic.</summary>
         internal LaunchCutClock(double[] cutEnds, double[] cutLengths, double endUT)
@@ -25,8 +30,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The body-fixed shift (seconds, at most 0) of recorded time <paramref name="recordedUT"/>:
-        /// minus the loiter time cut before it, 0 before the first cut and from <see cref="EndUT"/> on.
+        /// The body-fixed shift (seconds) of recorded time <paramref name="recordedUT"/>: minus the loiter
+        /// time cut before it (a wait added at a launch moon is a cut of negative length), 0 before the first cut and from <see cref="EndUT"/> on.
         /// Pure.
         /// </summary>
         internal double ShiftAt(double recordedUT)

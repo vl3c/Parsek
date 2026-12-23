@@ -189,7 +189,7 @@ namespace Parsek.Tests
                                     continue; // not a hand-off: something else was drawn in between
                                 double live = LiveAt(b.Unit, n, psi, pt.ut);
                                 // Past a cut parking orbit the playback shifts the samples by the cut time.
-                                double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, pt.ut);
+                                double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, pt.ut, 0);
                                 // A path that ends on the ground is turned by the playback itself (R4b).
                                 double tail = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                                     drawn[i], turned, true, pt.ut, live, shift);

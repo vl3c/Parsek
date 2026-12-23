@@ -116,7 +116,7 @@ namespace Parsek.Tests
                 { "Kerbin", 21549.425183 }, { "Moho", 1210000.0 }, { "Eve", 80500.0 }, { "Duna", 65517.859 },
                 { "Dres", 34800.0 }, { "Jool", 36000.0 }, { "Eeloo", 19460.0 },
             };
-            public double RotationPeriod(string b) => Rot.TryGetValue(b ?? "", out double p) ? p : double.NaN;
+            public double RotationPeriod(string b) => Rot.TryGetValue(b ?? "", out double p) ? p : inner.RotationPeriod(b);
             // The planets' years as Orbit.period has them, 2 pi sqrt(a^3 / GM). The inner table rounds Kerbin's
             // to 9203545 s, which puts a loop anchor 1 to 2 s after the one the game logs; a test that holds a
             // lane's own numbers asks for these.
@@ -133,7 +133,7 @@ namespace Parsek.Tests
                 => gameYears && GameYears.TryGetValue(b ?? "", out double p) ? p : inner.OrbitPeriod(b);
             public string ReferenceBodyName(string b) => inner.ReferenceBodyName(b);
             public double SoiRadius(string b) => inner.SoiRadius(b);
-            public double OrbitalVelocity(string b) => double.NaN;
+            public double OrbitalVelocity(string b) => inner.OrbitalVelocity(b);
             public double GravParameter(string b) => inner.GravParameter(b);
             public double Radius(string b) => inner.Radius(b);
             public bool TryGetVesselOrbit(uint pid, string recordedVesselGuid,

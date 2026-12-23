@@ -148,7 +148,8 @@ namespace Parsek
         /// recording had the station, not where the live one is (<see cref="StartStationPhase"/>).</summary>
         public StartStationPhase StartStation;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
-        /// turned later piece of a re-aimed arrival; null for every other placement).</summary>
+        /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
+        /// ground launch waits round); null for every other placement.</summary>
         public string TurnedConicBody;
 
         internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)

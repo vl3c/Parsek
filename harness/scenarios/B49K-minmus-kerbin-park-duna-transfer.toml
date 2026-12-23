@@ -8,7 +8,7 @@
 #
 # WHAT IT IS FOR. With a Kerbin parking orbit the loop planner takes the flight for a
 # Kerbin launch and aims it HALF: the planet leg is aimed, the moon part is not. The
-# harvest `minmus-kpark-duna-recorded` is that shape (loop lane V49K, not built yet).
+# harvest `minmus-kpark-duna-recorded` is that shape (loop lane V49K).
 #
 # THE PARK is 150 x 8,000 km, period 33,796 s. A low circular one costs 907 m/s more and
 # does not fit the tank. Its top is 0.97 Mm under the inner edge of the Mun's SOI.

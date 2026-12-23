@@ -227,7 +227,7 @@ namespace Parsek
                                 parentUnit.RecordedSoiExitUT,
                                 parentUnit.ArrivalJointSecondaryPeriodSeconds,
                                 parentUnit.ArrivalJointSecondaryToleranceSeconds,
-                                parentUnit.ArrivalJointMaxWholeHoldPeriods, parentUnit.ArrivalTurnSource))
+                                parentUnit.ArrivalJointMaxWholeHoldPeriods, parentUnit.ArrivalTurnSource, parentUnit.MoonLaunch))
                         {
                             GhostRenderTrace.EmitGuardSkip(
                                 traj, i, ctx.currentUT, "parent-unit-span-clock-unresolved");
@@ -340,7 +340,7 @@ namespace Parsek
                         {
                             LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle);
                             if (state != null)
-                                state.launchCut = launchCutUnit.Value.LaunchCut;
+                                state.launchCut = launchCutUnit.Value.LaunchCutForCycle(parentCycle);
                         }
                         try
                         {

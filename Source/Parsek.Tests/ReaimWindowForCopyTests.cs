@@ -225,6 +225,8 @@ namespace Parsek.Tests
                             new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
                             false, out GhostPlaybackLogic.LoopUnit unit) || !unit.IsReaim)
                         continue;
+                    if (unit.MoonLaunch != null)
+                        continue; // its launches are not on even steps: ReaimMoonLaunchLoopTests reads them
                     Sweep(fx, unit, committed, rows);
                 }
             }
