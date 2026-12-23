@@ -412,7 +412,8 @@ lines of a headless replay, windows 0 and 1.
 - A route whose recorded flight is a moon launch to a planet: when step 4 aims it, the unit's clock
   changes from the span to the windows. `RouteOrchestrator.ReconcileCursorClock` carries cursors over
   only for the landing reserve. It needs the same service for this change, or the step must keep an
-  EXISTING route on its old clock and aim only new ones.
+  EXISTING route on its old clock and aim only new ones. DECIDED (owner, 2026-12-23 21:04): a route
+  that already runs takes the new timing from its next launch, so it needs the service.
 - Deliveries then come once per window, not once per recorded span. Uneven intervals must read well
   in the route's period text.
 

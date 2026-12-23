@@ -210,15 +210,15 @@ moves to 5.2.
 
 ### 5.1 Waiting for his answer
 
-The four questions of `plans/plan-one-launch-planner.md` section 6, and there also the ones asked later,
-when their step starts. The questions of the paused design review stay in
+Nothing that stops the work. The questions asked later, when their step starts, are at the end of
+`plans/plan-one-launch-planner.md` section 6; those of the paused design review stay in
 `plans/plan-design-review-2026-12-23.md`.
 
 ### 5.2 Replaced
 
 | Older decision | Replaced by |
 | --- | --- |
-| 12-23 17:36 loops and routes always use the same rules | 12-23 20:44 the design rule (5.3) |
+| 12-23 19:11 to 19:23 a rule for loops is not one for routes, each has its own | 12-23 21:04 the same rules everywhere (5.3) |
 | 12-23 19:12, 19:23, 19:51 routes start on a cleaner path of their own | the design rule |
 | 12-23 19:49 a drop-down per route, as flown or optimized | 12-23 20:45 no drop-down |
 | 12-23 19:25 the name "Optimized" | 12-23 20:59 "Ideal" |
@@ -229,6 +229,9 @@ when their step starts. The questions of the paused design review stay in
 | 12-19 (Q6) a loop between two stations uses the routes' ladder | 12-23 19:15 it waits until A and B line up |
 | 11-07 joins at the edge of a planet's space accepted; 12-22 18:03 wait there up to 6 h | 12-23 20:19 to 20:29: turn, laps, aim, the edge last |
 | 10-25 cargo that does not fit on arrival is lost and paid for | 12-23 the source pays for what lands |
+| 12-23 12:09 a loop switched on before 1.0.6 keeps its old clock | 12-23 21:04 new timing at once, from the next launch |
+| 11-07 no new path between two moons | 12-23 21:05 aimed like between planets |
+| 12-23 19:17 a cleaner path from space up to a station ("probably") | 12-23 21:05 the flown path is kept |
 | 09-04 a lost surface depot is matched within 500 m | 12-13 100 m |
 | slingshots out of scope | 12-23 20:41, 20:44 they loop and can be routes |
 
@@ -249,10 +252,14 @@ decisions behind it.
   optimized, and we try to adjust the as-flown paths in that direction, per mission segment".
 - 12-23 21:02 what may change: "keep the mission profile largely the same but adjust and add/remove
   parameters, correction burns, orbit loiter counts, wait times etc."
+- 12-23 21:04 (card) the same rules for loops and routes in every situation (as he said at 17:36), with
+  three exceptions: a loop does not circle between stations, stops of 10 s are for routes, and one
+  ship at a time is for routes.
 - 12-23 19:09 one planner. 17:38 simulator first, then design docs, then the game. 19:25 a visible loop
   change the simulator does not show is described to him first. 12-20 14:45 all of it is 1.0.6.
 - 12-23 17:10 takeoffs and landings exactly on their recorded ground. 12-19 a landing is never off it.
 - 12-23 17:13, 17:31 a ground launch to a station leaves when the station passes, no circling.
+- 12-23 21:05 (card) a wasteful flight up to a station is replayed as flown.
 - 12-23 11:31 two stations round one body: a route circles, at most 2%; 14:00 also between planets and
   moons; 19:51 the 2% is for such trips only, a new path between planets may cost more or less.
 - 12-23 19:15 a loop between two stations waits until they line up; if they never do, only B is timed.
@@ -262,19 +269,19 @@ decisions behind it.
   18:03 a loop from Minmus leaves when Minmus is back in place, once per window.
 - 12-23 20:19 to 20:29 waits between planets: turn, laps in a flown orbit, aim, the edge last; routes
   never at the edge. 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
+- 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
 - 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight.
 - 12-22 18:03 no jump on leaving the launch planet. 18:04 a small bend on the way to a tilted planet.
 - 12-23 19:16 one lap for every kind of wait; round the Sun the last part of a turn, landed about 10 s.
   16:28 route stops 10 s. 16:29 every trip goes forward.
 - 12-23 13:50 one ship at a time per route, except a trip longer than its window (12-20).
-- 12-23 12:07 nothing flies until the next launch after switching on. 12:09 new loops keep to the best
-  windows, loops from before 1.0.6 keep their clock (question 2 asks this again).
+- 12-23 12:07 nothing flies until the next launch after switching on. 12:09 loops keep to the best
+  windows. 21:04 (card) loops and routes that already run take new timing at once, from the next launch.
 - 12-16 (O10) all waits are solved once, up front, each in its most natural place.
 
 My reading of the above, not ruled in so many words: a route with a Duna depot and then a landing waits
-docked at the depot; the start station pays the extra fuel of an aimed trip; a trip between two moons
-is turned when both stand to each other as flown; a flight that starts round the Sun may leave at any
-time.
+docked at the depot; the start station pays the extra fuel of an aimed trip; a flight that starts round
+the Sun may leave at any time.
 
 Looped missions:
 

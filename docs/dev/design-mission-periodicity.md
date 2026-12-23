@@ -61,7 +61,8 @@ own PR, built in the phases in `docs/dev/done/plans/mission-periodicity-phases.m
 > 19:09 and 20:44).** The flight the player flew is the design: launch, landing, docks,
 > orbits, slingshots and air braking stay in order; Parsek turns the parts, adds or trims
 > waits and aims the paths between them. Between stations a route may also circle, for up to
-> 2% more fuel; a loop waits until the stations line up. The rules per situation, with what is
+> 2% more fuel; a loop waits until the stations line up. Apart from that, 10 s stops and one ship at
+> a time (routes only), the rules are the same for both (owner, 21:04). The rules per situation, with what is
 > still open, are in `docs/dev/route-and-loop-rules.md`, the steps in
 > `docs/dev/plans/plan-one-launch-planner.md`. A looped mission today still waits until
 > everything stands as recorded.
@@ -1184,7 +1185,8 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
      re-aim takes one that goes on to another planet and launches it at whole moon orbits
      (todo REAIM-MOON-LAUNCH, `plans/plan-reaim-moon-launch.md`). No new
      paths are drawn: the hop replays exactly as recorded, only the loop spacing changes
-     (owner pick 2026-11-07, todo MOON-TO-MOON-LOOP-NOT-RETIMED).
+     (owner pick 2026-11-07, todo MOON-TO-MOON-LOOP-NOT-RETIMED; replaced 2026-12-23 21:05: a
+     new path may be aimed between two moons, not built, `plans/plan-one-launch-planner.md` step 7).
    The **launch body** is the body of the earliest INCLUDED segment: the earliest
    surface / atmospheric / Approach segment and the earliest orbit start are compared
    by start UT and the earlier one names it, a tie going to the surface segment

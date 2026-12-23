@@ -44,8 +44,9 @@ The rules of each situation, with their dates and what is still open, are in
 - No cleaner path of its own and no drop-down: "this way we don't need to add both optimized and
   as-flown in a dropdown, we just optimize the as-flown mission" (20:45Z).
 - Fuel, cargo, holding a run and the announced launch belong to the route. A loop pays no fuel.
-- Loops switched on before 1.0.6 and routes without the new key keep their transfer windows, until the
-  owner answers question 2 of section 6.
+- Loops and routes that already run take the new timing from their next launch (21:04Z, section 6
+  question 2): no old clock is kept for loops switched on before 1.0.6, nor a new key on routes to
+  tell old from new. A run already under way is finished as it was started.
 - The simulator shows today's game and the planned path of a route. A change of a looped mission
   that the simulator does not show is described to the owner in words before it is built (19:25Z).
 
@@ -84,11 +85,11 @@ is theirs.
 | 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | MERGED 2026-12-23 (PR 3595) |
 | P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | PR 3593, last lanes |
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | NEXT |
-| 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch if question 1 is a yes | open |
-| 3 | True transfer windows for routes (`trueWindowsFromUT`, absent = old clock), and routes that start on a moon | routes stop drifting off the window | open |
+| 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | open |
+| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
 | 4 | One result per launch between planets too; about 30 files read the two schedules | time between deliveries when a route is created | open |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open |
-| 6 | New arcs round the Sun between kept parts, for slingshot missions; a cleaner path up to a station if question 4 asks for it | slingshot missions loop and can be routes | open, the largest one |
+| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | open, the largest one |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
 
@@ -103,6 +104,8 @@ Every step that changes a time follows the owner's order: simulator, design docs
   transfer window in one launch, and today a unit carries only one of the two results.
 - Aimed arrivals (step 5) need step 4 too: today the arrival is fixed on the loop clock.
 - Overlapping copies (step 7) read the launches of step 4.
+- Step 3 ends the old clock of loops switched on before 1.0.6 (section 6, answer 2). The lanes that
+  guard it (`olderClock=true` in the command seam) are re-pinned or dropped in the same PR.
 - Step 6 waits for the owner's answer on how far the planets may be off.
 
 ### 4.2 Open bugs of this area
@@ -156,7 +159,8 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
   Dres. Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
 - Step 7: a mission longer than its window launches at every window (row S7: Dres is every 2nd
   today, Jool every 3rd, Eeloo every 5th). It is a large build in all three scenes. Then moon tours
-  (row S9), by the owner's answer to question 3.
+  (row S9), with new paths aimed between the moons
+  (question 3, answered yes).
 
 ### 4.5 Proving flights and documents
 
@@ -230,19 +234,20 @@ Known limits:
 - A dock between two ships the mission itself launched is no stop, also when the player thinks of
   one of them as a station.
 
-## 6. Open
+## 6. Answers and open questions
 
-Asked on 2026-12-23, 23:00 Romania time (cards), with what is assumed until the answer comes:
+The four questions asked by card on 2026-12-23 are all answered (21:04 to 21:05Z):
 
-1. Do loops and routes follow the same rules in every situation, apart from circling, the 10 s stops
-   and one ship at a time? Assumed yes. It decides the turned ground launch and the turned Mun path
-   for loops, and true windows and long waits for routes.
-2. Do loops and routes that already run take the new timing at once? Assumed yes. The ruling of
-   2026-12-23 12:09Z keeps the old clock for loops to other planets, and it stands until he answers.
-3. May a new path be aimed between two moons? Assumed yes; the ruling of 2026-11-07 against it stands
-   until he answers.
-4. Is a wasteful flight up to a station kept as flown? Assumed yes, which is what is built. His words
-   of 21:02Z (section 1) point the same way: the profile stays, laps, waits and small burns may change.
+1. 21:04Z, "Yes, the same rules everywhere": loops and routes follow the same rules in every
+   situation, apart from circling, the 10 s stops and one ship at a time. So loops get the turned
+   ground launch and the turned Mun path, routes get true windows and the cut of long waits.
+2. 21:04Z, "At once, from the next launch": loops and routes that already run take the new
+   timing too, from their next launch. This replaces the ruling of 2026-12-23 12:09Z that a loop to
+   another planet switched on before 1.0.6 keeps its old clock.
+3. 21:05Z, "Yes, like between planets": a new path may be aimed between two moons. This
+   replaces the ruling of 2026-11-07 against it.
+4. 21:05Z, "Yes, keep the flown path": a wasteful flight up to a station is replayed as it was
+   flown, which is what is built. No cleaner path is drawn; laps, waits and small burns may change.
 
 Asked when their step starts: how far the planets may be off for a slingshot (6), the ceiling for a
 pushed station (4.2), what the 2% is measured on, what an aimed path may cost before Parsek falls back
