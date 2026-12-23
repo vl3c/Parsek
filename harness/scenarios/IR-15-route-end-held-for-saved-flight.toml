@@ -78,10 +78,13 @@ steps = [
   { cmd = "RouteCommand", args = { action = "activate", route = "IR15 Relay" },  expect = "OK", budget = 120 },
   { cmd = "TimeJump",     args = { ut = "1030" },                               expect = "OK", budget = 300 },
   # The window's first refresh looks for every stop and binds A's end to its own ids, before
-  # the rewind save StartRecording writes.
+  # the rewind save StartRecording writes. In flight a sub-window draws only while the main
+  # window is open.
+  { cmd = "UiAction",     args = { op = "open", window = "main" },              expect = "OK" },
   { cmd = "UiAction",     args = { op = "open", window = "logistics" },         expect = "OK" },
   { cmd = "DumpGuiTree",  args = { label = "ir15-logistics-bound" },            expect = "OK" },
   { cmd = "UiAction",     args = { op = "close", window = "logistics" },        expect = "OK" },
+  { cmd = "UiAction",     args = { op = "close", window = "main" },             expect = "OK" },
   { cmd = "MissionMark",  args = { label = "ir15-bound" },                      expect = "OK" },
   # THE SAVED FLIGHT OF THE DESTINATION: A itself, from ~1030 to ~1080.
   { cmd = "StartRecording",                                                     expect = "OK", budget = 180 },
