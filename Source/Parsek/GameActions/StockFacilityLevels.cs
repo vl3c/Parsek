@@ -32,35 +32,65 @@ namespace Parsek
     /// </summary>
     internal static class StockFacilityLevels
     {
-        /// <summary>How many levels each stock building has; the ledger's tiers are these.</summary>
+        /// <summary>How many levels every stock facility has.</summary>
         internal const int StockLevelCount = 3;
+
+        /// <summary>
+        /// Facilities a supported mod adds that have another number of levels. ResearchBodies'
+        /// Observatory has two (its <c>UpgradeLevels</c> array), so stock's normalized 1.0 is
+        /// its level 2. The table and not the live building answers: levels are read while a
+        /// save loads, before any building exists.
+        /// </summary>
+        private static readonly IReadOnlyDictionary<string, int> ModLevelCounts =
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["SpaceCenter/Observatory"] = 2,
+            };
+
+        /// <summary>Pure: how many levels the facility <paramref name="facilityId"/> has.</summary>
+        internal static int LevelCountOf(string facilityId)
+        {
+            int count;
+            return facilityId != null && ModLevelCounts.TryGetValue(facilityId, out count)
+                ? count : StockLevelCount;
+        }
+
+        /// <summary>
+        /// Pure: the 1-based level, not clamped, of a normalized level as stock computes it
+        /// (<c>UpgradeableObject.GetNormLevel</c>: 0-based level / highest level).
+        /// </summary>
+        internal static int LevelFromNormalized(string facilityId, double normalizedLevel)
+        {
+            return (int)Math.Round(normalizedLevel * (LevelCountOf(facilityId) - 1)) + 1;
+        }
 
         /// <summary>
         /// Pure: the ledger tier (1 = basic, 2 = upgraded, 3 = fully upgraded) of a stock
         /// normalized facility level (0, 0.5, 1 for stock's three tiers), the same mapping
-        /// the upgrade row converter uses, clamped to 1..3.
+        /// the upgrade row converter uses, clamped to 1..3 (1..2 for a two-level facility,
+        /// <see cref="LevelCountOf"/>).
         /// </summary>
-        internal static int LedgerLevelFromNormalized(float normalizedLevel)
+        internal static int LedgerLevelFromNormalized(string facilityId, float normalizedLevel)
         {
             if (float.IsNaN(normalizedLevel) || float.IsInfinity(normalizedLevel))
                 return 1;
-            return ClampLedgerLevel((int)Math.Round(normalizedLevel * 2) + 1);
+            return ClampLedgerLevel(facilityId, LevelFromNormalized(facilityId, normalizedLevel));
         }
 
         /// <summary>
         /// Pure: the stock normalized level (0, 0.5, 1) of a ledger tier (1..3, clamped); the
         /// inverse of <see cref="LedgerLevelFromNormalized"/>.
         /// </summary>
-        internal static float NormalizedFromLedgerLevel(int ledgerLevel)
+        internal static float NormalizedFromLedgerLevel(string facilityId, int ledgerLevel)
         {
-            return (ClampLedgerLevel(ledgerLevel) - 1) / 2f;
+            return (ClampLedgerLevel(facilityId, ledgerLevel) - 1) / (float)(LevelCountOf(facilityId) - 1);
         }
 
-        private static int ClampLedgerLevel(int level)
+        private static int ClampLedgerLevel(string facilityId, int level)
         {
             if (level < 1) return 1;
-            if (level > 3) return 3;
-            return level;
+            int top = LevelCountOf(facilityId);
+            return level > top ? top : level;
         }
 
         /// <summary>
@@ -103,7 +133,7 @@ namespace Parsek
                     && float.TryParse(p.SavedLvl, NumberStyles.Float, CultureInfo.InvariantCulture, out norm)
                     && !float.IsNaN(norm) && !float.IsInfinity(norm))
                 {
-                    result[p.Id] = LedgerLevelFromNormalized(norm);
+                    result[p.Id] = LedgerLevelFromNormalized(p.Id, norm);
                     fromSave++;
                     continue;
                 }
@@ -134,7 +164,7 @@ namespace Parsek
                 return false;
             into.Clear();
             foreach (var kvp in levels)
-                into[kvp.Key] = NormalizedFromLedgerLevel(kvp.Value);
+                into[kvp.Key] = NormalizedFromLedgerLevel(kvp.Key, kvp.Value);
             return true;
         }
 
@@ -154,7 +184,7 @@ namespace Parsek
             {
                 foreach (var kvp in levels)
                 {
-                    int ledgerLevel = LedgerLevelFromNormalized(kvp.Value);
+                    int ledgerLevel = LedgerLevelFromNormalized(kvp.Key, kvp.Value);
                     if (ledgerLevel > 1)
                         names.Add(kvp.Key + ":" + ledgerLevel.ToString(CultureInfo.InvariantCulture));
                 }

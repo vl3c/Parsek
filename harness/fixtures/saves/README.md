@@ -100,6 +100,13 @@ is worse - a ledger that agrees with a stale spec proves nothing. Keep the two i
 Budget check: `500000 - 150000 (upgrade) - 62113 (hire) = 287887 >= 0`. (Was written
 against the guessed 24000 hire cost; still comfortably positive at the measured one.)
 
+## career-observatory (GAME Mode = CAREER, derived from fresh-career)
+
+The RBD-1 host on `modded-discovery`. `harness/tools/build_career_observatory.py` adds one facility
+node to `fresh-career`, `SpaceCenter/Observatory` at level 0, as stock writes it for a career started
+with ResearchBodies; without it stock puts the building at its top level. `--check` runs in
+`harness/lib/test_modded_discovery_fixture.py`.
+
 ## career-pad-craft (GAME Mode = CAREER, 1 VESSEL)
 
 The first CAREER save in the repo carrying a flyable craft (roadmap item R11). Built for

@@ -687,7 +687,7 @@ namespace Parsek.Tests
                 detail = "cost=1000",
             }, null);
 
-            var d = FacilityStatePatcher.ResolveFacilityLevelPatch(bought, row.ToLevel, liveMaxLevel: levels - 1);
+            var d = FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/LaunchPad", bought, row.ToLevel, liveMaxLevel: levels - 1);
 
             Assert.False(d.ShouldWrite);
             Assert.True(d.OtherLevelCount);
@@ -697,9 +697,12 @@ namespace Parsek.Tests
         [Fact]
         public void ResolveFacilityLevelPatch_StockLevelCount_StillPatches()
         {
-            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch(0, 2, liveMaxLevel: 2).ShouldWrite);
-            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch(2, 1, liveMaxLevel: 2).ShouldWrite);
-            Assert.False(FacilityStatePatcher.ResolveFacilityLevelPatch(1, 2, liveMaxLevel: 2).ShouldWrite);
+            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/LaunchPad", 0, 2, liveMaxLevel: 2).ShouldWrite);
+            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/LaunchPad", 2, 1, liveMaxLevel: 2).ShouldWrite);
+            Assert.False(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/LaunchPad", 1, 2, liveMaxLevel: 2).ShouldWrite);
+            // ResearchBodies' Observatory has two levels and the ledger knows it.
+            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/Observatory", 0, 2, liveMaxLevel: 1).ShouldWrite);
+            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/Observatory", 0, 2, liveMaxLevel: 4).OtherLevelCount);
         }
 
         [Fact]
