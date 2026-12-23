@@ -98,6 +98,12 @@ namespace Parsek
             foreignOwners.Remove(pid);
         }
 
+        /// <summary>A copy: the caller may unregister as it goes.</summary>
+        internal static List<uint> ForeignPids()
+        {
+            return new List<uint>(foreignOwners.Keys);
+        }
+
         /// <summary>
         /// Drops the log rate-limit and on-change keys that name a removed ghost map vessel's
         /// pid. Every ghost ProtoVessel gets a fresh pid, so pid-keyed log state would grow by a

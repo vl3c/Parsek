@@ -74,7 +74,7 @@ namespace Parsek
             this.host = host;
             this.race = race;
             isShown = race.IsRivalShown;
-            opens = new RivalOpenQueue(Open);
+            opens = new RivalOpenQueue(flight => Open(store, flight));
 
             ParsekLog.Lane before = ParsekLog.EnterLane(log);
             try
@@ -190,7 +190,8 @@ namespace Parsek
             }
         }
 
-        private Func<bool> Open(RivalFlight flight)
+        /// <summary>The steps that open a flight of <paramref name="store"/> (<see cref="RivalOpenQueue"/>).</summary>
+        internal static Func<bool> Open(RivalStore store, RivalFlight flight)
         {
             return new RivalFlightLoader.PayloadLoad(flight, store.PathsOf(flight),
                 CoastBridgePlayback.LiveBodies, GhostVisualBuilder.IsPartInstalled).Step;

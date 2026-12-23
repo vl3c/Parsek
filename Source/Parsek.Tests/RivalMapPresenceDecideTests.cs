@@ -72,9 +72,9 @@ namespace Parsek.Tests
 
             public void ApplyStyle(uint pid, PlaybackTrajectoryStyle style) => Styles[pid] = style;
 
-            public void Remove(uint pid, string reason)
+            public void Remove(uint pid, string reason, bool sceneEnds)
             {
-                Calls.Add("remove " + pid + " " + reason);
+                Calls.Add("remove " + pid + " " + reason + (sceneEnds ? " scene ends" : ""));
                 Live.Remove(pid);
             }
         }
