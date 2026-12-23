@@ -72,6 +72,7 @@ namespace Parsek.Logistics
         internal const string StoredResourcesNode = "STORED_RESOURCES";
         internal const string ResourceChildNode = "RESOURCE";
         internal const string LadderWaitNode = "LADDER_WAIT";
+        internal const string LadderCircleNode = "CIRCLE";
         private const string LadderWaitOfBase = "base";
         private const string LadderWaitOfNext = "next";
         internal const string ExcludedIntervalsNode = "EXCLUDED_INTERVALS";
@@ -294,6 +295,11 @@ namespace Parsek.Logistics
                 WriteLadderWaits(node, LadderWaitOfBase, route.LadderBaseWaits);
             if (route.HasLadderNext)
                 WriteLadderWaits(node, LadderWaitOfNext, route.LadderNextWaits);
+            // CIRCLE: one child node per circling of those two launches.
+            if (route.HasLadderBase)
+                WriteLadderCircling(node, LadderWaitOfBase, route.LadderBaseCircling);
+            if (route.HasLadderNext)
+                WriteLadderCircling(node, LadderWaitOfNext, route.LadderNextCircling);
 
             // EXCLUDED_INTERVALS: one child node carrying repeated excludedInterval
             // values. Empty set writes NO node (keeps the empty-definition save lean).
@@ -523,15 +529,19 @@ namespace Parsek.Logistics
             route.LadderBaseCoastLapSeconds = Route.LadderCoastLapFor(route.LadderBaseLaps, ladderBaseLap);
             TryParseDoubleWithDefault(node.GetValue("ladderNextCoastLap"), inv, ic, 0.0, out double ladderNextLap);
             route.LadderNextCoastLapSeconds = Route.LadderCoastLapFor(route.LadderNextLaps, ladderNextLap);
+            route.LadderBaseCircling = route.LadderBaseRung == 3 ? ReadLadderCircling(node, LadderWaitOfBase) : null;
+            route.LadderNextCircling = route.LadderNextRung == 3 ? ReadLadderCircling(node, LadderWaitOfNext) : null;
             bool noBaseWritten = node.GetValue("ladderBaseCycle") == null && node.GetValue("ladderBaseUT") == null;
             if (noBaseWritten)
                 route.LadderBaseRung = 0;
             if (!noBaseWritten
-                && (!route.HasLadderBase || !Route.IsValidLadderLaps(route.LadderBaseRung, route.LadderBaseLaps)))
+                && (!route.HasLadderBase || !Route.IsValidLadderLaps(route.LadderBaseRung, route.LadderBaseLaps)
+                    || (route.LadderBaseRung == 3 && route.LadderBaseCircling == null)))
             {
                 route.ClearLadderBase();
             }
             else if (!route.HasLadderNext || !Route.IsValidLadderLaps(route.LadderNextRung, route.LadderNextLaps)
+                || (route.LadderNextRung == 3 && route.LadderNextCircling == null)
                 || route.LadderNextCycle <= route.LadderBaseCycle)
             {
                 route.ClearLadderNext();
