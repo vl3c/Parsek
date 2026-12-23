@@ -31,6 +31,7 @@ namespace Parsek.Tests.Race
             ParsekLog.TestSinkForTesting = log.Add;
             ParsekGameModeGate.ResetForTesting();
             ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
+            RaceSites.WorldForTesting = new FakeRaceSitesWorld();
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
         }
@@ -39,6 +40,7 @@ namespace Parsek.Tests.Race
         {
             RaceSession.Current?.Detach();
             RaceSites.Reconcile(SitesState.Stock, "test");
+            RaceSites.WorldForTesting = null;
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
             ParsekGameModeGate.ResetForTesting();

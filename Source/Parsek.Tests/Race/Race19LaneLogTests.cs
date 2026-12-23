@@ -32,6 +32,7 @@ namespace Parsek.Tests.Race
             ParsekLog.TestSinkForTesting = log.Add;
             ParsekGameModeGate.ResetForTesting();
             ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
+            RaceSites.WorldForTesting = new FakeRaceSitesWorld();
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
         }
@@ -39,6 +40,8 @@ namespace Parsek.Tests.Race
         public void Dispose()
         {
             RaceSession.Current?.Detach();
+            RaceSites.Reconcile(SitesState.Stock, "test");
+            RaceSites.WorldForTesting = null;
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
             ParsekGameModeGate.ResetForTesting();
@@ -210,7 +213,9 @@ namespace Parsek.Tests.Race
                         button("Back"), button("Cancel"), button("Next") });
                     break;
                 case "CreateRules":
-                    parts.AddRange(new[] { Part(UiSetupPartKind.Choice, "No retakes", on: game.Create.NoRetakes), button("Back"), button("Cancel"), button("Create") });
+                    parts.AddRange(new[] { Part(UiSetupPartKind.Choice, "No retakes", on: game.Create.NoRetakes),
+                        Part(UiSetupPartKind.Choice, "Allow play without scoring", on: game.Create.AllowUnscoredPlay), text(RaceSetupText.UnscoredPlay),
+                        text(RaceSetupText.DaysOf(GameCalendar.StockKerbin)), button("Back"), button("Cancel"), button("Create") });
                     break;
                 case "JoinFolder":
                     parts.AddRange(new[] { field("Shared folder:", game.Join.SharedFolder), button("Check"), text(game.Answer),
@@ -458,7 +463,7 @@ namespace Parsek.Tests.Race
         [InlineData("our lock under stock's window", "(page=StockNewGame) lock=false", "$1 lock=true")]
         [InlineData("a lock in the started game", "(then=Game page=Closed) lock=false", "$1 lock=true")]
         [InlineData("the missing folder is not said", "Type the whole path of the folder", "Something is wrong")]
-        [InlineData("the switch is forgotten", "picked=\\[No retakes\\] offered=\\[\\]", "picked=[] offered=[No retakes]")]
+        [InlineData("the switch is forgotten", "picked=\\[No retakes\\|", "picked=[")]
         [InlineData("the rule is not told", " No retakes\\.", "")]
         [InlineData("a taken suit is offered", ".*on=\\[Rita has it\\].*", "")]
         [InlineData("the look is given twice", "slot=1 look=1", "slot=1 look=0")]

@@ -23,8 +23,8 @@ tier = "operator"
 #               after Cancel, Escape, stock's window and a started game, and Start New answers.
 #
 # THE TWO SPOILED SAVES are made on the way, by two `raceSave` steps of the harness while the
-# game is at the main menu, so no fixture holds a race. Sam's join record stays: without it
-# nobody knows his name, and naming the folder again is refused.
+# game is at the main menu, so no fixture holds a race. Sam keeps his own join record, so
+# Settings knows his name before it knows the folder.
 #
 # PAGES ARE FOUND BY NAME AND CONTROLS BY THEIR TEXT, so a row added to a page moves nothing here.
 # The Continue list may hold games of other race lanes flown on this copy; the texts picked are
@@ -187,7 +187,7 @@ required = [
   "uiaction setup ok act=press on=\\[Next\\] then=CreateGame page=CreateGame [^\\n]*fields=\\[[^\\n]*Name of the game:fresh-career\\|[^\\n]*Your name:Rita\\|[^\\n]*Shared folder:\\(empty\\)[^\\n]*says=\\[[^\\n]*Type the whole path of the folder",
   "uiaction setup ok act=press on=\\[Check\\] then=CreateGame page=CreateGame [^\\n]*Shared folder:\\(path\\)[^\\n]*This folder is ready\\. The game never ends\\.",
   "uiaction setup ok act=pick on=\\[No retakes\\] [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateGame [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateRules page=CreateRules [^\\n]*picked=\\[[^\\]\\n]*No retakes",
-  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career - Rita slot=0 look=0 mode=CAREER partSets=\\S+ wrote=save,players/\\2/player\\.cfg,race\\.cfg testGame=false\\s*\\n[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?uiaction setup ok act=press on=\\[Create\\] then=Game page=Closed lock=false stockLock=false [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 lastSync=none folder=ok seats=1 [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career - Rita slot=0 look=0 mode=CAREER partSets=\\S+ contentTable=\\S+ unscored=on wrote=save,players/\\2/player\\.cfg,race\\.cfg testGame=false\\s*\\n[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?uiaction setup ok act=press on=\\[Create\\] then=Game page=Closed lock=false stockLock=false [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 lastSync=none folder=ok seats=1 [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
 
   # ---- Settings in it ----
   "uiaction state window=settings key=raceStatus want=Not checked yet\\. after=Not checked yet\\. [\\s\\S]*?\\[Race\\] Folder checked: ok[\\s\\S]*?uiaction setup ok act=open on=\\[settingsCheck\\] then=Closed page=Closed lock=false [\\s\\S]*?uiaction state window=settings key=raceStatus want=The folder can be reached and holds this game\\. [\\s\\S]*?uiaction setup ok act=open on=\\[settingsPlayer\\] then=ChangePlayer page=ChangePlayer lock=true [^\\n]*Your name:Rita[\\s\\S]*?MISSIONMARK label=race19-rita ut=",

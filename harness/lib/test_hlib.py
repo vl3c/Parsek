@@ -8216,9 +8216,11 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # The Space Center host of the race categories, in a race save it makes itself
         # (multiplayer T-29). A cell or category added to it: the spec's header says what moves.
         "RACE-9-sc-batch": ("SPACECENTER", {
-            "RaceMode": 5,
-            "RaceExchange": 2,
+            "RaceMode": 6,
+            "RaceSites": 3,
+            "RaceExchange": 3,
             "SpaceRace": 1,
+            "RaceLooks": 1,
         }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,

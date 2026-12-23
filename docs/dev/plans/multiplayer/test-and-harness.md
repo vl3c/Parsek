@@ -969,23 +969,17 @@ staged race in their own pull requests (R3W-09, R3W-20).
   lands; a category whose first test lands later joins its host's comma list in that pull
   request, and after a host lands every new test in a category it hosts re-pins that host
   in its own pull request (section 6).
-- **As built (2026-12-23, not flown).** RACE-9 hosts the three categories that have a cell:
-  `RaceMode` 5, `RaceExchange` 2, `SpaceRace` 1, `multi:3` 8, all predicted to pass. The split is
-  interim until the first flight, and each cell's own line is required meanwhile, so a skipped
-  cell is red. xUnit `Race9LaneLogTests` matches every pattern before a flight.
+- **As built (2026-12-23, not flown).** RACE-9 hosts all five categories: `RaceMode` 6,
+  `RaceSites` 3, `RaceExchange` 3, `SpaceRace` 1, `RaceLooks` 1, `multi:5` 14, predicted 13 passed
+  and 1 skipped (`SharedFilesAreDerivedInSteps`, which needs a committed flight this save has not).
+  The split is interim until the first flight, and the own line of each of the 13 is required
+  meanwhile, so another skipped cell is red. xUnit `Race9LaneLogTests` matches every pattern before a flight.
 - **To join RACE-9, a pull request edits:** the lane's `RunTests` list and its `runtests start`
   line with `multi=`; the category's `BATCH_COMPLETE` line and the aggregate's; the cell's own
   line; the row in `MultiCategoryBatchWiringGroupTests.GROUP`; `Race9LaneLogTests` (its list, its
   tallies, the new line); the category's row in the inventory; the regenerated
   `flight-profiles.md`. A cell in a category it already hosts moves that total and the aggregate's.
-  Measured on the open branches of 2026-12-23:
-
-  | Joins with | Category | What moves |
-  |---|---|---|
-  | R1-18 | `RaceMode` | 5 -> 6: `SettingsPagesOpenAndClose: folder=ok`. Its second page opens only with a shared folder that can be reached, which this lane has |
-  | R3E-03 | `RaceExchange` | 2 -> 3: `SharedFilesAreDerivedInSteps`, which skips here, because the lane's save has no committed flight |
-  | R2-03 and on | `RaceSites` | new in the list: 1 cell with R2-03, 2 with R2-04, 3 with R2-07 |
-  | R5-11, R5-14 | `RaceLooks` | new in the list: 1 cell, then 2; both run in any save |
+  Next to come: R5-14's second cell of `RaceLooks`.
 - **Proof:** the lane; pinned through `INTERIM_PIN_IDS` until its first flight, then whole.
 - **Registers:** `MultiCategoryBatchWiringGroupTests.GROUP` (test_hlib.py:7807), catalog,
   autotest-status, D19 `ingame`.

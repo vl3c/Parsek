@@ -18,7 +18,7 @@ namespace Parsek.Tests.Race
     [Collection("Sequential")]
     public class Race9LaneLogTests : IDisposable
     {
-        private const string Categories = "RaceMode,RaceExchange,SpaceRace";
+        private const string Categories = "RaceMode,RaceSites,RaceExchange,SpaceRace,RaceLooks";
 
         private readonly Race1LaneLogTests lane = new Race1LaneLogTests();
 
@@ -47,7 +47,7 @@ namespace Parsek.Tests.Race
             ParsekLog.Info(tag, string.Concat(parts));
         }
 
-        private static void Batch(string category, int total, Action cells)
+        private static void Batch(string category, int total, Action cells, int skipped = 0)
         {
             const string runner = "InGameTestRunner.cs";
             InGameTestRunner.BatchIsolationMode mode = InGameTestRunner.ClassifyBatchIsolationMode(
@@ -55,13 +55,13 @@ namespace Parsek.Tests.Race
             Line(runner, "TestRunner", "Batch isolation captured: mode=", mode.ToString(), " slot='", "(disk-only)'");
             cells();
             Line(runner, "TestRunner", "Disk-only batch isolation torn down (", "batch-complete", ")");
-            Tally(category, total);
+            Tally(category, total, skipped);
         }
 
-        private static void Tally(string category, int total)
+        private static void Tally(string category, int total, int skipped)
         {
             ParsekLog.Info(InGameTestRunner.BatchCompleteLogTag,
-                InGameTestRunner.FormatBatchCompleteLine(total, total, 0, 0, category, "SPACECENTER"));
+                InGameTestRunner.FormatBatchCompleteLine(total, total - skipped, 0, skipped, category, "SPACECENTER"));
         }
 
         private static void RaceMode(RaceLink link)
@@ -89,6 +89,24 @@ namespace Parsek.Tests.Race
             Assert.True(RaceFreeze.WritesAllowed(out _));
             Line(file, tag, "FrozenWhileRewatching: refused while rewatching, allowed after");
             Line(file, tag, "GateReadsTheGameBeingEntered: cached and current games told apart, own mark=", true.ToString());
+            Line(file, tag, "SettingsPagesOpenAndClose: folder=", RaceStatus.FolderOk);
+        }
+
+        private static void Sites(RaceLink link)
+        {
+            const string file = "RaceSitesInGameTests.cs", tag = "RaceSitesInGame";
+            string home = link.SiteSlot.ToString();
+            foreach (SiteRow site in SiteTable.Get(link.SiteTableId))
+                Line(file, tag, "PatchHeights: slot=", site.Slot.ToString(), " ", "70.00(0.00)");
+            Line(file, tag, "CheckHome: slot=", home, " cameraAboveSpaceCenter=", "459.00", " altitudeInitial=", "70.00");
+            Line(file, tag, "Copies: ", RaceScenery.NamePrefix + "0", "'s launch point is ", "0.02", " m from the real one's, turned");
+        }
+
+        private static void Looks(RaceLink link)
+        {
+            Assert.Equal(1, link.SiteSlot);
+            Line("RaceLooksInGameTests.cs", "InGameTest", "RaceLooks: looks=", RaceLookTable.LookCount.ToString(),
+                " crewDressed=", "16", " joined=", (2 * RaceLookTable.LookCount).ToString(), " raceLook=", "1");
         }
 
         private static void RaceExchange()
@@ -119,11 +137,14 @@ namespace Parsek.Tests.Race
             lane.Status(bob);
             lane.Label("race9-race");
             Line("ParsekTestCommandAddon.cs", "TestCommands", "runtests start category=", Categories,
-                " isolated=", "false", " ", "", "strict=", "false", " multi=", "3");
-            Batch("RaceMode", 5, () => RaceMode(bob.Plan.Link));
-            Batch("RaceExchange", 2, RaceExchange);
+                " isolated=", "false", " ", "", "strict=", "false", " multi=", "5");
+            Batch("RaceMode", 6, () => RaceMode(bob.Plan.Link));
+            Batch("RaceSites", 3, () => Sites(bob.Plan.Link));
+            // SharedFilesAreDerivedInSteps has no committed flight here.
+            Batch("RaceExchange", 3, RaceExchange, skipped: 1);
             Batch("SpaceRace", 1, SpaceRace);
-            Tally("multi:3", 8);
+            Batch("RaceLooks", 1, () => Looks(bob.Plan.Link));
+            Tally("multi:5", 14, 1);
             lane.Status(bob);
             lane.Label("race9-done");
             return string.Join("\n", lane.log) + "\n";
@@ -147,7 +168,7 @@ namespace Parsek.Tests.Race
             string text = Fly();
             Assert.Contains("category = \"" + Categories + "\"", Spec());
             string[] required = Patterns("required");
-            Assert.Equal(16, required.Length);
+            Assert.Equal(23, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -157,10 +178,10 @@ namespace Parsek.Tests.Race
         [InlineData("the creator's site", " slot=1 ", " slot=0 ")]
         [InlineData("not a test game", "testGame=true name=Bob", "testGame=false name=Bob")]
         [InlineData("the shared folder is out of reach", "folder=ok", "folder=unreachable")]
-        [InlineData("a failed cell", "passed=5 failed=0", "passed=4 failed=1")]
-        [InlineData("a category that runs nothing", "total=2 passed=2 failed=0 skipped=0", "total=2 passed=0 failed=0 skipped=2")]
-        [InlineData("a cell nobody pinned", "total=5 passed=5", "total=6 passed=6")]
-        [InlineData("a category left out", "multi=3", "multi=2")]
+        [InlineData("a failed cell", "passed=6 failed=0", "passed=5 failed=1")]
+        [InlineData("a category that runs nothing", "total=3 passed=2 failed=0 skipped=1", "total=3 passed=0 failed=0 skipped=3")]
+        [InlineData("a cell nobody pinned", "total=6 passed=6", "total=7 passed=7")]
+        [InlineData("a category left out", "multi=5", "multi=4")]
         [InlineData("no live module", ".*live module instantiated.*", "")]
         [InlineData("the gate of another race", "(GateIsTrueInARaceSave: raceId=race_).{32}", "${1}00000000000000000000000000000000")]
         [InlineData("skipped: the gate", ".*GateIsTrueInARaceSave.*", "")]
@@ -168,6 +189,13 @@ namespace Parsek.Tests.Race
         [InlineData("skipped: the freeze", ".*FrozenWhileRewatching.*", "")]
         [InlineData("no mark in the entered game", "own mark=True", "own mark=False")]
         [InlineData("skipped: the local folder", ".*LocalFolderAndShortIds.*", "")]
+        [InlineData("skipped: the settings pages", ".*SettingsPagesOpenAndClose.*", "")]
+        [InlineData("the settings pages without the folder", "AndClose: folder=ok", "AndClose: folder=folder-missing")]
+        [InlineData("skipped: the ground", ".*PatchHeights.*", "")]
+        [InlineData("the space center of another site", "CheckHome: slot=1", "CheckHome: slot=0")]
+        [InlineData("skipped: the copies", ".*Copies: .*", "")]
+        [InlineData("not the player's own look", "raceLook=1", "raceLook=0")]
+        [InlineData("a look left out", "looks=4", "looks=3")]
         [InlineData("a misspelt milestone", "wrong=0", "wrong=1")]
         [InlineData("a missing body", "absentBodies=0", "absentBodies=1")]
         [InlineData("the save is not put back", ".*Disk-only batch isolation torn down.*", "")]
