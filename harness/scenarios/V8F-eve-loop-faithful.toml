@@ -119,16 +119,17 @@ steps = [
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "TimeJump", args = { ut = "31437340" }, expect = "OK", budget = 300 },
+  # 6 s at 1x: the seam summary is written every 5 s, and only this one counts all copies.
+  { cmd = "WarpToUT", args = { ut = "31437346", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
-# D11 self-overlap is claimed AS OF THE ARMING REVISION, gated by the
-# measured forced-faithful unit shape (`overlaps=yes` + the exact
-# `overlapCadence=788199.8072` = span/20) plus the two distinct-instance
-# arrival-raise pins below (seamUT prefixes 322253xx and 345899xx - two
-# different overlap instances' seams, proving multiple instances RENDER).
+# D11 self-overlap is gated by the measured forced-faithful unit shape (`overlaps=yes` + the
+# exact `overlapCadence=788199.8072` = span/20) plus the seam lens's own count of map ghosts
+# on an orbit they leave by a burn (`skip.orbit-changes-before-seam=1[0-9]`, 19 expected):
+# ten or more copies drawn at once, each on its own leg.
 # D6 self-overlap (claimed 2026-09-24, ghost-replay Tier C PR 1, no flight): the
 # ENGINE's own verdict that this member replays as overlapping copies - the Info line
 # `Loop cadence #N "<vessel>": requested=... duration=... cap=20 effective=... (cycles=K)`
@@ -161,7 +162,12 @@ count = { min = 9, max = 9 }
 #     is REQUIRED here - the first lane ever to pin a non-zero outsideSoi,
 #     because on a DELIBERATE faithful interplanetary loop the raise class
 #     is the designed benign behavior (the destination has moved on), and
-#     this lane's job is to prove the lens MEASURES it. Five raises per
+#     this lane's job is to prove the lens MEASURES it. RE-PINNED 2026-12-23
+#     (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN): ONE raise per run
+#     is right, copy 0 on the leg that leads to Eve (seamUT 31437182, ratio
+#     143.6). The raises described next were read on legs the ship left by a
+#     burn: the Kerbin parking orbit for the Mun, and the Sun orbit before
+#     the plane change and the last correction for Eve. Five raises per
 #     run: four Sun->Eve arrival seams (one per overlap instance, ratios
 #     52.6957 / 47.5095 / 138.2108 / 203.2006) and one Kerbin->Mun
 #     transit seam (4.8024 - the recorded Mun encounter does not recur at
@@ -183,15 +189,16 @@ required  = [
   "seam-endpoint summary evaluated=[1-9]",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=[1-9]",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
-  "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Eve seamUT=322253",
-  "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Eve seamUT=345899",
-  "reason=seam-endpoint-outside-soi fromBody=Kerbin toBody=Mun",
+  "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Eve seamUT=31437182\\.",
+  "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+ [^\\r\\n]*skip\\.orbit-changes-before-seam=1[0-9]\\b",
   "Loop cadence #\\d+ \"Kerbal X\": requested=788199\\.\\d+s duration=15763843\\.\\d+s cap=20 effective=788199\\.\\d+s \\(cycles=20\\) no adjustment",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=backward-jump",
   "ENGAGED re-aim",
+  # The parking orbit never led to the Mun.
+  "reason=seam-endpoint-outside-soi fromBody=Kerbin toBody=Mun",
   "faithful-parity summary sampled=\\d+ overTolerance=[1-9][0-9]*",
 ]
 

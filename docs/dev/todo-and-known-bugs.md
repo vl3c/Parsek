@@ -150,6 +150,14 @@ Design, two ways to launch on whole days without drift:
 
 ---
 
+## ~~SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN~~: the map's sphere-of-influence check measured a replayed ghost on an orbit it leaves by a burn, and passed over ghosts on an orbit stored in two pieces [FILED and FIXED 2026-12-23 from the lane review; map render tracer (developer check, no player effect), low; flights owed]
+
+- Seen in the first flights of V16M, V29M, V30M (`2026-12-23_0216`, `_0239`, `_0211`) and V8F (`_0212`) since #3427, each red on one seam-endpoint line. Every copy of a looped mission now has its own clock, so most are far from the seam: V30M's copy 2, in its Jool parking orbit two burns before Pol, read `ratio=508`. On the map all copies were on the right orbit.
+- Cause 1: `MapRenderProbe.ComputeSeamEndpointGeometry` walked over every later orbit around the same body to find the next body, burns included, and read the orbit of now at that far instant. V8F had pinned such readings since August (its `Kerbin to Mun` raise is the Kerbin parking orbit).
+- Cause 2: the recorder can store one coast in two pieces with different epochs; the map joins them (`CoalesceSameOrbitFragments`), the check looked up the single piece. A ghost on the second piece then read `skip.seed-not-at-clock` for good, and the faithful-parity lens (same comparison) passed over it as `reaimed-or-foreign-seed`.
+- Fix: both lenses look the leg up among the drawn ones (`MapRenderProbe.DrawnLegs`), and the seam lens skips a recorded leg with another orbit before the seam (`skip.orbit-changes-before-seam`). A re-aimed arc is always measured. Tests: `SeamEndpointDrawnLegTests` at the clocks of those flights.
+- Lanes: V8F keeps the one raise that was real (copy 0, seamUT 31437182), OC-2 raises for copy 0 alone, V16M, V29M and V30M also require the new skip. To fly: those five, then V4, V7M, V14M, V28M and GS-13 as guards.
+
 ## WATCH-HOLD-END-MISSES-RELAUNCHED-COPY: when a watched mission loop starts again during the 3 s hold at its end, the watch never takes the new copy [FILED 2026-12-22 from the lane review; watch, loops, medium; not fixed]
 
 - Read off `V17M` `2026-12-22_2143` (PC log `logs\test-review-2026-12-21\V17M-2026-12-22_2143-KSP.log.gz`), confirmed in the code. The loop's line ended, the camera held; a clock jump put the next copy in the slot inside the hold; then `hold ended, mission through-line root #0 not spawned yet - waiting for next spawn`, and for the rest of the run `watch=active cycle=-1 targetMatches=False` with the ghost up to 2,514 km away.

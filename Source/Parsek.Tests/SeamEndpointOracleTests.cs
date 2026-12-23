@@ -353,12 +353,15 @@ namespace Parsek.Tests
             Assert.NotNull(capture);
 
             System.Collections.Generic.List<string> literals = LoadedStringLiterals(capture);
-            // The method also inlines the raw clock name (the destination-instant gate), which is
-            // emit-line vocabulary rather than a skip reason; it is excluded BY THE PRODUCTION
-            // CONSTANT, so a renamed constant does not quietly turn into a phantom reason.
+            // The method also inlines the raw clock name (the destination-instant gate) and the two
+            // recorded seed kinds (the burn-ahead gate), which are emit-line vocabulary rather than
+            // skip reasons; they are excluded BY THE PRODUCTION CONSTANTS, so a renamed constant does
+            // not quietly turn into a phantom reason.
             var seedKinds = new System.Collections.Generic.List<string>
             {
                 MapRenderProbe.SeamClockRaw,
+                MapRenderProbe.SeamSeedKindFaithful,
+                MapRenderProbe.SeamSeedKindAdjusted,
             };
             var reasons = new System.Collections.Generic.List<string>();
             foreach (string literal in literals)
@@ -366,7 +369,8 @@ namespace Parsek.Tests
                     reasons.Add(literal);
             foreach (string seedKind in seedKinds)
                 Assert.Contains(seedKind, literals);
-            Assert.Equal(13, reasons.Count);
+            Assert.Equal(14, reasons.Count);
+            Assert.Contains(MapRenderProbe.SkipOrbitChangesBeforeSeam, reasons);
             Assert.Contains("no-rendered-orbit", reasons);
             Assert.Contains("propagation-threw", reasons);
             reasons.Add("no-usable-ratio");
@@ -374,7 +378,7 @@ namespace Parsek.Tests
             reasons.AddRange(LoadedStringLiterals(typeof(MapRenderProbe).GetMethod(
                 "ResolveNextRecordingSeam",
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)));
-            Assert.Equal(18, reasons.Count);
+            Assert.Equal(19, reasons.Count);
 
             var tally = new System.Collections.Generic.List<
                 System.Collections.Generic.KeyValuePair<string, int>>();
@@ -527,6 +531,30 @@ namespace Parsek.Tests
 
             Assert.Equal(2, Parsek.MapRenderProbe.FindCrossBodySuccessorIndex(segs, 0, "Sun"));
             Assert.Equal(2, Parsek.MapRenderProbe.FindCrossBodySuccessorIndex(segs, 1, "Sun"));
+        }
+
+        [Fact]
+        public void AnOrbitChangesBeforeTheSeamOnlyWhenALegInBetweenIsAnotherOrbit()
+        {
+            OrbitSegment On(string body, double startUT, double endUT, double sma)
+            {
+                OrbitSegment s = Seg(body, startUT, endUT, startUT);
+                s.semiMajorAxis = sma;
+                return s;
+            }
+            var legs = new System.Collections.Generic.List<OrbitSegment>
+            {
+                On("Jool", 0.0, 10.0, 5.9e8), On("Jool", 12.0, 20.0, 3.1e8), On(null, 20.0, 21.0, 1.0),
+                On("Jool", 22.0, 30.0, 3.1e8), On("Laythe", 30.0, 40.0, -2.1e6), On("Laythe", 40.0, 50.0, 6.0e5),
+            };
+
+            Assert.True(MapRenderProbe.OrbitChangesBefore(legs, 0, 4));
+            // The same coast stored in two pieces, whatever their epochs.
+            Assert.False(MapRenderProbe.OrbitChangesBefore(legs, 1, 4));
+            Assert.False(MapRenderProbe.OrbitChangesBefore(legs, 3, 4));
+            // The seam is in the vessel's next recording: every leg left counts.
+            Assert.True(MapRenderProbe.OrbitChangesBefore(legs, 4, -1));
+            Assert.False(MapRenderProbe.OrbitChangesBefore(legs, 5, -1));
         }
 
         [Fact]

@@ -30,8 +30,11 @@ id = "OC-2-mission-copies-cross-soi-apart"
 #      around Jool, then the Sun, while its `headUT` (the recording's one span clock, copy 0's
 #      instant) is already past the crossing; at copy 0's crossing copy 0 reads Kerbin and
 #      copy 1 the Sun. A copy on the span clock reads driveUT equal to headUT.
-#   2. The prediction looks at every copy: `evaluated=2 outsideSoi=2` with both around the
-#      Sun, and one raise per copy (cycle=o0, cycle=o1).
+#   2. The prediction looks at every copy and measures the one on its last leg: copy 0 before
+#      Kerbin raises (cycle=o0); copy 1, around the Sun with three corrections ahead, reads
+#      `skip.orbit-changes-before-seam=1` and never raises. RE-PINNED 2026-12-23 (todo
+#      SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN): the first flights read
+#      `evaluated=2 outsideSoi=2` with both copies on legs a correction ends.
 #   3. The crossing census counts three changes, measures all three, and calls all three
 #      jumps, in both directions. They are real: the loop shift is 32.6 or 52.6 million s
 #      against Jool's 104.7 million s year and Kerbin's 9.2 million s, so the planets are
@@ -113,9 +116,8 @@ required = [
   "\\[MapRender\\] shadow pid=\\d+ [^\\r\\n]*driveUT=403661[78]\\d\\.\\d{3} body=Sun copyCycle=1 headUT=603661[78]\\d\\.\\d{3}",
   "phase=body-orbit surface=ProtoOrbitLine [^\\r\\n]*body=Kerbin ",
   # The prediction, per copy.
-  "seam-endpoint summary evaluated=2 outsideSoi=2",
+  "seam-endpoint summary evaluated=1 outsideSoi=1 [^\\r\\n]*skip\\.orbit-changes-before-seam=1\\b",
   "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Kerbin [^\\r\\n]* cycle=o0",
-  "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Kerbin [^\\r\\n]* cycle=o1",
   # The crossings, measured.
   "seam-crossing pid=\\d+ recId=6d171d14ef474fbf95c69ada863bda12 cycle=o0 from=Jool to=Sun verdict=jump ratio=[1-9]\\d*\\.\\d{4} [^\\r\\n]*soiBody=Jool [^\\r\\n]*readAt=seam reaimed=false",
   "seam-crossing pid=\\d+ recId=6d171d14ef474fbf95c69ada863bda12 cycle=o1 from=Jool to=Sun verdict=jump ratio=[1-9]\\d*\\.\\d{4} [^\\r\\n]*soiBody=Jool [^\\r\\n]*readAt=seam reaimed=false",
@@ -129,6 +131,8 @@ forbidden = [
   # No crossing the census could not read, and none beyond the three.
   "seam-crossing census [^\\r\\n]*unmeasured=[1-9]",
   "seam-crossing census crossings=([4-9]|[1-9]\\d)",
+  # Copy 1 leaves its Sun orbit by a correction, so it never led to Kerbin.
+  "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Kerbin [^\\r\\n]* cycle=o1",
   # The two reasons the copies read while they all followed one clock.
   "seam-endpoint summary [^\\r\\n]*skip\\.reaimed-seam-instant-unknown=",
 ]

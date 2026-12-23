@@ -98,7 +98,9 @@ required  = [
   "Split summary: rec=[\\w-]+ .*seamSkipped=0 exoCoastBodyChangeKept=1",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Pol",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
+  # Only the copy on the leg that leads in is measured; the others have a burn ahead.
   "seam-endpoint summary evaluated=[1-9]\\d* outsideSoi=0",
+  "seam-endpoint summary [^\\r\\n]*skip\\.orbit-changes-before-seam=[1-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
