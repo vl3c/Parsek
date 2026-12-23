@@ -85,7 +85,7 @@ Ranked by how much a normal player meets them.
 
 ### 2. Time jumps make no ore, fuel or science (S2-G3)
 
-**NEEDS VLAD'S DECISION** (touches his ruling of 2026-10-17)
+**NEEDS VLAD'S DECISION** (his ruling of 2026-10-17 on ships that appear during a jump stays)
 
 - Today: after `Warp to...` over 200 days, routes have delivered every run and ships on a collision
   course are lost, as in normal warp. Drills, refineries and labs made nothing.
@@ -95,9 +95,10 @@ Ranked by how much a normal player meets them.
 - Why: his rulings of 2026-12-16 (routes) and 2026-12-22 (crashes) already treat a jump as warp. No
   exploit, warping gives the same for free.
 - Two opinions: both agree on ships that are there. Both would also let a ship that appears during the
-  jump produce from that moment on, which reverses 2026-10-17; ask both halves in one question.
+  jump produce from that moment on. That half is WITHDRAWN (2026-12-23): it reverses his ruling of
+  2026-10-17, which stays. Do not ask it.
 - Code: mostly removal. `ConverterJumpPolicy.Apply`, called from `TimeJumpManager.cs` and
-  `TimeJumpManager.Placement.cs`; `ApplyToSpawnSnapshot` for the second half. Stock catches the time up
+  `TimeJumpManager.Placement.cs`; `ApplyToSpawnSnapshot` stays. Stock catches the time up
   itself (`BaseConverter.GetDeltaTime`). Check a lab once in the game. Lanes LAB-1 and MINE-9 assert
   today's rule.
 - If he keeps today's rule: correct the two guide sentences that promise warp behaviour.
@@ -427,8 +428,8 @@ gone. Items 5 and 26 are rulings that outlived theirs.
 
 - Launch after a rewind: stays as it is. Vlad, 2026-12-23: funds never go below zero by a purchase or a
   launch, and reserved money is never spendable, also when the timeline could repay it. With it fell: a
-  building upgrade paid early from its own reserved money (S3-G4) and giving back the price of a rolled-out
-  rocket at a rewind (X2-G3).
+  building upgrade paid early from its own reserved money (S3-G4), giving back the price of a rolled-out
+  rocket at a rewind (X2-G3), and production for a ship that appears during a time jump (item 2).
 - Supply run to a nearly full station (S7-G1): a run fills each stop until it is full, counted when the ship
   arrives, and the origin pays at each stop only for what lands. PR 3557, routes design 6.5.
 - Twenty bugs: PRs 3513, 3539, 3544. The docs that no longer matched: PR 3496.
