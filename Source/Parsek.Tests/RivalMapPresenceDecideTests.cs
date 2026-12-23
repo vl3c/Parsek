@@ -72,9 +72,9 @@ namespace Parsek.Tests
 
             public void ApplyStyle(uint pid, PlaybackTrajectoryStyle style) => Styles[pid] = style;
 
-            public void Remove(uint pid, string reason)
+            public void Remove(uint pid, string reason, bool sceneEnds)
             {
-                Calls.Add("remove " + pid + " " + reason);
+                Calls.Add("remove " + pid + " " + reason + (sceneEnds ? " scene ends" : ""));
                 Live.Remove(pid);
             }
         }
@@ -254,11 +254,12 @@ namespace Parsek.Tests
         public void BetweenTicks_NothingHappens()
         {
             RivalMapPresence map = NewMap(Mission());
-            map.Tick(50, 10.0);
-            map.Tick(250, 10.2);
+            Assert.False(map.Tick(50, 10.0));
+            Assert.False(map.Tick(250, 10.2));
             Assert.Equal(0, map.Count);
-            map.Tick(250, 10.25);
+            Assert.True(map.Tick(250, 10.25), "the Tracking Station lists a new vessel only when told");
             Assert.Equal(1, map.Count);
+            Assert.False(map.Tick(250, 10.5));
         }
 
         [Fact]
@@ -335,6 +336,16 @@ namespace Parsek.Tests
             map.Dispose();
             Assert.Empty(vessels.Live);
             Assert.False(GhostMapVessels.TryGetForeignPose(100, 250, out _));
+        }
+
+        [Fact]
+        public void DisposedAsTheSceneEnds_StocksCameraIsLeftAlone()
+        {
+            RivalMapPresence map = NewMap(Mission());
+            Tick(map, 250);
+            Called();
+            map.Dispose(sceneEnds: true);
+            Assert.Equal(new[] { "remove 100 disposed scene ends" }, Called());
         }
 
         [Theory]

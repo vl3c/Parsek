@@ -21,5 +21,6 @@ Source/Parsek/RaceWorld/RivalStyleSource.cs the name and color of the rival who 
 Source/Parsek/RaceWorld/RivalMapPresence.cs puts the flights on the map
 Source/Parsek/RaceWorld/RaceRuntime.cs builds the store as a scene begins and drops it as it ends
 Source/Parsek/Controllers/ParsekFlightRivalLane.cs draws the flights in the flight scene
+Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs puts the flights on the Tracking Station's map
 Source/Parsek/TestCommands/ParsekTestCommandAddon.ListHandlesRivals.cs lists the rival ghosts of the scene for a lane to read
 Source/Parsek/InGameTests/RaceRivalLane.* the in-game cells of the rival lane

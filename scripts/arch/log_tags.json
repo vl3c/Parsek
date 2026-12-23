@@ -3587,16 +3587,16 @@
   },
   "RivalLane": {
    "levels": {
-    "ERROR": 2,
-    "INFO": 9,
+    "ERROR": 4,
+    "INFO": 10,
     "VERBOSE": 12,
     "WARN": 4
    },
    "modules": {
-    "Controllers": 6,
+    "Controllers": 9,
     "RaceWorld": 21
    },
-   "sites": 27
+   "sites": 30
   },
   "RivalStore": {
    "levels": {

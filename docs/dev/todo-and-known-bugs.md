@@ -2029,7 +2029,10 @@ ship's own label (R3W-15 and R3W-16, branch `mp/r3w-15-rival-style`).
 A scene that already holds `RivalGhostRoom.MaxGhosts` ghosts, the player's own included, builds no further
 rival's ghost; the player's own are never refused (R3W-14, branch `mp/r3w-14-ghost-budget`).
 On the map a rival's ship has one icon from its pad to its landing, in the rival's name and color, with its
-orbit line while it is on an orbit (R3W-18, `RivalMapPresence`, branch `mp/r3w-18-rival-map`).
+orbit line while it is on an orbit (R3W-18, `RivalMapPresence`, branch `mp/r3w-18-rival-map`). It can be
+focused and targeted; flying, deleting, recovering or renaming it is refused with a text that names it as a
+rival's (R3W-19, branch `mp/r3w-19-whose-ghost`).
+The Tracking Station shows the same icons and lists the rivals (R3W-20, `ParsekTrackingStationRivalLane`, same branch).
 
 Decided in it:
 
@@ -2044,8 +2047,10 @@ Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `gh
 `map vessel not built` (warning). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
 `RivalLaneWiringGateTests` (what the lane's files must never name, R3W-28), `RivalMapPresenceDecideTests`, `ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
 `RaceRivalLane.RivalFlightPlaysAsGhost` passed on the PC on 2026-12-23 on two saves (once with a mesh, 40 km away, in
-its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) passed too; `RivalMapVesselIsGuarded` (R3W-18) and
-`GhostMap.StyledGhostMapVesselKeepsColor` not flown. Owed: a
+its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) passed too; `RivalMapVesselIsGuarded` and
+`GhostMap.StyledGhostMapVesselKeepsColor` (R3W-18) passed the same day; its R3W-19 checks and
+`RaceRivalLaneTrackingStation` (R3W-20) are not flown. A rival whose orbit dips below the ground has an icon and no
+line: stock's line is held there for every ghost, and the path an own ghost draws instead is the recording's. Owed: a
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
 (R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
 

@@ -79,6 +79,10 @@ namespace Parsek.Patches
             VesselNameGhostRename.OnGhostRenameAccepted(__instance.persistentId, __instance.vesselName,
                 __instance.vesselType, newVesselName, newVesselType,
                 () => GhostMapPresence.RefreshGhostProtoNamesAndTypes("ghost-rename"), out _);
+            // A rival's ghost replays no recording of this game, so the accept recorded nothing.
+            string refused = ForeignLaneGhostRefusal.RefusedText(__instance.persistentId, __instance.vesselName, "renamed", null);
+            if (refused != null)
+                ScreenMessages.PostScreenMessage(refused, 5f, ScreenMessageStyle.UPPER_CENTER);
             return false;
         }
 

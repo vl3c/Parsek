@@ -304,6 +304,9 @@ namespace Parsek
             }
         }
 
+        /// <summary>The rivals of a running race; null in single player.</summary>
+        private ParsekTrackingStationRivalLane rivalLane;
+
         // S9: true when this instance started in an inert game mode (ParsekGameModeGate).
         private bool inertForGameMode;
 
@@ -417,6 +420,9 @@ namespace Parsek
                         "TS shadow RunFrame threw (suppressed): " + ex.GetType().Name + ": " + ex.Message, 10.0);
                 }
             }
+
+            if (!RecordingStore.RewindUTAdjustmentPending)
+                ParsekTrackingStationRivalLane.Drive(ref rivalLane);
 
             // A ghost's head crossed the edge of its applied conic this frame: the visible bounds
             // already moved to the next conic, so run the lifecycle now (it applies that conic)
@@ -1400,6 +1406,8 @@ namespace Parsek
             DismissCurrentGhostPopup("tracking-station-cleanup");
             DestroyAtmosphericFocusTarget("tracking-station-cleanup");
             GhostTrackingStationSelection.ClearSelectedGhost("tracking-station-cleanup");
+            rivalLane?.Dispose(sceneEnds: true);
+            rivalLane = null;
             GhostMapPresence.RemoveAllGhostVessels("tracking-station-cleanup", sceneTeardown: true);
             // Clear ghost-icon sticky state and force atlas re-init when leaving TS.
             // Flight scene's own OnSceneChangeRequested hook runs too, but this

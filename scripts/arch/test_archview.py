@@ -4354,6 +4354,7 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Space Race window, which names the session too, joins: 523.
         # Main at b568a87c1: RecordedShipLosses and ChangeClaim join: 525.
         # The rivals on the map (R3W-18): the lane owns the map presence and its stock half: 527.
+        # The rivals in the Tracking Station (R3W-20): a lane of that scene, beside the flight lane: 524.
         self.assertEqual([knot["size"] for knot in self.model["knots"]], [527, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
@@ -4661,6 +4662,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Space Race window, and main at b568a87c1 with RecordedShipLosses and ChangeClaim: three more
         # in each (525 -> 484, 484 -> 455, 455 -> 433, 433 -> 412).
         # The rivals on the map: 527 -> 484, the rest unchanged.
+        # The Tracking Station's lane (R3W-20) does not hang on ParsekFlight, so it and the map presence it
+        # shares with the flight lane stay on the uncut side (524 -> 483, 483 -> 454, 454 -> 432, 432 -> 411).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
