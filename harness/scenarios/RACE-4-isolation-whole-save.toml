@@ -22,7 +22,9 @@ tier = "operator"
 # FIRST READING `2026-12-23_1802`: PASS, 222 s, 91 differences. None was a rival's. Seven were the lane's own:
 # the second session was loaded inside the running game and paid for the first one's ship as well, so it goes
 # through the main menu now. The others are the launched ship's ids and settling, stock's random draws and the
-# clock, each in raceparse.EQUIVALENCE_MASK now with its reason. `sameSession.gating` turns true when a second
+# clock, each in raceparse.EQUIVALENCE_MASK now with its reason.
+# `2026-12-23_1827` was INVALID (driver stage): `online` came just after the second session's first look into the
+# folder, and `sync` ran out before the next one. It stands before the main menu now. `sameSession.gating` turns true when a second
 # reading is clean.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race4LaneLogTests (xUnit) plays both sessions on a copy of
@@ -85,9 +87,11 @@ steps = [
   # ---- the same session with them ----
   # Through the main menu, so that this session starts from the save alone, as the first did: Parsek keeps
   # its ledger over a load inside the running game, and the first session's ship would be paid for again.
+  # The exchange is let back before that (the command needs a game): the folder is read when a scene starts,
+  # then once a minute, which is as long as `sync` waits.
+  { cmd = "RaceCommand",      args = { action = "online" },                                  expect = "OK" },
   { cmd = "ExitToMainMenu",                                                                  expect = "OK", budget = 120 },
   { cmd = "LoadGame",         args = { save = "fresh-career-d", name = "race4-start", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  { cmd = "RaceCommand",      args = { action = "online" },                                  expect = "OK" },
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
   { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race4-synced" },                             expect = "OK" },

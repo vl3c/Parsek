@@ -1212,7 +1212,7 @@ so it is flown last, and only in such a window (2026-12-22).
 - **As built, the race-save half (2026-12-23, branch `mp/t-26-rival-lanes`):** RACE-10-flight-batch, as planned: it creates
   and joins its own race and runs `SpaceRaceFlight`, `RaceFacts` and `RaceSitesFlight` on the player's own pad, then goes on
   to the Tracking Station (T-36). A step per category, since a lane with batches in two scenes may name only one category a
-  step. `RaceLooksFlight` has no cell yet. Its first flight passed 12 of the 13 cells; a green one is owed.
+  step. `RaceLooksFlight` has no cell yet. Green on 2026-12-23, 13 of 13 cells.
 
 ### T-36 Lane RACE-11-ts-batch (the TRACKSTATION host)
 

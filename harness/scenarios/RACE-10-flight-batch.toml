@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # THE FLIGHT AND TRACKING STATION RACE CATEGORIES, RUN IN A REAL RACE SAVE AT SLOT 1
 # (multiplayer T-35 and T-36, docs/dev/plans/multiplayer/test-and-harness.md).
-# FLOWN ONCE, 2026-12-23, NOT YET GREEN.
+# LIVE-PROVEN `2026-12-23_1831` on its second flight (125 s), 13 of 13, pinned whole.
 #
 # WHAT IT IS. RACE-9's counterpart outside the Space Center: Ana creates a test game, Bob joins it (site 1,
 # so what R2 moves is moved), and Bob puts a Jumping Flea on his own pad. The categories that need a race
@@ -23,9 +23,8 @@ tier = "operator"
 #   RaceSitesTrackingStation  1 cell. The map's KSC marker stands on Bob's own runway.
 #   RaceFactsTrackingStation  1 cell. A leftover deleted by stock's own confirm has main's one row.
 #
-# PREDICTED: 1 / 4 / 6 / 1 / 1 passed, nothing skipped. A boot's tally keeps every cell it has run, so the
-# lines read 1, 5, 11, 12 and 13. Until it has flown the splits are interim, and
-# each cell's own line is required below, so a skipped cell is red already.
+# 1 / 4 / 6 / 1 / 1 pass, nothing is skipped. A boot's tally keeps every cell it has run, so the lines read 1, 5,
+# 11, 12 and 13. Each cell's own line is required below too.
 #
 # FIRST FLIGHT `2026-12-23_1814`: PARSEK-FAIL, 12 of the 13 passed, the lines read as predicted. The leftover's
 # delete cell selected its ship in the frame it was built in, before stock's map object knew its vessel; stock broke
@@ -45,8 +44,7 @@ tier = "operator"
 #     hand before calling it the copy's fault (spike S5).
 #   - `TOOL_USE` marks in Bob's shared standing: a dropped recording was shared; a product defect.
 #
-# TIME. RACE-9's setup, one launch, five settings-down of the ship at 10 to 15 s each, one Tracking Station:
-# 170 to 210 s.
+# TIME. 125 s.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - both scenes in one boot, where the plan had two lanes;
 # (2)-(5) no waits, burns or coasts; (6) retry none; (7) recordings {0,0}: each cell drops what it records;
@@ -54,7 +52,7 @@ tier = "operator"
 # =====================================================================================
 description = "The flight and Tracking Station race categories in a race save (multiplayer T-35, T-36): a test game created as A and joined as B at slot 1, a ship on B's own pad, then SpaceRaceFlight, RaceFacts and RaceSitesFlight there and RaceSitesTrackingStation and RaceFactsTrackingStation in the Tracking Station, the own line of every cell required, and the race still running after them."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-10", "ingame-batch", "career", "new-game", "editor", "tracking-station", "pending-flight"]
+tags = ["race", "RACE-10", "ingame-batch", "career", "new-game", "editor", "tracking-station"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
@@ -112,8 +110,8 @@ required = [
   # ---- where the cells run: the race Ana made, in Bob's save at slot 1, a test game ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 [^\\n]* folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race10-race ut=",
 
-  # ---- the five batches in the lane's order, INTERIM until the first flight ----
-  "(?s)MISSIONMARK label=race10-race ut=.*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=SpaceRaceFlight scene=FLIGHT.*?BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=11 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceSitesFlight scene=FLIGHT.*?MISSIONMARK label=race10-flown ut=.*?BATCH_COMPLETE v1 total=12 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceSitesTrackingStation scene=TRACKSTATION.*?BATCH_COMPLETE v1 total=13 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFactsTrackingStation scene=TRACKSTATION",
+  # ---- the five batches in the lane's order ----
+  "(?s)MISSIONMARK label=race10-race ut=.*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpaceRaceFlight scene=FLIGHT.*?BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=11 passed=11 failed=0 skipped=0 category=RaceSitesFlight scene=FLIGHT.*?MISSIONMARK label=race10-flown ut=.*?BATCH_COMPLETE v1 total=12 passed=12 failed=0 skipped=0 category=RaceSitesTrackingStation scene=TRACKSTATION.*?BATCH_COMPLETE v1 total=13 passed=13 failed=0 skipped=0 category=RaceFactsTrackingStation scene=TRACKSTATION",
 
   # ---- SpaceRaceFlight ----
   "\\[SpaceRaceInGame\\] WindowDraws: scene=FLIGHT boards=7 dates=[1-9][0-9]* closed=true",

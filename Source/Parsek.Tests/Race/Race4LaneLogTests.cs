@@ -31,8 +31,8 @@ namespace Parsek.Tests.Race
                 Scene(flight: false);
                 Step();
                 Mark("race4-without");
-                Scene(false, true);
                 Hold(false);
+                Scene(false, true);
                 Sync();
                 ListRivals();
                 Mark("race4-synced");
