@@ -48,6 +48,15 @@ namespace Parsek.Tests
             Assert.Equal(text, InMemoryRaceFolder.CfgText(Parsed("// a note\n\n" + text.Replace("\r\n", "\n"))));
         }
 
+        [Theory]
+        [InlineData("a = 1\n  A  \n\t{\n b=2=3\n\t c =\n = d\n}\nA\n{\n}\na = 4\n")]
+        [InlineData("A\n\n// between\n{\n// a = 1\n  B\n{\n}\nb = x y  z / w\n}\n// last\n")]
+        [InlineData("caf\u00e9 = \u65e5\u672c\n  \u00a0\nkey\twith tab = v\tw\n")]
+        public void OddButWhole_ReadsAsStockReadsIt(string text)
+        {
+            Assert.Equal(ConfigNode.Parse(text).ToString(), Parsed(text).ToString());
+        }
+
         [Fact]
         public void EveryCutOfARaceFile_IsRefused()
         {

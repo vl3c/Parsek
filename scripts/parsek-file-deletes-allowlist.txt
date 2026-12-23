@@ -40,8 +40,8 @@ Source/Parsek/LogIO/FileIOUtils.cs 16
 # game loaded. Callers: the NewGame seam verb, the race create.
 Source/Parsek/LogIO/NewSaveStarter.cs 4
 # Race files, in Parsek/Race/ of a race save and in the race's shared folder: the rename of a new
-# file's temporary.
-Source/Parsek/RaceWorld/RaceFolder.cs 1
+# file's temporary, and a move inside the save's own race folder.
+Source/Parsek/RaceWorld/RaceFolder.cs 2
 # The removal of such a temporary or of a file this process just wrote, and in the shared folder of
 # the empty directories a failed create made there itself.
 Source/Parsek/RaceWorld/RaceWriteTrail.cs 2
