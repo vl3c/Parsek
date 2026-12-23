@@ -2903,7 +2903,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| W1-watch-distance-cutoff | nightly | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | PROBE C ADDED AND FLOWN GREEN 2026-12-01:... |
+| W1-watch-distance-cutoff | nightly | kerbin-splashdown-recorded | seam | Kerbin | warp, time-jump | - | REQUIRED LINE ADDED 2026-12-23, RE-FLOWN... |
 
 ### WDK (1)
 
