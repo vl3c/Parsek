@@ -419,6 +419,11 @@ from the decompiled Waterfall 0.11:
   effects that Waterfall shows only close up (shimmer) stop past 1 km, and a ghost hidden by zone or warp
   has its plumes off. `Waterfall plume cost:` logs the measured time per ghost every 10 s; the in-game
   test `ManyLitGhostsCostStaysUnderTheLimit` measures 100 lit engines.
+- The model object keeps Unity's `(Clone)` name: the configs address the model's root by it
+  (`Waterfall/FX/fx-cylinder(Clone)`), for the size, position, material and brightness of 1,134 nodes in
+  `modded-compat`. `missingTargets` in the `plumes built` line counts a config transform the model lacks.
+- An engine whose Waterfall config names a parent the model lacks (`restock-engine-schnauzer-1`) shows no flame
+  at all when real; its ghost keeps the recovered particles.
 - A mesh of the plume model the config pack turned off with a brightness of 0 (`CylinderMesh` in about half
   the packs' core effects) is not drawn: Waterfall draws it black every frame.
 - A ghost's plume moves with it at a chain seam (a spool up or an ignition flash runs on), starts at the engine's power after a loop or a hidden

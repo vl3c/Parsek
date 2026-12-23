@@ -86,6 +86,8 @@ namespace Parsek
         /// blend by alpha.</summary>
         public List<WaterfallSortedPlume> sorted = new List<WaterfallSortedPlume>();
         public bool mixedBlend;
+        /// <summary>Transforms the config names that its model does not have: what they carry is not drawn right.</summary>
+        public int missingTargets;
         public bool snap = true;
         public bool anyVisible;
         public uint random = 1u;

@@ -69,7 +69,7 @@ namespace Parsek
 
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             Transform[] prefabTransforms = modelRoot.GetComponentsInChildren<Transform>(true);
-            int instances = 0, drives = 0, materials = 0, noModel = 0, noShader = 0, noParent = 0;
+            int instances = 0, drives = 0, materials = 0, noModel = 0, noShader = 0, noParent = 0, noTarget = 0;
             for (int p = 0; p < plans.Count; p++)
             {
                 WaterfallPlumeModulePlan plan = plans[p];
@@ -102,6 +102,7 @@ namespace Parsek
                             out Transform modelTransform);
                         WaterfallPlumeInstance instance = BindWaterfallPlumeInstance(plan.effects[e], root, modelTransform, index);
                         set.instances.Add(instance);
+                        set.missingTargets += CountMissingTargets(plan.effects[e], modelTransform);
                         drives += instance.intensity.Length + instance.others.Length;
                         index++;
                     }
@@ -113,6 +114,7 @@ namespace Parsek
                 for (int i = 0; i < set.instances.Count; i++) WaterfallPlumeEval.Hide(set.instances[i]);
                 instances += set.instances.Count;
                 materials += set.materials.Count;
+                noTarget += set.missingTargets;
                 sets.Add(set);
             }
 
@@ -122,7 +124,7 @@ namespace Parsek
                 $"Waterfall plumes built '{partName}' pid={persistentId}: modules={plans.Count} instances={instances} " +
                 $"drives={drives} materials={materials} engines={(engineModules != null ? engineModules.Count : 0)} " +
                 $"rcs={(rcsModules != null ? rcsModules.Count : 0)} missingModels={noModel} missingShaders={noShader} " +
-                $"noActiveParent={noParent} ms={ms.ToString("F2", CultureInfo.InvariantCulture)}", 10.0);
+                $"noActiveParent={noParent} missingTargets={noTarget} ms={ms.ToString("F2", CultureInfo.InvariantCulture)}", 10.0);
         }
 
         // The live part's parent transforms: those the part variant and the B9 subtype leave shown
@@ -257,6 +259,19 @@ namespace Parsek
                     rcsModules.Add(set.controllers[source].rcsModuleIndex);
                 }
             }
+        }
+
+        private static int CountMissingTargets(WaterfallPlumeEffectPlan effect, Transform modelTransform)
+        {
+            int missing = 0;
+            for (int m = 0; m < effect.look.materials.Count; m++)
+                if (effect.look.materials[m].baseTransformName.Length == 0
+                    && FindWaterfallDeepChild(modelTransform, effect.look.materials[m].transformName) == null) missing++;
+            for (int d = 0; d < effect.intensityDrives.Count; d++)
+                if (FindWaterfallDeepChild(modelTransform, effect.intensityDrives[d].transformName) == null) missing++;
+            for (int d = 0; d < effect.otherDrives.Count; d++)
+                if (FindWaterfallDeepChild(modelTransform, effect.otherDrives[d].transformName) == null) missing++;
+            return missing;
         }
 
         private static WaterfallPlumeInstance BindWaterfallPlumeInstance(

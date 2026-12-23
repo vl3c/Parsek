@@ -438,6 +438,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheModelObject_HasTheNameTheConfigsUse()
+            => Assert.Equal("Waterfall/FX/fx-cylinder(Clone)",
+                GhostVisualBuilder.WaterfallModelInstanceName("Waterfall/FX/fx-cylinder"));
+
+        [Fact]
         public void AChainSeam_LeavesThePlumeWhereItWas()
         {
             var engine = new EngineGhostInfo();

@@ -37,6 +37,13 @@ namespace Parsek
         internal static string WaterfallFxObjectName(string effectName, int index)
             => WaterfallFxObjectPrefix + (effectName ?? "") + "_" + index.ToString(CultureInfo.InvariantCulture);
 
+        /// <summary>
+        /// Pure: the name of an effect's model object. Waterfall leaves the one Unity gives a copy
+        /// (<c>WaterfallModel.Initialize</c>), and the configs name the model's root by it: a material,
+        /// a size, a position or a brightness of <c>Waterfall/FX/fx-cylinder(Clone)</c>.
+        /// </summary>
+        internal static string WaterfallModelInstanceName(string prefabName) => prefabName + "(Clone)";
+
         /// <summary>Pure: whether an object name is a Waterfall effect instance root.</summary>
         internal static bool IsWaterfallFxObjectName(string name)
             => name != null && name.StartsWith(WaterfallFxObjectPrefix, StringComparison.Ordinal);
@@ -352,7 +359,7 @@ namespace Parsek
             baseScale *= GhostPartScaleFields.WaterfallScale(partSize.Fork, partSize.Factor);
 
             GameObject inst = UnityEngine.Object.Instantiate(modelPrefab);
-            inst.name = modelPrefab.name;
+            inst.name = WaterfallModelInstanceName(modelPrefab.name);
             SetLayerRecursively(inst.transform, 1);
             inst.SetActive(true);
             modelTransform = inst.transform;

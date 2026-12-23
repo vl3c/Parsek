@@ -128,6 +128,9 @@ namespace Parsek.InGameTests
                 {
                     GhostPlaybackState state = ghost.State;
                     if (state.waterfallPlumes == null) { particleParts.Add(name); continue; }
+                    int missing = 0;
+                    foreach (WaterfallPlumeSet set in state.waterfallPlumes.sets) missing += set.missingTargets;
+                    if (missing > 0) failures.Add(name + ": " + missing.ToString(CultureInfo.InvariantCulture) + " config transforms not on the model");
                     // A recording with no engine event at all plays its engines running (debris boosters).
                     SetPower(ghost, false);
                     GhostPlaybackLogic.UpdateWaterfallPlumes(state);
