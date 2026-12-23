@@ -1,6 +1,6 @@
 # LCO-1-dres-low-capture-orbit-loop - a looped flight that brakes 10 km over Dres (no air) and stays in orbit
-# (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP, docs/dev/plans/plan-reaim-moon-launch.md section 9). First flight 2026-12-23 red on the
-# preset (samples in the air carried a ground clearance), to be flown again.
+# (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP, docs/dev/plans/plan-reaim-moon-launch.md section 9). Green since
+# `2026-12-23_1831`.
 #
 # THE HOST. Preset `low-capture-orbit` (Source/Parsek.Tests/Generators/LowCaptureOrbitFixture.cs) injects one
 # committed recording into `pad-runway-pair` (save UT 25.26): low Kerbin orbit, the trip round the Sun, a 40 s capture
