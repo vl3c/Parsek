@@ -315,6 +315,10 @@ namespace Parsek
         internal WheelGroundContactMemo wheelGroundContact;
         public Vector3 lastValidHorizonForward; // fallback forward direction when velocity near zero
         public RenderingZone currentZone = RenderingZone.Physics; // distance-based rendering zone
+        // The last zone pass hid this ghost by distance, so the positioning path is skipped and
+        // lastInterpolatedBodyName is old. True already inside RenderingZone.Visual, past
+        // DistanceThresholds.GhostFlight.LoopSimplifiedMeters.
+        internal bool hiddenByZone;
         public double lastDistance; // meters from active vessel, updated per frame in ApplyZonePolicy
         public double lastRenderDistance = double.NaN; // meters from the active render camera/reference, updated per frame in ApplyZonePolicy
         public int flagEventIndex;               // tracks which flags have been spawned

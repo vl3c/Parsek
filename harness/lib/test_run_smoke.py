@@ -953,6 +953,35 @@ class FakeKspSmokeTests(unittest.TestCase):
         self.assertTrue(any("no MeshSpawned lines" in m for m in gl["mismatches"]),
                         gl["mismatches"])
 
+    # ---- flightCensus (row 7d2) -----------------------------------------
+
+    def _run_flight_census(self, block, state):
+        head = "[LOG] [Parsek][INFO][GhostCensus] "
+        text = (head + "name idx=0 rec=smoke001 recId=smoke001aaaa debris=F vessel=Kerbal X Mk2\n"
+                + head + "ut=100.0 warp=1 why=change expected=1 drawn=%d hidden=0 skipped=0 "
+                "pending=0 missing=%d extra=0 rows=0:smoke001:%s\n"
+                % (state == "drawn", state == "missing",
+                   "drawn:3/3/3" if state == "drawn" else "missing:-"))
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-flightcensus"
+        spec["expectations"]["flightCensus"] = block
+        return run.run_attempt(
+            spec, self.instance, self.tmp, FakeRuntime("pass", ghost_lifecycle_log_text=text),
+            attempt=1, prior_boot_crashed=False, logger=self.logger)
+
+    def test_flight_census_reports_and_gates(self):
+        for block, state, verdict, status in (
+                # The fake KSP.log grows over the three runs, so the healthy one is first.
+                ({"gating": True, "partsWhole": True}, "drawn", hlib.VERDICT_PASS, "PASS"),
+                ({}, "missing", hlib.VERDICT_PASS, "REPORT"),
+                ({"gating": True}, "missing", hlib.VERDICT_PARSEK_FAIL, "FAIL")):
+            result = self._run_flight_census(block, state)
+            row = result["verifiers"]["flightCensus"]
+            self.assertEqual((verdict, status), (result["verdict"], row["status"]), row)
+            self.assertEqual(state == "missing", bool(row["mismatches"]))
+            self.assertEqual(["Kerbal X Mk2"],
+                             list(row["observed"]["flightCensus"]["vessels"]))
+
     def test_no_block_over_an_empty_log_is_silent(self):
         result, _ = self._run_ghost_lifecycle(drop_lines=False)
         self.assertEqual(hlib.VERDICT_PASS, result["verdict"])

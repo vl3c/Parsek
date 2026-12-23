@@ -104,6 +104,8 @@ Not released yet.
   Space Center.
 - **Watching an older copy of a loop, the camera stays on it when your ship changes,** and the
   Watching box shows its distance. (WATCH-CAMERA-ON-NEWEST-COPY)
+- **A ghost that just reached a new moon or planet can be watched from 50 to 120 km away:** it was
+  taken to be still at its old one. (WATCH-REFUSED-ON-STALE-BODY-50-120-KM)
 - **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
   beside it.
 - **A flight to another planet whose loop you turn off and on again no longer shows its old path**
