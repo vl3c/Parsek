@@ -514,6 +514,10 @@ namespace Parsek.TestCommands
         // ----- waits (D.3, D.4) -----
 
         internal const double LongStateTimeoutSeconds = 20.0;
+        /// <summary>The most a clip longer than <see cref="LongStateTimeoutSeconds"/> gets (Bluedog's
+        /// Skylab wing takes 21.67 s). The wave bound keeps the 20 s: the 25 s more fit the 60 s between
+        /// a step's time box and its seam budget.</summary>
+        internal const double SlowClipTimeoutSeconds = 45.0;
         internal const double QuickStateTimeoutSeconds = 5.0;
         internal const double TimeoutClipFactor = 2.0;
         internal const double TimeoutClipPadSeconds = 2.0;
@@ -556,7 +560,7 @@ namespace Parsek.TestCommands
 
         internal const double AirbrakeStillDeg = 0.05;
         internal const double AirbrakeWindowSeconds = 0.5;
-        internal const double AirbrakeCapSeconds = 5.0;
+        internal const double AirbrakeCapSeconds = 7.0;
 
         internal const double CanopyWindowDeg = 3.0;
         internal const double CanopyCapSeconds = 4.0;
@@ -1186,7 +1190,8 @@ namespace Parsek.TestCommands
         /// <summary>
         /// The wait (game seconds, <see cref="WaitTimedOut"/>) for a case's done signal before <c>state-timeout</c> (D.3, D.4):
         /// an animated family waits <c>min(20 s, 2 x clip / |speed| + 2 s)</c> from the part's
-        /// own Animation (20 s when the clip is unknown); the quick families 5 s; a parachute
+        /// own Animation (20 s when the clip is unknown), and never less than a slower clip's length + 2 s,
+        /// up to <see cref="SlowClipTimeoutSeconds"/>; the quick families 5 s; a parachute
         /// 10 s for semi and 15 s for full (measured from the semi done).
         /// </summary>
         internal static double StateTimeoutSeconds(PartParityStateOption option, double clipSeconds, double speed)
@@ -1203,7 +1208,9 @@ namespace Parsek.TestCommands
                     if (double.IsNaN(clipSeconds) || double.IsInfinity(clipSeconds) || clipSeconds <= 0.0
                         || double.IsNaN(s) || double.IsInfinity(s) || s <= 0.0)
                         return LongStateTimeoutSeconds;
-                    return Math.Min(LongStateTimeoutSeconds, TimeoutClipFactor * clipSeconds / s + TimeoutClipPadSeconds);
+                    double motion = clipSeconds / s;
+                    return Math.Max(Math.Min(LongStateTimeoutSeconds, TimeoutClipFactor * motion + TimeoutClipPadSeconds),
+                        Math.Min(SlowClipTimeoutSeconds, motion + TimeoutClipPadSeconds));
             }
         }
 

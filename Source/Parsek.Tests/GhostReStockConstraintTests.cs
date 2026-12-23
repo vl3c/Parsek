@@ -143,6 +143,22 @@ namespace Parsek.Tests
             Assert.False(GhostPlaybackLogic.IsUsableLookDirection(new Vector3(float.PositiveInfinity, 0f, 0f)));
         }
 
+        // AirplanePlus kruegerflap: C aims at a point on D, D at one on C (then A and B the same way).
+        // A plain chain in dependency order, and an arm that only follows an earlier one, need one pass.
+        [Theory]
+        [InlineData("0>1,1>0,2>3,3>2", "0,2")]
+        [InlineData("1>0", "")]
+        [InlineData("0>0", "")]
+        [InlineData("", "")]
+        public void AimsAtLaterMovers_AreFlaggedForSettling(string hangsUnder, string expected)
+        {
+            var flagged = new List<int>();
+            GhostPlaybackLogic.FlagAimsAtLaterMovers(4,
+                (target, mover) => ("," + hangsUnder + ",").Contains("," + target + ">" + mover + ","),
+                flagged.Add);
+            Assert.Equal(expected, string.Join(",", flagged));
+        }
+
         [Fact]
         public void ApplyConstraints_SkipsNullListsTargetsAndMovers()
         {

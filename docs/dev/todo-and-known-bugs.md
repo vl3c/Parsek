@@ -934,6 +934,66 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
+## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [FILED 2026-12-23 from PART-PACK-SUPPORT, read from the code and the configs, not seen in game; ghosts, small]
+
+`PartStatePoller.PollDeployables`, `PartStateSeeder.SeedDeployables`, the promotion facts and the ghost builder all take `FindModuleImplementing<ModuleDeployablePart>()`, the first one. In the packs tested that leaves five Bluedog parts short: the second wing of `bluedog_Skylab_powerModuleSolar_double`, the antenna of `bluedog_OV1_1_probeCore` and `bluedog_OV1_10_probeCore` (their first module is a panel without a clip) and the second axis of the two `bluedog_voyagerMarsOrbiter_PSP` platforms.
+
+The still folded second wing also turns with the sun on the replay as soon as the first one is out (13.5 degrees in PP-35 `2026-12-23_0817`): `IsDeployablePoseFullyDeployedForPart` asks per part, not per panel, and the ghost has a sun tracker for each.
+
+**Fix (not started).** Let a tracker follow the sun only while its own panel is out. Record every further deployable that names a clip as a module of the AnimateGeneric family (its own module index) and build it as one more clip of `GhostVisualBuilder.BuildDeployClips`; for the OV1 cores the first one with a clip could simply take the first place.
+
+## ~~PART-PACK-SUPPORT: spaceplane and rocket part packs, Firespitter and Interstellar Fuel Switch on replays~~ [FILED and BUILT 2026-12-23 on the owner's word ("smaller + medium"), ranks 6 and 11 of PART-MOD-SUPPORT-PRIORITY without Textures Unlimited; branch `claude/project-thread-wltebm` (1.0.6); xUnit `PartPackModuleTests`, in-game `PartPacks`, lanes PP-30 to PP-35 LIVE-PROVEN 2026-12-23; mods, ghosts, medium]
+
+Measured first, from the packs' configs and decompiled code: Mk2 Expansion, Mk3 Expansion and most parts of the others use stock modules and B9PartSwitch and need nothing. Real gaps, each fixed: adjustable fairings (Bluedog, Tantares) showed their loose pieces instead of the fairing and never left; Bluedog's science, petal adapters, landing bag, jettisoned shrouds and nozzle extensions stood still; Tundra's animated decouplers too; Firespitter's wheels, animations and propellers (also in Airplane Plus) too; parts with a Firespitter or Interstellar mesh switch showed every variant at once and the texture switches the default paint; Bluedog's mirrored parts showed both sides. B9 texture subtypes were already built and flown with PR 3394; what was left of them is the `MODULE` rules. What each module does on a ghost: `docs/dev/mod-compatibility-notes.md`, "Spaceplane and rocket part packs".
+
+Several animation modules on one part (review 2026-12-23): each keeps its own events and clip, by the clip it plays, also a stock animation beside a mod's module; a cargo bay or tracker that moves nothing no longer keeps the mod's module from being recorded.
+
+Found by the first flight (PP-31, `2026-12-23_0048`, 194 of 235 cases alike) and fixed, all of them wrong on any ship, not only with these packs:
+- An airbrake or flap already open when a recording starts could open to the wrong side: only a deploy during the recording carried the signed angle. The start, rails-span and promotion events carry it now, and an airbrake's built pose takes stock's order and `brakeDeployInvert`.
+- A part with two control surfaces or airbrakes (Airplane Plus's double fowler flap, Bluedog's X-15 and S-IC airbrakes) moved only the first. Each has its own clip now.
+- A radiator or antenna whose `trackingSpeed` is 0 (OPT's belt radiators, Bluedog's louvers and omni antennas) turned to the Sun on the replay.
+- A `ModuleAnimationGroup` clip that only lights lamps (OPT's reactors) stayed dark.
+- A lamp clip on a model that plays another clip on start was read half as bright (Airplane Plus's galaxy cockpit windows).
+- The steering motion pushed a deployed second surface shut while the first was stowed; it asks the surface's own clip now.
+
+The first stowed flight (PP-30, `2026-12-23_0107`, 1003 of 1026 cases alike) added two of Firespitter's: a propeller or rotor of adjustable size showed one blade and its parts-list preview (`FSpropellerTweak`), and the flipping Apache gear stood unturned (`FSanimateManually`). Both build as their modules do now. Not defects of a replay: Mk2 Expansion ships two parts under one name for its short and long chines, so the real part never changes its look either; OPT's `opt_vtol_egg`, `opt_vtol_heli1` and `opt_vtol_rudder1` name a depth mask their model has not got; a landing gear's suspension sits 2 to 6 cm deeper on the real part.
+
+PP-31 (2026-12-23, PASS): the Krueger flap's hinge arms stood 14 degrees off on the replay, because the arms aim at each other and the replay aimed them once; such a list is now repeated until it settles.
+
+PP-32 (2026-12-23, `2026-12-23_0242`, PASS, 1775 of 1958 cases alike) found five, all fixed, the first two and the last two wrong for any part of that shape:
+- Edges glowed on the replay of parts whose material has a rim colour (mostly Tantares, 116 cases): stock puts a black rim on every part when it starts, the replay did not.
+- A variant that switches off a name several objects share switched all of them off (an end cap of four Tantares parts); stock's `PartVariant.FindChild` takes the first only.
+- Tundra's Falcon 9 parts showed no logos and no soot (`ModuleTundraSoot`).
+- A clip that holds an object away from its built pose at both ends (Kerbal Reusability Expansion's booster wing, turned 90 degrees) left it at the built pose.
+- A piston whose moving half is not modelled at zero (Tantares' `mek.fgb.piston.s2.1`) stood too high; stock measures the extension from the parent's zero.
+
+Seen there and left: renderers with no mesh (colliders) count as a difference on four parts; two SpaceY tank cones miss their pack's own colour patches; Kerbal Reusability's fourth landing leg was still moving when photographed; three Tundra pods stay nearly black because KSPCommunityPartModules' `ModuleDepthMask` throws on start on the real part.
+
+PP-33 (2026-12-23, `2026-12-23_0312`, 283 of 338 cases alike) was PARSEK-FAIL on the in-game cell `EveryClipModuleMovesItsPart` (TE.19.F9.S1.Interstage), and right: the interstage's clip pushes its rams out and draws them back, and a clip that ends where it began was taken for one that moves nothing. Three fixes:
+- A mod module's clip that returns to its start is played (`AddMovesThatReturn`); the cell looks at the ghost during the clip too.
+- An antenna or dish that tracks the home planet or the planet it is at (`trackingMode` HOME / CURRENT: a Tantares dish and about 25 Bluedog modules) turned to the Sun; it turns to its own target, with the module's `TrackingAlignmentOffset`.
+- A tracking panel whose clip moves nothing (Tantares' `eridani.solar.srf.3.2B`) never started to track.
+The sweep also skips a stack node a pack parks far from its part (SpaceY's adapter plates, 1 km), which had left eight cases unbuilt. Left: `TT.G1.AFT`'s lamp clip has no colour on the ghost and no visible difference; the feet of three Kerbal Reusability legs turn on the live part (`ModuleWheelBogey`, as on stock legs); two SpaceY plates carry two shrouds at once in the sweep only.
+
+On the fixed builds: PP-32 `2026-12-23_0333` PASS, 1931 of 1958 alike; PP-33 `2026-12-23_0401` PASS, 302 of 330 alike. It showed that a shroud stock hands to the part below keeps its rim light on the real ship (four Tantares parts), so the replay leaves it there too. Runs after an install's second provision draw blurrier textures than those before it, on the real part and the ghost alike; cause not found, so small decal differences are judged less strictly there.
+
+PP-34 (2026-12-23, `2026-12-23_0501`, PASS, 491 of 536 cases alike, 20 not judged: `ModuleBdbDepthMask` cannot be repaired on the test's part) showed two, both fixed:
+- Ten outer covers were missing on the replay (Apollo's bay door, Centaur's insulation, Skylab's shields). `ModuleBdbJettison` sets `isJettisoned` when it finds no panel of the name as it wakes, and then leaves the panel in sight; on the live parts the flag was True and the panel on. The recorder looks at the panel too, and a snapshot marks such a module (`parsekPanelKept`, additive, written only then). Why the module misses its panel was not found.
+- Two B9 switches with one `moduleID` on a part (boilerplate Apollo, docking node adapter): the ghost read the first one's choice for both; they are matched in their order now.
+PP-35 (2026-12-23, `2026-12-23_0515`, 64 of 67 cases alike) was PARSEK-FAIL on two `PartPacks` cells, and both were the cells' own faults: they asked a module without a clip (or with a stand-in one) to move its part, missed a full turn that lasts 0.8 s and a clip that only colours, and asked for a nozzle on the default choice of three engines whose nozzle model belongs to another B9 choice. The cells look at every quarter second and try the other choices now. The one case that differs is real and left: `bluedog_Mariner69_ScanPlatform` does not turn to the planet (known gap in the notes).
+The Skylab double solar wing (PP-34 `2026-12-23_0602`, a 0.2 degree offset when stowed; "animation 'PMD_deploy2' not found on clone") keeps each wing's clip in an `Animation` component of its own, and the replay looked in the first one only, so the wing it records never unfolded. It searches them all now, as stock does (`ModuleDeployablePart` goes through every component); PP-35 `2026-12-23_0817` shows it out beside the real one. The other wing is SECOND-DEPLOYABLE-NOT-RECORDED.
+Not a replay defect or left: `bluedog_LRV_HingePlate_Aft` stands at its saved `targetAngle` on the ghost and on its way there on the unpowered live part of the sweep; `ModuleBdbAccelAnimation`'s whip antennas; the folded lines of `Mercury.AntennaNose`; a hidden dummy part (`Delta118XUpgrade`).
+
+Left as they are: a landing leg's strut pair that looks at each other (`vela.landing.leg.srf.2`, `ye85.landing.leg.srf.1`) rolls to another angle on every real run; colliders without a mesh count as a difference in the sweep (11 cases).
+
+Still open: a flap already open on a ship that splits off and is flown at once gets no angle event, so its replay keeps the side its config names.
+
+Not a replay defect: OPT's `opt_vtol_hc1` shows the plume of its unlit second engine mode on the real part.
+
+Left open there as known gaps: changes of paint, mesh or fill during a recording; windmilling and thrust-driven propellers; `ModuleBdbAccelAnimation`, Bluedog's data-removal clip and Firespitter's smaller movers; the second heat shield of `bluedog_Pioneer_Probe`; the drill, doors and lamps of `bluedog_LTV`, beside its solar panel. Engine plumes of the packs' Waterfall configs belong to the Waterfall work (rank 8).
+
+---
+
 ## ~~INFERNAL-ROBOTICS-REPLAY: Infernal Robotics Next servos stand still on replays~~ [FILED 2026-12-23 for rank 10 of PART-MOD-SUPPORT-PRIORITY; mods, ghosts, medium]
 
 Real before the fix: the recorder's robotic poll knew only Breaking Ground's modules, and the ghost of an arm kept the pose of its snapshot. The mod moves the servo part with everything below it, not a transform inside it.
@@ -984,7 +1044,7 @@ Two decisions that go a little past the wording of the ruling, told to the owner
 
 ---
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) and rank 10 (INFERNAL-ROBOTICS-REPLAY) built 2026-12-23, rank 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked the same day with nothing to fix, the rest not built here; mods, ghosts, medium]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) and rank 10 (INFERNAL-ROBOTICS-REPLAY) built 2026-12-23, rank 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked the same day with nothing to fix, rank 8 (GHOST-WATERFALL-PLUMES), rank 6 and rank 11 without Textures Unlimited (PART-PACK-SUPPORT) built and flown green the same day; left: Textures Unlimited and rank 12; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 
