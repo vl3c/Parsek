@@ -1927,7 +1927,7 @@ Decided in it:
 - **"Allow play without scoring" is on the second Create page,** ticked at first, and the Join page says
   what the creator picked. So far it is only written down: the check it governs is R1-20's.
 
-Left: " - Test game" after the name on the Join page (R1-23); the tree and part check (R1-20). Owed on
+Left: the tree and part check (R1-20). Owed on
 the PC: RACE-21, once also on an install without expansions (the color blocks), and stock's panel at
 UI scale 1.5 and 2 stays stock's own fault.
 
@@ -1997,8 +1997,8 @@ Cancel", build c09702588), not flown again yet:
   keyboard navigation shares and removes when it closes, stock's new game window too. The cell now
   compares the names of the locks without that one and `applicationFocus`, and prints them.
 
-Left for R1-26: whether the shared folder is there and when it was last shared, the note for a copied
-save whose sharing is paused, and the ` - Test game` suffix.
+Left for R1-26: whether the shared folder is there and when it was last shared, and the note for a
+copied save whose sharing is paused.
 
 Gates: `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSaveListingTests`; in game the category
 `RaceSetupMenu` (RACE-21, not flown).
@@ -2049,8 +2049,8 @@ harness `RaceSetupSourceSyncTests`. Owed: the in-game proof, lane RACE-1 (T-13).
 What: `race.cfg` has the key `testGame`, fixed at creation; a file without it is a normal game, so
 the golden race and every race made before it stay normal. `RaceSetup action=create` sets it,
 nothing else in the mod does, and a join copies the file. `RaceManifest.Title` puts ` - Test game`
-after the name, on the Continue page already; the Join page (R1-17) and the Space Race window
-(R4-09) use the same member. The rule that needs it, scoring a flight the test tools flew, is R6-01.
+after the name, on the Continue page and the Join page (R1-17); the Space Race window (R4-09) will
+use the same member. The rule that needs it, scoring a flight the test tools flew, is R6-01.
 
 Gates: `RaceManifestWriteTests`, `RaceCreatePlanTests`, `RaceSaveListingTests`,
 `FormatGoldenRaceTests`, `GrepAuditTests.RaceTestGame_*`. Owed: the first flight of lane

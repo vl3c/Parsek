@@ -1411,7 +1411,8 @@ Singleplayer / Multiplayer before the career type selection".
   - A refused join reads the folder again and shows the page over what is there now, with the reason.
   - Other players' names are cleaned and never read as text styles.
   - The summary says whether play without scoring is allowed (R1-19's `allowUnscoredPlay`);
-    " - Test game" after the name comes with R1-23's; R1-20 adds its refusal and its warning.
+    " - Test game" follows the name (R1-23's `RaceManifest.TitleOf`), as in the Continue rows; R1-20
+    adds its refusal and its warning.
   - **For R1-27:** the space center on the page is no promise. Its number and place come from
     `RaceSetupText.PlaceOfSlot(slot)`, counted from 1 in the order of the seats; the message that
     a player was moved must use the same call, so "space center 3" means the same place in both. The
@@ -1781,7 +1782,8 @@ design 7.12).
   cannot set it by construction; a join copies the manifest and never sets it; no
   player-reachable code path sets the key. `RaceCommand action=status` reports
   `testGame=true|false` (lower case, as every switch of that line).
-  `RaceManifest.Title` is the name with the words on it, for every surface that shows it. The words "Test game" are shown by the surfaces that already show
+  `RaceManifest.Title` is the name with the words on it, for every surface that shows it (`TitleOf` over a
+  name the surface cleaned first). The words "Test game" are shown by the surfaces that already show
   the race, after the race name ("<name> - Test game" in the Space Race window header,
   R4-09 / R4-10; after the name in the Join page's race summary, R1-17, and the Continue
   page's rows, which have it since this task); no new window, badge or message. The rule that uses it is R6-01's: in a

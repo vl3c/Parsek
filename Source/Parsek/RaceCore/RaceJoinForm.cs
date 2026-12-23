@@ -39,7 +39,7 @@ namespace Parsek
                 Look = Math.Max(0, RaceSlots.FirstFreeLook(settled));
         }
 
-        internal string GameName => RaceText.CleanName(view.Race.Name);
+        internal string GameName => view.Race.TitleOf(RaceText.CleanName(view.Race.Name));
 
         internal bool IsFull => view.Folders.IsFull;
 

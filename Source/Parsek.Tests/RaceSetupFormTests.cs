@@ -208,6 +208,19 @@ namespace Parsek.Tests
             return form;
         }
 
+        [Theory]
+        [InlineData("Mun or Bust", "Mun or Bust - Test game")]
+        // A name as long as they get does not push the words off its end.
+        [InlineData("0123456789012345678901234567890123456789012345678901234567890123", "0123456789012345678901234567890123456789012345678901234567890123 - Test game")]
+        public void ATestGameSaysSo(string name, string expected)
+        {
+            Assert.Equal(expected, Shown(RaceJoinPlanTests.Shared(change: request =>
+            {
+                request.RaceName = name;
+                request.TestGame = true;
+            })).GameName);
+        }
+
         [Fact]
         public void TheRulesTheCreatorPicked()
         {

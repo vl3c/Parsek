@@ -39,7 +39,13 @@ namespace Parsek
         internal ConfigNode ModList;
 
         /// <summary>The name every player sees: a test game's says so.</summary>
-        internal string Title => TestGame ? Name + " - Test game" : Name;
+        internal string Title => TitleOf(Name);
+
+        /// <summary><see cref="Title"/> over the name as a surface shows it, cleaned or cut.</summary>
+        internal string TitleOf(string shownName)
+        {
+            return TestGame ? shownName + " - Test game" : shownName;
+        }
     }
 
     /// <summary>
