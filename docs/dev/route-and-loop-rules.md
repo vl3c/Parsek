@@ -92,7 +92,8 @@ For loops and routes alike (12-23 21:04), the first one that is possible:
    Loops fly whole laps of the orbit as it was flown. Routes may also change the length of a lap, for up to 2% extra fuel.
 4. Aim the new path between the planets, when the recording has no orbit at that end: it leaves or arrives when the ground
    there is in the right spot (12-23 20:23 and 20:29). The flown launch and landing keep their shape and are only turned.
-5. For a landing without an orbit first, where aiming cannot do it (Moho, and windows where it costs too much): turn the
+5. For a landing without an orbit first, where aiming cannot do it (Moho; Gilly and Minmus from another planet, where the moon
+   itself has to be in place already; and windows where it costs too much): turn the
    recorded way in, from the edge of the target's space down to the ground, until it ends at its landing place. "Rotate the Moho SOI
    entry trajectory so it aims straight at the landing spot", "basically identical to how it was recorded, but rotated to
    align" (12-23 21:15). See "A turned way in" below.
@@ -132,7 +133,7 @@ Edge cases, by what the recording shows at each end:
 | Arrives in orbit, then docks | Laps in that orbit, the rest at the edge of the target's space. Decided, 12-23 20:21. | Laps until the station comes round. Decided, 12-23 20:17. |
 | Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided, 12-23 20:17 (example 8). |
 | Arrives and lands directly, with no orbit | Same as routes. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: there the recorded way in is turned to the landing place (line 5). Decided, 12-23 20:23 and 21:15. See "What aiming costs" below. |
-| Lands on a body that always shows its planet the same side (Mun, Ike; not Minmus and Gilly, which turn once in 11.2 and 7.8 hours) | Nothing to wait for on arrival from that planet. | The same. |
+| Lands on a body that always shows its planet the same side (Mun, Ike and all five moons of Jool; not Minmus and Gilly, which turn once in 11.2 and 7.8 hours) | Nothing to wait for on arrival: once the moon is in place, so is the landing place, also from another planet (Tylo). | The same. |
 | Goes straight to a moon of another planet | Same as routes: the new path is aimed so that the moon is in place on arrival. Decided, 12-23 20:36. | The cheapest path of each window that has the moon in place, then laps until the station comes round. Decided, 12-23 20:36. |
 | Goes to a moon of another planet, with an orbit round that planet on the way | Keeps that orbit, and waits there until the moon is in place, then flies on as recorded. The windows no longer depend on the moon. Decided, 12-23 20:36. | Keeps that orbit too, and circles there until the moon is in place. Decided, 12-23 20:44 (it replaces 20:36, when a route was to fly straight to the moon). A player who flies straight to Ike saves about 640 m/s against an orbit round Duna on the way (page's model, without air braking). |
 | Passes other planets on the way (a slingshot) | See `fits-no-rule`. | The same as loops. Decided, 12-23 20:44. |
@@ -284,13 +285,18 @@ about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees a
 | **Today** | Round one planet, laps are cut only to meet a station or a moon. Between planets, a parking orbit is already cut to one lap, or up to about 10 before a landing. A stop on the ground is cut to 10 seconds for each dock in it, when everything before it or everything after it stays on the ground too; with a flight on both sides it is played as recorded, and so is every stop of a flight between planets. | A stop on the ground is cut as for loops. A stop in orbit may keep up to one lap. Between planets, a parking orbit is cut as for loops. |
 | **Decided** | A parking orbit or a wait docked in orbit: about one lap. Drifting round the Sun: only the last part of a turn. Landed and idle: about 10 seconds, once per stop, also when the ship docked there several times (12-19 17:20). More stays only where a landing, a dock or a launch window needs it (12-23 19:16). Not built. | Stops are cut to 10 seconds (12-23 16:28), once per stop, not per dock (12-19 17:20). Other waits: same as loops (12-23 21:04). |
 
-## 16. `planet-to-tilted-moon`: between Kerbin and Minmus, whose orbit is tilted by 6 degrees
+## 16. `planet-to-tilted-moon`: to or from a moon on a tilted orbit (Minmus 6 degrees, Pol 4, Gilly 12, Bop 15)
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
 | **Today** | Waits until the moon is back at its recorded place, about 50 days. | Same. |
 | **Decided** | Same as routes (12-23 21:04). Not built. | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). The plane is changed on the way to Minmus, for at most 41 m/s, not in the low orbit, where it costs 235 m/s (12-23 20:07). The way back from Minmus follows the same rule (12-23 20:07). Not built. |
-| **Open** | Same question. | The other tilted or stretched moons (Gilly, Bop, Pol). |
+| **Decided** | Same as routes. | Gilly, Bop and Pol the same way, with one burn on the way: "mid-flight correction burn?" (12-23 21:52). Not built. |
+
+What that burn costs, on round orbits (page's model): from a low orbit round the planet at most 41 m/s for Minmus, 130 for Pol,
+160 for Gilly and 560 for Bop, and nearly nothing when the moon crosses the level of the ship's orbit on arrival. Straight from
+another planet it is only a few m/s (an estimate; the page does not show it), because a small push halfway moves the arrival
+point a long way. The orbits of Gilly, Bop and Pol are also stretched: the path is aimed at where the moon really is then.
 
 ## Coverage check
 
@@ -307,8 +313,8 @@ and from an orbit round the Sun, and chains of trips. Checked by reading this fi
 | Two planets | Sections 8 and 9. |
 | Planet to a moon of another planet | Section 11, from a station with section 9. |
 | Moon to another planet | Section 10. |
-| Moon of one planet to a moon of another | No section. See gap 1. |
-| To or from an orbit round the Sun | No section. See gap 2. |
+| Moon of one planet to a moon of another | Case 1 below. |
+| To or from an orbit round the Sun | Case 2 below. |
 | Chains with stops, the way back included | Each trip by its own section, the wait at the stop before (line 2 of "Where a wait goes"). |
 
 These have no line of their own, and follow from the rules above (not rulings):
@@ -320,17 +326,19 @@ These have no line of their own, and follow from the rules above (not rulings):
 - Undocking and docking again at the same station is one stop (12-20 14:57).
 - A dock or a far moon that a direct path cannot be aimed at: the next window where it can be.
 
-**Gaps, open for his word, each with a proposal:**
+**Four cases that had no rule.** Decided, 12-23 21:33 "sounds good" and 21:49 "35-38 look good", after he had seen them as
+examples 35 to 38 on the page (from PR 3594 on). For loops and routes alike. Not built.
 
-1. From a moon of one planet to a moon of another (Mun to Ike). Proposal: sections 10 and 11 together: leave when the first
-   moon is back in place, on a path aimed so that the second one is in place on arrival.
-2. A station or ship in an orbit round the Sun. Proposal: treat it like a planet: a new path for every window.
-3. Two ships of the same mission that part and meet again (a lander and its mother ship). Proposal: they stay together as
-   recorded, and laps are added or trimmed for both at once.
-4. A slingshot past a moon (Tylo on arrival at Jool). Proposal: like a slingshot past a planet, the moon has to be in place too.
+1. From a moon of one planet to a moon of another (Mun to Ike, example 35): sections 10 and 11 together. The ship leaves when
+   the first moon is back in place, on a path aimed so that the second one is in place on arrival.
+2. A station or ship in an orbit round the Sun (example 36): it is timed like a planet, with a new path for every window.
+3. Two ships of the same mission that part and meet again, such as a lander and its mother ship (example 37): they stay
+   together as recorded, and laps are added or trimmed for both at once.
+4. A slingshot past a moon (Tylo on arrival at Jool, example 38): like a slingshot past a planet, so the moon has to be in
+   place too. The page draws the bend at the moon in a simple form.
 
 Open before this check, in their own sections: a big burn round the Sun (13), how far planets may be off for a slingshot (14),
-stations in a tilted orbit (2), Gilly, Bop and Pol (16), a rest shorter than one lap of Station A (9), a Station A without a
+stations in a tilted orbit (2), a rest shorter than one lap of Station A (9), a Station A without a
 tank (3), what the 2% is measured on, and the 100 m/s limit for aiming.
 
 ## Where the rules are built
