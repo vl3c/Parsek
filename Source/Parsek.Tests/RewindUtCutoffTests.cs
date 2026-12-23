@@ -1421,6 +1421,28 @@ namespace Parsek.Tests
                 && l.Contains("c-session-deadline"));
         }
 
+        // A mod's map row past an open contract's deadline must not end the contract: the row
+        // asks for no cutoff (HasActionsAfterUT passes it over), so the walk is uncut and
+        // would judge the deadline at the row's date if it were walked.
+        [Fact]
+        public void ModProgressRowAheadOfADeadline_DoesNotEndTheContract()
+        {
+            AddAll(
+                FundsSeed(10000f),
+                ContractAcceptWithDeadline(100.0, "c-open",
+                    advance: 200f, deadlineUt: 600f, fundsPenalty: 500f),
+                new GameAction
+                {
+                    UT = 900.0, Type = GameActionType.ModProgress,
+                    ModId = "SCANsat", ModSubject = "Mun", ModPayload = "x"
+                });
+
+            LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent(100.0, "test");
+
+            Assert.Equal(1, LedgerOrchestrator.Contracts.GetActiveContractCount());
+            Assert.DoesNotContain(logLines, l => l.Contains("injected synthetic ContractFail"));
+        }
+
         // catches REFLY-WALK-DEADLINE-EXPIRES-CONTRACT-WITHOUT-PENALTY: the deadline lies
         // ahead of the session clock but behind a committed row, so the walk ends the
         // contract at that row, and the invoke walk and the clock-less walk of the same ledger
