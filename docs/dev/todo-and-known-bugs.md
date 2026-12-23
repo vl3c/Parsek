@@ -2117,6 +2117,42 @@ the save marks); R3E-15 (keeping `TestToolingUsed` in the save).
 Gates: `ToolUseDecisionTests`, `ToolUseCaptureTests`, `FactCaptureTests`, `ToolUseFactTests`,
 `TreeCommitServiceUnitTests`, `SplitRuleFrozenProofTests`.
 
+## MP-VESSEL-END: a race save keeps when a leftover was destroyed outside a recording [BUILT 2026-12-23, branch `mp/r3e-13-unrecorded-end`; multiplayer R3E-13, design 6.2, 7.7, addition A2; no player-visible change, its reader is R3E-14]
+
+What: in a race save a vessel a committed flight left behind, destroyed by stock while no recording
+covers it, gets one `VesselEnded` ledger row (cause `Destroyed`) naming that flight.
+`Patches/VesselEndCapturePatch.cs` sits on stock's `Vessel.Die`, `VesselEndCaptureDecision` holds the
+rules, `LedgerOrchestrator.AddVesselEndedRow` writes, `ParsekScenario.ReconcileVesselEndsAtLoad`
+takes back. In a single-player save the patch returns at `FactCapture.Armed`: no row, no line, no
+changed byte. The Tracking Station's delete keeps main's `VesselTerminated` row; `VesselEndCause.Deleted` stays unwritten.
+
+Decided in it:
+
+- **In doubt there is no row.** A false row ends the leftover in every rival's world while it still
+  stands in the owner's; a missing one leaves a ghost standing too long. Refused: ghosts and the
+  camera drone, a rewind, a vessel Parsek removes itself, a Re-Fly that loads or runs, a vessel being
+  recorded, kerbals, flags, deployed parts, asteroids, debris, a vessel with a recovery, delete or
+  end row already, one a committed later flight covers, one Parsek spawns again after the loss.
+- **A revert takes the row back** by a pass of its own, since the revert prune reaches only rows with
+  no recording. Parsek's own time travel keeps it, as it keeps a recovery row.
+
+Known limits, none of them a false row:
+
+- Stock removes a vessel with a broken orbit (`OrbitDriver.updateFromParameters`) without `Die` and
+  with no event that a scene unload does not fire too, so its leftover stands on.
+- A vessel lost during a Re-Fly gets no row, also when the Re-Fly is merged (a recovery made there is
+  written at the merge, `RecordMergedSessionRecovery`).
+- A ship docked outside any recording to a vessel that is then lost, or grabbed by a claw, has no end
+  of its own.
+- After a rewind to before the row the vessel stands on in the owner's own world, while the row still
+  ends its leftover for the rivals. R3E-14 reads the row and has to say whether that is right.
+
+Owed: the first flights of the two new `RaceFacts` cells and of `RaceFactsTrackingStation` (lane
+RACE-20 for the single-player halves; RACE-10 and RACE-11, not yet written, for the race halves).
+
+Gates: `VesselEndCaptureTests`, `VesselEndedRowTests`, `LoadReconcilePolicyTests`,
+`LedgerRowWriterClassificationTests`.
+
 ## IR-6B-QUIT-EXCEPTION-PATTERN: lane IR-6b goes red on stock exceptions thrown while the game quits [FILED 2026-12-22 from the PC proof of the merge of main into `multiplayer` (1982e0536, PARSEK-FAIL(expectation)). OPEN; harness spec only, not a Parsek defect and not from the merge; low; the fix belongs on main]
 
 `IR-6b-route-warp-runs-folded` forbids `NullReferenceException` anywhere in the log. In that flight

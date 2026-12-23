@@ -822,7 +822,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     again at the start of the next recording, so it is marked again; a cheated currency change in the
     tail is left to its ledger row, that is to the save mark. The debug menu's contract completion and
     Create kerbal rows carry the reason `Cheating` too but mark no flight here: they are debug actions.
-  - For R3E-13 and R3E-15: `RaceFacts` has two cells. RACE-20 runs both (sandbox: the funds cell
+  - For R3E-13 and R3E-15: `RaceFacts` has two cells (four since R3E-13). RACE-20 runs both (sandbox: the funds cell
     skips), pinned `total=2`; RACE-10 is not committed yet. R3E-15 persists `TestToolingUsed`, which
     needs a way to set it from the save that holds in both module orders.
 
@@ -1008,6 +1008,62 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   unobservable.
 - **Size:** M. **Depends on:** R3E-06, R3E-12. **PC:** yes.
 - **Risk:** high; a false row on scene unload would end a rival's leftover early.
+- **As built** (in review; todo id `MP-VESSEL-END`). VERIFY is answered from decompiled KSP 1.12.5:
+  - **`Vessel.Die` is the path of a loss, loaded or not, and of nothing that only unloads.** Callers
+    that are a loss: `Part.Die` of the vessel's root part (a crash, overheating, pressure, g-force,
+    `CollisionEnhancer`, `PartBuoyancy`; the surviving children are decoupled first and become new
+    vessels with new ids) and `Vessel.CheckKill` (from `VesselPrecalculate.MainPhysics`: on rails and
+    not landed in more than 1 kPa outside the active vessel's pack range, or unloaded below the
+    terrain), in any scene. `CheckKill` waits for `FlightGlobals.ready`.
+  - Callers that are none, told apart by the vessel's type: `KerbalEVA.proceedAndBoard` (EVA),
+    `FlagSite.PickUp` (flag), `EVAConstructionModeEditor.PickupPart` (a dropped part, or debris),
+    `ModuleGroundPart.OnRetractCompleted` (a deployed part), `ScenarioDiscoverableObjects`
+    `.ExpireDiscoveredObjects` and `CheatsComets.OnKillClick` (asteroids and comets).
+  - The rest take a vessel out for good and count as its end: `FinePrint`
+    `SystemUtilities.ExpungeVessel` (a kerbal the game drops, with his vessel) and Making History's
+    `RecoverAsset.Cleanup` and mission fire.
+  - Never through `Die`: a scene unload, a quit, a revert and every load (`Vessel.OnDestroy`, which is
+    where `onVesselDestroy` fires), `Vessel.Unload` (range, warp), a docking, a claw and a seat
+    (`Part.Couple` destroys the `Vessel` component), a recovery (`SpaceTracking.OnRecoverConfirm`,
+    `ShipConstruction.RecoverVesselFromFlight`, `VesselRetrieval.recoverVessel`,
+    `ProtoVessel.Clean`) and the Tracking Station's delete (`SpaceTracking.OnVesselDeleteConfirm`:
+    `onVesselTerminated`, then `DestroyImmediate`). So a delete and a recovery cannot give two rows.
+    The delete does not follow a recover either; the text above is older than that reading.
+  - **Not observable:** a vessel stock drops for a broken orbit (`OrbitDriver.updateFromParameters`),
+    and debris left out of a save by the persistent debris limit (`FlightState`).
+  Where the code leaves the text above, and what the next tasks need:
+  - The rules and the choice of the owners are `VesselEndCapture.OnVesselEnded` and
+    `VesselEndCaptureDecision`; the ledger has only the row writer
+    (`LedgerOrchestrator.AddVesselEndedRow`). With the choice inside `LedgerOrchestrator` the rule
+    type joins the main dependency knot and raises the semantic residue, which may only fall.
+  - The patch reads the facts in a Prefix and writes in a Postfix, only when the vessel is dead then.
+    Before the body the recorders still hold the vessel; after it a mod that recovers a vessel inside
+    `Die` (StageRecovery) has written its recovery row, and that row wins (within 1 s).
+  - **A loss Parsek makes good is no end.** After a rewind to before a flight Parsek spawns its vessel
+    again when it is lost, up to three times (`ParsekPlaybackPolicy.RunSpawnDeathChecks`), so only
+    the loss that is not made good gets the row. In plain forward play, and for a vessel in orbit,
+    that is the first one. The cell above "crash an unrecorded spawned vessel -> one row" holds with
+    that limit.
+  - Two more refusals: a committed flight still ahead (after a rewind) covers the vessel, so its
+    leftover ends where that flight begins; another vessel stands for the recording.
+  - **Loads.** A revert (and a backwards flight load no stock path announced) keeps the ledger in
+    memory, and its prune reaches rows with no recording only, so the row of a loss it undoes is
+    taken back by its own pass, `ParsekScenario.ReconcileVesselEndsAtLoad`
+    (`LoadStateCategory.VesselEndedRows`). A quickload and the pause-menu Load read the save's own
+    ledger. A rewind and a Re-Fly keep the row.
+  - The lines go under `[FactCapture]`, which RACE-20 forbids: `Vessel end recorded`, `Vessel end not
+    recorded ... reason=`, `Vessel end taken back`.
+  - Cells: `RaceFacts` has two more (stock destroys a leftover in the air; its object is destroyed as
+    a scene unload does it), `RaceFactsTrackingStation` its first (stock's own delete confirm).
+    RACE-20 runs both, pinned `total=4` and `total=1`. A cell cannot leave its own flight, so "leave
+    and re-enter flight -> zero rows" is for RACE-10's own steps: forbid `Vessel end recorded` over
+    them. RACE-10 and RACE-11 are not committed yet.
+  - For R3E-14: take the EARLIEST of the owner's rows. After a rewind to before the end the row stays
+    (design 6.2), so the vessel stands on in the owner's own world past a date at which its leftover
+    ends for the rivals. No row is ever written for an EVA kerbal, a flag or a deployed part, so the
+    query must list none of them. Two ends have no row: a loss while a Re-Fly runs, though the
+    Re-Fly is merged later, and that of a ship docked, outside any recording, to a vessel that is
+    then lost.
 
 ### R3E-14 The stand query (A2) and the LEFTOVERS block
 

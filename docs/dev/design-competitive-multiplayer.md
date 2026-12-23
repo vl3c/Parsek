@@ -922,10 +922,14 @@ from its creation (principle 9), so a single-player save stays byte-identical:
   (7.7; addition A2). Today nothing records that end. It is kept in the ledger as a new
   action type, `VesselEnded` (the recording, the vessel name, deleted or destroyed), so it
   follows the effective ledger, tombstones and deduplication like a recovery row and moves
-  no pool. After a rewind to before it, it behaves as single player's recovery row does
-  there (to verify in the code). A destroy event also fires when a scene unloads and when
-  the game quits, so the destroyed end is taken from stock `Vessel.Die` (to verify by
-  decompile), and a vessel a recorder is recording is left to the recorder.
+  no pool. After a rewind to before it, it stays, as single player's recovery row does
+  there; a revert, a quickload and every other load of a state from before it take it back.
+  A destroy event also fires when a scene unloads and when the game quits, so the destroyed
+  end is taken from stock `Vessel.Die`, which runs for neither, and a vessel a recorder is
+  recording is left to the recorder. A loss that Parsek itself makes good (after a rewind it
+  spawns a lost vessel again, a few times) is not an end, and neither is one a committed
+  later flight of the vessel makes void. A deleted vessel needs no new row: single player
+  already keeps one (`VesselTerminated`).
 
 The race mark is NOT a child of the PARSEK node. It is the node of a second, tiny scenario
 module (`ParsekRaceScenario`), for two reasons the reviews found:

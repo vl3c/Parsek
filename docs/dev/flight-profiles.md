@@ -34,7 +34,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 78 implemented): `CleanVessel`, `RaceCommand`, `RaceSetup`
 - Dimension values (2 of 255 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (15 of 188 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`, `RaceExchange`, `RaceLaunch`, `RaceLooks`, `RaceMode`, `RaceRivalLane`, `RaceSites`, `RaceSitesFlight`, `RaceSitesStock`, `RaceSitesTrackingStation`
+- In-game test categories (15 of 189 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`, `RaceExchange`, `RaceLaunch`, `RaceLooks`, `RaceMode`, `RaceRivalLane`, `RaceSites`, `RaceSitesFlight`, `RaceSitesStock`, `RaceSitesTrackingStation`
 
 ## Lanes per family
 
@@ -974,6 +974,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 266 lan
 | PromotionConverterSeed | 1 | MINE-15-promotion-converter-seed |
 | QuickloadResume | 1 | H65-quickload-resume-isolated |
 | RaceFacts | 1 | RACE-20-single-player-hosts |
+| RaceFactsTrackingStation | 1 | RACE-20-single-player-hosts |
 | RealChuteGhostVisual | 1 | PP-16-part-parity-realchute-air |
 | RecordedSignals | 1 | H33-recorded-signals |
 | Recording | 1 | LT-2-long-tail-spacecenter |
@@ -2238,7 +2239,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | RACE-0-stock-sites-baseline | operator | fresh-career | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-17 |
-| RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | RaceFacts | AUTHORED 2026-12-22, NEVER FLOWN |
+| RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | RaceFacts, RaceFactsTrackingStation | AUTHORED 2026-12-22, NEVER FLOWN |
 
 ### RB (4)
 

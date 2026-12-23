@@ -67,6 +67,7 @@ namespace Parsek.Tests
         [InlineData("FlagPickUpCapturePatch", "flight recording")]
         [InlineData("RaceLoadGatePatch", "the Space Race rules")]
         [InlineData("RaceLaunchSiteListPatch", "the Space Race rules")]
+        [InlineData("VesselEndCapturePatch", "the Space Race rules")]
         [InlineData("HackGravityPatch", "the Hack Gravity cheat block")]
         [InlineData("HackGravityTogglePatch", "the Hack Gravity cheat block")]
         [InlineData("HackGravitySliderPatch", "the Hack Gravity cheat block")]
