@@ -3133,7 +3133,7 @@ namespace Parsek
             // (IsUnitMemberHiddenByStationApproach), so no map, Tracking Station or Space Center
             // surface draws them beside the live station. Inert on a unit with no plan.
             if (decision == UnitMemberRenderDecision.Render
-                && unit.StationApproach != null
+                && StationMayHideMembers(unit, liveUT)
                 && IsUnitMemberHiddenByStationApproach(
                     unit, i, liveUT, loopUT, SceneStationApproachLiveQuery,
                     out LoopStationApproachPlan hidingApproach))

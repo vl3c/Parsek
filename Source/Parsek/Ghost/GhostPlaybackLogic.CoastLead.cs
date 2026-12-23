@@ -112,7 +112,7 @@ namespace Parsek
                         && units.TryGetUnitForMember(traj.LoopSyncParentIdx, out unit))))
                 return 0.0;
             if (TryGetApproachCarrierCoastLead(unit, committedIndex, currentUT, loopUT, clock, out double lead))
-                return lead != 0.0 && MemberFliesOrbitAt(traj, loopUT) ? lead : 0.0;
+                return MemberTakesCoastLead(unit, currentUT, loopUT, traj, lead) ? lead : 0.0;
             return ComputeUnitMemberCoastLeadSeconds(unit, currentUT, loopUT, traj);
         }
 
@@ -121,8 +121,17 @@ namespace Parsek
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
         {
             double lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
-            return lead != 0.0 && MemberFliesOrbitAt(traj, loopUT) ? lead : 0.0;
+            return MemberTakesCoastLead(unit, currentUT, loopUT, traj, lead) ? lead : 0.0;
         }
+
+        /// <summary>True when a member drawn at <paramref name="loopUT"/> reads its own recorded orbit
+        /// <paramref name="leadSeconds"/> ahead: it stands on one there, and it does not leave it for a
+        /// circling orbit (<see cref="TryGetCirclingOrbit(int, IPlaybackTrajectory, double, double, LoopUnitSet, out LoopCircling, CoastLeadClock)"/>). Pure.</summary>
+        internal static bool MemberTakesCoastLead(
+            in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj, double leadSeconds)
+            => leadSeconds != 0.0 && MemberFliesOrbitAt(traj, loopUT)
+                && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
+                    && RidesCirclingOrbit(traj, circling));
 
         /// <summary>
         /// True when a recording stands on a recorded closed orbit at <paramref name="ut"/>: an
@@ -231,6 +240,9 @@ namespace Parsek
             {
                 LoopInsert hold = inserts[i];
                 if (!hold.Holds || !hold.Applies || !(hold.AtUT >= segmentStartUT && hold.AtUT <= segmentEndUT))
+                    continue;
+                // The circling orbit's own map segment spans its wait already.
+                if (hold.Circling && Math.Abs(segmentEndUT - (hold.AtUT + hold.Seconds)) <= CoastLeadAgreeSeconds)
                     continue;
                 if (loopUT > hold.AtUT + CoastLeadAgreeSeconds)
                     startUT -= hold.Seconds;
