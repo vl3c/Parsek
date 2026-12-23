@@ -118,9 +118,9 @@ namespace Parsek.Tests
                 Assert.Equal(jumps.Select(j => j + 12), dwells);
                 // A crossing is measured only between two drawn frames this close (V49M / V49K / V50M of
                 // 2026-12-23 stopped 20,600 s apart at Kerbin's edge and read `reaimed-seam-instant-unknown`).
-                for (int i = 1; i < want.Length; i++)
+                for (int i = 1; i < want.Count; i++)
                     if (want[i].Body != want[i - 1].Body && want[i].Cycle == want[i - 1].Cycle)
-                        Assert.True(jumps[i] - dwells[i - 1] < MapRender.SeamCrossingTracker.MaxReadPastLegSeconds, id + " stop " + jumps[i].ToString(IC));
+                        Assert.True(jumps[i] - dwells[i - 1] < Parsek.MapRender.SeamCrossingTracker.MaxReadPastLegSeconds, id + " stop " + jumps[i].ToString(IC));
                 List<OrbitSegment> legs = u.Committed.SelectMany(r => r.OrbitSegments).ToList();
                 for (int i = 0; i < want.Count; i++)
                 {
