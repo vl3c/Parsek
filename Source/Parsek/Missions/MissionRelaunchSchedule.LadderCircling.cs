@@ -106,22 +106,30 @@ namespace Parsek
                     break;
                 if (circlingDone || extra <= 0.0)
                     continue;
-                long most = (long)Math.Min(LadderCircling.MaxLaps, Math.Floor(extra / table.ShortestLapSeconds + 1e-12));
-                for (long n = (long)fewest; n <= most && orbits > 0; n++)
+                LadderFill(table, k, extra, (long)fewest, ref orbits, ref circling);
+            }
+        }
+
+        // Fills `seconds` with whole laps of a circling orbit of `table`, from `fewest` laps on, for
+        // the launch (or the docked laps) at step k.
+        private void LadderFill(
+            CirclingDeparture table, long k, double seconds, long fewest, ref int orbits, ref PassLaunch best)
+        {
+            long most = (long)Math.Min(LadderCircling.MaxLaps, Math.Floor(seconds / table.ShortestLapSeconds + 1e-12));
+            for (long n = fewest; n <= most && orbits > 0; n++)
+            {
+                if (best.Found && best.Cost == 0.0 && n >= best.Laps)
+                    break;
+                orbits--;
+                ladderProbes++;
+                CirclingPick pick = table.For(seconds / n);
+                var candidate = new PassLaunch
                 {
-                    if (circling.Found && circling.Cost == 0.0 && n >= circling.Laps)
-                        break;
-                    orbits--;
-                    ladderProbes++;
-                    CirclingPick pick = table.For(extra / n);
-                    var candidate = new PassLaunch
-                    {
-                        Found = pick.Found, K = k, FirstLegSeconds = n * pick.LapSeconds, Cost = Math.Round(pick.DeltaV, 2),
-                        Laps = n, Circles = true, Pick = pick,
-                    };
-                    if (candidate.Found && (!circling.Found || IsBetter(candidate, circling)))
-                        circling = candidate;
-                }
+                    Found = pick.Found, K = k, FirstLegSeconds = n * pick.LapSeconds, Cost = Math.Round(pick.DeltaV, 2),
+                    Laps = n, Circles = true, Pick = pick,
+                };
+                if (candidate.Found && (!best.Found || IsBetter(candidate, best)))
+                    best = candidate;
             }
         }
 
@@ -146,20 +154,22 @@ namespace Parsek
             if (!p.Found)
                 return false;
             LadderCircling circling = null;
-            if (p.Circles && !LadderTryMakeCircling(p.Pick, p.Laps, out circling))
+            if (p.Circles && !LadderTryMakeCircling(ladder.Circling, p.Pick, p.Laps, out circling))
                 return false;
             long[] later = null;
-            if (ladder.SearchesLater && !LadderSearchLater(StationLadderGrid.Origin, p.K, p.FirstLegSeconds, out later))
+            LadderCircling back = null;
+            if (ladder.SearchesLater && !LadderSearchLeg(StationLadderGrid.Origin, p.K, p.FirstLegSeconds, out later, out back))
                 return false;
             launch = LadderOnGrid(cycle, StationLadderGrid.Origin, p.K, p.CoastLaps, later, due,
-                (byte)(p.Circles ? 3 : p.CoastLaps == 0 ? 1 : 2), LadderLaunchSource.Scan, circling);
+                (byte)(p.Circles ? 3 : p.CoastLaps == 0 ? 1 : 2), LadderLaunchSource.Scan, circling, back);
             return true;
         }
 
-        private bool LadderTryMakeCircling(in CirclingPick pick, long laps, out LadderCircling circling)
+        private static bool LadderTryMakeCircling(
+            CirclingDeparture table, in CirclingPick pick, long laps, out LadderCircling circling)
         {
             circling = null;
-            if (!ladder.Circling.TryToOrbit(pick, laps, out OrbitSegment orbit))
+            if (!table.TryToOrbit(pick, laps, out OrbitSegment orbit))
                 return false;
             circling = new LadderCircling(pick.AtUT, laps, pick.LapSeconds, pick.DeltaV, orbit);
             return true;
@@ -167,18 +177,19 @@ namespace Parsek
 
         // A launch's circling as this recording flies it: its numbers as they are, the orbit found
         // again from them. Null with the reason when the recording cannot any more.
-        private LadderCircling LadderRestoreCircling(LadderCircling saved, out string problem)
+        private static LadderCircling LadderRestoreCircling(
+            CirclingDeparture table, LadderCircling saved, out string problem)
         {
             problem = null;
             if (saved == null)
                 return null;
-            if (ladder.Circling == null)
+            if (table == null)
             {
                 problem = "the leg has no circling orbit";
                 return null;
             }
-            CirclingPick pick = ladder.Circling.At(saved.AtUT, saved.LapSeconds);
-            if (pick.Found && LadderTryMakeCircling(pick, saved.Laps, out LadderCircling circling))
+            CirclingPick pick = table.At(saved.AtUT, saved.LapSeconds);
+            if (pick.Found && LadderTryMakeCircling(table, pick, saved.Laps, out LadderCircling circling))
                 return circling;
             problem = pick.Refusal.ToString();
             return null;
@@ -188,10 +199,14 @@ namespace Parsek
         // the destination to a millisecond, else the same laps on the lap that does. Null with the
         // reason past the station's tolerance, or when no orbit has that lap.
         private LadderCircling LadderRetimeCircling(LadderCircling announced, long k, out string why)
+            => LadderRetime(ladder.Circling, announced, ladder.Strict[0].ToleranceSeconds,
+                LadderStrictError(StationLadderGrid.Origin, k, announced.Seconds, null, ladder.Strict[0]), out why);
+
+        private static LadderCircling LadderRetime(
+            CirclingDeparture table, LadderCircling announced, double tolerance, double error, out string why)
         {
             why = null;
-            double error = LadderStrictError(StationLadderGrid.Origin, k, announced.Seconds, null, ladder.Strict[0]);
-            if (!(Math.Abs(error) <= ladder.Strict[0].ToleranceSeconds))
+            if (!(Math.Abs(error) <= tolerance))
             {
                 why = "a strict station is out of tolerance under the new reading";
                 return null;
@@ -199,17 +214,17 @@ namespace Parsek
             double lap = announced.LapSeconds;
             if (Math.Abs(error) <= StationLadder.CommitmentMoveSlackSeconds)
             {
-                LadderCircling same = LadderRestoreCircling(announced, out _);
+                LadderCircling same = LadderRestoreCircling(table, announced, out _);
                 if (same != null)
                     return same;
             }
             else
                 lap = (announced.Seconds - error) / announced.Laps;
             CirclingRefusal refusal = CirclingRefusal.NoInstants;
-            if (ladder.Circling != null)
+            if (table != null)
             {
-                CirclingPick pick = ladder.Circling.For(lap);
-                if (pick.Found && LadderTryMakeCircling(pick, announced.Laps, out LadderCircling moved))
+                CirclingPick pick = table.For(lap);
+                if (pick.Found && LadderTryMakeCircling(table, pick, announced.Laps, out LadderCircling moved))
                     return moved;
                 refusal = pick.Refusal;
             }

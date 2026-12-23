@@ -4,7 +4,10 @@ Status: OWNER RULING 2026-12-23 11:31Z (card, "Yes, extra fuel up to 2%"): every
 round one body flies this way. Task T2.7, sequence row R9. It replaces, for such routes, the rulings of 2026-12-19
 "lookahead, else fly at once" (R-1) and "at most +10% or 5 m/s", and it makes rung 4 a last resort. The first design
 of this file (a small hop for stations on nearly one orbit) is in the git history (cb1cf05a); its fuel section is
-carried over below. Steps G1 to G3 are built, with the switch `StationLadder.CirclingEnabled` off; G4 to G6 are open.
+carried over below. Steps G1 to G3 and the way back (section 7) are built, with the switch
+`StationLadder.CirclingEnabled` off; G4 to G6 are open. The player's rules are in the design doc,
+`docs/parsek-logistics-supply-routes-design.md` 8.3 and 8.4. Second ruling 2026-12-23 14:00Z (card "Yes, after the
+same-planet routes"): the same rule for routes between planets and moons, section 8.
 
 ## 1. The rule, in player words
 
@@ -123,14 +126,48 @@ manifest, extra propellant = `m0 * (1 - exp(-cost / v_e))`, split as the leg bur
 
 ## 6. Saves and commitment
 
+The way back: one more entry of the launch's later waits (`LADDER_WAIT` of kind `CirclingLaps`: `at` = P, `steps` = laps, step
+seconds = the lap), so the base, the announced launch and the pins carry it as they carry the docked laps.
+
 One sparse child per launch beside the ladder keys: `CIRCLE { of = base|next, at, laps, lap, dv }`, additive, no format
 bump; the orbit is rebuilt from the recording, `at` and `lap`. A run under way keeps its numbers whatever B does. An
 announced run keeps its launch and laps; when B's reading moves a little T_p and P are solved again; past a limit it is
 let go, as rung 2's is. P gone after a trim: one Warn, drawn as recorded.
 
-## 7. Left out here
+## 7. The way back, and the leg on to a third station
 
-The way back and the hop from B to C keep their own waits (docked laps at B, owner ruling 2026-12-20; coast laps). On the
-recorded round trip that wait can be long, as it already was: 23 laps of B where B is 10 degrees on, 807 where it is 180.
-A next step is to let the way back circle too, by the same sums from its own undock.
-Stations round different bodies, landed endpoints and looped missions that are not routes are not touched.
+The docked wait at B alone fits badly where A and B have almost one lap: on the recorded round trip (LSD-14) 23 laps of B
+when B is 10 degrees on, 207 at 50 and 807 at 180. So the leg that follows circles too, by the sums of section 2 taken
+from its own undock:
+
+    e + j * T_dock + n * T_p = m * T_S     j docked laps (most first), n laps of the circling orbit, T_S the next dock's station
+
+- `CirclingDeparture` is read a second time, from the ship's last undock before the next dock to that dock
+  (`MissionLoopUnitBuilder.ReadCirclingBack`); its limit is 2% of B's speed.
+- `MissionRelaunchSchedule.LadderCirclingBack.cs`: whole laps alone (docked, coast) are searched as before; circling is
+  taken where it meets the next station at least one pass sooner. Within a pass: least fuel, fewest laps, longest docked
+  wait. It applies to every rung, because the docked wait is the same on all of them.
+- `LadderLaunch.CirclingBack` beside `Circling`; two circling inserts on one launch's clock.
+- Drawing: the stop of section 4 reads the insert at the drawn instant, so it holds for both. After the second P the
+  sections recorded against Station B come from the shadow until the next approach
+  (`GhostPlaybackLogic.HasCircledAwayFromStation`, asked leg by leg).
+- Fuel (G4): both legs' costs are one charge, paid by Station A.
+
+On the recorded round trip, first run: B 10 degrees on, 1 lap back; 50 degrees, 4; 180 degrees, 15 (the way there takes
+6 and 17). At most 44 m/s each way, because A and B are 1,000 m apart in height there.
+
+Not touched: landed endpoints, and looped missions that are not routes.
+
+## 8. Between bodies (ruled 2026-12-23 14:00Z, not built)
+
+Player's rules: design doc 8.4. What it needs here, after G6:
+
+| Step | What |
+|---|---|
+| H1 | The window of the pair as the base of the grid: re-aimed windows (two planets, two moons of one planet) or the moon back in place (a planet and its own moon). Station A must become a constraint of these flights; today only the destination is one |
+| H2 | Circling at A: the laps between A's undock and the departure, so that the ship leaves the real A and departs at the window. Free: a longer wait has a longer lap to choose from |
+| H3 | Circling at B: the same between the arrival and the dock |
+| H4 | A trip from or to a moon of another planet: departure and arrival a little early or late, within 2% of the trip's fuel, so that the moon is in place. Belongs to the re-aim solver (track S) |
+| H5 | Drawing at both ends, fuel, lanes |
+
+The calculated cadence of all 289 pairs of bodies is on the station page (project files `routes-loops/station-pairs-page/`).

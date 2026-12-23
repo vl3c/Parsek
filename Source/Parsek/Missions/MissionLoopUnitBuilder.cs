@@ -1729,12 +1729,17 @@ namespace Parsek
                         ? ReadCirclingDeparture(committed, memberIndices, carrierIndex, tree, extraction,
                             ladderExtraction.Constraints, originLock.Candidate.UT, stationLock, spanStartUT, spanEndUT, bodyInfo, out noCircling)
                         : null;
+                    CirclingRefusal noCirclingBack = CirclingRefusal.None;
+                    CirclingDeparture circlingBack = StationLadder.CirclingEnabled && waitsAfterDock && stationLock.HaveMeeting
+                        ? ReadCirclingBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
+                            spanStartUT, spanEndUT, bodyInfo, out noCirclingBack)
+                        : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
                             referenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             ladderExtraction.LaunchBodyName, transitedBodyRotationMode, null, pins, false,
                             mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT,
-                            stay, coastBack, ladderCircling: circling)
+                            stay, coastBack, ladderCircling: circling, ladderCirclingBack: circlingBack)
                         && sched.IsStationLadder)
                     {
                         // Without a clock a launch let go may have been re-derived in the past: the
@@ -1765,7 +1770,8 @@ namespace Parsek
                                 (fliesOn ? $" next={nextLock.State} ({nextLock.Reason})" : "") +
                                 (waitsAfterDock
                                     ? $" stay=[{(stay.IsSet ? stay.ToString() : "none")}] " +
-                                      $"coastBack=[{(coastBack != null ? coastBack.ToString() : "none: " + noCoastBack)}]"
+                                      $"coastBack=[{(coastBack != null ? coastBack.ToString() : "none: " + noCoastBack)}]" +
+                                      (StationLadder.CirclingEnabled ? $" circlingBack=[{circlingBack?.ToString() ?? "none: " + noCirclingBack}]" : "")
                                     : ""),
                                 60.0);
                         return true;
