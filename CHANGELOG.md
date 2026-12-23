@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **One broken recording no longer stops the other ghosts and their ships from appearing,** and
+  a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
   day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
