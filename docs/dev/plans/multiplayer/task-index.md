@@ -255,7 +255,7 @@ went.
 | R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | 3 |
 | R2-06 | One scenery copy of the KSC, built inert | M | R2-04 | - | - | - | in-game | - | 3 |
 | R2-07 | Copies at every other site, as part of apply | M | R2-06 | - | - | - | in-game | - | 4 |
-| R2-08 | Launch rules: the own site and, when the ra... | M | R2-01, R1-03, R1-10 | - | - | r2 Q2 (answered: greyed) | in-game | - | 1 |
+| R2-08 | Launch rules: the own site and, when the ra... | M | R2-01, R1-03, R1-10 | - | - | r2 Q2 (answered: greyed) | in-game | - | merged #3489 |
 | R2-09 | Science parity: the KSC mini-biomes at home... | S | R2-04, R2-07 | S2 | - | - | in-game | - | 5 |
 | R2-10 | (conditional on S2) Biome override around t... | S-M | R2-09 | S2 | - | S2 result | in-game | - | 6 |
 | R2-11 | Every stock "home" surface at the home site | S-M | R2-04 | - | - | - | in-game | - | 3 |
