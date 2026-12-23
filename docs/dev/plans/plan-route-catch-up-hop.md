@@ -4,7 +4,7 @@ Status: OWNER RULING 2026-12-23 11:31Z (card, "Yes, extra fuel up to 2%"): every
 round one body flies this way. Task T2.7, sequence row R9. It replaces, for such routes, the rulings of 2026-12-19
 "lookahead, else fly at once" (R-1) and "at most +10% or 5 m/s", and it makes rung 4 a last resort. The first design
 of this file (a small hop for stations on nearly one orbit) is in the git history (cb1cf05a); its fuel section is
-carried over below. Built on steps G1 to G6; the switch is `StationLadder.CirclingEnabled`.
+carried over below. Steps G1 to G3 are built, with the switch `StationLadder.CirclingEnabled` off; G4 to G6 are open.
 
 ## 1. The rule, in player words
 
@@ -39,7 +39,9 @@ Calculated averages, one ship at a time (page and script: project files `routes-
 
     e + n * T_p = m * T_B,   n >= 1 whole laps of the circling orbit,   T_p its lap
 
-P, the instant the recorded clock waits at, lies between the undock and the start of the station approach. At every
+P, the instant the recorded clock waits at, lies between the undock and the arrival: never within 2,500 m of where the
+recording has B (a ship that has arrived would leave a station that is not there yet), nor in the last 120 s before the
+dock where the recording does not say how fast B went. At every
 recorded instant the ship was on some orbit; through the departure burn the lap of that orbit runs from A's to the
 transfer's. **For a wanted T_p, P is the recorded instant whose own orbit has that lap**: position and speed are then
 the recorded ones and the wait costs nothing. Where no instant has it, P is the instant with the smallest speed step:
@@ -103,12 +105,20 @@ As built (G3; `GhostPlaybackLogic.Circling.cs`, `LoopCircling.cs`, one `.Circlin
 
 ## 5. Fuel
 
+Not built. It waits for PR 3557 (a stop is filled until it is full and the origin pays for each stop when the ship arrives
+there); agreed with that work on 2026-12-23.
+
 Only a lap with a cost is charged; the recorded flight's own fuel stays free, as today. `v_e` = vacuum Isp (from the
 installed part) * 9.80665 over the parts that fired on the leg, `m0` = dry mass of the leg's snapshot plus its start
-manifest, extra propellant = `m0 * (1 - exp(-cost / v_e))`, split as the leg burned it. It is added to the run's cargo
-at the gate and the debit (one function), never to `Route.CostManifest`; a sparse node on the row names it. A source
-short of it holds the run like short cargo. A source with no tank for that resource, or an engine that does not
-resolve: the ship flies on what it had aboard and nothing is charged (as the recorded fuel is not).
+manifest, extra propellant = `m0 * (1 - exp(-cost / v_e))`, split as the leg burned it.
+
+- Paid once a run, at its first dock, beside the origin's first share. A run that is held pays nothing.
+- Never in `Route.CostManifest` and never in a row's resource manifest: it has an optional key of its own on the row, which
+  the readers of the manifests skip and a retired row takes along.
+- The gate counts it: `LiveRouteRuntimeEnvironment.OriginHasCargo` adds it to what the first stop asks of the origin, and
+  the escrow reserves it. A source short of it holds the run like short cargo.
+- A source with no tank for that resource, or an engine that does not resolve: the ship flies on what it had aboard and
+  nothing is charged (as the recorded fuel is not).
 
 ## 6. Saves and commitment
 
@@ -119,5 +129,7 @@ let go, as rung 2's is. P gone after a trim: one Warn, drawn as recorded.
 
 ## 7. Left out here
 
-The way back and the hop from B to C keep their own waits (docked laps at B, owner ruling 2026-12-20; coast laps).
+The way back and the hop from B to C keep their own waits (docked laps at B, owner ruling 2026-12-20; coast laps). On the
+recorded round trip that wait can be long, as it already was: 23 laps of B where B is 10 degrees on, 807 where it is 180.
+A next step is to let the way back circle too, by the same sums from its own undock.
 Stations round different bodies, landed endpoints and looped missions that are not routes are not touched.
