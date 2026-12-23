@@ -182,3 +182,5 @@
 "fw24-switch-link-105" = ["Kerbal X"]
 # B17A's produced save (duna-aerocapture-recorded, harvested --keep-parsek): the craft it was flown with.
 "duna-aerocapture-recorded" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X"]
+# B17P's produced save (duna-long-park-landing-recorded, harvested --keep-parsek): the craft it was flown with.
+"duna-long-park-landing-recorded" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X"]
