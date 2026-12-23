@@ -60,6 +60,7 @@ namespace Parsek.Tests
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             RecordingStore.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
             ParsekLog.ResetTestOverrides();
@@ -691,6 +692,121 @@ namespace Parsek.Tests
             WriteShared();
             Poll();
             Assert.Equal(new[] { "standings/000005.pstd", "standings/000006.pstd" }, Cached(AnaCache).Where(p => p.StartsWith("standings/")));
+        }
+
+        /// <summary>The one that counts at the end can be the one in effect, and what the rows of the board ask of an older one is here.</summary>
+        [Fact]
+        public void TheVerdict_NamesTheLastBeforeTheEnd_AndGivesTheOlderOnes()
+        {
+            race.EndsAt("2026-12-22T19:30:00Z");
+            WriteShared();
+            Poll();
+            // The end itself is after it.
+            Assert.Equal(3, VerdictOf(Ana).Shared.Seq);
+            Assert.Equal(2, VerdictOf(Ana).BeforeEnd.Seq);
+            Assert.Same(VerdictOf(Bo).Shared, VerdictOf(Bo).BeforeEnd);
+            Assert.Same(VerdictOf(Ana).BeforeEnd, VerdictOf(Ana).Kept(2));
+            Assert.Null(VerdictOf(Ana).Kept(1));
+            Assert.Null(VerdictOf(Bo).Kept(7));
+
+            race.Manifest.EndRealTime = null;
+            StartGame();
+            Poll();
+            Assert.Null(VerdictOf(Ana).BeforeEnd);
+            Assert.Equal(2, VerdictOf(Ana).Kept(2).Seq);
+        }
+
+        // ------------------------------------------------------------------ what is of no use any more
+
+        /// <summary>Ana's flight a4 goes on, a share a day, each brought here.</summary>
+        private void AnaFliesOn(int first, int count, bool polls = true)
+        {
+            for (int day = first; day < first + count; day++)
+            {
+                race.Players[0].Fly(RaceFolderBuilder.Flight("a4", 300, 400 + day, "Orbiter").WithTerminalOrbit("Kerbin", 700000, 0.01, 0, 0, 0, 0, 400 + day))
+                    .Share(string.Format(CultureInfo.InvariantCulture, "2026-12-23T{0:00}:00:00Z", day));
+                if (!polls)
+                    continue;
+                WriteShared();
+                Poll();
+            }
+        }
+
+        private string[] CachedStandings()
+        {
+            return Cached(AnaCache).Where(p => p.StartsWith("standings/")).Select(p => p.Substring("standings/".Length, 6)).ToArray();
+        }
+
+        [Fact]
+        public void OfARival_ThisPcKeepsWhatHisFolderKeeps()
+        {
+            race.Players[0].Reaches("Kerbin/Orbit", 350, "a4");
+            WriteShared();
+            Poll();
+            AnaFliesOn(1, 3);
+            // The date was new in 4: Ana's third was before the milestone.
+            int since = VerdictOf(Ana).Shared.Milestones.Single().Since;
+            Assert.Equal(4, since);
+            // Of the three newest: a1, a2 and a3 with two files each, and three versions of a4 that look alike; and the missions of all.
+            Assert.Equal(6 + 3 + 1, Cached(AnaCache).Count(p => p.StartsWith("payload/") && !p.StartsWith("payload/trees/")));
+            Assert.Equal(2 + 3, Cached(AnaCache).Count(p => p.StartsWith("payload/trees/")));
+            Assert.Contains(logLines, l => l.Contains("[INFO][RaceSync] rival's old files deleted: player=" + Ana + " standings=0 others=2 first="));
+            Assert.Equal("Applied 6 11/11", Said(Ana));
+
+            AnaFliesOn(4, 20);
+            Assert.Equal(new[] { "000004" }.Concat(Enumerable.Range(7, 20).Select(n => n.ToString("000000", CultureInfo.InvariantCulture))), CachedStandings());
+            Assert.Equal(6 + 3 + 1, Cached(AnaCache).Count(p => p.StartsWith("payload/") && !p.StartsWith("payload/trees/")));
+            Assert.Equal(4, VerdictOf(Ana).Kept(since).Seq);
+            Assert.Equal("Applied 26 11/11", Said(Ana));
+            // Bo's are his own affair.
+            Assert.Equal("Applied 2 6/6", Said(Bo));
+
+            int deletions = logLines.Count(l => l.Contains("old files deleted"));
+            StartGame();
+            Poll(2);
+            Assert.Equal(deletions, logLines.Count(l => l.Contains("old files deleted")));
+            Assert.Equal(0, Warnings());
+        }
+
+        /// <summary>The last before the end stays with its files, however many follow; what came after the end goes.</summary>
+        [Fact]
+        public void TheLastBeforeTheEnd_StaysWithItsFiles()
+        {
+            race.EndsAt("2026-12-22T19:10:00Z");
+            race.Players[0].TakeBack("a2");
+            WriteShared();
+            Poll();
+            AnaFliesOn(0, 23);
+            Assert.Equal(2, VerdictOf(Ana).BeforeEnd.Seq);
+            Assert.Contains("000002", CachedStandings());
+            Assert.Equal(21, CachedStandings().Length);
+            Assert.Contains(Cached(AnaCache), p => p.StartsWith("payload/a2.") && p.EndsWith(".prec"));
+        }
+
+        /// <summary>An update of a rival's Parsek, or a file that nobody knows, does not stop it; and a copy that is still made is no old file.</summary>
+        [Fact]
+        public void WhatCannotBeRead_StopsNothing_AndIsKept()
+        {
+            WriteShared();
+            Poll();
+            AnaFliesOn(1, 4);
+            string part = AnaCache + "payload/" + RaceFileNames.Payload("a4", VerdictOf(Ana).Shared.Recordings.Single(r => r.Id == "a4").Prec, RaceFileNames.TrajectorySuffix)
+                + RaceFileNames.PartSuffix;
+            string oldPart = AnaCache + "payload/a4.0123456789abcdef.prec" + RaceFileNames.PartSuffix;
+            cacheIsDamaged = true;
+            folder.Files[part] = folder.Files[oldPart] = folder.Files[AnaCache + "payload/notes.txt"] = new byte[] { 1 };
+            race.Players[0].With(RaceFault.NewerRaceFormat);
+            AnaFliesOn(5, 1, false);
+            WriteShared();
+            RaceSyncDriver driver = Begin();
+            while (driver.Step()) { }
+            last = ResultOf(driver);
+            driver.Stop();
+            Assert.StartsWith("NewerFormat 7 ", Said(Ana));
+            Assert.Contains("000008", CachedStandings());
+            Assert.True(folder.Files.ContainsKey(part));
+            Assert.True(folder.Files.ContainsKey(AnaCache + "payload/notes.txt"));
+            Assert.False(folder.Files.ContainsKey(oldPart));
         }
 
         // ------------------------------------------------------------------ files that are wrong

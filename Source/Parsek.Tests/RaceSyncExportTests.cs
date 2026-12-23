@@ -46,6 +46,7 @@ namespace Parsek.Tests
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 

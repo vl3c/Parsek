@@ -89,6 +89,12 @@ namespace Parsek
                 Names.Add(RaceFileNames.Payload(id, hash, suffix));
         }
 
+        /// <summary>The name that a copy has once it is whole.</summary>
+        internal static string WholeName(string name)
+        {
+            return name.EndsWith(RaceFileNames.PartSuffix, StringComparison.Ordinal) ? name.Substring(0, name.Length - RaceFileNames.PartSuffix.Length) : name;
+        }
+
         /// <summary>
         /// Whether a name in a player's folder is a file of the exchange, or a copy of one that was cut off and that
         /// nobody goes on with. Anything else there is not Parsek's to delete.
@@ -96,9 +102,7 @@ namespace Parsek
         internal static bool IsOurs(string name, out RaceFileKind kind)
         {
             RaceFileName file;
-            string whole = name.EndsWith(RaceFileNames.PartSuffix, StringComparison.Ordinal)
-                ? name.Substring(0, name.Length - RaceFileNames.PartSuffix.Length) : name;
-            bool isOurs = RaceFileNames.TryParse(whole, out file, out _);
+            bool isOurs = RaceFileNames.TryParse(WholeName(name), out file, out _);
             kind = file.FileKind;
             return isOurs;
         }

@@ -56,6 +56,13 @@ namespace Parsek
                 if (shared.Open.Count > 0)
                     return true;
             }
+            // The save may be older than the last share, or was written before that one was out. A number that is only in
+            // the folder can be anybody's file.
+            foreach (int seq in shared.Seqs)
+            {
+                if (inputs.Mirror.Standings.ContainsKey(seq))
+                    inputs.Memory.SharedThrough = Math.Max(seq, inputs.Memory.SharedThrough);
+            }
             inputs.Memory.HistoryIsHere = Math.Max(shared.HighestSeq, inputs.Memory.SharedThrough) <= inputs.Mirror.HighestSeq;
             if (shared.StandingsTaken > 0)
                 ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,

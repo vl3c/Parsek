@@ -404,15 +404,13 @@ namespace Parsek
 
         /// <summary>
         /// The one place where a race speaks on the screen. The note of what was said comes after it: a game that
-        /// ends between the two says it twice, which is better than never.
+        /// ends between the two says it twice, which is better than never. One that comes while a scene loads waits for
+        /// the scene, and is dropped in the main menu: the next game can be another one.
         /// </summary>
         internal void Post(SyncResult result)
         {
             foreach (string message in result.Messages)
-            {
-                ParsekLog.ScreenMessage(message, MessageSeconds);
-                ParsekLog.Info(Tag, "Message posted: " + message);
-            }
+                SettledSceneNotices.Post(message, MessageSeconds, scene => scene != GameScenes.MAINMENU, () => ParsekLog.Info(Tag, "Message posted: " + message));
             result.Messages.Clear();
             if (result.Told == null)
                 return;

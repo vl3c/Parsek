@@ -183,6 +183,8 @@ namespace Parsek.Tests.Race.Sim
         internal readonly FakeClock Clock;
         internal readonly InMemoryRaceFolder Files = new InMemoryRaceFolder().With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
         private readonly FakeSyncedStore store;
+        /// <summary>Without an end.</summary>
+        private readonly RaceManifest race;
 
         // The save.
         internal List<FakePublicState.Flight> Flights = new List<FakePublicState.Flight>();
@@ -233,6 +235,8 @@ namespace Parsek.Tests.Race.Sim
             Name = name;
             PlayerId = playerId;
             Clock = new FakeClock(now);
+            RaceManifestCodec.TryReadRace(InMemoryRaceFolder.RaceCfg(), out race, out _);
+            race.EndRealTime = null;
             NewGame();
         }
 
@@ -301,7 +305,7 @@ namespace Parsek.Tests.Race.Sim
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
                 SharedThrough = SharedThrough,
-                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
+                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = race, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
                 Look = new StandingLook { DisplayName = Name, Look = Seat, SiteSlot = Seat }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;

@@ -803,9 +803,10 @@ Dropped: replaced by R1-06 (OV-11).
     before. `LookAtOlderSave` draws every save but one that holds a flight never shared and lacks one that was (R3E-17's one exception).
   - **A run is `RaceSim.Run(shape, seed)`**: 90 drawn steps, then everything comes to rest. A failure starts
     with that call, names the rule and lists the last steps, deliveries and log lines; the same call fails the
-    same way. Four shapes: `Race` (two to four PCs, late joiners, all that games and sync programs do), `Meddled`
+    same way. The shapes: `Race` (two to four PCs, late joiners, all that games and sync programs do), `Meddled`
     (a person edits, renames and deletes, own files are damaged, and in the end it is all put back),
-    `TwoPcsOneSeat` and `LostDirectory`. Sixty runs of each are committed; 1 to 2500 of each were looked at once with R3E-17, then 1 to 6000
+    `TwoPcsOneSeat` and `LostDirectory`; with R3E-21 a fifth, `LongRace`, in which weeks pass and files get old
+    (rule `clutter`). Forty runs of each are committed; 1 to 500 of each were looked at with R3E-21; 1 to 2500 of each were looked at once with R3E-17, then 1 to 6000
     of `Meddled` and 1 to 1000 of the others when `vanished` was put right.
   - **The rules, after every frame:** `order` (no standing in its writer's folder before its files), `turn`
     (they go out in the order of their numbers), `bytes`, `overwritten`, `number` and `chain` (own numbers go up by one, none twice), `taken`
@@ -818,10 +819,10 @@ Dropped: replaced by R1-06 (OV-11).
     and each standing in sight has its files) and `rest` (another scene changes nothing).
   - **Anti-vacuity:** each shape names the controls and acts that have to occur in its runs, and six planted
     defects (`SimPlant`) are each found by the rule that is there for them.
-  - **The import's seam is `RaceSim.Rival`**, one line: until **R3E-18** is there, `PlainRivalReader` reads the
-    shared folder itself. R3E-18 answers there with its verdict's `Shared`, and all of this tests the import;
-    the planted "drops every second import" is `OlderStandingShown` until then. Owed by R3E-18 with it: its
-    messages, "receiving n of m" and nothing imported while the own flight is not out.
+  - **The import's seam is `RaceSim.Rival`**, one line: it answers with what the import has in effect in that
+    PC's cache (`RivalCache.ReadVerdicts`), so all of this tests the import. `PlainRivalReader` reads the shared
+    folder itself, for `agree` and for the plant `OlderStandingShown`. A file of a rival that stays cut off for three
+    looks passes for a wrong one, and its standing is withdrawn; `back` lets that pass, `agree` wants it back at the end.
   - **What R3E-20 has to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
     one seat, which may stay held as `shared-newer:` or `conflict:`. The other rules hold there today; what one of the two
     says after it took the other's standings in is what its own save holds. A PC without its race directory has to

@@ -950,7 +950,7 @@ Carries R6-04, so the pull request waits for R3E-19 too (2026-12-22).
     standing as the newest one. `SyncResult.Final` is null while the race goes on; `NoteAfterTheEnd` marks
     the present board.
   - `KeepRule.IsAfterEnd` says for both, and for the files that are kept, that the end itself is after the end.
-  - The rivals' `BeforeEnd` and `Kept` come from the rival cache (R3E-18). R6-04 is not in it: it needs
+  - The rivals' `BeforeEnd` and `Kept` come from the rival cache (`RivalImport.VerdictOf`). R6-04 is not in it: it needs
     R3E-19's first-seen times.
   - Log: `[RaceBoard] Final board: winners=p_a cutoffs=p_a:7,p_b:9 held Mun/Orbit=p_a@..`, when it changes.
   - The own standing counts only once it is in the shared folder (`RaceSync.LastCounted`), as the rivals see it; until

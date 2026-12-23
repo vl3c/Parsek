@@ -33,6 +33,7 @@ namespace Parsek.Tests.Race
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => { };
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
             store.AddMachine(Pc);
@@ -48,6 +49,7 @@ namespace Parsek.Tests.Race
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -299,6 +301,35 @@ namespace Parsek.Tests.Race
             Assert.Contains("Mun/Landing", memory.Final.Board.HoldersText());
             Assert.Single(said, l => l.Contains("The race is over: "));
             Assert.DoesNotContain(said, l => l.Contains("A late share"));
+        }
+
+        /// <summary>What cannot go out may never do: the result is told by what the others have.</summary>
+        [Theory]
+        [InlineData("held")]
+        [InlineData("held-file")]
+        [InlineData("other-bytes")]
+        public void TheResult_IsTold_WhenTheOwnLastStandingCannotGoOut(string why)
+        {
+            var said = new List<string>();
+            ParsekLog.TestSinkForTesting = said.Add;
+            Share(1);
+            race.EndRealTime = clock.UtcNow.AddHours(5);
+            source.Milestones.Add(new PublicMilestone { MilestoneId = "Mun/Landing", UT = 53, RecordingId = "a" });
+            clock.AdvanceReal(TimeSpan.FromHours(1));
+            a.Version++;
+            a.EndUT++;
+            Scene(inFlight: true);
+            string file = RaceFileNames.Payload("a", Newest().Recordings[0].Prec, RaceFileNames.TrajectorySuffix);
+            if (why == "other-bytes")
+                store.Write(Pc, Mine + "standings/000002.pstd", folder.Files["own/standings/000001.pstd"]);
+            else
+                transport.Fails[Mine + (why == "held" ? "standings/000002.pstd" : "payload/" + file)] = "io:IOException";
+            DaysLater(1);
+            // The first look finds out that it does not go.
+            Scene();
+            Scene();
+            Scene();
+            Assert.Single(said, l => l.Contains("The race is over: "));
         }
 
         /// <summary>Its flights were all shared once, so it is a look, though no standing is left that has them.</summary>

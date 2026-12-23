@@ -2684,6 +2684,8 @@ The player's rules it builds:
 - More than two changes at once are one message that names the window. During a flight there is none.
 - A rival whose files cannot be read now has lost nothing.
 
+- A message that comes while a scene loads is shown once the scene stands, but not in the main menu.
+
 Log: `[RaceBoard] Holder changed: milestone=.. from=.. to=.. ut=..` for every change (20 a run, then a
 count), and `[RaceSync] Message posted: ..`.
 
@@ -2750,7 +2752,7 @@ The player's rules it builds:
   is the last one, not the clock. Everybody with the most points wins; nobody does without a first.
 - What is first shared after that still shows on the board, with a `>`.
 
-Owed: the receipts (R3E-19), the rivals' older standings (R3E-18) and "arrived late" (R6-04). The window and the
+Owed: the receipts (R3E-19) and "arrived late" (R6-04). The window and the
 messages: MP-RACE-END.
 
 Gates: `NoRetakesTests`, `RaceFinalTests`, `KeepRuleTests`, `RaceSyncPruneTests`, `TestCommandBoardReadbackTests`,
@@ -3152,8 +3154,7 @@ end with the number of the newest standing kept in the save. An own standing tha
 sharing for as long as a mission is unreadable for good too (R3E-20). The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
 recordings, on the build machine).
 
-Owed: R3E-20 (puts a damaged own standing right from the shared folder); R3E-21 (it
-keeps the ids and ends of the flights in the standings it prunes: a flight that no own standing lists counts as new); R4-09 (Sync now, the
+Owed: R3E-20 (puts a damaged own standing right from the shared folder); R4-09 (Sync now, the
 status text, the last sync's time, which is in `local.cfg` as `lastSyncRealTime`); R6-10 (the minute); S8a and the
 first race lane (that the handlers run in this order in the game, and what a frame of a flight costs there).
 
@@ -3198,7 +3199,7 @@ Decided in it:
 
 Owed: R3E-19 (`witness.cfg` and the marks; a withdrawal outlives the visit of
 the save; a standing that is changed or gone after it was seen, which nothing notices today, a newer-format one
-included); R3E-21 (nothing is pruned from `rivals/`, `incoming/` and part files included); R1-27 (the later joiner's
+included); ~~R3E-21 (nothing is pruned from `rivals/`, part files included)~~ (MP-RIVAL-CLEANUP); R1-27 (the later joiner's
 move and its message); R4-09 (a reader of the driver's last `SyncResult`, "receiving n of m"); R6-06 (the
 milestones of a newer-format standing); with MP-RIVAL-STORE, whoever shows a verdict cleans its names or
 takes `RivalCache.ReadVerdicts`.
@@ -3232,8 +3233,7 @@ Decided in it:
 
 Owed: ~~R3E-29 (the end of `shared-newer:`
 for a save that lost its history)~~ (MP-OWN-HISTORY); R3E-20 (`conflict:`, a second
-computer, a file that was changed there while its name stayed, which nothing notices today); R3E-21 (left
-`.parsek-part` files, marks of pruned files); R4-09 (the status text); S8a (whether KSP's mono passes the
+computer, a file that was changed there while its name stayed, which nothing notices today); R4-09 (the status text); S8a (whether KSP's mono passes the
 "always keep on this device" bit to Windows, and which programs obey it).
 
 Gates: `RaceSyncCopyOutTests`, `RaceMainThreadTransportTests`,
@@ -3245,12 +3245,25 @@ What: a player moves the save to a new PC without `Parsek/Race/`, deletes it, or
 anything is shared, their own standings come back from the shared folder, with the flights' files and the race file.
 Without them every date would look as if it had been reached that day. While the folder is away nothing is
 exported (`own-history`), and while a new PC's sync program still brings the files too, for three days at most: the save
-itself remembers how many standings were in the shared folder (`SHARED` in the race scenario node).
+itself remembers how many standings were in the shared folder (`SHARED` in the race scenario node), and an older
+save learns it from the folder.
 
 Left: a player whose files are gone from the shared folder too begins anew after these three days, with new dates: nobody has the old ones. Another PC on
 the same save is still R3E-20's.
 
 Gates: `RaceSyncRebuildTests`; the simulator's `LostDirectory` runs have to agree at rest like any other.
+
+## MP-RIVAL-CLEANUP: old files of the rivals do not pile up in the save [BUILT 2026-12-23, branch `mp/r6-07-final-board`; multiplayer R3E-21, design 6.3, 7.6; no player-visible change]
+
+What: the save's copy of a rival's shares keeps what the rival's own shared folder keeps: the last 20, every one that a
+date was first shared in, the one that counts at the race's end, and the flights' files of the 3 newest and of that
+one. The rest is deleted once per look at the shared folder, never in a flight, at most 100 files at a time.
+Nothing of a rival goes while one of the shares that decide cannot be read. The board gets the older shares
+with it, which "no retakes" and the final board read.
+
+Log: `[RaceSync] rival's old files deleted: player=.. standings=N others=M first=..`.
+
+Gates: `RaceSyncImportTests`; the simulator's `LongRace` runs, in which weeks pass, look for old files on every PC.
 
 ## MP-TWO-MACHINES: several simulated PCs exchange a race in the tests [BUILT 2026-12-23, branch `mp/t-18-two-machines`; multiplayer T-18, design 6.3, 7.5, 7.6; no player-visible change: tests, and one repair in the export of a race save]
 
@@ -3270,7 +3283,9 @@ MP-SYNC-TICKS.
 `nothing new` and `UpToDate`, though the shared folder has nothing of the player, until his next change.~~
 Fixed in MP-OWN-HISTORY.
 
-Owed: R3E-18 (answers in `RaceSim.Rival` with its verdict, in the place of `PlainRivalReader`); R3E-20
+`RaceSim.Rival` reads what the import has in effect on that PC (R3E-18).
+
+Owed: R3E-20
 (ends what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs); R3E-19 and R1-27
 (their cases).
 

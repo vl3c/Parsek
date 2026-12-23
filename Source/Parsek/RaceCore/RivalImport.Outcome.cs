@@ -69,6 +69,8 @@ namespace Parsek
                 isConcluded = true;
                 Settle(result);
             }
+            if (isConcluded && !isPruned)
+                Prune();
             if (isIndexDue && (isConcluded || !HasWork && !ports.Transport.HasWork))
                 WriteIndex();
             if (isChanged)
@@ -278,7 +280,7 @@ namespace Parsek
             var verdict = new RivalStandingVerdict
             {
                 PlayerId = rival.PlayerId, CacheDir = rival.CacheDir, AppliedSeq = rival.AppliedSeq, Shared = rival.Shared,
-                Manifest = rival.Record, Marks = new List<string>(), Disagreements = new List<string>(),
+                BeforeEnd = LastBeforeEnd(rival), Kept = seq => KeptOf(rival, seq), Manifest = rival.Record, Marks = new List<string>(), Disagreements = new List<string>(),
             };
             if (rival.NewerSeq > rival.AppliedSeq)
                 verdict.Outcome = RivalStandingOutcome.NewerFormat;

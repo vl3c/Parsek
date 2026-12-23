@@ -76,7 +76,7 @@ namespace Parsek
                 return;
             LetGo();
             Poll = poll;
-            offline = playersSettled = isConcluded = false;
+            offline = playersSettled = isConcluded = isPruned = false;
             waitsForPlayers = true;
             ReadKnown(syncPorts, player);
             foreach (RivalState rival in rivals.Values)
@@ -458,7 +458,7 @@ namespace Parsek
 
         private bool IsAfterEnd(Standing standing)
         {
-            return standing != null && self.EndRealTime.HasValue && standing.ExportedRealTime > self.EndRealTime.Value;
+            return standing != null && KeepRule.IsAfterEnd(standing.ExportedRealTime, self.EndRealTime);
         }
 
         // ------------------------------------------------------------------ what is here

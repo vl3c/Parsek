@@ -37,6 +37,7 @@ namespace Parsek.Tests.Race
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => { };
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
             store.AddMachine(Pc);
@@ -56,6 +57,7 @@ namespace Parsek.Tests.Race
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -309,6 +311,22 @@ namespace Parsek.Tests.Race
             Scene();
             AssertSaid("not shared: reason=own-history");
             Assert.Equal(3, Here("standings").Length);
+        }
+
+        /// <summary>A save that was written before the last share was out learns of it from the folder, at the next visit.</summary>
+        [Fact]
+        public void ASaveThatIsBehindTheFolder_CatchesUp()
+        {
+            Share(3);
+            through = 2;
+            StartGame();
+            Scene();
+            Assert.Equal(3, through);
+            DeleteShared(3, 3);
+            LoseDirectory();
+            Share(1);
+            Assert.Equal(2, There("standings").Length);
+            AssertSaid("not shared: reason=own-history");
         }
 
         /// <summary>The own mirror is whole and only <c>local.cfg</c> is gone, with a flight that was not shared yet.</summary>

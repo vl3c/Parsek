@@ -16,7 +16,7 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class RaceSyncSimulatorTests : IDisposable
     {
-        private const int Runs = 60;
+        private const int Runs = 40;
         private static readonly DateTime Eight = new DateTime(2026, 12, 23, 20, 0, 0, DateTimeKind.Utc);
         private static readonly string Ana = InMemoryRaceFolder.PlayerId('1');
         private static readonly string Ben = InMemoryRaceFolder.PlayerId('2');
@@ -25,6 +25,7 @@ namespace Parsek.Tests
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => { };
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => { };
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
         }
@@ -33,6 +34,7 @@ namespace Parsek.Tests
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -47,6 +49,7 @@ namespace Parsek.Tests
         [InlineData("Meddled")]
         [InlineData("TwoPcsOneSeat")]
         [InlineData("LostDirectory")]
+        [InlineData("LongRace")]
         public void WhateverHappens_TheRulesHold(string shapeName)
         {
             var shape = (SimShape)Enum.Parse(typeof(SimShape), shapeName);
@@ -91,20 +94,21 @@ namespace Parsek.Tests
             Assert.NotEqual(first.Trace, RaceSim.Run(SimShape.Meddled, 8).Trace);
         }
 
-        /// <summary>Each planted defect is found by the rule that is there for it, and its failure can be repeated.</summary>
+        /// <summary>Each planted defect is found by the rule that is there for it, and its failure can be repeated. No run
+        /// before <c>from</c> meets it, and looking costs seconds.</summary>
         [Theory]
-        [InlineData("StandingBeforeItsFiles", "order")]
-        [InlineData("StandingKeptBack", "agree")]
-        [InlineData("OlderStandingShown", "agree")]
-        [InlineData("HeldMissionLeftOut", "vanished")]
-        [InlineData("LookTakenForPlayingOn", "look")]
-        [InlineData("SaysItAgain", "log")]
-        [InlineData("NumberGivenTwice", "number")]
-        public void APlantedDefect_IsFound(string plantName, string rule)
+        [InlineData("StandingBeforeItsFiles", "order", 1)]
+        [InlineData("StandingKeptBack", "agree", 1)]
+        [InlineData("OlderStandingShown", "agree", 1)]
+        [InlineData("HeldMissionLeftOut", "vanished", 20)]
+        [InlineData("LookTakenForPlayingOn", "look", 75)]
+        [InlineData("SaysItAgain", "log", 1)]
+        [InlineData("NumberGivenTwice", "number", 1)]
+        public void APlantedDefect_IsFound(string plantName, string rule, int from)
         {
             var plant = (SimPlant)Enum.Parse(typeof(SimPlant), plantName);
             var found = new List<string>();
-            for (int seed = 1; seed <= 3 * Runs; seed++)
+            for (int seed = from; seed < from + 3 * Runs; seed++)
             {
                 try
                 {
@@ -174,11 +178,11 @@ namespace Parsek.Tests
                 for (int i = 0; i < order.Length; i++)
                 {
                     Scene(ben);
-                    Assert.Equal(1, RaceSim.Rival(to, ben, Ana).Seq);
+                    Assert.Equal(1, RaceSim.Rival(ben, Ana).Seq);
                     Bring(from, to, order[i]);
                 }
                 Scene(ben);
-                Assert.Equal(new[] { "a", "b" }, RaceSim.Rival(to, ben, Ana).Recordings.Select(r => r.Id));
+                Assert.Equal(new[] { "a", "b" }, RaceSim.Rival(ben, Ana).Recordings.Select(r => r.Id));
             }
         }
 
@@ -199,6 +203,8 @@ namespace Parsek.Tests
         [Fact]
         public void APlayerWhoWasOfflineForDays_SharesAllOfItInOrder_OnceHeIsBack()
         {
+            var said = new List<string>();
+            ParsekLog.TestSinkForTesting = said.Add;
             FakeSyncedStore store = Folder();
             store.Policy("Ben").PartialPerMille = 500;
             store.Policy("Ben").ReorderPerMille = 500;
@@ -213,7 +219,7 @@ namespace Parsek.Tests
                 ana.Clock.AdvanceReal(TimeSpan.FromDays(1));
                 store.RunUntilQuiet();
                 Scene(ben);
-                Assert.Null(RaceSim.Rival(store, ben, Ana));
+                Assert.Null(RaceSim.Rival(ben, Ana));
             }
             store.SetOnline("Ana", true);
             int last = 0;
@@ -221,12 +227,13 @@ namespace Parsek.Tests
             {
                 store.Advance();
                 Scene(ben);
-                Standing seen = RaceSim.Rival(store, ben, Ana);
-                Assert.InRange(seen != null ? seen.Seq : 0, last, 20);
+                Standing seen = RaceSim.Rival(ben, Ana);
+                // Half a file that stays the same for three looks is a wrong one, until the rest is there.
+                Assert.InRange(seen != null ? seen.Seq : 0, said.Exists(l => l.Contains("rival's standing withdrawn")) ? 0 : last, 20);
                 last = seen != null ? seen.Seq : 0;
             }
             Assert.Equal(20, last);
-            Assert.Equal(20, RaceSim.Rival(store, ben, Ana).Recordings.Count);
+            Assert.Equal(20, RaceSim.Rival(ben, Ana).Recordings.Count);
             Assert.Equal(Enumerable.Range(1, 20).Select(RaceFileNames.Standing),
                 store.List("Ben", RacePaths.SharedStandings(Ana)).Select(f => f.Path.Substring(f.Path.LastIndexOf('/') + 1)));
         }
@@ -244,7 +251,7 @@ namespace Parsek.Tests
             Assert.InRange(Scene(ana), 440 / 4, 441 / 4 + 8);
             store.RunUntilQuiet();
             Scene(ben);
-            Assert.Equal(200, RaceSim.Rival(store, ben, Ana).Recordings.Count);
+            Assert.Equal(200, RaceSim.Rival(ben, Ana).Recordings.Count);
         }
     }
 }

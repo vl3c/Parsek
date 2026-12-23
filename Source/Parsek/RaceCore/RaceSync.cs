@@ -58,12 +58,12 @@ namespace Parsek
 
         /// <summary>
         /// The race is over, and a standing of this player from before the end is still to go out: the final board
-        /// will be another one in a moment.
+        /// will be another one in a moment. Not while something stops it from going out, which can be for good.
         /// </summary>
         private static bool IsOwnEndOnItsWay(SyncInputs inputs, SyncResult result)
         {
             int counted = LastCounted(inputs);
-            return result.Final != null && inputs.Mirror.Stamps.Any(s => s.Key > counted
+            return result.Final != null && inputs.Memory.Shared.Stop == null && inputs.Mirror.Stamps.Any(s => s.Key > counted
                 && !KeepRule.IsAfterEnd(s.Value, inputs.Race.EndRealTime) && !inputs.Memory.Shared.PassedOver.Contains(s.Key));
         }
 

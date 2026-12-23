@@ -19,6 +19,8 @@ namespace Parsek.Tests.Race.Sim
         TwoPcsOneSeat,
         /// <summary>A PC loses the save's race directory.</summary>
         LostDirectory,
+        /// <summary>Weeks go by, so files that are of no use any more are deleted (design 6.3).</summary>
+        LongRace,
     }
 
     /// <summary>One thing that happens.</summary>
@@ -82,25 +84,23 @@ namespace Parsek.Tests.Race.Sim
             this.plant = plant;
             schedule = SimSchedule.FromSeed(seed);
             store = new FakeSyncedStore(schedule);
-            checks = new RaceSimChecks(store, RivalAsTaken);
+            checks = new RaceSimChecks(store, RivalAsTaken, shape == SimShape.LongRace);
         }
 
         /// <summary>
-        /// The standing of a rival that a PC goes by, asked after each frame of its game. Until the import
-        /// (R3E-18) is there, a plain reader of the shared folder answers. This line is the whole seam: with
-        /// <see cref="RivalStandingVerdict.Shared"/> of the machine's last verdict of that rival in its place,
-        /// every run is a test of the import.
+        /// The standing of a rival that a PC goes by, asked after each frame of its game: what the import has put
+        /// in effect, as the next scene load reads it.
         /// </summary>
-        internal static Standing Rival(FakeSyncedStore store, RaceSimMachine machine, string rivalId)
+        internal static Standing Rival(RaceSimMachine machine, string rivalId)
         {
-            return PlainRivalReader.Newest(store, machine.Name, rivalId);
+            return RivalCache.ReadVerdicts(machine.Files).Find(v => v.PlayerId == rivalId).Shared;
         }
 
         private Standing RivalAsTaken(RaceSimMachine machine, string rivalId)
         {
             return plant == SimPlant.OlderStandingShown && step > Steps
                 ? PlainRivalReader.Newest(store, machine.Name, rivalId, 1)
-                : Rival(store, machine, rivalId);
+                : Rival(machine, rivalId);
         }
 
         /// <summary>One run. Its failure says the shape, the number and what happened last.</summary>
@@ -237,6 +237,8 @@ namespace Parsek.Tests.Race.Sim
                 CopySave();
             if (step == Steps / 2 && shape == SimShape.LostDirectory)
                 LoseDirectory(machines[0]);
+            if (step % 6 == 0 && shape == SimShape.LongRace)
+                LaterThisWeek(1 + Draw(3));
             foreach (RaceSimMachine held in machines.Where(x => x.IsHindered))
             {
                 if (OneIn(9))
@@ -335,6 +337,13 @@ namespace Parsek.Tests.Race.Sim
                     m.Clock.AdvanceReal(TimeSpan.FromMinutes(7));
             }
             checks.Look();
+        }
+
+        private void LaterThisWeek(int days)
+        {
+            machines.ForEach(m => m.Clock.AdvanceReal(TimeSpan.FromDays(days)));
+            Wait(1);
+            trace.Add(days.ToString(CultureInfo.InvariantCulture) + " days later");
         }
 
         private void StartGame(RaceSimMachine m)
@@ -685,14 +694,25 @@ namespace Parsek.Tests.Race.Sim
                 open = checks.WhatIsOpen(shape);
                 if (open == null)
                     break;
-                // What a lost directory held and the folder never had does not come any more.
-                if (shape == SimShape.LostDirectory && round == 0)
-                    machines.ForEach(m => m.Clock.AdvanceReal(RaceSync.HistoryArrivesIn));
             }
             if (open != null)
                 throw new SimFailure("agree", open);
             if (shape == SimShape.TwoPcsOneSeat)
                 return;
+            // Once to see what is of no use, and once to delete it; and then the rivals.
+            for (int round = 0; round < 3 && shape == SimShape.LongRace; round++)
+            {
+                LaterThisWeek(4);
+                foreach (RaceSimMachine m in machines)
+                {
+                    Leave(m);
+                    Play(m, MaxFrames);
+                }
+                store.RunUntilQuiet();
+                checks.Look();
+            }
+            if (shape == SimShape.LongRace)
+                checks.LookAtClutter();
             foreach (RaceSimMachine m in machines)
             {
                 // An own file that was found damaged is made again in the next scene, and an older standing that
