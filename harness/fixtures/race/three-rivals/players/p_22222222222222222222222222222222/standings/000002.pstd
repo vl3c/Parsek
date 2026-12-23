@@ -70,6 +70,16 @@ STANDING
 			since = 1
 		}
 	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = bela-orbit
+			fromUT = 9000
+			untilUT = 
+			vtype = Probe
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -94,4 +104,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 1466 846530acbacb5caf57bb125801d5d091fd9401a7444c5c94d95f9c6e74715d6a
+// parsek-proof 1571 31e3ac15208a9333c67a8e818155baa499381cff3450bd924eb3d129cfeea3b9

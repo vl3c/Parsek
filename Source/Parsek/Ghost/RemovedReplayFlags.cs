@@ -47,6 +47,11 @@ namespace Parsek
         /// destroy event) collapse into one tombstone within this many seconds.</summary>
         internal const double DuplicateWindowSeconds = 5.0;
 
+        /// <summary><see cref="Tombstone.Source"/> of a flag recovered from the Tracking Station or the Space Center.</summary>
+        internal const string SourceRecovered = "recovered";
+        /// <summary><see cref="Tombstone.Source"/> of a flag deleted in the Tracking Station.</summary>
+        internal const string SourceTerminated = "terminated";
+
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
 
         /// <summary>One removed flag.</summary>

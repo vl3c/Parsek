@@ -73,6 +73,83 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("carried"));
         }
 
+        /// <summary>Flight b's rows stay as they were shared, and flight a's change beside them.</summary>
+        [Theory]
+        [InlineData("inert")]
+        [InlineData("files-dirty")]
+        [InlineData("not-merged")]
+        public void WhatAHeldMissionLeftStanding_StaysAsItWas(string reason)
+        {
+            source.Flights.Add(b);
+            // Of the lower id last: the rows are in the order of the ids.
+            source.Leftovers.Add(new StandingLeftover { RecordingId = "b", FromUT = 100, UntilUT = 200, TypeName = "Station" });
+            source.Flags.Add(Flag("b", 210));
+            SessionAt(At(18, 0));
+            source.Held["t2"] = reason;
+            source.Leftovers[0] = new StandingLeftover { RecordingId = "b", FromUT = 100, TypeName = "Ship" };
+            source.Flags[0] = Flag("b");
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+            a.EndUT = 150;
+            source.Leftovers.Add(new StandingLeftover { RecordingId = "a", FromUT = 150, TypeName = "Lander" });
+            source.Flags.Add(Flag("a"));
+            Assert.Equal(At(19, 0), SessionAt(At(19, 0)).ExportedRealTime);
+            Assert.Equal("a:Lander- b:Station-200 a:Site- b:Site-210", Stands());
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+
+            source.Held.Clear();
+            Assert.Equal(At(20, 0), SessionAt(At(20, 0)).ExportedRealTime);
+            Assert.Equal("a:Lander- b:Ship- a:Site- b:Site-", Stands());
+        }
+
+        /// <summary>The flight that ended the stand is in a mission that the own model does not have now.</summary>
+        [Theory]
+        [InlineData("inert", true)]
+        [InlineData("not-merged", true)]
+        [InlineData("files-dirty", false)]
+        public void AnEndThatWasShared_Stays_WhileAMissionCannotBeRead(string reason, bool unread)
+        {
+            source.Flights.Add(b);
+            source.Flights.Add(c);
+            source.Leftovers.Add(new StandingLeftover { RecordingId = "a", FromUT = 100, UntilUT = 200, TypeName = "Station" });
+            source.Flags.Add(Flag("a", 210));
+            SessionAt(At(18, 0));
+            Assert.Equal("a:Station-200 a:Site-210", Stands());
+
+            // Flight b recovered the vessel, took the flag and flew c's vessel on.
+            source.Held["t2"] = reason;
+            source.Leftovers[0] = new StandingLeftover { RecordingId = "a", FromUT = 100, TypeName = "Station" };
+            source.Leftovers.Add(new StandingLeftover { RecordingId = "c", FromUT = 100, TypeName = "Ship" });
+            source.Flags[0] = Flag("a");
+            SessionAt(At(19, 0));
+            if (!unread)
+            {
+                // Its flights are read, so what they ended is known: that the end is gone is true.
+                Assert.Equal("a:Station- c:Ship- a:Site-", Stands());
+                return;
+            }
+            AssertNothingWritten("nothing new: digest=");
+
+            // An earlier end is new, a later one is not.
+            source.Leftovers[0] = new StandingLeftover { RecordingId = "a", FromUT = 100, UntilUT = 180, TypeName = "Station" };
+            source.Flags[0] = Flag("a", 250);
+            SessionAt(At(19, 10));
+            Assert.Equal("a:Station-180 a:Site-210", Stands());
+
+            // Flown on: another flight, of which nothing was shared.
+            c.EndUT = 300;
+            source.Leftovers[1] = new StandingLeftover { RecordingId = "c", FromUT = 300, TypeName = "Ship" };
+            SessionAt(At(19, 20));
+            Assert.Equal("a:Station-180 c:Ship- a:Site-210", Stands());
+
+            source.Held.Clear();
+            source.Leftovers[0] = new StandingLeftover { RecordingId = "a", FromUT = 100, TypeName = "Station" };
+            source.Flags[0] = Flag("a");
+            SessionAt(At(19, 30));
+            Assert.Equal("a:Station- c:Ship- a:Site-", Stands());
+        }
+
         [Theory]
         [InlineData("inert")]
         [InlineData("files-dirty")]

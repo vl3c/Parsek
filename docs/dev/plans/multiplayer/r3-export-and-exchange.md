@@ -1180,6 +1180,27 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Registers:** layer pins (Rewind -> Missions and Rewind -> Ghost are same-layer pairs,
   reported only).
 - **Size:** M. **Depends on:** R3E-04, R3E-12. **PC:** no. **Risk:** medium.
+- **As built** (branch `mp/r3e-14-leftovers`; todo id `MP-STAND-WINDOWS`):
+  - **`StandWindowQuery` is a class of its own** (`Rewind/StandWindowQuery.cs`), so `EffectiveState` does
+    not name it and the dependency knot does not grow. It does not use the ghost chain walker, which
+    answers for the world as it is now. What ends a stand is what ends a rewind hold
+    (`ReFlyInvokeHold.CollectChangeClaimsInWindow` and `CollectLossClaims`, over all time) and what ends a
+    ghost's CommNet stand (`GhostCommNetMath.ResolveContinuationTakeover`), plus the recovery, deletion and
+    `VesselEnded` rows of the flight itself.
+  - **A flight that was flown on later is in it:** the vessel stood in between. The middle pieces of one
+    flight are not, nor is a stand of less than a second.
+  - `vtype` is the type the player chose for the vessel, else the snapshot's.
+  - **A flag is told by its place** (`Rewind/FlagStandQuery.cs`, by `RemovedReplayFlags.Matches`, 3 m), as the player's own replay tells
+    it, because the kerbal who takes it is on another flight. `pickupUT` is the earliest recorded pick-up of
+    any flight in effect, else the earliest removal the save has noted. A removal during a flight that is
+    not merged is not told until that flight is shared.
+  - A plaque is up to 1000 characters on many lines, so the typed texts of a flag go through
+    `RaceCfgText.Escape`; the reader gives them back as typed.
+  - **The stamp:** as with the milestones, a row that comes with its flight is no change of its own; a
+    leftover or a flag of an unchanged flight that goes is.
+  - **A mission that waits:** its rows are carried unchanged (R3E-27). While a mission cannot be read at
+    all, the flight that ended another one's stand may be in it, so a date a stand or a flag was shared to
+    end at is kept until every mission can be read again.
 
 ### R3E-15 Disclosure facts
 

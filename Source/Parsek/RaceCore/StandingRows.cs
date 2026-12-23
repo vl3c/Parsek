@@ -61,4 +61,50 @@ namespace Parsek
         internal string Detail;
         internal double UT;
     }
+
+    /// <summary>A vessel a flight left in the world, and how long it stood there (<c>L</c>). One row at most for a flight.</summary>
+    internal struct StandingLeftover
+    {
+        internal string RecordingId;
+        /// <summary>The flight's end.</summary>
+        internal double FromUT;
+        /// <summary>Null while it still stands.</summary>
+        internal double? UntilUT;
+        /// <summary>Stock's name of the vessel's type, for its map icon; null when it is not known.</summary>
+        internal string TypeName;
+
+        internal static int Compare(StandingLeftover a, StandingLeftover b)
+        {
+            return string.CompareOrdinal(a.RecordingId, b.RecordingId);
+        }
+    }
+
+    /// <summary>A flag planted during a flight (<c>F</c>). Its texts are as the player typed them, line ends too.</summary>
+    internal struct StandingFlag
+    {
+        internal string RecordingId;
+        internal string SiteName;
+        /// <summary>The one place where a kerbal's name is shared (design 4.3).</summary>
+        internal string PlacedBy;
+        internal string Plaque;
+        /// <summary>The texture's path in the writer's install.</summary>
+        internal string FlagUrl;
+        internal string BodyName;
+        internal double Latitude;
+        internal double Longitude;
+        internal double Altitude;
+        /// <summary>Relative to the surface: x, y, z, w.</summary>
+        internal double[] Rotation;
+        internal double UT;
+        /// <summary>When it was taken away; null while it stands.</summary>
+        internal double? PickupUT;
+
+        internal static int Compare(StandingFlag a, StandingFlag b)
+        {
+            int order = string.CompareOrdinal(a.RecordingId, b.RecordingId);
+            order = order != 0 ? order : a.UT.CompareTo(b.UT);
+            order = order != 0 ? order : a.Latitude.CompareTo(b.Latitude);
+            return order != 0 ? order : a.Longitude.CompareTo(b.Longitude);
+        }
+    }
 }

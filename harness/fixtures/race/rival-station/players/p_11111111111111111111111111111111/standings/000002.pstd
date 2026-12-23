@@ -5,7 +5,7 @@ STANDING
 	playerId = p_11111111111111111111111111111111
 	exportedRealTime = 2026-12-22T19:00:00Z
 	prevSeq = 1
-	prevHash = 5e31c4bf0f6c012e299bcee8e1b7b9e798319f86038a57e6bd4eb2e80a98ade2
+	prevHash = 7a27d1d6376854b06137bd1e2527ff8c450400b37a770b5902cca7fd2c3f3077
 	frontierUT = 50000
 	LOOK
 	{
@@ -70,6 +70,23 @@ STANDING
 			since = 2
 		}
 	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ada-mun
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+		L
+		{
+			recordingId = ada-station
+			fromUT = 9000
+			untilUT = 
+			vtype = Relay
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -94,4 +111,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 1464 16dd836da184301eadb269bbe090ab2bc4e0f488f6be1f348ba8cd9d06165760
+// parsek-proof 1657 5984fc3b3e4f8795071752b77d70d2c8c3b85e85b461d414fd74498ee8294718

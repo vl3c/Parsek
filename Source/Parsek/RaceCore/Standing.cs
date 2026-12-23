@@ -55,6 +55,10 @@ namespace Parsek
         /// receipts of R3E-19 are written.
         /// </summary>
         internal readonly Dictionary<string, int> Seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        /// <summary>By recording id.</summary>
+        internal readonly List<StandingLeftover> Leftovers = new List<StandingLeftover>();
+        /// <summary>By recording id, then by date.</summary>
+        internal readonly List<StandingFlag> Flags = new List<StandingFlag>();
         /// <summary>The name a vessel is shown with, by recording id.</summary>
         internal readonly Dictionary<string, string> VesselNames = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>A mission's name, by tree id.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 
 namespace Parsek
@@ -154,6 +155,51 @@ namespace Parsek
             foreach (char c in value)
                 clean.Append(char.IsControl(c) || char.IsSurrogate(c) || c == '{' || c == '}' || c == '/' ? '_' : c);
             return clean.ToString().Trim();
+        }
+
+        /// <summary>
+        /// A text a player typed, of any length and lines, as one value that <see cref="Unescape"/> reads back
+        /// as typed. What a value cannot hold becomes <c>%</c> and four hex digits. Half of a two-part
+        /// character becomes <c>_</c>: no text can be shown that has one.
+        /// </summary>
+        internal static string Escape(string text)
+        {
+            var escaped = new StringBuilder(text.Length);
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                bool pair = char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]);
+                if (pair)
+                    escaped.Append(c).Append(text[++i]);
+                else if (char.IsSurrogate(c))
+                    escaped.Append('_');
+                else if (char.IsControl(c) || c == '{' || c == '}' || c == '%' || c == '/' && i > 0 && text[i - 1] == '/'
+                    || (i == 0 || i == text.Length - 1) && char.IsWhiteSpace(c))
+                    escaped.Append('%').Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
+                else
+                    escaped.Append(c);
+            }
+            return escaped.ToString();
+        }
+
+        internal static string Unescape(string value)
+        {
+            if (value.IndexOf('%') < 0)
+                return value;
+            var text = new StringBuilder(value.Length);
+            for (int i = 0; i < value.Length; i++)
+            {
+                ushort code;
+                if (value[i] == '%' && i + 4 < value.Length && ushort.TryParse(value.Substring(i + 1, 4),
+                        NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out code))
+                {
+                    text.Append((char)code);
+                    i += 4;
+                }
+                else
+                    text.Append(value[i]);
+            }
+            return text.ToString();
         }
 
         /// <summary>Pure: null when <paramref name="text"/> has the layout above, else the reason.</summary>
