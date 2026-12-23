@@ -319,6 +319,9 @@ namespace Parsek
             //        When this is shorter than the span the flight engine overlaps the whole mission
             //        with itself; when >= span it falls back to the single span instance.
             double span = spanEndUT - spanStartUT;
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts = ResolveStayCuts(
+                mission, tree, committed, memberIndices, memberWindowByIndex, spanStartUT, spanEndUT, bodyInfo,
+                out int leadCuts);
             double cadence = mission.LoopTimeUnit == LoopTimeUnit.Auto
                 ? Math.Max(span, LoopTiming.MinCycleDuration)
                 : Math.Max(Math.Max(mission.LoopIntervalSeconds, span), LoopTiming.MinCycleDuration);
@@ -568,10 +571,10 @@ namespace Parsek
                     // launches no more often than that. The realistic faithful gap (days for an
                     // inter-body mission) is >> span, so this floor only bites a pathological short-gap
                     // config (where it correctly merges to one-at-a-time single-instance playback).
-                    // A supply route's docked time on the ground is left out of every launch, so the
+                    // Docked time on the ground is left out of every launch, so the
                     // throttle and the floor read the played run.
                     MissionRelaunchSchedule.StayCuts stayCuts = ResolveScheduleStayCuts(
-                        mission, extraction, spanStartUT, spanEndUT);
+                        dockedCuts, leadCuts, extraction, spanStartUT, spanEndUT);
                     double playedSpan = PlayedSpan(stayCuts, span);
                     double minSpacing = ScheduleSpacing(mission, stayCuts, cadence);
                     // M4b phasing-loiter knob (docs/dev/plans/mission-loiter-knob.md): builder-side
@@ -663,10 +666,10 @@ namespace Parsek
                 }
             }
 
-            // 7e-ii. A supply route's docked time left out of its loop: the timing above is final, so
-            //        the unit is known to be flat or not. Null (every other mission) changes nothing.
-            ApplyRouteStayCuts(
-                mission, reaimPlan.HasValue || reaimSchedule.HasValue, spanStartUT, spanEndUT,
+            // 7e-ii. The docked time left out of the loop, a supply route's or a mission's own: the
+            //        timing above is final, so the unit is known to be flat or not. None changes nothing.
+            ApplyStayCuts(
+                mission, dockedCuts, leadCuts, autoLoopIntervalSeconds, reaimPlan.HasValue || reaimSchedule.HasValue, spanStartUT, spanEndUT,
                 relaunchSchedule, phaseLocked, solution.P,
                 ref loiterCuts, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
 

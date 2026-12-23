@@ -1835,7 +1835,7 @@ namespace Parsek.Logistics
 
             var ic = CultureInfo.InvariantCulture;
             string missionId = MissionIdFor(route);
-            var mission = new Mission(missionId, route.BackingMissionTreeId, route.Name);
+            var mission = new Mission(missionId, route.BackingMissionTreeId, route.Name) { IsRouteOwned = true };
 
             int copied = 0;
             if (route.ExcludedIntervalKeys != null)

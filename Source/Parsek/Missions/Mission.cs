@@ -62,6 +62,15 @@ namespace Parsek
         public double LoopTrueWindowsFromUT = double.NaN;
         internal bool LoopFliesTrueWindows => LoopTrueWindowsFromUT == LoopAnchorUT;
 
+        // True on a supply route's backing mission (RouteBackingMission.BuildMission; never saved):
+        // the route plans its own docked time (DockedStayCuts), so the loop-unit build plans none.
+        public bool IsRouteOwned;
+
+        // The docked time on the ground the loop of a player's mission leaves out, as the last
+        // loop-unit build planned it (MissionLoopUnitBuilder.ResolveStayCuts). A cache only: checked
+        // against its inputs at every build, never saved, copied or shown.
+        internal MissionStayCutPlan StayCutPlan;
+
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved,
         // never in MissionStore): recording id -> part persistentIds the loop ghost of that
         // recording hides. A multi-stop route's docked stretch at a middle stop draws only

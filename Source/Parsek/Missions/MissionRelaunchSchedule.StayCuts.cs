@@ -6,7 +6,7 @@ namespace Parsek
     internal sealed partial class MissionRelaunchSchedule
     {
         /// <summary>
-        /// A supply route's docked time on the ground, as every launch of a relaunch schedule leaves it
+        /// A supply route's or looped mission's docked time on the ground, as every launch of a relaunch schedule leaves it
         /// out (docs/dev/plans/plan-one-wait-schedule.md 4.5). The time left out before the run leaves the
         /// ground (<see cref="LeadSeconds"/>) is taken off the front: the run starts that much later, so
         /// the flight and every meeting keep the instants the schedule computes without it.
@@ -68,7 +68,7 @@ namespace Parsek
 
         private readonly StayCuts stayCuts;
 
-        /// <summary>True when every launch leaves out a supply route's docked time.</summary>
+        /// <summary>True when every launch leaves out a supply route's or looped mission's docked time.</summary>
         internal bool CarriesStayCuts => stayCuts != null;
 
         /// <summary><see cref="StayCuts.LastTimedEventUT"/> of the constraints the schedule

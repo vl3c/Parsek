@@ -1,0 +1,93 @@
+schema = 1
+id = "LSD-16-mission-loop-ground-stop"
+tier = "operator"
+# =====================================================================================
+# LSD-16: A LOOPED MISSION THAT IS NOT A SUPPLY ROUTE WAITS 10 s AT EACH DOCK ON THE GROUND
+# (todo ROUTES-FINISH-1-0-6 A4, plan docs/dev/plans/plan-route-instant-docks.md step 5, O11).
+# Authored 2026-12-23, never flown.
+#
+# THE HOST is RVR-7's `rover-relay-c-recorded` (header there), with no route made: the relay
+# drive starts at UT 111.44, docks at B at 155.82, undocks at 212.54, docks at A at 274.18,
+# undocks at 335.32 and ends at 375.64, 264.20 s in all. The loop keeps 5 s after each dock
+# and 5 s before each undock, so UT 160.82 to 207.54 and 279.18 to 330.32 are left out, 97.86 s,
+# and a run is 166.34 s.
+#
+# THE DRIVE. Loop on with a period of 200 s, which is longer than the short run and shorter
+# than the recorded one: with the wait still in, the copies of the mission would overlap. Then
+# 1x through both docks of the first loop run, L being its launch: docked at B L + 44.38, off
+# L + 54.38, docked at A L + 116.02, off L + 126.02, end L + 166.34.
+#
+# NOT GATED YET: which ghosts are drawn at those instants. The first flight reads their lines
+# and pins them.
+#
+# xUnit twins: `MissionStayCutsTests` (the plan, the clock at each of those instants, every
+# scene's build).
+#
+# FAST-LANE CHECKLIST: 1 reuse, no: every other lane on this host makes a route. 2 explicit-UT
+# waits only. 3 the 1x stretches cover 10 s and 58 s. 6 retry once. 7 recordings 10..10 (RVR-7,
+# measured). 8 operator until the first green flight. 9 flight_efficiency.py owed after it.
+# =====================================================================================
+description = "LSD-16 a looped mission with two docked stops on the ground (todo ROUTES-FINISH-1-0-6 A4, instant docks step 5), never flown: on rover-relay-c-recorded the relay mission, which is no supply route, loops every 200 s with 97.86 s of its docked time left out, so a run is 166.34 s instead of 264.20 s and no copy overlaps the next."
+instanceProfile = "stock-minimal"
+tags = ["missions", "loop", "ground-stop", "instant-docks", "recorded-fixture", "LSD-16",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "88c012a6eed94bf09ff73397a4a31410", loop = "true", unit = "sec", intervalSeconds = "200" }, label = "mc", expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "lsd16-looping" },                 expect = "OK" },
+  # Through the dock at B: L + 44.38 .. L + 54.38.
+  { cmd = "WarpToUT",     args = { ut = "${mc.phaseAnchorUt+43}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",     args = { ut = "${mc.phaseAnchorUt+53}", maxRate = "1" },  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "lsd16-docked-b" },                expect = "OK" },
+  # Through the dock at A and the end of the run: L + 116.02 .. L + 166.34.
+  { cmd = "WarpToUT",     args = { ut = "${mc.phaseAnchorUt+112}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",     args = { ut = "${mc.phaseAnchorUt+170}", maxRate = "1" },  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",  args = { label = "lsd16-run-over" },                expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required  = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "Docked stays of the loop: mission='[^'\\r\\n]*' run=264\\.2 cuts=2 cut=97\\.86 shortRun=166\\.34 lead=0 \\[160\\.82\\.\\.207\\.54\\] \\[279\\.18\\.\\.330\\.32\\] kept=0",
+  "MissionLoopUnit: mission='[^'\\r\\n]*' stay cuts taken cuts=2 cut=97\\.86s span=264\\.20s cadence=200\\.00s",
+  "missionconfig applied: mission='[^'\\r\\n]*' tree=88c012a6eed94bf09ff73397a4a31410 loop=True intervalSeconds=200 [^\\r\\n]*unitBuilt=True [^\\r\\n]*compressedSpanSeconds=166\\.3[34][0-9]* loiterCutCount=2 ",
+  "MISSIONMARK label=lsd16-run-over",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "stay cuts refused:",
+]
+
+[runtime]
+# One LoadGame (300 s), about 112 s of game time at 10x and 68 s at 1x, a save.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

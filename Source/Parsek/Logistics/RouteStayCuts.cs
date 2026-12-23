@@ -91,8 +91,8 @@ namespace Parsek.Logistics
     internal static class RouteStayCuts
     {
         /// <summary>How long the ghost stays docked at each dock on the ground (O5). Applied to
-        /// every dock, so a visit of several docks pauses at each. The one place that sets it.</summary>
-        internal const double GroundPauseSecondsPerDock = 10.0;
+        /// every dock, so a visit of several docks pauses at each.</summary>
+        internal const double GroundPauseSecondsPerDock = GroundDockPause.SecondsPerDock;
 
         // Half of the pause follows the dock and half precedes the undock, so the ghost is seen
         // docking and undocking as recorded and the cut never touches a dock instant.
@@ -100,7 +100,7 @@ namespace Parsek.Logistics
 
         // A stay this close to the pause is the pause: 10 s at a game time of years is not 10.0
         // to the bit.
-        private const double MinCutSeconds = 1e-3;
+        private const double MinCutSeconds = GroundDockPause.MinCutSeconds;
 
         // A window and a stop name the same dock.
         private const double SameDockSeconds = 1.0;
@@ -109,13 +109,13 @@ namespace Parsek.Logistics
         /// driven while docked, and its stay is kept as recorded: the drive is part of the run, and
         /// the ghost would jump over it. A parked pair settles up to half a metre
         /// (the committed rover fixtures).</summary>
-        internal const double MaxDockedMovementMeters = 2.0;
+        internal const double MaxDockedMovementMeters = GroundDockPause.MaxMovementMeters;
 
         /// <summary>A docked pair that turned farther than this from its rotation at the dock, in
         /// degrees, was turned while docked, and its stay is kept as recorded: the ghost would snap
         /// to the new heading over the cut. A parked pair settles by about 1.5 degrees (the relay
         /// rover fixture).</summary>
-        internal const double MaxDockedTurnDegrees = 5.0;
+        internal const double MaxDockedTurnDegrees = GroundDockPause.MaxTurnDegrees;
 
         internal const string KeptShort = "short-stay";
         internal const string KeptRowNotCut = "row-not-cut";

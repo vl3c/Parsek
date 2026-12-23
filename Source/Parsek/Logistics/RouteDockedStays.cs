@@ -209,7 +209,7 @@ namespace Parsek.Logistics
         /// <summary>A landed stay may hold at most this many seconds recorded off the ground (a
         /// bounce, a graze at the dock or the undock) and still read as landed. Recorded orbit
         /// inside a landed stay is never a graze.</summary>
-        internal const double GrazeToleranceSeconds = 5.0;
+        internal const double GrazeToleranceSeconds = GroundDockPause.GrazeToleranceSeconds;
 
         /// <summary>At most this many stays are written on the log line; the rest are counted.</summary>
         internal const int MaxLoggedStays = 8;
@@ -787,7 +787,7 @@ namespace Parsek.Logistics
                     places[i].latitude, places[i].longitude, radius);
                 double height = places[i].altitude - places[0].altitude;
                 double metres = Math.Sqrt(ground * ground + height * height);
-                double degrees = AngleDegrees(places[0].rotation, places[i].rotation);
+                double degrees = GroundDockPause.AngleDegrees(places[0].rotation, places[i].rotation);
                 if (!IsFinite(metres) || !IsFinite(degrees))
                     return;
                 farthest = Math.Max(farthest, metres);
@@ -795,15 +795,6 @@ namespace Parsek.Logistics
             }
             stay.MovedMeters = farthest;
             stay.TurnedDegrees = turned;
-        }
-
-        // The angle between two rotations; NaN when either is not one (all zeros, not finite).
-        private static double AngleDegrees(UnityEngine.Quaternion a, UnityEngine.Quaternion b)
-        {
-            double dot = (double)a.x * b.x + (double)a.y * b.y + (double)a.z * b.z + (double)a.w * b.w;
-            double aa = (double)a.x * a.x + (double)a.y * a.y + (double)a.z * a.z + (double)a.w * a.w;
-            double bb = (double)b.x * b.x + (double)b.y * b.y + (double)b.z * b.z + (double)b.w * b.w;
-            return 2.0 * Math.Acos(Math.Min(1.0, Math.Abs(dot) / Math.Sqrt(aa * bb))) * 180.0 / Math.PI;
         }
 
         // The docked combined vessel's period from its recorded orbit segments inside the
