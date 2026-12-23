@@ -1003,7 +1003,7 @@ namespace Parsek
             if (!TrajectoryMath.HasUsableOrbitSegmentElements(segment))
                 return false;
 
-            body = FindBodyByNameOrNull(FlightGlobals.Bodies, segment.bodyName);
+            body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), segment.bodyName);
             if (body == null)
                 return false;
 
@@ -1190,7 +1190,7 @@ namespace Parsek
                 if (targetUT < seg.startUT || targetUT > seg.endUT)
                     continue;
 
-                CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, seg.bodyName);
+                CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), seg.bodyName);
                 if (body == null)
                     return false;
 

@@ -265,15 +265,71 @@ so it IS the arrival leg.
 
 | Arrival | Classifier | Rotation hold | Orbit-arrival turn | Landing turn |
 |---|---|---|---|---|
-| Aerocapture, then an orbit | accepts | taken, on Duna's rotation | declines, `landing` | declines, `not-landing` |
+| Aerocapture, then an orbit | accepts | taken, on Duna's rotation | declines, `landing` | ~~declines, `not-landing`~~ ELIGIBLE since 2026-12-23 |
 | Direct entry and landing | accepts | taken | declines, `landing` | ELIGIBLE |
 | Either, never on rails inside the target's SOI | DECLINES, `no target arrival leg after the heliocentric coast` | none | none | none |
 
-So the only gap in play is aerocapture: it is aimed and it enters the air over the recorded ground,
-but both turns pass it by, so the one-SOI jump at the target's edge stays. It falls between two
-rules: it has an atmosphere pass, so it is no plain orbit arrival, and it ends in orbit, so it is no
-landing. Fix candidate: let the landing turn take an arrival whose last contact with the body frame is
-an atmosphere pass that returns to space. The captured orbit after the pass must then turn as well.
+The gap was aerocapture: it was aimed and entered the air over the recorded ground, but both turns
+passed it by, so the one-SOI jump at the target's edge stayed. It fell between two rules: an air pass,
+so no plain orbit arrival; an end in orbit, so no landing.
+
+**BUILT 2026-12-23** (todo REAIM-AEROCAPTURE-ARRIVAL-JUMP): the landing turn takes it
+(`OrbitArrivalTurn.AirPass.cs`). Two answers were traced first.
+
+- (A) As an orbit arrival, everything turns by the window's angle psi and nothing waits. The pass then
+  goes over ground psi degrees from the recorded one, although the arrival hold has just waited up to a
+  target day to put the recorded ground there. It would break the hold's rule and make the wait useless.
+- (B) As a landing, taken. The hold waits psi / 360 of a target day longer (never more than one day in
+  all, as before), so the planet stands turned by psi. The pass is recorded over the ground and needs no
+  change; the approach, the coasts between passes and the captured orbit get psi on their node. After the
+  edge recorded-to-live time is ONE constant, so the whole scene is the recorded one turned about the
+  pole, and every orbit still meets its pass. No written rule collides. The constant holds because nothing
+  flown at the target is cut (below): the turn declines any loop that cuts there.
+
+| Shape | What happens |
+|---|---|
+| Several passes | the same constant; each pass over its recorded ground, the coasts between them turned |
+| The pass and what follows cut into their own row at the commit | later piece, use `landing` |
+| Engine capture and a parking orbit first, then the pass | the same; the parking orbit is played WHOLE (below) |
+| Orbit raised after the pass, then a parking orbit | the same; the parking orbit is played WHOLE (below) |
+| Capture in the air, a landing later | a landing as before, parking orbit whole |
+| A heat shield or stage dropped in the air or left in orbit there | the landing's rider rule, unchanged |
+| A pass of a moon of the target | `moon-pass`, today's look (owner ruling) |
+| Burned up, docked, or left the planet again after the pass | `not-landing`, today's look |
+| Landed, then lifted off to orbit | `not-landing`, today's look; not covered here |
+| Low pass over an airless planet (no air section) | not covered: still between the two rules when its samples read as a landing |
+| Straight from the Mun or Minmus with no Kerbin parking orbit | not aimed at all, as a landing there is not (`surface-part-at-<target>`, section 12) |
+
+**The parking orbit beside a pass.** The re-timer (`DestinationLoiterTrim`) lines the clock up on the first
+part flown over the target's ground, which here is the pass, and then cut whole revolutions AFTER it. From
+that cut on the planet stood elsewhere under everything recorded over the ground: on the synthetic flight
+that captures, circles 3.3 times and lands, stored in one row, the ship was 2,169 km off its place at the
+next burn, before this change too (rows cut at the pass by the current commit rules were not re-timed). A
+parking orbit flown BEFORE the pass is the same fault the other way round: until its cut ends the planet
+stands off by the cut's rotation, and the capture burn in front of it is recorded over the ground. With a
+capture burn at 80 km, 6.5 revolutions, the periapsis lowered and one pass, the ghost stepped 452 km into
+that burn and 452 km out of it (found in review 2026-12-23, fixed the same day). Every parking orbit of a
+flight that goes through the air and back to space now stays whole, on either side of the pass, whether it
+ends in orbit or lands (`KeepLoiterAfterAirPassWhole`); the cadence already keeps room for it. If it ever
+has no room, a flight that stays in orbit keeps today's look (`cut-at-target`: any cut after the arrival)
+and a landing keeps the answer it had. No committed fixture's loop changes. A landing with no air pass
+before it still cuts its parking orbit and has the same step (todo REAIM-LANDING-CAPTURE-BURN-STEP).
+
+**Measured** (`ReaimTurnedArrivalBurnTests.AirPass`; synthetic Kerbin to Duna: one pass, three passes, a
+raised orbit, a landing after it, and the first and last of these after an engine capture and a parking
+orbit; in one row and cut by the real commit; windows 0 to 5): the gap at Duna's edge goes from 47,922 km
+(one SOI radius) to at most 5 m; the ship is within 55 m of its recorded ground track between samples 5 s
+apart, within 7 m of the turned path in space, and the map's legs within 0.1 m. Four recorded arrivals whose
+capture burn is read as an air pass (Duna direct, Minmus to Duna over Kerbin, Jool, Eve) join their turned
+approach within 100 m and stay on their ground track.
+
+**Owed live.** No recording of the shape exists. A lane needs a new mission, not a variation of B17: every
+mission here refuses to warp with the periapsis in the air and captures with a burn at the periapsis. It
+needs a correction to a periapsis of 10 to 20 km at Duna, a coast at 1x from 60 km down and back up with the
+engine off, then a burn at the apoapsis that lifts the periapsis over 50 km. `Duna Rocket` on the
+`b18-dres-pad` fixture carries a heat shield (`HeatShield1`, under a Mk1 pod); the DD1 probe has none. The loop
+lane then pins `landing turn ELIGIBLE (Kerbin->Duna)` with ` airPassUT=`, `later piece turned:` with
+`use=landing`, `seam-crossing ... from=Sun to=Duna verdict=clean`, icon-jump 0 and line-blink 0.
 
 ## 10. Supply routes (needed from Logistics, not touched here)
 

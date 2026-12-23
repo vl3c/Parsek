@@ -12,6 +12,8 @@ Not released yet.
 
 - **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
   day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **A looped ship that brakes in another planet's air and stays in orbit no longer jumps** as it
+  reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **A loop to Moho, Eve or Duna that you switch on now keeps to the true transfer windows.** Older

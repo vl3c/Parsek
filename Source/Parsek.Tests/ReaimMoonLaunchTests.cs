@@ -663,7 +663,8 @@ namespace Parsek.Tests
         // Neither the classifier nor the hold planner declines them. Aerocapture: the pass and the
         // captured ellipse are their own row, the approach hyperbola is the arrival leg, the rotation
         // hold is taken. Direct entry: the same, with the landing. What declines is the orbit-arrival
-        // turn (reason landing) and, for the aerocapture only, the landing turn (reason not-landing).
+        // turn (reason landing); the landing turn takes both, the aerocapture as an arrival that ends in
+        // orbit after an air pass (todo REAIM-AEROCAPTURE-ARRIVAL-JUMP).
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -681,11 +682,10 @@ namespace Parsek.Tests
             Assert.Equal(Bodies.RotationPeriod("Duna"), b.Unit.ArrivalAlignPeriodSeconds, 3);
             Assert.False(plan.OrbitArrivalTurnEligible);
             Assert.Equal("landing", plan.OrbitArrivalTurnDecline);
-            string declined = "landing turn not eligible reason=not-landing";
-            if (directEntry)
-                Assert.DoesNotContain(logLines, l => l.Contains(declined));
-            else
-                Assert.Contains(logLines, l => l.Contains(declined));
+            string turned = Assert.Single(logLines, l => l.Contains("landing turn ELIGIBLE (Kerbin->Duna)"));
+            Assert.Equal(!directEntry, turned.Contains(
+                " airPassUT=" + (b.Chain.AirStartUTs.Count > 0 ? b.Chain.AirStartUTs[0].ToString("R", IC) : "none")));
+            Assert.Equal(!directEntry, turned.Contains(" airPassUT="));
         }
 
         // The one part that can decline them is the classifier, and only when the ship was never on rails

@@ -2462,7 +2462,23 @@ namespace Parsek
                         TrySolveDestinationLoiterTrim(
                             extraction, plan, loiterRuns, launchSideCuts, phaseAnchorUT,
                             spanStartUT, span, transitedBodyRotationMode, bodyInfo);
-                    if (destTrim.Applied)
+                    // The re-timer lines the planet up from its cut on. A flight that goes through the air and
+                    // back to space is drawn over the ground on both sides of any cut
+                    // (OrbitArrivalTurn.AirPass.cs), so every parking orbit there stays whole where the cadence
+                    // has room for it.
+                    if (KeepLoiterAfterAirPassWhole(
+                            mission.Name, committed, memberIndices, transferMemberIndex, extraction, plan, destTrim,
+                            loiterCuts, launchSideCuts, transitedBodyRotationMode, phaseAnchorUT, spanStartUT,
+                            bodyInfo, effectiveCadence, span,
+                            launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
+                            parkingTriggerTimesArrival,
+                            out ArrivalHoldPlanner.ArrivalHoldResult wholeHold,
+                            out IReadOnlyList<GhostPlaybackLogic.LoopCut> wholeCuts))
+                    {
+                        arrivalHold = wholeHold;
+                        loiterCuts = wholeCuts;
+                    }
+                    else if (destTrim.Applied)
                     {
                         // Reassigning loiterCuts here is consistent with the cutBeforeDeparture
                         // phase-anchor shift already computed from the full `cuts`: every cut that
@@ -2993,7 +3009,8 @@ namespace Parsek
                                           $"turnedRiders={riderOutcome.TurnedRiderIds.Count.ToString(lic)}" +
                                           (riderOutcome.TurnedRiderIds.Count > 0
                                               ? $" [{string.Join(",", riderOutcome.TurnedRiderIds)}]"
-                                              : "") + ")"
+                                              : "") +
+                                          AirPassClause(turnInputs.TransferMember, turnMembers, plan) + ")"
                                         : $"not eligible reason={landingDecline}" +
                                           (riderOutcome.DeclinedRiderId != null
                                               ? $" rider={riderOutcome.DeclinedRiderId}"

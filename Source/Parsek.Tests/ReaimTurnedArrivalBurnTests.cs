@@ -18,7 +18,7 @@ namespace Parsek.Tests
     /// the window's own orbits or the recorded path turned as one piece, never against the code's own turn.
     /// </summary>
     [Collection("Sequential")]
-    public class ReaimTurnedArrivalBurnTests : IDisposable
+    public partial class ReaimTurnedArrivalBurnTests : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private const long LastWindow = 4;
@@ -31,8 +31,6 @@ namespace Parsek.Tests
         private List<IPlaybackTrajectory> all;
         private Recording rec;
         private Planetarium clock;
-
-        public ReaimTurnedArrivalBurnTests() { Reset(); }
 
         public void Dispose()
         {
@@ -60,7 +58,15 @@ namespace Parsek.Tests
             { "Jool", 0.0 }, { "Eeloo", 25.0 }, { "Mun", 230.0 }, { "Minmus", 230.0 },
         };
 
-        private void Load(string fixture)
+        private void Load(string fixture, Action<List<Recording>> mutate = null)
+        {
+            StandUpTheBodies();
+            Take(OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
+                c => { CommittedListOptimizer.PopulateLoopSyncParentIndices(c); mutate?.Invoke(c); },
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true)));
+        }
+
+        private void StandUpTheBodies()
         {
             zup = 40.0;
             stock = new StockReaimBodies(zup);
@@ -70,9 +76,11 @@ namespace Parsek.Tests
                 (Planetarium)FormatterServices.GetUninitializedObject(typeof(Planetarium)));
             Planetarium.fetch = clock;
             ParsekFlight.PlaybackBodiesForTesting = GroundAtZero.Keys.Select(n => stock[n]).ToList();
-            u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                c => CommittedListOptimizer.PopulateLoopSyncParentIndices(c),
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true));
+        }
+
+        private void Take(OrbitArrivalTurnFixtureTests.LoadedUnit loaded)
+        {
+            u = loaded;
             unit = u.Unit;
             set = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
