@@ -1445,7 +1445,7 @@ One case, in order (the 4.2 steps keep their order; new steps marked):
    `PartParity`) with the tracking sets of step 2, at the live UT, so the events are the ones
    `FlightRecorder` would append. Done = the family's done signal (D.1), then the existing settle
    rule (no `Animation` on the part playing, 0.5 s). Timeout = `min(20 s, 2 x clip / |speed| + 2 s)`
-   from the part's own Animation (7 s for the airbrake, 5 s for the lights), then `state-timeout`. A done
+   from the part's own Animation, a clip longer than that its own length + 2 s up to 45 s (7 s for the airbrake, 5 s for the lights), then `state-timeout`. A done
    signal that reached the target while the poll emitted no event is the flag `state-not-recorded`.
 5. Records, ghosts (D.5), framing and views as 4.2, records read AFTER the state is reached.
 6. NEW: teardown destroys everything the press threw off (below), in the wave teardown and in

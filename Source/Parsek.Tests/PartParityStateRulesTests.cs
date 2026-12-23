@@ -599,7 +599,10 @@ namespace Parsek.Tests
         {
             Assert.Equal(20.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), double.NaN, 1.0));
             Assert.Equal(8.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 3.0, 1.0));
-            Assert.Equal(20.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 30.0, -1.0));
+            Assert.Equal(20.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 15.0, -1.0));
+            // A clip that runs longer than the 20 s gets its own length (Skylab's wing, 21.67 s).
+            Assert.Equal(23.67, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 21.67, 1.0), 9);
+            Assert.Equal(45.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 90.0, 1.0));
             Assert.Equal(5.0, PartParityStateRules.StateTimeoutSeconds(Opt("light", "lit"), 3.0, 1.0));
             Assert.Equal(5.0, PartParityStateRules.StateTimeoutSeconds(Opt("airbrake"), 3.0, 1.0));
             Assert.Equal(10.0, PartParityStateRules.StateTimeoutSeconds(Opt("parachute", "semi"), 3.0, 1.0));
