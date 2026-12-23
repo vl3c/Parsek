@@ -1,0 +1,79 @@
+schema = 1
+id = "SCN-3-mod-added-after-separation-refly"
+tier = "operator"
+# RE-FLY AND DISCARD RE-FLY WAKE A MOD INSTALLED AFTER THE SEPARATION (todo
+# MOD-ADDED-LATER-MISSING-AFTER-REWIND). SCN-2 for the two other loads Parsek makes of an older save.#
+# HOW THE SAVE COMES WITHOUT THE MOD. The fixture was made without SCANsat, and the one load here
+# goes straight into flight, which adds no scenario module of a newly installed mod (the main
+# menu's load and stock's F9 do; decompiled GamePersistence.UpdateScenarioModules callers).
+# The injected B9 rewind point has none either.
+#
+# STEPS: QL-5's, on its host: re-fly the crashed booster of rp_b9_root, then Esc, Revert Flight,
+# Revert to Launch, Discard Re-Fly. QL-5 owns the checks of the discard itself.
+#
+# THE CHECK. Each of the two loads names SCANcontroller among the modules it added (the second load
+# reads the same untouched rewind point again), and ScanSatMaps then passes at the Space Center.
+# RED BEFORE THE FIX: neither line, and the cell fails.
+#
+# FAST-LANE CHECKLIST (harness/README.md): QL-5 flies stock-minimal, which has no SCANsat. One
+# TimeJump past the split, no warp waits, no burns.
+#
+# AUTHORED 2026-12-23, NEVER FLOWN.
+description = "AUTHORED 2026-12-23, NEVER FLOWN (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND): re-fly the crashed booster of the B9 split from a rewind point saved without SCANsat, then discard the attempt: both loads add SCANsat's scenario module, and SCANsat maps at the Space Center."
+instanceProfile = "modded-parts"
+tags = ["SCN-3", "scansat", "mod-progress", "rewind", "refly", "discard-refly", "ingame-batch", "modded-parts", "timeline-ops"]
+
+[fixture]
+saveTemplate = "fixtures/saves/gloops-airshow"
+injectedRecordings = "rewind-b9"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # rp_b9_root sits 60 s after the template's UT.
+  { cmd = "TimeJump",       args = { deltaSeconds = "61.0" },                              expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "scn3-before" },                              expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "rp_b9_root", slot = "1" },                      expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "scn3-reflying" },                            expect = "OK" },
+  { cmd = "ReFlyRevert",    args = { choice = "discard", target = "launch" },              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "scn3-discarded" },                           expect = "OK" },
+  { cmd = "RunTests",       args = { category = "ScanSatMaps" },                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-separation", "revert-during-refly-dialog"]
+D14 = ["scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=scn3-before ut=[\\s\\S]*?\\[Rewind\\] Re-Fly: scenario modules the save lacked: added=[1-9][0-9]* \\[[^\\]\\r\\n]*SCANcontroller[\\s\\S]*?MISSIONMARK label=scn3-reflying ut=",
+  "MISSIONMARK label=scn3-reflying ut=[\\s\\S]*?\\[Rewind\\] DiscardReFly: scenario modules the save lacked: added=[1-9][0-9]* \\[[^\\]\\r\\n]*SCANcontroller[\\s\\S]*?MISSIONMARK label=scn3-discarded ut=",
+  "End reason=discardReFly sess=\\S+ target=Launch facility=-- dispatched=true",
+  "MISSIONMARK label=scn3-discarded ut=[\\s\\S]*?\\[TestRunner\\] ScanSatMaps stage=made ut=[0-9.]+ scannedUT=[0-9.]+ cells=3600 scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScanSatMaps scene=SPACECENTER",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "adding the scenario modules the save lacks failed",
+  "\\[ModProgress\\].*(members not found|threw|not kept)",
+]
+
+[runtime]
+budgetSeconds = 3120
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
