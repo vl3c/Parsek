@@ -1715,7 +1715,8 @@ either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this i
 
 - **Colors (S3a).** Light purple (0xE0B0FF) for the white base suit (owner, 2026-12-23; white before), green (0x4FA83A) for the slim suit, whose cloth is a dark
   olive gray, blue for the vintage one, orange for the future one. Read off the suits and stock's own
-  picker, kept apart in hue and for color-blind players.
+  picker, kept apart in hue. Light purple is close to the blue for a red-blind player, so a rival's
+  name stands beside the color.
 - **Without an expansion** the vintage look is stock's blue base suit and the future look stock's orange
   one (`default_<gender>_3`, `_0`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
   lists both and the base game holds their textures. No art is made, nothing ships.
@@ -2067,7 +2068,51 @@ A rival's kerbals wear the suit of the rival's look, whatever suit they flew in 
 `mp/r5-09-rival-looks`, `RivalStyleSource` with `RaceLookDresser`); its cell `RivalEvaGhostInRivalLook` is not flown. A rival whose orbit dips below the ground has an icon and no
 line: stock's line is held there for every ghost, and the path an own ghost draws instead is the recording's. Owed: a
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
-(R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+(R5-09), the lanes RACE-3 and RACE-10 (T-26, T-35).
+
+## MP-RIVAL-LEFTOVERS: the stations and landers a rival left behind are shown [BUILT 2026-12-23, branch `mp/r3w-23-rival-flags`; multiplayer R3W-11 and R3W-12, design 7.3, 7.7]
+
+What: a craft that a rival's flight left in orbit or on the ground stays visible from the flight's end until the date the
+rival's own game gives. On the map and in the Tracking Station it has its icon at once, of the type its owner
+gave it, with no file opened; in flight its files are opened within 80 km. Nothing left in a launch area is
+shown: the pads and runways of the four space centers and stock's other four launch sites, in every race.
+`RivalLeftover` decides, `RivalFlight` carries it, `RivalLeftoverRange` opens it, `SiteTable.IsInLaunchArea` keeps the pads clear.
+
+Log: `[RivalStore] built ... leftovers=N notLeft[reason]=N`; lane verdict `far`. Gates: `RivalLeftoverTests`, `RivalStoreBuildTests`, `RivalFlightLoaderPayloadTests`.
+In-game cells `RaceRivalLane.LeftoverStaysInOrbit` and `LeftoverStandsOnSurface`: red on their first flight
+(2026-12-23), both on what the cells expected (a mesh at 80 km, a new ghost visible in its first frame); corrected,
+both passed the same day, the ghost and the icon within 0.1 m of their place.
+
+Known limits, each minor:
+
+- A craft that leaves a planet's or moon's reach is gone at its edge, where its owner's game shows it go on. An
+  encounter with a moon is not seen either: the craft stays on the old orbit. Next: follow it with
+  `BallisticExtrapolator`, once, when the store is built.
+- The two airfields' circles hide what a rival parked up to 2 km from the strip. Next: measure the strips' ends in the
+  game and use strips, as for the runways.
+- Above 50x warp, a lander left on the ground counts as a moving ghost, so with more than three ghosts near the
+  player it is hidden with them until the warp is over (`GhostPlaybackLogic.IsSurfaceStationaryAtPlaybackUT` knows
+  a parked ghost by its track section, and a leftover is past its last one).
+- At most 300 leftovers of one rival are shown (`notLeft[too-many]`).
+
+## MP-RIVAL-FLAGS: a rival's flags stand in the player's game and can be read [BUILT 2026-12-23, branch `mp/r3w-23-rival-flags`; multiplayer R3W-23 to R3W-25, design 7.7]
+
+What: a flag of a rival's shared file is drawn within 2.5 km of the active vessel, from the date it was planted until the
+date it was taken away. It is a copy of the stock flag's model with no vessel, no collider and nothing in the save. A left
+or right click within 50 m opens stock's own plaque dialog. `RivalFlag` reads it and cleans its texts, `RivalStore.Flags`
+holds it, `RivalFlags` draws it and reads the pointer.
+
+Log: `[RivalStore] built ... flags=N notPlanted[no-body|no-place|launch-area|too-many]=N`, `[RivalFlight] flag up` and
+`plaque opened`. Gates: `RivalFlagRecordTests`, `RivalStoreBuildTests`. In-game cells `RaceRivalLane.RivalFlagRecordsFromStanding`,
+`RivalPlaqueOpensStockDialog` and `RivalFlagIsNotAVessel` (red on its first flight: it wanted a flag taller than stock's
+1.4 m; corrected), all three passed on 2026-12-23.
+
+Known limits, each minor:
+
+- A flag stands at the height it was recorded at. Where the two players' terrain detail settings differ, it can stand a little too
+  high or too low.
+- A rival's own flag picture shows only where this install has a picture at the same path; else it is stock's default flag.
+- At most 40 flags are drawn at once, the nearest ones, and 300 of one rival are kept.
 
 ## GHOST-ROW-MET-FROM-BUILD: a ghost's Tracking Station row counts its mission time from the moment its icon was built [OPEN, minor; seen on a rival's row, 2026-12-23; read in the code to hold for the player's own ghosts too]
 
@@ -2394,6 +2439,7 @@ and without one he sets it afterwards.
 Gates: `TestCommandUiSetupTests`, `SettingsRaceButtonTests`, `Race19LaneLogTests`, harness
 `GuiCensusSeamVerbTests`, `RaceSaveHarnessStepSpecTests`, `RaceSaveHarnessStepTests`. First flight of
 RACE-19-setup-screens: `2026-12-23_0802`, PASS, 113 s. Its picture steps came later (MP-SETTINGS-HEIGHT).
+The line on the sharing and `Sync now` came with R4-09's second half: `RaceSettingsText.Sync`, `RaceSyncDriver.RequestSyncNow`.
 
 ## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; pages flown green in lane RACE-21, 2026-12-23]
 
@@ -2420,7 +2466,7 @@ Decided in it:
   folder is read again before the question, since the player can have shared a flight meanwhile.
 - **Every button reads the fields first,** the difficulty button too. A field without a hint gets a
   blank one: stock would show the text it opened with, so a cleared field looked filled in.
-- **The colors come from `RaceLookTable` alone,** each with a dark edge: near-white and green show on
+- **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on
   a light tile as on a dark one.
 - **A page higher than the screen scrolls, its buttons do not.**
 
@@ -2673,7 +2719,6 @@ each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
 Owed:
 - a look at it in the game (the copied skin, the switch, long names at the smallest width): the
   pictures of GUI-4, and the cells `SpaceRace` (RACE-9) and `SpaceRaceFlight` (RACE-10, T-35);
-- `Sync now` and the status of the exchange in Settings (R3E-16, R3E-17);
 - the show or hide choice does nothing until rivals' flights are drawn by it (R3W-13);
 - the rivals' dates (see MP-RACE-BOARD).
 
@@ -2747,9 +2792,29 @@ winners above it, and `Now` shows the present one. "The race is over: Ana wins" 
 player, also weeks late; a share from before the end that arrives later is told only when it changes who holds
 what. A first that changes hands after the end sends no message.
 
-Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends on two PCs (T-57), the notes of R6-06.
+Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends on two PCs (T-57).
 
 Gates: `RaceMessagesTests`, `RaceBoardPresentationTests`, `RaceSyncPruneTests`.
+
+## MP-RACE-NOTES: the board says what is wrong with a player's shared files, and what came late [BUILT 2026-12-23, branch `mp/r6-04-notes`; multiplayer R6-04, R6-06, design 7.10, 7.12, 7.15]
+
+What: at a player's name, after a `!`: files in the folder were changed and how it was noticed, who saw another version of
+whose share, a newer Parsek, and the parts this game lacks (`RaceCore/RacePlayerNotes.cs`, `UI/SpaceRaceText.cs`). On a date
+after the end: `<` for one that was shared before it and seen here more than an hour after it (`RaceFinal.NoteShares`).
+
+Decided in it:
+
+- **Nothing here moves a point.** A late share counts, and so does the last good share of a changed folder.
+- **The sentence names the folder, never a culprit** (7.15).
+- **Two games of one race can show another `<`**: it says what this PC saw, so `SameFilesSameBoardPropertyTests` leaves it out.
+- **The missing parts are those of the flights opened here in this visit of the save** (`SyncMemory.MissingParts`): the shares
+  carry no part list.
+- In the 248 characters of the hover the changed files come first. The names of settings, mods and parts shorten to a count before
+  a disagreement or a newer Parsek is left out.
+
+Owed: a look at it in the game (GUI-4's board after the end has a late date and, since this branch, the blocked retake it was meant to show).
+
+Gates: `RacePlayerNotesTests`, `RaceFinalTests`, `TooltipEchoBudgetTests`, `TestCommandBoardReadbackTests`.
 
 ## MP-NO-RETAKES: the house rule "no retakes" and the board at the end of a race [BUILT 2026-12-23, branch `mp/r6-02-no-retakes`; multiplayer R6-02, R6-03, design 7.10, 7.11]
 
@@ -2762,7 +2827,7 @@ The player's rules it builds:
   is the last one, not the clock. Everybody with the most points wins; nobody does without a first.
 - What is first shared after that still shows on the board, with a `>`.
 
-Who had seen what is in the shares since MP-WITNESS. Owed: "arrived late" (R6-04). The window and the
+Who had seen what is in the shares since MP-WITNESS. "Arrived late" is MP-RACE-NOTES. The window and the
 messages: MP-RACE-END.
 
 Gates: `NoRetakesTests`, `RaceFinalTests`, `KeepRuleTests`, `RaceSyncPruneTests`, `TestCommandBoardReadbackTests`,
@@ -3210,7 +3275,7 @@ Decided in it:
 - **A file is read only when its size or write time changed** (`RequestProof`, `rightAt` in `own/index.cfg`), and one
   that is kept online is never opened for it.
 - **Two computers on one seat come to an end:** a file put back twice and wrong again within ten polls each time stops the
-  sharing until the save is loaded again (`two-computers`). One message says so, and how to go on.
+  sharing until the player presses Sync now or loads the save again (`two-computers`). One message says so, and how to go on.
 - **An own number that rivals can have seen is never given to another standing.**
 - **An unknown standing that is there at the load and does not fit the own history** holds the sharing (`shared-newer:`), as
   before. It can be the player's own newer one.
@@ -3218,7 +3283,8 @@ Decided in it:
 
 Log: `put back into the shared folder: files= first=`, `own standings renumbered: from= to= because=`,
 `sharing stopped, two computers write as this player: file=`, `own shared file is gone or changed and cannot be put back: file= reason=`,
-`own standings not renumbered: file= reason=`, `this save is a copy, nothing is shared from it: of=`, `this save has a new name: before=`.
+`own standings not renumbered: file= reason=`, `this save is a copy, nothing is shared from it: of=`, `this save has a new name: before=`,
+`sharing goes on after the stop for two computers`, `this save is no copy any more: of=`.
 
 Known limits: a file that is kept online and has wrong bytes stays wrong until the sync program brings it to this PC. A damaged
 `race.cfg` holds the sharing and is not written over. A standing that went out in a game that was killed before it noted that, and
@@ -3232,14 +3298,16 @@ stays). Both belong to the import (MP-WITNESS, MP-RIVAL-CLEANUP).
 
 Not measured: what the write times of the own subfolder's listing cost on KSP's mono in a long race.
 
-Owed: R4-09 (Sync now ends the stop and takes a copy over; the status texts "paused: written from two computers" and "paused: this
-save is a copy of ..."); R1-26 (the Continue page's note for a copy); T-25 (the lane); T-37.
+Sync now (`RaceSyncDriver.EndPauses`) ends the stop, and in a copy says that this is the save to go on with: `local.cfg` gets its
+name. The line in Settings says both pauses (`RaceSettingsText.Waits`).
+
+Owed: R1-26 (the Continue page's note for a copy); T-25 (the lane); T-37.
 
 Gates: `RaceSyncHealTests`, `RaceMainThreadTransportTests.ThePort_SaysWhetherAFileIsRight_AndWritesOverOneOnlyWhenTold`,
 `RaceSyncLoopbackTests.ATakenOrChangedFile_IsPutBackByItsPlayersGame_AndTheMarkGoes`, `RaceSyncSimulatorTests` (all shapes; what people changed
 is no longer put back by hand), `harness/lib/test_harvest.py` (`saveFolder` leaves a harvested save).
 
-## MP-WITNESS: a changed file in a rival's folder is noticed, marked and not used [BUILT 2026-12-23, branch `mp/r3e-19-witness`; multiplayer R3E-19, design 6.1, 7.15, edge cases 3, 7b, 7c; no player-visible change outside a race save, and no window shows a mark yet]
+## MP-WITNESS: a changed file in a rival's folder is noticed, marked and not used [BUILT 2026-12-23, branch `mp/r3e-19-witness`; multiplayer R3E-19, design 6.1, 7.15, edge cases 3, 7b, 7c; shown by MP-RACE-NOTES; no player-visible change outside a race save]
 
 What: the import notes in `Parsek/Race/rivals/<short>/witness.cfg` the SHA-256 of every standing it took
 (`RaceCore/WitnessLog.cs`, `RivalImport.Witness.cs`) and holds the shared folder against it. A changed file, two versions
@@ -3271,7 +3339,7 @@ In a race with an end date, a game that took an edited standing as its first sig
 `chain` after the repair, beside the right newest standing: the walk goes on to the last standing before the end and finds the pair again.
 
 Owed: ~~R3E-20 (the writer's game puts the file back)~~ (MP-SELF-HEAL; its `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
-`rivals/`); the Space Race window's sentence for a mark and for a disagreement (7.15), which no task of the plan names yet; T-37 (the changed-file scenario on the simulator); T-21 (windows to
+`rivals/`); T-37 (the changed-file scenario on the simulator); T-21 (windows to
 arm the `witness` facet of `raceparse.py`, report-only today); T-17's `noretakes-seen-first` folder, whose receipts can be written now.
 
 Gates: `RaceSyncWitnessTests`, `RaceSyncLoopbackTests`, `RaceSyncImportTests` (all faults, each read twice from the cache alone),

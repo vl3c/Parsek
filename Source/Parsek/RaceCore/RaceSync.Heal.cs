@@ -10,7 +10,7 @@ namespace Parsek
     // Only from here to there. What is lost here comes back in RaceSync.Rebuild.cs.
     internal static partial class RaceSync
     {
-        /// <summary>Another computer writes this player's files too. It lasts until the save is loaded again.</summary>
+        /// <summary>Another computer writes this player's files too. It lasts until the player presses Sync now or loads the save again.</summary>
         internal const string ReasonTwoComputers = "two-computers";
         /// <summary>Followed by the folder name of the save that this one is a copy of. Both would write as one player.</summary>
         internal const string SaveCopyPrefix = "save-copy:";

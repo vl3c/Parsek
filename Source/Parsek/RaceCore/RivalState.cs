@@ -90,6 +90,10 @@ namespace Parsek
         internal bool Failed;
         /// <summary>A folder of this rival could not be listed.</summary>
         internal bool Unlisted;
+        /// <summary>One of them is there and still could not be.</summary>
+        internal bool ListFailed;
+        /// <summary>The rival has standings, and the file that says whose they are is not here yet.</summary>
+        internal bool IsWithoutRecord;
         /// <summary>The standings were gone through, as far as they could be read.</summary>
         internal bool Walked;
         /// <summary>As <see cref="Walked"/>, and what could not be read had its polls. Nothing more is waited for.</summary>
@@ -118,7 +122,7 @@ namespace Parsek
         internal void BeginPoll()
         {
             Unanswered = 0;
-            Failed = Unlisted = Walked = Settled = IsThere = IsChecking = false;
+            Failed = Unlisted = ListFailed = IsWithoutRecord = Walked = Settled = IsThere = IsChecking = false;
             Turns = 0;
             Checked.Clear();
             Seqs = new List<int>();

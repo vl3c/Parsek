@@ -1551,7 +1551,15 @@ dates stay in the race (owner, 2026-11-15; 8, cases 6 and 7a).
 In a race save the existing Settings window gains a Multiplayer section: the shared folder
 location, the player's display name and look (both cosmetic, changeable to any free one; the
 change reaches the others with the player's next standing, 6.1),
-Sync now, and status text (last sync, rivals' last shared time, anything not yet complete).
+Sync now, and status text: how far the sharing is, in one line. "Up to date" is said only when nothing
+waits; otherwise the line says what is under way ("Receiving: 120 of 900 files are here.") or what it
+waits for and what the player can do about it. Nothing waits when the player's own flights are out and every
+rival's newest share was looked at and is all here; a mission whose files are missing or damaged can never go
+out, and the line says that instead. A folder that is named during a scene is shared in from the next one, and
+until then the line says so and Sync now is grey. Sync now also ends the two pauses that wait for
+the player: two computers wrote the same player's files (7.15), and the save is a copy (8 case 3a). It looks at the folder at once instead of within
+the minute, and once more for a press that comes while a look is under way. It is grey during a rewatch, like the other buttons there, and during a flight it leaves the folder alone
+(7.5). The rivals' last shared times are in the Space Race window.
 
 **Changing the location in Settings** (owner ruling 2026-11-14). The location can be edited at
 any time; the new one is validated before it is accepted:
@@ -1741,9 +1749,11 @@ pad (a circle around the pad's spawn point) and the runway (the whole strip, not
 threshold), and for each stock alternate site its pad or airstrip, each with a margin.
 Proposed sizes: 100 m around a pad; the strip's own length and width plus 50 m around a
 runway. Because they are in
-the site table, every game agrees on them. (The table built first, 2026-12-22, holds the four sites'
-areas only; the task that keeps launch areas clear, R3W-12, decides how the stock alternate sites'
-areas join it.) They are the exclusion areas of section 7.7.
+the site table, every game agrees on them. The alternate sites' areas count in every race, also in one
+that does not use those sites and in a game without the expansion. The two pads (desert, Woomerang) have
+the 100 m circle. The far ends of the two airfields' strips are not measured, so the Dessert airfield and
+the Island airfield each have a circle of 2 km around the point a plane starts from, wide enough for the
+whole strip and some land around it. They are the exclusion areas of section 7.7.
 
 **Equal science at every site.** The KSC area and its buildings are science locations of
 their own (the KSC biome and the building mini-biomes), worth real science in the first hours
@@ -2150,6 +2160,19 @@ Rival ghosts play at the game dates they were recorded, against the local player
   only flyable vessels a rival left behind (landers, stations, rovers, bases) leave a
   leftover, and the exporter lists no debris in `LEFTOVERS`, so a rival's spent stages do
   not clutter the sky. Debris still plays with its parent while the flight itself replays.
+
+  How it is built (R3W-11, R3W-12), as rules for the player:
+  - The map and the Tracking Station show every leftover from the moment its flight is over, wherever it is.
+    Nothing is loaded for that: the mission's file says the last orbit or the last place on the ground.
+  - In flight, a leftover is drawn as a ghost when the player comes near: its files are opened from 150 km on, and a
+    ghost is drawn from 120 km on.
+  - A craft on its way out of a planet's or moon's reach is shown until it crosses the edge of that reach
+    (the sphere of influence) and is gone from there: no shared file says where it goes next. A moon it
+    would meet on its orbit is not seen either; its owner's game shows both.
+  - When a scene holds as many ghosts as it may (24), eight places are kept for flights under way, so parked
+    stations never keep a launch from being seen.
+  - A craft whose last recorded place is more than 1 km from the place where it came to rest has its icon at the
+    right place and no ghost, rather than a ghost in the wrong one.
 - **Flags** are the exception the owner asked for: a rival's flag can be walked up to and read. It
   goes at the date a kerbal took it down, or the owner removed it in the Tracking Station, or it was
   knocked over in a flight that is shared. A
@@ -2163,13 +2186,14 @@ Rival ghosts play at the game dates they were recorded, against the local player
   stock lets a player switch to, recover and target, and whose stock states re-enable taking it
   down. A replica has none of those problems by construction: nothing to strip at save, nothing in
   the vessel list, nothing a contract or a stock action can find, and no collider to trip over. The
-  model is a ghost clone of the stock `flag` part (stock's own `FlagSite.CreateFlag` instantiates
-  that part's prefab; decompiled, KSP 1.12.5), painted by the code that already paints flag
-  textures on ghosts. The stock plaque dialog's entry `FlagPlaqueDialog.Spawn(string, string,
-  Callback)` is public and shows exactly the text it is given, so it is expected to serve; spike S7
-  confirms both by eye and sets the click range. If the dialog cannot, a rival's plaque is read in
-  one small stock-styled Parsek popup opened by the same click: the fourth new-window exception the
-  owner allows, and only in that case (owner, 2026-11-15; section 0).
+  model is a copy of the stock `flag` part's own, posed as stock's planting animation leaves it (spike
+  S7; as built, R3W-24).
+  - It is drawn within 2.5 km of the player's vessel. A left or right click on it from up to 50 m opens the
+    stock plaque dialog, with the rival's name for the place, the text without formatting tags, and a last
+    line that says which kerbal of which player planted it. The controls answer again when it is closed.
+  - The Parsek popup that was allowed in case the stock dialog could not show the text is not needed.
+  - It stands at the height it was planted at, so with other terrain detail settings than the rival's it can be a
+    little too high or too low.
 - **Launch areas stay clear** (owner ruling 2026-11-14). Whatever a rival left inside a launch
   area (section 7.3) is not shown to other players: no leftover, no map icon, no orbit or
   surface marker, no flag. The rule is: a rival leftover whose position is inside a launch
@@ -2420,8 +2444,10 @@ the final board.
   the folder cannot count.
 - **The clock is the writer's own.** A standing stamped before the end that a machine first sees
   more than 1 hour after the end date (a tunable constant) is marked "arrived late" on every
-  machine that saw it late (7.12). It still counts, so a final board can still change after the
-  end date, when such a file arrives. Among friends a wrong clock is visible and talked about; a
+  machine that saw it late (7.12). The hour is for a sync that is slow: a share of the last evening
+  gets no mark. "First saw" is the earliest time the machine saw the date in any share of that player from
+  before the end. A machine that joined later, or that lost its copy, says nothing about what it saw then.
+  A late share still counts, so a final board can still change after the end date, when such a file arrives. Among friends a wrong clock is visible and talked about; a
   group that wants more gets it from the hardening steps of 7.15.
 - **Said once.** "The race is over" is posted once for the end date, not once per session: a
   game started a week later says nothing again, because the local race file remembers the
@@ -2714,7 +2740,14 @@ from the setup dialog, both would score 0 and nobody would hold the orbit. A per
 joins a test game by hand plays by the same rules as the harness's players (8, case 38).
 
 A standing stamped before the end date that the local machine first saw more than 1 hour
-after it is marked "arrived late" locally (7.10).
+after it is marked "arrived late" locally (7.10), on each of its dates: "Shared before the end, and here only
+after it."
+
+What is known of a player's files is said at the player's name, with the settings and mods, and never moves a
+point: files in the folder were changed and how it was noticed (7.15); the player saw another version of
+somebody's share than this game did; the player has a newer Parsek; and which parts of the player's ships this
+game does not have, known once one of their flights was opened here. A planet that is missing needs no such line:
+a game with other planets cannot join (7.2).
 
 ### 7.13 The Space Race window
 
@@ -2968,7 +3001,7 @@ is the one place where what a machine remembers decides what it scores (principl
    copy the save and play it in one place at a time (7.2).
 3a. **I copied my race save under another name on the same PC.** Both would write as me. The copy
    notices that the save it came from is still there: it shares nothing, and the status line and
-   the Continue page say "paused: this save is a copy of ...". Sync now in the one I want to keep
+   the Continue page say that it is a copy. Sync now in the one I want to keep
    goes on with it. A save that was only renamed goes on at once.
 4. **Two joiners claim one slot or one look.** Section 7.3: the later joiner moves to the next free
    site if they have not launched yet, else both keep it (owner, 2026-12-22); a

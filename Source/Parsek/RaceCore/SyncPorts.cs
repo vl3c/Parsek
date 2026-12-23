@@ -83,13 +83,18 @@ namespace Parsek
         /// <summary><see cref="IPublicStateSource.DiscardsByPlayer"/> as the save was loaded.</summary>
         internal int LoadedDiscards;
         internal readonly RivalImport Rivals = new RivalImport();
-        internal readonly OwnHeal Heal = new OwnHeal();
+        internal OwnHeal Heal = new OwnHeal();
         /// <summary>
         /// The folder name of the save that this one is a copy of, which is still there: then nothing is shared from here.
         /// Null when it is none. Asked once in a visit of the save.
         /// </summary>
         internal string CopyOf;
         internal bool CopyAsked;
+        /// <summary>
+        /// By rival, the parts of their ships that this install lacks: of the flights that were opened in this visit
+        /// of the save, so that a scene that draws no rivals knows what the ones before it found.
+        /// </summary>
+        internal readonly Dictionary<string, SortedSet<string>> MissingParts = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -123,7 +128,9 @@ namespace Parsek
         internal string LastStandingDigest;
         /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>
         internal RaceTold Told;
-        /// <summary>The save's folder name, when <c>local.cfg</c> has to be told; else null.</summary>
+        /// <summary>The save's folder name.</summary>
+        internal string SaveFolder;
+        /// <summary>The same, when <c>local.cfg</c> has to be told as the scene begins; else null.</summary>
         internal string NewSaveFolder;
         /// <summary>False: this game joined and does not know yet what its rivals shared. Null for a race's creator.</summary>
         internal bool? FirstImportDone;
@@ -187,6 +194,13 @@ namespace Parsek
         /// <summary>Of the rivals' files: how many are here, and how many there are with those still to come ("receiving n of m").</summary>
         internal int FilesDone;
         internal int FilesTotal;
+        /// <summary>
+        /// A rival's newest share is not in effect because it is not all there, or a file of the one that is lacks here.
+        /// What was refused, or written by a newer Parsek, is no part of it: nothing more comes of it.
+        /// </summary>
+        internal bool IsArriving;
+        /// <summary>The player's missions with a flight that is in no share and will not be: its files are missing or cannot be used.</summary>
+        internal int NeverOut;
         /// <summary>The look this player gets from the next load on, because an earlier joiner has the chosen one; -1 when it stays.</summary>
         internal int NewLook = -1;
         /// <summary>Null when the race's file did not read or names a ladder of a newer build.</summary>

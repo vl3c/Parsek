@@ -73,7 +73,7 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>One scene, stayed in until everything is done.</summary>
-        private void Scene(bool inFlight = false, bool leaves = false, string newSaveFolder = null)
+        private void Scene(bool inFlight = false, bool leaves = false, string newSaveFolder = null, bool syncNow = false)
         {
             logLines.Clear();
             messages.Clear();
@@ -87,12 +87,19 @@ namespace Parsek.Tests.Race
             driver.OnSessionStart(source, clock, transport, new SyncInputs
             {
                 PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = race, Memory = memory, SharedThrough = through,
-                LastStandingDigest = local.LastStandingDigest, NewSaveFolder = newSaveFolder,
+                LastStandingDigest = local.LastStandingDigest, SaveFolder = "Race 2", NewSaveFolder = newSaveFolder,
                 LoadedSave = memory.LoadedContent == null && !memory.FilesRead, InFlight = inFlight || leaves,
                 Look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 },
             });
             for (int frame = 0; driver.Step(); frame++)
                 Assert.True(frame < 1000, "it does not end");
+            if (syncNow)
+            {
+                messages.Clear();
+                driver.RequestSyncNow();
+                for (int frame = 0; driver.Step(); frame++)
+                    Assert.True(frame < 1000, "it does not end");
+            }
             if (leaves)
                 driver.Leave(60000);
             driver.Stop();
@@ -664,6 +671,49 @@ namespace Parsek.Tests.Race
             Assert.Equal(new[] { 1, 2 }, Seqs(true));
         }
 
+        // catches: a stop that a player who closed the other game cannot end, or one that ends for good.
+        [Fact]
+        public void SyncNow_EndsTheStop_AndItIsSaidAgainWhenItComesBack()
+        {
+            Share(1);
+            string path = Newest("000001.pstd");
+            PutBackTwice(path);
+            for (int stops = 0; stops < 2; stops++)
+            {
+                store.Write(Pc, path, Other);
+                AMinuteLater();
+                AMinuteLater();
+                Assert.Equal(new[] { RaceSync.MessageTwoComputers }, messages);
+                Scene(syncNow: true);
+                AssertSaid("sharing goes on after the stop for two computers");
+                Assert.DoesNotContain("reason=two-computers", memory.LoggedShare);
+                Assert.Empty(messages);
+                // Twice more, by the same rule.
+                AMinuteLater();
+                Assert.Equal(new[] { RaceSync.MessagePutBack }, messages);
+                store.Write(Pc, path, Other);
+                AMinuteLater();
+                AMinuteLater();
+                Assert.Equal(new[] { RaceSync.MessagePutBack }, messages);
+            }
+        }
+
+        // catches: a press while a file is waited for that makes the wait begin anew.
+        [Fact]
+        public void SyncNow_WithoutAStop_ForgetsNothing()
+        {
+            Share(1);
+            string path = Newest(".prec");
+            byte[] was = TakeAway(path);
+            Scene();
+            clock.AdvanceReal(TimeSpan.FromSeconds(30));
+            Scene(syncNow: true);
+            Assert.Null(There(path));
+            clock.AdvanceReal(TimeSpan.FromSeconds(30));
+            Scene();
+            Assert.Equal(was, There(path));
+        }
+
         [Fact]
         public void AFileThatStayedRightForLong_StartsAnew()
         {
@@ -752,15 +802,39 @@ namespace Parsek.Tests.Race
             Assert.StartsWith("Held reason=save-copy:Race 1", memory.LoggedShare);
         }
 
+        // catches: a copy that shares after Sync now, and is a copy again after the next load.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void SyncNow_TakesTheCopyOver(bool inFlight)
+        {
+            memory.CopyOf = "Race 1";
+            Scene();
+            Assert.Empty(Seqs(true));
+            Assert.NotEqual("Race 2", SaveNamedInLocalCfg());
+            Scene(inFlight, syncNow: true);
+            AssertSaid("this save is no copy any more: of=Race 1");
+            Assert.Null(memory.CopyOf);
+            Assert.Equal("Race 2", SaveNamedInLocalCfg());
+            Assert.Equal(inFlight ? new int[0] : new[] { 1 }, Seqs(true));
+            Scene();
+            Assert.Equal(new[] { 1 }, Seqs(true));
+        }
+
         [Fact]
         public void TheSavesFolderName_IsWrittenIntoLocalCfg()
         {
             Scene(newSaveFolder: "Race 2");
+            Assert.Equal("Race 2", SaveNamedInLocalCfg());
+        }
+
+        private string SaveNamedInLocalCfg()
+        {
             ConfigNode node;
             RaceLocal local;
             Assert.True(RaceSession.TryReadNode(folder, "local.cfg", out node, out _));
             Assert.True(RaceManifestCodec.TryReadLocal(node, out local, out _));
-            Assert.Equal("Race 2", local.SaveFolder);
+            return local.SaveFolder;
         }
 
         private RaceFolder WriteSave(string name, RaceCreatePlan plan, string playerId = null)

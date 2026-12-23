@@ -53,6 +53,8 @@ namespace Parsek
         private bool stopped;
         /// <summary>No race file could be written when it was last asked.</summary>
         private bool frozen;
+        /// <summary>The player asked for a poll now.</summary>
+        private bool requested;
         private DateTime lastLook, lastPoll;
         /// <summary><see cref="IPublicStateSource.ChangeToken"/> at the last run; null when it failed in a flight.</summary>
         private ulong? sharedToken;
@@ -72,8 +74,33 @@ namespace Parsek
         /// <summary><see cref="SyncMemory.Final"/>.</summary>
         internal RaceFinal Final => inputs?.Memory.Final;
 
+        /// <summary><see cref="SyncMemory.MissingParts"/>; null before the scene's exchange began.</summary>
+        internal Dictionary<string, SortedSet<string>> MissingParts => inputs?.Memory.MissingParts;
+
         /// <summary><see cref="SyncMemory.SharedThrough"/>; 0 before the scene's exchange began.</summary>
         internal int SharedThrough => inputs?.Memory.SharedThrough ?? 0;
+
+        internal RaceSyncReport Report
+        {
+            get
+            {
+                string freeze;
+                bool may = RaceFreeze.WritesAllowed(out freeze);
+                return RaceSyncReport.Of(last, inputs != null && inputs.InFlight, lastPoll, may ? null : freeze,
+                    last == null ? RivalsLook.UnderWay : inputs.Memory.Rivals.LookAt(inputs.Memory.Shared, HasFolderWork));
+            }
+        }
+
+        /// <summary>
+        /// Looks at the shared folder as soon as nothing is at work any more, instead of within a minute. In a flight it
+        /// takes in what the save holds and leaves the folder alone, as every tick there. It also ends a pause that
+        /// waits for the player's word.
+        /// </summary>
+        internal void RequestSyncNow()
+        {
+            requested = true;
+            ParsekLog.Info(Tag, "Sync now requested");
+        }
 
         internal RaceSyncDriver(IRaceFolder folder)
         {
@@ -119,7 +146,7 @@ namespace Parsek
         /// <summary>A frame's worth of the work. False when there is none now; a later call may find some.</summary>
         internal bool Step()
         {
-            if (inputs == null || stopped || !HasWork && !frozen && !IsTimeToLook())
+            if (inputs == null || stopped || !HasWork && !frozen && !requested && !IsTimeToLook())
                 return false;
             Guarded(() =>
             {
@@ -139,7 +166,9 @@ namespace Parsek
                     Poll();
                     return;
                 }
-                if (!inputs.Leaving && IsTimeToLook())
+                if (requested && !HasWork && !inputs.Leaving)
+                    Poll();
+                else if (!inputs.Leaving && IsTimeToLook())
                     Look();
                 if (preparing)
                     PrepareSome();
@@ -183,12 +212,36 @@ namespace Parsek
         /// <summary>A poll begins: the folder is asked anew, and what failed is tried again.</summary>
         private void Poll()
         {
+            if (requested)
+                EndPauses();
+            requested = false;
             lastLook = lastPoll = ports.Clock.UtcNow;
             ports.Own.RetryFailed();
             if (!inputs.InFlight)
                 inputs.Memory.Shared = null;
             noteSync = !inputs.InFlight && ports.Transport != null;
             BeginRun();
+        }
+
+        /// <summary>
+        /// The two pauses that wait for the player's word: two computers wrote as this player, and the save is a copy
+        /// of another. Sync now says that this is the game to go on with (design 7.15).
+        /// </summary>
+        private void EndPauses()
+        {
+            SyncMemory memory = inputs.Memory;
+            if (memory.Heal.IsStopped)
+            {
+                memory.Heal = new OwnHeal();
+                // Should it stop once more, that is news again.
+                memory.Warned.Remove(RaceSync.ReasonTwoComputers);
+                ParsekLog.Info(Tag, "sharing goes on after the stop for two computers");
+            }
+            if (memory.CopyOf == null)
+                return;
+            ParsekLog.Info(Tag, "this save is no copy any more: of=" + memory.CopyOf);
+            memory.CopyOf = null;
+            NoteLocal(RaceManifestCodec.KeySaveFolder, inputs.SaveFolder);
         }
 
         private void BeginRun()

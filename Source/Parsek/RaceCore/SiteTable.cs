@@ -115,6 +115,41 @@ namespace Parsek
             new SiteRow(3, -166.56, 716.0, 0.59f, 0.73f, 0.63f),
         };
 
+        /// <summary>
+        /// The launch sites outside the space centers (<c>LaunchSiteExclusionZones.FallbackAltSiteCircles</c>
+        /// has where they were measured), in every race alike, also where a game does not have them. The far
+        /// ends of the two airfields' strips are not measured, so each gets a circle that holds the whole strip.
+        /// </summary>
+        internal static readonly IReadOnlyList<LaunchArea> OtherLaunchAreas = new[]
+        {
+            LaunchArea.Circle(-6.5604, -143.9500, SiteRow.PadAreaRadiusMeters),
+            LaunchArea.Circle(45.2897, 136.1103, SiteRow.PadAreaRadiusMeters),
+            LaunchArea.Circle(-6.5998, -144.0406, AirfieldAreaRadiusMeters),
+            LaunchArea.Circle(-1.5178, -71.9103, AirfieldAreaRadiusMeters),
+        };
+
+        internal const double AirfieldAreaRadiusMeters = 2000.0;
+
+        /// <summary>The stock home body, which every site stands on.</summary>
+        internal const string BodyName = "Kerbin";
+        private const double BodyRadiusMeters = 600000.0;
+
+        /// <summary>Whether a place is inside a launch area of a race, at one of the four space centers or at
+        /// another launch site: nothing a rival left there is shown (design 7.3, 7.7).</summary>
+        internal static bool IsInLaunchArea(string bodyName, double latitude, double longitude)
+        {
+            if (bodyName != BodyName)
+                return false;
+            foreach (SiteRow row in KerbinEquator1)
+                foreach (LaunchArea area in row.LaunchAreas)
+                    if (LaunchAreaGeometry.Contains(area, latitude, longitude, BodyRadiusMeters))
+                        return true;
+            foreach (LaunchArea area in OtherLaunchAreas)
+                if (LaunchAreaGeometry.Contains(area, latitude, longitude, BodyRadiusMeters))
+                    return true;
+            return false;
+        }
+
         /// <summary>The rows of a table, indexed by slot; null for an id this build does not know.</summary>
         internal static IReadOnlyList<SiteRow> Get(string siteTableId)
             => siteTableId == RaceFormat.SiteTableKerbinEquator1 ? KerbinEquator1 : null;

@@ -40,7 +40,7 @@ namespace Parsek
         private int poll;
         private DateTime pollAt;
 
-        /// <summary>Two computers write the shared files. Nothing goes there any more in this visit of the save.</summary>
+        /// <summary>Two computers write the shared files. Nothing goes there any more until this is another <see cref="OwnHeal"/>.</summary>
         internal bool IsStopped { get; private set; }
 
         internal void BeginPoll(DateTime now)

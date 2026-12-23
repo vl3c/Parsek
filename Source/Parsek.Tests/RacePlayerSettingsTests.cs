@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Parsek.Tests.Generators;
+using Parsek.Tests.Race.Sim;
 using Xunit;
 using static Parsek.Tests.Generators.InMemoryRaceFolder;
 
@@ -73,6 +74,28 @@ namespace Parsek.Tests
             Assert.Equal(1, next.Look);
             Assert.Equal("2026-12-22T19:00:00Z", next.Local.LastSyncRealTime);
             Assert.True(next.Local.FirstImportDone);
+        }
+
+        // catches: the line and Sync now going on about the folder that the scene began with.
+        [Fact]
+        public void ANewFolder_IsSharedInFromTheNextScene_AndSyncNowSaysSo()
+        {
+            var memory = new SyncMemory();
+            Action<RaceSession> start = s => s.StartSync(new FakePublicState(memory.Files),
+                new FakeRaceTransport(new FakeSyncedStore(SimSchedule.FromSeed(1)), "pc", own), memory, null, default(StandingGame), false, false, null);
+            Assert.False(session.FolderWaitsForNextScene);
+            start(session);
+            Assert.False(session.FolderWaitsForNextScene);
+            Assert.Null(SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.SyncNow));
+            Assert.Null(Set("C:\\Sync\\Race"));
+            Assert.False(session.FolderWaitsForNextScene);
+            Assert.Null(Set(NewPath));
+            Assert.True(session.FolderWaitsForNextScene);
+            Assert.Equal(RaceSettingsText.NextScene, SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.SyncNow));
+            Assert.Null(SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.Check));
+            RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
+            start(next);
+            Assert.False(next.FolderWaitsForNextScene);
         }
 
         [Fact]

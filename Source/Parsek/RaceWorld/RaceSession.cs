@@ -84,6 +84,15 @@ namespace Parsek
             return HasFolder && local != null ? RaceMainThreadTransport.Open(Local.SharedFolderPath, local) : null;
         }
 
+        private bool isSharing;
+        private string sharesIn;
+
+        /// <summary>
+        /// A folder was named, or another one, since this scene's exchange began. That one stays with the folder it
+        /// began with, so the new one waits for the next scene.
+        /// </summary>
+        internal bool FolderWaitsForNextScene => isSharing && HasFolder && Local.SharedFolderPath != sharesIn;
+
         /// <summary>
         /// Starts this session's exchange; <see cref="RaceSyncDriver.OnSessionStart"/> says when.
         /// </summary>
@@ -98,6 +107,8 @@ namespace Parsek
             StandingGame game, bool inFlight, bool loadedSave, string saveFolder)
         {
             string newSaveFolder = RaceSaveCopy.Check(folder, Link, Local, saveFolder, memory, RaceSaveScan.Read);
+            isSharing = true;
+            sharesIn = transport != null ? Local.SharedFolderPath : null;
             Sync.OnSessionStart(source, new RaceClock(), transport, new SyncInputs
             {
                 PlayerId = Link.PlayerId,
@@ -105,6 +116,7 @@ namespace Parsek
                 InFlight = inFlight,
                 SharedThrough = SharedThrough,
                 LoadedSave = loadedSave,
+                SaveFolder = saveFolder,
                 NewSaveFolder = newSaveFolder,
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
                 Race = Manifest,

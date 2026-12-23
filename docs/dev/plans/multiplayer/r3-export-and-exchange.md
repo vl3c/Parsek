@@ -1918,10 +1918,11 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     unknown one; and the stop. The player's word is "game".
   - **Two PCs on one seat:** one goes on and the other is stopped or held. Now and then both stop; the next load of one goes on.
     A rival who took the other PC's file of a number goes by the own ones again from the second standing after it (R3E-19).
-  - **Owed to R4-09:** Sync now has to put a new `OwnHeal` in `SyncMemory.Heal` before `RaceSyncDriver.Poll`, which ends the
-    stop; in a copy also to write its own name as `saveFolder` and clear `SyncMemory.CopyOf` and `CopyAsked`. The status
-    texts for the reasons `two-computers` and `save-copy:<name>`. The cells "Sync now puts back twice more" and "Sync
-    now takes the copy over" come with it. **R1-26:** the Continue page's note for a copy.
+  - **Sync now** (`RaceSyncDriver.EndPauses`) puts a new `OwnHeal` in `SyncMemory.Heal`, only after a stop: a press while a
+    file is waited for must not make the wait begin anew. In a copy it clears `SyncMemory.CopyOf` and writes the save's own name; `CopyAsked`
+    stays, so that a name that could not be written is written in the next scene. The status texts are in `RaceSettingsText.Waits`.
+    The copy's line does not name the other save.
+  - **R1-26:** the Continue page's note for a copy.
   - **For T-25:** `sync` twice, with 45 seconds between, puts back a file that a step deleted from the own subfolder.
   - **Simulator:** the runs that fail on R3E-19's or R3E-21's side are in the todo entry.
 

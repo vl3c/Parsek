@@ -10,8 +10,8 @@ Not released yet.
 
 - **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create, join or
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
-- **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, your name,
-  your color and your suit. (MP-SETTINGS-SECTION)
+- **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, how sharing
+  stands with a Sync now button, your name, your color and your suit. (MP-SETTINGS-SECTION)
 - **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.
   (MP-SETTINGS-HEIGHT)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their
@@ -27,7 +27,9 @@ Not released yet.
 - **When a multiplayer game's end date has passed, the Space Race window and a message name the
   winner.** You can play on, and see both the final board and the present one. (MP-RACE-END)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
-  at the date they were flown, each in its owner's name, color and suit. (MP-RIVALS-IN-FLIGHT)
+  in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
+- **Your rivals' flags stand where they were planted, and a click opens the plaque.**
+  (MP-RIVAL-FLAGS)
 
 ## 1.0.6
 

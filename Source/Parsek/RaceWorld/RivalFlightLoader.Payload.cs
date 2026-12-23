@@ -503,7 +503,7 @@ namespace Parsek
                 OrbitSegments = decoded.OrbitSegments,
                 TrackSections = decoded.TrackSections
             };
-            var edges = new List<double> { flight.StartUT, flight.EndUT };
+            var edges = new List<double> { flight.StartUT, flight.FlightEndUT };
             long perQuestion = decoded.OrbitSegments.Count * SegmentUnitsPerQuestion
                 + decoded.TrackSections.Count * SectionUnitsPerQuestion;
             AddEnds(edges, decoded.Points);

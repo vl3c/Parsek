@@ -165,6 +165,86 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void WhatTheFlightsLeft_IsOnThem_ButNotOnALaunchPad()
+        {
+            const double pad = -74.5575;
+            RacePlayerBuilder cy = race.Player("Cy")
+                .Fly(RaceFolderBuilder.Flight("orbit", 10, 20).WithTerminalState((int)TerminalState.Orbiting)
+                    .WithTerminalOrbit("Kerbin", 700000, 0.01, 5, 0, 0, 0.2, 20))
+                .Fly(RaceFolderBuilder.Flight("pad", 30, 40).WithTerminalState((int)TerminalState.Landed)
+                    .WithTerminalPosition("Kerbin", -0.0972, pad, 70))
+                .Fly(RaceFolderBuilder.Flight("near", 50, 60).WithTerminalState((int)TerminalState.Landed)
+                    .WithTerminalPosition("Kerbin", 0.0, pad, 70))
+                .Fly(RaceFolderBuilder.Flight("gone", 70, 80).WithTerminalState((int)TerminalState.Recovered))
+                .Fly(RaceFolderBuilder.Flight("quiet", 90, 100).WithTerminalState((int)TerminalState.Orbiting)
+                    .WithTerminalOrbit("Kerbin", 700000, 0.01, 5, 0, 0, 0.2, 100))
+                .Share("2026-12-22T19:20:00Z").Says(s =>
+                {
+                    s.Leftovers.Clear();
+                    foreach (string id in new[] { "gone", "near", "orbit", "pad" })
+                        s.Leftovers.Add(new StandingLeftover
+                        {
+                            RecordingId = id, FromUT = 100, UntilUT = id == "near" ? 500 : (double?)null, TypeName = "Lander",
+                        });
+                });
+            new RivalCacheBuilder(cy).WriteTo(folder);
+
+            RivalStore store = Build();
+
+            Assert.Equal(new double?[] { RivalLeftover.OpenEndUT, null, 500, null, null }, store.Flights.Select(f => f.Header.LeftoverUntilUT));
+            Assert.All(store.Flights, f => Assert.True(f.Playable, f.UnplayableReason));
+            Assert.Equal(VesselType.Lander, store.Flights[0].Header.LeftoverType);
+            Assert.DoesNotContain(folder.Reads, p => p.EndsWith(".prec") || p.EndsWith(".craft"));
+            Assert.EndsWith(" leftovers=2 flags=0 notLeft[ending]=1 notLeft[launch-area]=1", BuiltLine());
+        }
+
+        [Fact]
+        public void LeftoversPastTheLimitOfARival_AreNotShown()
+        {
+            int count = RivalStore.MaxLeftoversPerRival + 2;
+            string[] ids = Enumerable.Range(0, count).Select(i => "f" + i.ToString("D3")).ToArray();
+            RacePlayerBuilder cy = race.Player("Cy").Fly(ids.Select((id, i) => RaceFolderBuilder.Flight(id, 10 * i, 10 * i + 5)
+                    .WithTerminalState((int)TerminalState.Orbiting).WithTerminalOrbit("Kerbin", 700000, 0.01, 5, 0, 0, 0.2, 10 * i + 5)).ToArray())
+                .Share("2026-12-22T19:20:00Z").Says(s =>
+                {
+                    s.Leftovers.Clear();
+                    s.Leftovers.AddRange(ids.Select(id => new StandingLeftover { RecordingId = id, FromUT = 0 }));
+                });
+            new RivalCacheBuilder(cy).WriteTo(folder);
+
+            Assert.Equal(count, Build().Flights.Count);
+            Assert.EndsWith(" leftovers=300 flags=0 notLeft[too-many]=2", BuiltLine());
+        }
+
+        [Fact]
+        public void TheFlagsOfARival_AreThere_WithTheirFlightOrWithout()
+        {
+            RacePlayerBuilder cy = race.Player("Cy").Fly(RaceFolderBuilder.Flight("walk", 10, 20)).Share("2026-12-22T19:20:00Z").Says(s =>
+            {
+                s.Flags.Clear();
+                foreach (string id in new[] { "other", "walk", "walk" })
+                    s.Flags.Add(new StandingFlag
+                    {
+                        RecordingId = id, SiteName = "Hill", PlacedBy = "Jeb", Plaque = "Hi", FlagUrl = "", BodyName = "Mun",
+                        Latitude = 1.0 + s.Flags.Count, Longitude = 2.0, Altitude = 3.0, Rotation = new[] { 0.0, 0.0, 0.0, 1.0 }, UT = 15.0 + s.Flags.Count,
+                    });
+                s.Flags.Add(new StandingFlag
+                {
+                    RecordingId = "walk", SiteName = "", PlacedBy = "", Plaque = "", FlagUrl = "", BodyName = "Kerbin",
+                    Latitude = -0.0972, Longitude = -74.5575, Altitude = 3.0, Rotation = new[] { 0.0, 0.0, 0.0, 1.0 }, UT = 19.0,
+                });
+            });
+            new RivalCacheBuilder(cy).WriteTo(folder);
+
+            RivalStore store = Build();
+
+            Assert.Equal(new[] { "other", "walk", "walk" }, store.Flags.Select(f => f.RecordingId));
+            Assert.All(store.Flags, f => Assert.Equal(cy.Id, f.PlayerId));
+            Assert.Equal("Hi\n\nPlanted by Jeb (Cy)", store.Flags[0].PlaqueText);
+            Assert.EndsWith(" flags=3 notPlanted[launch-area]=1", BuiltLine());
+        }
+
+        [Fact]
         public void MissionFilesPastTheLimitOfARival_AreNotRead()
         {
             var cache = new RivalCacheBuilder(ana);

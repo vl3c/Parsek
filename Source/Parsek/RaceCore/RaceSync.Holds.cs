@@ -32,6 +32,10 @@ namespace Parsek
         /// </summary>
         internal static readonly TimeSpan HistoryArrivesIn = TimeSpan.FromDays(3);
 
+        /// <summary>A Re-Fly is under way: its attempt is not decided yet, so what the save holds is no state to share.</summary>
+        internal const string ReasonReFly = "re-fly";
+        /// <summary>A flight's files are not written yet: the game does that when it saves.</summary>
+        internal const string ReasonFilesDirty = "files-dirty";
         internal const string HoldInFlight = "in-flight";
         internal const string HoldLeaving = "leaving";
         internal const string HoldAsking = "asking";
@@ -164,6 +168,26 @@ namespace Parsek
             SharedOwnFiles shared = inputs.Memory.Shared;
             return inputs.Memory.Files.IsCopiedOut(name)
                 || ports.Transport != null && (shared == null || shared.Stop != null || shared.Names.Contains(name));
+        }
+
+        /// <summary><see cref="SyncResult.NeverOut"/>.</summary>
+        private static int CountNeverOut(SyncInputs inputs, PublicState state)
+        {
+            int count = 0;
+            if (state == null)
+                return count;
+            Standing latest = inputs.Mirror.Latest;
+            Dictionary<string, double> newest = EndsOf(latest);
+            foreach (PublicTreeNotReady held in state.NotReadyTrees)
+            {
+                if (held.CanPass)
+                    continue;
+                bool isNotOut = held.Recordings == null ? latest == null || !latest.Recordings.Exists(r => r.TreeId == held.TreeId)
+                    : new List<PublicRecording>(held.Recordings).Exists(r => IsNotOut(r.Id, r.EndUT, newest, inputs.Mirror));
+                if (isNotOut)
+                    count++;
+            }
+            return count;
         }
 
         /// <summary>

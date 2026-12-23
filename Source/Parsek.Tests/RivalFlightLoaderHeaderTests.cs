@@ -167,7 +167,7 @@ namespace Parsek.Tests
             Assert.Equal("Ship ship", headers[0].VesselName);
             Assert.False(headers[0].ParentAnchored);
             Assert.True(headers[1].ParentAnchored);
-            Assert.Null(headers[1].Leftover);
+            Assert.Null(headers[1].LeftoverUntilUT);
             Assert.Contains(logLines, l => l.Contains("[RivalStore] Tree headers: player=ana tree=t1 flights=2 unplayable=0"));
             Assert.Empty(RecordingStore.CommittedRecordings);
             Assert.Empty(RecordingStore.CommittedTrees);
