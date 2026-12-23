@@ -6,7 +6,11 @@ namespace Parsek
     {
         /// <summary>From the save's race directory. A file that is there under the name is never written over.</summary>
         ToShared,
-        /// <summary>Into the save's race directory, in the place of what is there.</summary>
+        /// <summary>
+        /// Into the save's race directory, in the place of what is there. Where that is a file with the bytes
+        /// <see cref="RaceCopyRequest.Proof"/> asks for, it stays and the shared one is not looked at; one with
+        /// other bytes is removed first.
+        /// </summary>
         ToLocal,
     }
 
@@ -36,7 +40,10 @@ namespace Parsek
         internal string Reason;
         /// <summary>Of a listing: sorted, and none when there is no such folder.</summary>
         internal string[] Names;
-        /// <summary>Of a copied file.</summary>
+        /// <summary>
+        /// Of a copied file, and with <see cref="RaceReadReasons.OtherBytes"/> of the bytes that were found:
+        /// the same ones for long are no file that is still arriving.
+        /// </summary>
         internal string Proof;
     }
 

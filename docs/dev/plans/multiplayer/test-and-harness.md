@@ -705,13 +705,13 @@ Dropped: replaced by R1-06 (OV-11).
   - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field.
     Receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
     yet; the export brings each when its task lands, and `Says(...)` puts a mark into a standing until then.
-    `EditedNewest`, `TwoMachines`, `DeletedLatest`, `FutureStamp`, `Placeholder` and `NameWithTags`
-    read as sound today and wait for R3E-16, R3E-18 and R3E-19; `InfinityInTree` waits for R3W-03's
-    header check.
+    `EditedNewest`, `TwoMachines`, `DeletedLatest` and `FutureStamp` read as sound today and wait for
+    R3E-19.
   - **Missions have no branch points** (`Fly(...)` takes flights alone); whoever first needs a
     separation or a dock in a shared tree adds them, through `ScenarioWriter.MaterializeTree`.
   - **The completeness cell** reads the reason constants of `RaceReadReasons`, `StandingCodec` and
-    `OwnMirror`; R3E-18 adds its type to `ReasonTables` and its verdict takes the place of the test's own.
+    `OwnMirror`, and since R3E-18 those of `RaceCfgText`, `RaceLinkCodec`, `RivalStandingCheck` and
+    `RivalFlightLoader`. What the import makes of every fault is the table `RaceSyncImportTests.Expected`.
 
 ### T-17 Committed shared-folder fixtures
 

@@ -129,6 +129,7 @@ namespace Parsek.Tests
             Assert.Equal("own/standings/000007.pstd", RacePaths.OwnStanding(7));
             string tree = RaceFileNames.Payload(new string('x', 40), Hash, ".cfg") + RaceFileNames.PartSuffix;
             Assert.InRange(("/" + RacePaths.SharedTrees(RaceIds.NewPlayerId()) + "/" + tree).Length, 0, RacePaths.LongestSharedPath);
+            Assert.InRange(("/Parsek/Race/" + RacePaths.RivalTrees(RacePaths.RivalFolder("p_0123456789")) + "/" + tree).Length, 0, RacePaths.LongestLocalPath);
         }
 
         [Fact]

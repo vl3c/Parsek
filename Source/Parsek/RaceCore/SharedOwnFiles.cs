@@ -16,12 +16,16 @@ namespace Parsek
         /// <summary>Why nothing goes out in this tick; null while it does.</summary>
         internal string Stop;
 
+        /// <summary>The folder is this race's: by its <c>race.cfg</c>, or by this player's folder when that file is gone.</summary>
+        internal bool IsThisRace;
         /// <summary>There is no <c>race.cfg</c>.</summary>
         internal bool NoRaceFile;
         /// <summary>The folder this player joined with is there.</summary>
         internal bool HasPlayerFolder;
         /// <summary>The names of the files there: standings, flights' files and tree files.</summary>
         internal readonly HashSet<string> Names = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>This player's standings there were listed. Without that nothing says that there is none.</summary>
+        internal bool StandingsListed;
         /// <summary>The highest number of a standing there; 0 with none, or when it could not be asked.</summary>
         internal int HighestSeq;
 

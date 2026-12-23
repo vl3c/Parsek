@@ -52,6 +52,12 @@ namespace Parsek
             }
         }
 
+        /// <summary>Until the bytes written so far are on the disk itself, and not in the system's memory.</summary>
+        internal virtual void FlushToDisk(FileStream stream)
+        {
+            stream.Flush(true);
+        }
+
         /// <summary>Without a lock: a sync program must be able to replace the file meanwhile.</summary>
         internal virtual Stream OpenRead(string path)
         {
