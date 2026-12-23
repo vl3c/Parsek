@@ -281,12 +281,18 @@ required = [
   # constrained -- so the hole was narrow -- but it was real, and it is cheap to close.
   # Armed as SEPARATE key=value fragments, so a token inserted between them on this line
   # cannot break the lane.
-  "sma=9076495318.36614",
+  # (last digits free: a loop switched on since REAIM-PAD-ALIGNED-WINDOWS-DRIFT leaves 1 ms later)
+  "sma=907649531[0-9]\\.",
   "ecc=0.5023",
   "xfer-vs-Moho@arrival=0m",
-  "xfer-vs-Moho@soi=9646663m \\(SOI=9646663\\)",
+  # Which of the two encounter checks answers, stock's (at the sphere, 9646663m) or the sampled one (its
+  # last sample, at Moho, 0m), turns on that last millisecond; the leg drawn ends on the sphere either
+  # way, `arriveAnchor=shell` above.
+  "xfer-vs-Moho@soi=(9646663|0)m \\(SOI=9646663\\)",
   # Cycle 0 re-aims to a real Moho encounter with no deviation...
-  "re-aimed transfer ready: departUT=3361722.05233201",
+  # The true windows (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): this lane switches the loop on.
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' Kerbin->Moho flies the TRUE WINDOWS: every 2918346\\.381[0-9]*s",
+  "re-aimed transfer ready: departUT=3361722\\.05[23]",
   "devFromRecorded=0s",
   "encounter=Moho",
   # ...and it only resolves because the eccentricity-scaled band is wide enough.

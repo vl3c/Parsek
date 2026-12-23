@@ -1382,9 +1382,16 @@ namespace Parsek
                 }
             }
 
+            // A kerbal's backpack, jetpack and parachute pack, from his inventory.
+            AddEvaPackModels(prefab, partNode, partName, persistentId, modelRoot, partRoot.transform,
+                cloneMap, ref meshCount, ref added);
+
             // Flag decals: stock paints the vessel's flag on its flight start, which a prefab
             // never runs, so the cloned flag quad would keep the model's black placeholder.
-            ApplyFlagDecals(partConfig, partNode, modelRoot, cloneMap, partName, persistentId);
+            // Stock looks each quad up under "model" (Part.FindModelTransform), where a kerbal's
+            // packs hang, and only then under "model01", his body (FlagDecal.UpdateFlagTexture).
+            ApplyFlagDecals(partConfig, partNode, prefab.transform.Find("model"), modelRoot,
+                cloneMap, partName, persistentId);
 
             // Fix up compound part visuals (fuel lines, struts) — CModuleLinkedMesh
             // normally stretches the line mesh at runtime; ghosts need manual fixup.
@@ -1531,7 +1538,7 @@ namespace Parsek
 
             if (hasRoboticModules)
                 roboticInfos = TryBuildRoboticInfos(
-                    prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap, partSize.Factor);
+                    prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap, partSize.Factor);
 
             // S3: discovered right after the robotic family and against the SAME resolved
             // hierarchy — needsFullHierarchy above already covers control surfaces and deployable

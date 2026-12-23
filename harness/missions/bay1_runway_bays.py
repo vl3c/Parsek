@@ -2,9 +2,10 @@
 
 Rolls a stock spaceplane out onto the Runway, stages it where it stands (brakes
 on, throttle zero) so Parsek's own first-staging-on-the-pad trigger starts the
-recording, cycles every cargo bay open and shut, and stops. The plane never
-moves: the bay animation is the subject. The scenario's seam steps then commit,
-Rewind-to-Launch and let the Space Center replay the recording as a ghost.
+recording, taxies it down the runway out of the launch-site circle (a flight that
+never leaves the circle replays with no ghost), stops it, and cycles every cargo
+bay open and shut: the bay animation is the subject. The scenario's seam steps then
+commit, Rewind-to-Launch and let the Space Center replay the recording as a ghost.
 
 A THIN shell: every decision is the pure ``mlib.bay1_decide`` machine and
 ``mlib.evaluate_bay1_assertions``; the connect, fly loop, logging and result
@@ -46,8 +47,11 @@ def make_control() -> mission_runner.MissionControl:
     # Raw kRPC. `read_vessel_name` is REQUIRED: the rollout gate compares the active
     # vessel's name with the expected one, and the "" UNREAD sentinel matches no
     # declared name, so without it the gate deadlocks into its named give-up.
+    # `read_aircraft` is REQUIRED too: heading, position and surface speed steer, measure
+    # and stop the taxi, and the machine refuses to stage on a dark channel.
     return mission_runner.KrpcMissionControl(use_mechjeb=False,
                                              read_vessel_name=True,
+                                             read_aircraft=True,
                                              client_name=MISSION_NAME)
 
 

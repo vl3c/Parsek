@@ -375,7 +375,7 @@ namespace Parsek.Tests
         }
 
         // Live instants of window w the census is read at: across the launch hold's SOI-exit repay
-        // (where the clock stands at the departure while live time runs; V10 jumped to D - 900),
+        // (the ship waits beside the launch planet there, so these read nothing; V10 jumped to D - 900),
         // at the departure and mid-transfer.
         private static readonly double[] CensusOffsetsBeforeDeparture = { 30000.0, 15000.0, 5000.0, 900.8, 300.0, 1.0, 0.0 };
 
@@ -407,16 +407,19 @@ namespace Parsek.Tests
             WindowOutcome o = SolveWindow(u.Plan, k, t, 0, d0, u.Schedule.TofSeconds);
             Assert.Null(o.Reason);
 
-            CensusReading? held = ReadCensus(u, o, t, d0 - 900.8);
-            Assert.True(held.HasValue);
-            // The clock stands at the recorded departure (the repay hold), 900.8 s short of the shift
-            // the ghost carries from the departure on.
-            Assert.Equal(u.Plan.RecordedDepartureUT, held.Value.LoopUT, 6);
-            Assert.False(held.Value.Result.OutsideSoi,
-                "census ratio " + held.Value.Result.Ratio.ToString("F4", IC) + " at a frame in the repay hold");
-            Assert.True(held.Value.Result.Ratio < 1.0, "the turned arc ends inside the SOI, at the recorded entry radius");
-            Assert.Equal(d0 + u.Schedule.TofSeconds, held.Value.DestinationSeamUT, 2);
-            Assert.True(held.Value.SeamUT < held.Value.DestinationSeamUT - 900.0);
+            // Since 2026-12-23 the ship waits the repay out beside Kerbin (todo REAIM-UNTURNED-WAIT-LEAVES-PLANET),
+            // so the frame that read wrong is on Kerbin's leg and there is no Sun leg to read.
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(u.Unit, d0 - 900.8, out double waiting, out _));
+            Assert.InRange(waiting, u.Plan.RecordedDepartureUT - 120.0, u.Plan.RecordedDepartureUT - 1e-3);
+            Assert.Null(ReadCensus(u, o, t, d0 - 900.8));
+
+            CensusReading? left = ReadCensus(u, o, t, d0 + 1.0);
+            Assert.True(left.HasValue);
+            Assert.Equal(u.Plan.RecordedDepartureUT + 1.0, left.Value.LoopUT, 3);
+            Assert.False(left.Value.Result.OutsideSoi,
+                "census ratio " + left.Value.Result.Ratio.ToString("F4", IC) + " just after the departure");
+            Assert.True(left.Value.Result.Ratio < 1.0, "the turned arc ends inside the SOI, at the recorded entry radius");
+            Assert.Equal(d0 + u.Schedule.TofSeconds, left.Value.DestinationSeamUT, 2);
         }
 
         private List<WindowOutcome> RunFixture(string fixture, out ReaimMissionPlan plan)

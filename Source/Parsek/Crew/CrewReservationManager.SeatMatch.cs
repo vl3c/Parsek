@@ -435,6 +435,43 @@ namespace Parsek
             return matched;
         }
 
+        /// <summary>One live EVA vessel as the crew swap reads it.</summary>
+        internal struct EvaVesselFacts
+        {
+            public uint Pid;
+            public string Guid;
+            public string CrewName;
+            public bool Loaded;
+        }
+
+        /// <summary>
+        /// Pure: the reserved kerbals who are outside on an EVA vessel the flight-entry cleanup
+        /// keeps (<c>RemoveReservedEvaVessels</c>: a loaded one, one Parsek spawned, or the live
+        /// continuation of an ended recording). Such a kerbal is alive and can board again, so
+        /// his empty seat is his: the orphan placement must not give it to his stand-in (todo
+        /// RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA, the seat half). One whose stale EVA vessel is
+        /// about to be removed (bug #26) is not named, and his stand-in is placed as before
+        /// (bug #277).
+        /// </summary>
+        internal static HashSet<string> SelectKerbalsKeptOutside(
+            IReadOnlyList<EvaVesselFacts> evaVessels, IReadOnlyDictionary<string, string> replacements,
+            IReadOnlyList<Recording> recordings, HashSet<uint> spawnedVesselPids, double currentUT)
+        {
+            var outside = new HashSet<string>();
+            if (evaVessels == null || replacements == null) return outside;
+            for (int i = 0; i < evaVessels.Count; i++)
+            {
+                EvaVesselFacts eva = evaVessels[i];
+                if (string.IsNullOrEmpty(eva.CrewName) || !replacements.ContainsKey(eva.CrewName))
+                    continue;
+                if (eva.Loaded || !ShouldRemoveEvaVessel(true, eva.CrewName, replacements, eva.Pid,
+                        spawnedVesselPids, IsLiveContinuationOfEndedRecording(
+                            recordings, eva.Pid, eva.Guid, currentUT, out _, out _)))
+                    outside.Add(eva.CrewName);
+            }
+            return outside;
+        }
+
         /// <summary>
         /// Slack for <see cref="IsLiveContinuationOfEndedRecording"/>: a recording committed in
         /// the same frame ends at the last sample, which can sit a physics step past the clock read.

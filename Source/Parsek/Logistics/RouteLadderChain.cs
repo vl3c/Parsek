@@ -82,6 +82,7 @@ namespace Parsek.Logistics
                 LaunchUT = route.LadderBaseUT,
                 Rung = route.LadderBaseRung,
                 Laps = route.LadderBaseLaps,
+                CoastLapSeconds = route.LadderBaseCoastLapSeconds,
             };
         }
 
@@ -107,7 +108,7 @@ namespace Parsek.Logistics
             droppedFutureBase = false;
             if (route == null)
                 return default;
-            bool utUsable = !double.IsNaN(currentUT) && !double.IsInfinity(currentUT) && currentUT > 0.0;
+            bool utUsable = IsUsableUT(currentUT);
             if (route.HasLadderBase)
             {
                 bool future = route.LadderBaseRung != 0 && utUsable
@@ -141,6 +142,7 @@ namespace Parsek.Logistics
                         LaunchUT = launch,
                         Rung = 1,
                         Laps = 0,
+                        Derived = true,
                     };
                 }
                 source = BaseSource.StampedVirtual;
@@ -156,8 +158,14 @@ namespace Parsek.Logistics
                 LaunchUT = currentUT,
                 Rung = 0,
                 Laps = 0,
+                Derived = true,
             };
         }
+
+        /// <summary>False for a UT that is no clock reading: NaN, infinite, or the 0 of a cold
+        /// load. Pure.</summary>
+        internal static bool IsUsableUT(double ut)
+            => !double.IsNaN(ut) && !double.IsInfinity(ut) && ut > 0.0;
 
         /// <summary>
         /// What a tick on a ladder unit records on its route (4.6 item 4): the base is the launch
@@ -193,6 +201,7 @@ namespace Parsek.Logistics
                     LaunchUT = newest.LaunchUT,
                     Rung = newest.Rung,
                     Laps = newest.Laps,
+                    CoastLapSeconds = newest.CoastLapSeconds,
                 };
             }
             else

@@ -5202,7 +5202,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # RealChuteGhostVisual category, `total=5` literal with the split regexed; every cell
     # skips without RealChute, and modded-realchute installs it; `total=7` from 2026-12-20,
     # todo REALCHUTE-VAB-LOOKS). Not an H-series id;
-    # CommittedBatchTallySourceSyncTests gates its `total=`. It leaves on its first green flight.
+    # CommittedBatchTallySourceSyncTests gates its `total=`. LEFT on 2026-12-22, pinned
+    # whole off its green flight `2026-12-21_0057` (7 / 6 / 0 / 1).
     # SOI-5-clock-jump-crew-loss-career ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI:
     # ClockJumpCrewLoss in a career, `total=1` literal with the split regexed) and LEFT the
     # same day on its green flight (build d18f8d5a9, 1 / 0), pinned whole.
@@ -5232,7 +5233,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # without the mod). Not an H-series id. LEFT the same day (`_0134`), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "PP-16-part-parity-realchute-air",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -8175,6 +8175,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "Structure": 2,
             "Missions": 13,
             "CrewReservationLive": 2,
+            "LoopTailTurn": 2,
         }),
         "LT-5-long-tail-playback-flight": ("FLIGHT", {
             "PartEventFX": 6,
@@ -8216,6 +8217,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "GhostCommNetLive": 3,
             "Watch": 3,
         }),
+        "PP-47-part-parity-kas-ir-states": ("FLIGHT", {
+            "InfernalRobotics": 1,
+            "KasLinks": 4,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8230,6 +8235,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # every appended cell with zero skips and both specs pinned every line whole.
     # SOI-4 ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI; flown that day, red
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
+    # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
+    # LEFT the same day on its green flight, pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
@@ -11393,8 +11400,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-9-part-parity-fx-restock.toml": "tier=operator by PURPOSE, NOT debt: PP-7's orbit visual effects reading run on modded-restock (ReStock and ReStock+ without Waterfall, owner ruling R6; design-part-ghost-parity.md Appendix E.6, E.9 row F6) over five `fx=all` PartParitySweep steps, every case judged; parity verdicts are report-only. AUTHORED and LIVE-PROVEN 2026-11-23 (branch `part-parity-p8-f6`, `2026-11-23_1050`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-10-part-parity-fx-air-restock.toml": "tier=operator by PURPOSE, NOT debt: the air half of PP-9 (design-part-ghost-parity.md Appendix E.2 F7 as built, E.6 / E.8, E.9 row F7): every modded-restock air-breathing engine held 1600 m over the KSC showcase band from a pad host (`b1-pad-craft`) beside its event-route and start-route ghosts over two `contexts=air fx=all` PartParitySweep steps, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; parity verdicts are report-only. LIVE-PROVEN 2026-11-23 (`2026-11-23_1712`, PASS attempt 1, first flight, authored on branch `fx-air-lanes`)",
         "PP-11-part-parity-mod-parts.toml": "tier=operator by PURPOSE, NOT debt: PP-2's shape on modded-compat narrowed with `source=UtilityWeight,SHED` to the two pinned part mods the owner asked for (Utility Weight 2.0.0, PicoPort 0.1.6.4; design-part-ghost-parity.md section 10): their parts in every skin beside their Parsek ghosts, the live proof of the B9 subtype TRANSFORM offsets on ghosts (todo GHOST-B9-SUBTYPE-TRANSFORMS), judged by the partParity verifier row; parity verdicts are report-only. AUTHORED 2026-11-26 (branch `mod-parts`), LIVE-PROVEN 2026-11-27 (`2026-11-27_1808` / `_1810`, tag `flown`), `pp11` baseline pinned from those two runs",
-        "PP-16-part-parity-realchute-air.toml": "tier=operator by PURPOSE, NOT debt: PP-6's air chute label on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): every RealChute canopy of the install (RealChute's four parts and the five stock chutes its patch converts) opened for real to semi and full over the KSC showcase band from a pad host beside its Parsek ghosts, plus the RealChuteGhostVisual in-game category; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-20, never flown",
-        "PP-17-part-parity-realchute-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): the RealChute parts and the patched stock chutes stowed in every skin beside their Parsek ghosts in LKO over three filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-20, never flown",
+        "PP-16-part-parity-realchute-air.toml": "tier=operator by PURPOSE, NOT debt: PP-6's air chute label on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): every RealChute canopy of the install (RealChute's four parts and the five stock chutes its patch converts) opened for real to semi and full over the KSC showcase band from a pad host beside its Parsek ghosts, plus the RealChuteGhostVisual in-game category; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-21 (run 2026-12-21_0057)",
+        "PP-17-part-parity-realchute-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): the RealChute parts and the patched stock chutes stowed in every skin beside their Parsek ghosts in LKO over three filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-21 (PASS at 9920ae7)",
         "PP-18-part-parity-tweakscale.toml": "tier=operator by PURPOSE, NOT debt: PP-17's shape on modded-parts (todo TWEAKSCALE-SUPPORT): tanks, a radial tank, lights, a solar panel, rover wheels and one engine's plume resized with TweakScale to half and double size beside their Parsek ghosts in LKO over nine filtered skins=scaled PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0403)",
         "PP-20-part-parity-sspx-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Station Parts Expansion Redux stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0311)",
         "PP-21-part-parity-nf-structure-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0237)",
@@ -11414,6 +11421,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
         "SCN-2-mod-added-after-launch-rewind.toml": "tier=operator by PURPOSE, NOT debt: a Rewind-to-Launch to a launch from before SCANsat was installed wakes SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0213)",
         "SCN-3-mod-added-after-separation-refly.toml": "tier=operator by PURPOSE, NOT debt: a Re-Fly of a split saved before SCANsat was installed, and its discard, wake SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0217)",
+        "PP-48-part-parity-kas-ir-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
+        "PP-47-part-parity-kas-ir-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the InfernalRobotics and KasLinks in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
@@ -11619,7 +11628,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-21-rewatch-science-station-links-loaded.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-23), NOT debt; todo REWATCH-MARKER-OVER-KERBAL on RLH-3's host and placement: a placed science station spawns loaded beside the rewatch camera, its parts are linked and typed as stock types them, no map marker is left on screen; owed: the ordinary promotion call",
         "MRW-19-rewatch-put-back-held-file.toml": "tier=operator by the calibration discipline (authored 2026-12-22, tag `flown`), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchHoldFile`: a file of the save is in use at the next start, so the main menu's Load is refused until the save is back; FIRST GREEN FLIGHT 2026-12-22 (1130ec69b); owed: the ordinary promotion call",
         "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
-        "MAPBR-1-rewatch-seam-bridge-later-piece.toml": "tier=operator by the calibration discipline (authored 2026-12-09, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE), NOT debt; MRW-5's B4 flight, then a Mission Rewatch in map view jumping to the next moments, proving the seam bridge is drawn from the burn leg of a later chain piece; owed: the ordinary promotion call after its first flights",
+        "MAPBR-1-rewatch-seam-bridge-later-piece.toml": "tier=operator by the calibration discipline (authored 2026-12-09, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE), NOT debt; MRW-5's B4 flight, then a Mission Rewatch in map view jumping to the next moments, proving the burn leg of a later chain piece is the bridge's head leg and ends on the orbit after it; owed: the re-flight on todo MAP-HEAD-LEG-END-BEFORE-ORBIT's tokens",
         "MRW-5-rewatch-jump.toml": "tier=operator by the calibration discipline (authored 2026-12-02 on branch rewatch-jump, tag flown), NOT debt; design-mission-rewatch.md 13, the jump to a mission moment on B4's host b2-lko-craft: B4's flight, a Mission Rewatch, Rewatch op=jump to=next and to=last across the chain seams, op=stop; owed: the ordinary promotion call after its first flights",
         "MRW-6-rewatch-jump-minmus.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `minmus3-c1` (V's Minmus III lander from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). Mission Rewatch jumps by Profile row to non-consecutive moments, a stop on the row's x, a passed row refused; careerCompare",
         "MRW-13-rewatch-warp-cap.toml": "tier=operator by MECHANISM, NOT debt (LIVE-PROVEN 2026-12-13_2053, tag `flown`): MRW-6's host, the operator-local fixture `minmus3-c1` (V's Minmus III lander, never committed), so a cadence tier would red everywhere as INVALID(staging). The watch warp cap in a Mission Rewatch: a manual warp refused above 1000x on the suborbital coast with the message, free in orbit, a Profile jump planned around the descent; careerCompare (todo WATCH-WARP-CAP)",
@@ -11632,6 +11641,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
         "KEY-1-menus-key-flight-ksc.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, LIVE-PROVEN 2026-12-14_1800, tag `flown`), NOT debt; todo PARSEK-MENUS-KEY on b1-pad-craft: the Parsek menus key pressed as a real key (MenusKey op=press, a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input) opening and closing the windows in flight, map view and at the Space Center, another key opening nothing, and a rebind through stock's settings save moving the key; owed: the ordinary promotion call",
         "KEY-2-menus-key-eva-parachute.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, LIVE-PROVEN 2026-12-14_1801, tag `flown`), NOT debt; todo PARSEK-MENUS-KEY (owner ruling 2026-12-14) on EVA-4's flight: the menus key bound to P and pressed while the EVA kerbal falls, stock deploying the chute and Parsek skipping the press (SkipEvaParachute); owed: the ordinary promotion call",
+        "LSD-3-looped-dock-station-moved.toml": "tier=operator by the calibration discipline (live-proven 2026-12-22, run `2026-12-22_2212`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 6 on bdock-relative-recorded: the chaser's mission loops, the seam moves its station 20 km up on rails (SetVesselOrbit op=shift) and the loop stops with one message and no unit, then the station is put back (op=restore) and the unit, its approach plan and one resume message come back",
         "LSD-5-route-start-station-moved.toml": "tier=operator by the calibration discipline (authored 2026-12-13 on branch claude/route-trim-lanes-2, never flown, tag `pending-flight`), NOT debt; owner ruling R14, todo LOOPED-DOCK-LIVE-STATION plan step 7 (the origin half) on the new host station-pair-lko: a mid-tree docked origin route at Station A, one sent run, then the route activated and Station A moved off its orbit on rails by the seam (SetVesselOrbit op=shift, re-aimed 2026-12-19 from a Sepratron press that moved nothing, todo LSD5-SEPRATRON-NO-PUSH) and put back (op=restore), gating the origin reading Moved, the paused message and the blocked crossing with its RouteHeld row, then the resumed message; owed: the first flight",
         "LSD-6-route-destination-lock.toml": "tier=operator by the calibration discipline (authored 2026-12-19 on branch claude/route-destination-lock-1a, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 1a, the hold half) on bdock-redock-transfer-recorded: the route from Station A to Station B locked to its destination B, B moved 20 km up by the seam (SetVesselOrbit, PR #3319) and put back (op=restore), gating the destination reading Moved, the paused message, the blocked crossing at stop 0 with its RouteHeld row, the resumed message and a FIRED run; owed: the first flight",
         "LSD-9-lone-station-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-20 on branch claude/route-ladder-2a, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 2a, owner ruling Q6) on bdock-redock-transfer-recorded: the tree's mission trimmed to its one tug leg by two seam selects, looped, and timed to Station B by the lone station schedule (scheduled=yes, zeroDrift=yes, leftover 0.00 s), its first launch about UT 4554.84 and the next one station lap later; LIVE-PROVEN 2026-12-20 (`2026-12-20_0128`, first flight; re-flown `2026-12-20_0155`); owed: the ordinary promotion call",
@@ -11641,13 +11651,19 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "DKN-1-claw-grabs-heavier-ship.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-22, PASS attempt 1 on the fix d9665771b, tag `flown`), NOT debt; todo CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED on dkn-claw-lko: AST-1's claw mission against a derelict of a higher vessel type, so stock moves the focus before the couple; the tug's recording must end Docked and the Space Center must hold no second tug; red on 7efd68940 without the fix; owed: the ordinary promotion call",
         "DKN-2-two-other-ships-dock.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-22, PASS attempt 1 on the fix d9665771b, tag `flown`), NOT debt; todo TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING on dkn-drift-dock-lko: an unflown tug drifts into a station's port 100 m from the recorded watcher, whose recording must go on as its own; red on 7efd68940 without the fix; owed: the ordinary promotion call",
         "DKN-3-undocked-half-enters-atmosphere.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-22, PASS attempt 1 on the fix d9665771b, tag `flown`), NOT debt; todo BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE on dkn-drift-dock-descent: a docked pair undocks at about 74 km and both halves cross 70 km side by side, the background half stored as metres on both sides of the crossing; red on 7efd68940 without the fix; owed: the ordinary promotion call",
+        "DKN-4-two-background-ships-dock.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch closeout/round2, never flown, tag `pending-flight`), NOT debt; todo BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING on dkn-drift-dock-lko: a station and a drifting tug are taken into the watcher's flight by a switch and a roll each, then dock with nobody flying them; the absorbed tug must end Docked, which today's build is expected not to do; owed: the first flight",
         "LSD-11-route-extra-laps.toml": "tier=operator by the calibration discipline (authored 2026-12-21, LIVE-PROVEN 2026-12-22 `2026-12-22_0045` PASS attempt 1, 303 s, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 4) on station-phasing-recorded: Station B 78 degrees back on its own orbit, the first run on rung 2 at 14695.34 with one extra lap of the recorded coast, a save and a player's load inside that lap, the dock at 22063.15 next to the player; owed: the ordinary promotion call",
+        "LSD-12-route-direct-hop-laps.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/route-direct-hop-local, live-proven 2026-12-22, run `2026-12-22_2353`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 5) on station-direct-recorded, whose coast is 0.45 of a lap: Station B 54 degrees back on its own orbit, the first run on rung 2 at 8874.01 with one extra lap flown while the recorded clock waits at 1587.73, the icon on that orbit in the Tracking Station, a save and a player's load inside the lap, the dock at 12429.27 next to the player",
+        "LSD-13-mission-loop-added-laps.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/loop-checks-local, live-proven `2026-12-23_0148`), NOT debt; todo LOOP-MAP-POLYLINE-PHASING-KNOB (sequence step L2) on depot-route-recorded: the looped docking mission's launch at 44519.10 flies two added laps (5581.89 s), and the map line, the Depot beside the ship and the Space Center ghost must all be turned by the same 5581.9 s; owed: the first flight",
         "PHC-0-station-phasing-coast-record.toml": "tier=operator by the calibration discipline (authored 2026-12-20 on branch claude/route-fixture-t50f, LIVE-PROVEN 2026-12-20 `2026-12-20_1335` PASS attempt 1, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0f (plan-route-destination-lock step 4) on station-pair-lko: the fixture producer for station-phasing-recorded, a tug that loads 75 Ore at Station A, flies a phasing transfer with a 2.5-lap on-rails coast to Station B (phased 0.262 rad ahead by the seam SetVesselOrbit op=shift) and delivers 75 there; harvested into station-phasing-recorded; owed: the ordinary promotion call",
         "PHC-1-station-direct-coast-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/project-thread-3n1blr, LIVE-PROVEN 2026-12-22 `2026-12-22_0559` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0f (plan-route-destination-lock step 5) on station-pair-lko: the fixture producer for station-direct-recorded, PHC-0's mission with phasingCoastLaps = 0, a tug that loads 75 Ore at Station A, flies a direct transfer whose on-rails coast is 0.45 of a lap to Station B (phased 0.061 rad ahead by the seam) and delivers 75 there; harvested into station-direct-recorded",
         "RDK-0-redock-transfer-record.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2039` PASS on its fifth flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5) on station-pair-lko: the fixture producer for bdock-redock-transfer-recorded, a tug that loads 75 Ore at Station A, delivers 75 to Station B, re-docks with B and takes 30 back (seam PartAction transfer amount=30); harvested into bdock-redock-transfer-recorded",
         "IR-14-route-on-off-back-to-save.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/project-thread-3n1blr, LIVE-PROVEN 2026-12-22 `2026-12-22_0917` PASS on its first flight, tag `flown`), NOT debt; todo ROUTE-STATE-KEPT-WHEN-GOING-BACK on rover-route-recorded: a route never switched on before a launch, switched on in the flight and reverted is off again and flies nothing, and a route on in a launch's rewind save, paused after it, is on again after Rewind-to-Launch with one run at its next dock and none before; owed: the ordinary promotion call",
         "IR-6b-route-warp-runs-folded.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/project-thread-3n1blr, LIVE-PROVEN 2026-12-22 `2026-12-22_0502` PASS on its first flight, tag `flown`), NOT debt; plan-route-warp-catch-up.md step 5 on bdock-redock-transfer-recorded with the origin full and the destination empty: a 50x warp and then one time jump fly the same four runs into one stored row and one Route History row, unchanged by a cold load, and run 5 at normal speed keeps its own rows; owed: the ordinary promotion call",
         "RDK-1-redock-route-net-delivery.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2053` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 1) on bdock-redock-transfer-recorded: one stop at Station B over both dock windows with netDelivery=[Ore:45], the run ending at the first dock, one FIRED send-once cycle",
+        "RDK-3-origin-redock-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.1 on station-pair-lko: the fixture producer for bdock-origin-redock-recorded, a tug that docks with Station A twice in a row (50 and 25 Ore loaded) before it delivers the 75 at Station B; owed: the first flight, then the harvest",
+        "RDK-4-station-flown-redock-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.6 on station-pair-rcs-lko: the fixture producer for bdock-station-flown-recorded, a tug that delivers 25 Ore at Station B and undocks, then Station B is switched to and flown back onto the tug, and 10 Ore go back; owed: the first flight, then the harvest",
+        "STY-0-station-stay-round-trip-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22, three attempts INVALID that day, mission reworked, never green, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0c (plan-route-instant-docks step 3) on station-pair-rcs-lko: the fixture producer for station-stay-recorded, a tug that loads at Station A, delivers at Station B, stays docked there five laps on rails, flies a one-lap phasing return and docks with Station A with cargo again; owed: the first green flight, then the harvest",
         "RDK-2-redock-bounce-route-offered.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2008` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 2) on station-pair-lko: a bounce dock at Station B with nothing moved, then the real dock and delivery, gating one folded visit, an eligible one-stop route ending at the first dock and one sent run of 75 Ore",
         "MRW-7-rewatch-eva-past-placed-part.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-placed-part-exit), NOT debt; todo REWATCH-ENDS-AT-PLACED-GROUND-PART on EVA-5's host gloops-airshow: an in-run EVA that places a seismometer and boards 150 s later, a Mission Rewatch whose W step watches the kerbal past the placed part, op=stop; LIVE-PROVEN 2026-12-10 (`2026-12-09_2326`, second flight, 226 s); owed: the ordinary promotion call",
         "MRW-8-rewatch-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11 with the GS-1 pitch-over, tag `flown`), NOT debt; design-mission-rewatch.md 14 / 15 on ASR-2's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose camera leaves the landed pod before its line ends and jumps to the still-flying booster (S1), the pod turning real under the drone (a GS-1 pitch-over lands it outside the 50 m pad circle), the part-menu lock probe on that real pod, then the booster's quiet destroyed end with no ship left starting the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0053`, third flight, 330 s; `2026-12-10_2344` INVALID and `2026-12-11_0038` PARSEK-FAIL on lane-side causes); owed: the ordinary promotion call",
@@ -11680,6 +11696,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RSQ-3-rescue-deferral-kept-across-rewind.toml": "tier=operator by the calibration discipline, NOT debt: RSQ-2's prefix on `cs-career-mun4` (stock-tree), a recording started while the deferral is listed writes its rewind save with the list, the session drains its own copy, and a rewind to that recording's launch keeps the rewind save's list (landed=1 session=0) so the landed Space Center regenerates the pod once, a second visit adding nothing (todo RESCUE-DEFERRAL-LOST-ON-REWIND-LOAD); AUTHORED 2026-11-21, never flown (tag `pending-flight`); what is open is the flight, not a human review call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1145`, runner run b3-flights-4); owed: the ordinary promotion call",
         "RSQ-4-rescue-deferral-kept-across-discard-refly.toml": "tier=operator by the calibration discipline, NOT debt: RSQ-3's prefix on `cs-career-mun4` (stock-tree), a two-command craft split on the pad after the in-flight deferral authors a rewind point holding the list, its stashed slot is Re-Flown and Discard Re-fly keeps the rewind point's list (landed=1, installed load DiscardReFly pending=1) so the landed Space Center regenerates the pod once, a second visit adding nothing (todo RESCUE-DEFERRAL-LOST-ON-REWIND-LOAD); AUTHORED 2026-11-21, never flown (tag `pending-flight`); what is open is the flight, not a human review call; FIRST GREEN FLIGHT 2026-11-21 (`2026-11-21_1148`, runner run b3-flights-4); owed: the ordinary promotion call",
         "RSQ-5-rescue-pod-held-until-pickup.toml": "tier=operator by the calibration discipline, NOT debt: on `cs-career-mun4` (stock-tree) a committed rescue of Rayvan Kerman (an empty Jumping Flea put beside his pod with PlaceBeside; the Switch-To onto the pod completes the rescue as a switch segment; he boards the Flea) and a Rewind-to-Launch to before the pickup: the pod is held for its segment, he is stranded with no stand-in, the flight's end makes him Crew, and a load of a save written while held keeps the hold (todos REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER, REWOUND-RESCUE-POD-STAYS-LIVE); AUTHORED 2026-11-30, LIVE-PROVEN 2026-12-01 (2026-12-01_0039); what is open is the tier call by measured p50, not a human review call",
+        "RSQ-6-rescued-before-the-landing.toml": "tier=operator by the calibration discipline (authored 2026-12-22, never flown, tag `pending-flight`), NOT debt: RSQ-5's out-of-order mirror on `cs-career-mun4` (stock-tree, not in the nightly instance set): two recorded pad Fleas whose launch saves hold Rayvan's pod, a rewind onto the first, his rescue flown and committed before the second's launch, a rewind onto the second: the restored world takes him off the pod. todo REWIND-STALE-WORLD-RESCUE-BEFORE-LANDING; owed: the first flight, then the ordinary promotion call",
         "CPR-1-contract-parameter-paid-once-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: a contract parameter's own reward paid once across a rewind on `cs-career-new` (stock-tree, not in the nightly instance set): FIRSTLAUNCH (its parameter pays 3200 funds on its own) completed by a committed Flea hop, a Rewind-to-Launch, and a second hop completing it earlier; the walk credits the earlier parameter and contract rows and zeroes the later ones, nothing taken back, LedgerGroundTruth closes. AUTHORED 2026-11-23 (test-gaps batch 4, branch `b4-career`, todo TEST-GAPS-BATCH4-CAREER), never flown (tag `pending-flight`); owed: the first flight, then the ordinary promotion call",
         "CRP-1-contract-closed-when-flight-clock-crosses.toml": "tier=operator by the calibration discipline, NOT debt: RW-17's host `cs-career-mun1` (stock-tree, not in the nightly instance set): a committed pad flight completes part test 4b53ec52, a Rewind-to-Launch onto it, and a second flight recording on the pad across that completion UT finds the contract filed as Completed silently by the live mirror, stock paying nothing again and nothing taken back, LedgerGroundTruth closing the career (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK); AUTHORED 2026-12-05, tag `flown`; FIRST GREEN FLIGHT 2026-12-05 (`2026-12-05_1538`); owed: the ordinary promotion call",
         "IR-6T-route-warp-in-tracking-station.toml": "tier=operator by the calibration discipline, NOT debt: IR-6's Tracking Station half on `rover-route-recorded` with `trackingStationIntroDone = true`: the rover route activated in flight, the save reloaded into the Tracking Station, and real warp there across two cycles at 10x (one unloaded delivery each, tank 297.6 then 395.2) and hundreds at 100000x (every run BLOCKED and every owed run flown, re-pinned 2026-12-19 for warp catch-up step 2b: skipped=1178 cursor=1179). AUTHORED 2026-11-23 (test-gaps batch 4, branch `b4-career`, todo TEST-GAPS-BATCH4-CAREER), never flown (tag `pending-flight`); owed: the first flight, then the ordinary promotion call",
@@ -13233,13 +13250,14 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
                        # `2026-09-22_2350` (trees / committedTrees / recordings 1,
                        # Landed 1, and the new vessel census: spawnedVessels 1,
                        # vesselNames {Logi Cargo Rig: 1}); the subject moved to the
-                       # runway rover 2026-09-23 (census rover 1 + pad Rig 1, unflown).
+                       # runway rover 2026-09-23, and to `miner-rover-landed`'s rover
+                       # 2026-12-22 (a ship on the runway start spot is retired; unflown).
                        "LF-1-loop-first-run-real.toml",
                        # LF-2: `structure` armed 2026-09-23 off its reading run
                        # `2026-09-23_1551` (trees / committedTrees / recordings 1,
                        # Landed 1, spawnedVessels 1, vesselNames {Logi Cargo Rig: 1});
                        # the pre-fix measurement `_1536` read spawnedVessels 0. Subject
-                       # moved to the runway rover 2026-09-23, like LF-1 (unflown).
+                       # moved like LF-1's, last on 2026-12-22 (unflown there).
                        "LF-2-loop-armed-rewind-first-run-real.toml",
                        # RF-1: `rewind` armed 2026-09-09 off TWO flights whose facets
                        # agreed across a DLL change - `2026-09-08_2146` (pre-#1658) and
@@ -16340,9 +16358,11 @@ class IngameCategoryInventoryDocTests(unittest.TestCase):
                       "(table sums to %d declarations across %d categories)"
                       % (stated_decls, len(self.rows)))
         self.assertEqual(len(self.decls), stated_decls)
-# The anomaly-token entry was struck 2026-08-04 and left the live todo in the
-# 2026-10-06 rotation; the guard follows the text it pins into the v9 volume.
-TODO_DOC = os.path.join(DOCS_DEV_DIR, "done", "todo-and-known-bugs-v9.md")
+# The table of raised anomaly reasons lives in the harness-core design, a doc that is
+# never rotated, so a new reason is never added to an archived todo volume (its first
+# home, "The harness anomaly token set has drifted", is archived in v9).
+ANOMALY_TABLE_DOC = os.path.join(DOCS_DEV_DIR, "design-autotest-harness-core.md")
+ANOMALY_TABLE_HEADING = "### The anomaly reasons the mod raises"
 
 # A reason token: lowercase words joined by hyphens. Deliberately requires a
 # hyphen so it cannot match a bare word, and forbids spaces / `=` so it cannot
@@ -16511,8 +16531,10 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
+        # 184 -> 196 (2026-12-22) when the other-level-count skip landed above it.
         # The raise site itself is unchanged.
-        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:186",
+        # 196 -> 197 (2026-12-23) with main's own level cap beside it.
+        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:197",
                       self.raised.get("ledger-vs-truth", []))
         # The LedgerTrace `resource` argument is also hyphenated on two call sites;
         # positional resolution must not mistake it for a reason.
@@ -16527,7 +16549,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
             gated_live | documented_ungated, set(self.raised),
             "a production EmitAnomaly reason is neither gated by ANOMALY_TOKENS nor "
             "listed in ANOMALY_REASONS_RAISED_UNGATED (or a listed one no longer "
-            "exists) - re-derive the todo-doc table in the same change")
+            "exists) - re-derive the harness-core design table in the same change")
 
     def test_the_ungated_list_is_the_settled_instrument_set(self):
         # After the 2026-08-04 calibration promotion the ungated list is no longer a
@@ -16577,7 +16599,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
                 pointer, self.raised[reason],
                 "ANOMALY_REASONS_RAISED_UNGATED pins %s at %s, but the C# scan finds "
                 "its EmitAnomaly at %s - re-derive the pointer here, in the literal "
-                "above, and in the todo-doc table" % (reason, pointer, self.raised[reason]))
+                "above, and in the harness-core design table" % (reason, pointer, self.raised[reason]))
 
     def test_the_four_wrapper_routed_raises_are_accounted_for(self):
         # The 2026-07-26 first pass listed 5 of 9 ungated reasons because these four
@@ -16652,20 +16674,19 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
                           "the status doc omits the report-only reason %s" % (reason,))
         self.assertNotIn("five further reasons are ungated", body.lower())
 
-    def test_todo_doc_table_lists_every_raised_reason(self):
-        # The todo-doc table was the DECISION INPUT for the reconciliation and is
-        # now the RECORD of it (which reasons were promoted 2026-08-04, which two
-        # stayed instruments), so an incomplete table is the defect, not a cosmetic
-        # slip. Promotion removes no row - every raised reason still needs one.
-        with open(TODO_DOC, encoding="utf-8") as fh:
+    def test_design_table_lists_every_raised_reason_with_its_gate(self):
+        # Every raised reason has exactly one row, whose Gated column is what hlib does
+        # with it; a promotion flips the column and removes no row.
+        with open(ANOMALY_TABLE_DOC, encoding="utf-8") as fh:
             body = fh.read()
-        # The entry heading was struck through when the reconciliation resolved
-        # (2026-08-04), so the anchor carries the `~~` markers.
-        start = body.index("## ~~The harness anomaly token set has drifted")
-        entry = body[start:body.index("\n## ", start + 10)]
-        for reason in sorted(self.raised):
-            self.assertIn("| `%s` |" % (reason,), entry,
-                          "the ground-truth table omits %s" % (reason,))
+        self.assertNotIn("%sdone%s" % (os.sep, os.sep), ANOMALY_TABLE_DOC,
+                         "the table must live in a doc a new reason may be added to")
+        start = body.index("\n%s\n" % ANOMALY_TABLE_HEADING)
+        section = body[start:body.index("\n### ", start + 5)]
+        rows = re.findall(r"^\| `([a-z0-9-]+)` \| (yes|no) \|", section, re.M)
+        self.assertEqual(sorted((r, "yes" if r in hlib.ANOMALY_TOKENS else "no")
+                                for r in self.raised),
+                         sorted(rows))
 
     def test_documented_producers_are_real_file_line_pairs(self):
         # The guard site (where the decision is made) is what the table names; for a
@@ -19571,6 +19592,46 @@ class LoadGameLoadFaultSourceSyncTests(unittest.TestCase):
                             for e in errs), errs)
 
 
+class LoadGameAllowLiveRecorderSourceSyncTests(unittest.TestCase):
+    """`LoadGame allowLiveRecorder=refly|quickload`. Reads OUTSIDE harness/: the values and
+    refusal reasons of the comment-stripped TestCommands/TestCommandLoadGame.cs, and the
+    dispatcher's order (both arg refusals before the recorder term)."""
+
+    def _source(self, name):
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_values_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommandLoadGame.cs")
+        self.assertEqual(("refly", "quickload"), hlib.LOADGAME_ALLOW_LIVE_RECORDER_VALUES)
+        self.assertIn('internal const string AllowLiveRecorderReFlyValue = "refly";', text)
+        self.assertIn('internal const string AllowLiveRecorderQuickloadValue = "quickload";', text)
+        self.assertIn('internal const string AllowLiveRecorderNeedsPlayerLoadReason =\n'
+                      '            "%s";' % hlib.LOADGAME_ALLOW_LIVE_RECORDER_NEEDS_PLAYER_LOAD_REASON,
+                      text)
+        reason = hlib.LOADGAME_ALLOW_LIVE_RECORDER_NEEDS_PLAYER_LOAD_REASON
+        self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS.get(reason))
+        self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        dispatcher = self._source("TestCommandDispatcher.cs")
+        refusal = dispatcher.index("TestCommandLoadGame.AllowLiveRecorderNeedsPlayerLoadReason")
+        self.assertLess(dispatcher.index("TestCommandLoadGame.TryParsePlayerLoad("), refusal)
+        self.assertLess(refusal, dispatcher.index('DispatchResult.Reject("recording-active")'))
+
+    def test_quickload_is_a_player_load_only(self):
+        def errors(**args):
+            spec = copy.deepcopy(load_spec("QL-6-discard-then-quickload-records-again.toml"))
+            step = [s for s in spec["driver"]["steps"] if s.get("cmd") == "LoadGame"][-1]
+            step["args"].pop("playerLoad", None)
+            step["args"].update(args)
+            return [e for e in hlib.validate_spec(spec, load_registry()).errors
+                    if "allowLiveRecorder" in e]
+        self.assertEqual([], errors(allowLiveRecorder="quickload", playerLoad="true"))
+        self.assertEqual([], errors(allowLiveRecorder="refly"))
+        self.assertTrue(any("allow-live-recorder-needs-player-load" in e
+                            for e in errors(allowLiveRecorder="quickload")))
+
+
 class LoadGamePlayerLoadSourceSyncTests(unittest.TestCase):
     """`LoadGame playerLoad=true` (design-load-restores-the-save.md 4.1). Reads OUTSIDE
     harness/: the key, the one value and the refusal reason of the comment-stripped
@@ -22225,7 +22286,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29 and PP-46 (todo PART-MOD-SUPPORT-PRIORITY): six groups of the pinned part mods on
+    """PP-20 to PP-29 and PP-46 to PP-48 (todo PART-MOD-SUPPORT-PRIORITY): seven groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22237,10 +22298,13 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "dmagic": "DMagicOrbitalScience",
         "kpbs": "PlanetaryBaseInc",
         "scansat": "SCANsat",
+        "kas-ir": "KAS,StationScience,MagicSmokeIndustries",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
-               "kpbs": (28, 29), "scansat": (46, None)}
+               "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47)}
+    # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
+    UNFLOWN: set = set()
 
     def _lanes(self):
         for group, source in self.GROUPS.items():
@@ -22274,8 +22338,9 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
                 self.assertEqual("none", spec["retry"]["policy"])
                 self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
-                self.assertIn("flown", spec["tags"])
-                self.assertIn("LIVE-PROVEN", spec["description"])
+                flown = number not in self.UNFLOWN
+                self.assertEqual(flown, "flown" in spec["tags"])
+                self.assertEqual(flown, "LIVE-PROVEN" in spec["description"])
 
     def test_the_groups_cover_every_pinned_mod_that_ships_parts(self):
         # TweakScale scales other mods' parts and ships none; its lane is its own.
@@ -22285,7 +22350,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         # Bundled resources and plugins, and TweakScale: no parts of their own to sweep.
         no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
                     "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
-                    "WildBlueIndustries", "CommunityCategoryKit", "KSPTextureLoader"}
+                    "WildBlueIndustries", "CommunityCategoryKit", "KSPTextureLoader",
+                    "IRConnectionSystem", "DockingFunctions"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 

@@ -1,0 +1,54 @@
+# Declared param schema for mission dkn4_background_dock (the DKN-4 lane: two ships of one
+# flight dock while a third one is in focus). Every default lives in
+# `mlib.bgd_params_from_dict`, which also refuses an inconsistent set.
+
+# The ship in focus at the handoff and again before the dock.
+[params.watcherVesselName]
+required = true
+type = "string"
+
+# The ships to take into the recording, in order, separated by "|". The one stock absorbs
+# at the dock goes last.
+[params.memberVesselNames]
+required = true
+type = "string"
+
+# The roll input held on each ship (the post-switch watch reads a command above 0.01).
+[params.rollInput]
+required = false
+type = "number"
+min = -1.0
+max = 1.0
+
+[params.rollSeconds]
+required = false
+type = "number"
+min = 0.2
+max = 10.0
+
+# After the roll, with SAS on, before the next switch.
+[params.settleSeconds]
+required = false
+type = "number"
+min = 0.0
+max = 10.0
+
+[params.switchTimeoutSeconds]
+required = false
+type = "number"
+min = 1.0
+max = 60.0
+
+# From the watcher's return to the dock, before a MISSION-FLAKE.
+[params.dockTimeoutSeconds]
+required = false
+type = "number"
+min = 10.0
+max = 600.0
+
+# Flown after the dock, before the mission ends.
+[params.afterDockSeconds]
+required = false
+type = "number"
+min = 0.0
+max = 60.0

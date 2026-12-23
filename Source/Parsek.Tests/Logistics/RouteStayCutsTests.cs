@@ -1,0 +1,167 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using Parsek.Logistics;
+using Xunit;
+
+namespace Parsek.Tests.Logistics
+{
+    /// <summary>
+    /// What a supply route's loop leaves out of its docked stays
+    /// (plan-route-instant-docks.md step 2): 10 s kept per dock on the ground, everything else
+    /// kept with a reason. The fixture's own numbers are pinned in
+    /// <c>RouteDockedStaysTests.RoverRelayFixture_HoldsOneLandedGroundStayAtRoverB</c>.
+    /// </summary>
+    public class RouteStayCutsTests
+    {
+        private static RouteDockedStay Ground(string id, double dock, double undock)
+        {
+            return new RouteDockedStay
+            {
+                WindowId = id,
+                DockUT = dock,
+                UndockUT = undock,
+                StaySeconds = undock - dock,
+                Landed = true,
+                Row = RouteDockedStays.RowLandedGround,
+                KeptSeconds = 0.0,
+                MovedMeters = 0.0,
+                TurnedDegrees = 0.0
+            };
+        }
+
+        private static RouteStayCutPlan Plan(params RouteDockedStay[] stays)
+        {
+            return RouteStayCuts.Plan(stays, 0.0, 1000.0);
+        }
+
+        // catches: a pair that drove or turned while docked losing that from the loop, or a pair
+        // whose places or rotations could not be read being taken for a parked one.
+        [Theory]
+        [InlineData(0.5, 1.0, null)]
+        [InlineData(2.0, 5.0, null)]
+        [InlineData(2.01, 0.0, "moved-while-docked")]
+        [InlineData(0.0, 5.01, "moved-while-docked")]
+        [InlineData(double.NaN, 0.0, "movement-unread")]
+        [InlineData(0.0, double.NaN, "movement-unread")]
+        public void GroundStayThatMoved_IsKept(double moved, double turned, string reason)
+        {
+            RouteDockedStay stay = Ground("a", 100.0, 160.0);
+            stay.MovedMeters = moved;
+            stay.TurnedDegrees = turned;
+
+            RouteStayCutPlan plan = Plan(stay);
+
+            Assert.Equal(reason == null ? 1 : 0, plan.Cuts.Count);
+            Assert.Equal(reason, reason == null ? null : Assert.Single(plan.Kept).Reason);
+        }
+
+        // catches: a stay at or under the pause cut, or one just over it kept whole.
+        [Theory]
+        [InlineData(100.0, 109.9, 0.0)]
+        [InlineData(100.0, 110.0, 0.0)]
+        [InlineData(100.0, 110.1, 0.1)]
+        [InlineData(100.0, 156.72, 46.72)]
+        public void GroundStay_KeepsTenSeconds(double dock, double undock, double cut)
+        {
+            RouteStayCutPlan plan = Plan(Ground("a", dock, undock));
+
+            Assert.Equal(cut, plan.CutSeconds, 6);
+            if (cut <= 0.0)
+            {
+                Assert.Empty(plan.Cuts);
+                Assert.Equal(RouteStayCuts.KeptShort, Assert.Single(plan.Kept).Reason);
+                return;
+            }
+            RouteStayCut only = Assert.Single(plan.Cuts);
+            Assert.Equal(dock + 5.0, only.StartUT, 9);
+            Assert.Equal(undock - 5.0, only.EndUT, 9);
+            Assert.Empty(plan.Kept);
+        }
+
+        // catches: a cut of rounding noise on a 10 s stay years into a game.
+        [Fact]
+        public void TenSecondsLateInAGame_IsNotCut()
+        {
+            double dock = 9.2e8 + 0.1;
+            RouteStayCutPlan plan = RouteStayCuts.Plan(new[] { Ground("a", dock, dock + 10.0 + 2e-7) }, 9.2e8 - 50.0, 9.3e8);
+            Assert.Empty(plan.Cuts);
+        }
+
+        // catches: one pause per visit instead of one per dock (two docks at one depot), or the
+        // flight between the undock and the re-dock cut with them; and cuts out of order (the
+        // clock walks them by start).
+        [Fact]
+        public void TwoStays_EachDockKeepsItsPause_InOrder()
+        {
+            RouteDockedStay first = Ground("a", 100.0, 160.0);
+            RouteDockedStay redock = Ground("a2", 200.0, 230.0);
+            first.StopIndex = redock.StopIndex = 0;
+
+            RouteStayCutPlan plan = Plan(redock, first);
+
+            Assert.Equal(new[] { 105.0, 205.0 }, plan.Cuts.Select(c => c.StartUT).ToArray());
+            Assert.Equal(new[] { 155.0, 225.0 }, plan.Cuts.Select(c => c.EndUT).ToArray());
+            Assert.Equal(60.0 + 30.0 - 2 * RouteStayCuts.GroundPauseSecondsPerDock, plan.CutSeconds, 9);
+        }
+
+        // catches: a stay cut that the reader could not tell, or whose row is not the ground one
+        // (whole days and whole orbits are later steps): it stays as recorded, with a reason.
+        [Fact]
+        public void EveryOtherStay_IsKeptWithAReason()
+        {
+            RouteDockedStay unread = Ground("a", 100.0, 160.0);
+            unread.Reason = RouteDockedStays.ReasonPiecesDisagree;
+            RouteDockedStay orbit = Ground("b", 200.0, 400.0);
+            orbit.Row = RouteDockedStays.RowLandedOrbit;
+            RouteDockedStay station = Ground("c", 500.0, 700.0);
+            station.Row = RouteDockedStays.RowStation;
+            station.Landed = false;
+
+            RouteStayCutPlan plan = Plan(unread, orbit, station);
+
+            Assert.Empty(plan.Cuts);
+            Assert.Equal(new[]
+            {
+                RouteDockedStays.ReasonPiecesDisagree, RouteStayCuts.KeptRowNotCut, RouteStayCuts.KeptRowNotCut
+            }, plan.Kept.Select(k => k.Reason).ToArray());
+        }
+
+        // catches: a cut outside the run, two stays that overlap both cut (the clock would
+        // count the shared time twice), or a run with an unknown end cut at all.
+        [Fact]
+        public void CutsStayInsideTheRunAndApart()
+        {
+            RouteStayCutPlan plan = Plan(Ground("a", 100.0, 200.0), Ground("b", 190.0, 300.0), Ground("c", 900.0, 1100.0));
+            Assert.Equal(105.0, Assert.Single(plan.Cuts).StartUT);
+            Assert.Equal(new[] { RouteStayCuts.KeptOverlap, RouteStayCuts.KeptOutsideRun },
+                plan.Kept.Select(k => k.Reason).ToArray());
+
+            Assert.Empty(RouteStayCuts.Plan(new[] { Ground("a", 100.0, 200.0) }, double.NaN, 1000.0).Cuts);
+            Assert.Empty(RouteStayCuts.Plan(new[] { Ground("a", 100.0, 200.0) }, 0.0, double.NaN).Cuts);
+            Assert.Empty(RouteStayCuts.Plan(new[] { Ground("a", double.NaN, 200.0) }, 0.0, 1000.0).Cuts);
+            Assert.Empty(RouteStayCuts.Plan(null, 0.0, 1000.0).Cuts);
+        }
+
+        // catches: a number in the OS culture, or a kept stay without its reason.
+        [Fact]
+        public void LogLine_NamesCutsAndKeptStays()
+        {
+            CultureInfo saved = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                Assert.Equal(
+                    "Docked stay cuts: id=r run=1000 cuts=1 cut=46.72 shortRun=953.28 [105..151.72] " +
+                    "kept=1 [window=b short-stay]",
+                    RouteStayCuts.FormatLogLine("r", 0.0, 1000.0,
+                        Plan(Ground("a", 100.0, 156.72), Ground("b", 200.0, 206.0))));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+    }
+}

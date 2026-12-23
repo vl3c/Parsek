@@ -126,6 +126,29 @@ namespace Parsek.Tests
             Assert.Equal(string.Empty, reason);
         }
 
+        // todo FORWARD-JUMP-EVA-LADDER-DRIFT: stock refuses rails warp with a kerbal on a ladder.
+        [Fact]
+        public void CanFastForwardAtUT_KerbalOnALadder_ReturnsFalse()
+        {
+            var rec = new Recording();
+            rec.Points.Add(new TrajectoryPoint { ut = 500 });
+            rec.Points.Add(new TrajectoryPoint { ut = 600 });
+
+            string reason;
+            Assert.False(RewindLauncher.CanFastForwardAtUT(rec, 100.0, out reason, false, kerbalOnLadder: true));
+            Assert.Equal(ForwardJumpLadderGate.HoverText, reason);
+            Assert.True(RewindLauncher.CanFastForwardAtUT(rec, 100.0, out reason, false, kerbalOnLadder: false));
+        }
+
+        [Fact]
+        public void MissionWarpTo_KerbalOnALadder_IsGreyedWithTheSameLine()
+        {
+            Assert.Equal(ForwardJumpLadderGate.HoverText, MissionsWindowUI.MissionWarpToDisabledReason(
+                true, true, false, true, true, rewatching: false, kerbalOnLadder: true));
+            Assert.Equal(string.Empty, MissionsWindowUI.MissionWarpToDisabledReason(
+                true, true, false, true, true, rewatching: false, kerbalOnLadder: false));
+        }
+
         [Fact]
         public void CanFastForward_IsRecording_ReturnsFalse()
         {

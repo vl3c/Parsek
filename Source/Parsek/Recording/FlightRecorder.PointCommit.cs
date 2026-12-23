@@ -629,6 +629,49 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Appends a recorder's points to a tree recording's flat list. The recorder refuses a point
+        /// a little older than its last one, but a save empties its buffer, and an empty buffer takes
+        /// any point: the leading points older than the target's last one, by no more than the
+        /// recorder's own threshold, are left out here. A larger step back is a rewound clock, where
+        /// the target's tail is the wrong part; that is appended unchanged and warned about.
+        /// Returns how many points were added.
+        /// </summary>
+        internal static int AppendPointsInTimeOrder(
+            List<TrajectoryPoint> target, IList<TrajectoryPoint> source, string recordingId, string site)
+        {
+            if (target == null || source == null || source.Count == 0)
+                return 0;
+
+            int first = 0;
+            if (target.Count > 0)
+            {
+                double tailUT = target[target.Count - 1].ut;
+                var ic = CultureInfo.InvariantCulture;
+                if (source[0].ut < tailUT - TimeRegressionThresholdSeconds)
+                {
+                    ParsekLog.Warn("Flight",
+                        $"{site}: rec={recordingId ?? "(none)"} the recorder's points start at " +
+                        $"ut={source[0].ut.ToString("R", ic)}, behind the recording's last point at " +
+                        $"ut={tailUT.ToString("R", ic)}; appended as they are");
+                }
+                else
+                {
+                    while (first < source.Count && source[first].ut < tailUT)
+                        first++;
+                    if (first > 0)
+                        ParsekLog.Verbose("Flight",
+                            $"{site}: rec={recordingId ?? "(none)"} left out {first.ToString(ic)} point(s) older than " +
+                            $"the recording's last point: firstUT={source[0].ut.ToString("R", ic)} " +
+                            $"lastRecordedUT={tailUT.ToString("R", ic)} (#419-class)");
+                }
+            }
+
+            for (int i = first; i < source.Count; i++)
+                target.Add(source[i]);
+            return source.Count - first;
+        }
+
+        /// <summary>
         /// Trims the recording buffer back to before the given UT.
         /// Called when a quickload/revert causes game time to regress, making
         /// previously-recorded points invalid (alternate timeline data).

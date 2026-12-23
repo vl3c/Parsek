@@ -302,7 +302,8 @@ namespace Parsek
                         out blockingBpId);
                 if (!destroyedTerminal && !hasResolvedDownstreamRp && !downstreamBlocks)
                 {
-                    ParsekLog.Verbose(Tag,
+                    ParsekLog.VerboseOnChange(Tag,
+                        $"uf-downstream-{recId}", chainTip.ChildBranchPointId,
                         $"TryQualify: rec={recId} downstream bp={chainTip.ChildBranchPointId} ignored " +
                         "(debris-only staging or post-switch Launch; nothing re-flyable downstream)");
                 }
@@ -839,9 +840,10 @@ namespace Parsek
             if (matchedRp)
             {
                 string recId = rec.RecordingId ?? "<no-id>";
-                ParsekLog.VerboseRateLimited(
+                ParsekLog.VerboseOnChange(
                     Tag,
-                    $"uf-resolve-{recId}-{rejectReason}",
+                    $"uf-resolve-{recId}",
+                    rejectReason,
                     $"IsUnfinishedFlight=false rec={recId} reason={rejectReason} " +
                     $"matches={(matchedRps?.Count ?? 0)} [{string.Join(",", matchedRps ?? (IEnumerable<string>)Array.Empty<string>())}]");
             }
@@ -1350,12 +1352,11 @@ namespace Parsek
 
         private static void LogVerdict(bool qualifies, string recId, string reason, string details)
         {
-            string key = $"uf-{recId}-{reason}";
-            string suffix = string.IsNullOrEmpty(details) ? "" : " " + details;
-            ParsekLog.VerboseRateLimited(
-                Tag,
-                key,
-                $"IsUnfinishedFlight={(qualifies ? "true" : "false")} rec={recId} reason={reason}{suffix}");
+            // On change, not by time: the Recordings window asks about every recording per draw.
+            // The verdict with its details is the state, so a changed slot or terminal prints.
+            string verdict = $"IsUnfinishedFlight={(qualifies ? "true" : "false")} rec={recId} reason={reason}"
+                + (string.IsNullOrEmpty(details) ? "" : " " + details);
+            ParsekLog.VerboseOnChange(Tag, $"uf-verdict-{recId}", verdict, verdict);
         }
     }
 }

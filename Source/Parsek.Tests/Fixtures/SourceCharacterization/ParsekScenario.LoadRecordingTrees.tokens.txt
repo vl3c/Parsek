@@ -30,6 +30,9 @@ C:IsPendingTreeNode
 A:pendingTreeCount
 C:InertRecordingTrees.NoteDroppedParkedNode
 S:"pending"
+C:InertRecordingTrees.IsHeldFlightNode
+C:InertRecordingTrees.SetAside
+S:"earlier-load"
 C:CollectNamedCommittedRecordingIds
 A:tree
 C:RecordingTree.Load
@@ -106,4 +109,5 @@ S:$"{treeWithTrackSections} with track sections, {treeWithSnapshots} with snapsh
 C:LostSwitchLinkRepair.LogSummary
 S:"LoadRecordingTrees"
 C:InertRecordingTrees.LogLoadSummary
+C:BackwardPointRepair.LogLoadSummary
 C:NoteLoadDroppedRecordings

@@ -104,7 +104,7 @@ namespace Parsek.InGameTests
     /// live recordings. Everything is torn down in <c>finally</c>; the
     /// per-test baseline quickload is the outer net.</para>
     /// </summary>
-    public sealed class RouteDockCaptureInGameTest
+    public sealed partial class RouteDockCaptureInGameTest
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
@@ -1689,7 +1689,7 @@ namespace Parsek.InGameTests
         /// method that yields returns an <see cref="IEnumerator"/> the cell
         /// pumps, because a cell body cannot <c>yield</c> through a helper.
         /// </summary>
-        private sealed class CellContext
+        private sealed partial class CellContext
         {
             internal readonly string CellName;
             internal readonly string RunId;
@@ -1752,7 +1752,8 @@ namespace Parsek.InGameTests
             // Preconditions + observer arming
             // ----------------------------------------------------------
 
-            internal IEnumerator Begin()
+            /// <param name="needsCargo">False for a cell that moves no cargo.</param>
+            internal IEnumerator Begin(bool needsCargo = true)
             {
                 IEnumerator unpackWait = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
                 while (unpackWait.MoveNext())
@@ -1832,7 +1833,7 @@ namespace Parsek.InGameTests
                 }
 
                 TransportTank = FindResourceBearingPart(ActiveVessel, TransferResourceName);
-                if (TransportTank == null)
+                if (TransportTank == null && needsCargo)
                 {
                     InGameAssert.Skip(
                         "Active vessel carries no part with a " + TransferResourceName +

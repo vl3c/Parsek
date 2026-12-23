@@ -25,19 +25,19 @@ tier = "nightly"
 #
 # THE HOST is RS-1's / RVR-7's `rover-relay-c-recorded`: rover C loads from B (stop 0,
 # pid 90564594) and delivers 200 LiquidFuel to A (stop 1, pid 4280917262); loop span
-# 162.74 s, stop 0's window about 44.4 s into a cycle, stop 1's at the cycle end. The focused
+# 116.02 s (162.74 s recorded), stop 0's window about 44.4 s into a cycle, stop 1's at the cycle end. The focused
 # vessel is C, the route's transport; H58 records the transport rover on its host the same
 # way (StartRecording / StopRecording / CommitTree), which is how this lane makes a launch
 # with a rewind save on a landed rover without leaving the scene.
 #
 # THE CLOCK (RS-1's numbers). Route created Paused at the boot UT (~410.4); `TimeJump
-# ut=1000`, `activate` (loop anchor = the activation UT); `TimeJump ut=1090` crosses stop
-# 0's window (~1044.4): cycle-0 dispatches and picks up at B. StartRecording at ~1090
-# writes the rewind save there. `TimeJump ut=1180` crosses stop 1's window (~1163.7):
+# ut=1000`, `activate` (loop anchor = the activation UT); `TimeJump ut=1070` crosses stop
+# 0's window (~1045.4): cycle-0 dispatches and picks up at B. StartRecording at ~1070
+# writes the rewind save there. `TimeJump ut=1140` crosses stop 1's window (~1117.0):
 # cycle-0 delivers to A and completes. `InvokeRewindToLaunch tree=latest` loads the rewind
-# save at the Space Center with the clock at ~1075 (15 s lead), route cutoff ~1090: the
+# save at the Space Center with the clock at ~1055 (15 s lead), route cutoff ~1070: the
 # delivery rows are retired, the loop position and THE COUNTERS come back from the rewind
-# save (completed=0). `WarpToUT ut=1180` at the Space Center crosses stop 1's window again.
+# save (completed=0). `WarpToUT ut=1140` at the Space Center crosses stop 1's window again.
 #
 # RED WITH THE FIX REVERTED. The `cycle counters ... (saved; next cycle id cycle-0)` line
 # never prints; the after-rewind read-back shows skipped=1; and stop 1's crossing fires
@@ -51,11 +51,17 @@ tier = "nightly"
 # matched: completed=0 skipped=0 after the rewind, one cycle-0 delivery after it.
 #
 # GUESSES (not measured; read a first red against these):
-#   * The TimeJump to 1090 dispatches cycle-0 at stop 0 (RS-1 pins the same read-back
+#   * The TimeJump to 1070 dispatches cycle-0 at stop 0 (RS-1 pins the same read-back
 #     after a jump to 1060); the dispatch row lies at or before the rewind save's UT.
 #   * The rewind holds nothing: C is the rewound recording's own vessel (stripped from the
-#     rewind save and spawned at the ghost's end, ~1091), B and A carry no claim.
+#     rewind save and spawned at the ghost's end, ~1071), B and A carry no claim.
 #   * At the Space Center both deliveries after the rewind run `path=unloaded`; not pinned.
+# RE-PINNED 2026-12-22, PREDICTED, NEVER FLOWN IN THIS SHAPE (todo ROUTE-DOCKED-TIME-IN-RUN):
+# the route leaves out the docked wait at B except 10 s, so a run lasts 116.02 s instead of
+# 162.74 s and docks at A 116.02 s after its launch; the dock at B stays at 44.38 s.
+# The clock is now: pickup ~1045.4, delivery ~1117.0, the next run's pickup ~1161.4, so the
+# jump between the windows goes to 1070 (was 1090) and the ones past the delivery to 1140
+# (were 1180, which would start the next run); the rewind lands at ~1055.
 # =====================================================================================
 description = "IR-12, LIVE-PROVEN 2026-11-07: on rover-relay-c-recorded create and activate the two-stop relay route (pickup at B, delivery to A), cross the pickup window (cycle-0 dispatched), record and commit a launch of the transport rover between the windows (a rewind point), cross the delivery window, then Rewind-to-Launch to that launch. The go-back must restore the saved cycle counters (completed=0) with the cursors, and the next delivery window must deliver cycle-0 to A with no second dispatch. Live proof of the ROUTE-LOAD-MID-CYCLE-MULTISTOP-REDISPATCH fix."
 instanceProfile = "stock-minimal"
@@ -79,8 +85,8 @@ steps = [
   { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "IR12 Relay" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump",     args = { ut = "1000" },                               expect = "OK", budget = 300 },
   { cmd = "RouteCommand", args = { action = "activate", route = "IR12 Relay" },  expect = "OK", budget = 120 },
-  # Across stop 0's window (~1044.4), short of stop 1's (~1163.7).
-  { cmd = "TimeJump",     args = { ut = "1090" },                               expect = "OK", budget = 300 },
+  # Across stop 0's window (~1045.4), short of stop 1's (~1117.0).
+  { cmd = "TimeJump",     args = { ut = "1070" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "ir12-window0" },                    expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   # THE LAUNCH between the windows: its rewind save holds the half-done cycle.
@@ -89,7 +95,7 @@ steps = [
   { cmd = "CommitTree",                                                         expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                      expect = "OK" },
   # The abandoned future: stop 1's window delivers cycle-0.
-  { cmd = "TimeJump",     args = { ut = "1180" },                               expect = "OK", budget = 300 },
+  { cmd = "TimeJump",     args = { ut = "1140" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "ir12-delivered" },                  expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   # THE REWIND to the launch, at the Space Center.
@@ -97,7 +103,7 @@ steps = [
   { cmd = "MissionMark",  args = { label = "ir12-rewound" },                    expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   # The re-flown future: stop 1's window must resume cycle-0.
-  { cmd = "WarpToUT",     args = { ut = "1180" },                               expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",     args = { ut = "1140" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "ir12-redelivered" },                expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "SaveGame",                                                           expect = "OK", budget = 120 },

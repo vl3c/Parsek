@@ -1319,6 +1319,9 @@ in `PartParityStateRules.ExclusionReasons`, mirrored as `partparity.STATE_EXCLUS
   cargo bay's own deploy module (no part of either install since todo THRUST-REVERSER-NOT-RECORDED,
   which made the two thrust reversers cases).
 - `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`.
+- `no-control`: a `ModuleAnimateGeneric` with `allowManualControl = false` on a part with no module
+  the sweep can press instead (stock's `Toggle` returns at once). Three Station Science labs where
+  the mod's SystemHeat patch is active.
 - `p7-robotics`: servos, rotors, pistons (`BaseServo`, 22 parts) and `ModuleRobotArmScanner` (3; a
   `ModuleDeployablePart` that extends only while scanning a surface feature): continuous positions,
   the P7 strips (9.2).
@@ -1892,7 +1895,7 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   - Spin rule (`spin-phase`, todo PARTPARITY-SPIN-PHASE). A running loop is not phase-locked to
     the live one, so a still catches the two at different angles. For a state or FX case of a
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
-    `Scanner_Body`, `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
+    `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
     (a `/` segment of its key, as the canopy's), `scaleDeltaPct <= 1.0`, and an entry that moved

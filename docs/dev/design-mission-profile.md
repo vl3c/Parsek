@@ -724,6 +724,10 @@ with no behaviour change, because the Recording module may not call up into Reai
   measurement serves both. With two pairs, one under 60 s is dropped and the other is still
   tried (supervisor decision 2026-12-04); when only one slot is measured it serves both, as one
   checkpoint does on a stored coast.
+- A firing inside the coast (an RCS burn never leaves the coast label) can make two orbits of it, so
+  it cuts the measurement (todo MEASURED-COAST-HOLDS-A-FIRING, the rules in 10.4): the start orbit
+  is read before the first firing and the end orbit after the last one, and a side that cannot be
+  read is unknown, never the other side's.
 - The solver's velocity at the first point, with that point, gives the semi-major axis, the
   eccentricity and the inclination.
 
@@ -1611,7 +1615,7 @@ section 10): every flight flown after it ships carries real figures.
   4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), `mergedPiecesLeft=N` (section 5), and
   `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4), and
   `measureBurnPoints=N` (4.8.1: points left out of a measured coast only because they lie in a
-  firing span).
+  firing span) and `measureCutCoasts=N` (coasts with a firing inside, each side read apart).
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
@@ -1917,8 +1921,18 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   (`SplitRuleV4.Measured.cs`), which does not read spans. In a recording from 1.0.0 to 1.0.3 (the
   toggle-based RCS recorder) an `RCSActivated` with power whose firing faded under the 0.05 step
   stays open to the module's next throttle or stop event: points are dropped and a measurement may
-  be refused, never misread. A part that leaves while firing and docks back later can do the same. Not changed: a coast that holds a firing is still one coast, and a pair may
-  straddle a short firing (todo MEASURED-COAST-HOLDS-A-FIRING).
+  be refused, never misread. A part that leaves while firing and docks back later can do the same.
+- A firing inside the coast (2026-12-22, todo MEASURED-COAST-HOLDS-A-FIRING;
+  `CoastMeasurement.CutByFiring`, `TryMeasureSide`). Each side is read (1) from the firing-free
+  stretch at that end, a firing under way at the end itself belonging to the maneuver beside it;
+  else (2) from a pair of the coast read as a whole, when no more than
+  `MaxTapSecondsBesidePair` (2 s at full power, each firing at its peak power) of RCS and no engine
+  fired between that end and the pair. Rule 2 keeps the orbit of a docking approach with taps all
+  along it (`bdock-redock-transfer-recorded`, the tug's coast from UT 640 to 958); a firing inside
+  such a pair is judged by the pair's half-arc check. Otherwise the side is refused
+  (`across-a-firing`) and falls to the held altitude and the structural tier. The analyzer keeps a
+  flag per side (`Item.HasMeasuredFirst` / `HasMeasuredLast`); without a firing one measured slot
+  still serves both. Split rule version 4 is unchanged (its frozen copy reads no spans).
 - Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
   weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
   or anomaly, so it never stands in for `Elements`), `HasShape` (stored or measured: the row prints

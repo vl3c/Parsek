@@ -6,7 +6,7 @@ id = "EVA-19-scene-exit-eva-kerbal-kept"
 # (docs/dev/todo-and-known-bugs.md), found in the owner's Steam session of 2026-12-08:
 # Jebediah, left on EVA in a high Kerbin orbit, was deleted at every later flight entry
 # and stock declared him dead.
-# AUTHORED 2026-12-08; never flown (see the GUESSES at the end of this header).
+# AUTHORED 2026-12-08, flown green the same day; acts 4 and 5 added 2026-12-22, not flown.
 #
 # THE BUG: the scene-exit commit ends the kerbal's EVA recording Orbiting with him aboard,
 # so the kerbal is held open-ended (KerbalsModule, design 9.3) and his name sits in the crew
@@ -40,6 +40,21 @@ id = "EVA-19-scene-exit-eva-kerbal-kept"
 # FORBIDDEN the old `Removing reserved EVA vessel 'Valentina Kerman'` and stock's Missing
 # warning for her.
 #
+# ACTS 4 AND 5, ADDED 2026-12-22, NOT RE-FLOWN (the seat half of the same todo): HER SEAT
+# STAYS HERS. The orphan placement of the flight entry (bug #277) read an empty seat as
+# abandoned and offered it to her stand-in; a kerbal the EVA cleanup keeps is now skipped,
+# `Orphan placement: 'Valentina Kerman' is outside on EVA - his seat stays free`.
+#   (f) ACT 4: the save is loaded again on the pad. The Flea is then no fresh rollout, so the
+#       placement runs (a VAB launch suppresses it, act 3) and must name her.
+#   (g) ACT 5: the save is loaded on Kerbal X, the ship she left. READ FROM THE SOURCE: the
+#       ship's own committed recording is taken up again in Update, before stock's flight
+#       ready event (`TryRestoreCommittedTreeForSpawnedActiveVessel`), and OnFlightReady then
+#       leaves at `live recorder/tree already own the current flight` without a crew swap; a
+#       Tracking Station Fly leaves the same way. So the proving line belongs to act 4, and
+#       act 5 checks the outcome on the ship: no stand-in placed, her and Bob aboard one
+#       vessel each in the last save. The taken-up copy is thrown away (the committed one
+#       stays), so the count is unchanged.
+#
 # GUESSES the first flight confirms (re-pin from its bytes):
 #   - count 3: the root recording plus the EVA split's two children (EVA-15's topology);
 #     the scene-exit commit's optimizer has nothing to split in ~16 s of coast.
@@ -54,14 +69,15 @@ id = "EVA-19-scene-exit-eva-kerbal-kept"
 #   3 dwells: EvaExit settleSeconds=10 (CI-1's); 4 burns: none; 5 b5 coasts: none.
 #   6 fail fast: every verb refuses in one frame; retry once (live EVA FSM).
 #   7 count: derived exactly (3); re-pin from the first flight if it reads otherwise.
-#   8 tier: nightly (one scene exit, one editor launch, ~4 min wall estimated).
+#   8 tier: nightly (one scene exit, one editor launch; 92 s green on 2026-12-08, about 40 s
+#     more for the two in-session loads of acts 4 and 5).
 #   9 run tools/flight_efficiency.py on the first green flight.
 # =====================================================================================
 tier = "nightly"
-description = "RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA: on eva2-lko-crewed Valentina steps out of the orbiting Kerbal X, the player goes to the Space Center (scene-exit commit leaves her held open-ended), then launches the Jumping Flea from the VAB. Pins that the flight entry keeps her unloaded EVA vessel as the live continuation of her ended recording, and that she is never removed nor set Missing."
+description = "RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA: on eva2-lko-crewed Valentina steps out of the orbiting Kerbal X, the player goes to the Space Center (scene-exit commit leaves her held open-ended), then launches the Jumping Flea from the VAB. Pins that the flight entry keeps her unloaded EVA vessel as the live continuation of her ended recording, and that she is never removed nor set Missing, and that a reload on the pad and one on the ship she left never give her seat to her stand-in."
 instanceProfile = "stock-minimal"
 tags = ["EVA-19", "eva", "orbital", "crew-reservation", "scene-exit", "editor-route",
-        "eva-branch", "kerbin", "sandbox"]
+        "eva-branch", "kerbin", "sandbox", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
@@ -98,6 +114,15 @@ steps = [
   # Stock's flight-state capture is where a kerbal with no vessel goes Missing.
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "eva19-saved" },                    expect = "OK" },
+  # ACT 4: the same save loaded again on the pad; no fresh rollout, so the placement runs.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "eva19-pad-reloaded" },             expect = "OK" },
+  # ACT 5: back on the ship she left. Its taken-up recording is stopped and thrown away.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "3620499050" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "eva19-on-ship" },                  expect = "OK" },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -127,6 +152,7 @@ recordings     = { min = 3, max = 3 }
 terminalStates = { Orbiting = { min = 2, max = 2 } }
 branchPoints   = { EVA = { min = 1, max = 1 } }
 vesselNames    = { "Valentina Kerman" = 1 }
+crewAboard     = { "Valentina Kerman" = 1, "Bob Kerman" = 1 }
 
 [expectations.logContracts]
 required = [
@@ -141,6 +167,10 @@ required = [
   # inside the launch, so its line comes before the seam's launchfromeditor reply.
   "evaexit complete kerbal=Valentina Kerman evaPid=([0-9]+) [\\s\\S]*MISSIONMARK label=eva19-committed [\\s\\S]*?\\[CrewReservation\\] Kept reserved EVA vessel 'Valentina Kerman' \\(pid=\\1\\) - live continuation of committed recording [0-9a-f]{32} \\(ended UT=[0-9.]+, now UT=[0-9.]+\\)[\\s\\S]*?launchfromeditor complete scene=FLIGHT ",
   "MISSIONMARK label=eva19-saved ",
+  # ACT 4, THE SEAT: the placement meets her outside and leaves her seat alone.
+  "MISSIONMARK label=eva19-saved (?:(?!MISSIONMARK label=eva19-pad-reloaded )[\\s\\S])*?\\[CrewReservation\\] Orphan placement: 'Valentina Kerman' is outside on EVA - his seat stays free, stand-in '[^'\\r\\n]+' not placed",
+  # ACT 5: flying the ship she left.
+  "MISSIONMARK label=eva19-pad-reloaded (?:(?!MISSIONMARK label=eva19-on-ship )[\\s\\S])*?Flight ready focus: pid=3620499050 name='Kerbal X' ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -148,16 +178,18 @@ forbidden = [
   "Removing reserved EVA vessel 'Valentina Kerman'",
   "Crewmember Valentina Kerman found assigned but no vessels reference",
   "Valentina Kerman has been missing for too long",
+  # Her stand-in put in the seat she left (`'<her>' <arrow> '<stand-in>' placed ...`).
+  "Orphan placement: 'Valentina Kerman' \\S+ '",
   "evaexit refused",
   "exittospacecenter refused",
   "launchfromeditor refused",
 ]
 
 [runtime]
-# 1800 >= the explicit step budgets (300 LoadGame + 120 + 180 StartRecording + 120 EvaExit
-# + 120 + 120 ExitToSpaceCenter + 120 GoToEditor + 180 LaunchFromEditor + 120 SaveGame
-# = 1380) + 300 for the default-budget steps and the boot.
-budgetSeconds = 2100
+# The explicit step budgets (3 x 300 LoadGame + 120 + 180 StartRecording + 120 EvaExit
+# + 120 + 120 ExitToSpaceCenter + 120 GoToEditor + 180 LaunchFromEditor + 2 x 120 SaveGame
+# = 2100) + 600 for the default-budget steps and the boot.
+budgetSeconds = 2700
 
 [retry]
 policy = "once"

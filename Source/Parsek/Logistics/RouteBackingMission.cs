@@ -1814,7 +1814,8 @@ namespace Parsek.Logistics
         /// (<see cref="ComputeAutoExcludedNewIntervalKeys"/>, signature-gated and
         /// cached on the route) so a branch landing on the tree after creation
         /// never extends the rendered loop or the delivery span. Sets <c>LoopPlayback=true</c>,
-        /// <c>LoopIntervalSeconds = route.DispatchInterval</c> (render cadence),
+        /// <c>LoopIntervalSeconds = route.DispatchInterval</c> (render cadence), the docked
+        /// stays the loop leaves out (<see cref="ResolveStayCutPlan"/>),
         /// <c>LoopTimeUnit = Sec</c>, and <c>LoopAnchorUT = route.LoopAnchorUT</c>
         /// directly on the route-owned object — never via
         /// <c>MissionStore.SetLoopEnabled</c>, which mutates store siblings. The
@@ -1919,8 +1920,18 @@ namespace Parsek.Logistics
                 mission.RouteReturnDockUT = ResolveReturnDockUT(route, destination.StopIndex);
             }
 
+            // The docked time the loop leaves out. Handed over only while the route runs the cut
+            // run: an unswitched route keeps its recorded timing until RouteStaySwitch moves it.
+            ResolveStayCutPlan(route, mission);
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> stayCuts = route.HasCutRun ? route.StayLoopCuts : null;
+            mission.DockedStayCuts = stayCuts;
+
             mission.LoopPlayback = true;
-            mission.LoopIntervalSeconds = route.DispatchInterval;
+            // A cut run whose cuts are gone (the source changed) plays the recorded run again; it
+            // must not repeat faster than that until the switch sets the interval back.
+            mission.LoopIntervalSeconds = route.HasCutRun && stayCuts == null
+                ? RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration)
+                : route.DispatchInterval;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
             mission.LoopAnchorUT = route.LoopAnchorUT;
 
@@ -1940,7 +1951,8 @@ namespace Parsek.Logistics
                     ? $"destinationStop={destination.StopIndex.ToString(ic)} dockUT={destination.DockUT.ToString("R", ic)} " +
                       $"returnDockUT={mission.RouteReturnDockUT.ToString("R", ic)} "
                     : "") +
-                $"loopInterval={route.DispatchInterval.ToString("R", ic)} " +
+                $"loopInterval={mission.LoopIntervalSeconds.ToString("R", ic)} " +
+                $"stayCuts={(stayCuts?.Count ?? 0).ToString(ic)} " +
                 $"loopAnchorUT={route.LoopAnchorUT.ToString("R", ic)} " +
                 $"currentUT={currentUT.ToString("R", ic)} (render phase owned by loop clock, anchor floored to spanEnd)",
                 5.0);
@@ -1949,8 +1961,9 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Copies the route's station ladder chain base into its backing mission
-        /// (<see cref="RouteLadderChain.ResolveForBuild"/>), and the announced next launch when
-        /// the route's own base is used (a derived base has no announcement of its own). A
+        /// (<see cref="RouteLadderChain.ResolveForBuild"/>), the build's clock, and the announced
+        /// next launch when the route's own base is used or the route waits for its first launch
+        /// and has none (a derived base has no announcement of its own). A
         /// stored base later than <paramref name="currentUT"/> is dropped with one rate-limited
         /// Warn; the derived rule applies then.
         /// </summary>
@@ -1969,9 +1982,11 @@ namespace Parsek.Logistics
                     30.0);
             mission.RouteLadderBase = b;
             mission.RouteLadderBaseDeferred = source == RouteLadderChain.BaseSource.Deferred;
+            mission.RouteLadderBuildUT = RouteLadderChain.IsUsableUT(currentUT) ? currentUT : double.NaN;
             mission.RouteLadderNextSet = false;
             mission.RouteLadderNext = default;
-            if (source == RouteLadderChain.BaseSource.Route && route.HasLadderNext)
+            if ((source == RouteLadderChain.BaseSource.Route || (source == RouteLadderChain.BaseSource.None && !dropped))
+                && route.HasLadderNext)
             {
                 mission.RouteLadderNextSet = true;
                 mission.RouteLadderNext = new StationCommittedLaunch
@@ -1982,6 +1997,7 @@ namespace Parsek.Logistics
                     Rung = route.LadderNextRung,
                     GridOriginUT = double.NaN,
                     GridOriginKnown = false,
+                    CoastLapSeconds = route.LadderNextCoastLapSeconds,
                 };
             }
             if (source != RouteLadderChain.BaseSource.Route && source != RouteLadderChain.BaseSource.None)
@@ -2931,6 +2947,160 @@ namespace Parsek.Logistics
             route.IntermediateStopRenderCache = derived;
             route.IntermediateStopRenderSignature = signature;
             return derived;
+        }
+
+        /// <summary>
+        /// The docked time the loop of <paramref name="route"/> can leave out, cached on the route
+        /// under the same key as its middle-stop render (tree topology, stops, loop start and end)
+        /// plus the start floor and the number of intervals the mission leaves out. Null when the
+        /// source tree is not committed (yet) or a body does not resolve: nothing is known then,
+        /// which is not the same as "no cut". This runs every rendered frame, so an unresolved
+        /// body is remembered (<see cref="Route.StayCutPlanMissingBody"/>) and the read repeats
+        /// only once that body resolves or the key changes. A read that throws gives a plan
+        /// without cuts under the same key. One Info line per derivation.
+        /// </summary>
+        private static void ResolveStayCutPlan(Route route, Mission mission)
+        {
+            if (string.IsNullOrEmpty(route.IntermediateStopRenderSignature))
+            {
+                ClearStayCutPlan(route);
+                return;
+            }
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            string signature = route.IntermediateStopRenderSignature
+                + "|floor=" + route.SpanStartFloorUT.ToString("R", ic)
+                + "|excluded=" + mission.ExcludedIntervalKeys.Count.ToString(ic);
+            IBodyInfo bodies = RouteOrchestrator.LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance;
+            if (string.Equals(signature, route.StayCutPlanSignature, StringComparison.Ordinal)
+                && (route.StayCutPlan != null || !BodyResolves(bodies, route.StayCutPlanMissingBody)))
+                return;
+            ClearStayCutPlan(route);
+            RecordingTree tree = RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId);
+            if (tree == null)
+                return;
+            route.StayCutPlanSignature = signature;
+            string missingBody = null;
+            List<RouteDockedStay> stays;
+            double loopStartUT, loopEndUT;
+            try
+            {
+                stays = ReadDockedStays(route, tree, mission.ExcludedIntervalKeys,
+                    bodies.GravParameter, bodies.RotationPeriod,
+                    body =>
+                    {
+                        if (BodyResolves(bodies, body))
+                            return bodies.Radius(body);
+                        missingBody = body;
+                        return double.NaN;
+                    },
+                    out loopStartUT, out loopEndUT);
+                if (missingBody == null)
+                {
+                    route.StayCutPlan = RouteStayCuts.Plan(stays, loopStartUT, loopEndUT);
+                    route.StayLoopCuts = ToLoopCuts(route.StayCutPlan.Cuts);
+                }
+            }
+            catch (Exception ex)
+            {
+                route.StayCutPlan = new RouteStayCutPlan();
+                route.StayLoopCuts = null;
+                ParsekLog.WarnRateLimited(Tag, "stay-cuts-failed-" + (route.Id ?? ""),
+                    $"Docked stay cuts: id={route.Id ?? "<none>"} not read, the recorded run is kept: " +
+                    $"{ex.GetType().Name}: {ex.Message}", 60.0);
+                return;
+            }
+            if (missingBody != null)
+            {
+                route.StayCutPlanMissingBody = missingBody;
+                ParsekLog.Info(Tag,
+                    $"Docked stay cuts: id={route.Id ?? "<none>"} not read yet - a body does not resolve ({missingBody})");
+                return;
+            }
+            if (stays.Count > 0)
+                ParsekLog.Info(Tag, RouteStayCuts.FormatLogLine(route.Id, loopStartUT, loopEndUT, route.StayCutPlan));
+        }
+
+        private static bool BodyResolves(IBodyInfo bodies, string body)
+        {
+            try
+            {
+                return bodies.Radius(body) > 0.0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Forgets the docked stay plan of <paramref name="route"/>; the next backing
+        /// mission derives it again.</summary>
+        internal static void ClearStayCutPlan(Route route)
+        {
+            route.StayCutPlan = null;
+            route.StayCutPlanSignature = null;
+            route.StayCutPlanMissingBody = null;
+            route.StayLoopCuts = null;
+        }
+
+        private static IReadOnlyList<GhostPlaybackLogic.LoopCut> ToLoopCuts(List<RouteStayCut> cuts)
+        {
+            if (cuts.Count == 0)
+                return null;
+            var loopCuts = new List<GhostPlaybackLogic.LoopCut>(cuts.Count);
+            for (int i = 0; i < cuts.Count; i++)
+                loopCuts.Add(new GhostPlaybackLogic.LoopCut
+                {
+                    StartUT = cuts[i].StartUT,
+                    LengthSeconds = cuts[i].LengthSeconds
+                });
+            return loopCuts;
+        }
+
+        /// <summary>
+        /// The docked stays inside the run of a STORED route (<see cref="RouteDockedStays.ReadStored"/>):
+        /// the cargo windows on the transport's own line, and the rest of the run as the loop
+        /// draws it, that is the intervals of <paramref name="tree"/> left after
+        /// <paramref name="excludedIntervalKeys"/> (the backing mission's own set) and the route's
+        /// start floor. <paramref name="spanStartUT"/> is where that loop starts and
+        /// <paramref name="spanEndUT"/> the route's last dock. Empty when the tree, the dock or
+        /// the selection does not resolve. Pure.
+        /// </summary>
+        internal static List<RouteDockedStay> ReadDockedStays(
+            Route route, RecordingTree tree, ICollection<string> excludedIntervalKeys,
+            Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod,
+            Func<string, double> bodyRadius, out double spanStartUT, out double spanEndUT)
+        {
+            spanStartUT = double.NaN;
+            spanEndUT = double.NaN;
+            var none = new List<RouteDockedStay>();
+            if (route?.Stops == null || tree?.Recordings == null)
+                return none;
+            HashSet<string> transportLine = ResolveTransporterLine(tree, route.RecordedDockUT, out _);
+            if (transportLine == null)
+                return none;
+            MissionStructure structure = MissionStructureBuilder.Build(tree);
+            var recordings = new List<Recording>(tree.Recordings.Values);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
+                MissionMemberWindows.ComputeTrimmedMemberWindows(
+                    MissionThroughLineBuilder.Build(structure), MissionCompositionBuilder.Build(structure),
+                    recordings, excludedIntervalKeys, null, out _, out _, route.SpanStartFloorUT);
+            if (windows.Count == 0)
+                return none;
+            var drawn = new List<RouteDrawnStretch>(windows.Count);
+            spanStartUT = double.PositiveInfinity;
+            spanEndUT = route.RecordedDockUT;
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> kv in windows)
+            {
+                spanStartUT = Math.Min(spanStartUT, kv.Value.StartUT);
+                drawn.Add(new RouteDrawnStretch
+                {
+                    Recording = recordings[kv.Key],
+                    StartUT = kv.Value.StartUT,
+                    EndUT = kv.Value.EndUT
+                });
+            }
+            return RouteDockedStays.ReadStored(route.Stops, tree.Recordings, transportLine, drawn,
+                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod, bodyRadius);
         }
 
         // Topology signature over the backing tree: the BranchPoints/Recordings

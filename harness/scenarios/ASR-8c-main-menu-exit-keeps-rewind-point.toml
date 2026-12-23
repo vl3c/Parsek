@@ -1,0 +1,120 @@
+schema = 1
+id = "ASR-8c-main-menu-exit-keeps-rewind-point"
+# =====================================================================================
+# ASR-8c: A SEPARATION FOLLOWED AT ONCE BY QUIT TO MAIN MENU KEEPS ITS RE-FLY REWIND POINT.
+# AUTHORED 2026-12-22 (todo RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT, the main-menu half).
+# First flight 2026-12-22 INVALID: the exit came before the split was seen; one inert step added.
+#
+# THE BUG. A rewind point's quicksave waits one frame. The main-menu exit commits the flight
+# inside the `HighLogic.LoadScene` prefix, before `OnSceneChangeRequested` runs, so that
+# handler (ASR-8b's road) found the tree already gone and wrote nothing: the point was lost
+# and the next load's sweep dropped it. The commit's finalize now writes the waiting points
+# itself, right after its split flush (`ParsekFlightMergeFlow.FinalizeTreeOnSceneChangeForCallback`).
+#
+# HOST AND FLIGHT: ASR-8b's (`gs1-armed-chute-drop`, the booster at rest 62 km above the pad;
+# decouple the probe-cored booster, leave), with ExitToMainMenu in place of
+# ExitToSpaceCenter, then the save loaded back from the main menu (QTM-1's road). The chutes
+# are armed as in ASR-8b: an unarmed drop would change the endings that keep the slot open.
+#
+# GATES. `Writing rp=... (FinalizeTreeOnSceneChangeForCallback:MAINMENU)` and `Wrote rp=`,
+# both after the exit starts and before the main menu is up; the commit without the dialog;
+# and after the cold load one rewind point whose booster slot is open, with
+# no `Cleaned missing rewind-point quicksave:`. If the decouple-to-exit gap grows past one
+# frame the ordinary deferred write lands first and the `Writing rp=` line is missing: that
+# red is the lane's, not the mod's.
+#
+# FAST-LANE CHECKLIST. 1 ASR-8b's host; a new spec because the exit ends the game, so its two
+# exits cannot share a flight. 2 no wait (the point of the lane). 3 no dwell. 4-5 n/a. 6 a
+# press refusal is the step's own reply. 7 count {2,3} as ASR-8b until flown. 8 daily: ASR-8b
+# walls 57 s, plus one cold load, about 80 s expected. 9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "daily"
+description = "ASR-8b with Quit to Main Menu in place of the Space Center: the split's rewind point, authored a frame before the exit, has its quicksave written by the main-menu commit itself, and the save loaded back from the main menu still holds the point with the booster's slot open."
+instanceProfile = "stock-minimal"
+tags = ["ASR", "ASR-8c", "rewind-point", "re-fly", "predicted-tail", "armed-chute", "staging",
+        "controlled-child", "scene-exit", "main-menu", "cold-load", "crewed", "kerbin",
+        "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs1-armed-chute-drop"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                             expect = "OK" },
+  { cmd = "PartAction",        args = { button = "chute", part = "parachuteSingle" },   expect = "OK" },
+  { cmd = "PartAction",        args = { button = "chute", part = "parachuteRadial", all = "true" }, expect = "OK" },
+  { cmd = "PartAction",        args = { button = "decouple", part = "Decoupler.1", partPid = "1500054019" }, expect = "OK" },
+  # One inert step, as in ASR-8b: the exit must come after the split's deferred check wrote its
+  # rewind point record (without it the exit came first and no point existed), and before the
+  # point's file is written.
+  { cmd = "RecordingState",                                                             expect = "OK" },
+  { cmd = "ExitToMainMenu",                                                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "asr8c-at-main-menu" },                 expect = "OK" },
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",       args = { kind = "rewindpoints" }, label = "rp",          expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "asr8c-reloaded-${rp.count}-${rp.rp0slot1open}" }, expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=decouple pid=[0-9]+ part='Decoupler\\.1' partId=[0-9]+ event=Decouple newPid=[1-9][0-9]* ",
+  "RewindPoint begin: rp=\\S+ bp=\\S+ slots=2 controllablePids=2",
+  "exittomainmenu start scene=FLIGHT autoMerge=true hasActiveTree=true hasPendingTree=false",
+  # THE FIX: the commit's own finalize writes the waiting point, and the file lands.
+  "exittomainmenu start (?:(?!MISSIONMARK label=asr8c-at-main-menu )[\\s\\S])*?\\[RewindSave\\] Writing rp=(\\S+) now: the scene is leaving before its deferred frame \\(FinalizeTreeOnSceneChangeForCallback:MAINMENU\\)(?:(?!MISSIONMARK label=asr8c-at-main-menu )[\\s\\S])*?\\[RewindSave\\] Wrote rp=\\1 path=",
+  "LoadScene prefix: main-menu exit committed without the dialog branch=live-tree outcome=Completed",
+  # The booster's slot stays open as a crash (ASR-8b's promotion line).
+  "CommitTree promoted rec=\\S+ vessel='GS1 Auto-Chute Booster Probe' slot=1 rp=\\S+ reason=crashed to CommittedProvisional",
+  # The cold load: one point, its booster slot open.
+  "MISSIONMARK label=asr8c-at-main-menu ut=[\\s\\S]*?Load classified: early=Cold refined=Cold scene=[A-Z]+ [^\\r\\n]*\\bcoldReason=main-menu\\b",
+  "MISSIONMARK label=asr8c-reloaded-1-true ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "exittomainmenu refused",
+  "showing pre-transition dialog",
+  "main-menu exit commit did not complete",
+  "Cleaned missing rewind-point quicksave:",
+  "Deferred write never ran:",
+  "Aborted before the deferred frame",
+]
+
+# REPORT-ONLY: the crash keeps the booster's slot open, so the point is not reaped.
+[expectations.rewind]
+rewindPoints  = { min = 1, max = 1 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Destroyed = { min = 2 }, Landed = { max = 0 }, Splashed = { max = 0 }, SubOrbital = { max = 0 } }
+branchPoints   = { JointBreak = { min = 1, max = 1 } }
+
+[runtime]
+# 2 x 300 LoadGame + 120 ExitToMainMenu + 12 default-budget steps at 120 = 2160.
+budgetSeconds = 2300
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

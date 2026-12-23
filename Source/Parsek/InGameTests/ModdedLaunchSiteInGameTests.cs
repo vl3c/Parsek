@@ -70,7 +70,7 @@ namespace Parsek.InGameTests
         {
             HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
             CheckHome("LaunchPad", home.PadLatitude, home.PadLongitude, home.Version);
-            CheckHome("Runway", home.RunwayThresholdLatitude, home.RunwayThresholdLongitude, home.Version);
+            CheckHome("Runway", home.RunwayStartLatitude, home.RunwayStartLongitude, home.Version);
         }
 
         private static void CheckHome(string facility, double lat, double lon, int version)
