@@ -1268,7 +1268,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | CI-10-chain-tip-ksc-marker-recover-no-respawn | nightly | gloops-airshow +inj chain-tip-r... | seam | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-10-04 |
 | CI-11-chain-tip-krpc-recover-no-respawn | nightly | gloops-airshow +inj chain-tip-r... | ci11_krpc_recover | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-10-04 |
 | CI-12-fresh-launch-claimed-pid-kept-live | operator | bdock-recorded | seam | Kerbin | re-fly, scene-change | - | LIVE-PROVEN 2026-12-02 |
-| CI-13-found-rover-destroyed-base-missing-part | operator | miner-rover-watched +inj spawn-... | seam | Kerbin | rewind-to-launch, save, warp, vessel-switch | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| CI-13-found-rover-destroyed-base-missing-part | operator | miner-rover-watched +inj spawn-... | seam | Kerbin | rewind-to-launch, save, warp, vessel-switch | - | FLOWN 2026-12-23_0438 AND _0439, INVALID... |
 | CI-2-refly-claim-tip-pid | operator | bdock-recorded | seam | Kerbin | re-fly, time-jump | - | LIVE-PROVEN 2026-09-08 |
 | CI-3-chain-rederive-readback | nightly | bdock-recorded | seam | Kerbin | re-fly, reload, save | - | LIVE-PROVEN 2026-09-22 |
 | CI-4-cross-tree-chain-pooled | nightly | bdock-second-dock-recorded | seam | Kerbin | re-fly | - | LIVE-PROVEN 2026-09-23 |
@@ -1855,7 +1855,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LAB-13-lab-process-separate-transmit | operator | lab-lko-seeded-transmit | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-17 |
 | LAB-13b-lab-dock-undock | operator | lab-lko-tender-rcs | d5_redock | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-20 |
 | LAB-14-lab-recover | operator | lab-pad-seeded | seam | Kerbin | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-10-17 |
-| LAB-15-lab-visit-kept-relaunched-craft | operator | lab-lko-seeded-transmit | seam | Kerbin | rewind-to-launch, save, warp, time-jump +1 | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| LAB-15-lab-visit-kept-relaunched-craft | operator | lab-lko-seeded-transmit | seam | Kerbin | rewind-to-launch, save, warp, time-jump +1 | - | FLOWN 2026-12-23_0435, PARSEK-FAIL ON WRO... |
 | LAB-2-lab-experiments-processed | operator | lab-lko-science | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-10-17 |
 | LAB-3-lab-research-over-time | operator | lab-lko-science | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-17 |
 | LAB-3b-lab-cap-stall-and-overflow | operator | lab-lko-seeded | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-17 |

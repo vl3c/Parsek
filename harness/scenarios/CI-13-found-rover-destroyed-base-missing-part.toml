@@ -3,14 +3,19 @@
 # rewind the rover comes back as a base, and another ship's flight destroys it; and a saved ship
 # with a part this install does not have must stay away without stock's error window.
 #
-# STATUS: AUTHORED 2026-12-23, NEVER FLOWN (its first flight is a reading run).
+# STATUS: NOT GREEN YET, RE-FLIGHT OWED. AUTHORED 2026-12-23. First flights `2026-12-23_0438` and
+# `_0439` INVALID (driver-gate) at step 17 of 43: act 1 went right (S1-G1 with
+# `trigger=LandedMotion`, S14-G1 held), then the lane asked to rewind the preset's flight instead of
+# the rover's. ListHandles lists trees in the order they were added and sorts ids only inside one
+# tree, so the preset's lander is rec0, the rover rec1 and the watcher rec2.
 #
 # WHAT IT PROVES, and how each reads on the code before the fix:
 #   S1-G1  a parked ship no flight owns, opened from the Tracking Station and driven, is recorded.
 #          FIXED: `Post-switch auto-record armed: ... reason=flight ready with nothing recording`,
 #          then `Auto-record started (post-switch <trigger>)`. BEFORE: the flight-ready reset
-#          cleared the watch and nothing armed it again, so neither line exists and
-#          RecordingState after the drive reads recording=false.
+#          cleared the watch and nothing armed it again, so neither line exists, RecordingState
+#          after the drive reads recording=false and CommitTree stops the run (`no-active-tree`,
+#          so that verdict is INVALID, not red).
 #   S14-G1 an end spawn whose saved ship has a part that is not installed is held. FIXED: `End
 #          spawn held for missing parts (FLIGHT) ... - no attempt counted (attempts=0), crew
 #          untouched`. BEFORE: the ship went to stock (`Spawning vessel: "Missing Part Lander"`,
@@ -19,9 +24,12 @@
 #          the ship never reached stock.
 #   S2-G1  a put-back base another ship's flight destroys stays destroyed. FIXED: `Recorded ship
 #          destroyed: ... putBack=True ...: event of flight <id>`, no `Spawn-death detected`, the
-#          claim cleared at the commit, and after a rewind to before the loss `Destroyed ships
-#          ahead of the cutoff: claims=1` and no rover at the end. BEFORE: `Spawn-death detected:
-#          #N "Mining Rover RC"` and a second `Spawning vessel: "Mining Rover RC"`, both forbidden.
+#          claim cleared at the commit, and after a rewind to before the loss the rover, which
+#          stands in that save, is held for it (`Rewind held vessel ... evidence=terminated`) and
+#          no rover at the end. BEFORE: `Spawn-death detected: #N "Mining Rover RC"` and a second
+#          `Vessel spawn for #N (Mining Rover RC)`, both forbidden, and no held line, because no
+#          row knew of the loss. Its round 2: the row belongs to the ship that hit, so `Destroyed
+#          ship's nearest` names the watcher's flight and `event of flight` names the same one.
 #
 # HOST: `miner-rover-watched` (MINE-9 / MINE-13's): SANDBOX, UT 30, both ships LANDED on open
 # ground: `Mining Rover RC` (pid 110406740) and `Miner Watcher` (pid 3179797026) 120 m north. No
@@ -33,7 +41,9 @@
 # own probe core (partPid 2300437286), and a drive within ~2 s of a FLIGHT load moves 0.0 m on
 # this rover (TSS-1's fourth flight), so the drive waits for UT 64. That wait also crosses the
 # lander's end at 62. Full throttle for 5 s, then the brakes (RVC-1 stops from 20 m/s in ~8 s).
-# Whatever change fires the watch first starts the recording, so the trigger's name is open.
+# Whatever change fires the watch first starts the recording; the first flights read LandedMotion.
+# The rover faces north, toward the watcher, and needs about 30 to 35 m to stop, so it ends about
+# 85 to 90 m south of it.
 #
 # THE CLOCK, every target from the numbers above:
 #   30..33   Tracking Station, stock Fly, FLIGHT on the rover
@@ -41,8 +51,9 @@
 #   ~51      Rewind to Launch 1 (the recording's start minus 15 s), at the Space Center; the
 #            watcher is opened from its own Space Center marker (stock spawns one for every vessel
 #            landed on Kerbin)
-#   105      past the rover's end at the latest: it is put back 120 m from the watcher, inside
-#            stock's 200 m, so it goes under physics; 110 = 5 s at 1x for a spawn the warp deferred
+#   105      past the rover's end at the latest: it is put back 85 to 90 m from the watcher,
+#            inside stock's 200 m, so it goes under physics (and inside the 300 m in which the loss
+#            looks for the ship that hit); 110 = 5 s at 1x for a spawn the warp deferred
 #   125      the watcher's flight starts: 15 s before it is 110, after the rover's own end (99),
 #            so the rewind finds a base that stands there and is lost later
 #   133      the base is destroyed (stock `Part.explode()` on its root part, the crash path; the
@@ -53,12 +64,15 @@
 #   150/153  past the loss (133) and the watcher's end (138): the rover must not be there
 #
 # NOT HERE: a real impact (a crash that surely destroys a landed ship needs a lander flown onto
-# it; the loss reaches Parsek through the same onVesselWillDestroy); stock's window (above).
+# it; the loss reaches Parsek through the same onVesselWillDestroy); stock's window (above); the
+# lost ship found in a save that holds an older copy of it (`Destroyed ship found by its
+# recording`): the save of rewind 2 holds the very ship the row names, and an older copy needs one
+# more flight recorded before the rover's own.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) three proofs share one save and one flight; (2)
 # explicit-UT waits only; (3) 28 s before the drive (measured need), 5 s after the put-back, 8 s
 # before the loss; (4) no burns; (5) no coasts; (6) every verb fails its step at once, retry
-# once; (7) count 3 or 4 until the reading run; (8) operator until flown; (9) owed.
+# once; (7) count pinned 3; (8) operator until flown; (9) owed.
 
 schema = 1
 id = "CI-13-found-rover-destroyed-base-missing-part"
@@ -92,10 +106,11 @@ steps = [
   { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
   # CommitTree takes the committed tree back for the still-active rover; stop it (RC-6).
   { cmd = "StopRecording",                                                                expect = "OK" },
-  # rec0 is the rover: ids sort ordinally and a 32-hex id comes before `spawn-missing-part-a`.
+  # rec1 is the rover: trees are listed in the order they were added, the preset's came with the
+  # save, and ids sort only inside one tree. Every rover handle below is rec1 for that reason.
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
-  { cmd = "MissionMark",         args = { label = "ci13-rover-committed-${c0.count}-${c0.rec0}" }, expect = "OK" },
-  { cmd = "InvokeRewindToLaunch", args = { tree = "${c0.rec0tree}" },                     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "ci13-rover-committed-${c0.count}-${c0.rec1}" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${c0.rec1tree}" },                     expect = "OK", budget = 300 },
   # ---- ACT 2 (S2-G1): the rover comes back, the watcher's flight destroys it.
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
@@ -104,11 +119,11 @@ steps = [
   { cmd = "WarpToUT",            args = { ut = "105", maxRate = "5" },                    expect = "OK", budget = 120 },
   { cmd = "WarpToUT",            args = { ut = "110", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
-  { cmd = "MissionMark",         args = { label = "ci13-base-${c1.rec0spawned}-${c1.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "ci13-base-${c1.rec1spawned}-${c1.rec1spawnedPid}" }, expect = "OK" },
   { cmd = "WarpToUT",            args = { ut = "125", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
   { cmd = "WarpToUT",            args = { ut = "133", maxRate = "1" },                    expect = "OK", budget = 120 },
-  { cmd = "PartAction",          args = { button = "explode", pid = "${c1.rec0spawnedPid}", part = "probeStackSmall" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "explode", pid = "${c1.rec1spawnedPid}", part = "probeStackSmall" }, expect = "OK" },
   { cmd = "WarpToUT",            args = { ut = "138", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "ci13-loss-commit" },                   expect = "OK" },
   { cmd = "StopRecording",                                                                expect = "OK" },
@@ -122,7 +137,7 @@ steps = [
   { cmd = "WarpToUT",            args = { ut = "153", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "ci13-end" },                           expect = "OK" },
   # By recording id: a rover that is not there is `missing=1` on an OK answer.
-  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec1}", resources = "ElectricCharge" }, expect = "OK" },
   { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                 expect = "OK" },
 ]
@@ -136,9 +151,9 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ts", "scene-ksc", "warp-1x"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The preset's one, the rover's and the watcher's; 4 until the reading run in case the
-# optimizer cuts the rover's drive (TSS-1 leaves the same question open).
-count = { min = 3, max = 4 }
+# The preset's one, the rover's and the watcher's. Exact: the rover is read as rec1, so a drive the
+# optimizer cut in two would move the handles too (RVC-1's recorded drives are never cut).
+count = { min = 3, max = 3 }
 
 # REPORT-ONLY until a reading run: at the end only the watcher is a ship.
 [expectations.recordings.structure]
@@ -157,17 +172,22 @@ required = [
   "MISSIONMARK label=ci13-drive [\\s\\S]*?drivevessel end: outcome=moved [\\s\\S]*?recordingstate recording=true tree=[0-9a-f]{32} ",
   # --- S14-G1: held at its end, in flight, before any other line about it ---
   "\\[Spawner\\] End spawn held for missing parts \\(FLIGHT\\) #[0-9]+ \"Missing Part Lander\" rec=spawn-missing-part-a: missing=1 \\[parsekTest\\.missingPart\\] - no attempt counted \\(attempts=0\\), crew untouched, playerTold=now",
-  "MISSIONMARK label=ci13-rover-committed-[23]-[0-9a-f]{32} [\\s\\S]*?invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  "MISSIONMARK label=ci13-rover-committed-2-[0-9a-f]{32} [\\s\\S]*?invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   # --- ACT 2: the watcher from its Space Center marker, the rover put back beside it ---
   "switchclick complete site=ksc targetPid=3179797026 targetName=Miner Watcher [^\\r\\n]*activeVesselPid=3179797026 switched=true",
   "MISSIONMARK label=ci13-base-true-[1-9][0-9]* ",
-  # S2-G1: the loss is noted against the rover's own flight and belongs to the running one ...
-  "MISSIONMARK label=ci13-rover-committed-[23]-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci13-base-true-([0-9]+) [\\s\\S]*\\[RestoredWorld\\] Recorded ship destroyed: pid=\\2 \\('Mining Rover RC'\\) guid=[0-9a-f]{32} ut=13[0-9]\\.[0-9] rec=\\1 putBack=True \\([^\\r\\n]*\\): event of flight [0-9a-f]{32}",
+  # S2-G1: the loss is noted against the rover's own flight and belongs to the ship that hit it,
+  # the nearest of the running flight: the watcher (`standing` counts it once per piece the rover
+  # broke into) ...
+  "\\[RestoredWorld\\] Destroyed ship's nearest: pid=[1-9][0-9]* flight=([0-9a-f]{32}) metres=[0-9]+\\.[0-9] standing=[1-9][0-9]* brokenUp=0 ut=13[0-9]\\.[0-9][\\s\\S]*?\\[RestoredWorld\\] Recorded ship destroyed: pid=[1-9][0-9]* \\('Mining Rover RC'\\) [^\\r\\n]*: event of flight \\1",
+  "MISSIONMARK label=ci13-rover-committed-2-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci13-base-true-([0-9]+) [\\s\\S]*\\[RestoredWorld\\] Recorded ship destroyed: pid=\\2 \\('Mining Rover RC'\\) guid=[0-9a-f]{32} ut=13[0-9]\\.[0-9] rec=\\1 putBack=True \\([^\\r\\n]*\\): event of flight [0-9a-f]{32}",
   # ... the claim waits for that flight, and its commit clears it for good ...
   "\\[Policy\\] Spawned vessel destroyed by an uncommitted flight: #[0-9]+ \"Mining Rover RC\" pid=[0-9]+ flight=[^\\r\\n]* - spawn claim kept, no spawn death counted, no respawn",
   "MISSIONMARK label=ci13-loss-commit [\\s\\S]*?\\[Policy\\] Spawned vessel terminated or destroyed \\(ledger row\\): #[0-9]+ \"Mining Rover RC\" pid=[0-9]+ - spawn claim cleared, no respawn",
   # --- ACT 3: ... the rewind to before the loss knows it is ahead ...
   "MISSIONMARK label=ci13-rewind-2 [\\s\\S]*?\\[RewindHold\\] Destroyed ships ahead of the cutoff: claims=1 skipped=0 \\(superseded\\) cutoffUT=1[01][0-9]\\.[0-9][\\s\\S]*?invokerewindtolaunch complete ",
+  # ... holds the base that stands in that save, by the row, until the date it is lost ...
+  "MISSIONMARK label=ci13-rover-committed-2-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci13-base-true-([0-9]+) [\\s\\S]*MISSIONMARK label=ci13-rewind-2 [\\s\\S]*?\\[RewindHold\\] Rewind held vessel for its committed future: pid=\\2 name='Mining Rover RC' guid=[0-9a-f]{32} rec=\\1 firstClaimUT=13[0-9]\\.[0-9] evidence=terminated flying=0 snapshot=yes",
   # ... and past it the rover is not there.
   "(?s)MISSIONMARK label=ci13-end (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=false",
   "savegame name=persistent folder=\\S+ saved=true",
@@ -185,7 +205,8 @@ forbidden = [
   "refused before stock's load: vessel=\"Missing Part Lander\"",
   # BEFORE S2-G1's fix: the loss counted as a spawn death and the base put back again.
   "Spawn-death detected: #[0-9]+ \"Mining Rover RC\"",
-  "Spawning vessel: \"Mining Rover RC\"[\\s\\S]*Spawning vessel: \"Mining Rover RC\"",
+  "Vessel spawn for #[0-9]+ \\(Mining Rover RC\\) pid=[\\s\\S]*Vessel spawn for #[0-9]+ \\(Mining Rover RC\\) pid=",
+  "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Mining Rover RC\"",
   "Recorded ship destroyed: pid=[0-9]+ \\('Mining Rover RC'\\) [^\\r\\n]*: not noted: ",
 ]
 

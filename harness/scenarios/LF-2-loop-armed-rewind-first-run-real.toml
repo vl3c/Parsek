@@ -95,7 +95,7 @@ id = "LF-2-loop-armed-rewind-first-run-real"
 # Five loop cycles in all: three before rewind #1 and two after the KSC re-spawn, where
 # the pid is pinned unchanged.
 #
-# LOOP START DATE MOVED BACK, 2026-12-23, FLIGHT OWED (todo DESIGN-REVIEW-2026-12-23, S9-G4: a
+# LOOP START DATE MOVED BACK, 2026-12-23, FLOWN `2026-12-23_0441` PASS (todo DESIGN-REVIEW-2026-12-23, S9-G4: a
 # loop stayed silent after a rewind until the date its box had been ticked on). A load that
 # puts the clock back before that date now moves it to the loaded clock
 # (MissionStore.RestampLoopsAheadOfClock), so both rewinds here start the loop earlier. ONE

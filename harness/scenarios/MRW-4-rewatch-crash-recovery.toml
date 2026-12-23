@@ -58,7 +58,7 @@ id = "MRW-4-rewatch-crash-recovery"
 #      attempt 1 (505 s wall, `leftAlone=1`) and, on the final code, `2026-12-15_2331` PASS attempt 1 (488 s).
 #   3. The save boot 2 loads equals the save before the entry (careerCompare mrw4-ref vs
 #      mrw4-after, gating), and saving works after the recovery.
-#   4. (added 2026-12-23, FLIGHT OWED, todo DESIGN-REVIEW-2026-12-23, S6-G1: a Rewatch of a
+#   4. (added 2026-12-23, flown `2026-12-23_0444` PASS, todo DESIGN-REVIEW-2026-12-23, S6-G1: a Rewatch of a
 #      mission whose ghosts are switched off showed an empty pad) The mission's ghosts are
 #      switched off (`UiAction op=playback state=false`, the Recordings tab's own writer)
 #      before mrw4-ref is saved. The visit switches them on for itself (`ghosts switched on

@@ -1,11 +1,26 @@
 schema = 1
 id = "SPW-2-duna-orbit-end-spawn-runway"
 # =====================================================================================
-# SPW-2: A TRUE END SPAWN AT DUNA, IN FLIGHT, WITH THE PLAYER ON THE KERBIN RUNWAY.
+# SPW-2: A TRUE END SPAWN AT DUNA, IN FLIGHT, WITH THE PLAYER ON THE LAUNCH PAD IN A SECOND
+# LAUNCH OF THE SAME CRAFT.
 # (End-spawn program, 2026-11-17, todo END-SPAWN-LANES-2026-11-17. AUTHORED, FLOWN:
 # LIVE-PROVEN, see below.) SPW-1's question at Duna, with the other player position: a
 # freshly launched, LANDED active vessel (EVA-10's road) instead of a debris in orbit, so
 # the end crosses with stock's rails ceiling lifted.
+#
+# SPEC CHANGED 2026-12-23, RE-FLIGHT OWED (todo DESIGN-REVIEW-2026-12-23, S12-G1): the ship
+# launched after the rewind is DD1 itself, from the VAB to the pad, no longer the stock
+# Kerbal X from the SPH to the runway (the id keeps its old name). The craft file carries the
+# number of the ship in orbit (persistentId 2200110044) and stock keeps it for a launch, so
+# the relaunch has the first ship's number and a launch id of its own. A flight that is ONE
+# recording is protected after its rewind: its ship may not come back while it is still in
+# the world.
+#   FIXED:  `same-recording spawn suppression lifted ... (otherLaunchesOfCraft=1)`: the ship
+#           on the pad is another launch, so DD1 comes back at Duna under a new number.
+#   BEFORE: the number alone counted, so the line read `same-recording spawn suppression
+#           HELD` (forbidden), nothing came back and `spw2-spawned-` reads `false-0`.
+# This lane is S12-G1's home because it was already one recording, a rewind, a launch and
+# the end; LAB-15, authored for it, records two (the lab visit is its own recording).
 #
 # LIVE-PROVEN 2026-11-17 on its first flight: run 2026-11-17_2313, PASS attempt 1, 117 s
 # (parallel runner run spawn-flight-2026-11-18, main 64c68379, Debug DLL bd950021...).
@@ -16,31 +31,36 @@ id = "SPW-2-duna-orbit-end-spawn-runway"
 # ORBITING Duna (SMA 1,038,215 m, ~718 km up, period ~12,100 s), nobody's committed leaf,
 # and the asteroid Ast. VPA-167. Nothing else: after the rewind strips DD1 the world holds
 # no vessel the lane could focus, so a SaveGame + LoadGame cannot boot FLIGHT and the lane
-# launches the stock Kerbal X from the SPH instead (EVA-10 / FAR-2, both LIVE-PROVEN).
+# launches a craft instead (EVA-10 / FAR-2, both LIVE-PROVEN). The craft file comes from the
+# shared-ships row (FORGE-b17-duna-pad stood it on the pad, uncrewed, PRELAUNCH).
 #
 # THE FLIGHT:
 #   boot    LoadGame (FLIGHT on DD1, Duna orbit, UT 9,160,396.8), hygiene.
 #   R       StartRecording, WarpToUT 9160700 (rails, ~300 s), stop, CommitTree, stop.
 #   rewind  InvokeRewindToLaunch tree=latest: the owner strip removes DD1, the Space
 #           Center at R's start - 15 s.
-#   launch  GoToEditor SPH + Kerbal X, LaunchFromEditor (recording off): FLIGHT on the
-#           runway, PRELAUNCH. The editor does not move the clock.
+#   launch  GoToEditor VAB + DD1, LaunchFromEditor (recording off): FLIGHT on the pad,
+#           PRELAUNCH. The editor does not move the clock.
+#   settle  WarpToUT 9160405 at 1x: R starts at about 9160398, so the rewind lands at about
+#           9160383. Stock's warp can flip to physics mode on a ship that was just unpacked on
+#           the pad, and a warp started then never leaves 4x (LAB-7's flights 0116 / 0140).
 #   cross   WarpToUT 9161000 (no cap; a landed vessel lifts the rails ceiling).
 #   read    ListHandles before / after, LeafVesselPlacement in FLIGHT (DD1 on its recorded
 #           Duna orbit and phase), SaveGame, quit.
 #
 # PRE-REGISTERED READINGS: SPW-1's, with Duna for Laythe and DD1 for the Duna Rocket. One
-# more: the Kerbal X launched for the read is itself never a recording (autoRecordOnLaunch
-# off), so `compared` counts DD1 alone.
+# more: the ship launched for the read is itself never a recording (autoRecordOnLaunch
+# off), so `compared` counts the DD1 at Duna alone (it is looked up by its spawn's number).
 #
 # FAST-LANE CHECKLIST: SPW-1's; the editor hop is the cheapest FLIGHT entry this host
 # allows (no vessel survives the strip).
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-11-17 (run 2026-11-17_2313, first flight). Far-body end spawn in FLIGHT (Duna): on duna-park-probe ~300 s of DD1's Duna orbit is recorded and committed, Rewound-to-Launch (the strip removes DD1), the stock Kerbal X is launched from the SPH onto the runway, and an uncapped rails warp past the end must create DD1 once at Duna through the recorded-terminal-orbit path, read back spawned with that pid and on its recorded orbit and phase (LeafVesselPlacement in FLIGHT)."
+description = "LIVE-PROVEN 2026-11-17 (run 2026-11-17_2313, first flight); spec changed 2026-12-23, re-flight owed. Far-body end spawn in FLIGHT (Duna): on duna-park-probe ~300 s of DD1's Duna orbit is recorded and committed, Rewound-to-Launch (the strip removes DD1), the same craft is launched again from the VAB onto the pad under the same number, and an uncapped rails warp past the end must still create DD1 once at Duna through the recorded-terminal-orbit path, read back spawned with that pid and on its recorded orbit and phase (LeafVesselPlacement in FLIGHT)."
 instanceProfile = "stock-minimal"
 tags = ["SPW-2", "end-spawn", "far-body", "duna", "orbital", "rewind-to-launch",
-        "leaf-placement", "ingame-batch", "warp", "sandbox", "flown"]
+        "leaf-placement", "ingame-batch", "warp", "sandbox", "relaunch",
+        "design-review-2026-12-23", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-park-probe"
@@ -64,15 +84,17 @@ steps = [
   { cmd = "StopRecording",                                                            expect = "OK" },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",                 expect = "OK" },
   { cmd = "MissionMark", args = { label = "spw2-commit-count-${c0.count}" },          expect = "OK" },
-  # The rewind, then a fresh Kerbal X on the runway (no vessel survives the strip).
+  # The rewind, then a second launch of the same craft on the pad (no vessel survives the strip).
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                         expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },           expect = "OK" },
-  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Kerbal X" },              expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "DD1 Duna Direct Probe" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                         expect = "OK", budget = 180 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",                 expect = "OK" },
   { cmd = "MissionMark", args = { label = "spw2-reloaded-count-${c1.count}-a-${c1.rec0}-${c1.rec0spawned}-${c1.rec0spawnedPid}-end" }, expect = "OK" },
-  # THE SUBJECT: past the end, with the player on the Kerbin runway.
+  # THE SUBJECT: past the end, with the player on the pad in the second launch. 1x first: a warp
+  # started on a ship that was just unpacked on the pad can stay in physics mode (LAB-7).
+  { cmd = "WarpToUT",   args = { ut = "9160405", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "9161000" },                                   expect = "OK", budget = 300 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",                 expect = "OK" },
   { cmd = "MissionMark", args = { label = "spw2-spawned-count-${c2.count}-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-end" }, expect = "OK" },
@@ -92,7 +114,8 @@ allowedAnomalies = []
 count = { min = 1, max = 1 }
 
 # Report-only until 2026-12-22: one tree, one Orbiting recording, one spawned vessel,
-# DD1 once in the produced save beside the Kerbal X launched for the read.
+# two ships of the one craft in the produced save: DD1 at Duna and the launch on the pad
+# (2026-12-23; the Kerbal X until then).
 [expectations.recordings.structure]
 # ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0600`; every bound inverted reds.
 gating         = true
@@ -101,7 +124,7 @@ committedTrees = { min = 1, max = 1 }
 recordings     = { min = 1, max = 1 }
 terminalStates = { Orbiting = { min = 1, max = 1 } }
 spawnedVessels = { min = 1, max = 1 }
-vesselNames    = { "DD1 Duna Direct Probe" = 1, "Kerbal X" = 1 }
+vesselNames    = { "DD1 Duna Direct Probe" = 2 }
 
 [expectations.logContracts]
 required = [
@@ -115,8 +138,10 @@ required = [
   "\\[Rewind\\] Stripped [1-9][0-9]* vessel\\(s\\) from save",
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   # The reload lands before the end: unspawned, no pid.
-  "launchfromeditor complete scene=FLIGHT vessel=Kerbal X pid=[0-9]+ site=Runway situation=PRELAUNCH ",
+  "launchfromeditor complete scene=FLIGHT vessel=DD1 Duna Direct Probe pid=2200110044 site=LaunchPad situation=PRELAUNCH ",
   "MISSIONMARK label=spw2-reloaded-count-1-a-[0-9a-f-]+-false-0-end ",
+  # S12-G1: the ship on the pad is another launch of the craft, not the recorded ship ...
+  "goeditor complete facility=VAB craft=DD1 Duna Direct Probe scene=EDITOR [\\s\\S]*?\\[Rewind\\] same-recording spawn suppression lifted for standalone rewind target rec=[0-9a-f]{32} vessel=\"DD1 Duna Direct Probe\" pid=2200110044 [^\\r\\n]*\\(otherLaunchesOfCraft=1\\)[\\s\\S]*?Orbital vessel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\) pid=(?!2200110044 )[1-9][0-9]* ",
   # THE SPAWN: once, at Duna, from the recorded terminal orbit.
   "Spawn #[0-9]+ \\(DD1 Duna Direct Probe\\): using recorded terminal orbit propagated to current UT \\(ut=[0-9.]+, body=Duna,",
   "\\[Spawner\\] Orbital vessel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\) pid=([0-9]+) [^\\r\\n]*terminal=Orbiting[\\s\\S]*MISSIONMARK label=spw2-spawned-count-1-a-[0-9a-f-]+-true-\\1-end ",
@@ -134,6 +159,8 @@ forbidden = [
   "goeditor (?:rejected|error) ",
   "launchfromeditor refused",
   "timejump ",
+  # BEFORE S12-G1's fix: the relaunch, by its number, kept the first ship away.
+  "same-recording spawn suppression HELD for standalone rewind target",
   # Exactly one spawn, and never the snapshot fallback for an Orbiting end.
   "(?:Orbital|EVA|Breakup) vessel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\)[\\s\\S]*(?:(?:Orbital|EVA|Breakup) vessel|Vessel) spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\)",
   "Vessel spawn for #[0-9]+ \\(DD1 Duna Direct Probe\\)",

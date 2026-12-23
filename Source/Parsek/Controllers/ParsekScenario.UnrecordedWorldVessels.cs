@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
@@ -248,9 +249,11 @@ namespace Parsek
         /// destroyed. With no flight at all, the row is written at once, except in a Re-Fly
         /// session, which would leave it behind on a discard.
         /// No loss: a ship a piece of which stands (<paramref name="pieceStands"/>), a ship the
-        /// running flight records itself (its recording ends Destroyed), a placed ground part, a debris recording, an ending that left no ship, and a ship Parsek
-        /// put back that <paramref name="isFreshSpawn"/> names (pid, UT): that is a spawn death,
-        /// retried by <see cref="ParsekPlaybackPolicy.RunSpawnDeathChecks"/>.
+        /// running flight records itself (its recording ends Destroyed), a placed ground part, a
+        /// debris recording, an ending that left no ship, and a ship Parsek put back that
+        /// <paramref name="isFreshSpawn"/> names (pid, UT): that is a spawn death, retried by
+        /// <see cref="ParsekPlaybackPolicy.RunSpawnDeathChecks"/>. It is one for every flight that
+        /// recorded the ship, whichever of them put it back, and it leaves no damaged ship behind.
         /// </summary>
         private static void NoteRecordedVesselLost(
             uint pid, string guid, string name, string typeName, double ut, string source,
@@ -259,10 +262,14 @@ namespace Parsek
             string skip = typeName != null && typeName.StartsWith("Deployed", StringComparison.Ordinal)
                 ? "type-" + typeName
                 : GameStateRecorder.IsLiveFlightVessel(pid) ? "the running flight records it" : null;
+            IReadOnlyList<Recording> effective = skip == null ? EffectiveState.ComputeERS() : null;
             List<Recording> owners = skip == null
-                ? CrewRecoveryReservationClose.SelectOwnerRecordings(EffectiveState.ComputeERS(), pid, guid, ut,
+                ? CrewRecoveryReservationClose.SelectOwnerRecordings(effective, pid, guid, ut,
                     VesselLaunchIdentity.LiveVesselIsShipOfRecording)
                 : new List<Recording>();
+            bool spawnDeath = owners.Count > 0 && isFreshSpawn != null
+                && effective.Any(r => r != null && r.VesselSpawned && r.SpawnedVesselPersistentId == pid)
+                && isFreshSpawn(pid, ut);
             if (skip == null && owners.Count == 0)
                 skip = "no committed recording that ended by then left it";
             for (int i = 0; i < owners.Count; i++)
@@ -271,9 +278,7 @@ namespace Parsek
                 string ownerSkip = owner.IsDebris ? "debris"
                     : !ResurrectionRetirementEligibility.VesselOutlivedTerminal(owner.TerminalStateValue)
                         ? "its recording left no ship"
-                    : owner.VesselSpawned && owner.SpawnedVesselPersistentId == pid
-                        && isFreshSpawn != null && isFreshSpawn(pid, ut)
-                        ? "spawn death"
+                    : spawnDeath ? "spawn death"
                     : pieceStands != null && pieceStands()
                         ? "damaged only, a piece with crew or a command part stands" : null;
                 string written = null;

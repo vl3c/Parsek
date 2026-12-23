@@ -843,6 +843,55 @@ namespace Parsek.Tests
 
         // ---------- what is no loss ----------
 
+        // Two missions recorded the base, the second put it back. A break-up at the spawn is a spawn
+        // death for both: no row, no damaged ship whose last piece writes one, and it is put back again.
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void SpawnDeath_OfABaseSeveralFlightsRecorded_IsRetried_NotLost(
+            bool twoFlights, bool crewedPieceOutlivesTheRoot)
+        {
+            Recording last = CommitBase(putBack: !twoFlights);
+            if (twoFlights)
+            {
+                Recording first = last;
+                last = Landed("rec-visit", BaseName, CraftPid, LaunchGuid, 2100, 2200);
+                RecordingStore.AddRecordingWithTreeForTesting(last);
+                first.TerminalSpawnSupersededByRecordingId = last.RecordingId;
+                last.VesselSpawned = true;
+                last.SpawnedVesselPersistentId = SpawnPid;
+            }
+            VesselNameStore.AddLink(SpawnGuid, LaunchGuid, VesselIdentityLinkKind.Spawn, "test");
+            ParsekPlaybackPolicy policy = NewPolicy();
+            policy.NoteStandingSpawn(SpawnPid, true, LossUT - 1);
+            FlyLander();
+            var standing = new HashSet<uint>();
+            policy.ShipLosses.AnyPartStands = parts => parts.Any(standing.Contains);
+            policy.ShipLosses.ShipsNear = pid => new List<(string recordingId, double metres)>();
+            if (crewedPieceOutlivesTheRoot)
+            {
+                standing.Add(HabitatPart);
+                policy.ShipLosses.NotePieceSplit(SpawnPid, HabitatPid, new[] { HabitatPart });
+            }
+
+            ParsekScenario.NoteDepartureCore(
+                SpawnPid, SpawnGuid, BaseName, "Base", UnrecordedDepartures.KindDestroyed, "test",
+                ghost: false, rewinding: false, parsekRemoving: false, ut: LossUT,
+                departingPartUIds: null, isOwnVesselInWorld: (p, g) => false,
+                isFreshSpawn: policy.IsFreshSpawn, losses: policy.ShipLosses);
+            policy.RunSpawnDeathChecks();
+            standing.Clear();
+            policy.ShipLosses.SettleDamagedShips(LossUT + 0.1, ParsekScenario.NoteDamagedShipLost);
+            CommitLander();
+            policy.RunSpawnDeathChecks();
+
+            Assert.Empty(LossRows());
+            Assert.Equal(1, last.SpawnDeathCount);
+            Assert.True(GhostPlaybackLogic.ShouldSpawnAtKscEnd(last, 2700, null).needsSpawn);
+        }
+
         // The root part survives: stock keeps the vessel (same pid) and only pieces with new pids
         // die. The wreck keeps the claim, and nothing is written.
         [Fact]

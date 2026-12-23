@@ -135,7 +135,7 @@ tier = "nightly"
 # omissions still hold for this lane. CONFIRMED on the merged spec:
 # run 2026-10-14_1753 PASS.
 #
-# ADDED 2026-12-23, FLIGHT OWED (todo DESIGN-REVIEW-2026-12-23, S12-G5: the message that says
+# ADDED 2026-12-23, FLOWN `2026-12-23_0443` PASS (todo DESIGN-REVIEW-2026-12-23, S12-G5: the message that says
 # which losses a merged Re-Fly took back was posted while the flight was being left, and stock
 # removes every message at a scene load, so nobody could read it). This lane's merge takes back
 # Jebediah's death on the way to the Space Center, so it is the case itself. ONE STEP: a wait at

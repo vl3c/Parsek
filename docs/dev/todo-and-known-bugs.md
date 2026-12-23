@@ -203,7 +203,7 @@ Built beside it (2026-12-22): `RecordingCutAndJoinFieldTests` makes every `Recor
 
 ---
 
-## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [FILED 2026-12-23 on the owner's request; tracking entry: 14 bugs FIXED, their flights owed below; the stand-in and route bugs are next; the RULE items wait for the owner]
+## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [FILED 2026-12-23 on the owner's request; tracking entry: 14 bugs FIXED, the flights still owed below; the stand-in and route bugs are next; the RULE items wait for the owner]
 
 - Every design doc was read against main 141c21762 as a player would live it, and each finding was checked a second time at e771fcc79 by a reviewer who did not write it. All by reading, the stock side in the decompiled game; nothing was flown. The docs that no longer matched were corrected in the same change. Write-ups and second checks: project files, `design-review-2026-12-23/` (`findings/`, `verify/`; `verify/` wins where they differ). Ids below are theirs. Paths are under `Source/Parsek`.
 - Decided or known already, do not file again: a landed depot replaced by a newer ship (S7-G6), the Log follows the loop checkboxes (S9-G5), no ghost switch in Basic (S12-G2), reserved money cannot pay for the same upgrade earlier (S3-G4).
@@ -237,14 +237,13 @@ Bugs: the game does not do what a ruling or a doc promises
   - ~~S11-G2: a rover drive from the pad or up to a dock has no Drive row, and a rover that undocks reads as "Flight".~~ DONE 2026-12-23: up to 3 s off the ground between two stretches on it reads as ground (`ReadGroundHops`), and only a drive that touches a landing or a takeoff is a roll. Reading only, no stored row changes. Open: a hop of over 3 s, likely in low gravity, still takes the Drive rows on both sides of it.
   - ~~S11-G3: a vessel's Spent total leaves out a phase whose Spent is unknown instead of showing `-`.~~ DONE 2026-12-23: a phase with an engine burn of unknown Spent is `-`, and so is its vessel; a phase that fired no engine counts as nothing spent. Five fixture totals turn to `-` (duna-ike x3, eve-gilly, jool-laythe).
 
-Flights owed for the bugs fixed on 2026-12-23 (the others are proven by unit tests). The lanes are written, none has flown
+Flights for the bugs fixed on 2026-12-23 (the others are proven by unit tests)
 
-- CI-13 (new, preset `spawn-missing-part`), three bugs in one flight. S1-G1: `Post-switch auto-record armed: ... reason=flight ready with nothing recording`, then `Auto-record started`. S14-G1: `End spawn held for missing parts`, and the ship is never handed to stock (stock logs nothing for its error window). S2-G1: `Recorded ship destroyed: ... putBack=True`, no `Spawn-death detected`, then after a rewind the ledger row keeps the ship away.
-- LAB-15 (new). S3-G1: `[SwitchSegment] ... kept rec=... lab payout(s) since=`, the science paid once after a rewind. S12-G1: the same craft launched again, then `... suppression lifted ... (otherLaunchesOfCraft=1)`; both ships exist.
-- RW-5, X2-G2: one more launch and recovery before its rewind; the `Rewind:`, `Re-Fly:` and `DiscardReFly:` `launch counter` lines each keep the higher number.
-- MRW-4, S6-G1: the mission's ghosts are switched off first. CL-4, S12-G5: the losses line is posted in the next scene; the supply route offer half is unit-tested only.
-- LF-2, S9-G4: re-cut. Its rewind now moves the loop's start date, so its first run ends exactly where the loop starts; the lane still asks for one vessel put back.
-- LAB-5, LAB-11, MINE-5a and MINE-15 fly once: they switch off the auto-record that S1-G1 restored.
+- Proven in the game 2026-12-23, build 37e191239d: S1-G1 and S14-G1 (CI-13's first act), S3-G1 (LAB-15), S6-G1 (MRW-4), S9-G4 (LF-2), S12-G5's losses line (CL-4; the supply route offer half is unit-tested only). LAB-5, LAB-11, MINE-5a and MINE-15, which switch off the auto-record S1-G1 restored, are green.
+- Owed, S2-G1: CI-13 again (its first flights stopped on a wrong recording index). `Destroyed ship's nearest: ... flight=<the watcher's>`, `Recorded ship destroyed: ... putBack=True ...: event of flight <the same>`, no `Spawn-death detected`, then after a rewind `Rewind held vessel for its committed future: ... evidence=terminated` and no rover at the end. No lane finds the lost ship in a save that holds an older copy of it (`Destroyed ship found by its recording`), nor a base that loses its last piece.
+- Owed, S12-G1: SPW-2, changed for it: after the rewind the orbiting ship's own craft is launched again, `... suppression lifted ... (otherLaunchesOfCraft=1)`, and the first ship still comes back at Duna. LAB-15 could not show it: the kept visit is a second recording, and the check protects a flight of one.
+- X2-G2: PROVEN 2026-12-23, RW-5 `2026-12-23_0623` with one more launch and recovery before its rewind; the `Rewind:`, `Re-Fly:` and `DiscardReFly:` `launch counter` lines each keep the higher number.
+- Owed: LAB-15 again, green on its corrected pins (it asked for one recording).
 
 Rules: the game does what was decided; the owner chooses
 
@@ -1661,9 +1660,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## REFLY-ANCHOR-EPSILON-1300KM: Re-Fly render anchors in RW-5 / RW-6 / RW-7 carried offsets of 64 km to 22,820 km [OPEN: one flight each]
+## REFLY-ANCHOR-EPSILON-1300KM: Re-Fly render anchors in RW-5 / RW-6 / RW-7 carried offsets of 64 km to 22,820 km [OPEN: RW-6 and RW-7 owe one flight each]
 
-- Cause found and fixed on 2026-11-12, with headless tests, and each lane got a forbid line (RW-5 562, RW-6 682, RW-7 708). No flight is recorded since. Left: fly RW-5, RW-6 and RW-7 once on stock-tree; no code.
+- Cause found and fixed on 2026-11-12, with headless tests, and each lane got a forbid line (RW-5 562, RW-6 682, RW-7 708). RW-5 flew green with its forbid line on 2026-12-23 (`2026-12-23_0623`). Left: fly RW-6 and RW-7 once on stock-tree; no code.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 

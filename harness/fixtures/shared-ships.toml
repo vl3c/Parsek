@@ -47,6 +47,8 @@
 "duna-direct-recorded" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X"]
 "duna-direct-landing-recorded" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X"]
 "duna-ike-recorded" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X"]
+# SPW-2 launches the orbiting probe's own craft a second time from the pad.
+"duna-park-probe" = ["DD1 Duna Direct Probe"]
 "eeloo-orbit-recorded" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
 "jool-orbit-recorded" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
 "jool-laythe-recorded" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
