@@ -1025,6 +1025,7 @@ namespace Parsek
             string trajectoryBodyName = null;
             string cachedBodyName = hasState ? state.lastInterpolatedBodyName : null;
             RenderingZone zone = hasState ? state.currentZone : RenderingZone.Beyond;
+            bool hiddenByZone = hasState && state.hiddenByZone;
             string recordingId = null;
 
             var committed = RecordingStore.CommittedRecordings;
@@ -1032,7 +1033,7 @@ namespace Parsek
             if (rec != null)
                 recordingId = rec.RecordingId;
 
-            if (hasState && !IsWatchBodyReadingCurrent(cachedBodyName, zone))
+            if (hasState && !IsWatchBodyReadingCurrent(cachedBodyName, zone, hiddenByZone))
             {
                 var traj = rec as IPlaybackTrajectory;
                 if (traj != null)
@@ -1052,7 +1053,7 @@ namespace Parsek
 
             WatchBodyDecision decision = ResolveAndLogWatchSameBodyDecision(
                 index, recordingId, hasState, cachedBodyName, zone,
-                trajectoryResolved, trajectoryBodyName, activeBodyName);
+                trajectoryResolved, trajectoryBodyName, activeBodyName, hiddenByZone);
 
             sameBodyTermMemoByIndex[index] = new SameBodyTermMemo
             {
@@ -1110,8 +1111,9 @@ namespace Parsek
         ///
         /// <para>WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE: the field is seeded once at spawn
         /// (<c>CreatePendingSpawnState</c>) and refreshed only on the POSITIONING path, which
-        /// the render-zone hide skips - so a ghost in <see cref="RenderingZone.Beyond"/>
-        /// holds a spawn-time value that can be arbitrarily stale. V7M measured a ghost
+        /// the render-zone hide skips - so a ghost in <see cref="RenderingZone.Beyond"/>, or one
+        /// the distance LOD hides inside <see cref="RenderingZone.Visual"/>
+        /// (<c>GhostPlaybackState.hiddenByZone</c>), holds a spawn-time value that can be arbitrarily stale. V7M measured a ghost
         /// holding <c>Kerbin</c> across both refusals while the observer AND the ghost's own
         /// replay were at Minmus. Reporting that refusal as "different body" is a claim the
         /// product never observed; this predicate is what lets the affordance say
@@ -1130,7 +1132,8 @@ namespace Parsek
             GhostPlaybackState state;
             if (!ghostStates.TryGetValue(index, out state) || state == null)
                 return false;
-            return IsWatchBodyReadingCurrent(state.lastInterpolatedBodyName, state.currentZone);
+            return IsWatchBodyReadingCurrent(
+                state.lastInterpolatedBodyName, state.currentZone, state.hiddenByZone);
         }
 
         // The watch overlay box in scaled-root units (one title line, no far-watch clause, at
@@ -1185,11 +1188,9 @@ namespace Parsek
             // identity (FarWatchPlayerVessel answers the active vessel when no drone exists);
             // GetWorldPos3D also places an unloaded ship hundreds of km away.
             string distText = "";
-            var ghostStates = host.Engine.ghostStates;
-            GhostPlaybackState watchState;
+            GhostPlaybackState watchState = ResolveWatchedStateReadOnly();
             Vessel playerShip = FarWatchPlayerVessel.Resolve();
-            if (ghostStates.TryGetValue(watchedRecordingIndex, out watchState)
-                && watchState?.ghost != null && playerShip != null)
+            if (watchState?.ghost != null && playerShip != null)
             {
                 double dist = Vector3d.Distance(
                     (Vector3d)watchState.ghost.transform.position,
@@ -3929,6 +3930,7 @@ namespace Parsek
                 return;
             }
 
+            ReassertWatchModeControlLock();
             HandleRewatchTabRecenter();
             UpdateMapFocusRestore();
             TrackWatchMapViewCamera();
@@ -4961,6 +4963,14 @@ namespace Parsek
             return true;
         }
 
+        // Not inlined: the live camera is a Unity read.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private void ReturnCameraToOverlapAnchor()
+        {
+            if (FlightCamera.fetch != null)
+                KeepCameraOnOverlapAnchor(FlightCamera.fetch);
+        }
+
         // Not inlined: the anchor's transform is a Unity call.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private void KeepCameraOnOverlapAnchor(FlightCamera flightCamera)
@@ -5084,7 +5094,10 @@ namespace Parsek
             // non-looping watch return false here and fall through to the unchanged path below.
             if (recordingIndex >= 0 && rec != null
                 && host.TryResolveUnitMemberPlaybackUTForWatch(
-                    recordingIndex, fallbackUT, rec.StartUT, rec.EndUT, out double spanLoopUT))
+                    recordingIndex, fallbackUT, rec.StartUT, rec.EndUT, out double spanLoopUT,
+                    // Of overlapping copies, the state's own: a launch is due on a physics tick
+                    // before the engine has moved the slot on to the new copy.
+                    currentState != null ? currentState.loopCycleIndex : -1))
             {
                 // Per frame from the watch camera and the far-watch follow: one line per
                 // recording every 5 s.
@@ -5296,15 +5309,27 @@ namespace Parsek
 
         /// <summary>
         /// Handles vessel switch re-targeting: when KSP switches the active vessel
-        /// while in watch mode, re-point the camera at the watched ghost.
+        /// while in watch mode, re-point the camera at the watched ghost: the launch the player
+        /// watches, not the row's newest one. While the camera waits on the anchor at an end or for
+        /// the next launch's ghost, it goes back to that anchor instead.
         /// </summary>
         internal void OnVesselSwitchComplete()
         {
             if (watchedRecordingIndex < 0) return;
 
-            var ghostStates = host.Engine.ghostStates;
-            GhostPlaybackState ws;
-            if (ghostStates.TryGetValue(watchedRecordingIndex, out ws) && ws != null && ws.ghost != null)
+            if (HasPendingOverlapBridgeRetarget()
+                || (watchedOverlapCycleIndex == GhostPlaybackEngine.WatchHoldCycleIndex
+                    && IsUnityObjectAvailable(overlapCameraAnchor)))
+            {
+                ParsekLog.Info("CameraFollow",
+                    $"onVesselChange: camera stays at the anchor it waits on, ghost #{watchedRecordingIndex} " +
+                    $"watchedCycle={watchedOverlapCycleIndex}");
+                ReturnCameraToOverlapAnchor();
+                return;
+            }
+
+            GhostPlaybackState ws = ResolveWatchedStateReadOnly();
+            if (ws != null && ws.ghost != null)
             {
                 TryRetargetWatchCameraPreservingState(ws);
                 var boundTarget = FlightCamera.fetch?.Target ?? GetWatchTarget(ws.cameraPivot) ?? ws.ghost.transform;

@@ -963,14 +963,16 @@ namespace Parsek
 
                 // Mirror of HasDedicatedAnimateHandler: ModuleAnimateHeat owns only its heat
                 // clip, so it does not hide a standalone animate generic (a thrust reverser).
-                if (hasDedicatedAnimateHandler || hasRetractableLadder || hasAnimationGroup ||
+                int bayModuleIndex = -1;
+                if ((hasDedicatedAnimateHandler || hasRetractableLadder || hasAnimationGroup ||
                     hasAeroSurface || hasControlSurface || hasRobotArmScanner)
+                    && SkipsStandaloneAnimateGeneric(p, out bayModuleIndex))
                     continue;
 
                 for (int m = 0; m < p.Modules.Count; m++)
                 {
                     var animateModule = p.Modules[m] as ModuleAnimateGeneric;
-                    if (animateModule == null) continue;
+                    if (animateModule == null || m == bayModuleIndex) continue;
                     if (string.IsNullOrEmpty(animateModule.animationName)) continue;
 
                     coverage.AnimateGenericModules.Add(

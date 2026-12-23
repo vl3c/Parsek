@@ -102,10 +102,11 @@ namespace Parsek.Tests
         [Fact]
         public void Player_RoundTrips()
         {
-            var player = new PlayerManifest(InMemoryRaceFolder.LocalPlayerId, "V\u00e9ra \ud83d\ude80", 3, 2, RaceCreatePlanTests.Now);
+            var player = new PlayerManifest(InMemoryRaceFolder.LocalPlayerId, "V\u00e9ra \ud83d\ude80", 3, 2, RaceCreatePlanTests.Now, InMemoryRaceFolder.RaceId);
             PlayerManifest back;
             string reason;
             Assert.True(RaceManifestCodec.TryReadPlayer(ThroughText(RaceManifestCodec.WritePlayer(player)), out back, out reason), reason);
+            Assert.Equal(player.RaceId, back.RaceId);
             Assert.Equal(player.PlayerId, back.PlayerId);
             Assert.Equal(player.DisplayName, back.DisplayName);
             Assert.Equal(3, back.Look);

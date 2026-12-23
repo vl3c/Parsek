@@ -29,8 +29,9 @@ namespace Parsek
         /// <summary>
         /// Lower-case hex SHA-1, or null. In a listing: the current file's, when it was hashed.
         /// In a marker: the entry digest an older marker carries for every file it copied; a
-        /// marker written since the faster entry (design 11.19) carries none, and each file
-        /// is then judged against its copy byte for byte. Always null for a <c>Backup/</c> name.
+        /// marker written since the faster entry (design 11.19) carries only the career file's
+        /// (<see cref="RewatchRestorePlan.IsCareerFile"/>), and each other file is judged against
+        /// its copy byte for byte. Always null for a <c>Backup/</c> name.
         /// </summary>
         internal string Sha1;
         internal bool IsBackupName;
@@ -52,11 +53,23 @@ namespace Parsek
         internal const string FileNodeName = "FILE";
 
         /// <summary>
-        /// The recovery rule a marker written by this build is judged by: an unlisted file older
-        /// than the visit does not count (6.4). A marker with no key, or with a number this build
-        /// does not know, is judged by the older, stricter rule: such a file means skip.
+        /// The recovery rule a marker written by this build is judged by (6.4): the career file says
+        /// itself whose world it is, because every save of this build's visit carries
+        /// <see cref="RewatchVisitStamp"/> (<see cref="RewatchRecovery.ClassifyCareerFile"/>).
         /// </summary>
-        internal const int CurrentRecoveryRule = 2;
+        internal const int CurrentRecoveryRule = 4;
+        /// <summary>
+        /// The builds between 1.0.5 and the stamp: the dates of the listed files alone, because those
+        /// builds already kept a save closed until it was put back.
+        /// </summary>
+        internal const int RecoveryRuleDates = 3;
+        /// <summary>
+        /// 1.0.5's rule: an unlisted file older than the visit does not count, but that build let a
+        /// save load while its put-back was unfinished, so a file only later play makes means skip.
+        /// A marker with no key (1.0.4), or with a number this build does not know, also skips on
+        /// an old unlisted file.
+        /// </summary>
+        internal const int RecoveryRule105 = 2;
 
         internal RewatchMarkerPhase Phase = RewatchMarkerPhase.Unknown;
         internal string SaveFolder;
@@ -190,6 +203,14 @@ namespace Parsek
     /// <summary>What the return compare does to the save folder (6.2).</summary>
     internal sealed class RewatchRestorePlan
     {
+        /// <summary>The career file: the one file that says which world the folder is. It is put back last.</summary>
+        internal const string CareerFileName = "persistent.sfs";
+
+        internal static bool IsCareerFile(string path)
+        {
+            return string.Equals(Norm(path), CareerFileName, StringComparison.OrdinalIgnoreCase);
+        }
+
         internal readonly List<string> Restore = new List<string>();
         internal readonly List<string> Delete = new List<string>();
         internal readonly List<string> Unchanged = new List<string>();
@@ -257,7 +278,8 @@ namespace Parsek
         /// file is left alone; a listed <c>Backup/</c> name that is gone is a Warn only; each
         /// current file the marker does not list is deleted when it was last written at or after
         /// <paramref name="visitStartedUtcTicks"/> and left alone when it is older (the default
-        /// leaves nothing alone). Paths compare case-blind.
+        /// leaves nothing alone). Paths compare by
+        /// <see cref="PathComparerFor"/>.
         /// With <paramref name="trustBefore"/> (the size and time prefilter, 11.16) a current
         /// file that carries no hash is unchanged when <see cref="IsStatTrusted"/> holds; the
         /// default trusts nothing. A file whose content must be decided (present, the recorded
@@ -274,12 +296,13 @@ namespace Parsek
             ICollection<string> contentRequired = null, long visitStartedUtcTicks = long.MinValue)
         {
             var plan = new RewatchRestorePlan();
-            var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+            StringComparer paths = PathComparerFor(marker);
+            var cur = new Dictionary<string, RewatchFileEntry>(paths);
             if (current != null)
                 for (int i = 0; i < current.Count; i++)
                     if (current[i] != null && !string.IsNullOrEmpty(current[i].Path))
                         cur[Norm(current[i].Path)] = current[i];
-            var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var listed = new HashSet<string>(paths);
             if (marker != null)
             {
                 for (int i = 0; i < marker.Count; i++)
@@ -330,6 +353,20 @@ namespace Parsek
             return plan;
         }
 
+        /// <summary>
+        /// How paths are matched: case-blind, as Windows names files, unless the listing holds two
+        /// names that differ only by capitals (a case-sensitive disk), which must not be mixed up.
+        /// </summary>
+        internal static StringComparer PathComparerFor(IList<RewatchFileEntry> files)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (files != null)
+                for (int i = 0; i < files.Count; i++)
+                    if (files[i] != null && !string.IsNullOrEmpty(files[i].Path) && !seen.Add(Norm(files[i].Path)))
+                        return StringComparer.Ordinal;
+            return StringComparer.OrdinalIgnoreCase;
+        }
+
         internal static string Norm(string p)
         {
             return (p ?? "").Replace('\\', '/').TrimStart('/');
@@ -364,12 +401,17 @@ namespace Parsek
         Sweep,
         /// <summary>Phase Copying: the folder holds at most the entry save; delete (Info).</summary>
         SweepCopying,
-        /// <summary>The save folder is gone: Warn, delete.</summary>
-        SweepNoFolder,
+        /// <summary>
+        /// The save folder is gone (renamed, deleted, or its drive is not there): Warn, keep the
+        /// copy, which may be the only good one, and give the point up for good.
+        /// </summary>
+        KeepNoFolder,
         /// <summary>An unfinished visit: put the folder back.</summary>
         Restore,
         /// <summary>The folder changed before the visit started: Warn, keep the copy, give the point up for good.</summary>
         SkipFolderChanged,
+        /// <summary>The save was played on after the visit, or may have been: it stays as it is and the copy becomes a save of its own.</summary>
+        KeepPlayedOn,
         /// <summary>An earlier start gave this point up: never judged again, only moved aside if it still is not.</summary>
         AlreadySkipped,
         /// <summary>
@@ -378,8 +420,38 @@ namespace Parsek
         /// failed the next start puts the save back.
         /// </summary>
         LeaveToSession,
-        /// <summary>An unreadable marker: Warn, keep.</summary>
+        /// <summary>A marker in a phase this build does not know (a newer build's): Warn, keep, never wait for it.</summary>
         KeepUnreadable,
+    }
+
+    /// <summary>Whose world the career file of an unfinished visit's save folder is (6.4).</summary>
+    internal enum RewatchCareerWorld
+    {
+        /// <summary>The file cannot say (an older build's marker, or no game in the file): the dates decide.</summary>
+        ByDates,
+        /// <summary>It is the return point's own: the put-back only has its leftovers to finish.</summary>
+        AlreadyBack,
+        /// <summary>The visit's rewound world, untouched since.</summary>
+        TheVisits,
+        /// <summary>Somebody's play, or a new game: never overwritten.</summary>
+        PlayedOn,
+        /// <summary>1.0.5's own put-back stopped before it was done. That build let the save open all the
+        /// same, so there may be play in it: never overwritten, but not called played on either.</summary>
+        LeftHalfDone,
+    }
+
+    /// <summary>What the career file in the save folder says (6.4), read once per try.</summary>
+    internal struct RewatchCareerFacts
+    {
+        /// <summary>The file holds a game at all: a missing, emptied or zeroed one does not, and no play is in it.</summary>
+        internal bool HasGame;
+        /// <summary>Its bytes are the return point's.</summary>
+        internal bool SameAsCopy;
+        /// <summary><see cref="RewatchVisitStamp"/>, 0 when absent.</summary>
+        internal long VisitStamp;
+        /// <summary>The file's clock and its <c>savedAtUT</c>, NaN when absent.</summary>
+        internal double ClockUT;
+        internal double SavedAtUT;
     }
 
     /// <summary>One frame of the recovery's screen message at the main menu (6.4).</summary>
@@ -420,10 +492,31 @@ namespace Parsek
             return framesTried >= RecoveryMessageMaxFrames ? RecoveryMessageStep.GiveUp : RecoveryMessageStep.KeepWaiting;
         }
 
+        /// <summary>A save that is not back yet is refused this many times before the last try.</summary>
+        internal const int RefusalsBeforeLastTry = 3;
+        /// <summary>And for at least this long since the first refusal, so quick clicks do not end the wait.</summary>
+        internal const float SecondsBeforeLastTry = 60f;
+
+        /// <summary>
+        /// Pure (6.4): this try must end the wait. A file that refuses for good (a rights problem, a
+        /// broken disk) must never keep the player out of his save.
+        /// </summary>
+        internal static bool IsLastTry(int refusals, float secondsSinceFirstRefusal)
+        {
+            return refusals >= RefusalsBeforeLastTry && secondsSinceFirstRefusal >= SecondsBeforeLastTry;
+        }
+
+        /// <summary>Pure (6.4): a scene that runs a loaded save, by its <c>GameScenes</c> name.</summary>
+        internal static bool SceneLoadsASave(string destination)
+        {
+            return destination == "SPACECENTER" || destination == "FLIGHT" || destination == "TRACKSTATION"
+                || destination == "EDITOR";
+        }
+
         /// <summary>Pure (6.4): the action for one marker directory.</summary>
         internal static RewatchRecoveryAction Decide(bool markerPresent, RewatchMarkerPhase phase,
             string markerProcessSessionId, string thisProcessSessionId, bool sessionActiveInProcess,
-            bool folderExists, bool folderStillTheVisits)
+            bool folderExists, bool folderStillTheVisits, RewatchCareerWorld career = RewatchCareerWorld.ByDates)
         {
             if (!markerPresent)
                 return RewatchRecoveryAction.Sweep;
@@ -446,11 +539,62 @@ namespace Parsek
                     if (string.Equals(markerProcessSessionId, thisProcessSessionId, StringComparison.Ordinal))
                         return RewatchRecoveryAction.LeaveToSession;
                     if (!folderExists)
-                        return RewatchRecoveryAction.SweepNoFolder;
+                        return RewatchRecoveryAction.KeepNoFolder;
+                    if (career == RewatchCareerWorld.PlayedOn || career == RewatchCareerWorld.LeftHalfDone)
+                        return RewatchRecoveryAction.KeepPlayedOn;
+                    if (career != RewatchCareerWorld.ByDates)
+                        return RewatchRecoveryAction.Restore;
                     return folderStillTheVisits ? RewatchRecoveryAction.Restore : RewatchRecoveryAction.SkipFolderChanged;
                 default:
                     return RewatchRecoveryAction.KeepUnreadable;
             }
+        }
+
+        /// <summary>A clock this far from <c>savedAtUT</c> was moved by play. Parsek writes both with the
+        /// same digits, and stock's Space Center clock runs from its first tick (0.02 s).</summary>
+        internal const double ClockToleranceSeconds = 0.01;
+
+        /// <summary>
+        /// Pure (6.4): whose world the career file is. For a marker of this build the file must say
+        /// that it is the visit's: its stamp, and a clock nobody moved since (stock carries the
+        /// PARSEK node along unread while Parsek is not installed, so only the clock goes on). A
+        /// file without the stamp is later play, an older build's, or a new game. When in doubt it
+        /// is the player's: overwriting is final, a second save beside it is not. An older
+        /// marker's files carry no stamp: there a clock past <c>savedAtUT</c> means play, and
+        /// a career file that is not the return point's behind a <c>Restoring</c> marker of
+        /// 1.0.5 or older, which let the save open after a refused put-back, may hold some; else
+        /// the dates decide, and the put-back keeps what it replaces (<see cref="MustKeepReplaced"/>).
+        /// </summary>
+        internal static RewatchCareerWorld ClassifyCareerFile(RewatchCareerFacts f, int recoveryRule,
+            RewatchMarkerPhase phase, long startedUtcTicks)
+        {
+            if (!f.HasGame && !f.SameAsCopy)
+                return RewatchCareerWorld.ByDates;
+            bool clockStoodStill = Math.Abs(f.ClockUT - f.SavedAtUT) <= ClockToleranceSeconds;
+            if (recoveryRule == RewatchMarker.CurrentRecoveryRule)
+            {
+                if (f.SameAsCopy)
+                    return RewatchCareerWorld.AlreadyBack;
+                return f.VisitStamp == startedUtcTicks && clockStoodStill
+                    ? RewatchCareerWorld.TheVisits : RewatchCareerWorld.PlayedOn;
+            }
+            if (f.SameAsCopy)
+                return RewatchCareerWorld.ByDates;
+            if (f.ClockUT > f.SavedAtUT + ClockToleranceSeconds)
+                return RewatchCareerWorld.PlayedOn;
+            return phase == RewatchMarkerPhase.Restoring && recoveryRule != RewatchMarker.RecoveryRuleDates
+                ? RewatchCareerWorld.LeftHalfDone : RewatchCareerWorld.ByDates;
+        }
+
+        /// <summary>
+        /// Pure (6.4): the put-back may go over somebody's play without knowing it, so the save folder
+        /// is first kept as a save (<see cref="RewatchOwnSave.KeepReplaced"/>). True for a game of a
+        /// marker that only the dates judged: an older build's file carries nothing that tells a
+        /// week of play from the visit's leftover. No game, or the return point's own file: no play.
+        /// </summary>
+        internal static bool MustKeepReplaced(RewatchRecoveryAction action, RewatchCareerWorld career, RewatchCareerFacts f)
+        {
+            return action == RewatchRecoveryAction.Restore && career == RewatchCareerWorld.ByDates && f.HasGame && !f.SameAsCopy;
         }
 
         /// <summary>
@@ -487,26 +631,42 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure (6.4): the file has exactly the size and date recorded at the entry. When its bytes
+        /// are other ones all the same, the file or its copy was damaged (a power loss keeps a
+        /// file's entry and loses its data): nobody changed it before the visit.
+        /// </summary>
+        internal static bool HasRecordedSizeAndDate(RewatchFileEntry m, RewatchFileEntry c)
+        {
+            return m != null && c != null && m.MTimeUtcTicks > 0
+                && c.Size == m.Size && c.MTimeUtcTicks == m.MTimeUtcTicks;
+        }
+
+        /// <summary>
         /// Pure (6.4): the folder is still the visit's when every LISTED file the plan would put
         /// back (resized or with other content) was last written at or after the visit started.
         /// A missing file carries no time and does not count against it. A file the marker does
         /// not list never counts either: one with an older time is left alone by the restore, and
-        /// the visit itself makes such files (a moved or copied file keeps its old time). That
-        /// holds only for a marker of <see cref="RewatchMarker.CurrentRecoveryRule"/>: with any
-        /// other <paramref name="recoveryRule"/> such a file means no, because the build that
-        /// wrote the marker skipped on it without a trace, and the player may have gone on
-        /// playing that save since. For the same reason such a marker also says no when the
-        /// folder holds a file only play after the visit makes (<see cref="IsPlayedOnEvidence"/>).
+        /// the visit itself makes such files (a moved or copied file keeps its old time). Asked
+        /// only when the career file cannot say it (<see cref="ClassifyCareerFile"/>). A marker of
+        /// 1.0.5 or older is judged more strictly, because that build let the save load
+        /// while the marker still stood, and the player may have gone on playing it since: a file
+        /// only play after the visit makes (<see cref="IsPlayedOnEvidence"/>) means no, and for
+        /// a marker of 1.0.4, or of a build this one does not know, so does an old unlisted file, on
+        /// which 1.0.4 skipped without a trace. This build's marker asks for that evidence too: its
+        /// career file should have spoken for itself.
         /// </summary>
         internal static bool IsFolderStillTheVisits(RewatchRestorePlan plan, IList<RewatchFileEntry> current,
             long startedUtcTicks, int recoveryRule)
         {
             if (plan == null)
                 return false;
-            if (recoveryRule != RewatchMarker.CurrentRecoveryRule
-                && (plan.LeftAlone.Count > 0 || plan.Delete.Exists(IsPlayedOnEvidence)))
+            if (recoveryRule != RewatchMarker.RecoveryRuleDates && plan.Delete.Exists(IsPlayedOnEvidence))
                 return false;
-            var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+            bool countsOldExtras = recoveryRule != RewatchMarker.RecoveryRule105
+                && recoveryRule != RewatchMarker.RecoveryRuleDates && recoveryRule != RewatchMarker.CurrentRecoveryRule;
+            if (countsOldExtras && plan.LeftAlone.Count > 0)
+                return false;
+            var cur = new Dictionary<string, RewatchFileEntry>(RewatchRestorePlan.PathComparerFor(current));
             if (current != null)
                 for (int i = 0; i < current.Count; i++)
                     if (current[i] != null && !string.IsNullOrEmpty(current[i].Path))

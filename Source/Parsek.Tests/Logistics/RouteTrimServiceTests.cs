@@ -392,7 +392,7 @@ namespace Parsek.Tests.Logistics
                 RouteTrimService.BuildSections(new RecordingTree { Id = "empty" }, null, null).Refusal);
             Assert.Equal(RouteTrimRefusals.SourceMissing,
                 RouteTrimService.BuildSections(new Route { Id = "r", BackingMissionTreeId = "no-such-tree" }).Refusal);
-            Assert.Empty(RouteTrimService.CargoWindowIds(null));
+            Assert.Empty(RouteTrimService.CargoWindowIds(null, null));
         }
 
         // -----------------------------------------------------------------
@@ -953,6 +953,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.Origin):
                 case nameof(Route.Stops):
                 case nameof(Route.IsKscOrigin):
+                case nameof(Route.OriginSiteName):
                 case nameof(Route.IsHarvestOrigin):
                 case nameof(Route.HarvestCaps):
                 case nameof(Route.CostManifest):
@@ -969,7 +970,6 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.PendingStopIndex):
                 case nameof(Route.BackingMissionTreeId):
                 case nameof(Route.ExcludedIntervalKeys):
-                case nameof(Route.CreationTreeRecordingIds):
                 case nameof(Route.RecordedDockUT):
                 case nameof(Route.RecordedOriginUndockUT):
                 case nameof(Route.SpanStartFloorUT):
@@ -1015,6 +1015,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LastPartialDeliveryUT):
                 case nameof(Route.LastPartialDeliveryCycleId):
                 case nameof(Route.AdoptedEndpointParts):
+                case nameof(Route.OldLaunchCapChecked):
                     return RouteTrimFieldClass.Runtime;
                 case nameof(Route.LastHoldKind):
                 case nameof(Route.LastHoldDetail):
@@ -1201,8 +1202,7 @@ namespace Parsek.Tests.Logistics
                 if (m.Name == nameof(Route.RecordingIds) || m.Name == nameof(Route.SourceRefs)
                     || m.Name == nameof(Route.Origin) || m.Name == nameof(Route.Stops)
                     || m.Name == nameof(Route.CostManifest) || m.Name == nameof(Route.InventoryCostManifest)
-                    || m.Name == nameof(Route.HarvestCaps) || m.Name == nameof(Route.ExcludedIntervalKeys)
-                    || m.Name == nameof(Route.CreationTreeRecordingIds))
+                    || m.Name == nameof(Route.HarvestCaps) || m.Name == nameof(Route.ExcludedIntervalKeys))
                     continue; // reference-typed: compared through the codec below
                 Assert.True(Equals(Read(m, trimmed.Route), Read(m, whole.Route)), "differs: " + m.Name);
             }
@@ -1232,14 +1232,14 @@ namespace Parsek.Tests.Logistics
             RecordingTree tree = F.BuildKscShuttleTree();
             RouteAnalysisResult def = DefaultAnalysis(tree);
             RouteAnalysisResult stop = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, F.StopAt("w-b"));
-            double defaultSpan = RouteBuilder.ResolveRunSpanSeconds(def, tree);
-            double stopSpan = RouteBuilder.ResolveRunSpanSeconds(stop, tree);
+            double defaultSpan = RouteAnalysisEngine.ResolveRunSpanSeconds(def, tree);
+            double stopSpan = RouteAnalysisEngine.ResolveRunSpanSeconds(stop, tree);
 
             Assert.Equal(F.DeliveryDockUT, defaultSpan, 6);
             Assert.Equal(F.DeliveryDockUT - F.StartUndockUT, stopSpan, 6);
             Assert.Equal(stopSpan, RouteCreationService.TrimmedInterval(def, stop, tree, 1000.0), 6);
             Assert.Equal(2 * stopSpan, RouteCreationService.TrimmedInterval(def, stop, tree, 2 * defaultSpan), 6);
-            Assert.True(double.IsNaN(RouteBuilder.ResolveRunSpanSeconds(null, tree)));
+            Assert.True(double.IsNaN(RouteAnalysisEngine.ResolveRunSpanSeconds(null, tree)));
         }
 
         // -----------------------------------------------------------------

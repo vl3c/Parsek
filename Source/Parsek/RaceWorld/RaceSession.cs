@@ -79,10 +79,10 @@ namespace Parsek
             }
             if (TryReadNode(folder, OwnPlayerPath, out node, out reason)
                 && RaceManifestCodec.TryReadPlayer(node, out own, out reason)
-                && own.PlayerId != link.PlayerId)
+                && (own.PlayerId != link.PlayerId || !RaceSlots.IsOfRace(own, link.RaceId)))
             {
+                reason = own.PlayerId != link.PlayerId ? ReasonOtherPlayer : ReasonOtherRace;
                 own = null;
-                reason = ReasonOtherPlayer;
             }
             LogRefused(OwnPlayerPath, reason);
             if (own != null)

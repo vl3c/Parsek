@@ -48,7 +48,8 @@
 
 schema = 1
 id = "CI-4-cross-tree-chain-pooled"
-tier = "operator"
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+tier = "nightly"
 description = "D18 `cross-tree-chain-linking` (LIVE-PROVEN 2026-09-23: reading `_1830`, armed `_1834` PASS, negative control `_1836` red on exactly its two seeds): bdock-second-dock-recorded rewound to mission B's promoted RP rp_91b25a0c (probe separation, UT 9257.8, slot 1), so the Station pid 3620499050 is claimed by Dock branch points in TWO committed trees (8c677bba at UT 8949.3, ac9641d6 at UT 11794.7) and the walker pools both into one chain; ListHandles kind=chains reports that chain with links=2 trees=2 and both tree ids, and the flight scene ghosts the real Station."
 instanceProfile = "stock-minimal"
 tags = ["CI-4", "chain-interaction", "ghost-chain", "cross-tree", "pooled-chain",
@@ -83,7 +84,9 @@ D18 = ["cross-tree-chain-linking"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 32, max = 32 }
+# 33 files on `2026-12-22_1016`: the 33rd is the short piece of the continued ship the Re-Fly start
+# dropped, whose file stays while a Backup/ save names it (CI-2, STR-2). The save holds 32.
+count = { min = 32, max = 33 }
 
 # Armed 2026-09-23 off reading run `2026-09-23_1830` (PASS attempt 1): 30 fixture
 # recordings plus the re-fly's provisional and the recording the merge keeps.
@@ -104,7 +107,10 @@ required  = [
   "listhandles kind=rewindpoints count=4 truncated=false",
   "Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_91b25a0c8e904a02a9d40deeb07e1a53 slot=1",
   "Invocation complete: sess=\\S+ rp=rp_91b25a0c8e904a02a9d40deeb07e1a53 slot=1 activePid=3798298741",
-  "\\[ChainWalker\\] Skipped 1 claim\\(s\\) from session-suppressed recording\\(s\\)",
+  # Re-pinned 2026-12-22: since PR 3387 a tree never claims its own debris and probes, so one chain is
+  # left (the Station's) and the re-flown probe has no claim to skip. The session-suppressed skip
+  # itself is held by `SessionSuppressionWiringTests.GhostChainWalker_SuppressedRecording_NotInChain`.
+  "\\[ChainWalker\\] [^\\r\\n]*left [1-9][0-9]* recording\\(s\\) of its own vessels unclaimed",
   "\\[ChainWalker\\] Chain built: vessel=3620499050 links=2 tip=30b49a24c3214903aa9e1f61a1f3b258 spawnUT=11806\\.7 terminated=False",
   "\\[Ghoster\\] Ghosting vessel: pid=3620499050 name=Kerbal X ",
   "\\[Ghoster\\] Vessel ghosted: pid=3620499050 name=Kerbal X",
@@ -113,7 +119,7 @@ required  = [
   # still claims it (the `already ghosted` line). Re-pinned off run `2026-11-02_0520`.
   "Chain tip spawn claim released: rec=\\S+ vessel=.* pid=3620499050 priorSpawned=\\S+ - the chain ghosted the vessel the claim named \\(refly-invoke-hold\\)",
   "\\[Ghoster\\] Chain vessel pid=3620499050 already ghosted \\(chain=3620499050\\)",
-  "\\[Ghoster\\] Ghost chains evaluated: 20 chain\\(s\\), 0 vessel\\(s\\) ghosted",
+  "\\[Ghoster\\] Ghost chains evaluated: 1 chain\\(s\\), 0 vessel\\(s\\) ghosted",
   "(?m)listhandles kind=chains count=1 truncated=false evaluated=true digest=1610c96e$",
   "(?m)listhandles chain index=0 pid=3620499050 links=2 trees=2 treeIds=8c677bba0ec04e558c6ebec4ad8c3c9f,ac9641d6642c4853aaed10f8054995a5 tip=30b49a24c3214903aa9e1f61a1f3b258$",
   "answermergedialog choice=merge result=committed",

@@ -567,6 +567,9 @@ chuteArmMaxRateMps = 30
 # BELOW the apex, so there is real sky in which that give-up means what it says, and it
 # still leaves the pod ~530 m of full canopy to settle to its ~6.6 m/s terminal rate.
 chuteFullDeployAltMeters = 600
+# 1x CONTROL for the 2x canopy descent every other lane of this machine flies
+# (mlib "PARACHUTE DESCENT WARP"): compare touchdown, sample gaps and part events here.
+chuteDescentPhysicsWarp = false
 landedSituations = ["LANDED", "SPLASHED"]
 # BACKSTOPS, not the guards: every named terminal in the machine fires on OBSERVED
 # state within a couple of polls. MEASURED on flight 1: ASCENT 3.14 s, STAGE 1.52 s.

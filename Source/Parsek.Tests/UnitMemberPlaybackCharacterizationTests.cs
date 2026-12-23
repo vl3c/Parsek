@@ -433,6 +433,24 @@ namespace Parsek.Tests
             AssertGolden("3247C4568CEA9CAF", 78);
         }
 
+        // The early second ghost is copy N+1, so it plays that copy's trajectory, never the slot's.
+        [UnityEntryFact]
+        public void UnitMember_BoundarySecondary_AsksForItsOwnCyclesTrajectory()
+        {
+            var engine = NewEngine(Set(LaunchHoldUnit()));
+            var trajs = new List<IPlaybackTrajectory> { Traj("d0", 0, 500), Traj("d1", 500, 1000) };
+            var asked = new List<string>();
+            engine.ResolveCopyTrajectory = (index, slot, cycle) =>
+            {
+                asked.Add("#" + index + " " + slot.RecordingId + " cycle=" + cycle.ToString(CultureInfo.InvariantCulture));
+                return Traj("own-window-" + cycle.ToString(CultureInfo.InvariantCulture), 0, 500);
+            };
+            // 2150: copy 1 is under way, copy 2 is climbing in member 0's window.
+            Member(engine, 0, trajs[0], Ctx(2150, 1000f), trajs, true, null, false, "own-window");
+            Assert.Equal(new[] { "#0 d0 cycle=2" }, asked);
+            Assert.Contains(transcript, l => l.Contains("boundary-overlap-secondary-warp-hidden") && l.Contains("own-window-2"));
+        }
+
         // ------------------------------------------------------------------
         // The extracted pieces, called directly.
         // ------------------------------------------------------------------

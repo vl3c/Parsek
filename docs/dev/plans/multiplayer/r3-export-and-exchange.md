@@ -1,33 +1,36 @@
 # Race export and exchange - implementation plan
 
-Status: PLAN (2026-11-14), not started. Design sections covered: 4 (4.1 to 4.4), 6.1 (the standing,
-`RaceLocal`, the own mirror and the rival cache files), 6.2 (the two new facts), 6.3, 6.5, 7.5, 7.15
-(the simple version), 9, 15.3, 15.9, and additions A1, A2 and A3 of 15.11; 7.12's counted parts and
-save marks (R3E-25, owner rulings of 2026-11-15). Phase R3, the export and exchange half (the rival
-world half is a sibling plan).
+Status: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main, see section 9 items 23
+to 37). Done: R3E-07 (#2661), R3E-12 (#2671), R3E-30 (#3440). In review: R3E-01 with
+R3E-02. Being built: R3E-03 and R3E-26. The line numbers of section 3 are from 2026-11-14 and main has moved since: find a site by the name beside it. Design sections
+covered: 4 (4.1 to 4.4), 6.1 (the standing, `RaceLocal`, the own mirror and the rival cache files),
+6.2 (the two new facts), 6.3, 6.5, 7.5, 7.15 (the simple version), 9, 15.3, 15.9, and additions A1,
+A2 and A3 of 15.11; 7.12's counted parts and save marks (R3E-25, owner rulings of 2026-11-15). Phase
+R3, the export and exchange half (the rival world half is a sibling plan).
 
 ## 1. Goal and scope
 
 Built by this plan:
 
-- **The exchange vocabulary in `RaceCore`** (headless): content hashes (a 64-bit name hash
-  and a SHA-256 proof), the stamp rule added to R1-08's `RaceTimestamp`, the strict
-  file-name grammar of the shared folder, the path layout and the longest-path figures (the
-  short cache directory names and their collision check join R1-08's `RaceIds`), the
-  `Standing` model and its codec,
-  the `PublicState` model and its digest. `raceFormat` is R1-03's `RaceFormat.Current`.
+- **The exchange vocabulary in `RaceCore`** (headless): content hashes (a 64-bit name hash and a
+  SHA-256 proof), the strict file-name grammar of the shared folder, the path layout and the
+  longest-path figures (the short cache directory names and their collision check join R1-08's
+  `RaceIds`), the `Standing` model and its codec, the `PublicState` model and its digest.
+  `raceFormat` is the race's own, at most R1-03's `RaceFormat.Current`.
 - **The ports of 15.3** that the exchange needs, bundled as `SyncPorts` (R3E-04): R1-08's
   `IRaceFolder` (this plan adds list, exists, move and delete), `IRaceClock`,
   `IPublicStateSource`, the own half of `IRacePayload`, and `IRaceTransport` (joins the
   bundle with R3E-16).
 - **The pure sync pipeline** `RaceSync.Run`: export (digest, payload first, standing last,
-  seq and stamp rules, the chain), copy-out oldest first, copy-in of rival standings and their
+  the sequence, the chain, rows carried forward for a flight that cannot be read), copy-out
+  oldest first, copy-in of rival standings and their
   payload, completeness, the witness log, the chain and receipt checks, the neutral mark,
-  self-heal of the own subfolder, the keep rule and pruning, the "flights left the race"
+  self-heal of the own subfolder, the own history rebuilt from the folder, the keep rule and
+  pruning, the "flights left the race"
   message, and the just-joined exception.
 - **`RaceExport`**: `RaceExportSource` over ERS and ELS through `EffectiveState`, the tree
-  projection, the public ghost snapshot, the own payload reader, the milestone, leftover,
-  tool and disclosure blocks.
+  projection, the public ghost snapshot, the derived public trajectory, the own payload reader, the
+  milestone, leftover, tool and disclosure blocks.
 - **`RaceWorld` adapters and driver**: move and exists on R1-08's `RaceFolder`, the system
   clock, the main-thread transport (which absorbs R1-10's `IRaceSharedFolder`), the copy
   worker (only with the owner's yes), and `RaceSyncDriver`, which runs the pipeline at the
@@ -37,7 +40,8 @@ Built by this plan:
   and the "stands from A until B" query), A3 (the per-flight tool-use fact and its capture,
   plus the save-level debug-completion fact), plus the neutral capture switch that keeps A2
   and A3 silent in single-player saves.
-- Golden folder `v3` for the exchange format (the `race-exchange` row and `v2` are R1-12's).
+- The next free golden folder (expected `v5`) for the exchange format (the `race-exchange` row
+  and the folder before it, expected `v4`, are R1-12's).
 
 Explicitly not built here:
 
@@ -65,8 +69,9 @@ Explicitly not built here:
 | R1-09 (`RaceSlots.ResolveClashes`) | the clash re-check after a sync (E.1.7) | R3E-18 |
 | R1-10 (difficulty digest, `RaceFolderCheck`, `IRaceSharedFolder` and its adapter) | the disclosure digest; the shared-folder port R3E-16 folds into `IRaceTransport`; `RaceFolderCheck`'s path-length check, whose conservative constant R3E-01 replaces with `RacePaths.LongestExpected*` | R3E-01, R3E-15, R3E-16 |
 | R1-11 (the join writes `firstImportDone = false`) | the just-joined exception | R3E-18 (soft) |
-| R1-12 (both race format rows, golden `v2`) | `v3` follows it | R3E-04 |
-| T-01 (`SaveWriterDriver`) | the `v3` generator runs through it | R3E-04 |
+| R1-12 (both race format rows, golden `v4`) | `v5` follows it | R3E-04 |
+| T-01 (`SaveWriterDriver`; merged) | the `v5` generator runs through it | R3E-04 |
+| R1-25 (nothing of the race is written during a Mission Rewatch or while Parsek is inert) | the sync ticks ask it first | R3E-17 |
 | T-02 (`FakeSyncedStore`, `FakeClock`) | the fake transport and the clock of the sync tests | R3E-16 |
 | T-16 (`RaceFolderBuilder`) | the shared folders of the import tests | R3E-18 |
 | T-18 (two-machine simulator) | the loopback tests, including their self-heal case | R3E-19, R3E-20 |
@@ -78,6 +83,13 @@ Explicitly not built here:
 No other spike gates this plan. No task needs a flight before R3E-08.
 
 ## 3. What the code looks like today
+
+Two things changed on main after this section was written (2026-12-22). A recording has one of two
+trajectory layouts: format 1 (rows, `TrajectorySidecarBinary`) or format 2 (columns,
+`TrajectorySidecarV2`); one save can hold both, and P6 (merged) decodes either into a
+`RecordingTrajectoryPayload` without a `Recording`. And a tree whose sidecar is locked or torn at
+load is set aside for that load (`ParsekScenario.TreeLoad.cs`, the `unreadableReason` branch, into
+`InertRecordingTrees`), so it is not in ERS although the player still has it.
 
 ### 3.1 Sidecar files and their hashes
 
@@ -97,6 +109,11 @@ No other spike gates this plan. No task needs a flight before R3E-08.
   advancing an existing epoch and sets `SidecarEpochAdvancePending`
   (`RecordingStore.OptimizerSupport.cs:43-71`, field doc `Recording.cs:80-87`); the next
   OnSave rewrites with epoch + 1, so the same trajectory gets new bytes and a new hash.
+  A re-commit of a tree marks every recording in it dirty (`TreeCommitService.cs`), so this
+  happens to flights nobody touched.
+- Every trajectory point carries the player's funds, science and reputation
+  (`FlightRecorder.PointCommit.cs`; both layouts write them), in the flat points and in the
+  sections' `frames` and `bodyFixedFrames`.
 - Ghost snapshot mode: `GhostSnapshotMode { Unspecified, Separate = 1, AliasVessel = 2 }`
   (`Recording.cs:7`). In alias mode no ghost file is kept and the ghost is a copy of the
   vessel snapshot (`RecordingSidecarStore.cs:638-643`); alias is chosen when the ghost is null
@@ -202,18 +219,24 @@ No other spike gates this plan. No task needs a flight before R3E-08.
 
 ### 3.6 Tool use (A3)
 
-- Hack gravity: `GravityHackDetector` (`GravityHackDetector.cs:22-97`) and
-  `FlightRecorder.NoteGravityHack(trigger, factor)` (`GravityHackDetector.cs:110`), called at
-  record start (`FlightRecorder.StartRecording.cs:216`) and on toggle
-  (`Patches/HackGravityPatch.cs:28`). It writes a log line only.
-- Cheat teleport: `CheatTeleportPatch` (Postfix on `FlightGlobals.PostOrbitSet`,
+- Hack gravity: main now REFUSES the switch and the slider in a Parsek save
+  (`GravityHackDetector.ShouldRefuseToggle`, `ShouldRefuseSlider`, `RestoreActiveHack`), and
+  `CheckBodyGravity` logs a body whose gravity another mod changed. `NoteGravityHack` is gone.
+- Cheat teleport (2026-12-08): the three stock buttons Set Orbit, Set Position and Rendezvous now
+  lead into the teleport test mode (`Patches/CheatTeleportTestModePatches.cs`,
+  `Controllers/CheatTeleportTestMode.cs`; design `docs/dev/design-teleport-test-mode.md`): Parsek
+  writes a return save and is off until a save from before is loaded. A teleport that still
+  reaches the recorder on the timeline (another mod's direct call) goes through
+  `CheatTeleportPatch` (Postfix on `FlightGlobals.PostOrbitSet`,
   `Patches/CheatTeleportPatch.cs:17-41`) -> `ParsekFlight.HandleCheatTeleport`
   (`ParsekFlight.RecorderSession.cs:555`) -> `FlightRecorder.OnCheatTeleport(v, oldBody,
   cause)` (`FlightRecorder.CheatTeleport.cs:171`). `TeleportCause { CheatMenu, TimeJump }`
   (`:44-48`); Parsek's own time jump also calls it (`TimeJumpManager.Placement.cs:1056`).
-- Cheat currency: `GameStateRecorder.IsCheatCurrencyReason` (`GameStateRecorder.cs:1333`) and
-  `LogUnledgeredCheatCurrency` (`:1343`), called for funds, science and reputation
-  (`:1026`, `:1201`, `:1276`). A stock `Set` call fires no change query and is not seen.
+- Cheat currency: a debug-menu change of funds, science or reputation is a ledger row now, filed
+  live-only with the reason `Cheating` (`GameActions/LiveOnlyIncome.cs`,
+  `GameActions/CheatLedgerScope.cs`; owner 2026-12-07, 2026-12-11): it survives Parsek's own
+  rewind and is applied again when the clock reaches its date. `LogUnledgeredCheatCurrency` is
+  gone.
 - No code reads stock `CheatOptions` switches for capture today (the only read is a test
   command, `TestCommands/ParsekTestCommandAddon.EvaGroundScience.cs:741`).
 - Test tooling entry points: `InGameTestRunner.RunAll` (`InGameTests/InGameTestRunner.cs:
@@ -227,11 +250,12 @@ No other spike gates this plan. No task needs a flight before R3E-08.
   and `All` (`:93-126`), `Classify` (`:139-151`). `SaveFormat.cs` is in the Recording
   module, which may not name `RaceCore` (15.4), so `raceFormat` needs its own literal there.
 - `SaveFormatGoldenGateTests.FindCoverageProblems` (`Source/Parsek.Tests/
-  SaveFormatGoldenGateTests.cs:42-71`) reds until some `vN/formats.txt` carries every version
-  of every `All` row; every `vN` needs `formats.txt` and `persistent.sfs`
+  SaveFormatGoldenGateTests.cs:42-71`) reds until some `vN/formats.txt` carries every version of
+  every `All` row; every `vN` needs `formats.txt` and `persistent.sfs`
   (`SaveFormatGoldenGateTests.cs:133-145`); every file is pinned in `checksums.txt`
-  (`SaveFormatGoldenGateTests.cs:149-157`). Today only `v1` exists; its manifest lists ten rows
-  (`Fixtures/FormatGolden/v1/formats.txt`). Folders are frozen (`Fixtures/FormatGolden/README.md`).
+  (`SaveFormatGoldenGateTests.cs:149-157`). `v1` to `v3` exist (2026-12-22); a manifest lists every
+  row (`Fixtures/FormatGolden/v1/formats.txt`). Folders are frozen
+  (`Fixtures/FormatGolden/README.md`).
 
 ### 3.8 Gates the plan touches
 
@@ -257,8 +281,9 @@ partial class split by stage (`RaceSync.cs`, `.Export.cs`, `.CopyOut.cs`, `.Impo
 `.Witness.cs`, `.Heal.cs`, `.Prune.cs`) so parallel tasks do not edit one file.
 `RaceExportSource` is split the same way (`.Milestones.cs`, `.Leftovers.cs`, `.Tools.cs`,
 `.Disclosure.cs`). Every log line uses a tag from {`RaceSync`, `RaceExport`, `RaceCopy`,
-`RaceWitness`, `FactCapture`}, entered in R1-06's tag list (OV-57: the poll and the import
-log under `RaceSync`, never `RaceImport`), and follows the batch counting convention.
+`RaceWitness`}, entered in R1-06's tag list (OV-57: the poll and the import
+log under `RaceSync`, never `RaceImport`), or the tag `FactCapture`, which stays off that list
+because no race file logs under it. Every line follows the batch counting convention.
 
 The uncalled-method ratchet (second-pass ruling A1; `uncalledInAssembly`,
 `docs/dev/arch/README.md:513-516`) counts every production method the roots do not reach,
@@ -274,15 +299,23 @@ task adds it to the earlier task's file. Fields and enum members are not methods
     name Recording), `Proof256(byte[])` (64 lower hex SHA-256), `IsName64`, `IsProof256`
     (the codec's checks). The streaming variants over a `Stream` land with R3E-16's
     transport, their first caller.
-  - Specified here, landing with R3E-04's export (its first caller): R1-08's
-    `RaceCore/RaceTimestamp.cs` gains `NextStamp(now, previous)` = `max(now, previous + 1 s)`
-    (format and exact parse are R1-08's; OV-24).
+  - No stamp rule here (2026-12-22): a standing is stamped with the PC clock as it is, UTC, and
+    the sequence number alone gives the order. The earlier `NextStamp` = `max(now, previous + 1
+    s)` is dropped: one evening with the clock a month ahead would have dated every later
+    standing a month ahead too, and the end date would have cut them all. No reader refuses a
+    stamp lower than the one before it.
   - `RaceCore/RaceFileNames.cs`: the strict grammar. Standing `^[0-9]{6,9}\.pstd$` written as
     `D6`; payload `<id>.<16 hex>.prec` and `<id>.<16 hex>_ghost.craft`; tree
     `trees/<treeId>.<16 hex>.cfg`. `TryParse(name, out RaceFileName)` returns a kind or an
     ignore reason (`conflict-copy` for names with ` (` or `conflicted`, `temp` for names the
     two transports and `FileIOUtils` leave behind, `unknown`). Ids pass the P7-01 floor
-    check through R1-08's `RaceIds`.
+    check through R1-08's `RaceIds` and are at most 40 characters here (today's are 32 or 36;
+    without a cap the longest-path figures below are no bound). The floor check is made for the
+    player's own save and accepts names Windows cannot create or silently changes (found when R1-08
+    was built): `NUL`, `con`, a trailing dot or space. So an id read from a shared file passes a
+    stricter one here, `RaceFileNames.IsSafeSharedId`, before it becomes a file name: letters,
+    digits, `_` and `-` only, and never a Windows device name (`con`, `prn`, `aux`, `nul`,
+    `com0-9`, `lpt0-9`, any case).
   - R1-08's `RaceCore/RaceIds.cs` gains the 8-character short id with its collision check
     and collision lengthening (4 more characters on each collision with the taken set;
     design 6.3, OV-24); no R1 task calls it. This task's in-game cell is its first live
@@ -298,17 +331,35 @@ task adds it to the earlier task's file. Fields and enum members are not methods
     call site there, which is their production caller.
   - `RaceCore/Standing.cs`: the immutable model of 6.1 with the additions of section 9:
     `seq`, `playerId`, `exportedRealTime`, `prevSeq`, `prevHash`, `note`, `frontierUT`,
-    `raceFormat`, `recordingFormat`, `recordingSchemaGeneration`, `Recordings`
-    (`REC { id treeId startUT endUT prec precProof ghost ghostProof }`, later `TOOL`
-    children), `Trees` (`TREE { id hash proof }`), `Milestones`, `Leftovers`, `Names`,
-    `Disclosure`, `Seen`, `PartManifest`, `signature` (empty). Members are readonly fields,
-    so no getter waits for a caller (A1); a block task adds its block's fields.
-  - `RaceCore/StandingCodec.cs`: `TryRead(byte[], out Standing, out string reason)` only.
-    Root node `STANDING`. Refuses whole: unsafe id, unparseable stamp, missing `seq` or
-    `playerId`, duplicate `REC` id, malformed hash or proof, truncated text. Unknown keys and
-    blocks are ignored (additive rule). The stored `raceFormat` is classified by R1-03's
-    `RaceFormat.Classify` (the five classes of `SaveFormat.Classify`) against
-    `RaceFormat.Current` (OV-16); this plan adds no format constant.
+    `raceFormat`, `Look` (the player's name, look and site slot; first copied from `player.cfg`;
+    it wins over that file, R1-09), `Trees` (`TREE { id hash proof }`), `Recordings`,
+    `Milestones`, `Leftovers`, `Names`, `Disclosure`, `Seen`, `signature` (empty). There is no
+    part manifest: no task wrote or read one. Members are readonly fields, so no getter waits for
+    a caller (A1); a block task adds its block's fields.
+  - `RaceCore/StandingRows.cs`: the per-recording rows live in the standing, as `REC { id tree
+    startUT endUT prec ghost recordingFormatVersion recordingSchemaGeneration }`, later with
+    `TOOL` and `UNCOUNTED` children, so the board is checked from ONE whole file and never waits
+    for a tree file (full review 2026-12-22, which took back the same day's move of the rows into
+    the tree files). What moves out are the two long proofs per recording: a tree file has two
+    nodes, the tree in the production shape (R3E-02) and `PROOFS { P { id prec ghost } }`, the
+    SHA-256 of each payload file the row names. The standing proves the tree file (`TREE { id
+    hash proof }`), so nothing is lost and a row loses 128 characters. Format and generation are
+    per recording, so a reader hides only the flight it cannot read.
+  - `RaceCore/StandingCodec.cs`: `TryRead(byte[], out Standing, out string reason)` only. Root node
+    `STANDING`. The self-proof line of R3E-28 is checked first (that task lands in R3E-04's pull
+    request, with the writer). Refuses whole: unsafe id, unparseable stamp, missing `seq` or
+    `playerId`, duplicate `REC` id, malformed hash or proof, truncated text, a number that is not
+    finite (`bad-number`: a NaN date beats or loses to nothing, and an infinite one never ends), more
+    than 20000 rows in all (`too-many-rows`, default number, R6-10). Unknown keys and
+    blocks are ignored (additive rule), with one exception (full review F7): a kind this build
+    does not know in a row that MARKS a date (`TOOL`, `UNCOUNTED`, `SAVE_MARK`) is kept as
+    `Unknown` and still marks it, so an older build never scores what a newer one does not. The
+    stored `raceFormat` is classified by R1-03's `RaceFormat.Classify` (the five classes of
+    `SaveFormat.Classify`) against `RaceFormat.Current` (OV-16); this plan adds no format constant.
+  - **A race keeps the format it was created with** (full review F7). `raceFormat` in the race's
+    own `race.cfg` decides everything its players share, for the life of the race: a build whose
+    `RaceFormat.Current` is higher writes the race's number, not its own. Otherwise one player's
+    Parsek update would take their new flights away from the three who have not updated.
   - R1-08's `IRaceFolder` (`RaceCore/RacePorts.cs`: `TryRead` from R1-08, `SafeWrite` from
     R1-10; paths relative to the local race root) and its adapter `RaceWorld/RaceFolder.cs`
     (over `FileIOUtils`, rooted where R1-08 computes the local race directory, refusing any
@@ -333,14 +384,15 @@ task adds it to the earlier task's file. Fields and enum members are not methods
     or from R1-10's `RaceFolderCheck` (the longest-path figures).
 - **Proof:** xUnit `RaceHashTests` (Name64 equals `SidecarContentHash.Compute` over random
   buffers), `RaceFileNamesTests` (every kind, conflict copies, `.tmp`, `.bak.<guid>`,
-  uppercase hex refused), `RacePathsTests` (own layout), `StandingCodecReadTests` (each
-  refusal reason, unknown blocks ignored, a newer `raceFormat` classified Newer),
-  `OwnMirrorScanTests` over R1-08's in-memory `IRaceFolder`; `RaceIdsTests` gains the short
-  id and its clash cells; `RaceFolderTests` gains list, exists, move and delete (temp dir);
-  `RacePathsTests` the longest paths, and R1-10's `RaceFolderCheckTests` budget cells pass
-  with the computed figures. The tests of the specified members move with them (the stamp
-  rule with a clock going backwards and `de-DE` culture to R3E-04, streaming hashes to
-  R3E-16). Log: the scan line.
+  uppercase hex refused; `NUL`, `con`, `a.`, `a ` refused as shared ids), `RacePathsTests` (own
+  layout), `StandingCodecReadTests` (each refusal reason, a NaN and an infinite `ut`, one row too
+  many, unknown blocks ignored, an unknown `TOOL`, `UNCOUNTED` or `SAVE_MARK` kind kept as a mark, a
+  newer `raceFormat` classified Newer), `OwnMirrorScanTests` over R1-08's in-memory `IRaceFolder` (a
+  stamp lower than the one before it is a good chain); `RaceIdsTests` gains the short id and its
+  clash cells; `RaceFolderTests` gains list, exists, move and delete (temp dir); `RacePathsTests`
+  the longest paths, and R1-10's `RaceFolderCheckTests` budget cells pass with the computed figures.
+  The tests of the specified members move with them (streaming hashes to R3E-16). Log: the scan
+  line.
 - **Registers:** no new static; `RaceCore` headless pins unchanged (no leak: `ConfigNode` is
   inert, hashing is BCL); `scripts/arch/log_tags.json` refresh (report-only); the
   `RaceExchange` category's first cell (if T-29's RACE-9 spec is committed by then, its
@@ -351,40 +403,77 @@ task adds it to the earlier task's file. Fields and enum members are not methods
 - **Size:** M. **Depends on:** P7-01, P12-01, R1-03, R1-06, R1-07, R1-08, R1-10. **PC:** no (the
   cell's first run rides T-29's RACE-9 or the owner's PC).
 - **Risk:** low; pure code plus a scan of an empty directory.
+- **As built** (`0e642e738`, in review; todo id `MP-EXCHANGE-VOCABULARY`):
+  - **The driver starts from `ParsekRaceBoot`, after the load**, where R1-08's session is opened
+    (`ReconcileSession`), not from `ParsekRaceScenario.OnLoad`: stock loads the scenarios in the
+    save's own order, so at `OnLoad` the recordings may not be there yet.
+  - **Race files are not parsed by stock** (`RaceCfgText`): the time stock's reader takes grows with the
+    square of the length. The layout is checked first and the nodes are built from that check. Every
+    later reader of a race file goes through it.
+  - A standing is used whole or not at all, one reason per refusal: 20000 rows and 16 MB at most.
+  - A lower stamp is a good chain, a missing standing is a gap, and only a file that is there with other
+    bytes breaks the chain.
+  - **The number of a file that does not read counts as given out**, so the next standing goes after it.
+    For R3E-04: a stray file with a very high number therefore pushes the own numbers up to it. Decide
+    there what a number near the end of the name's nine digits does (a file nobody of this race wrote,
+    or a player's typo), so that a player can never be left without a next number.
 
 ### R3E-02 Public state from the own model
 
+Lands in R3E-01's pull request.
+
 - **Change:**
   - `RaceCore/PublicState.cs`: immutable `PublicState { Recordings, Trees, FrontierUT, Names,
-    ... }` with `PublicRecording { Id, TreeId, StartUT, EndUT, VesselName, PrecName }` and
+    ... }` with `PublicRecording { Id, TreeId, StartUT, EndUT, VesselName, PrecSource, Format,
+    Generation }` (`PrecSource` = recording id and `PrecHash`, the key of the save's own bytes;
+    R3E-26 turns it into the public name) and
     `PublicTree { Id, Name, Bytes, Name64, Proof }`; `PublicStateResult` = state or
     `NotReady(reason)`.
   - `RaceCore/IPublicStateSource.cs`: `PublicStateResult Snapshot()`. `object
-    ChangeToken()` is specified here and lands with R3E-17, its first caller (A1).
+    ChangeToken()` is specified here and lands with R3E-17, its first caller (A1): a value made
+    from CONTENT, never from list instances (review of 2026-12-22).
   - `RaceCore/PublicStateDigest.cs`: SHA-256 over a canonical text (records sorted by id,
-    doubles `"R"` invariant), excluding `seq`, stamps, `prevSeq`, `prevHash`, `note`, `SEEN`.
+    doubles `"R"` invariant), excluding `seq`, stamps, `prevSeq`, `prevHash`, `note`, `SEEN`. The
+    `LOOK` block is in it, so a new name or look goes out at the next tick, without a flight.
   - `EffectiveState.ExportReads.cs` (new partial, Rewind module): `HasActiveReFlySession()`,
     reading the marker the way `ComputeERS` does (`EffectiveState.cs:2102`), so `RaceExport`
     needs no edge to Controllers.
-  - `RaceExport/RaceExportSource.cs`: reads `EffectiveState.ComputeERS()`; `NotReady` when a
+  - `RaceExport/RaceExportSource.cs`: reads `EffectiveState.ComputeERS()`; `NotReady` for the whole
+    export only when a
     Re-Fly session is open (7.5; owner, 2026-11-15: nothing is sent to rivals while a Re-Fly
-    is in progress, sharing waits until it ends), when any ERS recording has `FilesDirty` or
-    `SidecarEpochAdvancePending`, or a malformed `PrecHash` (each reason logged with the
-    count); otherwise one `PublicRecording` per ERS recording with `PrecName = PrecHash`;
+    is in progress, sharing waits until it ends). One recording that is not ready does not stop
+    the others: a recording with `FilesDirty` or a malformed `PrecHash` marks its tree
+    `TreeNotReady(treeId, reason)`, and the trees `InertRecordingTrees` holds for this load are
+    listed with the reason `inert` (one summary line with the counts). R3E-27 decides what the
+    export does with them; until it lands such a tree is left out and logged.
+    `SidecarEpochAdvancePending` is no reason to wait: the public file carries no epoch
+    (R3E-26). Otherwise one `PublicRecording` per ERS recording;
     trees through `EffectiveState.ResolveOwningTree(rec, null)`; names through
-    `MissionStore.DisplayNameForTree` and `Recording.VesselName`; frontier = max `EndUT`.
-    Its `ChangeToken()` (R3E-17) returns the ERS and ELS list instances as a pair.
+    `MissionStore.DisplayNameForTree` and the name the player sees (`Recording.VesselName`, the
+    copy `VesselNameStore` keeps current; the tree node holds the recorded name, so the names
+    travel in `NAMES`); frontier = max `EndUT`.
+    Its `ChangeToken()` (R3E-17) is the set of the ERS recording ids and the ELS action ids (count
+    and a hash over the sorted ids; `GameAction.ActionId` is saved with its row). The cached list
+    instances serve only as a shortcut: the same two instances mean the same content, new ones mean
+    the ids are read again. They cannot be the token themselves, because every `OnLoad` builds new
+    lists, a plain scene change included.
   - `RaceExport/RaceTreeProjection.cs`: the public tree file in the production `RecordingTree` node
     shape (OV-35): a filtered copy of the tree holding only its ERS recordings and the branch points
     whose endpoints are all in ERS, written through the production writer (`RecordingTree.Save`,
     `RecordingTree.cs:148`, and `RecordingTreeRecordCodec.SaveRecordingInto`), then cut to one
-    agreed key list so no private key leaves the save. The list keeps what `RecordingTree.Load`
-    needs plus the terminal and endpoint keys R3W-03 reads (terminal state, terminal orbit, end
-    position, endpoint body, isDebris; r3w section 9.2), and id, vesselName, startUT, endUT,
-    parentAnchorRecordingId, chainId, chainIndex, sidecarEpoch (the rival loader's epoch check,
-    `RecordingSidecarStore.cs:180-185`). R3E-02 and R3W-03 agree the one key list in R3E-02's pull
-    request, so R3W-03 loads the file with the production reader. R3E-25 adds `recordedVesselGuid`
-    and `vesselPersistentId` (codec keys of `Recording.RecordedVesselGuid` and
+    agreed list of keys AND child nodes, so nothing private leaves the save (`RECOVERED_CREW` and
+    `GROUND_SCIENCE_CLUSTER` are nodes, and neither is on the list). The list keeps what
+    `RecordingTree.Load` needs plus the terminal and endpoint keys R3W-03 reads (terminal state,
+    terminal orbit, end position, endpoint body, isDebris; r3w section 9.2; `terminalPredicted` and
+    `quietEnd`, which decide how an ending is drawn), and id, vesselName, startUT, endUT,
+    parentAnchorRecordingId, chainId, chainIndex, chainBranch, `recordingFormatVersion` and
+    `recordingSchemaGeneration`. `recordingFormatVersion` is the layout of the SHARED file (R3E-26),
+    not of the save's own. `sidecarEpoch` is left out: an absent key reads as 0, which is what the
+    public file carries. When the ROOT recording is of a format this build cannot read,
+    `RecordingTree.Load` drops the whole tree, so R3W-03 judges each `REC` row first and loads the
+    readable rest. R3E-02 and R3W-03 agree the one key list in R3E-02's pull request, so R3W-03
+    loads the file with the production reader. R3E-25 adds `recordedVesselGuid` and
+    `vesselPersistentId` (codec keys of `Recording.RecordedVesselGuid` and
     `Recording.VesselPersistentId`) to the list, so an importer can redo the part path walk through
     a merge (design 6.1, 7.12).
   - Composition: R1-08's Controllers composer builds `RaceExportSource` and hands it to the
@@ -393,10 +482,13 @@ task adds it to the earlier task's file. Fields and enum members are not methods
     digest=D` or `notReady reason=R`.
 - **Proof:** xUnit `[Collection("Sequential")]` `RaceExportSourceTests` over `RecordingBuilder`
   trees: superseded and `NotCommitted` excluded, `CommittedProvisional` included, Re-Fly
-  marker -> notReady, dirty -> notReady, epoch-pending -> notReady; `PublicStateDigestTests`
+  marker -> notReady for the whole export, one dirty or inert tree -> that tree alone is not ready,
+  epoch-pending -> ready; `PublicStateDigestTests`
   (order and culture invariant, SEEN excluded); `RaceTreeProjectionTests` (hidden recordings
-  and their branch points dropped; the written file loads through `RecordingTree.Load`; a
-  key outside the agreed list never appears).
+  and their branch points dropped; the written file loads through `RecordingTree.Load`; a key or a
+  child node outside the agreed list never appears; and a pinned shape: every key and node the
+  production writer gives a fully filled recording is named as kept or cut, so a new one in the
+  base reds until somebody decides).
 - **Registers:** the `RaceExport` module, in this commit because `RaceExport/RaceExportSource.cs`
   is its first file (R1-01 is dropped; each race module registers with its first file): in
   `scripts/arch/modules.toml` the `[[module]] name = "RaceExport" folder = "RaceExport"` rule
@@ -409,40 +501,69 @@ task adds it to the earlier task's file. Fields and enum members are not methods
   sideways); log tags.
 - **Size:** M. **Depends on:** R3E-01 (which brings P12-01, and R3W-02's `RaceWorld` rule
   through R1-08); R3W-03 agrees the key list (soft). **PC:** no.
-- **Risk:** medium; the not-ready rules decide how often an export can happen.
+- **Risk:** medium; the not-ready rules decide how often a flight can be shared.
+- **As built** (`581ec6738`, in review with R3E-01; todo id `MP-PUBLIC-STATE`):
+  - **The key list is `RaceTreeProjection.Shared`**, the one place both sides read. It has `chainBranch`
+    beside `chainId` and `chainIndex`, because the tip of a chain is looked for within one branch;
+    `TERMINAL_POSITION` and `SURFACE_POSITION` are its child nodes. Every key the save writes is named
+    shared or private in `RaceExportSourceTests`, so a new one reds.
+  - **A hidden root is replaced by the earliest shared flight.** The reader drops a tree whose root is
+    not in it, so when the first recording of a mission is not shared, `rootRecordingId` names the
+    earliest one that is.
+  - The save's writer stamps what it writes, so it gets copies that hold only what is shared.
+  - **The digest takes the look separately**: `PublicStateDigest.Compute(state, look)`. The public state
+    knows flights and missions only; the caller (the driver, later R3E-04) hands in name, look and site.
+  - **A kerbal outside is shared as "Kerbal on EVA"**, since such a vessel carries the kerbal's name.
+    R3E-03 and R3E-26 follow the same rule for names inside the files.
+  - A mission this build could not read is named with the reason `inert`; a flight with unsaved
+    changes, no content hash, an unsafe id or a bad time holds back its own mission, whole.
+  - **`PROOFS` is not written here.** R3E-04 writes it: only the export step has the bytes of both
+    derived files (R3E-03, R3E-26) in hand. The tree file's name and proof are taken after that.
 
 ### R3E-03 The public ghost snapshot
 
 - **Change:**
-  - `RaceExport/PublicGhostProjection.cs`: source = the ghost visual snapshot in memory, or
-    the vessel snapshot in alias mode; when not hydrated, loads the file whose hash equals
-    the recorded `GhostSnapshotHash` / `VesselSnapshotHash` with
-    `SnapshotSidecarCodec.TryLoad` (`SnapshotSidecarCodec.cs:123`); hash mismatch -> notReady.
-    Copies the node and strips every `crew` value of every part (4.3: the roster is never
-    shared); keeps parts, modules and resources (the "parts only" of 6.3 is undefined, see
-    section 9). Encodes with a new bytes-returning `SnapshotSidecarCodec.Encode(ConfigNode)`
-    that `Write` (`:183`) then calls, so the file format stays one code path.
+  - `RaceExport/PublicGhostProjection.cs`: source = the ghost visual snapshot in memory, or the
+    vessel snapshot in alias mode; when not hydrated, loads the file whose hash equals the recorded
+    `GhostSnapshotHash` / `VesselSnapshotHash` with `SnapshotSidecarCodec.TryLoad`
+    (`SnapshotSidecarCodec.cs:123`); hash mismatch -> notReady. Builds the public node from a list
+    of what is KEPT, never from a list of what is stripped (2026-12-22): the vessel keys, `PART`
+    nodes, their modules and resources the ghost builder reads (`GhostVisualBuilder` and the walk
+    of R3E-25), and nothing else. A strip list already missed one place: `PARSEK_CREW_INVENTORY {
+    KERBAL { name } }` (`Crew/CrewInventorySnapshot.cs`) names every kerbal aboard, beside the
+    `crew` values of the parts, and stored science data sits in module nodes. Encodes with a new
+    bytes-returning `SnapshotSidecarCodec.Encode(ConfigNode)` that `Write` (`:183`) then calls, so
+    the file format stays one code path.
+  - **Every recording gets a ghost file, alias mode included** (R3W-04, 2026-12-22): when the ghost
+    looks like the vessel Parsek writes no `_ghost.craft` (42 of 737 committed recordings), and the
+    rival's loader reads that file only. So the public ghost of an alias recording is made from its
+    vessel snapshot and written as `_ghost.craft` like any other; a recording with neither snapshot is
+    `notReady`, never shared without its ghost.
   - `PublicRecording.GhostName` = `Name64` of the derived bytes. The source instance caches
     `(recordingId, kind, sourceHash) -> (name, bytes)` so the projection runs once per source
     version; bounded by the ERS size.
-- **Proof:** `PublicGhostProjectionTests` (`VesselSnapshotBuilder` snapshot with crew -> no
-  `crew` value; alias and separate give equal bytes for equal snapshots; two runs give equal
-  bytes; a cache hit logs no re-encode); `SnapshotSidecarCodecTests` gains `Encode` equals
-  the bytes `Write` puts on disk.
+- **Proof:** `PublicGhostProjectionTests` (`VesselSnapshotBuilder` snapshot with crew, a crew
+  inventory node and stored science -> none of the three; over the committed career fixtures, read
+  through `FixtureCorpus`, no output holds a name of the save's roster and every recording with a
+  snapshot has a ghost, the alias ones too; alias and separate give
+  equal bytes for equal snapshots; two runs give equal bytes; a cache hit logs no re-encode);
+  `SnapshotSidecarCodecTests` gains `Encode` equals the bytes `Write` puts on disk.
 - **Registers:** none beyond log tags.
 - **Size:** M. **Depends on:** R3E-02. **PC:** no.
-- **Risk:** medium; a missed private key in a snapshot would leak a name.
+- **Risk:** medium; a key missing from the kept list would draw a ghost without a part's look.
 
-### R3E-04 Write a standing to the own mirror; golden v3
+### R3E-04 Write a standing to the own mirror; golden v5
 
 - **Change:**
-  - `StandingCodec.Write(Standing) -> byte[]`: UTF-8, no BOM, LF, fixed key order, doubles
-    `"R"` invariant; the `raceFormat` written is R1-03's `RaceFormat.Current`.
+  - `StandingCodec.Write(Standing, int raceFormat) -> byte[]`: UTF-8, no BOM, LF, fixed key
+    order, doubles `"R"` invariant. The format is the one in the race's own `race.cfg` (R3E-01),
+    never `RaceFormat.Current` as such. While 1 is the only format the two are equal; the commit
+    that raises `Current` keeps the writer of every earlier format, frozen by its golden folder
+    (README rule 5).
   - `RaceCore/IRacePayload.cs` (own half): `TryReadOwn(recordingId, kind, name, out byte[],
-    out string reason)`. `RaceExport/OwnPayloadReader.cs` reads the prec head
-    (`RecordingPaths.BuildTrajectoryRelativePath`) or the retained version under `_versions`
-    (`SidecarVersions.VersionPathForHead`), checks `Name64(bytes) == name` and otherwise
-    refuses; ghost and tree bytes come from the source's caches. The rival read half of
+    out string reason)`. `RaceExport/OwnPayloadReader.cs` serves the derived bytes: the
+    trajectory through R3E-26, ghost and tree from the source's caches. It never hands out a
+    file of the save as it is. The rival read half of
     `IRacePayload` is R3W's (OV-37).
   - `RaceCore/SyncPorts.cs`: the port bundle `RaceSync.Run` takes (OV-18, E.1.10), as
     fields: R1-08's `IRaceFolder` (local), `IRaceClock` (`UtcNow`, the stamp's clock; T-02's
@@ -451,57 +572,80 @@ task adds it to the earlier task's file. Fields and enum members are not methods
     R3E-16, their first caller and implementation (A1 over E.1.10: the early declaration
     served R3E-05's fake, which is dropped, and T-18 already depends on R3E-16). T-18 builds
     a `SyncPorts` from its simulated machine.
-  - `RaceCore/RivalStandingVerdict.cs`: the value type of the import output (OV-37; A4:
-    declared by this task), so R3W-05 and R3W-09 can build on it before the import lands:
-    `{ playerId, cacheDir, appliedSeq, standing, manifest (the rival's `PlayerManifest`
-    from the cached `player.cfg`, null when missing), status (Applied, KeptPrevious,
-    NewerFormat, Refused), marks, disagreements }`, a struct of public fields with no constructor or
-    method, so it costs the ratchet nothing until R3E-18 builds the first value.
-    `SyncResult.Verdicts` (a field, empty here) carries one per rival; R3E-18 fills it.
-  - `RaceSync.cs` and `RaceSync.Export.cs`: `Run(SyncPorts, SyncInputs) -> SyncResult`.
-    Export step: snapshot; notReady -> status only; digest equal to `lastStandingDigest` ->
-    nothing; otherwise seq = max(own mirror) + 1 (R3E-16 adds the shared listing), stamp by
-    `RaceTimestamp.NextStamp` (lands here, R3E-01), `prevSeq` and `prevHash` = the latest own
-    standing; copy each newly named payload file into `own/payload/` (skipped when R3E-01's
-    `IRaceFolder.Exists` and an equal proof say it is present; its first production caller),
-    hashing the COPY with `Proof256`; write the standing last; return the new digest.
-    `SyncResult` carries the status, the verdicts and `Messages`, the one list of race
-    screen messages. `RaceSync.Run` hosts the board call (R4-04 adds it after the import
-    step) and appends every message to the list, R4-07's holder changes included. Here the
-    list is a field only: the driver's posting of it lands with R3E-22 (OV-38).
+  - `RaceCore/RivalStandingVerdict.cs`: the value type of the import output (OV-37; A4: declared by
+    this task), so R3W-05 and R3W-09 can build on it before the import lands: `{ playerId,
+    cacheDir, appliedSeq, standing, filesDone, filesTotal (the payload still to come), manifest
+    (the rival's `PlayerManifest` from the cached `player.cfg`, null when missing; the standing's
+    `Look` wins over it), status (Applied, KeptPrevious, NewerFormat, Refused), marks,
+    disagreements }`, a struct of public fields with no constructor or method, so it costs the
+    ratchet nothing until R3E-18 builds the first value. `SyncResult.Verdicts` (a field, empty
+    here) carries one per rival; R3E-18 fills it.
+  - `RaceSync.cs` and `RaceSync.Export.cs`: `Run(SyncPorts, SyncInputs) -> SyncResult`. Export
+    step: snapshot; notReady -> status only; digest equal to `lastStandingDigest` -> nothing,
+    unless the newest own standing is stamped more than 5 minutes ahead of the clock: then a
+    standing is written with nothing new to say, so one start of the game with a right clock dates
+    the player's race correctly again; otherwise seq = max(own mirror) + 1 (R3E-16 adds the shared
+    listing), the stamp of the next item, `prevSeq` and `prevHash` = the latest own standing; copy
+    `PROOFS` (the SHA-256 of both derived files of each recording, R3E-02 as built) is added to each
+    tree file before that file is named; copy each newly named payload file into `own/payload/` (skipped when R3E-01's `IRaceFolder.Exists`
+    and an equal proof say it is present; its first production caller), hashing the COPY with
+    `Proof256`; write the standing last; return the new digest. `SyncResult` carries the status, the
+    verdicts and `Messages`, the one list of race screen messages. `RaceSync.Run` hosts the board
+    call (R4-04 adds it after the import step) and appends every message to the list, R4-07's holder
+    changes included. Here the list is a field only: the driver's posting of it lands with R3E-22
+    (OV-38).
+  - **The stamp** (full review F14, corrected by the review of 2026-12-22: the time of the FIRST
+    waiting change could be older than something in the standing). The driver notes
+    `IRaceClock.UtcNow`, as it is, at the tick that first sees each change
+    (`SyncInputs.FirstSeenUtc`: one entry per recording id and ledger action id that the newest own
+    standing does not have, one per id that left, one for everything else). A standing is stamped
+    with the LATEST of the entries it includes; a tree that is not ready is not included and keeps
+    its own entry for later. And never earlier than the standing before it, whose content it repeats,
+    unless that one is stamped ahead of the clock (a wrong evening must not spread). So a flight
+    ended at 19:58 whose files are ready at 20:03 is stamped 19:58, and when a second flight
+    was seen at 20:03 and goes out with it, both are stamped 20:03: with an end at 20:00 that share
+    is after the end, and nothing flown after the end ever counts as before it.
   - `RaceCore/OwnMirrorIndex.cs` (`own/index.cfg`): per payload file its proof, `copiedOut`
-    (R3E-16) and `unkeptSince` (R3E-21).
+    (R3E-16) and `unkeptSince` (R3E-21); and per (recording id, `PrecHash`) the public name of
+    its derived trajectory (R3E-26), so one version is derived once.
   - Driver: runs an export at session start and on Space Center entry (more ticks in
     R3E-17) and stores the digest as `lastStandingDigest` through R1-08's `RaceLocal` codec
     (this task is that key's writer, OV-27).
   - No `SaveFormat.cs` change and no bump (OV-15): R1-12 registers the `race-exchange` row at
     1 together with `race-link`. `RaceFormatPinTests` is R1-03's class; this task adds its
-    cells (the standing codec writes and reads `RaceFormat.Current`; a standing at
-    `Current + 1` classifies Newer).
-  - Golden `Fixtures/FormatGolden/v3/` (the next free number after R1-12's folder when this
-    task lands; expected today: `v3`, README rules 5 and 10), at `race-exchange = 1`, written
-    once by `FormatGoldenV3GeneratorTests.WriteV3` (skipped unless
-    `PARSEK_WRITE_FORMAT_GOLDEN=v3`) through T-01's `SaveWriterDriver`: `persistent.sfs` (a
+    cells (the standing codec writes the format it is handed and reads every format up to
+    `RaceFormat.Current`; a standing at `Current + 1` classifies Newer).
+  - Golden `Fixtures/FormatGolden/v5/` (the next free number after R1-12's folder when this
+    task lands; expected today: `v5`, README rules 5 and 10), at `race-exchange = 1`, written
+    once by `FormatGoldenRaceExchangeGeneratorTests` (skipped unless
+    `PARSEK_WRITE_FORMAT_GOLDEN=v5`; main owns the class names `FormatGoldenV2Tests` and
+    `V3Tests`) through T-01's `SaveWriterDriver`: `persistent.sfs` (a
     minimal race save with R1-03's race scenario node and two committed trees),
     `formats.txt` (every row at its current, both race rows at 1), `Parsek/Race/own/` with
     two chained standings, their payload and the own index, and the same files under
-    `shared/players/<id>/`; `checksums.txt` additions; `FormatGoldenV3Tests` reads every
-    standing through `StandingCodec`, checks the chain and every payload proof. README gains
-    a `v3` section. A new folder without a bump is allowed: `SaveFormatGoldenGateTests` asks
+    `shared/players/<id>/`; `checksums.txt` additions; `FormatGoldenRaceExchangeTests` reads
+    every standing through `StandingCodec`, checks the chain and every payload proof. README
+    gains a `v5` section. A new folder without a bump is allowed: `SaveFormatGoldenGateTests` asks
     only that every version is carried by some folder and that frozen files keep their
     checksums. The golden may be a second pull request of this task (E.6).
-- **Proof:** `StandingCodecRoundTripTests`; `RaceTimestampTests` gains the stamp rule (a
-  clock going backwards, `de-DE` culture);
+- **Proof:** `StandingCodecRoundTripTests`; stamp cells (the clock set back a month: the next
+  standing carries the lower stamp and the higher number; the newest own stamp 6 minutes ahead
+  and nothing changed: one standing is written, and at 4 minutes none; a change seen at one tick
+  and exported at a later one carries the first tick's stamp; with the end at 20:00, a change seen
+  at 19:58 and one seen at 20:03 that go out together are stamped 20:03 and the last standing before
+  the end is the one before them; the same two with the first alone ready: 19:58, then 20:03; a
+  late-ready 19:58 change after a standing stamped 20:03 is stamped 20:03, not 19:58; `de-DE`
+  culture);
   `RaceSyncExportTests` with R1-08's in-memory folder and a fake source (no change -> no
-  write; change -> payload writes precede the standing in the recorded write order; seq and
-  stamp rules; chain); `OwnPayloadReaderTests`
-  (head, retained version, hash mismatch refused); the `RaceFormatPinTests` cells; the three
+  write; change -> payload writes precede the standing in the recorded write order; seq
+  rule; chain; a changed name alone -> one standing); `OwnPayloadReaderTests`
+  (a hash mismatch of the source file is refused); the `RaceFormatPinTests` cells; the three
   golden gates. Logs: `[RaceSync] exported seq=S payload=N bytes=B digest=D` and the skip
   reasons.
-- **Registers:** golden folder `v3`, `checksums.txt`, golden README (the format row and the
+- **Registers:** golden folder `v5`, `checksums.txt`, golden README (the format row and the
   save-format policy line naming the exchange format are R1-12's).
-- **Size:** M (the golden folder may be its own pull request). **Depends on:** R3E-03,
-  R1-03, R1-08, R1-12, T-01. **PC:** no.
+- **Size:** M (the golden folder may be its own pull request; R3E-28 lands in the first).
+  **Depends on:** R3E-03, R3E-26, R1-03, R1-08, R1-12, T-01. **PC:** no.
 - **Risk:** medium; golden folders are frozen, so the first one must be right.
 
 ### R3E-05 Synthetic shared-folder builder (test only)
@@ -516,8 +660,8 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   `ArmForLoadedSave(bool raceSave, string reason)`, which logs `[FactCapture]` only when
   the state changes, comparing against `Armed`, so the getter is reached here (A1). The
   neutral name keeps the base modules free of race names (15.4). R1-08's race session
-  build, which runs after the Cold reset of each load, calls `ArmForLoadedSave` (this task
-  adds the call). `TestToolingUsed` and `NoteTestTooling` are specified here and land with
+  build calls `ArmForLoadedSave` (this task adds the call; it does not always run after the Cold
+  reset, see "As built"). `TestToolingUsed` and `NoteTestTooling` are specified here and land with
   R3E-08, their first caller; `NoteDebugCompletion` lands with R3E-09.
 - **Proof:** `FactCaptureTests` (default false; arm and disarm log; no log without a change;
   the save-scoped reset clears it); a source wiring test that the arm call follows
@@ -525,10 +669,25 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   `ParsekScenarioSourceFiles.ReadText`, which inlines the `OnLoadFlow*` calls (OnLoad is a
   skeleton since pull request #2598).
 - **Registers:** `scripts/arch/lifetimes.toml` (`save`), `scripts/session-reset-allowlist.txt`,
-  `SaveScopedSessionResetTests.InventoryTypes`; the statics-written-by-another-type ratchet
+  `SaveScopedSessionResetTests.InventoryTypes`; `scripts/race-no-writer-allowlist.txt` (a `deny
+  type` line, which every `save` lifetime needs, and the `allow` line of the race host, the first
+  race file that names the switch); the statics-written-by-another-type ratchet
   is satisfied because only `FactCapture` writes its fields.
 - **Size:** S. **Depends on:** R1-04, R1-08. **PC:** no.
 - **Risk:** low; an arm before the reset would silently disarm, which the wiring test catches.
+- **As built** (in review; todo id `MP-FACT-CAPTURE`): the one arm call is the first line of
+  `ParsekRaceBoot.ReconcileSession` and passes `RaceGate.IsRaceActive`, so capture is off while
+  Parsek is off in a race save. Four things for the tasks that build on it:
+  - The race module can load before `ParsekScenario` runs the Cold reset (stock loads the modules
+    in the save's node order). The host's pass one frame after every load arms again, so the
+    switch is right from there on, not earlier.
+  - R3E-08: the command seam arms when the game starts, before any save is loaded, so a
+    `NoteTestTooling` that does nothing while disarmed misses it. It has to remember the seam for
+    the process and mark the save when the switch arms.
+  - R3E-15: for the same reason as the first point, a `RACE_FACTS` child restored in the race
+    module's `OnLoad` can be wiped by the Cold reset. Its restore must hold in both orders.
+  - R3E-08 and R3E-13: leaving for the main menu disarms in the race host's own handler of the scene
+    request, which is among the first to run. A fact noted by a later handler of that event is dropped.
 
 ### R3E-07 The tool-use fact on a recording (A3 data)
 
@@ -586,16 +745,17 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     (kind, detail) on the active recording (the board's rule reads the whole tree, so the
     active recording is enough); one Info line per first use. Pure core
     `ToolUseDecision.ShouldRecord(armed, isRecording, kind, cause)`.
-  - Sites: `NoteGravityHack` (`GravityHackDetector.cs:110`); `OnCheatTeleport` with
-    `TeleportCause.CheatMenu` only (`FlightRecorder.CheatTeleport.cs:171`, never `TimeJump`);
-    `LogUnledgeredCheatCurrency` (`GameStateRecorder.cs:1343`) through the same recorder
-    accessor `HackGravityPatch.cs:28` uses, marking the active recording when one is
-    recording; test tooling at `InGameTestRunner.RunAll` / `RunBatchSelector`, the command
-    seam's arming and the autorun hook, each calling `FactCapture.NoteTestTooling` and,
-    when recording, `NoteToolUse(TestTooling)`. This task owns the test-tooling mark
-    (OV-33, second-pass A3): the seam marks the save once, at its arming, which covers every
-    verb; no seam verb (T-11's `RaceSetup` included) marks on its own; the in-game test
-    runner and the autorun hook mark too.
+  - Sites: hack gravity where main's guard lets a changed gravity through (the refused stock switch
+    marks nothing; `GravityHackDetector.CheckBodyGravity`'s changed-body line is the site left);
+    `FlightRecorder.OnCheatTeleport` with `TeleportCause.CheatMenu` only (never `TimeJump`), which
+    since the teleport test mode only another mod's direct call reaches; the `Cheating` rows of
+    `GameActions/LiveOnlyIncome.cs` (a currency change while a recording runs marks that recording;
+    the save-level mark is R3E-09's); test tooling at `InGameTestRunner.RunAll` /
+    `RunBatchSelector`, the command seam's arming and the autorun hook, each calling
+    `FactCapture.NoteTestTooling` and, when recording, `NoteToolUse(TestTooling)`. This task owns
+    the test-tooling mark (OV-33, second-pass A3): the seam marks the save once, at its arming,
+    which covers every verb; no seam verb (T-11's `RaceSetup` included) marks on its own; the
+    in-game test runner and the autorun hook mark too.
   - `FactCapture` gains `TestToolingUsed` (private setter; the member the standing's key
     `testTooling` maps to, OV-28) and `NoteTestTooling(string what)`, which sets it while
     armed and logs `[FactCapture]` only for the first mark, reading `TestToolingUsed` (R3E-06
@@ -608,22 +768,33 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     UT. So a normal game flown by the harness scores 0 (R6-01), and a test game (R1-23)
     scores, because R6-01 skips only the test-tools mark there; every other mark of this
     task applies in both.
-- **Proof:** `ToolUseDecisionTests` (including a recording started with `TestToolingUsed` set
-  carries the mark from its start, and one started before the first use carries it from
-  that UT), log assertions per site helper; in-game test category `RaceFacts` (FLIGHT only,
-  OV-09): toggle hack gravity during a recording in a race-armed save and read `ToolUses`;
-  the single-player half (the same in a single-player save reads empty) runs on T-44's
-  RACE-20, which runs a `RaceFacts` step in a single-player save.
+  - Teleport test mode writes no mark (2026-12-22; owner, 2026-12-08: "lets make sure we don't
+    block it"): the three stock teleport buttons mark nothing on the click, on Cancel or on
+    Teleport. The mode is a copy of the game that is thrown away: the flights and milestones
+    that count come from the save loaded after it. A mark set at the click would come back with
+    the return save, which is written after the click. While Parsek is off for it, no fact is
+    captured, nothing is written under `Parsek/Race/` and nothing is shared (R1-25).
+  - This is the first writer of `Recording.ToolUses`, so a cut must drop what came after it
+    (2026-12-22): `ParsekScenario.TrimRecordingPastUT` (`ParsekScenario.Trim.cs`) and the tail trim
+    (`RecordingOptimizer.TailTrim.cs`) remove the uses whose first UT is past the new end.
+- **Proof:** a cell per trim (a use before the cut stays, one after it goes);
+  `ToolUseDecisionTests` (including a recording started with `TestToolingUsed` set carries the mark
+  from its start, and one started before the first use carries it from that UT), log assertions per
+  site helper; a teleport into the test mode, cancelled and confirmed, leaves no mark; in-game test
+  category `RaceFacts` (FLIGHT only, OV-09): file a debug-menu funds change during a recording in a
+  race-armed save and read `ToolUses`; the single-player half (the same in a single-player save
+  reads empty) runs on T-44's RACE-20, which runs a `RaceFacts` step in a single-player save.
 - **Registers:** a new in-game category (regenerate the lane catalog,
   `python harness/tools/lane_catalog.py`), hosted by T-35's FLIGHT host lane RACE-10
-  (OV-09) in a race save and by T-44's RACE-20 in a single-player save; RACE-20 (wave 4) is
+  (OV-09) in a race save and by T-44's RACE-20 in a single-player save; RACE-20 (#3448) is
   committed before this task, so this pull request adds its `RaceFacts` step (or re-pins it
   if R3E-13 added it first); once a host's spec is committed, each later test in it re-pins
   that spec's `total=` (RACE-10's and RACE-20's both) in the same pull request
   (`CommittedBatchTallySourceSyncTests`); the `TestToolingUsed` field entry in
   `scripts/session-reset-allowlist.txt` and `lifetimes.toml`; log tags.
 - **Size:** M. **Depends on:** R3E-06, R3E-07. **PC:** yes (the in-game test).
-- **Risk:** medium; VERIFY with S9 that no non-cheat stock path calls `PostOrbitSet`.
+- **Risk:** medium; VERIFY with S9 that no non-cheat stock path calls `PostOrbitSet` on the
+  timeline.
 
 ### R3E-09 Stock cheat switches and debug actions (A3)
 
@@ -634,7 +805,14 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   after it is switched off (owner, 2026-11-15), so only the first "on" is kept and a later
   "off" is not recorded. The debug actions S9 finds observable become `DebugAction` sites; the
   ones it finds unobservable are named in the design's 7.12 out-of-reach list in the same
-  change.
+    change.
+  - The switches are plain static fields that no load resets (decompiled, KSP 1.12.5: every
+    writer of `CheatOptions` is a toggle of the debug menu), so a switch turned on inside the
+    teleport test mode would still be on after the return and mark an honest flight. The task
+    remembers the values when the test mode is entered (`CheatTeleportTestMode`) and puts them
+    back when the timeline returns in the same game process, beside
+    `GravityHackDetector.RestoreActiveHack` in `ParsekScenario.OffTimeline.cs`, with one Info
+    line when a value changed. A switch used on the timeline still marks from its date.
   - The save-level debug-completion fact (OV-34; owner decision D3, design 13.A: a debug
     tool means no score). For every milestone completion S9 shows a mod can observe
     (`MaxProgression`, the console, the legacy cheat window reaching
@@ -654,16 +832,22 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `FactCapture.NoteSaveMark(kind, detail, ut)` with kind `debug-progression` and the
     action as detail; one Info line each. The list is kept in the same race facts child and
     written as `DISCLOSURE` rows `SAVE_MARK { kind detail ut }`, read into the codec member
-    `Standing.SaveMarks` (a list of `{ Kind, Detail, UT }`). R3E-25 adds the second kind,
+    `Standing.SaveMarks` (a list of `{ Kind, Detail, UT }`). For funds, science and reputation
+    the mark is not kept in a list at all: it is derived at export from the effective ledger
+    rows filed with the reason `Cheating` (their UT is the mark's UT), so the cheat and its
+    mark cannot part. Example: cheat on day 10, rewind to day 5: a first on day 6 scores; from
+    day 10 the money is back, and so is the mark. The kept list holds only what has no such row
+    (technology unlocked, progress completed). R3E-25 adds the second kind,
     `research-under-other-tree`. A use during a recording stays a `DebugAction` tool use on
     that recording (R3E-08's sites).
 - **Proof:** a pure `CheatOptionsWatch.Diff(previous, current)` test; codec round trip of
   `DEBUG_COMPLETION` and `SAVE_MARK` rows into `Standing.DebugCompletions` and
-  `Standing.SaveMarks`; a debug action outside a recording writes a save mark and one inside
-  writes a tool use; the list survives a save and a
-  load through the race facts child; a disarmed save records none; in-game test in `RaceFacts` that
-  switches one option on during a recording, and one that completes a milestone through an
-  observable debug action and reads the fact.
+  `Standing.SaveMarks`; a debug action outside a recording writes a save mark and one inside writes
+  a tool use; the list survives a save and a load through the race facts child; a cheat row before
+  and after a rewind gives the mark with the row's UT, and a save loaded from before the cheat has
+  neither; the switch values of before the test mode are back after the return; a disarmed save
+  records none; in-game test in `RaceFacts` that switches one option on during a recording, and one
+  that completes a milestone through an observable debug action and reads the fact.
 - **Registers:** design doc 7.12 wording (the out-of-reach list); log tags.
 - **Size:** S-M. **Depends on:** R3E-08, R3E-15, S9. **PC:** yes. **Risk:** low.
 
@@ -694,22 +878,27 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     neutral `RaceCore` row `{ id, ut, recordingId, treeId }`; a row tagged to a recording that
     is not in ERS is dropped and counted (section 9).
   - `RaceCore/MilestoneTable.cs`, owned in full by this task (OV-29; R4-03 builds no copy):
-    `Build(rows, recordings, previousOwnStanding, newSeq)` over the four-field reach rows:
-    one entry per (id, ut); two rows of one (id, ut) tagged to different recordings keep the
-    lowest recording id (R4's rule, the tie-break here); an untagged row takes the ERS
-    recording whose range covers its UT (earliest start, then id), else stays empty
-    (unverified, edge case 12); `since` = the previous own standing's `since` for the same
-    (id, ut), else `newSeq`. Every once-ever stock milestone id is exported, so a ladder
-    retune needs no new export; the ladder filter is R4-03's, applied when the board is built
-    (`Ladder.MemberOf`, R4-04).
+    `Build(rows, recordings, ownKeptStandings, newSeq)` over the four-field reach rows: one entry
+    per (id, ut); two rows of one (id, ut) tagged to different recordings keep the lowest recording
+    id (R4's rule, the tie-break here); an untagged row takes the ERS recording whose range covers
+    its UT (earliest start, then id), else stays empty (unverified, edge case 12); a row taken over
+    from a time without Parsek (`GameAction.IsGapTakeoverRow`) never gets a recording id, also when
+    a recording covers its UT: unverified, 0 points (design 7.8). `since` = the lowest `since` any
+    kept own standing gives for the same (id, exact ut, recording id), else `newSeq` (full review
+    F3): looking one standing back would date a first as new after the player loaded yesterday's
+    save and came back, and under "no retakes" that loses it for good. `Build` takes the kept own
+    standings of R3E-01's scan, which R3E-29 puts back when the local folder was lost. Every
+    once-ever stock milestone id is exported, so a ladder retune needs no new export; the ladder
+    filter is R4-03's, applied when the board is built (`Ladder.MemberOf`, R4-04).
   - Codec: `MILESTONES { M { id ut recordingId since } }`.
-- **Proof:** `CommittedMilestoneReachCollectTests` (rewind plus earlier re-earn gives two rows
-  and the later one is listed though not effective; repeatable records excluded; a
-  tombstoned row is absent through ELS); `MilestoneTableTests` (since carried, a new date
-  gets the new seq, covering resolution, unverified, the lowest-recording-id tie-break, a
-  milestone on no ladder still exported); export test; T-52's real-ledger cells (the career
-  campaign's flown ledgers through this table, T-16 and R4-04) prove it on real milestone
-  rows, not only synthetic ones.
+- **Proof:** `CommittedMilestoneReachCollectTests` (rewind plus earlier re-earn gives two rows and
+  the later one is listed though not effective; repeatable records excluded; a tombstoned row is
+  absent through ELS; a gap-takeover row stays unverified); `MilestoneTableTests` (since carried; a
+  date that left for two standings and came back keeps its first `since`; the same date from
+  another recording does not; a new date gets the new seq, covering resolution, unverified, the
+  lowest-recording-id tie-break, a milestone on no ladder still exported); export test; T-52's
+  real-ledger cells (the career campaign's flown ledgers through this table, T-16 and R4-04) prove
+  it on real milestone rows, not only synthetic ones.
 - **Registers:** none beyond log tags.
 - **Size:** M. **Depends on:** R3E-04 (no R4 task). **PC:** no. **Risk:** low.
 
@@ -759,28 +948,31 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     programmatic events, pid 0, an active Re-Fly, `RewindContext.IsRewinding`, ghost map
     vessels; owners through `SelectOwnerRecordings`; skips an owner that has a recovery row
     at the same UT (`HasRecoveryRow`), because terminate follows recover; deduplicated.
-  - Deleted: `ParsekScenario.OnVesselTerminated` (`ParsekScenario.VesselLifecycle.cs:336`)
-    calls it with `Deleted`.
+  - Deleted: nothing to do. Main files `GameActionType.VesselTerminated` (42) for the Tracking
+    Station's delete in every save (`LedgerOrchestrator.OnRealVesselTerminated`, called from
+    `ParsekScenario.OnVesselTerminated`), so this task records only destroyed vessels;
+    `VesselEndCause.Deleted` stays unwritten.
   - Destroyed: `Patches/VesselEndCapturePatch.cs`, a Prefix on stock `Vessel.Die()` (the
     path that fires `onVesselDestroy` synchronously, `GhostMapPresence.cs:203`), because the
     destroy event also fires on scene unload and quit
     (`Patches/GhostTrackingStationPatch.cs:225`). It skips a vessel the active or a
     background recorder records (the recorder's own end handling, `FlightRecorder.cs:1899`).
     VERIFY by decompile that `Die` is the path for a loaded crash and for an unloaded
-    vessel removed by the game, and that `onVesselTerminated` fires only for the Tracking
-    Station's terminate.
+    vessel removed by the game, and that a Tracking Station delete does not also reach it (the
+    vessel would get two rows).
 - **Proof:** pure `VesselEndCaptureDecision` tests and log assertions; in-game tests, one
   scene per category (OV-09): `RaceFactsTrackingStation` (TRACKSTATION, hosted by T-36's
-  RACE-11): terminate a spawned committed vessel -> one row; `RaceFacts` (FLIGHT, RACE-10):
+  RACE-11): terminate a spawned committed vessel -> main's `VesselTerminated` row and no
+  `VesselEnded` row; `RaceFacts` (FLIGHT, RACE-10):
   leave and re-enter flight -> zero rows; crash an unrecorded spawned vessel -> one row;
   a single-player save -> zero rows in all three (those single-player halves run on T-44's
   RACE-20, which runs a `RaceFacts` step in FLIGHT and a `RaceFactsTrackingStation` step in
   TRACKSTATION in a single-player save).
 - **Registers:** the lane catalog for the new `RaceFactsTrackingStation` category
-  (`python harness/tools/lane_catalog.py`); on T-44's RACE-20 (wave 4, committed before this
-  task) a `RaceFactsTrackingStation` step added and the `RaceFacts` step added or re-pinned
+  (`python harness/tools/lane_catalog.py`); on T-44's RACE-20 (#3448, committed before
+  this task) a `RaceFactsTrackingStation` step added and the `RaceFacts` step added or re-pinned
   (R3E-08 lands in the same wave); RACE-10 and RACE-11 pin both from their own first flights
-  (wave 9); `StartupNotices.cs` patch list; `ParsekHarmony`
+  (wave 3); `StartupNotices.cs` patch list; `ParsekHarmony`
   patch registration;
   `docs/dev/todo-and-known-bugs.md` entry for any destruction path the VERIFY finds
   unobservable.
@@ -797,7 +989,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     2026-11-15), `{ recordingId, fromUT = EndUT, untilUT? }`, where
     `untilUT` = the earliest of: the start of the next ERS leg of the same vessel
     (`VesselIdentity.Resolve`), the first recovery row of its owner recording, the first
-    `VesselEnded` row, and a later committed claim of the vessel
+    `VesselTerminated` or `VesselEnded` row, and a later committed claim of the vessel
     (`GhostChainWalker.ComputeAllGhostChains`; VERIFY that this is the claim A2 means). A
     live wrapper gathers the inputs.
   - `RaceExportSource.Leftovers.cs` -> `PublicState.Leftovers`; codec
@@ -825,37 +1017,40 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 
 ### R3E-15 Disclosure facts
 
-- **Change:** `RaceExportSource.Disclosure.cs`: the loaded assemblies' names and versions,
-  sorted, and their digest; the digest of the save's difficulty settings and a copy of
-  them, both over R1-10's race difficulty list (`RaceDifficulty.Keys`: an explicit, ordered
-  list of stock difficulty settings only, named field by field, forty keys from
-  `DifficultyParams`, `CareerParams` and the two stock custom nodes `AdvancedParams` and
-  `CommNetParams`; never the whole `GameParameters` node, and a `CustomParameterNode` only
-  when it is one of those two stock types, never Parsek's own or another mod's), with
-  the same digest R1-10 writes as `race.cfg`'s `difficultyDigest`, so a rival can be told
-  which settings changed (owner, 2026-11-15: a
-  player may change their own difficulty mid-game; nothing is blocked and a mark names the
-  changed settings, R6-05; apart from the progression settings, which are locked, R1-21 /
-  design 7.12);
-  `testTooling` from `FactCapture.TestToolingUsed` (key `testTooling`, member
-  `TestToolingUsed`, OV-28 / OV-32; R4 adds nothing to the wire). Persistence: a race facts
-  child (`RACE_FACTS { testTooling }`, later R3E-09's `DEBUG_COMPLETION` rows), an
-  `IRaceScenarioChild` (R1-03's child Save / Load hook, A4) registered on the race scenario
-  node, whose `Load` restores `FactCapture` through a restore member added here (its first
-  caller) and whose `Save` writes it, so the fact holds across scene changes; its row in
-  `LoadReconcilePolicy` (every load takes the loaded save's copy, section 9 item 8) lands
-  here. Codec `DISCLOSURE { modDigest difficultyDigest
-  testTooling MOD { name version } DIFFICULTY { <the keys of RaceDifficulty.Keys, in order,
-  and their values> } }`;
-  the `DIFFICULTY` child is additive (an older standing without it reads as digest only).
-  Showing it is R6.
+- **Change:** `RaceExportSource.Disclosure.cs`: the loaded assemblies' names and versions, sorted,
+  and their digest; the digest of the save's difficulty settings and a copy of them, both over
+  R1-10's race difficulty list (`RaceDifficulty.Keys`: an explicit, ordered list of stock
+  difficulty settings only, named field by field, forty-three keys from `DifficultyParams`,
+  `CareerParams`, three of `FlightParams` and the two stock custom nodes `AdvancedParams` and
+  `CommNetParams`; never the whole `GameParameters` node, and a `CustomParameterNode` only when it
+  is one of those two stock types, never Parsek's own or another mod's), with the same digest R1-10
+  writes as `race.cfg`'s `difficultyDigest`, so a rival can be told which settings changed (owner,
+  2026-11-15: a player may change their own difficulty mid-game; nothing is blocked and a mark
+  names the changed settings, R6-05; apart from the progression settings, which are locked, R1-21 /
+  design 7.12); `testTooling` from `FactCapture.TestToolingUsed` (key `testTooling`, member
+  `TestToolingUsed`, OV-28 / OV-32; R4 adds nothing to the wire). Persistence: a race facts child
+  (`RACE_FACTS { testTooling }`, later R3E-09's `DEBUG_COMPLETION` rows), an `IRaceScenarioChild`
+  (R1-03's child Save / Load hook, A4) registered on the race scenario node, whose `Load` restores
+  `FactCapture` through a restore member added here (its first caller) and whose `Save` writes it,
+  so the fact holds across scene changes; its row in `LoadReconcilePolicy` lands here (2026-12-22):
+  on a plain rewind, a Re-Fly start and a Discard Re-Fly the facts are the union of memory and the
+  loaded save, because the player's state of the race goes on through them; a cold load and a
+  quickload take the loaded save's own copy (section 9 item 8). This is the first
+  `IRaceScenarioChild` handler, so it first closes R1-03's open point: `ParsekRaceScenario.OnLoad`
+  clears `held` before the handlers run, and a handler that throws would let the next save overwrite
+  its child with half-loaded facts. Codec `DISCLOSURE { modDigest difficultyDigest testTooling MOD {
+  name version } DIFFICULTY { <the keys of RaceDifficulty.Keys, in order, and their values> } }`;
+  the `DIFFICULTY` child is additive (an older standing without it reads as digest only). Showing it
+  is R6.
 - **Proof:** digest stability tests; changing a `ParsekSettings` value (a
   `CustomParameterNode` of the same `GameParameters`) leaves the copy and the digest
   unchanged, and so does a mod's custom node; changing an `AdvancedParams` value changes
   both; export block test, the `DIFFICULTY` child
   included, exactly the keys of `RaceDifficulty.Keys` in order, and read back key for key;
   a standing without the child reads; the facts child round trips
-  through the hooks; `LoadReconcilePolicyTests` cover the new row.
+  through the hooks; a handler that throws in `Load` leaves the child as it was in the next save;
+  `LoadReconcilePolicyTests` cover the new row (union for the three in-session
+  loads, the save's own copy for the other two).
 - **Registers:** `LoadReconcilePolicy` row. **Size:** S. **Depends on:** R3E-04, R3E-06,
   R1-03, R1-10. **PC:** no. **Risk:** low.
 
@@ -876,42 +1071,61 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     budget (256 KB chunks into `<name>.parsek-part`, then rename; streaming SHA-256), retry
     with backoff across frames (three tries at about 0.2 s, 1 s, 5 s) on `IOException`, then
     the request fails until the next tick. It never runs inside `OnGUI`.
+  - Order of the reads (2026-12-22): files that are already on the PC first, newest standing
+    first, then the online-only ones.
+  - Two speeds (2026-12-22, second review: at one file per poll the first sync of a long race takes
+    hours). While requests for files that are on this PC or need no download are waiting, the
+    transport goes on EVERY frame and starts no further operation in a frame once 8 ms of it are
+    spent (default number, R6-10), so a catch-up of some thousands of files is minutes of a
+    running game, not a stall and not hours of polls. The 60 s poll only asks for new listings.
+    Online-only files keep the poll budget of (1) below, because each open may block.
   - Sync program guards on the main thread (S8 runs last, so these are built before any
-    measurement; section 8 names the three risks). (1) A time budget per poll: the transport
-    times every operation it starts and starts no further one in a poll once 50 ms of real
-    time are spent (default number; R6-10 tunes it after S8); what is left waits for the
-    next poll. (2) A placeholder is opened, never skipped for good: before it opens a
-    shared file, the transport reads the file's attributes; a file marked offline or
+    measurement; section 8 names the three risks). (1) A time budget per poll for the files that
+    may block: the transport times every such operation and starts no further one in a poll once
+    50 ms of real time are spent (default number; R6-10 tunes it after S8); what is left waits for
+    the next poll. (2) Online-only files are asked for first and opened last: before it
+    opens a shared file, the transport reads the file's attributes; a file marked offline or
     recall-on-open / recall-on-access (Windows `FILE_ATTRIBUTE_OFFLINE` 0x1000,
     `RECALL_ON_OPEN` 0x40000, `RECALL_ON_DATA_ACCESS` 0x400000, the on-demand placeholder
-    marks S8a reads) is a placeholder, and only opening it makes the sync client download
-    it, so skipping it at every poll would leave the rival "still arriving" for ever. The
-    transport opens at most one placeholder per poll, and only at an import tick, which is
-    always outside flight (the import never runs in flight, R3E-17; design 15.9); it logs
-    that open with its path and how long it took (Info), copies the file into the local
-    race directory, and leaves any further placeholder for the next poll. (3) An operation
+    marks S8a reads) is a placeholder. When a listing shows any, the transport sets the
+    "always keep on this device" mark (`FILE_ATTRIBUTE_PINNED` 0x80000) on the race folder and
+    on those files, once per session, with one Info line, and looks again at the next poll: a
+    sync program that obeys the mark downloads them in its own process, without a stall. A
+    file that is still a placeholder after 3 polls is opened, which makes the sync client
+    download it; how many are opened in one poll is limited by the time budget of (1) alone,
+    not by a count (one per poll would take 16 minutes for one mission of 7 recordings and
+    days for a late joiner). All of it only at an import tick, which is always outside flight
+    (the import never runs in flight, R3E-17; design 15.9); each open is logged with its path
+    and how long it took (Info), and the file is copied into the local race directory. (3) An operation
     that took over 250 ms is logged with its path and that file is skipped on the next poll
     once. A budget can stop the transport from starting the next read; it cannot bound one
-    open the operating system blocks (design 15.9). The stall of the one placeholder open
-    per poll, and of a blocking open whose attributes did not warn, is the accepted risk
+    open the operating system blocks (design 15.9). The stall of a placeholder open,
+    and of a blocking open whose attributes did not warn, is the accepted risk
     until S8 measures it and the owner decides on the worker (R3E-23, question Q-18).
   - `RaceSync.CopyOut.cs`: seq = max(shared listing, own mirror) + 1 (6.3); every own
     standing not yet copied out goes oldest first, each after every payload file it names is
     confirmed in the shared folder; `copiedOut` marked in the own index. While the transport
     is the main-thread one, an export in FLIGHT writes the own mirror only and the copy-out
     waits for the next tick outside flight (section 9).
-  - `SyncResult.Status` { offline, exporting n, up to date }; one rate-limited Warn per
-    failure kind.
+  - `SyncResult.Status` { offline, waiting <why>, exporting n, receiving n of m, up to date }.
+    `waiting` is an export that is held, so a held one never reads "up to date": "waiting: Re-Fly in
+    progress", "waiting: a flight is not merged yet", "waiting for the next save" (a recording not
+    flushed), and R3E-17's held withdrawal, "waiting: this is an older save". `m` is every file
+    the applied standings and their tree files name, `n` the ones proven here, so a long first
+    sync shows how far it is (R4-09 draws it, R1-18 repeats it in Settings). One rate-limited Warn
+    per failure kind.
 - **Proof:** the test project gains `FakeRaceTransport`, a thin `IRaceTransport` over T-02's
   `FakeSyncedStore` (completes at once, on demand, or fails; OV-17). `RaceSyncCopyOutTests`
   with it, R1-08's in-memory folder and T-02's `FakeClock` (offline then back: oldest
   first, payload before standing; partial arrival; a higher seq in the shared folder);
   `RaceMainThreadTransportTests` on temp dirs (a destination held open with `FileShare.None`
-  retries, then succeeds after release; with an injected slow file layer, no operation
-  starts after the poll budget is spent; a placeholder, which the fake file layer keeps
-  reporting as one until the file is opened, as the sync clients do, is opened once at the
-  first import poll with its open time logged and arrives in the local race directory after
-  that one open, while a second placeholder in the same poll waits for the next poll; and
+  retries, then succeeds after release; 6000 small local files with a fake frame clock: all
+  arrive without one poll passing, no frame starts work after its 8 ms, and the status counts
+  up to `6000 of 6000`; with an injected slow file layer, no online-only file is opened after the
+  poll budget is spent; a placeholder that a fake sync program downloads
+  once it is pinned arrives without being opened; one that ignores the pin is opened at the
+  fourth import poll with its open time logged; several are opened in one poll while the
+  budget lasts; the pin is set once per session; files already on the PC are read first; and
   an operation over 250 ms is skipped once); R1-10's
   `RaceFolderCheckTests` pass over the transport.
 - **Registers:** none beyond log tags.
@@ -922,52 +1136,116 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 
 ### R3E-17 Sync ticks
 
-- **Change:** `RaceSyncDriver.Tick(TickKind { Load, SceneEnter, Poll, Commit })`.
+- **Change:** `RaceSyncDriver.Tick(TickKind { Load, SceneEnter, Poll, Commit })`. Every tick
+  asks R1-25's `RaceFreeze.WritesAllowed(out reason)` first and does nothing while it says no
+  (a Mission Rewatch from the click to the end of its return, and Parsek inert: a backup hold,
+  teleport test mode, a load fault); the first tick after it runs at once, so messages that
+  waited come then.
   Controllers wiring (R1-08's composition files): session load, `ParsekKSC` and
   `ParsekTrackingStation` scene entry and a 60 s real-time poll there (logged under
   `RaceSync`, OV-57). Specified here, landing with R4-09 as an edit to this driver's file
   (its first caller, second-pass A1): `RequestSyncNow()` and `TickKind.SyncNow`, for the
   Sync now button R4-09 draws in R1-18's Settings section (OV-40). Commit ticks: once a
   second the driver compares `IPublicStateSource.ChangeToken()` (R3E-02 specified it; it
-  lands here, its first caller) with the last one (the cached ERS / ELS instances) and,
-  when it changed, runs an export-only tick; in FLIGHT every tick is export-only and no
-  rival standing is applied. No new static event subscription. After each tick that
-  reached the shared folder the driver writes `lastSyncRealTime` through R1-08's
-  `RaceLocal` codec (this task is that key's writer, OV-27).
-- **Proof:** driver tests with a fake source and T-02's `FakeClock` (token change -> one
-  export tick; FLIGHT -> import never called; `lastSyncRealTime` written after a reaching
-  tick, not after an offline one); a source gate test that `RaceWorld` calls no import step
-  from a FLIGHT path.
-- **Registers:** none. **Size:** S. **Depends on:** R3E-16. **PC:** no. **Risk:** low.
-  The 60 s poll runs through R3E-16's transport, so each poll is held to its time budget and
-  opens at most one placeholder (R3E-16's guards); every tick that imports (load, scene
-  entry, the poll, Sync now) runs outside flight, so the stall of that open never hits a
-  flight; a poll cut short by the budget carries on at the next poll, not at the next frame.
+  lands here, its first caller) with the last one, by content (committed recording ids and ledger
+  action ids), and, when it changed, runs an export-only tick; in FLIGHT every tick is export-only
+  and no rival standing is applied. No new static event subscription. After each tick that reached
+  the shared folder the driver writes `lastSyncRealTime` through R1-08's `RaceLocal` codec (this
+  task is that key's writer, OV-27).
+  - **No import before the own flight is out** (full review F2; the second review's "a flight flown
+    before its player could see the rival's"). A tick imports nothing while (a) a flight waits for
+    its merge or discard (`PendingTreeSlot`, asked through `IPublicStateSource.HasPendingFlight()`,
+    which lands here), (b) a committed flight that no own standing lists yet could not be
+    exported in this tick (dirty, or its hash malformed), or (c) the whole export is `NotReady`: an
+    open Re-Fly session, whose attempt is flown just as blind. Otherwise the export one minute later
+    would say the player had seen the rival's date, and "no retakes" would take a first that was
+    flown blind. What a rival sent keeps arriving in the cache meanwhile; it is not applied and
+    not in `SEEN`. A tree R3E-27 carries forward does not count for (b), nor does one that is
+    inert for this load: a damaged file would stop imports for good (it is logged; when such a
+    flight was never shared, its dates count from the standing that first lists it).
+  - **A look at an old save costs nothing** (full review F3). After a load whose public state has
+    lost flights the newest own standing lists, the withdrawal is held: no standing at all is
+    written, R3E-04's clock correction and a new name included, until the player does something new
+    in that timeline: a flight committed or discarded, a new ledger row. "New" is judged by content
+    (review of 2026-12-22): the driver keeps the change token of the state the load left
+    (`heldAtLoad`), and the hold ends when the token differs from it. `heldAtLoad` is taken only at
+    a load of a saved game (`LoadReconcilePolicy`'s `Cold`, `QuickloadFlight`), never at a scene
+    change, whose `OnLoad` renews every list with the same content and must neither end the hold nor
+    move its base over a flight merged on the way. The game's own saves on a scene change do not
+    count either. Loading today's save again before that leaves the shared state as it was. The
+    owner's
+    rule stands: once the player plays on from the older save, its state is what is shared, and
+    R3E-22's message says how many flights left.
+  - **Leaving a flight for the main menu** (2026-12-22, PC review). A flight export writes the own
+    mirror only, so a player who merges and quits would share nothing until the next evening. On the
+    scene request from FLIGHT to the main menu, before the session is dropped, one export-only tick
+    runs with a copy-out held to 2 s of real time (default number, R6-10; `TickKind.Leave`). The
+    vessel is gone by then, so no flight stutters. What did not fit goes out at the next Space
+    Center. The standing is copied last as always, so a cut leaves no half share.
+- **Proof:** driver tests with a fake source and T-02's `FakeClock` (token change -> one export
+  tick; FLIGHT -> import never called; a rival's landing on day 30 waiting in the folder and the
+  own landing on day 25 pending in the merge dialog, then committed but dirty: no import until it
+  is exported, its standing's `SEEN` lacks the rival's, and `NoRetakes` (R6-02's cell) does not
+  block it; the same with an open Re-Fly session; a carried or inert tree lets the import run; an
+  older save loaded and left again writes nothing; an older save loaded, then three scene changes
+  whose loads renew both lists with equal content: still nothing is written, then one new flight:
+  one standing, which withdraws once; the flight merged DURING a scene change ends the hold too;
+  leaving for the main menu copies out what fits in the budget and never a standing before its
+  files; `lastSyncRealTime` written after a reaching tick,
+  not after an offline one; a frozen driver ticks nothing and the tick after the thaw runs); a
+  source gate test that `RaceWorld` calls no import step from a FLIGHT path.
+- **Registers:** none. **Size:** M. **Depends on:** R3E-16, R3E-27, R1-25. **PC:** no.
+  **Risk:** medium (the two holds decide what "had seen" means).
+  The 60 s poll runs through R3E-16's transport, so its online-only files are held to the poll
+  budget and the rest to the frame budget (R3E-16); every tick that imports (load, scene
+  entry, the poll, Sync now) runs outside flight, so the stall of an open never hits a flight.
 
 ### R3E-18 Import: copy-in, completeness and the verdict
 
 - **Change:**
   - `RaceSync.Import.cs`: for each rival id listed by the race's player manifests (rule 1 of
-    7.15: only `players/<id>/`), list its standings; take the highest candidate; copy it into
-    `rivals/<short>/incoming/`; parse (refused whole on an unsafe id, a bad stamp, a
-    `playerId` that differs from the folder); copy every named payload file not already
-    cached; complete = every named file present with a matching proof -> move into
-    `standings/` and `payload/`; incomplete -> keep the previous standing, status "still
-    arriving", retry next tick (edge case 1); a newer `raceFormat` or recording format ->
-    status `NewerFormat` with the milestone block parsed when it parses (6.3). Only exact
+    7.15: only `players/<id>/`), list its standings and walk DOWN from the highest number to the
+    first COMPLETE one (full review F1): copy a candidate into `rivals/<short>/incoming/`; parse
+    (refused whole on an unsafe id, a bad stamp, a `playerId` that differs from the folder).
+    Complete = its own bytes are whole (R3E-28) and every file it names is LISTED in the folder
+    under its exact name (full review F8). An incomplete newer one shows "still arriving" and is
+    asked again next tick (edge case 1), and never holds back an older complete one. A complete
+    one applies at once, for the board and for `SEEN`: nothing the board reads is in a payload
+    file.
+  - The payload follows: tree files first, then trajectories and ghosts, newest flights first, at
+    R3E-16's frame speed; each is proven (the tree file against `TREE`, the payload against the
+    tree file's `PROOFS`) and moved into `payload/`, and its ghost appears at the next scene load.
+    A sync program may still be writing a file under its final name, so a wrong proof is asked for
+    again; only when it is wrong at three polls with the file's length and write time unchanged is
+    the standing withdrawn as "changed" (R3E-19), and the last good one is in effect again, until
+    that file changes: then the standing is judged anew. A newer
+    `raceFormat` -> status `NewerFormat` with the milestone block parsed when it parses (6.3). The
+    recording format is judged per `REC` row: a row of a newer format or generation is marked "not
+    readable here" and only its ghost is missing, the rest of the standing applies (design edge
+    case 14).
+  - The share that counts at the end: when the newest standing of a rival is stamped after
+    `endRealTime` and the cache does not hold the highest-numbered one stamped before it, the
+    import walks back by `prevSeq` to the first standing stamped before the end and fetches it
+    (its payload when R3E-21's rule keeps it). Without this a PC
+    that did not sync between the two would show another final board than its rivals (design
+    7.10). Only exact
     names are read: a standing whose file name is exactly the standing pattern and a payload
     file whose name is exactly one a standing names; every other file in a player's folder
     is ignored with a rate-limited Warn. That covers every sync program's conflict copies,
     whatever their naming (`name (1).cfg`, `name-conflict-...`, "conflicted copy"; edge
     case 2), without a list of their patterns. Every read goes through R3E-16's transport,
-    so the poll budget and the one-placeholder-per-poll rule apply to the import too: a
-    standing whose files are placeholders stays "still arriving" until each has been opened,
-    one per poll, and then applies.
+    so its budgets apply to the import too: a
+    standing that is itself a placeholder stays "still arriving" until it is on the PC, and
+    then applies; its payload follows. The first import after a join is a catch-up like any
+    other: boards within the first seconds, ghosts frame after frame, "receiving n of m" on
+    screen (R3E-16).
   - First production callers of R3E-01's `IRaceFolder.Move` (out of `incoming/`) and the
     `RaceIds` short id; the rival cache paths of `RacePaths`, which R3E-01 specified, land
     here with their tests (A1).
   - Applying a standing also copies the rival's `player.cfg` (the manifest read in this
-    tick) to `rivals/<short>/player.cfg`, so the cache alone can name and dress a rival.
+    tick) to `rivals/<short>/player.cfg`, so the cache alone can name and dress a rival; when
+    the new bytes do not parse, the cached copy stays. Name and look come from the standing's
+    `Look` block when it has one (`player.cfg` is written once, at the join; R1-08).
   - Builds the values of R3E-04's `RivalStandingVerdict` (the type stays R3E-04's, A4; one
     per rival, in `SyncResult.Verdicts`; an Applied verdict is read back from the cache
     through R3W-05's `RaceCore/RivalCache.ReadVerdicts`, the same reader a scene load uses,
@@ -976,9 +1254,22 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `RacePlayerRecord` from verdicts and manifests); until R3W-05 consumes it the driver
     logs one line per rival.
   - Just joined: the key `firstImportDone` in `RaceLocal`, carried by R1-08's codec (R1-11's
-    join writes false; this task is its writer of true, OV-27); export is skipped until
-    every listed rival's newest standing was applied or refused for a reason other than
-    incomplete (7.5).
+    join writes false; this task is its writer of true, OV-27); export is skipped until, for
+    every listed rival, its newest COMPLETE standing was applied or refused, or the rival has no
+    complete one (7.5; full review F1). A rival who stopped playing with a half-sent share never
+    keeps a newcomer from sharing.
+  - Size limits (2026-12-22, second review): before a file is copied its listed length is checked,
+    16 MiB for a standing or a tree file, 32 MiB for a trajectory, 16 MiB for a ghost, the two
+    payload limits being the codecs' own (`TrajectorySidecarV2.MaxBodyBytes`,
+    `SnapshotSidecarCodec.MaxPayloadBytes`). Over it the file is refused, `too-large`, with one
+    Warn, before a byte is read. What it unpacks to is bounded by R3E-30.
+  - Text from other players (2026-12-22, PC review F11): every name, vessel name, site name and
+    plaque text a rival's file brings passes R1-11's `RaceText.Clean` once, here, on its way into the
+    verdict and the store, so no label, board cell, message or plaque ever shows raw text. The files
+    themselves stay as they are (their proofs would break).
+  - Seats: `RaceSlots.OrderPlayers` gets, beside the manifests, which players have a complete
+    standing (R1-09's rule: they come first). A player who turns out to be a fifth is told once and
+    writes no standing.
   - Clash re-check (E.1.7): after the import, the driver calls R1-09's
     `RaceSlots.ResolveClashes` over the player manifests read in this tick and hands the
     result to R1-08's `RaceSession`; a "same site" or changed-look outcome becomes one
@@ -991,16 +1282,26 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     come only when a rival is involved (Q-14, owner, 2026-11-15).
   - Order inside one tick: export, then import.
 - **Proof:** `RaceSyncImportTests` with folders built by T-16's `RaceFolderBuilder`:
-  half-synced, proof mismatch, unsafe id, newer format, conflict copies in three sync
-  programs' namings (each ignored, never parsed), a standing and two payload files that are
-  placeholders (applied after three polls, one open each), late joiner, export
+  half-synced (a rival with only a half-arrived standing: the newcomer still exports; a
+  half-arrived newest over a complete older one: the older one applies), a standing whose ghost
+  files never come (its rows score, its ghosts wait), a tree or ghost file whose proof fails
+  after the standing applied (withdrawn, the last good one back), a file over its size limit
+  (refused unread), unsafe id, newer format, conflict copies in three sync
+  programs' namings (each ignored, never parsed), two payload files that are placeholders (the
+  standing applies, their ghosts follow), a standing with one row of a newer recording
+  format (applied, that row marked), the newest standing after the end with the last one before
+  it never seen (fetched), a `player.cfg` that does not parse (the cached one stays), late
+  joiner, export
   before import, a later joiner taking a seen look gets the clash outcome once, a joiner
   seen by an older player gives one "joined the race" message and the next tick none, and
-  a newcomer's own first import gives none.
+  a newcomer's own first import gives none; a rival named `<size=80><color=red>Ana` with a line
+  break reads as one plain short line in the verdict; a `player.cfg` that arrives late with an
+  earlier join time than four players who have shared: they keep their seats and its owner is the
+  one left out.
 - **Registers:** log tags; `design-gui-inventory.md` (the clash note and the joined message
   under the driver's one screen-message site).
-- **Size:** M. **Depends on:** R3E-16, R3E-22, R1-08, R1-09, T-16; R1-11 writes the false
-  (soft).
+- **Size:** M (R3E-22 lands in this pull request). **Depends on:** R3E-16, R3E-22, R1-08,
+  R1-09, T-16; R1-11 writes the false (soft).
   **PC:** no. **Risk:** medium.
 
 ### R3E-19 Witness log, chain, receipts and the neutral mark
@@ -1017,18 +1318,41 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     the last good standing stays, mark `FilesChanged(playerId, reason)`: a neutral mark,
     "files in <player>'s folder were changed", that every player sees, and no points move
     (owner, 2026-11-15).
+  - **Refused stays refused, for as long as its cause is there** (2026-12-22, second review;
+    corrected the same day: a refusal that outlived a repaired file would leave two players who
+    hold the same files with two boards for good, only because one of them had looked while the file
+    was bad). A refusal is written beside the seen rows, `REFUSED { seq proof reason file length
+    writeUtc fileProof firstRefusedUtc }`, in the same `witness.cfg`; `file` is the file at fault.
+    - The fault is in the standing's own bytes (unsafe id, bad stamp, wrong player, bad number,
+      other bytes under a seen number, parts that contradict its own proven payload, R3E-25): `file`
+      is empty and the refusal is permanent for those bytes. The same number with other bytes is
+      judged anew.
+    - The fault is in another file (a tree, trajectory or ghost file whose proof fails or which is
+      too large; the standing `prevSeq` names, when the chain does not fit; the highest seen
+      standing, gone from the folder): the refusal holds while that file is as it was. Each import
+      compares the listed length and write time (gone or back counts); when they differ, the
+      standing is judged again from the start, the file fetched anew, and the row goes if it passes.
+      A heal by the writer's game (R3E-20) is such a change.
+    Import asks for nothing else a row names, and R3W-05's `RivalCache.ReadVerdicts`, which a scene
+    load uses with no shared folder at hand, leaves a standing with a row out and restores its mark.
+    Without it a standing withdrawn after its payload failed would sit in the cache as the newest and
+    apply again at the next scene load. A row also goes when the rival's chain has a good standing
+    after it.
   - Receipts: export writes `SEEN { RIVAL { playerId seq hash } }` from the witness maxima
     taken before this tick's import; import checks a rival's `SEEN` against the own witness
     for third players and against the own mirror for this player, and records
     `ReceiptDisagreement(a, b, seq)`. Marks change no score.
-- **Proof:** `RaceSyncWitnessTests` (edge cases 7b and 7c, pruned middle -> incomplete,
-  deleted latest -> backwards, receipt disagreement, rebuilt cache applies and shows the
-  disagreement); `RaceSyncLoopbackTests`: two players export and import each other for
-  twenty ticks with edits injected, run on T-18's two-machine simulator (one shared
-  `FakeSyncedStore`; OV-19: no second machine fake here). They test the feature's message
-  flow; T-31 tests the board as a property on the same simulator. This pull request also
-  adds the witness-log facet to T-21's `raceparse.py` (T-21 no longer waits for it), and T-37
-  (the changed-file scenario) follows it.
+- **Proof:** `RaceSyncWitnessTests` (edge cases 7b and 7c, pruned middle -> incomplete, deleted
+  latest -> backwards, receipt disagreement, rebuilt cache applies and shows the disagreement; each
+  refusal, then `ReadVerdicts` over the cache alone, twice: still refused, the same mark, the last
+  good standing in effect; a tree file bad at three polls, then repaired: the standing applies at the
+  next import and the mark is gone; the same with a chain fault whose older file is put back; a
+  standing with a bad stamp whose write time changes but not its bytes: still refused);
+  `RaceSyncLoopbackTests`: two players export and import each other for twenty ticks with edits
+  injected, run on T-18's two-machine simulator (one shared `FakeSyncedStore`; OV-19: no second
+  machine fake here). They test the feature's message flow; T-31 tests the board as a property on
+  the same simulator. This pull request also adds the witness-log facet to T-21's `raceparse.py`
+  (T-21 no longer waits for it), and T-37 (the changed-file scenario) follows it.
 - **Registers:** none. **Size:** M. **Depends on:** R3E-18, T-18. **PC:** no.
   **Risk:** medium.
 
@@ -1037,8 +1361,9 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Change:** `RaceSync.Heal.cs`, each tick with the folder reachable: compare the own
   subfolder's listing and proofs (`RequestProof`, which lands here on `IRaceTransport`, the
   main-thread transport and the fake, its first caller; R3E-16 specified it) with the own
-  mirror. A changed or deleted
-  standing is put back from the mirror; a payload file from the mirror or, while the save
+  mirror; a proof is asked for only when a file's size or write time changed since the last one
+  (hashing every own file at every tick would download online-only files again). A changed or
+  deleted standing is put back from the mirror; a payload file from the mirror or, while the save
   still holds those bytes, through `IRacePayload.TryReadOwn`; an unknown higher seq gets a
   fresh standing after it at once with `note = "replaces <a>..<b>"`; unpublished own
   standings that collide with an unknown file of the same seq are renumbered after it (they
@@ -1047,18 +1372,43 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   the race folder is being written from two computers (question 1, owner, 2026-11-15:
   restore twice, then stop and say so on screen), through `SyncResult.Messages` like the
   heal message.
-- **Proof:** `RaceSyncHealTests` (each case; the fight stop and its one message);
+  - The way out of that stop (full review F6): it lasts for the game session and is not saved. Sync
+    now, or the next load of the save, tries again, twice, by the same rule. The message ends
+    "Close the game on the other computer, then press Sync now in Settings.", and the status line
+    says "paused: written from two computers" until then (R4-09).
+  - A missing `race.cfg` (full review F5). It never changes and every player keeps its bytes. When
+    the shared folder has none and holds this player's own subfolder, any player's game writes
+    its local copy back, once per tick, and logs it; no message. When another race's `race.cfg`
+    is there, nothing is written and nothing applied, as before (design section 9). An empty
+    folder without the own subfolder is not healed: that is a wrong or fresh folder, and R1-18's
+    "Move the race here" is the way.
+  - **A copy of the save on the same PC** (2026-12-22, PC review I4). A race save copied under
+    another name writes as the same player, and the two would fight as two computers do. `local.cfg`
+    holds `saveFolder` (additive; written here when absent). At session start, when it names another
+    folder that still holds a save with the same race and player id, nothing is exported, healed or
+    copied out, and the status line says "paused: this save is a copy of <name>" (the Continue page
+    shows the same note, R1-26); no screen message, since it is a standing condition. Sync now in
+    the save the player wants to keep writes its own name and goes on. When the named folder is gone
+    the save was renamed: the new name is written and nothing is said.
+- **Proof:** `RaceSyncHealTests` (each case; the fight stop and its one message; after the stop a
+  Sync now puts back twice more, and a new session does; `race.cfg` deleted: the first of two games
+  to tick writes equal bytes back and the other changes nothing; another race's file is left alone;
+  a folder without the own subfolder is left alone; a copied save pauses with its text, Sync now
+  takes it over, a renamed one goes on at once);
   `RaceSyncLoopbackTests` gains its self-heal case on T-18's simulator (section 6).
 - **Registers:** `docs/dev/design-gui-inventory.md`: the heal message and the two-computers
   message are listed under the driver's one screen-message site (R3E-22; no new site,
   OV-38).
-- **Size:** M. **Depends on:** R3E-16, R3E-19, R3E-22, T-18. **PC:** no. **Risk:** medium.
+- **Size:** M. **Depends on:** R3E-16, R3E-19, R3E-22, R3E-29, T-18. **PC:** no. **Risk:** medium.
 
 ### R3E-21 Keep and prune
 
 - **Change:** `RaceCore/KeepRule.cs`: kept = the last 20 standings, every standing that is
   the `since` of a milestone date listed by the latest standing or by the last standing
-  stamped before `endRealTime`, and that last pre-end standing; plus the payload they name.
+  stamped before `endRealTime`, and that last pre-end standing (the highest-NUMBERED one whose
+  stamp is before the end; stamps need not rise). Payload files, tree files
+  among them, are kept only for the 3 newest standings and the last pre-end one: older standings
+  are there for dates and receipts, and the rows those read are in the standing itself (R3E-01).
   `RaceSync.Prune.cs`: deletes unkept files of the own subfolder 3 days of real time after
   they became unkept (`unkeptSince` in the own index); the own mirror keeps the same set and
   the last pre-end standing's payload for good; the rival cache keeps the same set per rival,
@@ -1070,8 +1420,11 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 
 ### R3E-22 "N shared flights left the race"
 
+Lands in R3E-18's pull request.
+
 - **Change:** at a successful export, count tree ids present in the previous own standing
-  and absent from the new public state (a Re-Fly inside a tree is not counted); when above
+  and absent from the new one (a Re-Fly inside a tree is not counted, and neither is a tree
+  R3E-27 carried forward because it could not be read); when above
   zero, one message ("2 shared flights left the race") in `SyncResult.Messages`.
   - The driver's one screen-message site lands here, in the first task with a message to
     post (OV-38): after each sync tick the driver posts every entry of
@@ -1081,12 +1434,13 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     (R3E-18's clash note and "<name> joined the race", R3E-20's heal and two-computers
     messages, R4-07's holder changes, R6-08's end-of-race messages) is appended to that list
     and uses this site; no other task adds one.
-- **Proof:** tests for quickload-shaped and Re-Fly-shaped differences; a driver test that
+- **Proof:** tests for quickload-shaped, Re-Fly-shaped and unreadable-sidecar differences (the
+  last posts nothing); a driver test that
   each message of a result is posted once.
 - **Registers:** `design-gui-inventory.md` gains the driver's one screen-message site with
   this message under it (OV-38); CHANGELOG line when the feature becomes
   player-visible.
-- **Size:** S. **Depends on:** R3E-04. **PC:** no. **Risk:** low.
+- **Size:** S. **Depends on:** R3E-04, R3E-27. **PC:** no. **Risk:** low.
 
 ### R3E-23 The copy worker (only with the owner's yes)
 
@@ -1103,7 +1457,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   `.claude/CLAUDE.md` InvariantCulture paragraph names the one thread (then
   `cp .claude/CLAUDE.md AGENTS.md`); lifetimes (instance state only).
 - **Size:** M. **Depends on:** R3E-16, S8a, S8b, owner's yes (question 2, Q-18). **PC:** yes.
-- **When:** last, after S8a and S8b (wave 19), which run after the end-to-end race (T-28).
+- **When:** last, after S8a and S8b (wave 11), which run after the end-to-end race (T-28).
 - **Risk:** high; a thread in a mod that has none.
 
 ### R3E-24 In-game exchange check
@@ -1137,10 +1491,11 @@ made while it differs; a node bought while it differs marks the save from its da
     `GameEvents.onVesselWasModified` of the recorded vessel, one
     `NoteToolUse(ContentDiffers, "part:<name>", ut)` per vessel part named in
     `ChangedPartNames` (the dot form, R1-22's rule). `GameStateRecorder.OnTechResearched`
-    (`GameActions/GameStateRecorder.Handlers.cs:637`), on a successful research while
+    (`GameActions/GameStateRecorder.Handlers.cs`), on a successful research while
     `FactCapture.Armed` and `ContentTreeDiffers`, calls `FactCapture.NoteSaveMark(
     "research-under-other-tree", techId, ut)` (R3E-09's member), so the mark is dated and
-    kept for good in the race facts child.
+    kept in the race facts child (R3E-15's rule: it goes with the player through a rewind and
+    comes from the save on a cold load).
   - The walk. `RaceCore/UncountedPathWalk.cs` (pure, over a neutral node shape `PathNode { Id,
     ChainId, ChainIndex, VesselGuid, VesselPid, ParentIds, Parts (name, fromUT, isClamp) }`, so the
     exporter and the import check run the same code): for each recording, its path (design 7.12):
@@ -1170,33 +1525,36 @@ made while it differs; a node bought while it differs marks the save from its da
     through R3E-09's writer. The digest includes all three.
   - Tree file key list: `recordedVesselGuid` and `vesselPersistentId` added (R3E-02's list;
     design 6.1).
-  - Import check (`RaceSync.Import.cs`, R3E-18's file, before applying a complete standing):
-    `RaceExport/PayloadPathNodes.cs` builds the nodes from the copied payload bytes (the tree file's
-    keys, the ghost snapshots through `SnapshotSidecarCodec.TryLoad`, the part events through the
-    production trajectory reader), reached as a port `IPayloadPathNodes` that R1-08's composer puts
-    in `SyncPorts` (`RaceCore` names no Recording type); the walk is rerun for the `outside`
-    children only; a name the payload shows on a path but the standing does not list, or one it
-    lists that the payload does not show, is treated like a changed file: not applied, the last good
-    standing stays, and R3E-19's neutral mark `FilesChanged(playerId, "uncounted-parts-disagree")`.
-    `changed` children are the writer's own finding and are not checked (design 7.12). A standing at
-    a newer race format is taken as its children state (design 7.8).
+  - Import check (`RaceSync.Import.cs`, R3E-18's file, when the last payload file of an applied
+    standing has arrived; until then its `UNCOUNTED` children are taken as written, so the board
+    never waits for a ghost file): `RaceExport/PayloadPathNodes.cs` builds the nodes from the
+    copied payload bytes (the tree file's keys, the ghost snapshots through
+    `SnapshotSidecarCodec.TryLoad`, the part events through the production trajectory reader),
+    reached as a port `IPayloadPathNodes` that R1-08's composer puts in `SyncPorts` (`RaceCore`
+    names no Recording type); the walk is rerun for the `outside` children only; a name the payload
+    shows on a path but the standing does not list, or one it lists that the payload does not show,
+    is treated like a changed file: withdrawn, the last good standing is in effect again, and
+    R3E-19's neutral mark `FilesChanged(playerId, "uncounted-parts-disagree")`. `changed` children
+    are the writer's own finding and are not checked (design 7.12). A standing at a newer race
+    format is taken as its children state (design 7.8).
   - Codec: `REC { ... UNCOUNTED { name ut why } }` read into `StandingRecording.Uncounted`
     (R4's input shape), `DISCLOSURE { ... SAVE_MARK { kind detail ut } contentDiffers }`;
     all additive, no bump.
-- **Proof:** xUnit `UncountedPathWalkTests` over `PathNode` lists and over `RecordingBuilder` trees:
-  a part on the named recording, a chain predecessor and a split ancestor marks; a sibling does not;
-  a dock marks the merged vessel from the merge and never the absorbed partner's launch; a dock
-  between two vessels of one craft file (same persistent id, different launch guids) follows only
-  the continuing one; a guid unknown on one side falls back to the persistent id; both or neither
-  parent matching walks both; the copied launch-identity rule equals
+- **Proof:** xUnit `UncountedPathWalkTests` over `PathNode` lists and over `RecordingBuilder`
+  trees: a part on the named recording, a chain predecessor and a split ancestor marks; a sibling
+  does not; a dock marks the merged vessel from the merge and never the absorbed partner's launch;
+  a dock between two vessels of one craft file (same persistent id, different launch guids) follows
+  only the continuing one; a guid unknown on one side falls back to the persistent id; both or
+  neither parent matching walks both; the copied launch-identity rule equals
   `VesselLaunchIdentity.RecordingsShareLaunch` on a table of inputs; an attach counts from its
   event; a clamp never; dot names with the suffix removed. `FlightRecorderToolUseTests` gains the
   tree and part cells (none while disarmed or with no difference); a `GameStateRecorder` cell for
   the research save mark (only while the tree differs). `RaceSyncImportTests` gains: a standing
-  missing an `UNCOUNTED` name, and one naming a part its payload lacks, are not applied and carry
-  the mark; a `changed` child is not checked. Codec round trips; a single-player save and a race
-  without differences serialize byte-identical to today. Logs: `[RaceExport] uncounted: recordings=N
-  parts=M`, `[RaceSync] uncounted check failed player=.. name=..`.
+  missing an `UNCOUNTED` name, and one naming a part its payload lacks, are withdrawn once the
+  payload is there and carry the mark; a `changed` child is not checked. Codec round trips; a
+  single-player save and a race without differences serialize byte-identical to today. Logs:
+  `[RaceExport] uncounted: recordings=N parts=M`, `[RaceSync] uncounted check failed player=..
+  name=..`.
 - **Registers:** the post-change checklist for the new `ToolKind` member (R3E-07's codec,
   generators); `headless_pins.toml` (`UncountedPathWalk`); `log_tags.json`.
 - **Size:** M. **Depends on:** R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18,
@@ -1205,22 +1563,148 @@ made while it differs; a node bought while it differs marks the save from its da
   both build the same `PathNode`s and call the one `UncountedPathWalk`; a cell builds the
   nodes both ways from one exported folder and compares them.
 
+### R3E-26 The derived public trajectory
+
+New 2026-12-22 (sync review P1, P2). The save's `.prec` is never shared as it is: every point in
+it holds the player's funds, science and reputation, which design 4.3 lists under "never shared",
+and its header holds a save counter that rises at every save, so its hash changes when the flight
+did not (22 of 44 changed fixture files differ only there).
+
+- **Change:**
+  - `RaceExport/PublicTrajectoryProjection.cs`: decodes the head, or the retained version whose
+    hash is `PrecHash` (`SidecarVersions`), into a `RecordingTrajectoryPayload` (P6;
+    `TrajectorySidecarBinary.Decode` or `TrajectorySidecarV2.Decode` by the file's layout),
+    sets funds, science and reputation to 0 in the flat points, in every section's `frames`
+    and `bodyFixedFrames`, and encodes with epoch 0 in the ONE layout the race's `raceFormat`
+    names: layout 2 for race format 1, whatever layout the save's own file has (full review F7; a
+    later recording layout then never hides a flight from a friend with an older Parsek). Only the
+    shared copy is laid out anew: the save's own file is never re-encoded. Layout 2 can hold any
+    format-1 recording: a flat list its sections do not give is stored as it is
+    (`FlatRuleStored`).
+  - `TrajectorySidecarV2.Write` gets a form that takes the payload and returns bytes, with the
+    file writer calling it, so the layout stays one code path (today it takes a `Recording` and a
+    path). The bytes the save's own writes produce do not change.
+  - The public name is `Name64` of the derived bytes; `own/index.cfg` maps (recording id,
+    `PrecHash`) to it (R3E-04), so one version is derived once per save.
+  - The event lists of the file are walked once for private text (R3E's section 8 "Privacy
+    leak"): a kerbal name in a part or segment event detail is dropped; the flag events keep
+    who planted them (design 7.6 shows it).
+- **Proof:** `PublicTrajectoryProjectionTests` for both layouts: no point of the output holds a
+  non-zero value, the output is always layout 2, everything else decodes equal bit for bit (a
+  format-1 source against its own payload too), two epochs of one flight give one
+  name, the save's file is untouched; over the committed career fixtures (`FixtureCorpus`) no
+  output holds a roster name outside the flag events; the golden format cells stay green (the
+  save's own bytes are unchanged).
+- **Registers:** log tags; the persistence site pins if the bytes-returning form moves a writer.
+- **Size:** M. **Depends on:** R3E-02 (P6-01 to P6-05 are merged). **PC:** no.
+- **Risk:** medium; the flat points of a format-2 file are partly rebuilt from its sections
+  (`TrajectorySidecarV2.ApplyFlatRule`), so all three places are zeroed before the encode, never
+  after.
+
+### R3E-27 A flight that cannot be read stays as it was last shared
+
+New 2026-12-22 (sync review P3). Without it one locked file would stop all sharing for the
+session, or take the flight and its milestones off the board although the player still has it.
+
+- **Change:** `RaceSync.Export.cs`: for every tree that R3E-02 reports not ready (inert for this
+  load, or holding a recording that is dirty or whose hash is malformed), the previous own
+  standing's `TREE` row, its `REC` rows, and every milestone, leftover, flag and name row that
+  names a recording of it, are written into the new standing unchanged, `since` included. The files
+  they name are in the own mirror already. A tree that was never shared and is not ready is left
+  out until it is. Readiness is judged per recording and applied per tree, because one tree is one
+  file. Only a real discard, a rewind before the flight or a merged Re-Fly removes a row: a tree
+  neither in the effective set nor on the not-ready list is gone. A block task that lands later
+  (R3E-11, R3E-14) adds its rows to the carry. One Info line per export that carried anything
+  (`[RaceSync] carried trees=N reasons=..`).
+- **Proof:** export, lock one sidecar, cold load, export again: the standing is equal and the
+  digest unchanged, so nothing is written; the same with a second, new flight: the new flight is
+  in, the locked one unchanged, its milestones keep their `since`; a discarded tree leaves; the
+  file readable again: the live rows return with the old `since`.
+- **Registers:** none beyond log tags. **Size:** S-M. **Depends on:** R3E-04. **PC:** no.
+- **Risk:** medium; a carried row must never outlive a real removal, so the test matrix is
+  {inert, dirty, gone} x {shared before, new}.
+
+### R3E-28 The self-proof line of a standing
+
+New 2026-12-22 (sync review P5). `ConfigNode.Parse` returns a normal node for truncated text, and
+the proof of a standing is only in the NEXT standing, so a half-arrived file could be applied, and
+the full one then marked "changed" against an innocent player. Lands in R3E-04's pull request.
+
+- **Change:** `StandingCodec.Write` ends the file with one line, `// parsek-proof <length>
+  <64 hex>`: the byte count and SHA-256 of everything before it. `TryRead` checks it before it
+  parses. Missing or wrong means "still arriving": the file is not applied, not witnessed, no
+  mark is set, and the previous standing stays (R3E-18). The tree files and payload need none:
+  their proof is in the standing.
+- **Proof:** a standing cut at every line boundary and inside a number is "still arriving"; a
+  good one reads; the proof line survives the `ConfigNode` reader as a comment.
+- **Registers:** part of golden `v5`. **Size:** S. **Depends on:** R3E-01. **PC:** no.
+- **Risk:** low.
+
+### R3E-29 The own shared history comes back from the folder
+
+New 2026-12-22 (full review F3; design 7.2 and section 9 promised it and no task built it). A
+player who moves to a new PC and copies only the save, or deletes `Parsek/Race/`, would otherwise
+share every date as new, and in a "no retakes" race lose each first a rival has seen since.
+
+- **Change:** `RaceSync.Rebuild.cs`: before the first export of a session, when the own mirror
+  holds no standing, or none as high as the highest one in `players/<own id>/`, every own
+  standing the folder has is copied into the own mirror oldest first, with its files, through
+  the transport. Each must be whole (R3E-28), carry the own `playerId` and fit the chain: its
+  `prevSeq` names a standing with the hash it states, or one that is no longer in the folder.
+  R3E-21 prunes older standings, so such a gap is the normal shape of a long race and fits
+  ("history incomplete", R3E-19); only a `prevSeq` that IS there with another hash does not. The
+  copy stops at the first that does not fit, and that one is treated as an unknown file by R3E-20. The
+  own index is rebuilt from what was copied. No export and no heal runs until this is done: R3E-20
+  would otherwise answer the player's own old files as a stranger's. A folder that is out of
+  reach holds the first export of a mirror that is empty although the race mark says the player
+  has shared before (`lastStandingDigest` in `local.cfg`; when `local.cfg` is gone too, whenever
+  the mirror is empty and the save has committed flights) and the status says so. One Info line,
+  `[RaceSync] own mirror rebuilt: standings=N files=M through=S`.
+- **Proof:** `RaceSyncRebuildTests`: the local folder deleted: every date keeps its `since`, the
+  next number follows, the heal puts nothing back and posts nothing; the folder offline: nothing
+  is exported until it is back; a changed standing in the middle: the good ones before it are taken;
+  a folder pruned by R3E-21 (kept: some old `since` standings and the last 20): every one is taken;
+  R6-11 gains the "no retakes" row (a new PC loses no first).
+- **Registers:** log tags; `RaceSyncDriver.cs` order of steps.
+- **Size:** S. **Depends on:** R3E-11, R3E-16, R3E-18. **PC:** no.
+- **Risk:** medium; it writes what the player's history is, so it accepts only a whole chain.
+
+### R3E-30 A shared file cannot unpack to more than it says
+
+New 2026-12-22 (second review). `SnapshotSidecarCodec` checks the declared length of a snapshot (16
+MiB at most) but its `Decompress` copies the whole stream into memory first and compares after,
+so a small file that declares little can unpack to gigabytes and take the game down.
+`TrajectorySidecarV2` already stops one byte past the declared length.
+
+- **Change:** `SnapshotSidecarCodec.Decompress` reads in chunks and stops one byte past
+  `expectedLength`, as `TrajectorySidecarV2.Inflate` does, then refuses with the mismatch reason it
+  has today. The format-1 `.prec` is not compressed, and a race shares layout 2 only (R3E-26). A
+  neutral base change with a use in single player too (a damaged file).
+- **Proof:** `SnapshotSidecarCodecTests`: a stream that unpacks to 64 MiB behind a declared 1 KB is
+  refused and no more than one chunk past the declared length is held; every committed fixture
+  still loads; `TrajectorySidecarV2`'s own cell stays green.
+- **Registers:** none. **Size:** S. **Depends on:** nothing open. **PC:** no. **Risk:** low.
+- **As built** (`595e68138`, #3440): simpler than planned. `TryInflate` fills one buffer of the
+  declared length and then asks for one byte more; there are no chunks and no second copy, so a
+  normal load also needs less memory. Todo id `MP-SNAPSHOT-UNPACK-LIMIT`.
+
 ## 5. Parallel tracks
 
 | Track | Tasks | Notes |
 |-------|-------|-------|
-| Core export | R3E-01 (after R1-10) -> 02 -> 03 -> 04 | sequential; they share `RaceSync.cs`, `PublicState.cs`, `RaceExportSource.cs`; R3E-04's golden `v3` may follow as its second pull request |
-| Base facts | R3E-07 and R3E-12 at once (no dependency); R3E-06 when R1-04 and R1-08 land; then R3E-08 (needs 06, 07), R3E-13 (needs 06, 12), R3E-09 (needs 08, 15, S9) | run beside the core track from day one |
+| Any time | R3E-30 | one Recording file, no race code |
+| Core export | R3E-01 with 02 (after R1-10) -> 03 and 26 side by side -> 04 with 28 -> 27 | they share `RaceSync.cs`, `PublicState.cs`, `RaceExportSource.cs`; R3E-04's golden `v5` may follow as its second pull request |
+| Base facts | R3E-07 and R3E-12 at once (no dependency); R3E-06 when R1-04 and R1-08 land; then R3E-08 (needs 06, 07), R3E-13 (needs 06, 12), R3E-09 (needs 08, 15, S9) | run beside the core track from day one; 07 and 12 are merged |
 | Blocks | after 04: R3E-10, 11, 14, 15, 22 together | each adds a `RaceExportSource.<Block>.cs` partial and one codec block (R3E-14 two: `LEFTOVERS` and `FLAGS`); they touch `PublicState.cs`, `Standing.cs` and `StandingCodec.cs` with small additive edits, so merge them one at a time |
-| Exchange | after 04 (with T-02 and R1-10): R3E-16 -> 17; 16 -> 18 (with T-16) -> 19 (with T-18) -> 20; 21 after 11 and 18; 23 after 16; 24 after 20 | R3E-17 and R3E-18 can run together |
+| Exchange | after 04 (with T-02 and R1-10): R3E-16 -> 17 (also after 27 and R1-25); 16 -> 18 with 22 (with T-16, after 27) -> 19 (with T-18) and 29 -> 20; 21 after 11 and 18; 23 after 16; 24 after 20 | R3E-17 and R3E-18 can run together |
 | Counted parts | R3E-25 after 09, 10, 15, 19 and R1-20, R1-22 | edits `FactCapture.cs`, `FlightRecorder.ToolUse.cs`, `GameStateRecorder.Handlers.cs`, the standing codec, `RaceExportSource.Disclosure.cs` and `RaceSync.Import.cs`; lands after the block tasks and R3E-19 |
 
 Hot files that force an order: `RaceSync.cs` and `RaceSyncDriver.cs` (01, 02, 04, 16, 17, 18, 20,
 22); `PublicState.cs`, `Standing.cs`, `StandingCodec.cs` (the block tasks and R3E-09);
 `Recording.cs`, `RecordingTreeRecordCodec.cs`, `RecordingOptimizer.cs` (R3E-07, and any other slice
 that adds recording fields); `GameAction.cs` and the ledger switch files (R3E-12);
-`ParsekScenario.VesselLifecycle.cs` (R3E-13); `Fixtures/FormatGolden/` (R3E-04's `v3` after R1-12's
-`v2`); R1-08's `RacePorts.cs`, `RaceFolder.cs`, `RaceTimestamp.cs`, `RaceIds.cs` (R3E-01) and
+`ParsekScenario.VesselLifecycle.cs` (R3E-13); `Fixtures/FormatGolden/` (R3E-04's `v5` after R1-12's
+`v4`); R1-08's `RacePorts.cs`, `RaceFolder.cs`, `RaceTimestamp.cs`, `RaceIds.cs` (R3E-01) and
 R1-10's `RaceSharedFolder.cs` (R3E-16), `RaceFolderCheck.cs` (R3E-01, R3E-16),
 `RaceExchangeTests.cs` (R3E-01, R3E-24), each after its R1 task; `Config/FactCapture.cs` (R3E-06,
 09, 15, 25); `RaceSync.Import.cs` (R3E-18, 25); `LoadReconcilePolicy.cs` (R3E-15); `lifetimes.toml`
@@ -1249,7 +1733,7 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
   query table, A3 codec / merge / split / clone, the debug-completion fact, the save marks
   (R3E-09, R3E-25), the `ContentDiffers` tool use and the part path walk (R3E-25); plus
   byte-identity of a single-player tree and ledger with the feature compiled in.
-- **Golden:** the `v3` folder through `FormatGoldenV3Tests` and the three gate tests;
+- **Golden:** the `v5` folder through `FormatGoldenRaceExchangeTests` and the three gate tests;
   R3E-04's cells in R1-03's `RaceFormatPinTests`.
 - **In-game (owner's PC):** one scene per category (OV-09), hosted by T-29, T-35 and T-36:
   `RaceFacts` (FLIGHT, RACE-10: A2 and A3 capture, R3E-08, 09, 13),
@@ -1287,7 +1771,7 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
   members its own production code (the driver's start, tick and log lines, the capture
   sites, the export) or its own in-game cell reaches; an xUnit test alone makes nothing
   live. A member with a later first caller is
-  specified and lands there: `NextStamp` (R3E-04); `TestToolingUsed`,
+  specified and lands there: `TestToolingUsed`,
   `NoteTestTooling` (R3E-08); `IRaceTransport`, the `Transport` slot, the streaming hashes
   and the shared layout (R3E-16); `ChangeToken` (R3E-17); the rival cache paths (R3E-18);
   `witness.cfg` (R3E-19); `RequestProof` (R3E-20); the driver's posting of
@@ -1304,7 +1788,7 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
 - **Background threads:** one allowlist entry in R3E-23, only with the owner's yes.
 - **ERS / ELS gate:** no allowlist entry.
 - **Save format:** no row and no bump here: R1-12 registers `race-link` and `race-exchange` and
-  writes `v2`; R3E-04 adds golden `v3` at `race-exchange = 1` and cells in R1-03's
+  writes `v4`; R3E-04 adds golden `v5` at `race-exchange = 1` and cells in R1-03's
   `RaceFormatPinTests` (OV-15, OV-16); the `FLAGS` block, `vtype`, `TOOL` and `DEBUG_COMPLETION`,
   `SAVE_MARK` and `UNCOUNTED` rows, `contentDiffers`, the `recordedVesselGuid` and
   `vesselPersistentId` tree keys and `ToolKind.ContentDiffers` are additive keys; A2 and A3 are
@@ -1324,46 +1808,45 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
 
 ## 8. Risks
 
-- **Export churn from the epoch.** The commit flush keeps the epoch and the next save rewrites
-  the `.prec` with new bytes (section 3.1), so a standing exported between the two would be
-  replaced by one that re-uploads every touched trajectory. The plan treats
-  `SidecarEpochAdvancePending` as not ready; the cost is that a commit tick in flight rarely
-  exports until the next save. Noticed by the `notReady reason=epoch-pending` count.
+- **Export churn from the epoch.** Settled by R3E-26: the public file carries no epoch, so a
+  save that rewrites a `.prec` with a new counter changes no public name.
 - **Main-thread stall and sync program behaviour.** S8 runs last (owner, Q-03), so R3E-16
   to R3E-22 are built before any sync program is measured. Three risks, each named in S8a's
   question list too:
   - on-demand placeholders: a cloud-only file whose first open blocks while the client
     downloads it, or an offline share that hangs an open for seconds (15.9). Mitigation:
     no import in flight; R3E-16's attribute check finds a file marked as a placeholder,
-    which is opened (so it downloads) at most one per poll, only at an import tick outside
-    flight, with its open time logged, and is never skipped for good; a per-poll time
-    budget; the stall of that one open is the accepted risk until S8 and R3E-23;
+    asks the sync program to keep it on the PC, and opens it only when that did not help,
+    only at an import tick outside flight, with its open time logged, and never skips it for
+    good; a per-poll time budget; the setup dialog says to keep the folder on this PC (R1-15,
+    R1-17); the stall of an open is the accepted risk until S8 and R3E-23;
   - conflict copies: a client writes a renamed copy beside a file two machines changed.
     Mitigation: the import reads exact names only (R3E-18), so a conflict copy is never
     parsed;
   - small-file throttling: a client uploads a burst of small files slowly or out of order.
     Mitigation: payload before standing on the way out, and on the way in a standing whose
-    named files have not all arrived stays "still arriving" and is retried (R3E-18, edge
-    case 1); S8a measures how long a burst takes.
+    named files are not all listed stays "still arriving" and is retried (R3E-18, edge
+    case 1), while the newest complete one is in effect; S8a measures how long a burst takes.
 - **Privacy leak in a payload.** The `.prec` and the public ghost could carry a kerbal name or
-  another private value. R3E-03 strips `crew`; VERIFY the rest by reading a real `.prec`
-  event list and a real snapshot; a test pins the stripped key set.
+  another private value. R3E-03 writes a kept list, R3E-26 derives the
+  trajectory, and both scan their output over the career fixtures for every roster name.
 - **False vessel ends.** Scene unload fires destroy events; R3E-13 hooks `Vessel.Die` and an
   in-game test leaves and re-enters flight expecting zero rows.
 - **A missed ledger switch** for `VesselEnded` (eleven sites). The enumeration test reds.
 - **ConfigNode text.** Vessel and mission names with `//`, braces or newlines may not round
   trip in a `.pstd`. A codec test with hostile names; such characters are escaped or the name
   is dropped with a log line.
-- **Golden folder collision.** Settled by OV-15: R1-12's folder comes first (expected `v2`)
-  and R3E-04's next (expected `v3`); each takes the next free number when it lands, and if
+- **Golden folder collision.** Settled by OV-15: R1-12's folder comes first (expected `v4`)
+  and R3E-04's next (expected `v5`); each takes the next free number when it lands, and if
   main takes a number first the branch renumbers at the next merge of main (README rules 5
   and 10). The coverage gate names any missing version.
 - **Two machines on one player** fight through the heal; the fight stop of R3E-20 and the
   edge-case-3 warning make it visible.
 - **Witness loss.** A deleted cache restarts the witness log (section 9 of the design); the
   receipts of other players still show disagreements.
-- **Clock skew.** Stamps are max(now, previous + 1 s); a wrong clock only affects the end-date
-  rule (R6) and the "arrived late" mark.
+- **Clock skew.** A stamp is a reading of the PC clock as it is; a wrong clock dates only the
+  standings of that evening wrongly, and the next start with a right clock writes a new one
+  (R3E-04).
 
 ## 9. Corrections and gaps
 
@@ -1375,7 +1858,9 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
    resources; VERIFY against a real snapshot that nothing else private remains.
 3. **`REC ... hash` is one field but a recording has two payload files**, and each needs a
    16-hex name and a SHA-256 proof. The plan writes `prec`, `precProof`, `ghost`,
-   `ghostProof`, and `TREE { id hash proof }`.
+   `ghostProof`, and `TREE { id hash proof }`. Since 2026-12-22 the SHA-256 of a payload file is in
+   ONE place, the `PROOFS` node of its tree file; the row keeps the names, and the standing proves
+   the tree file.
 4. **The chain needs `prevSeq`.** With pruning, `prevHash` alone cannot tell "history
    incomplete" (the named standing is gone) from "chain broken" (a different file has that
    seq). The plan adds `prevSeq`.
@@ -1431,20 +1916,72 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
     Unity callback; the plan writes the own mirror only and copies out after the flight.
 19. **The commit tick has no event.** `MergeDialog.OnTreeCommitted` is a static delegate field
     (`MergeDialog.cs:73`) that `ParsekFlight` adds to (`ParsekFlight.cs:1194`); another adder
-    would be a static written by another type. The plan polls the cached ERS / ELS instances.
+    would be a static written by another type. The plan polls the committed recording ids and ledger
+    action ids (R3E-02's `ChangeToken`; first planned as the cached list instances, which every
+    `OnLoad` renews).
 20. **The Re-Fly check needs a Rewind-side read.** The marker accessor is in Controllers
     (`SessionSuppressionState.cs:50`); the plan adds `EffectiveState.HasActiveReFlySession`.
 21. **`raceFormat` has two writers.** R1's `race.cfg` carries `raceFormat` too; there is one
     `SaveFormat` row and one golden folder. The plan registers the row in R3E-04 with
     `race.cfg`, `player.cfg` and standings in the folder; R1 should not register it first.
-    Settled the other way: R1-12 registers both rows at 1 and writes `v2`; R3E-04 registers
-    nothing, bumps nothing and adds `v3` with a standing, its payload and an own mirror
-    (OV-15, DC-122).
+    Settled the other way: R1-12 registers both rows at 1 and writes its golden folder; R3E-04 registers
+    nothing, bumps nothing and adds its golden folder with a standing, its payload and an own
+    mirror (OV-15, DC-122).
 22. **Tree payload shape** is not in the design; R3E-02's `RACE_TREE` key list must be agreed
     with R3RW's loader, including `sidecarEpoch`, which the `.prec` reader checks. Settled:
     the tree is exported in the production `RecordingTree` node shape through the production
     writer, with the terminal and endpoint keys, on one key list agreed with R3W-03 in
-    R3E-02's pull request (OV-35).
+    R3E-02's pull request (OV-35). Since 2026-12-22 without `sidecarEpoch` (item 24).
+
+Changed by the review of 2026-12-22 (the merged main read against this plan):
+
+23. **The `.prec` is not shared verbatim.** It holds money, science and reputation in every
+    point. R3E-26 derives a public file; item 1 above now holds for every payload kind.
+24. **A public name changed when the flight did not** (the epoch in the header). Same task; the
+    tree file omits `sidecarEpoch`; `SidecarEpochAdvancePending` no longer blocks an export.
+25. **One unreadable flight stopped or emptied the share.** R3E-27 carries it forward; item 12
+    does not apply to a carried tree.
+26. **A Mission Rewatch puts the whole save folder back** (`RewatchReturnPoint.ListFolder` lists
+    every file, `Parsek/Race/` too), so a standing shared during one would be lost from the own
+    mirror and read as a second computer's. R1-25 freezes the race for the visit, and R3E-17 asks
+    it. `Parsek/Race/` stays in the rewatch copy: nothing changes there during the visit, so the
+    return finds it unchanged and leaves it alone (R1-25 has the trace).
+27. **A half-arrived standing parsed as a whole one.** R3E-28.
+28. **The standing grew with the career.** The two long proofs of each recording moved into its tree
+    file; the rows themselves stay in the standing (R3E-01), so the board needs one file. A first
+    answer moved the rows as well; the full review undid that, because every board check would
+    then have waited for tree files.
+29. **One flight of a newer format hid all of a rival's ghosts.** Format and generation are per
+    recording (R3E-01, R3E-18, R3W-03), and a race shares one layout for its whole life (R3E-26).
+30. **`NextStamp` moved every later stamp after one wrong evening** (R3E-01, R3E-04, R6-03).
+31. **The final board could miss a counting share** nobody fetched (R3E-18).
+32. **A cheat's mark and the cheat could part after a rewind.** Derived from the ledger rows
+    where there are any (R3E-09), kept through a rewind where there are none (R3E-15).
+33. **Main files `VesselTerminated` itself**, refuses hack gravity, files cheat currency as
+    ledger rows and turns the stock teleport buttons into a test mode (3.6): R3E-08, R3E-09,
+    R3E-13 and R3E-14 follow.
+
+34. **What the full review of 2026-12-22 added** (its F numbers): the newest complete standing
+    applies and a half-sent one holds nobody back (F1, R3E-18); no import before the own flight is
+    out (F2, R3E-17); a date keeps its first `since`, the own history comes back from the folder, a
+    look at an old save withdraws nothing (F3, R3E-11, R3E-29, R3E-17); `race.cfg` is put back by any
+    game (F5, R3E-20); the two-computers stop has a way out (F6, R3E-20); a race keeps its format and
+    layout (F7, R3E-01, R3E-04, R3E-26); the board does not wait for ghost files (F8, R3E-18); the
+    stamp of the tick that saw the change (F14, R3E-04).
+35. **What a second review of the same day added:** a refusal is remembered over a scene load
+    (R3E-19, R3W-05); a limit on a file's size and on what it unpacks to (R3E-18, R3E-30); a flight
+    flown blind is never "seen first" (R3E-17, R6-02); the first sync of a long race runs every frame
+    and shows how far it is (R3E-16, R4-09).
+36. **What the reviews of the plan itself corrected (2026-12-22):** "something changed" is judged by
+    content, not by list instances, so a scene change does not release a held withdrawal (R3E-02,
+    R3E-17); a refusal ends when the file at fault is repaired (R3E-19, T-37); a stamp is never older
+    than anything in its standing (R3E-04); a pruned gap fits the own chain (R3E-29); a late file
+    with an early join time takes nobody's seat (R1-09, R3E-18); ids from shared files pass a
+    stricter check before they name a file (R3E-01).
+37. **What the PC review of the same day added:** finite numbers and a row limit (R3E-01); the pinned
+    shape of the tree file with its child nodes (R3E-02); `LOOK` in the digest (R3E-02); no import
+    while the whole export is held (R3E-17); one copy-out on the way to the main menu (R3E-17); the
+    waiting states (R3E-16); rival text is cleaned (R1-11, R3E-18); a copied save pauses (R3E-20).
 
 ## 10. Questions for the owner
 

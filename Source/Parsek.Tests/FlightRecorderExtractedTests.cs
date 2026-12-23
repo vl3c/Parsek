@@ -791,6 +791,21 @@ namespace Parsek.Tests
             Assert.False(FlightRecorder.ShouldSkipOrbitSegmentForAtmosphere(false, 5000, 0));
         }
 
+        /// <summary>REC1-5: a recording that starts packed (a load that resumes a lander on an
+        /// airless body) asks the surface question before it opens an orbit, like the two other
+        /// rails entries.</summary>
+        [Fact]
+        public void PackedStart_AsksTheSurfaceQuestionBeforeItOpensAnOrbit()
+        {
+            string text = SourceTextCache.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek",
+                "Recording", "FlightRecorder.StartRecording.cs")));
+            int packed = text.IndexOf("if (v.packed)", System.StringComparison.Ordinal);
+            int open = text.IndexOf("InitializeOnRailsOrbitSegment(v, initialEnv);", System.StringComparison.Ordinal);
+            Assert.True(packed > 0 && open > packed);
+            Assert.Contains("IsSurfaceTerminalSituation(v.situation)", text.Substring(packed, open - packed));
+        }
+
         [Fact]
         public void ShouldSkipOrbitSegment_ExactlyAtBoundary_ReturnsFalse()
         {

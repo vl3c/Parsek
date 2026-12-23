@@ -111,9 +111,11 @@ namespace Parsek
         /// <see cref="TombstoneEligibility.TryPairBundledRepPenalty"/> (same RecordingId)
         /// could then retire the death and leave the penalty applied. The paired death is
         /// every tombstone-eligible death row (<see cref="TombstoneEligibility.IsEligible"/>)
-        /// tagged to the penalty's own recording; with several, the LATEST key wins (the
-        /// one penalty per recording is stock's single VesselLoss hit, stamped at the
-        /// loss nearest the recording's end). No such death, or a penalty from any other
+        /// tagged to the penalty's own recording; with several, the LATEST key wins. A
+        /// recording can hold several such penalties (kerbals who died seconds apart), and
+        /// every death row is stamped at the recording's end, so only the recording's last
+        /// penalty follows it: an earlier one keeps its own UT, or a Re-Fly from between two
+        /// deaths would give back a loss its quicksave already holds. No such death, or a penalty from any other
         /// source, keeps the per-row key (<see cref="ComputeAttributionUT(GameAction)"/>).
         /// </para>
         ///
@@ -149,7 +151,7 @@ namespace Parsek
         /// (<see cref="ComputeAttributionUT(GameAction)"/>) over the tombstone-eligible
         /// death rows of the same recording in <paramref name="ledgerContext"/>. False
         /// (and NaN) for any other action, a null context, or no paired death with a
-        /// readable key.
+        /// readable key, and for a penalty with a later one on the same recording.
         /// </summary>
         internal static bool TryGetPairedDeathAttributionUT(
             GameAction penalty, IReadOnlyList<GameAction> ledgerContext, out double deathAttributionUT)
@@ -161,6 +163,12 @@ namespace Parsek
             for (int i = 0; i < ledgerContext.Count; i++)
             {
                 var other = ledgerContext[i];
+                if (IsKerbalDeathRepPenalty(other) && other.UT > penalty.UT
+                    && string.Equals(other.RecordingId, penalty.RecordingId, System.StringComparison.Ordinal))
+                {
+                    deathAttributionUT = double.NaN;
+                    return false;
+                }
                 if (!TombstoneEligibility.IsEligible(other)) continue;
                 if (!string.Equals(other.RecordingId, penalty.RecordingId, System.StringComparison.Ordinal))
                     continue;

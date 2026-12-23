@@ -260,8 +260,14 @@ namespace Parsek
                     SamplePosition(v);
                 }
 
+                // A surface vessel's orbit runs through the ground, also on an airless body (REC1-5)
+                if (RecordingFinalizationCacheProducer.IsSurfaceTerminalSituation(v.situation))
+                {
+                    ParsekLog.Info("Recorder",
+                        $"Recording started on rails on the surface (sit={v.situation}) - skipping orbit segment");
+                }
                 // Skip orbit segment if below atmosphere — Keplerian orbit ignores drag
-                if (ShouldSkipOrbitSegmentForAtmosphere(v.mainBody.atmosphere, v.altitude, v.mainBody.atmosphereDepth))
+                else if (ShouldSkipOrbitSegmentForAtmosphere(v.mainBody.atmosphere, v.altitude, v.mainBody.atmosphereDepth))
                 {
                     ParsekLog.Info("Recorder",
                         $"Recording started on rails in atmosphere — skipping orbit segment " +
@@ -333,7 +339,7 @@ namespace Parsek
             StartSituation = v.isEVA ? "EVA" : LiveVesselSnapshot.HumanizeSituation(v.situation);
             StartBiome = LiveVesselSnapshot.TryResolveBiome(v.mainBody?.name, v.latitude, v.longitude);
             uint freshRolloutPid = SceneEntryVesselScope.SceneEntryFreshRolloutVesselPid;
-            string landedAtSite = ResolveLandedAtLaunchSite(v.situation, v.landedAt);
+            string landedAtSite = ResolveLandedAtLaunchSite(v.situation, v.landedAt, StartBodyName);
             string launchSiteGate;
             bool captureSite = ShouldCaptureLaunchSite(
                 v.isEVA,
@@ -365,7 +371,7 @@ namespace Parsek
         /// KSC-origin proof (<c>RouteAnalysisEngine.IsKscOriginRecording</c>), so a stale
         /// one bills a route as a KSC launch. Captured only for a launch start: the vessel
         /// is PRELAUNCH now, the start was the PRELAUNCH -> flight auto-record transition,
-        /// the vessel is this scene's fresh rollout, or it is standing on a stock launch site
+        /// the vessel is this scene's fresh rollout, or it is standing on a launch site
         /// (a wheeled runway rollout is LANDED, never PRELAUNCH, and stays so after a revert
         /// or reload). EVA and promotion / continuation starts never carry a site.
         /// </summary>
@@ -413,24 +419,32 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The stock launch-site name a vessel at rest is standing on (its live
-        /// <c>landedAt</c>), or null when it is not at rest on one.
+        /// The launch-site name a vessel at rest is standing on (its live <c>landedAt</c>), or null
+        /// when it is not at rest on one. A stock site, or a site a mod registered with the game
+        /// on this vessel's own body (<see cref="LaunchSiteRegistry"/>): Kerbal Konstructs writes
+        /// its site name into <c>landedAt</c> as stock does for its own.
         /// </summary>
-        internal static string ResolveLandedAtLaunchSite(Vessel.Situations situation, string landedAt)
+        internal static string ResolveLandedAtLaunchSite(
+            Vessel.Situations situation, string landedAt, string bodyName)
         {
             if (situation != Vessel.Situations.PRELAUNCH
                 && situation != Vessel.Situations.LANDED
                 && situation != Vessel.Situations.SPLASHED)
                 return null;
-            return LaunchSiteExclusionZones.IsStockLaunchSiteName(landedAt) ? landedAt : null;
+            if (LaunchSiteRegistry.IsStockName(landedAt))
+                return landedAt;
+            return LaunchSiteRegistry.TryGetBody(landedAt, out string siteBody)
+                && string.Equals(siteBody, bodyName, StringComparison.Ordinal)
+                    ? landedAt
+                    : null;
         }
 
         /// <summary>
         /// Resolves the launch site name for the current vessel.
-        /// Uses FlightDriver.LaunchSiteName for stock sites (LaunchPad, Runway, Desert Airfield,
-        /// Woomerang Launch Site, Island Airfield). The value persists in FlightDriver after
+        /// Uses FlightDriver.LaunchSiteName, which stock and Kerbal Konstructs launches both set. The value persists in FlightDriver after
         /// the vessel transitions from PRELAUNCH to FLYING, so we capture it regardless of
-        /// current situation. Returns null when the launch site is unknown.
+        /// current situation. Returns null when the launch site is unknown, or known to stand on
+        /// another body than the vessel (a name left over from an earlier launch).
         /// </summary>
         internal static string ResolveLaunchSiteName(Vessel v, bool isPromotion)
         {
@@ -447,6 +461,13 @@ namespace Parsek
                 string site = FlightDriver.LaunchSiteName;
                 if (string.IsNullOrEmpty(site))
                     return null;
+                string body = v.mainBody?.name;
+                if (LaunchSiteRegistry.StandsElsewhere(site, body))
+                {
+                    ParsekLog.Info("Recorder",
+                        $"Launch site '{site}' ignored: it does not stand on {body}");
+                    return null;
+                }
                 return HumanizeLaunchSiteName(site);
             }
             catch (Exception ex)
@@ -456,22 +477,9 @@ namespace Parsek
             }
         }
 
-        /// <summary>
-        /// Humanizes stock launch site names. KSP internal names are "LaunchPad", "Runway".
-        /// Making History DLC names are already human-readable.
-        /// </summary>
+        /// <summary>The site name as recordings store it (<see cref="LaunchSiteRegistry.Humanize"/>).</summary>
         internal static string HumanizeLaunchSiteName(string siteName)
-        {
-            if (string.IsNullOrEmpty(siteName)) return null;
-            switch (siteName)
-            {
-                case "LaunchPad": return "Launch Pad";
-                case "Runway":    return "Runway";
-                default:
-                    // MH DLC uses underscores internally (e.g., "Woomerang_Launch_Site")
-                    return siteName.Replace('_', ' ');
-            }
-        }
+            => LaunchSiteRegistry.Humanize(siteName);
 
         /// <summary>
         /// Pure half of the PersistentRotation detection: the matched spelling when either the

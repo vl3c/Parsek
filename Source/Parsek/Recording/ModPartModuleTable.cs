@@ -74,6 +74,11 @@ namespace Parsek
         /// <summary>Deploy rows: the state flips when the motion STARTS (a button press), so the ghost
         /// plays the clip from the event on. False: the flip is the motion's end.</summary>
         internal bool startMarked;
+        /// <summary>Start-marked rows: the module plays a clip no other module of the part plays, so it
+        /// owns its row. False: every such module of the part plays one shared clip.</summary>
+        internal bool ownClip;
+        /// <summary>Deploy rows: the config field with the clip's animation layer. Null for layer 0.</summary>
+        internal string layerField;
         /// <summary>Deploy rows: the config field with the clip's playing speed. Null for 1.</summary>
         internal string speedField;
         /// <summary>Deploy rows: a config bool; True means the module only ever plays its clip once and
@@ -246,6 +251,8 @@ namespace Parsek
         internal const string SystemHeatRadiatorModuleName = "ModuleSystemHeatRadiator";
         internal const string BathymetryModuleName = "DMBathymetry";
         internal const string SigintModuleName = "DMSIGINT";
+        internal const string PlanetaryModuleName = "PlanetaryModule";
+        internal const string PlanetaryLightModuleName = "ModuleKPBSDependentLight";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -363,6 +370,10 @@ namespace Parsek
                     new ModClipRow { kind = ModClipKind.PlayOnce, clipField = "hammerAnimation", speed = 0.9f },
                 },
             },
+            // Kerbal Planetary Base Systems. nextIsReverse is where the clip was last sent, and it flips
+            // at the press. The light goes out by itself when the module folds.
+            PlanetaryBaseRow(PlanetaryModuleName),
+            PlanetaryBaseRow(PlanetaryLightModuleName),
             // SystemHeat's radiator glow. The same animator paints fuel lights on other parts,
             // hence the required module.
             new ModPartModuleRow
@@ -491,6 +502,12 @@ namespace Parsek
                 spinBodies = spinBodies.Length > 0 ? spinBodies : null,
             };
 
+        private static ModPartModuleRow PlanetaryBaseRow(string moduleName) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "nextIsReverse",
+            clipField = "animationName", layerField = "layer", startMarked = true, ownClip = true,
+        };
+
         private static ModPartModuleRow DMagicSigintRow()
         {
             ModPartModuleRow row = DMagicRow(SigintModuleName, ScienceClips());
@@ -537,10 +554,11 @@ namespace Parsek
             return false;
         }
 
-        /// <summary>Whether the module's deploy row is a start-marked one, which shares its clip with
+        /// <summary>Whether the module's deploy row is a start-marked one that shares its clip with
         /// every other such module of the part.</summary>
-        internal static bool IsStartMarkedDeploy(string moduleName)
-            => TryGetRow(moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row) && row.startMarked;
+        internal static bool SharesDeployClip(string moduleName)
+            => TryGetRow(moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row)
+                && row.startMarked && !row.ownClip;
 
         /// <summary>The turning transforms of a part, by its runtime name.</summary>
         internal static bool TryGetSpinPart(string partName, out ModSpinBodyRow[] bodies)
@@ -555,7 +573,7 @@ namespace Parsek
         /// reader and the ghost builder share: a family is a stock module's where the part has one.
         /// Every deploy module owns its row, since each clip has its own pose on the ghost; of the
         /// other families only the first does, because a part's ghost has one shroud state, one
-        /// lamp and one glow. Several DMagic modules (<see cref="ModPartModuleRow.startMarked"/>) on one
+        /// lamp and one glow. Several DMagic modules (<see cref="SharesDeployClip"/>) on one
         /// part all play the same clip, so the first owns it and answers for the others
         /// (<see cref="ModPartModuleRow.SharedClipState"/>).
         /// </summary>
@@ -572,8 +590,8 @@ namespace Parsek
             {
                 case ModPartStateFamily.Deploy:
                     if (stockDeployFamily) return false;
-                    for (int i = 0; found.startMarked && i < moduleIndex; i++)
-                        if (IsStartMarkedDeploy(moduleNames[i])) return false;
+                    for (int i = 0; found.startMarked && !found.ownClip && i < moduleIndex; i++)
+                        if (SharesDeployClip(moduleNames[i])) return false;
                     break;
                 case ModPartStateFamily.Shroud:
                     if (moduleNames.Contains("ModuleJettison")) return false;

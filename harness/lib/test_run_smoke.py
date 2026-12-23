@@ -8935,6 +8935,33 @@ class RaceSharedFolderStagingSmokeTests(unittest.TestCase):
         with open(os.path.join(run.RESULTS_DIR, result["runId"] + ".json"), encoding="utf-8") as fh:
             self.assertEqual(snap, json.load(fh)["raceSnapshot"])
 
+    def test_an_overlay_makes_the_staged_save_a_race_save_for_the_whole_run(self):
+        # Multiplayer T-48: the save snapshot after the run holds the race; the campaign
+        # template and the overlay hold what they held.
+        overlays = os.path.join(self.tmp, "fixtures", "race-overlay")
+        slot = os.path.join(overlays, "duo", "slot0")
+        os.makedirs(os.path.join(slot, "Race"))
+        with open(os.path.join(self.template, "persistent.sfs"), "w", newline="\n") as fh:
+            fh.write("GAME\n{\n\tFLIGHTSTATE\n\t{\n\t}\n}\n")
+        with open(os.path.join(slot, "race-scenario.cfg"), "w", newline="\n") as fh:
+            fh.write("SCENARIO\n{\n\tname = ParsekRaceScenario\n\tsiteSlot = 0\n}\n")
+        with open(os.path.join(slot, "Race", "local.cfg"), "w", newline="\n") as fh:
+            fh.write("sharedFolderPath = ${raceShared}\n")
+        before = (self._tree(self.template), self._tree(overlays))
+        spec = self._spec("empty")
+        spec["fixture"]["raceOverlay"] = {"from": "fixtures/race-overlay/duo", "slot": 0}
+        with mock.patch.object(run, "RACE_OVERLAYS_DIR", overlays):
+            result = run.run_attempt(spec, self.instance, self.tmp, FakeRuntime("pass"), attempt=1,
+                                     prior_boot_crashed=False, logger=self.logger)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        save = os.path.join(run.RESULTS_DIR, result["snapshot"]["path"])
+        with open(os.path.join(save, "persistent.sfs"), encoding="utf-8") as fh:
+            self.assertIn("ParsekRaceScenario", fh.read())
+        with open(os.path.join(save, "Parsek", "Race", "local.cfg"), encoding="utf-8") as fh:
+            self.assertEqual("sharedFolderPath = %s\n"
+                             % os.path.abspath(os.path.join(self.instance, "rs", "0")), fh.read())
+        self.assertEqual(before, (self._tree(self.template), self._tree(overlays)))
+
     def test_an_empty_folder_wipes_every_prior_race_folder(self):
         self._plant("rs/0/stale.cfg")
         self._plant("rs/7/old/other.cfg")
@@ -10124,6 +10151,96 @@ class TwoBootSmokeTests(unittest.TestCase):
         self.assertGreater(time.time() - os.path.getmtime(path),
                            hlib.RELAUNCH_OLD_FILE_AGE_SECONDS - 60)
         self.assertEqual(1, self._harness_log().count("planted an old file between the boots"))
+
+    def test_the_clock_is_raised_once_between_the_boots(self):
+        spec = self._two_boot_spec("exit")
+        spec["driver"]["steps"][2]["relaunchAddSeconds"] = 600
+        sfs = "GAME\n{\n\tFLIGHTSTATE\n\t{\n\t\tUT = 3.5\n\t}\n}\n"
+        with open(os.path.join(self.template, "persistent.sfs"), "w", encoding="utf-8") as fh:
+            fh.write(sfs)
+        path = os.path.join(self.instance, "saves", "fresh-career", "persistent.sfs")
+        rt = FakeRuntime("pass")
+        real_launch = rt.launch
+        seen = []
+
+        def launching(*args, **kwargs):
+            with open(path, "r", encoding="utf-8") as fh:
+                seen.append(fh.read())
+            return real_launch(*args, **kwargs)
+        rt.launch = launching
+        self._assert_two_boot_pass(self._run(spec, rt), rt, "exit")
+        self.assertEqual([sfs, sfs.replace("3.5", "603.5")], seen)
+        self.assertEqual(1, self._harness_log().count("raised the save's clock between the boots"))
+
+    def test_the_held_file_is_held_across_the_relaunch_and_let_go_after_the_next_step(self):
+        spec = self._two_boot_spec("exit")
+        spec["driver"]["steps"][2]["relaunchHoldFile"] = "persistent.sfs"
+        rt = FakeRuntime("pass")
+        opened = []
+        real_open = run._open_exclusive
+        real_launch = rt.launch
+        closed_at_launch = []
+
+        def opening(path):
+            handle = real_open(path) if os.name != "nt" else open(path, "rb")
+            opened.append((path, handle))
+            return handle
+
+        def launching(*args, **kwargs):
+            closed_at_launch.append([h.closed for _, h in opened])
+            return real_launch(*args, **kwargs)
+        rt.launch = launching
+        run._open_exclusive = opening
+        try:
+            result = self._run(spec, rt)
+        finally:
+            run._open_exclusive = real_open
+        self._assert_two_boot_pass(result, rt, "exit")
+        self.assertEqual([os.path.join(self.instance, "saves", "fresh-career",
+                                       "persistent.sfs")], [p for p, _ in opened])
+        # Not held in boot 1; held when boot 2 starts; free at the end.
+        self.assertEqual([[], [False]], closed_at_launch)
+        self.assertTrue(opened[0][1].closed)
+        self.assertIn("released the held file (step id=%s answered)" % hlib.step_id_for_index(3),
+                      self._harness_log())
+
+    def test_a_step_hold_is_taken_before_the_command_and_let_go_after_the_answer(self):
+        spec = self._two_boot_spec("exit")
+        steps = spec["driver"]["steps"]
+        steps[3] = dict(steps[3], holdFile="persistent.sfs")
+        rt = FakeRuntime("pass")
+        real_open, real_format = run._open_exclusive, run.format_command_line
+        events, handles = [], []
+
+        def opening(path):
+            handles.append(open(path, "rb"))
+            events.append("hold " + os.path.basename(path))
+            return handles[-1]
+
+        def formatting(step_id, verb, args):
+            self.assertNotIn("holdFile", args)
+            events.append("%s held=%s" % (step_id, [not h.closed for h in handles]))
+            return real_format(step_id, verb, args)
+        run._open_exclusive, run.format_command_line = opening, formatting
+        try:
+            result = self._run(spec, rt)
+        finally:
+            run._open_exclusive, run.format_command_line = real_open, real_format
+        self._assert_two_boot_pass(result, rt, "exit")
+        held, after = hlib.step_id_for_index(3), hlib.step_id_for_index(4)
+        self.assertEqual(["hold persistent.sfs", held + " held=[True]"],
+                         events[events.index("hold persistent.sfs"):][:2])
+        self.assertIn(after + " held=[False]", events)
+        self.assertIn("holding a file for step id=%s" % held, self._harness_log())
+        self.assertIn("released the held file (step id=%s answered)" % held,
+                      self._harness_log())
+
+    def test_a_missing_file_is_not_held(self):
+        drive = run.DriveResult()
+        self.assertFalse(run.hold_file(drive, self.tmp, "none.txt", self.logger))
+        self.assertIsNone(drive.held_file)
+        run.release_held_file(drive, self.logger, "nothing held")
+        self.assertIn("file NOT held", self._harness_log())
 
     def test_an_existing_file_is_never_overwritten(self):
         save = os.path.join(self.tmp, "a-save")

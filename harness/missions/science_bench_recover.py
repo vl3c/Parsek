@@ -148,6 +148,9 @@ SPEC = mission_runner.MissionSpec(
     decide=decide,
     evaluate=evaluate,
     make_control=make_control,
+    # 1x throughout, except 2x PHYSICS warp under the settled canopy
+    # (mlib "PARACHUTE DESCENT WARP"); any other warp stays a flake.
+    max_physics_warp=mlib.chute_descent_max_physics_warp,
     # settle_frames=0: the RECOVERED terminal means the craft has been REMOVED
     # from the game, so a settle tail would gather only vessel_lost frames. All
     # four assertions are machine-carried evidence, so `evaluate` needs no settled

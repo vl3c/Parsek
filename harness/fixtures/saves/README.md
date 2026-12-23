@@ -1817,6 +1817,19 @@ the middle of a stored part. The gate is now structural - the CSV must equal the
 slot-ascending part names of the container's own `STOREDPART`s, and be absent entirely when
 the container is empty - and it was mutation-tested.
 
+### rover-relay-c-trimmed-only (GAME Mode = SANDBOX, derived from rover-relay-c-recorded)
+
+The host of `RVR-26-rover-relay-c-trimmed-only`: a flight that is refused as a supply route while
+one part of it qualifies. **PARTLY EDITED, NOT FLOWN.** It is `rover-relay-c-recorded` with one cargo
+window added to the launch recording `8604fbc7`: a dock at UT 140, on the drive from the runway to B,
+with no `undockUT`. Fuel gained at a dock whose end was never recorded has no recorded source, so the
+whole flight and every part from the launch are refused (`UntrackedCargoGain`), and the part from B to
+A (154.4 LiquidFuel and three stored parts) still qualifies. Only `persistent.sfs` differs from the
+source: that window, `Title` and `Description`. Built by
+`harness/tools/build_rover_relay_c_trimmed_only.py`, drift-gated by
+`harness/lib/test_build_rover_relay_c_trimmed_only.py`. Replace it when a flight of this kind has been
+flown and recorded.
+
 ## Re-tier
 
 The rule: re-tier from `pending-fixture` to `daily` is the LAST step of a spec's first
@@ -1906,6 +1919,31 @@ in-flight copy. Craft come from the shared library (`../shared-ships.toml`). It 
 carries the retained `Parsek/Recordings/_versions` bodies of the tail `192d9252` (`.prec`
 and `_vessel.craft`) that the save names; the harvest keeps exactly the versions the save
 names. Payload pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
+## minmus-duna-recorded / minmus-kpark-duna-recorded / mun-duna-recorded (GAME Mode = SANDBOX, 1 VESSEL, 1 committed tree each)
+
+PROVENANCE: the three flights that start at a moon and end at another planet (todo
+REAIM-MOON-LAUNCH), flown 2026-12-22 on branch `claude/s5-moon-lanes-1797937159` head
+d308345606, automation DLL sha256 prefix 7ba650a3de9f4147, each PASS attempt 1 and harvested with the command in B49's header
+(`--keep-parsek --expect-situation ORBITING`) from its run's own `_save` snapshot:
+
+| Fixture | Lane and run | Tree | Recordings | Leaves the moon | Leaves Kerbin | At Duna |
+| --- | --- | --- | --- | --- | --- | --- |
+| `minmus-duna-recorded` | B49, `2026-12-22_1806` | `d06940fe` | `7ae45eb7` | 5,290,911 | 5,556,623 | 11,556,137 |
+| `minmus-kpark-duna-recorded` | B49K, `2026-12-22_1828` | `3f264913` | `49f4edd3`, `3d61fdbd` | 5,287,996 | 5,652,514 | 11,671,599 |
+| `mun-duna-recorded` | B50, `2026-12-22_1904` | `8ce4f418` | `8b69e557` | 5,298,727 | 5,402,609 | 11,090,517 |
+
+A crewed Kerbal X upper stage, already in orbit of its moon (hosts `minmus-park-kerbalx`,
+`mun-park-kerbalx`), falls to a 150 km Kerbin periapsis, burns there for Duna and is captured
+into a 300 x 1,500 km Duna orbit. There is no pad and no staging: the recording starts about
+2,700 s before the burn out of the moon's orbit. B49 and B50 are one row (moon, Kerbin, Sun,
+Duna), the shape the loop planner refuses to aim; B49K brakes into a 150 x 8,000 km Kerbin
+orbit for three revolutions, so the split rules cut it at the braking burn (5,472,370.9) and its
+second row starts at Kerbin. Every coast is on rails; only the burns and a few seconds around
+warp changes are Absolute points. Each save writes its tree a second time as the
+`isActive = True` in-flight copy, and carries the `Parsek/Recordings/_versions` files it names.
+No `Ships/` folder: nothing launches from these saves. Payload pinned in
+`harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
 
 ## eve3-landing-stock / duna3-landing-stock (GAME Mode = SANDBOX, 0 VESSELS, 1 committed tree each)
 

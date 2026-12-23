@@ -76,6 +76,62 @@ namespace Parsek.Tests
             });
         }
 
+        private static string Apply(ConfigNode difficulty, string digest, out ConfigNode after)
+        {
+            var flight = new GameParameters.FlightParams();
+            var stock = new GameParameters.DifficultyParams();
+            var career = new GameParameters.CareerParams();
+            var advanced = new GameParameters.AdvancedParams();
+            var commNet = new CommNetParams();
+            string problem = RaceInstallFacts.ApplyDifficulty(difficulty, digest, flight, stock, career, advanced, commNet);
+            after = RaceInstallFacts.ReadDifficulty(flight, stock, career, advanced, commNet);
+            return problem;
+        }
+
+        [Fact]
+        public void AJoinersGameGetsEverySettingOfTheRace()
+        {
+            RaceCodecCells.InGerman(() =>
+            {
+                // Every one of the 43 differs from the default, so one that is not set shows.
+                ConfigNode defaults = Read();
+                var race = new ConfigNode("DIFFICULTY");
+                foreach (ConfigNode.Value v in defaults.values)
+                {
+                    bool isBool = v.value == "True" || v.value == "False";
+                    race.AddValue(v.name, isBool ? (v.value == "True" ? "False" : "True")
+                        : (float.Parse(v.value, System.Globalization.CultureInfo.InvariantCulture) + 0.1f)
+                            .ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+                }
+                ConfigNode after;
+                Assert.Null(Apply(race, RaceDifficulty.Digest(race), out after));
+                Assert.Equal(race.values.Cast<ConfigNode.Value>().Select(v => v.name + "=" + v.value),
+                    after.values.Cast<ConfigNode.Value>().Select(v => v.name + "=" + v.value));
+            });
+        }
+
+        [Fact]
+        public void ADifficultyThatDoesNotRead_IsNamed()
+        {
+            ConfigNode after, race = Read();
+            string digest = RaceDifficulty.Digest(race);
+            Assert.Null(Apply(race, digest, out after));
+            // Edited after the race was made.
+            race.SetValue("CanQuickLoad", race.GetValue("CanQuickLoad") == "True" ? "False" : "True");
+            Assert.Equal("digest", Apply(race, digest, out after));
+            foreach (string bad in new[] { "", "NaN", "Infinity", "1e99", "True" })
+            {
+                race = Read();
+                race.SetValue("StartingFunds", bad);
+                Assert.Equal("StartingFunds", Apply(race, digest, out after));
+            }
+            race = Read();
+            race.SetValue("plasmaBlackout", "1");
+            Assert.Equal("plasmaBlackout", Apply(race, digest, out after));
+            race.RemoveValue("EnableKerbalExperience");
+            Assert.Equal("EnableKerbalExperience", Apply(race, digest, out after));
+        }
+
         [Fact]
         public void AValueOfAnotherKind_IsNotGuessed()
         {

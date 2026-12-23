@@ -130,13 +130,14 @@ steps = [
   { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" },   expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "185860", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "186000", maxRate = "1" },                       expect = "OK", budget = 240 },
+  # Landed on grass about 90 s after the chute (UT 185949.4 measured), at rest 4 s later.
+  { cmd = "WarpToUT",       args = { ut = "185962", maxRate = "1" },                       expect = "OK", budget = 240 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "PartAction",     args = { button = "inspect", part = "mk1pod.v2" },             expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rw11-landed" },                              expect = "OK" },
   # Landed on grass: the booster destroyed, its fins drop a few centimetres onto terrain.
   { cmd = "PartAction",     args = { button = "explode", part = "solidBooster.sm.v2" }, label = "ex", expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "186015", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "185977", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "PartAction",     args = { button = "inspect", part = "mk1pod.v2" },             expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rw11-exploded" },                            expect = "OK" },
@@ -187,8 +188,11 @@ allowedAnomalies = []
 [expectations.recordings]
 # The host's 34, G's launch recording and its stand, the TIP the merge's split cuts, the merged
 # attempt's recording, and the debris recordings of the exploded booster's fins. The fin count
-# is physics: one on the 2026-11-01 flight (39), two on `2026-11-04_0706` (40). Window 39..42.
-count = { min = 39, max = 42 }
+# is physics: one on the 2026-11-01 flight (39), two on `2026-11-04_0706` (40).
+# RE-PINNED 2026-12-22 from 39..42: since the lane review's shorter waits the ship stands 13 s
+# before the booster explodes, under the 30 s a landing needs to be cut out as its own piece
+# (BriefTouchdownMaxSeconds, `touchdownKept=2`), so two pieces fewer: `2026-12-22_2037` read 38.
+count = { min = 37, max = 40 }
 
 [expectations.logContracts]
 required = [
@@ -214,7 +218,7 @@ required = [
   # never given a recording (`skippedTrivial=`), so the clean-up has no owner to resolve and the
   # row is a Space Center row dated at the clean-up (`2026-10-28_1910` measured both).
   "MISSIONMARK label=rw11-landed ut=(?:(?!MISSIONMARK label=rw11-exploded )[\\s\\S])*?ProcessBreakupEvent: JointBreak attached to tree=[0-9a-f]{32}, [^\\r\\n]*debris=([1-9]), skippedTrivial=\\1,",
-  "MISSIONMARK label=rw11-exploded ut=(?:(?!MISSIONMARK label=rw11-before-rewind )[\\s\\S])*?Recovery scope opened: route=proto-vessel-clean vessel='CS Flea Probe Debris' pid=([0-9]+) [\\s\\S]*?Game state: FundsChanged \\+25 \\(VesselRecovery\\)[\\s\\S]*?VesselRecovery funds patched: vessel='CS Flea Probe Debris' amount=25 ut=1860[0-9]{2}\\.[0-9] recordingId=\\(none\\) quick=True[\\s\\S]*?Recovery scope closed: route=proto-vessel-clean vessel='CS Flea Probe Debris' pid=\\1 owner=unresolved recordingId=\\(none\\) ",
+  "MISSIONMARK label=rw11-exploded ut=(?:(?!MISSIONMARK label=rw11-before-rewind )[\\s\\S])*?Recovery scope opened: route=proto-vessel-clean vessel='CS Flea Probe Debris' pid=([0-9]+) [\\s\\S]*?Game state: FundsChanged \\+25 \\(VesselRecovery\\)[\\s\\S]*?VesselRecovery funds patched: vessel='CS Flea Probe Debris' amount=25 ut=1859[0-9]{2}\\.[0-9] recordingId=\\(none\\) quick=True[\\s\\S]*?Recovery scope closed: route=proto-vessel-clean vessel='CS Flea Probe Debris' pid=\\1 owner=unresolved recordingId=\\(none\\) ",
   "MISSIONMARK label=rw11-exploded ut=(?:(?!MISSIONMARK label=rw11-before-rewind )[\\s\\S])*?VesselRecovery funds patched: vessel='[^'\\r\\n]*' amount=[1-9][0-9]? ut=",
 
   # ---- the rewind and the crossing: the recovery crosses, the pools come back ----

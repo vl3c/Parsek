@@ -1,7 +1,7 @@
 namespace Parsek
 {
     /// <summary>
-    /// The checks of a shared folder before a race is made in it (design 7.2, 6.3).
+    /// The checks of a shared folder before a race is made in it or joined there (design 7.2, 6.3).
     ///
     /// <para>The lengths are upper bounds of the exchange layout (design 4.1) with a recording id of
     /// 36 characters, a 16-character hash, the longest payload suffix and a temporary file's own
@@ -26,15 +26,25 @@ namespace Parsek
         /// <summary>Null when a race may be made in the folder, else why not. Writes and removes one small test file.</summary>
         internal static string CheckForCreate(IRaceSharedFolder shared, int rootLength)
         {
+            return CheckUsable(shared, rootLength) ?? CheckHoldsNoRace(shared);
+        }
+
+        /// <summary>Null when a race's files can be written in the folder, else why not. Writes and removes one small test file.</summary>
+        internal static string CheckUsable(IRaceSharedFolder shared, int rootLength)
+        {
             if (rootLength + LongestSharedPath > MaxPathLength)
                 return RaceSetupReasons.FolderPathTooLong;
             string reason;
-            if (!shared.CanWrite(out reason))
-            {
-                return reason == RaceReadReasons.NotFound
-                    ? RaceSetupReasons.FolderMissing
-                    : RaceSetupReasons.With(RaceSetupReasons.FolderNotWritable, reason);
-            }
+            if (shared.CanWrite(out reason))
+                return null;
+            return reason == RaceReadReasons.NotFound
+                ? RaceSetupReasons.FolderMissing
+                : RaceSetupReasons.With(RaceSetupReasons.FolderNotWritable, reason);
+        }
+
+        private static string CheckHoldsNoRace(IRaceSharedFolder shared)
+        {
+            string reason;
             // A race file that is there and does not read is still somebody's race.
             byte[] bytes;
             if (shared.TryRead(RaceManifestCodec.RaceFileName, RaceCfgText.MaxBytes, out bytes, out reason)

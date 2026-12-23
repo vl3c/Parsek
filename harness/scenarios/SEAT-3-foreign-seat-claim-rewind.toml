@@ -105,7 +105,7 @@ id = "SEAT-3-foreign-seat-claim-rewind"
 # allowed: only `involvesEva=True` is pinned); that the merged child keeps its recording id
 # through the in-flight commit optimization (a Surface-only 13 s leg; EVA-11's member did);
 # the UTs (boot clock 25.42, recording start ~30, board ~32, WarpToUT 45 for the end; the
-# rewind lands ~15 s before the start and WarpToUT 60 crosses the end with ~15 s to
+# rewind lands ~15 s before the start and WarpToUT 54 crosses the end with ~9 s to
 # settle); that the tip spawn is not blocked by the pad Kerbal X (153 m away).
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
@@ -173,7 +173,7 @@ steps = [
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",            expect = "OK" },
   { cmd = "MissionMark", args = { label = "seat3-reloaded-chains-${ch.count}-a-${c1.rec0}-${c1.rec0spawned}-b-${c1.rec1}-${c1.rec1spawned}-end" }, expect = "OK" },
   # ACT 4 (f): 1x FLIGHT time past the merged child's end; the chain tip spawns.
-  { cmd = "WarpToUT",   args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 200 },
+  { cmd = "WarpToUT",   args = { ut = "54", maxRate = "1" },                     expect = "OK", budget = 200 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",            expect = "OK" },
   { cmd = "MissionMark", args = { label = "seat3-spawned-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-b-${c2.rec1}-${c2.rec1spawned}-${c2.rec1spawnedPid}-end" }, expect = "OK" },
   { cmd = "SaveGame",                                                            expect = "OK", budget = 120 },
@@ -263,7 +263,7 @@ forbidden = [
 [runtime]
 # Estimated wall ~230 s, summed per act: boot LoadGame ~45 + hygiene ~3 + EvaExit / step ~10
 # + StartRecording ~3 + board ~5 + 1x to UT 45 ~13 + stop / commit / marks ~6 + rewind to the
-# Space Center ~30 + SaveGame ~3 + reload ~45 + hygiene / ListHandles ~4 + 1x to UT 60 ~45 +
+# Space Center ~30 + SaveGame ~3 + reload ~45 + hygiene / ListHandles ~4 + 1x to UT 54 ~40 +
 # SaveGame ~3 + quit ~10 = ~225 s (EVA-11, the same boot / rewind / reload road, measured
 # 86 s). 1800 is EVA-11's cap, ~8x the estimate; the per-step budgets only bound single steps.
 budgetSeconds = 1800

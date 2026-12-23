@@ -123,6 +123,19 @@ namespace Parsek.Tests.Race
                 }
             },
             {
+                "ParsekRaceBoot.HandleGameAnnounced", new Entry
+                {
+                    Ungated = "runs before the gate's decision, which needs it: keeps the mark and the mode of the game stock announces",
+                    Invoke = v =>
+                    {
+                        var game = new ConfigNode("GAME");
+                        if (v.Mark != null)
+                            game.AddNode(v.Mark);
+                        Assert.Equal(v.Mark?.ToString(), ParsekRaceBoot.ReadAnnouncedGame(game).RaceNode?.ToString());
+                    },
+                }
+            },
+            {
                 "ParsekRaceBoot.HandleLevelLoaded", new Entry
                 {
                     Ungated = "makes the gate's decision again after the load",
@@ -185,6 +198,29 @@ namespace Parsek.Tests.Race
                             TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark, RaceGate.IsRaceActive,
                                 RaceGate.CurrentReason, RaceGate.CurrentLink, null, null)));
                     },
+                }
+            },
+            {
+                "ParsekTestCommandAddon.RaceSetupImpl", new Entry
+                {
+                    Ungated = "makes a race from whatever save is loaded, a single-player one too, and in a new save only",
+                    // Its checks; everything it writes comes after the way to the main menu.
+                    Invoke = v => Assert.Equal(1, RaceCreatePlanTests.Plan().Link.RaceLinkFormat),
+                }
+            },
+            {
+                "ParsekTestCommandAddon.PrepareRaceCreate", new Entry
+                {
+                    Ungated = "RaceSetupImpl's create half, reached through it only",
+                    Invoke = v => Assert.Equal("Create", RaceCreatePlanTests.Plan().Action),
+                }
+            },
+            {
+                "ParsekTestCommandAddon.PrepareRaceJoin", new Entry
+                {
+                    Ungated = "RaceSetupImpl's join half, reached through it only",
+                    Invoke = v => Assert.Equal("Join",
+                        RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), RaceJoinPlanTests.Shared()).Action),
                 }
             },
         };

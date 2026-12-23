@@ -11,10 +11,16 @@ namespace Parsek
         internal static string Check(RaceManifest race, bool hasMakingHistory)
         {
             string reason;
+            string[] sets;
             if (!RaceCalendar.TryAcceptDateRule(race.DateUnit, race.Calendar, out reason))
                 return reason;
+            // A newer Parsek's race: this build has no such ladder, site table or part set to play it by.
             if (!RaceLadder.IsKnown(race.LadderId))
                 return RaceSetupReasons.LadderUnknown;
+            if (race.SiteTableId != RaceFormat.SiteTableKerbinEquator1)
+                return RaceSetupReasons.SiteTableUnknown;
+            if (!RacePartSets.TryOrder(race.PartSets, out sets))
+                return RaceSetupReasons.PartSetUnknown;
             return race.AlternateSites && !hasMakingHistory ? RaceSetupReasons.MakingHistoryMissing : null;
         }
     }

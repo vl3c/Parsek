@@ -1233,9 +1233,9 @@ namespace Parsek
             // Marked at MERGE time (not commit time) and never reverted: the dock physically
             // merges the two vessels, which a later active-tree discard does NOT undo, so the
             // absorbed leaf must stay suppressed even if mergedChild is never committed (and
-            // commit-time-only marking would re-expose the phantom on discard). A dangling
-            // supersede id is harmless because ShouldSpawnAtRecordingEnd uses the field only as
-            // a non-empty gate.
+            // commit-time-only marking would re-expose the phantom on discard). A LOAD that lands
+            // before the docking does undo it: ParsekScenario.ClearDockMarksUndoneByLoad and
+            // ClearDockMarksUndoneByRewind then drop the mark.
             uint spawnSuppressionPid = ParsekFlight.ResolveDockMergeSpawnSuppressionPid(
                 branchType, bp.TargetVesselPersistentId, mergedVesselPid);
             if (spawnSuppressionPid != 0)

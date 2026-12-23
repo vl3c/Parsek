@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 
 namespace Parsek
@@ -6,13 +7,16 @@ namespace Parsek
     /// <summary>
     /// What a race name and a display name may hold, and the save folder name made from the two.
     /// A name is written into cfg files, where a brace or <c>//</c> cuts the value and a control
-    /// character makes <see cref="RaceCfgText"/> refuse the whole file.
+    /// character makes <see cref="RaceCfgText"/> refuse the whole file. Invisible characters are
+    /// refused too: two names could look the same and differ, and some of them count as blanks to one
+    /// text function and not to another.
     /// </summary>
     internal static class RaceNames
     {
         internal const string Empty = "empty";
         internal const string TooLong = "too-long";
         internal const string Characters = "characters";
+        internal const string Invisible = "invisible";
 
         private const string SaveNameSeparator = " - ";
 
@@ -27,7 +31,22 @@ namespace Parsek
                 return Empty;
             if (trimmed.Length > RaceManifestCodec.MaxNameLength)
                 return TooLong;
-            return FitsCfgValue(trimmed) ? null : Characters;
+            return !FitsCfgValue(trimmed) ? Characters : HasInvisible(trimmed) ? Invisible : null;
+        }
+
+        /// <summary>A line or paragraph separator, or a format character (zero-width, direction, joiner, tag).</summary>
+        private static bool HasInvisible(string text)
+        {
+            for (int i = 0; i < text.Length; i++)
+            {
+                UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(text, i);
+                if (category == UnicodeCategory.Format || category == UnicodeCategory.LineSeparator
+                    || category == UnicodeCategory.ParagraphSeparator)
+                    return true;
+                if (char.IsHighSurrogate(text[i]))
+                    i++;
+            }
+            return false;
         }
 
         /// <summary>Whether a race cfg file holding the text as a value reads back.</summary>
@@ -61,6 +80,21 @@ namespace Parsek
             int forNames = maxLength - SaveNameSeparator.Length;
             string player = Cut(displayName, Math.Max(forNames / 2, forNames - raceName.Length));
             return Clean(Cut(raceName, forNames - player.Length) + SaveNameSeparator + player);
+        }
+
+        /// <summary>
+        /// <see cref="BuildSaveName"/>'s name, with a number after it when <paramref name="isTaken"/>
+        /// says it is in use. After 99 the last one comes back, taken: the caller refuses it.
+        /// </summary>
+        internal static string BuildFreshSaveName(string raceName, string displayName, int maxLength, Func<string, bool> isTaken)
+        {
+            string name = BuildSaveName(raceName, displayName, maxLength);
+            for (int n = 2; n <= 99 && isTaken(name); n++)
+            {
+                string number = " " + n.ToString(CultureInfo.InvariantCulture);
+                name = BuildSaveName(raceName, displayName, maxLength - number.Length) + number;
+            }
+            return name;
         }
 
         private static string Cut(string text, int length)

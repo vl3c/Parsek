@@ -1,9 +1,12 @@
 # R0 spikes - implementation plan
 
-Status line: PLAN (2026-11-14), not started. Design sections covered: 12 (feasibility table
-and "still to prove"), 15.11 (S8 to S10), 7.3 (sites), 7.4 (looks), 7.7 (flag replica,
-launch areas), 7.12 (observable debug actions), 15.9 (file access on sync clients), 15.5
-(flattened relative stretches), 15.13 (costs). Phase R0.
+Status line: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main). **S4a, S4b, S5
+and S6 flew on 2026-12-22: the space center can move, at a scene change, and the Start New window
+works.** Their answers are in "As flown" under each spike. S0 is done with them. S10a's half over the
+committed saves is done. S2 is next. Design sections covered: 12 (feasibility table and
+"still to prove"), 15.11 (S8 to S10), 7.3 (sites), 7.4 (looks), 7.7 (flag replica, launch areas), 7.12
+(observable debug actions), 15.9 (file access on sync clients), 15.5 (flattened relative stretches),
+15.13 (costs). Phase R0.
 
 ## 1. Goal and scope
 
@@ -33,16 +36,16 @@ The spikes and what waits on them:
 
 | Spike | Question it settles | Design decision it settles | Waiting downstream |
 |-------|---------------------|----------------------------|--------------------|
-| S1b | Exact centre of sites 1 to 3 with the whole KSC footprint dry | 7.3 site table rows | R2-01 (table values and `SiteRow.LaunchAreas`), P1-01 shape of `HomeSpaceCenter` offsets |
+| S1b | Exact centre of sites 1 to 3 with the whole KSC footprint dry | 7.3 site table rows | R2-12 (the lane pins the final numbers); soft: R2-01, which starts on the provisional sites S4b measured dry |
 | S2 | Does KSC science (buildings, pad, runway, KSC area) work at a moved site; does a copy give none | 7.3 science parity, biome override yes or no | R2-09, R2-10, R2-15 |
 | S3 | The four looks, the colors, replacement sets, a DLC suit on a no-DLC game, a suit on a ghost kerbal | 7.4 look table and colors; A4 shape | R5-08, R5-10, R5-11, R5-12; soft: R5-02 (A4), R5-04, R5-07, R5-09; R4-10 (colors) |
-| S4 | Can the working KSC move (launch, recovery, Space Center, camera) and when | 7.3 moving checklist, the reconcile hook | S4a: R1-04, R2-01, R2-05, P1-03 VERIFY; S4b: R2-03, R2-04, R2-08, R2-11, R2-15; `SiteRow.LaunchAreas` of R2-01 |
-| S5 | Can stripped KSC copies stand as inert scenery, at what cost; same heights in two processes | 7.3 scenery, 15.13 scenery row | R2-02, R2-03, R2-06, R2-07, R2-15 |
-| S6 | Does an unknown scenario node survive; main menu entry; create a save from code; where the loaded tech tree and the part values are readable | 6.2 race mark, 7.2 menu and setup, 7.2 race content table | R1-03 (mark), R1-10 (create), R1-14 (menu, dialog), R1-19 (content table), R1-20 (content check) |
-| S7 | Flag replica built the way the code builds a flag, with the stock plaque dialog and supplied text; click range | 7.7 readable rival flags | R3W-24, R3W-25 |
+| S4 (done 2026-12-22) | Can the working KSC move (launch, recovery, Space Center, camera) and when | 7.3 moving checklist, the reconcile hook: YES, at the scene request only | nothing any more; it fed R2-01 to R2-04, R2-08, R2-11, R2-15, R1-20 |
+| S5 (done 2026-12-22) | Can stripped KSC copies stand as inert scenery, at what cost; same heights in two processes | 7.3 scenery, 15.13 scenery row: YES, full copies, no measurable cost | nothing any more; it fed R2-02, R2-03, R2-06, R2-07, R2-15 |
+| S6 (done 2026-12-22) | (Does an unknown scenario node survive: yes, by decompile, 3.3); the Start New window in place of stock's new game dialog; create a save from code; where the loaded tech tree and the part values are readable | 6.2 race mark, 7.2 menu and setup, 7.2 race content table: YES on every step; ReStock changes more than looks (Q-27) | nothing any more; it fed R1-14, R1-15, R1-17, R1-19, R1-20, R1-26 and R4-09 |
+| S7 | Flag replica cloned from the stock `flag` part, with the stock plaque dialog and supplied text; click range | 7.7 readable rival flags | R3W-24, R3W-25 |
 | S8 (runs last) | What a sync client costs a file open; is a copy worker thread needed | 15.9 worker thread (owner yes or no) | R6-10, R3E-23 (both run last too); R3E-16 and T-02 proceed without it |
 | S9 | Which debug actions a mod can observe, with no false positives, including milestones completed outside a flight | 7.12 tool list and disclosure | R3E-09, R6-01 |
-| S10 | How many relative stretches have a usable body-fixed copy; how far a flattened stretch drifts | 15.5 flatten rule | R3W-04 |
+| S10 | How many relative stretches have a usable body-fixed copy; how far a flattened stretch drifts | 15.5 flatten rule | soft: R3W-04 (built without it) |
 | S11 (new) | What one ghost costs per frame at race scale | 15.13 per-frame budget | the cap of R3W-14 (A5 budget) |
 | S12 (new, optional) | Do SHA-256 and the signing classes work and how fast inside KSP's Mono | 12 last row, 7.15 signed standings | R7 only |
 
@@ -56,28 +59,24 @@ section 12 asks to "prove the runtime's signing classes work inside KSP" with no
 - Nothing from another slice. No prerefactor (P1 to P12) or addition (A1 to A7) is needed
   first: every spike runs on `multiplayer` as it stands at the cut (equal to main at the go
   commit, README rule 10) plus throwaway code.
-- Inside R0: S0 first (spike branch and instances). S4a (probe) before S1b scoring, S4b,
-  S2 and S5. S4b before S2, S5 and S7's last step. S10a before S10b. S13 closes the day
+- Inside R0: S0 first (spike branch and instances; done). S4a, S4b, S5 and S6 are done, so S1b's
+  scoring, S2 and S7's last step can run. S10a before S10b. S13 closes the day
   plan. S8a and S8b are not in the day plan: they run last, after the race works end to end
   on a plain shared folder (section 5, "S8 runs last"), S8a before S8b.
 
 Tasks in other slices that depend on this one (final ids, `task-index.md` section A):
 
-- S1b: R2-01.
-- S4a: R1-04 (is the new `Game` set at the scene load request, OV-51), R2-01, R2-05 (does
-  the launch-site circle cache hold the KSC pad and runway, OV-52), and the P1-03 VERIFY of
-  `r0b-prep-small.md` section 2 (folded into S4a here).
-- S4b: R2-03, R2-04, R2-08, R2-11, R2-15.
-- S5: R2-02 (heights in two processes), R2-03, R2-06, R2-07, R2-15.
+- S1b: R2-12, whose lane pins the final site numbers; soft for R2-01.
+- S4a, S4b, S5, S6: done 2026-12-22; nothing waits on them. What S6 decided is in R1-14, R1-15,
+  R1-17, R1-19, R1-20, R1-26 and R4-09.
 - S2: R2-09, R2-10, R2-15.
 - S3: R5-08, R5-10, R5-11, R5-12, R4-10; soft: R5-02, R5-04, R5-07, R5-09.
-- S6: R1-03, R1-10, R1-14.
 - S7: R3W-24, R3W-25.
 - S8a, S8b: R3E-23, R6-10, which run last with them. R3E-16 and T-02 were soft on S8; they
   now proceed without it (main-thread form, the design's default poll numbers, the fake
   store's own cases).
 - S9: R3E-09, R6-01.
-- S10a, S10b: R3W-04.
+- S10a, S10b: soft for R3W-04, which is built (2026-12-22).
 - S11: R3W-14 (the cap of the A5 budget).
 - S12: R7 only (no plan yet).
 
@@ -207,7 +206,16 @@ what the spike still proves in game.
   public `onTap` / `onPressed`, `SetEnable`, `Lock`.
 - `ProtoScenarioModule(ConfigNode)` keeps `moduleValues` and `Save` writes them back;
   `ScenarioRunner.AddModule` logs "Cannot find a Module of typename" when the type is
-  missing. Whether the node then survives every stock and Parsek save path is S6's question.
+  missing. The node survives (answered from the decompile, 2026-12-22): `Game(ConfigNode)` puts
+  every `SCENARIO` child in the list (the one exception is `DeployedScience` without Breaking
+  Ground); `ScenarioRunner.GetUpdatedProtoModules` refreshes only an entry with a live module;
+  `Game.Save` writes every entry with no filter; and the create option is read only where stock
+  ADDS or REMOVES a module (`GamePersistence.UpdateScenarioModules`, `CreateNewGame`), where
+  `None` is 0 and does neither. It also survives with the assembly absent. Two traps for the
+  writer: `OnLoad` must copy the node before anything can throw, and a proto needs its `name` and
+  `scene` keys, which `Game.AddProtoScenarioModule(Type, params GameScenes[])` writes. Not covered
+  by the reading: KSP's save upgrade pipeline and KSPCommunityFixes' save patches; R1-03's in-game
+  cell `RaceModeTests.MarkSurvivesSaveLoad` is the live proof.
 - `FlagSite`: `PlaqueText`, `ReadPlaque()`, `TakeDown`, `PickUp`;
   `KSP.UI.Screens.Flight.Dialogs.FlagPlaqueDialog.Spawn(string siteName, string plaqueText,
   Callback onDismiss)` is public static, so the stock dialog takes supplied text directly.
@@ -263,7 +271,7 @@ what the spike still proves in game.
   and the event fires inside the `LoadScene` that `Game.Start()` calls (HighLogic.cs:690,
   795). `DifficultyOptionsMenu.Create(Game.Modes, GameParameters, bool,
   Callback<GameParameters, bool>)` is public static (IL of `DifficultyOptionsMenu::Create`);
-  whether it opens over a mod dialog and hands its values back is S6's step (d).
+  whether it opens from a mod dialog and hands its values back is S6's step (d).
 - `GamePersistence.CreateNewGame(string, Game.Modes, GameParameters, string, GameScenes,
   EditorFacility)` is public static (and is what the `NewGame` verb calls, 3.1).
 
@@ -326,15 +334,23 @@ Common to every spike task below:
 - **Size:** S. **Depends on:** go. **PC:** yes (provisioning, about 1 hour).
 - **Risk:** medium; a careless delete of the no-DLC junction would destroy the dev
   install's DLC content, so the procedure names the exact command and the check after it.
+- **As flown (2026-12-22): done.** The arming host works in the game: seven unattended spike lanes
+  ran on it. They flew as harness lanes on leased copies of `stock-tree` and `stock-minimal`, so the
+  two spike instances above are not needed any more; a leased copy with its own DLL takes their
+  place. Only the copy without the expansions is still to be made, as S3's first step. The code of
+  S3, S6, S9, S10a, S11 and S12 waits on `spike/mp-r0`, each with a run sheet
+  (`spikes/r0/<Sx>/PC-RUN.md`).
 
 ### S1b Finer terrain scan of the three spots
 
-- **Question:** the exact centre (lat, lon) of sites 1 to 3 such that the whole KSC
-  footprint (the decal disk measured by S4a, provisional radius 3 km) lies on dry ground at
-  the KSC row latitude and the KSC orientation, nearest to each ideal point (105.36E,
-  15.36E, 164.64W), and how far the natural ground there deviates from a flat patch.
-  Settles the 7.3 site table rows; waits: R2-01 (table values and `SiteRow.LaunchAreas`),
-  P1-01's offsets.
+- **Question:** the exact centre (lat, lon) of sites 1 to 3 such that the buildings' footprint
+  (a disk of 3 km) lies on dry ground at the KSC row latitude and the KSC orientation, nearest to
+  each ideal point (105.36E, 15.36E, 164.64W), and how far the natural ground under the whole
+  terrain patch (radius 7.5 km, measured by S4a) deviates from a flat patch. Settles the 7.3 site
+  table rows. Waits: R2-12, whose lane pins the final numbers. R2-01 starts without it: S4b stood
+  the space center on the three provisional sites, and their 3 x 3 km footprints are dry (lowest
+  ground 50.7, 485.4 and 639.2 m) and close to the building level (29.6, 14.5 and 1.7 m off, limit
+  50). What S1b still adds is the ground out to 7.5 km and a better centre, if there is one.
 - **Change (merges, unlike the rest):** a tooling pull request against `multiplayer`
   (README rule 10) that extends
   `harness/tools/kerbin_equator_scan.py` with `--spot LAT,LON --spot-radius-km R
@@ -348,20 +364,21 @@ Common to every spike task below:
   `harness/README.md:3087` section gains the new flags.
 - **Procedure:** spike instance at the Space Center with kRPC up, machine lock held by
   the owner (no `run.py` / `provision.py` in flight). Every scan call passes the spike
-  profile's ports, `--rpc-port 50060 --stream-port 50061`: the tool defaults to 50000 /
-  50001, and the spike profiles use kRPC ports 50060 and 50080, away from the harness
-  profiles' ports. One degree of Kerbin is about
-  10.5 km. (1) Stock KSC grid: `--spot -0.0737,-74.6438 --spot-radius-km 6 --spot-step
-  0.002` (about 21 m, about 330,000 samples, about 40 s at the measured 8,000 samples/s;
-  0.001 deg is 1.3 million samples, about 3 minutes, if the ring metric needs it).
-  (2) Each target: a 1-D pass along the KSC row latitude at 0.005 deg over +-3.5 deg of
-  longitude around the ideal, then a dense square at 0.002 deg, radius 6 km, around each
-  of the two best row candidates. Total under 15 minutes of game time.
-  (3) Offline: rescore with S4a's measured decal radius and the stock KSC's own ring jump
-  as the reference.
-- **Pass:** for each site a centre on the KSC row with (a) every footprint sample dry,
+  profile's ports, `--rpc-port 50140 --stream-port 50141`: the tool defaults to 50000 /
+  50001, and the spike profiles use kRPC ports 50140 and 50160, away from the harness
+  profiles' ports (50060 and 50080, written here first, belong to `modded-restock` and
+  `c1-career` now, and 50100 and 50120 are taken too, `harness/lib/slots.py`). One degree of Kerbin
+  is about 10.5 km. (1) Stock KSC grid: `--spot -0.0737,-74.6438 --spot-radius-km 9 --spot-step
+  0.002` (about 21 m, about 730,000 samples, about 90 s at the measured 8,000 samples/s; the ring
+  metric needs 7.5 km plus 500 m). (2) Each target: a 1-D pass
+  along the KSC row latitude at 0.005 deg over +-3.5 deg of longitude around the ideal, then a dense
+  square at 0.002 deg, radius 9 km, around the provisional centre and each of the two best row
+  candidates. Total under 25 minutes of game time. (3) Offline: score with the measured 7.5 km and
+  the stock KSC's own ring jump as the reference.
+- **Pass:** for each site a centre on the KSC row with (a) every sample of the 3 km footprint dry,
   (b) ring-jump p95 no worse than 1.5 times the stock KSC's own p95 at the same ring, (c)
-  no sea within 1 km of the footprint edge, (d) within 3.5 deg of the ideal. The report
+  no sea within 1 km of the footprint edge, (d) within 3.5 deg of the ideal. Sea inside the 7.5 km
+  patch is reported and does not fail a site: the stock patch reaches the sea too. The report
   gives each row: lat, lon, the decal's flatten height, ring metrics, nearest water.
 - **Fail / fallback:** if a site has no centre meeting (b), relax (b) to 2.5 times and
   report the visible terrain step; if none meets (a), the design's site moves further from
@@ -372,7 +389,7 @@ Common to every spike task below:
 - **Proof:** `--selftest` (no game) in the tooling PR; the report.
 - **Registers:** `harness/README.md` section of the tool (same PR). No hlib test file
   exists for the tool; the PR does not add one to a discovery root so CI stays unchanged.
-- **Size:** S. **Depends on:** S0 (instance), S4a (decal radius, for scoring only).
+- **Size:** S. **Depends on:** S0 (instance), S4a (decal radius, for scoring only); both done.
   **PC:** yes. **Risk:** low; read-only sampling, re-scorable offline.
 
 ### S2 KSC science at a moved site, and none from a copy
@@ -408,7 +425,9 @@ Common to every spike task below:
 - **Duration:** 1 day of agent work, 2 hours on the PC.
 - **Proof:** report; the in-game test results file.
 - **Registers:** report folder only.
-- **Size:** M. **Depends on:** S4b (S5 for step 4). **PC:** yes.
+- **Size:** M. **Depends on:** S4b (S5 for step 4); both done. S2 reuses their mover, copy builder
+  and lanes (`mp/spike-s4-s5`), so it can start now. S5 already saw that a rocket on a copy does not
+  count as at the KSC. **PC:** yes.
 - **Risk:** medium; science identity may hide in a third place (a facility name check),
   which the subject-id comparison would show.
 
@@ -453,23 +472,19 @@ Common to every spike task below:
 
 ### S4a Probe: where the KSC is and what reads it
 
-- **Question:** the KSC `PQSCity` origin, its decal's fields, the facility and launch-site
-  spawn points, the pad and runway footprints, and the order of the scene and save events
-  on each way into a save. Feeds S1b (decal radius, true origin), S4b (what to move, when),
-  P1-01 (offsets), R2-01's `SiteRow.LaunchAreas` (7.7, OV-41) and the P1-03
-  VERIFY; and whether a race save can be turned back at the main menu before its first
-  scene loads (the refused load of R2-02, question Q-10). Waits: R1-04 and R2-01 (is the
-  new `Game` set at the scene load request, OV-51), R2-05 and P1-03 (does the circle cache
-  hold the KSC pad and runway, OV-52), R2-02 (the turn-back).
+- **Question:** the KSC `PQSCity` origin, its decal's fields, the facility and launch-site spawn
+  points, the pad and runway footprints, and the order of the scene and save events on each way
+  into a save. Feeds S1b (decal radius, true origin), S4b (what to move, when), P1-01 (offsets) and
+  R2-01's `SiteRow.LaunchAreas` (7.7, OV-41); and whether a race save can be turned back at the
+  main menu before its first scene loads (the refused load of R2-02, question Q-10). Waits: R2-01
+  (is the new `Game` set at the scene load request, OV-51), R2-02 and R1-20 (the turn-back).
 - **Change:** `Source/Parsek/InGameTests/Spikes/S4/SpikeS4Probe.cs`, test `DumpKscState`
   (SPACECENTER): logs every `PQSCity` and `PQSMod_MapDecalTangent` on Kerbin (name, all
   public fields of 3.3), `SpaceCenter.Instance` latitude / longitude (by reflection),
   `SpaceCenterCamera2` fields, every `PSystemSetup.SpaceCenterFacilities` entry and every
   `LaunchSite` with each spawn point's lat / lon / alt and `requiresPOIVisit`; samples the
   pad and runway collider bounds (world corners to lat / lon) for the KSC and each Making
-  History site; after `LaunchSiteExclusionZones.GetAltSiteCircles` has run once, reads
-  `cachedRuntimeCircles` (`LaunchSiteExclusionZones.cs:133`) by reflection and logs each
-  circle's site name, centre and radius. `SpikeS4EventOrder` (armed by `PARSEK_SPIKE=S4a`):
+  History site. `SpikeS4EventOrder` (armed by `PARSEK_SPIKE=S4a`):
   logs, with frame number and `HighLogic.CurrentGame` title, `onGameSceneLoadRequested`,
   `onGameStateLoad`, `onGameStatePostLoad`, `onLevelWasLoaded`, `SpaceCenter.Start` (a
   hand-applied postfix), `PQSCity.OnSetup` for "KSC", and `ParsekScenario.OnLoad` entry.
@@ -496,11 +511,8 @@ Common to every spike task below:
     R1-04's `ParsekRaceBoot` decides the race gate there, and its one scene-request
     handler `ParsekRaceBoot.OnSceneRequest` calls `RaceSites.Reconcile` (filled in by R2-01)
     on every request, the main menu included (OV-51); R2-04 applies at that point. If the
-    answer is no on a way in, the report names the first event at which it is set (R1-04's
-    fallback is `onGameStatePostLoad`);
-  - does the circle cache hold the KSC's own `LaunchPad` and `Runway` (the P1-03 VERIFY).
-    If yes, R2-05 filters or rebuilds them when the home moves (OV-52); if no, R2-05 needs
-    no filter;
+    answer is no on a way in, the report names the first event at which it is set (R1-04
+    decides again after the load, so only R2's apply point depends on the answer);
   - the turn-back (R2-02): the player stays at the main menu with the message shown, no
     scene loads (no `Scene Change` line after the prefix's line), a second save then loads
     normally, and the hash of `persistent.sfs` is unchanged. If the hash changed, the report
@@ -517,6 +529,20 @@ Common to every spike task below:
 - **Registers:** report folder only.
 - **Size:** S. **Depends on:** S0. **PC:** yes.
 - **Risk:** low; read-only.
+- **As flown (2026-12-22, run `2026-12-22_0831_SPIKE-S4A-WAYS`): answered.**
+  - **The hook is `onGameSceneLoadRequested`.** On every way in that was flown it fires before the
+    space center is set up. `onGameStateLoad` is too late on every way except a launch from the
+    editor.
+  - **Which game is being entered.** At the request into the Space Center or another scene it is
+    `HighLogic.CurrentGame`. At the request into FLIGHT that is still the OLD game (launch,
+    quickload, revert); for a quickload and a revert the new one is in
+    `FlightDriver.FlightStateCache`, which is what R1-04's `ParsekRaceBoot` reads there
+    (`EntersFlightCache`). The spike's own check `s4a.game-at-request` passes 7 of 7, but for the
+    four flight rows it only proves that some game exists.
+  - **Turning a race save back works.** With the prefix on `Game.Start()` the player stays at the
+    main menu, can read the message, and loads another save. Stock has already rewritten
+    `persistent.sfs` by then; the two files differ in the timestamp and one empty message node only.
+  - The KSC's ground patch has a radius of 7500 m. The `SpaceCenter` object rides with the city.
 
 ### S4b Move the working KSC
 
@@ -559,6 +585,41 @@ Common to every spike task below:
 - **Size:** M. **Depends on:** S4a. **PC:** yes.
 - **Risk:** high; it is the largest unknown of the race world, and KSCSwitcher's order may
   rely on a hook Parsek does not have.
+- **As flown (2026-12-22, runs `2026-12-22_0833_SPIKE-S4B-SITE1`, `_0842_SPIKE-S4B-SITES23`,
+  `_0847_SPIKE-S4B-LIVE`): the space center moves, at a scene change only.**
+
+  | Measure | Limit | Site 1 | Site 2 | Site 3 |
+  |---------|-------|--------|--------|--------|
+  | time of the move, ms | 2000 | 0.25 to 0.92 | 0.75 | 0.20 |
+  | city off its place, m | 2 | 0.18 | 0.13 | 0.09 |
+  | worst launch point off, m | 5 | 0.2 | 1.04 | 1.35 |
+  | rocket off, pad / runway, m | 5 | 0.02 / 0.14 | 0.21 / 1.02 | 0.37 / 1.34 |
+  | building level against the ground, m | 50 | 29.6 | 14.5 | 1.7 |
+  | lowest ground of the 3 x 3 km, m | 0 | 50.7 | 485.4 | 639.2 |
+  | camera off, as stock leaves it, m | 200 | 55 to 56 | 363 | 488 |
+  | camera off, lowered by the height difference, m | 200 | 0.1 to 1.2, once 55.5 | 0.07 | 0.28 |
+
+  - Heading right to 0 degrees, the rocket whole, no exception after the move, the 10 facility and
+    49 building ids unchanged, far ground untouched. Recovery pays in full (1.0000 on the pad; 0.9792
+    at 1 km, computed, as in stock).
+  - **Moving back is exact:** 0.13 to 0.29 ms, and 0 of 20 heights and 0 of 441 ground points differ
+    by a bit. A race and a single-player save can share one session of the game.
+  - **A live move does not work.** Inside a loaded Space Center it takes 1277 ms and leaves the
+    camera 1200 km away, after moving back too.
+  - The move changes fields only. Stock's own scene setup then places the city and the patch
+    (`PSystemSetup.SetSpaceCentre`, `FlightDriver.setStartupNewVessel`); no terrain rebuild is asked
+    for. The Tracking Station starts no terrain, so there the mover calls the patch's `OnSetup` and
+    the city's `Orientate` itself.
+  - Still open, each a check on the task that builds it (R2-04, R2-08): the one 55.5 m camera
+    reading, at site 1 after a runway recovery, whose cause was not found; `ground-shape`, which read
+    434.6, 447.8 and 442.8 m against a limit of 0.5 m, most likely sea floor against land, not
+    proven point by point; Parsek's own pad position, which still names the stock pad (918 to 1871 km
+    off) until R2-05 feeds it the site; whether a launch from the Space Center's own window takes the
+    same stock path as one from the editor.
+  - Two more red checks are faults of the checks, red on the stock KSC too: `buildings` 9 of 10 (the
+    flag pole has no facility) and `terrain-loops` 2 against 1.
+  - Not covered: the player's own resolution and mods; a second PC; the map and the Tracking Station
+    still show the stock KSC in Kerbin's texture.
 
 ### S5 KSC copies as scenery, cost, terrain parity
 
@@ -599,132 +660,223 @@ Common to every spike task below:
 - **Size:** M. **Depends on:** S4a; S4b for the decal move code. **PC:** yes.
 - **Risk:** medium; a stock component that survives the strip (a hidden trigger) would
   show up only in the landed-at and crash checks, which the procedure runs.
+- **As flown (2026-12-22, runs `2026-12-22_0849` and `_0855_SPIKE-S5-COPIES`,
+  `_0852_SPIKE-S5-HEIGHTS`, `_0853_SPIKE-S5-HEIGHTS-MINIMAL`): full copies, at no measurable cost.**
+  - Three copies: 19.4 to 20.1 ms to build, plus one terrain restart of about 1.3 s (limit 3 s); 3.7
+    to 3.8 MB (limit 150); p99 frame time +0.06 and +0.10 ms on low graphics, -0.32 and -0.48 ms on
+    top graphics (limit +1).
+  - Each copy holds 0 scripts, 172 meshes and 272 solid shapes. Stock's lists and the stock KSC's
+    ground are unchanged, a rocket on a copy does not count as at the KSC, and removing the copies
+    restores the ground bit for bit.
+  - **The 150 ground heights are the same to the last bit** in every process and on both installs
+    (digest `A36747401BD1EB76`), so R2-03 clones the stock ground patch. No mirrored patch appears
+    on the far side of Kerbin.
+  - Recovery on a copy pays by the distance to the real KSC (0.107 at site 1).
+  - **The one visible flaw:** the grass plates under the buildings are pale yellow-green with hard
+    edges against the darker natural grass, strongest at site 1. Recolouring them is polish (R2-16).
+  - Still open, each a check on R2-06 or R2-07: a crash at the copy reported no building damage (6
+    reports on the real VAB), but the log does not say whether it hit the copy or the ground; site 3
+    and the copy at site 1 were seen at night only; the copies at sites 2 and 3 were not
+    photographed; copies beside a MOVED space center were not flown.
+  - The red `copy-solid` is a fault of the test: it drops the rocket from 1 m, and the rocket tips
+    over and loses a fin on the copy's pad.
+  - The three PARSEK-FAIL verdicts of these flights and S4's come from the spike's own lane files.
+    Code: `mp/spike-s4-s5` (d8bd95388), a reference, never merged. Evidence on the PC:
+    `logs/spikes/S4/2026-12-22/`, `logs/spikes/S5/2026-12-22/`, `ANSWERS.md` there.
 
-### S6 Race mark survival, main menu entry, create a save
+### S6 The Start New window, create a save, difficulty panel, content table
 
-- **Question:** does a scenario node whose module type is not installed survive every way
-  a save is rewritten (stock and Parsek), what is the earliest hook that can read it, can
-  a main menu entry be cloned with keyboard navigation, can a race save be created and
-  started from a typed dialog, can the stock difficulty panel be opened over that dialog and
-  its values read back, and where the tech tree the game loads and each part's gameplay
-  values can be read. Settles 6.2 and 7.2; waits: R1-03, R1-10, R1-14, R1-15, R1-19,
-  R1-20. It also
+The first question of this spike (does the race mark survive) is answered from the decompile
+(3.3, 2026-12-22), so steps (a) and (b) below are not needed before any task; run them only if
+R1-03's in-game cell fails. The owner's ruling of 2026-12-22 (README rule 8) replaced the main menu
+entry with a window behind Start New that comes before the career type selection, and asked for a
+stock look everywhere, so step (c) changed with it, step (d) swaps the dialog out while the
+difficulty panel is up, and step (g) proves the skin copy the Space Race window needs.
+
+- **Question:** what is the earliest hook that can read the mark, can
+  stock's Start New button open a Parsek window with keyboard navigation and still reach stock's
+  own new game dialog, can a race save be created and
+  started from a typed dialog, can the stock difficulty panel be opened from that dialog, the
+  dialog come back after it, and the panel's values be read back, can an IMGUI window wear
+  stock's own look, and where the tech tree the game loads and each part's gameplay
+  values can be read. Settles 6.2 and 7.2; waits: R1-10, R1-14 (R1-15, R1-17 and R1-26 through
+  it), R4-09, R1-19, R1-20. It also
   answers the in-game VERIFY items of `r1-mode-and-setup.md` section 3.8 (the decompile
   answered the others there).
 - **Change:** (a) a template save: `spikes/r0/S6/template/` holding a career `persistent.sfs` with
   an extra `SCENARIO { name = ParsekRaceSpikeMark  scene = 5, 7, 8 race { id = spike-1  slot = 2 }
   }`, staged by hand into the spike instance's `saves/`. (b) A seam lane on the spike branch
   `harness/scenarios/SPIKE-S6-mark-survives.toml` (driver seam: `LoadGame`, `SaveGame`, quicksave
-  and quickload, a launch and a Revert, `InvokeRewindToLaunch`, `FlushAndQuit`; tier operator), plus
-  a Python checker `spikes/r0/S6/check_mark.py` that diffs the node in every written file
+  and quickload, a launch and a Revert, `InvokeRewindToLaunch`, `FlushAndQuit`; tier operator),
+  plus a Python checker `spikes/r0/S6/check_mark.py` that diffs the node in every written file
   (`persistent.sfs`, `quicksave.sfs`, rewind-point `.sfs`). (c)
-  `Source/Parsek/InGameTests/Spikes/S6/SpikeS6Menu.cs`: a `MAINMENU` addon that clones
-  `scenariosBtn` into a "Multiplayer" entry, inserts it into the private `stageTwoBtn` list by
-  reflection, and opens a `MultiOptionDialog` with a `DialogGUITextInput` (folder path, paste with
-  Ctrl+V) and a Create button that calls `GamePersistence.CreateNewGame`, adds a
+  `Source/Parsek/InGameTests/Spikes/S6/SpikeS6Menu.cs`: a `MAINMENU` addon that replaces the
+  `onTap` callback of `MainMenu.newGameBtn` (public; stock sets it to its private `NewGame` in
+  `Start`, decompiled) with one that opens a window drawn with stock's own skin
+  (`MainMenu.guiSkinDef.SkinDef`, a `PopupDialog` like stock's `CreateNewGameDialog`) holding
+  Singleplayer, Multiplayer and Cancel. While any Parsek page is up it holds one input lock with
+  the mask stock's own dialog uses (`ControlTypes.MAIN_MENU`), and every way out releases it.
+  Singleplayer calls the callback stock had set, and Multiplayer opens a `MultiOptionDialog` 500
+  wide with a `DialogGUITextInput` (folder path, paste with Ctrl+V), Next and Back between two
+  pages, and on the second a Create button that calls `GamePersistence.CreateNewGame`, adds a
   `ProtoScenarioModule` for the mark before `HighLogic.CurrentGame.Start()`, and starts the game
-  (reusing the `NewGame` verb's sequence, 3.1). Logs the earliest hook at which the mark is readable
-  from `HighLogic.CurrentGame.scenarios`. (d) In the same dialog a "Difficulty" button that opens
-  the stock difficulty panel over it with `DifficultyOptionsMenu.Create(mode, initialParams,
-  newGame: true, onDismiss)` (public static, `il/acs.il` 530080-530102 of the spike decompile) on a
-  copy of the mode's default `GameParameters`; `onDismiss` logs `[Spike.S6] difficulty
-  accepted=<bool>` and all forty values of R1-10's difficulty list (`RaceDifficulty.Keys`: the
-  `DifficultyParams` fields, the `CareerParams` values and the named fields of the two stock custom
-  nodes, read with `CustomParams<AdvancedParams>()` and `CustomParams<CommNetParams>()`) from the
-  `GameParameters` the callback hands back, one `key=value` per line, and the Create button passes
-  that object to `CreateNewGame`; the same forty are logged again from
-  `HighLogic.CurrentGame.Parameters` once the created game reaches the Space Center. The decompile
-  says the panel edits the very object it is given (`Create` keeps it as `gPars`, il/acs.il:530151,
-  with a backup copy at :530160) and builds its Advanced and CommNet sections from
-  `GameParameters.ParameterTypes` and `CustomParams(Type)` on it (:531408-531419), so all four parts
-  should come back in that one object; the step proves it. (e) At the main menu, log
-  `FlightGlobals.Bodies` count and the home body's radius (the Kerbin check of R2-02 runs there).
-  (f) The race content table (design 7.2, owner, 2026-11-15). At the main menu, write a dump of: the
-  game database's `TechTree` nodes (the read stock's `RDTechTree.LoadTechTree` makes when
-  `loadFromDatabase` is true, through the private `GetTechNodesFromDB`, il/acs.il:2287593, :2287995;
-  the file at `TechTreeUrl` only when there are none) and the stock file
-  `GameData/Squad/Resources/TechTree.cfg` read raw (the default `TechTreeUrl`,
-  GameParameters.cs:230); the top-level folders of `GameData`; every `PartLoader.LoadedPartsList`
-  entry (public, il/acs.il:449033) with `name`, `partUrl`, `TechRequired`, its entry cost and its
-  `partConfig` text as ModuleManager left it; every `PARTUPGRADE` node; every
-  `EXPERIMENT_DEFINITION` node; each body's `scienceValues`. Then, in the Space Center of a created
-  Career game, open the R&D building and log `AssetBase.RnDTechTree.GetTreeNodes()` in the same
-  canonical form; it must equal the main-menu read. Step (f) does NOT run on `spike-r0`: that
-  instance is a copy of `stock-minimal`, which loads CommunityTechTree and ProbesBeforeCrew and so a
-  different tree. It runs on `automation/spike-r0-content`, provisioned with `python
-  provision/provision.py --profile spike-r0-content --parsek-dll <spike DLL>` (from `stock-tree`:
-  `Squad` and `SquadExpansion` junctioned from the dev install, so both expansions are present;
-  check that `GameData` holds no `CommunityTechTree` and no `ProbesBeforeCrew` folder before each
-  run). Run it there clean (base game and both expansions), then with ReStock copied into that
-  instance's `GameData` by hand, then with ReStock and ReStock+ (with the dependencies their own
-  install notes name), then with one `@TechTree` patch (one node's cost) and one stat patch (one
-  stock engine's thrust) added to its `GameData` and removed again after the run: the two patches
-  must each show as a difference, and the ReStock run must change no gameplay value of a stock part
-  and move no node (if it does, the report lists what, and the owner decides before the table is
-  frozen). Record which ReStock+ parts have variants that change gameplay values, and whether stock
-  ships any `PARTUPGRADE` node.
+  (reusing the `NewGame` verb's sequence, 3.1). Logs the earliest hook at which the mark is
+  readable from `HighLogic.CurrentGame.scenarios`. (d) In the same dialog a "Difficulty" button
+  that dismisses the page (keeping what was typed), opens the stock difficulty panel alone, and
+  opens the page again from the panel's own callback, the way stock's new game dialog hides itself
+  while the panel is up: `DifficultyOptionsMenu.Create(mode, initialParams, newGame: true,
+  onDismiss)` (public static, `il/acs.il` 530080-530102 of the spike decompile) on a copy of the
+  mode's default `GameParameters`; `onDismiss` logs `[Spike.S6] difficulty accepted=<bool>` and all
+  forty-three values of R1-10's difficulty list (`RaceDifficulty.Keys`: the `DifficultyParams`
+  fields, three `FlightParams` fields (`CanRestart`, `CanLeaveToEditor`, `CanQuickLoad`), the
+  `CareerParams` values and the named fields of the two stock custom nodes, read with
+  `CustomParams<AdvancedParams>()` and `CustomParams<CommNetParams>()`) from the `GameParameters`
+  the callback hands back, one `key=value` per line, and the Create button passes that object to
+  `CreateNewGame`; the same values are logged again from `HighLogic.CurrentGame.Parameters` once
+  the created game reaches the Space Center. The decompile says the panel edits the very object it
+  is given (`Create` keeps it as `gPars`, il/acs.il:530151, with a backup copy at :530160) and
+  builds its Advanced and CommNet sections from `GameParameters.ParameterTypes` and
+  `CustomParams(Type)` on it (:531408-531419), so all five parts should come back in that one
+  object; the step proves it. (e) At the main menu, log `FlightGlobals.Bodies` count and the home
+  body's radius (the Kerbin check of R2-02 runs there). (f) The race content table (design 7.2,
+  owner, 2026-11-15). At the main menu, write a dump of: the game database's `TechTree` nodes (the
+  read stock's `RDTechTree.LoadTechTree` makes when `loadFromDatabase` is true, through the private
+  `GetTechNodesFromDB`, il/acs.il:2287593, :2287995; the file at `TechTreeUrl` only when there are
+  none) and the stock file `GameData/Squad/Resources/TechTree.cfg` read raw (the default
+  `TechTreeUrl`, GameParameters.cs:230); the top-level folders of `GameData`; every
+  `PartLoader.LoadedPartsList` entry (public, il/acs.il:449033) with `name`, `partUrl`,
+  `TechRequired`, its entry cost and its `partConfig` text as ModuleManager left it; every
+  `PARTUPGRADE` node; every `EXPERIMENT_DEFINITION` node; each body's `scienceValues`. Then, in the
+  Space Center of a created Career game, open the R&D building and log
+  `AssetBase.RnDTechTree.GetTreeNodes()` in the same canonical form; it must equal the main-menu
+  read. Step (f) does NOT run on `spike-r0`: that instance is a copy of `stock-minimal`, which
+  loads CommunityTechTree and ProbesBeforeCrew and so a different tree. It runs on
+  `automation/spike-r0-content`, provisioned with `python provision/provision.py --profile
+  spike-r0-content --parsek-dll <spike DLL>` (from `stock-tree`: `Squad` and `SquadExpansion`
+  junctioned from the dev install, so both expansions are present; check that `GameData` holds no
+  `CommunityTechTree` and no `ProbesBeforeCrew` folder before each run). Run it there clean (base
+  game and both expansions), then with ReStock copied into that instance's `GameData` by hand, then
+  with ReStock and ReStock+ (with the dependencies their own install notes name), then with one
+  `@TechTree` patch (one node's cost) and one stat patch (one stock engine's thrust) added to its
+  `GameData` and removed again after the run: the two patches must each show as a difference, and
+  the ReStock run must change no gameplay value of a stock part and move no node (if it does, the
+  report lists what, and the owner decides before the table is frozen). Record which ReStock+ parts
+  have variants that change gameplay values, and whether stock ships any `PARTUPGRADE` node. (g)
+  The skin copy (R4-09). `SpikeS6Skin.cs`, a small `OnGUI` window in the Space Center and in
+  flight, drawn twice side by side: with `HighLogic.Skin`, which Parsek's windows use today, and
+  with a new `GUISkin` whose window, button, toggle, label, box, text field and scroll bar styles
+  are filled from `HighLogic.UISkin` (a `UISkinDef`: per style a sprite, a text color, a font size
+  and an alignment for each state). A sprite is copied out of its atlas into its own texture, with
+  the sprite's border as the style's border. Log, per style, the sprite name, its rectangle, its
+  border and whether its texture can be read directly or needs a render-texture copy; the time and
+  memory the whole copy costs; and whether `MainMenu.guiSkinDef.SkinDef` and `HighLogic.UISkin` are
+  the same asset. Open a stock dialog (the pause menu's Settings) beside the window for the
+  comparison pictures.
 - **Procedure:** run the lane once with Parsek's normal DLL path and once with
   KSPCommunityFixes removed from a copy of the instance (KSPCF patches save code and the
   dev install runs it). Then by hand: Discard Re-fly (`RevertInterceptor` writes
-  persistent.sfs), main menu -> Multiplayer -> create -> quit -> Resume Saved. Difficulty
-  panel, by hand: main menu -> Multiplayer -> Difficulty; change one value in each of the
-  four parts: a `DifficultyParams` field ("allow other launch sites" off), a `CareerParams`
+  persistent.sfs), main menu -> Start New -> Multiplayer -> create -> quit -> Resume Saved;
+  Start New -> Singleplayer must open stock's own dialog, unchanged, with its mode buttons, its
+  keyboard navigation and its Cancel. The lock: leave by Cancel, by Escape, by Back from each page,
+  through Singleplayer and its Cancel, and with the difficulty panel up; after each, every main
+  menu button must answer. Difficulty
+  panel, by hand: main menu -> Start New -> Multiplayer -> Difficulty; change one value in each of the
+  five parts: a `DifficultyParams` field ("allow other launch sites" off), a `FlightParams` field
+  ("allow quickloading" off), a `CareerParams`
   value (the funds reward percentage to 80), an `AdvancedParams` value (the G limits for
-  kerbals on) and a `CommNetParams` value (plasma blackout on); accept; read the forty
-  logged values; Create; read the forty logged again at the Space Center, and in the
-  created save open the stock difficulty window and look at the same four values. Repeat
+  kerbals on) and a `CommNetParams` value (plasma blackout on); accept; read the
+  logged values; Create; read them logged again at the Space Center, and in the
+  created save open the stock difficulty window and look at the same five values. Repeat
   once with Cancel (the values must stay the defaults). Look at the dialog and the panel at
   UI scale 1.0 and 1.5.
-- **Pass:** the node is byte-identical (after whitespace normalisation) in every file
-  written by every path, with and without KSPCF; the menu entry shows, takes a mouse click
-  and arrow keys plus Enter; the dialog's text field takes a pasted 200-character path;
-
+- **Pass:** the window opens in place of stock's dialog, looks like a stock window, takes a
+  mouse click and arrow keys plus Enter, and leaves the main menu's controls unlocked after
+  every way out (stock's dialog locks them under `newGameDialog`); Singleplayer reaches stock's
+  dialog; the dialog's text field takes a pasted 200-character path;
   the created save loads with the mark present at the reported hook (a proto added before
-  `Game.Start` is instantiated in its target scenes); the difficulty panel opens over the
-  dialog; all four changed values, one per part, come back in the `onDismiss` lines, the
-  other thirty-six keep their defaults, and all four are the values of the created game's
+  `Game.Start` is instantiated in its target scenes); the difficulty panel opens in
+  place of the page, and the page comes back with everything typed on it, after Accept and after
+  Cancel; all five changed values, one per part, come back in the `onDismiss` lines, the
+  other thirty-eight keep their defaults, and all five are the values of the created game's
   parameters at the Space Center; Cancel leaves the defaults; and the panel and the dialog
   follow the stock UI scale; `FlightGlobals.Bodies` is populated at the main menu; the
   tree read at the main menu equals the one the R&D building shows, both patches show as
-  differences, and the dump holds every part of the four sets.
-- **Fallback:** the node is dropped by a path: the mark moves to a side file in the save
-  folder or into Parsek's own scenario node (raise to the owner, since 6.2 chose a
-  separate module so older builds keep it). Menu clone fails: an IMGUI button on the main
-  menu, drawn through the UI-scale host. Difficulty panel fails (it does not open over a mod
-  dialog, or its `DifficultyParams` and `CareerParams` values do not come back): the setup
-  dialog offers the four stock presets instead (Easy, Normal, Moderate, Hard; owner,
-  2026-11-15, question Q-17), and R1-15 takes that shape. If only the two custom nodes do
-  not come back in the callback's object, the panel stays (it covers the first two parts)
-  and R1-10 reads the two nodes with `CustomParams<T>()` from the callback's
-  `GameParameters`, which the decompile shows is the object the panel edits; the spike
-  re-runs the step with that read. If they still do not come back, or do not reach the
-  created game, the presets replace the panel, because a race cannot leave part of its
-  difficulty unrecorded; the spike report says which case holds. Tree read (f) differs from
-  the R&D building's: the check of R1-20 moves to the first Space Center entry, before any
-  save is written, and reads `AssetBase.RnDTechTree.GetTreeNodes()` there.
+  differences, and the dump holds every part of the four sets; and in step (g)'s pictures the
+  copied window cannot be told from a stock dialog at UI scale 1.0 and 1.5 at a normal look (same
+  background, borders, button states and text colors), made once in under 50 ms with under 5 MB
+  of textures.
+- **Fallback:** another mod replaces the same callback, or the button is not reachable: a Harmony
+  prefix on `MainMenu.NewGame` opens the window and Singleplayer lets the original run. Difficulty
+  panel fails (it does not open from a mod dialog, or its `DifficultyParams`, `FlightParams` and
+  `CareerParams` values do not come back): the setup dialog offers the four stock presets instead
+  (Easy, Normal, Moderate, Hard; owner, 2026-11-15, question Q-17), and R1-15 takes that shape. If
+  only the two custom nodes do not come back in the callback's object, the panel stays (it covers
+  the first three parts) and R1-10 reads the two nodes with `CustomParams<T>()` from the callback's
+  `GameParameters`, which the decompile shows is the object the panel edits; the spike re-runs the
+  step with that read. If they still do not come back, or do not reach the created game, the
+  presets replace the panel, because a race cannot leave part of its difficulty unrecorded; the
+  spike report says which case holds. Tree read (f) differs from the R&D building's: the check of
+  R1-20 moves to the first Space Center entry, before any save is written, and reads
+  `AssetBase.RnDTechTree.GetTreeNodes()` there. Skin copy (g) does not look right: R4-09 copies the
+  styles that do and keeps `HighLogic.Skin` for the rest, and the report says which; if the window
+  background itself cannot be copied, the owner sees both pictures and picks.
 - **Artifacts:** checker diff output, lane result JSON, screenshots of the menu and dialog,
+  the skin pictures of step (g) at both scales,
   the content dump of each run of step (f) (the input of R1-19's generator).
-- **Duration:** 1.5 days of agent work, 3.5 hours on the PC (the difficulty panel step adds
+- **Duration:** 2 days of agent work, 4 hours on the PC (the skin copy half an hour; the difficulty
+  panel step adds
   half an hour; four values instead of two take minutes, so the hours stay; step (f) adds
   an hour for its four runs, 2026-11-15).
 - **Proof:** report; lane result.
 - **Registers:** report folder only (the lane exists only on the spike branch).
 - **Size:** M. **Depends on:** S0. **PC:** yes.
-- **Risk:** medium; a Parsek path that rebuilds the scenario list (the crash reconcile,
-  a rewind save copy) is the likeliest loser, and the checker reads every file it writes.
+- **Risk:** medium; the difficulty panel opened from a mod dialog and the sprite copy are the least
+  known steps.
+- **As flown (2026-12-22, 13:46Z to 14:18Z, branch `mp/spike-s6` 2f1025745): answered, everything
+  works.** Final runs, all PASS (checks passed / failed / notes): `_1416_S6-WINDOW` at 1280x720 and
+  `_1418_S6-WINDOW-1080` 91 / 0 / 10 each, `_1407_S6-CREATE` 10 / 0 / 2, `S6-CONTENT` 3 / 0 / 2 four
+  times (`_1409` clean, `_1411` with two planted changes, `_1412` with ReStock, `_1414` with ReStock
+  and ReStock+), and `_1346_S0-UNARMED`. Earlier red runs were faults in the spike's own test code.
+  Pictures and `ANSWERS.md`: `logs\spikes\S6\2026-12-22` on the PC. Steps (a) and (b) were not flown
+  (answered by decompile, 3.3), and no person sat at the screen: the clicks and keys were scripted.
+  - **The window.** It opens in place of stock's, takes arrow keys and Enter, and Singleplayer leads to
+    stock's own window, unchanged. The main menu sleeps behind it and wakes on every way out. A path of
+    200 characters pastes and stays; reading the clipboard can fail once while another program holds it.
+    `PopupDialog.OnDismiss` fires only on Escape, so every button releases the lock itself.
+  - **The difficulty panel.** All five edits come back, Cancel keeps the old values, Escape returns to
+    our page. A click on a preset and Cancel both hand back another settings object, so only the object
+    the panel returns may be used. Stock's own panel runs off the screen at UI scale 1.5 on 1280x720 and
+    at scale 2 on both sizes: Accept and Cancel are then out of reach and only Escape leaves it.
+  - **The pages** fit at UI scale 1.5 and 2. Their layout faults are listed at R1-14.
+  - **Create.** A game with the edited difficulty is created; a bad folder is refused and leaves no save;
+    Continue returns to the game.
+  - **The skin copy** takes 6 to 10 ms and 0.19 MB, once. The switch style is wrong (R4-09).
+  - **The content.** The tech tree at the main menu equals the R&D building's (63 nodes). The check
+    caught both planted changes and nothing else.
+  - **ReStock changes more than looks.** Base cost, mass and thrust stay as in stock. What differs:
+    attach nodes move on four parts (`mk1-3pod` bottom 16 cm, `HeatShield2` top 11.5 cm,
+    `LiquidEngineLV-T91` bottom 8 cm, `liquidEngine` bottom 4 cm; computed from the part files, not
+    measured in the game); 11 engines can also be surface attached; `Size4.EngineAdapter.01` has
+    switchable nodes in place of four fixed ones; `HeatShield0` gains a node and the three kv pods an
+    airlock node; `InflatableAirlock` gains a decoupler; the Clydesdale booster has a second gimbal entry
+    (range 1); 16 engines swivel with a delay. ReStock+ adds 124 parts and also changes stock ones:
+    `miniFuelTank` (cost 70 to 18, less fuel and mass), `LiquidEngineLV-T91` (gimbal 4 to 2) and a
+    decoupler on `LaunchEscapeSystem`. 61 parts have variants that change cost, mass, nodes or modules
+    with ReStock+, 36 in stock. Whether players may mix is the owner's (Q-27).
 
 ### S7 Flag replica with the stock plaque dialog
 
 - **Question:** can a rival's flag be drawn as a replica (flag model, flag texture, click
-  target) that is not a vessel, built the way the code builds a flag, and open the stock
+  target) that is not a vessel, cloned from the stock `flag` part, and open the stock
   plaque dialog with supplied text; what click range feels right. Settles 7.7 readable
   flags and how R3W-24 builds the model; waits: R3W-24, R3W-25.
-- **Change:** `Source/Parsek/InGameTests/Spikes/S7/SpikeS7FlagReplica.cs`. The `flag` part has no
-  `.mu` mesh to clone: its meshes are generated at runtime by the part's
-  `FlagDecalBackground`, which is why `GhostVisualBuilder.SpawnFlagVessel`
-  (`GhostVisualBuilder.cs:1797-1803`) spawns a real flag vessel instead of cloning a model
-  (OV-55). The spike therefore builds the replica the way the code builds a flag, in two
-  variants, and keeps the one that works:
+- **Change:** `Source/Parsek/InGameTests/Spikes/S7/SpikeS7FlagReplica.cs`. Changed
+  2026-12-22: the `flag` part does have a model. Stock's `FlagSite.CreateFlag` instantiates
+  `PartLoader.getPartInfoByName("flag").partPrefab` (decompiled); `FlagDecalBackground` is the 1.12
+  flag PANEL module and the comment in `GhostVisualBuilder.SpawnFlagVessel` that says otherwise is
+  wrong. The spike therefore makes an ordinary ghost clone of the part, painted by the code that
+  paints flags on ghosts today (`GhostVisualBuilder.FlagDecals.cs`). The two variants below are
+  dropped and kept here only as the record:
   - (a) `FlagDecalBackground` outside a vessel: instantiate the `flag` part prefab as a
     plain GameObject (no `Vessel`, no `ProtoVessel`, no `FlagSite` state), set the flag
     URL, let `FlagDecalBackground` generate the meshes, then strip every component but the
@@ -735,46 +887,44 @@ Common to every spike task below:
     save can see it.
   On the kept replica it sets the texture from a flag URL, adds a trigger collider and a
   click handler (`OnMouseUpAsButton` with the camera's `queriesHitTriggers` checked) that
-  calls `FlagPlaqueDialog.Spawn(siteName, plaqueText, onDismiss)`. Test
-  `PlaceReplicaNearActive` (FLIGHT) places it 20 m from the active vessel at ground height,
-  with a variant argument `a` or `b`.
-- **Procedure:** for each variant: place a replica; compare it on screen with a real
-  planted flag beside it; check `FlightGlobals.Vessels` and the next save for it (for (b),
-  also that the source vessel is gone and no `FlagSite` part remains); click it from 2,
+  calls `FlagPlaqueDialog.Spawn(siteName, plaqueText, onDismiss)` with a control lock set
+  before it and cleared in `onDismiss`, as stock's own caller does. Test
+  `PlaceReplicaNearActive` (FLIGHT) places it 20 m from the active vessel at ground height.
+- **Procedure:** place a replica; compare it on screen with a real
+  planted flag beside it; check `FlightGlobals.Vessels` and the next save for it; after closing
+  the dialog check that the vessel's controls answer again; click it from 2,
   10, 50 and 100 m on foot and from a rover; drive a rover through it; fly 10 km away and
   back (floating origin shifts); place one at the moved site of S4b.
-- **Pass:** a variant passes when the replica looks like the real flag beside it (pole,
+- **Pass:** the replica looks like the real flag beside it (pole,
   flag and texture); the dialog shows the supplied site name and text; the replica is in
   no vessel list and no save; it stays within 0.1 m of its lat / lon / alt after 10 km of
-  travel; a rover passes through with zero contacts. The report names the variant R3W-24
-  builds with (prefer (a): no vessel ever exists) and recommends a click range from the
+  travel; a rover passes through with zero contacts. The report recommends a click range from the
   four distances (provisional: clickable within 50 m).
-- **Fallback:** neither variant gives the flag model: a simple pole and quad carrying the
+- **Fallback:** the clone does not give the flag model: a simple pole and quad carrying the
   flag texture, raised to the owner as a look change of 7.7. The stock dialog cannot take
   the text: a `PopupDialog` with the same layout; clicks unreliable: a proximity prompt
   (on EVA within the range).
-- **Artifacts:** screenshots (replica beside a real flag, per variant), the component list
+- **Artifacts:** screenshots (replica beside a real flag), the component list
   of the flag prefab, position drift CSV.
-- **Duration:** 1 day of agent work, 2 hours on the PC (two build variants).
+- **Duration:** half a day of agent work, 1 hour on the PC.
 - **Proof:** report.
 - **Registers:** report folder only.
 - **Size:** S. **Depends on:** S0, S4b (the last step only). **PC:** yes.
-- **Risk:** low for the dialog (its entry point is public, 3.3); medium for the model,
-  since the flag part has no mesh file and `FlagDecalBackground` may need a vessel to run.
+- **Risk:** low; the dialog's entry point is public (3.3) and the model is a stock prefab.
 
 ### S8a File access cost on sync clients (no game)
 
-- **Question:** how long a file open, read, stat, listing and rename take in a folder kept
-  by a sync client, for files that are local, cloud-only (placeholder) and being synced,
-  and on an unreachable network share. It answers the three risks R3E's main-thread guards
-  are built against before S8 runs (r3e section 8): an on-demand placeholder whose first
-  open blocks while the client downloads it (R3E-16 opens one per poll, outside flight:
-  how long does that open stall the Space Center, and does the attribute clear once the
-  open is done?); conflict copies the client writes beside a file with a changed name;
-  and small-file throttling, where a client uploads a burst of many small files slowly or
-  in a different order. Settles 15.9: is a copy worker thread needed (the owner's yes), and
-  the poll numbers. Waits: R6-10, R3E-23 (the copy worker), which run
-  last with it. R3E-16 (the copy-out) and T-02 proceed without it.
+- **Question:** how long a file open, read, stat, listing and rename take in a folder kept by a
+  sync client, for files that are local, cloud-only (placeholder) and being synced, and on an
+  unreachable network share. It answers the three risks R3E's main-thread guards are built against
+  before S8 runs (r3e section 8): an on-demand placeholder whose first open blocks while the client
+  downloads it (R3E-16 asks for it to be kept on the PC first and opens it only when that did not
+  help, outside flight: how long does that open stall the Space Center, and does the attribute
+  clear once the open is done?); conflict copies the client writes beside a file with a changed
+  name; and small-file throttling, where a client uploads a burst of many small files slowly or in
+  a different order. Settles 15.9: is a copy worker thread needed (the owner's yes), and the poll
+  numbers. Waits: R6-10, R3E-23 (the copy worker), which run last with it. R3E-16 (the copy-out)
+  and T-02 proceed without it.
 - **Change:** `spikes/r0/S8/fileaccess.py` (stdlib, Windows): for sizes 10 KB, 1 MB,
   10 MB creates files, waits for upload, sets them cloud-only (the client's own "free up
   space"), then times `os.stat`, `os.scandir`, first `open`, first 4 KB read, full read,
@@ -783,7 +933,11 @@ Common to every spike task below:
   st_file_attributes`. Also: open on `\\10.255.255.1\x` (unreachable) and on a share whose
   host is asleep; rename while the client holds the file; how conflict copies are named;
   a burst of 50 files of 2 KB written at once, timed until the last one is uploaded and
-  the order they arrive in.
+  the order they arrive in. Three checks added 2026-12-22, for R3E-16's "keep on this PC" mark
+  (`FILE_ATTRIBUTE_PINNED`, 0x80000): does each program download an online-only file once its
+  file or its folder carries the mark (OneDrive's documentation says yes; the others are
+  unknown); does a new file in a marked folder inherit it; and does setting it through the game's
+  Mono (`File.SetAttributes`) reach the file system, which S8b runs in the game.
   Writes `<umbrella>/logs/spikes/S8/<date>/fileaccess.csv`.
 - **When:** last in the plan, after the race works end to end on a plain shared folder (a
   local or network folder with no sync program; section 5, "S8 runs last"). Question 10.1
@@ -853,6 +1007,10 @@ Common to every spike task below:
   logs any change of the `CheatOptions` statics (3.3) and of `HackGravity.gravityFactor` (as
   `GravityHackDetector.cs:81` reads it). Plus a normal-play control: the same patches stay armed
   through a scripted ordinary career session.
+  Smaller since 2026-12-22, because main already handles three of them: hack gravity is refused
+  in a Parsek save, the three teleport buttons lead into the teleport test mode (which writes no
+  mark, R3E-08), and debug-menu funds, science and reputation are ledger rows with the reason
+  `Cheating`. For those the spike only confirms what main logs.
 - **Procedure:** (1) Press each debug action N = 3 times; toggle each switch on and off.
   (2) Run the control session: a launch, a contract accept and complete, a science
   transmit, a facility upgrade bought normally, a tech bought normally, a recovery, a
@@ -885,7 +1043,11 @@ Common to every spike task below:
 - **Question:** in real saves, how many `Relative` track sections have a complete
   body-fixed copy (at least two samples covering the section), a partial one, or none, by
   recorder source (active, background, parent-anchored debris, docking, EVA). Settles
-  whether 15.5's "fewer than two samples: not drawn" rule is rare; waits: R3W-04.
+  whether 15.5's "fewer than two samples: not drawn" rule is rare; soft for R3W-04.
+- **Half done (2026-11-16, the committed saves):** 351 relative sections in 74 saves, every one with a
+  body-fixed copy of one sample per frame. 83.2 percent of their seconds are covered end to end; the
+  rest is short gaps at section ends (19.08 s in all, three undocking gaps of 2 to 6 s among them),
+  which R3W-04 now closes. The owner's own saves are still to be counted.
 - **Change:** a manual xUnit test on the spike branch,
   `Source/Parsek.Tests/Spikes/RelativeCopyCensusTests.cs`, shaped like
   `OfflineAnalyzerTests.cs:252` (reads `PARSEK_SPIKE_S10_SAVE`, skips when unset): loads
@@ -915,7 +1077,8 @@ Common to every spike task below:
 
 - **Question:** when a docking or an EVA beside a lander plays from body-fixed copies
   instead of the anchor, how far apart do the two ghosts drift at contact. Settles 15.5's
-  accepted error; waits: R3W-04.
+  accepted error; soft for R3W-04, which is built and measured without the game (within 0.5 m of the own
+  ghost and 0.05 m a frame at contact, over nine committed saves): S10b is now the look at it.
 - **Change:** `Source/Parsek/InGameTests/Spikes/S10/SpikeS10Flatten.cs`: under
   `PARSEK_SPIKE=S10b`, a hand-applied patch forces the candidate check at
   `GhostPlaybackEngine.SectionPositioning.cs:118` to true for every recording (so each
@@ -1008,9 +1171,9 @@ Sessions (one KSP process each, on the spike instance unless named):
 | Session | Spikes | Game | Notes |
 |---------|--------|------|-------|
 | A | S10a (fixtures), S1b tooling PR, KSCSwitcher source read | none | agent work |
-| B | S1b scan | spike-r0, kRPC | needs one kRPC port pair (spike-r0's 50060 / 50061: `--rpc-port 50060 --stream-port 50061`) |
-| C1 | S4a, then S4b, S2, S5 | spike-r0 | one process, Space Center and flight |
-| C2 | S6, S7, S9 | second copy (spike-r0-nodlc is fine; S6 lane can use any, except step (f), which runs on spike-r0-content, a `stock-tree` copy) | no kRPC needed; seam only |
+| B | S1b scan | spike-r0, kRPC | needs one kRPC port pair (spike-r0's 50140 / 50141: `--rpc-port 50140 --stream-port 50141`) |
+| C1 | S4a, S4b, S5 (done 2026-12-22); S2 | a leased `stock-tree` copy | Space Center and flight |
+| C2 | S6 (done 2026-12-22); S9, S7 | second copy (spike-r0-nodlc is fine; S6 lane can use any, except step (f), which runs on spike-r0-content, a `stock-tree` copy) | no kRPC needed; seam only |
 | C3 | S3 | spike-r0 then spike-r0-nodlc | needs both instances |
 | C4 | S10b with S12, S11 | spike-r0 | frame-cost sessions run with nothing else open |
 | D (last) | S8a, then S8b | none for S8a (the owner's PC and its sync clients); spike-r0 for S8b | after the end-to-end race on a plain folder; S8b is a frame-cost session |
@@ -1020,8 +1183,8 @@ Which run at the same time on two or three game copies:
 - B (kRPC) on one copy while C2 (seam, no kRPC) runs on another. Two kRPC sessions cannot
   share one port pair, so at most one kRPC session at a time unless the second copy's
   `settings.cfg` is stamped with its own pair, the way `run.py` stamps a slot.
-- C1 and C2 on two copies once S4a is done.
-- Never in parallel: S5's frame cost, S8b and S11. Their numbers need an otherwise idle PC.
+- C1 and C2 on two copies (S4a is done).
+- Never in parallel: S8b and S11. Their numbers need an otherwise idle PC.
 - The harness machine lock covers `run.py`, `provision.py` and `harness/tools/parallel_runner.py`,
   and slot children hold slot locks (`automation/.ksp-slot-<slot>.lock`); spike sessions launched by
   hand take neither, so the owner does not run a harness tier while a spike session runs (the zombie
@@ -1035,15 +1198,14 @@ registers its patches through one list there, so S0 lands first and each spike a
 
 Order that unblocks the most downstream planning:
 
-1. Day 1: S0; S4a; S6; S9; S10a; S1b scan (raw grids). About 9 hours on the PC.
-2. Day 2: S4b; S1b scoring with S4a's radius; S2 steps 1 to 3. About 5.5 hours.
-3. Day 3: S5; S7; S2 step 4 (it needs S5's copy). About 5 hours.
-4. Day 4: S3; S10b with S12; S11. About 5 hours.
+1. Done 2026-12-22: S0, S4a, S4b, S5, S6, unattended, in about an hour of flights.
+2. Next: S2 with its step 4, then S9.
+3. Then S1b (before R2-12 pins the site numbers), S7, S3.
+4. Then S10b with S12, S11 and the owner-saves half of S10a.
 5. Then S13.
 
-About 25 hours on the PC over four days (the Duration lines of the day-plan spikes sum to
-24.7 h; S4a's turn-back step and S6's difficulty panel step added an hour on 2026-11-15, and
-S6's content table step another hour).
+About 12 hours on the PC are left by the Duration lines. The first four spikes took a small part of
+theirs, because they ran as unattended lanes; writing the rest that way is worth the agent time.
 
 **S8 runs last.** The owner's instruction (2026-11-14, on question 10.1 / Q-03): "leave this
 at the end, its an external dependency". S8a and S8b leave the day plan and become the last
@@ -1054,10 +1216,10 @@ main-thread form with the design's default poll numbers, and what waits on S8 mo
 R3E-23 (the copy worker, also gated on question Q-18) and R6-10 (poll tuning). S8 adds about
 3 hours on the PC (S8a 2 h with no KSP, S8b 1 h).
 
-S4a and S6 first because R2 and R1 are the first feature phases and their hooks depend on
-them (S4a: R1-04, R2-01, R2-05, P1-03; S6: R1-03); S9 early because the A3 capture
-(R3E-09) lands in R3 and cannot be rebuilt later. S7 runs after S4b (day 2), which its
-last step needs.
+S4a, S4b and S5 came first (full review, 2026-12-22), because moving the space center was the one
+part of the race with no agreed second choice. It works. S6 followed the same day and works too, so
+R1's screens wait for no spike. S9 stays early because the A3 capture
+(R3E-09) lands in R3 and cannot be rebuilt later. S7 runs after S4b, which its last step needs.
 
 ## 6. Tests and proof
 
@@ -1077,8 +1239,8 @@ branch, so no committed batch tally moves (the hlib tally gate reads the committ
 
 ### 6.3 Harness
 
-One spike lane, `SPIKE-S6-mark-survives`, on the spike branch only, run with
-`run.py --id SPIKE-S6-mark-survives` against the spike instance by the owner. S1b uses the
+The spike lanes exist on the spike branches only (`SPIKE-S4A-WAYS` to `S6-CONTENT`; the planned
+`SPIKE-S6-mark-survives` was not needed). S1b uses the
 existing scan tool. Nothing lands in `harness/scenarios/` on `multiplayer`.
 
 What needs the owner's PC: every spike except S10a over committed fixtures and the S1b
@@ -1134,7 +1296,7 @@ KSP 1.12.5, DLCs <yes/no>, mods <list from the instance manifest>
   would red on S8b's thread; it is a spike-branch-only fact, recorded in the S8 report as
   "the real copy worker needs one allowlist line and the owner's yes".
 - Save format: no change. The S6 mark lives only in a hand-staged spike save.
-- GUI gates: no change on `multiplayer`. S6's menu entry and dialog exist only on the spike
+- GUI gates: no change on `multiplayer`. S6's windows exist only on the spike
   branch; the real ones are R1's and carry the GUI registrations of 15.14.
 - S1b tooling PR: `harness/README.md` tool section in the same PR; no CHANGELOG entry
   (no player-visible change); no todo item.
@@ -1153,12 +1315,12 @@ KSP 1.12.5, DLCs <yes/no>, mods <list from the instance manifest>
   `rmdir` command and the check after it (S0).
 - Spike sessions and harness runs collide on one PC. Mitigation: section 5 (no tier while
   a spike session runs; kRPC one at a time).
-- KSPCommunityFixes changes a stock behaviour a spike measures (save writing in S6).
+- KSPCommunityFixes changes a stock behaviour a spike measures (save writing).
   Mitigation: S6 runs with and without it; other spikes record the mod list in the report.
 - A spike passes on low graphics and fails on the owner's normal settings. Mitigation: the
   spike profile drops the graphics overrides; frame-cost spikes record the settings.
-- S4b works only from a hook Parsek does not own (before `PSystemSetup`), so R2 needs a
-  different design. Noticed by S4a's event order table before S4b is written.
+- (Did not happen, 2026-12-22: the scene request is early enough.) S4b works only from a hook Parsek
+  does not own, so R2 needs a different design.
 - A spike's numbers are read from the wrong DLL. Mitigation: every report names the
   deployed DLL hash pinned in S0's procedure.
 - Survey coordinates drift from S1b's final rows after other spikes ran at the provisional
@@ -1196,22 +1358,24 @@ KSP 1.12.5, DLCs <yes/no>, mods <list from the instance manifest>
    confirm from the DLL (biome names live in the planet's config, not the code). kRPC's
    `biome_at` may differ from stock `ScienceUtil.GetExperimentBiome` (radians, 3.3). The
    plan takes biomes from the stock function in game (S2), never from the survey.
-7. **"Sample heights on two machines"** (section 12, S5) is planned as two processes on
-   one PC; heights are a function of the same data and code. A second machine is a
-   cross-check when a second tester exists, not a gate. Settled: two processes on one PC
+7. (Answered 2026-12-22: identical to the last bit.) **"Sample heights on two machines"** (section 12,
+   S5) is planned as two processes on one PC; heights are a function of the same data and code. A second
+   machine is a cross-check when a second tester exists, not a gate. Settled: two processes on one PC
    gate it; R2-02 takes that reading (DC-091).
 8. **"The KSC area biome is in the biome map"** (section 12) is a hypothesis: the KSC
    science names may come from tagged colliders (`SetLandedAt`) and mini-biomes rather than
    the map. S2 measures both; R2-09 and R2-10 wait on it.
 9. **Two spawn-point classes.** The 7.3 moving checklist says "launch site spawn points";
    stock has `LaunchSite.SpawnPoint` and `PSystemSetup.SpaceCenterFacility.SpawnPoint`,
-   each caching lat / lon / alt (3.3). S4b resets both.
+   each caching lat / lon / alt (3.3). Only the second belongs to the KSC and moves with it
+   (`SetSpawnPointsLatLonAlt`); S4b's launch points were right to 1.35 m with it.
 10. **The plaque dialog takes supplied text.** `FlagPlaqueDialog.Spawn(siteName,
     plaqueText, onDismiss)` is public static (3.3), so S7 is smaller than section 12
     suggests. Settled for the model half: the flag part has no mesh file, so S7 builds the
     replica through `FlagDecalBackground` or from a real flag vessel, never from a prefab
-    model (OV-55).
-11. **S6 as written covers stock only.** Parsek itself rewrites saves (rewind save copies,
+    model (OV-55). Reversed 2026-12-22: the part has a model and S7 clones it.
+11. (Settled 2026-12-22 by the decompile, 3.3: every one of these paths keeps the node.) **S6
+    as written covers stock only.** Parsek itself rewrites saves (rewind save copies,
     the Discard Re-fly persistent.sfs write, the crash reconcile). S6 checks those too.
 12. **15.13 costs have no spike except S5.** S11 measures per-ghost frame cost and the
     lazy first open.

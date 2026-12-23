@@ -34,7 +34,7 @@ id = "FW-11-far-watch-node-return-ship-recording"
 #              ReturnPoint), and the forced-return message names the node; the leg then
 #              runs on as a normal warp (FW-4's measured behaviour for the Danger return).
 #   then       SpinVessel 0.2 (an attitude change, the post-switch trigger the hand-back
-#              re-armed), WarpToUT 1x for 60 s, RecordingState, StopRecording, CommitTree.
+#              re-armed), WarpToUT 1x for 25 s, RecordingState, StopRecording, CommitTree.
 #
 # WHAT IT PROVES:
 #   1. 13 #22 / 8.5: a maneuver node on the ship sets the return point (`return point set
@@ -61,13 +61,13 @@ id = "FW-11-far-watch-node-return-ship-recording"
 #   1 reuse: FW-5's host and epochs; a separate lane because FW-5 discards the ship's
 #     tree and starts on another body.
 #   2 no idle waits: explicit-UT WarpToUT legs.
-#   3 minimal dwells: the 60 s 1x leg after the promotion gives the recorder samples to
-#     commit; tighten after a flight.
+#   3 minimal dwells: the 25 s 1x leg after the promotion gives the recorder samples to
+#     commit (the promotion is accepted 0.5 s into it).
 #   4/5 not applicable.
 #   6 fail fast: retry "none".
 #   7 tight windows: recordings count pinned at 10 (computed above).
 #   8 tier: operator until measured. Estimated wall about 7 min (load, TimeJump, the
-#     return point at about 220 s of game time under warp, a 60 s 1x leg, commit).
+#     return point at about 220 s of game time under warp, a 25 s 1x leg, commit).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
@@ -104,7 +104,7 @@ steps = [
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   # The post-switch trigger the hand-back re-armed: an attitude change.
   { cmd = "SpinVessel", args = { rate = "0.2" },                             expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "297060", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "297025", maxRate = "1" },                expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },

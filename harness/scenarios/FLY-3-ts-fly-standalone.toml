@@ -36,6 +36,7 @@ steps = [
   { cmd = "SetSetting",               args = { name = "verboseLogging", value = "true" },       expect = "OK" },
   { cmd = "SetSetting",               args = { name = "autoRecordOnLaunch", value = "false" },  expect = "OK" },
   { cmd = "SimulateStockSwitchClick", args = { site = "ts", vessel = "Kerbal X Probe" },        expect = "OK", budget = 300 },
+  { cmd = "ListHandles",              args = { kind = "chains" },                               expect = "OK" },
   { cmd = "RecordingState",                                                                     expect = "OK" },
   { cmd = "StopRecording",                                                                      expect = "OK" },
   { cmd = "FlushAndQuit",                                                                       expect = "OK" },
@@ -62,6 +63,9 @@ required = [
   "\\[SwitchSegment\\] route=standalone intentId=\\S+ .*focusedPid=2614652043",
   "\\[SwitchIntent\\] cleared: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 reason=consumed-into-segment",
   "switchclick complete site=ts targetPid=2614652043 targetName=Kerbal X Probe intentId=\\S+ route=stock-fly-control activeVesselPid=2614652043 switched=true",
+  # The flight entry ran the timeline setup (todo TS-FLY-SKIPS-SCENE-SETUP): `evaluated=false`
+  # means OnFlightReady returned after the Fly segment, before the ghost chains and the holds.
+  "listhandles kind=chains count=0 truncated=false evaluated=true",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

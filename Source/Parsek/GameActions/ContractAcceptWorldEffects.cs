@@ -812,6 +812,18 @@ namespace Parsek
                 (t.VesselName != null ? " vesselName='" + t.VesselName + "'" : "");
         }
 
+        /// <summary>
+        /// Whether a silently closed experimental part test gives one R&amp;D count back (what
+        /// stock's <c>PartTest.OnFinished</c> does). Only a count beyond what the other Active
+        /// experimental tests of the part hold is this contract's own: a contract rebuilt while
+        /// the timeline resolves it never got one (<see cref="ExperimentalPartDecision.CommittedResolution"/>),
+        /// and taking another test's loan would lock its part. A negative count = not readable.
+        /// </summary>
+        internal static bool ShouldReturnExperimentalPart(bool partIsExperimental, int count, int otherTests)
+        {
+            return partIsExperimental && count > 0 && count > otherTests;
+        }
+
         internal static string DescribeExperimentalTarget(ExperimentalPartTarget t, int count, int otherTests)
         {
             if (!t.Readable)

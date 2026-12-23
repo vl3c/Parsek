@@ -97,7 +97,20 @@ namespace Parsek
             return substitute;
         }
 
+        /// <summary>Whether this install has the part, by the lookups a ghost build uses. Quiet, for a
+        /// caller that asks before it builds.</summary>
+        internal static bool IsPartInstalled(string partName) => FindAvailablePart(partName) != null;
+
         internal static AvailablePart ResolveAvailablePart(string partName)
+        {
+            AvailablePart ap = FindAvailablePart(partName);
+            if (ap == null && !string.IsNullOrWhiteSpace(partName)
+                && PartLoader.LoadedPartsList != null && PartLoader.LoadedPartsList.Count > 0)
+                ParsekLog.Warn("GhostVisual", $"ResolveAvailablePart failed for '{partName}' — all lookups exhausted (direct, dotted, underscored, brute-force)");
+            return ap;
+        }
+
+        private static AvailablePart FindAvailablePart(string partName)
         {
             if (string.IsNullOrEmpty(partName))
                 return null;
@@ -144,7 +157,6 @@ namespace Parsek
                 }
             }
 
-            ParsekLog.Warn("GhostVisual", $"ResolveAvailablePart failed for '{partName}' — all lookups exhausted (direct, dotted, underscored, brute-force)");
             return null;
         }
 

@@ -339,7 +339,7 @@ namespace Parsek.Tests.Logistics
             RouteCandidate candidate = Assert.Single(sealedCandidates);
             Assert.Same(tree, candidate.Tree);
             Assert.True(candidate.Analysis.IsEligible);
-            Assert.Empty(RouteCandidateFinder.DeriveNearMisses(trees));
+            Assert.Empty(NearMissDerivation.Derive(trees));
 
             // Re-open the dock-merged child: the proof can still change, so the
             // tree stops being a candidate and becomes a not-sealed near-miss.
@@ -347,7 +347,7 @@ namespace Parsek.Tests.Logistics
 
             Assert.Empty(RouteCandidateFinder.DeriveCandidates(trees, noRoutes));
 
-            RouteNearMiss nearMiss = Assert.Single(RouteCandidateFinder.DeriveNearMisses(trees));
+            RouteNearMiss nearMiss = Assert.Single(NearMissDerivation.Derive(trees));
             Assert.Same(tree, nearMiss.Tree);
             Assert.True(nearMiss.NotSealed);
             Assert.Equal(1, nearMiss.ReflyableCount);
