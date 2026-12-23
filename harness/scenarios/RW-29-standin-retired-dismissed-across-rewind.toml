@@ -1,6 +1,6 @@
 schema = 1
 id = "RW-29-standin-retired-dismissed-across-rewind"
-# NIGHTLY (seam lane on a committed career fixture). AUTHORED 2026-12-22, NEVER FLOWN (todo
+# NIGHTLY (seam lane on a committed career fixture). LIVE-PROVEN 2026-12-23 (todo
 # STAND-IN-WHO-FLEW-IS-DELETED, owner ruling 2026-12-22: a stand-in who flew a committed mission
 # stays on the roster once the original kerbal is back, greyed, free of charge, dismissable).
 #
@@ -43,9 +43,9 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 #   [KerbalsModule] Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Crew)   (after rewind 2)
 #   kscaction refused action=sack-kerbal reason=unknown-kerbal target=Debwig Kerman   (after the reload)
 #
-# FIRST-FLIGHT READINGS: (1) B must leave the editor before UT 480 (rewind 1 lands ~85 s earlier);
-# (2) the Space Center clock runs at 1x through the screens: after rewind 2 the capture must come
-# before UT 480; (3) raw=5 is the host's four plus Debwig.
+# FLOWN 2026-12-23 on stock-tree from an uncommitted copy of this spec with the same added row:
+# red on a2903a3f2 (`_0705`, both attempts: deleted, then unknown-kerbal), PASS on d74642a01
+# (`_0657`, attempt 1; A's recovery at UT 480.4).
 #
 # FAST-LANE CHECKLIST: (1) RW-14 (operator, stock-tree) dismisses Bob, who stands in for nobody;
 # EVA-24's host keeps Jeb held by its older flight for good, so neither can host this; (2) every

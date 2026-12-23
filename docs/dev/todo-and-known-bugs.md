@@ -382,14 +382,14 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ~~STAND-IN-WHO-FLEW-IS-DELETED: a stand-in who flew a committed flight, and is now home, is removed from the roster like an unused one~~ DONE 2026-12-22 (FILED 2026-12-22, by reading, from REWIND-CREW-XP-LOST-TO-STAND-IN; career, low; branch `claude/review-standin-retired`; xUnit; flight owed)
+## ~~STAND-IN-WHO-FLEW-IS-DELETED: a stand-in who flew a committed flight, and is now home, is removed from the roster like an unused one~~ DONE 2026-12-22 (FILED 2026-12-22, by reading, from REWIND-CREW-XP-LOST-TO-STAND-IN; career, low; PR 3478; xUnit and flown)
 
 - What it was: a stand-in's seat carries his owner's name in the snapshots, so a stand-in who flew read as unused. `ApplyToRoster` deleted him when the owner was free again, and `CrewReservationManager.CleanUpReplacement` at every spawn that seated the owner. An older recording could still retire one, for good: he filled a crew place and could not be dismissed.
 - Owner ruling 2026-12-22 (card, "Keep, greyed out, can be dismissed"): he stays in the Astronaut Complex but cannot fly, costs no crew place and no higher hire price, and the player can dismiss him; one who is already gone stays gone; permanent losses (9.5) keep their rules.
 - Built (design 9.4, `KerbalsModule.StandInExit.cs`): "flew" also counts the seat record; `StandInSeatCount` leaves the retired out; a dismissal is remembered by its own `KerbalDismissal` ledger row, which takes him out of the chain from its date on, so nothing new is saved. Before that date (after a rewind) he stands in again.
 - Simplified after two reviews (2026-12-23): a dismissed stand-in leaves the roster at once and for good, instead of waiting among the applicants. So he can never be hired back, a stand-in's seat is always the original kerbal's, and no rule has to ask whose kerbal he was when. A new applicant with a gone stand-in's name is told apart by stock's own give-up date (`UTaR`), which a stand-in never has. A dismissal waits for a ship of his that has still to appear; one that never will holds nothing. He cannot be dismissed while he is aboard a ship.
 - Left as it is: flights of a kerbal the player hired who happens to carry the name of a gone stand-in are filed under the original kerbal, because the chain still lists the name (older recordings need it). Same as before this change; it takes stock drawing the same random name.
-- Tests: `RetiredStandInTests.cs`. Flight owed: `RW-29-standin-retired-dismissed-across-rewind`, red on the commit that adds it (`Stand-in 'Debwig Kerman' displaced -> deleted (unused)`), green on the fix (`displaced -> retired (used in recording)`, `Active crew count: raw=5 seatSharingPairs=0 result=4 retired=1`, `Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Applicant)`, and `(was Crew)` after the second rewind).
+- Tests: `RetiredStandInTests.cs`. Flown 2026-12-23: `RW-29-standin-retired-dismissed-across-rewind` red on a2903a3f2 (`Stand-in 'Debwig Kerman' displaced -> deleted (unused)`) and green on d74642a01, with EVA-6, EVA-21 to EVA-24, RLH-6, SEAT-3, CL-4 and RW-12, and RW-14 and KB-5 without their mouse steps. Owed: `GUI-28-census-stock-screens`, which needs the mouse.
 
 ---
 
