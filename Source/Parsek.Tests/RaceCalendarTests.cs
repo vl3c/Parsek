@@ -111,5 +111,17 @@ namespace Parsek.Tests
             Assert.Equal(text, race.Calendar);
             Assert.Equal(text, plan.Link.Calendar);
         }
+
+        [Fact]
+        public void DatesAreEqual_InTheSameWholeSecond()
+        {
+            Assert.True(RaceCalendar.SameSecond(43300, 43300.999));
+            Assert.False(RaceCalendar.SameSecond(43300.999, 43301));
+            Assert.True(RaceCalendar.SameSecond(0, 0.5));
+            foreach (double ut in new[] { 0, 0.1, 1e12 })
+                Assert.True(RaceCalendar.IsValidDate(ut));
+            foreach (double ut in new[] { -0.1, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+                Assert.False(RaceCalendar.IsValidDate(ut));
+        }
     }
 }

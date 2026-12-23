@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -58,12 +59,15 @@ namespace Parsek
         /// Starts this session's exchange; <see cref="RaceSyncDriver.OnSessionStart"/> says when.
         /// </summary>
         /// <param name="memory">Of this save and player.</param>
-        internal void StartSync(IPublicStateSource source, SyncMemory memory)
+        /// <param name="knownBodies"><see cref="SyncInputs.KnownBodies"/>.</param>
+        internal void StartSync(IPublicStateSource source, SyncMemory memory, ICollection<string> knownBodies)
         {
             Sync.OnSessionStart(source, new RaceClock(), new SyncInputs
             {
                 PlayerId = Link.PlayerId,
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
+                Race = Manifest,
+                KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 LastStandingDigest = Local?.LastStandingDigest,
                 Memory = memory,

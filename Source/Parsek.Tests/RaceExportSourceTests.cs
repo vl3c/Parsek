@@ -287,11 +287,12 @@ namespace Parsek.Tests
         }
 
         /// <summary>One scene of a race save: a session of its own, as the race scenario opens it.</summary>
-        private static void Scene(ParsekRaceBoot boot, RaceFolder race)
+        private static RaceSession Scene(ParsekRaceBoot boot, RaceFolder race, GameScenes scene = GameScenes.SPACECENTER, string save = "save")
         {
             RaceSession session = RaceSession.Open(RaceSessionTests.Link(), race);
-            boot.StartSync(session, "save");
+            boot.StartSync(session, scene, save);
             while (session.Sync.Step()) { }
+            return session;
         }
 
         private static Standing NewestOwn(IRaceFolder race)
@@ -355,6 +356,15 @@ namespace Parsek.Tests
                 Scene(boot, race);
                 Assert.Equal(before, Directory.GetFiles(save, "*", SearchOption.AllDirectories));
                 Assert.DoesNotContain(before, p => p.EndsWith(".tmp"));
+
+                // A flight shares nothing and shows the board of the scene before it, of the same save only.
+                RaceBoard board = Scene(boot, race).Runtime.Board;
+                Assert.NotNull(board);
+                AddTree("t-d", SavedFlight(folder, "d"));
+                before = Directory.GetFiles(save, "*", SearchOption.AllDirectories);
+                Assert.Same(board, Scene(boot, race, GameScenes.FLIGHT).Runtime.Board);
+                Assert.Equal(before, Directory.GetFiles(save, "*", SearchOption.AllDirectories));
+                Assert.Null(Scene(boot, race, GameScenes.FLIGHT, "other").Runtime.Board);
             }
             finally
             {

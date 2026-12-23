@@ -105,6 +105,17 @@ namespace Parsek
         void ReleaseInputLock();
     }
 
+    // The Space Race window: there in a running race only, which CanOpen says.
+    internal interface ISpaceRaceWindow
+    {
+        bool CanOpen { get; }
+        bool IsOpen { get; set; }
+        void DrawIfOpen(Rect mainWindowRect);
+        void ReleaseInputLock();
+        /// <summary>Frees the pictures the window is drawn with, at the end of the scene.</summary>
+        void DropLook();
+    }
+
     // The window set as ParsekUI receives it from its constructor's build callback.
     internal interface IParsekUIWindows
     {
@@ -119,6 +130,7 @@ namespace Parsek
         IStructureLogWindow RouteHistory { get; }
         IMissionProfileWindow MissionProfile { get; }
         IRouteTrimWindow RouteTrim { get; }
+        ISpaceRaceWindow SpaceRace { get; }
         // The sub-windows and pickers the Esc key and the main window's close reach.
         IList<EscClosableWindow> EscClosableSubWindows { get; }
         // The sub-windows a hide remembers and a show reopens (ParsekWindowLayout).

@@ -387,6 +387,14 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (op == UiActionOp.Open && spec.Name == TestCommandUiAction.SpaceRaceWindow && !SpaceRaceWindowUI.HasRace)
+            {
+                ParsekLog.Warn(Tag, "uiaction rejected reason="
+                    + TestCommandUiAction.WindowRaceOnlyReason + $" window={spec.Name}");
+                SetExecResult("REJECTED", null, $"{TestCommandUiAction.WindowRaceOnlyReason} window={spec.Name}");
+                return;
+            }
+
             UiWindowHandle handle = ResolveWindowHandle(ui, spec.Name);
 
             // D2: the three ops that exist to produce a PICTURE refuse over a window whose
@@ -1122,6 +1130,16 @@ namespace Parsek.TestCommands
                                   minW: RouteTrimWindowUI.MinWindowWidth,
                                   minH: RouteTrimWindowUI.MinWindowHeight,
                                   windowId: () => RouteTrimWindowUI.WindowIdKey.GetHashCode());
+                }
+                case TestCommandUiAction.SpaceRaceWindow:
+                {
+                    SpaceRaceWindowUI w = ParsekWindowSet.Of(ui).GetSpaceRaceUI();
+                    return Handle(() => w.IsOpen, v => w.IsOpen = v,
+                                  () => w.WindowRectForTesting, r => w.WindowRectForTesting = r,
+                                  () => w.SelectedTabForTesting, i => w.SelectedTabForTesting = i,
+                                  SpaceRaceWindowUI.MinWindowWidth,
+                                  SpaceRaceWindowUI.MinWindowHeight,
+                                  () => SpaceRaceWindowUI.WindowIdKey.GetHashCode());
                 }
                 case TestCommandUiAction.SettingsWindow:
                 {

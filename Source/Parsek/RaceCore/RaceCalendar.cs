@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 
 namespace Parsek
@@ -5,8 +6,8 @@ namespace Parsek
     /// <summary>
     /// The race's calendar (design 6.6): how long a displayed day is, and the rule that game dates
     /// are compared to the exact second. The calendar is the creator's, stock's or a planet pack's, and
-    /// travels in the race file, so every player reads one board whatever their own game shows. Display
-    /// only: no date is compared through it.
+    /// travels in the race file, so every player reads one board whatever their own game shows. It is for
+    /// display only: <see cref="SameSecond"/> does not ask it.
     /// </summary>
     internal static class RaceCalendar
     {
@@ -52,6 +53,21 @@ namespace Parsek
                 : !TryRead(calendar, out read) ? RaceSetupReasons.CalendarUnknown
                 : null;
             return reason == null;
+        }
+
+        /// <summary>
+        /// Two dates are equal when they fall in the same whole second of game time (design 6.6), whatever
+        /// calendar shows them.
+        /// </summary>
+        internal static bool SameSecond(double a, double b)
+        {
+            return Math.Floor(a) == Math.Floor(b);
+        }
+
+        /// <summary>False for a date no game has.</summary>
+        internal static bool IsValidDate(double ut)
+        {
+            return ut >= 0 && !double.IsInfinity(ut);
         }
 
         private static string Lengths(GameCalendar calendar)
