@@ -1526,7 +1526,7 @@ KSP uses Unity's single-precision float coordinate system with the scene origin 
 | Visual | 10 to 120 km (`GhostVisualRangeMeters`) |
 | Beyond | past 120 km |
 
-The first zone is wider than KSP's 2.3 km physics bubble on purpose: engine plumes and smoke are visible from several km. The 2.3 km bubble still sets relative-frame anchoring and background sampling, never what a ghost looks like.
+The first zone is wider than KSP's 2.3 km physics bubble on purpose: engine plumes and smoke are visible from several km. The 2.3 km bubble still sets relative-frame anchoring and background sampling. For looks it decides only two things: which ghosts wear the full reentry fire, and which few stay drawn above 50x warp.
 
 ### 11.3 Ghost Rendering Rules
 
@@ -2009,7 +2009,7 @@ The problem: spawn tracking is restored from the save *before* vessel stripping 
 
 **Fix:** `ReconcileSpawnStateAfterStrip` runs after all vessel strip operations complete. It collects the identities of the surviving vessels from flightState, then iterates all recordings: any recording whose spawned vessel is not among them has its spawn tracking reset (`Recording.ClearTransientSpawnState`). The ghost replays normally and re-triggers the spawn at EndUT.
 
-Every path that removes vessels calls it: the revert and the plain rewind in ParsekScenario, the two vessel-hold passes (`ParsekScenario.RewindVesselHold.cs`), and the Re-Fly start (`RewindInvoker.StripActivate.cs`).
+These load paths call it: the revert and the plain rewind in ParsekScenario, the two vessel-hold passes (`ParsekScenario.RewindVesselHold.cs`), and the Re-Fly start (`RewindInvoker.StripActivate.cs`).
 
 ---
 
@@ -2182,7 +2182,7 @@ A rewind save or rewind point file stays as long as any save file in the folder,
 
 Rewind-to-Separation lets the player roll a mission back to a decoupler/undock separation point and re-fly a fork of a committed subtree. This is the mechanism that makes recording immutability append-only (Section 14.1) rather than absolute: a committed subtree can be superseded by a re-flown fork, with the superseded rows retained and marked, never mutated. The full model - preconditions, crash-recovery journal, and effective-state resolution - lives in [`parsek-rewind-to-separation-design.md`](parsek-rewind-to-separation-design.md); the summary:
 
-- **Invocation** (`RewindInvoker`): a gate of eight checks (rewind design section 6.8) comes first; then it captures a pre-load reconciliation bundle, copies a Rewind-Point (RP) quicksave to the save root, and on load restores/strips/activates state, writes an atomic provisional, and drops a `ReFlySessionMarker`.
+- **Invocation** (`RewindInvoker`): a gate of twelve checks (rewind design section 6.8) comes first; then it captures a pre-load reconciliation bundle, copies a Rewind-Point (RP) quicksave to the save root, and on load restores/strips/activates state, writes an atomic provisional, and drops a `ReFlySessionMarker`.
 - **Subtree supersede** (`SupersedeCommit`, `RecordingTreeSplitter`): the re-flown fork appends `RecordingSupersedeRelation` rows for the superseded subtree, splitting the closure-root recording into a kept pre-rewind HEAD and a superseded post-rewind TIP. Superseded rows are retained, never deleted.
 - **Merge journal** (`MergeJournalOrchestrator`, `LoadTimeSweep`): the merge is driven through crash-recovery checkpoints; after a crash the next load always finishes the merge (it never rolls back), and a load-time sweep validates the marker and discards zombie provisionals.
 - **Effective state** (`EffectiveState`): visibility and ledger reads resolve through the Effective Recording Set / Effective Ledger Set (ERS/ELS), which walk supersede relations so only the winning fork is surfaced.

@@ -3,7 +3,7 @@
 Status (2026-12-07): BUILT and live-proven. `SplitRuleVersionCurrent` is 4, so every flight
 committed since 2026-12-06 is cut by these rules; the three proof lanes passed on 2026-12-07 and
 the fixture `mun-landing-recorded-v4` is harvested and pinned (7.3 step 5, "Flown").
-Four lanes (CS-5, CS-6, CS-7, KSS-1) still owe their first version-4 flight (todo
+CS-7 and KSS-1 still owe their first version-4 flight, CS-5 a green one on its corrected count (todo
 PROFILE-SECTION-EDGE-UNKNOWN-ORBIT).
 Design status: Phase 0 measured 2026-12-04 (section 11: the judgment as pure code called only from
 measurement tests, nothing dispatched; gates: edge kinds PASS, re-aim PASS for variant A, R3 PASS,
