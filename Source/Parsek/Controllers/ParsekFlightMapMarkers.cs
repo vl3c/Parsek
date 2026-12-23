@@ -941,7 +941,9 @@ namespace Parsek
             LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 recordingIndex, liveUT, headUT, committed, units, turnBackCache);
             return resolver.TryResolve(
-                rec, recordingIndex, headUT, 0.0, ref cachedIndex, out placement, turnBack);
+                rec, recordingIndex, headUT,
+                GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, units),
+                ref cachedIndex, out placement, turnBack);
         }
 
         /// <summary>

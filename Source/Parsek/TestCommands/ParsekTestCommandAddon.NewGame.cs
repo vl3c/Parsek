@@ -119,7 +119,34 @@ namespace Parsek.TestCommands
         private void LeaveForNewGame(NewGamePending pending, string save)
         {
             bool switchesSave = !string.Equals(pending.Save, save, StringComparison.Ordinal);
+            string sceneName = HighLogic.LoadedScene.ToString(), why;
+            string gate = DecideLeaveSpaceCenter(save, out why);
+            if (gate != null)
+            {
+                ParsekLog.Warn(Tag, $"newgame rejected reason={gate} {why}");
+                SetExecResult("REJECTED", null, gate + " scene=" + sceneName);
+                return;
+            }
 
+            ParsekLog.Info(Tag, TestCommandNewGame.FormatStartLine(pending.Mode, pending.Preset, save, sceneName,
+                switchesSave ? pending.Save : null));
+
+            bool saved = SaveBeforeLeavingSpaceCenter("newgame");
+            ParsekLog.Info(Tag,
+                $"newgame quit to main menu: persisted={Bool(saved)} save={HighLogic.SaveFolder} " +
+                "analytics=skipped(internal) - requesting MAINMENU");
+
+            newGamePending = pending;
+            HighLogic.LoadScene(GameScenes.MAINMENU);
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        /// <summary>
+        /// Whether the Space Center can be left for the main menu now: the REJECTED reason, null to go.
+        /// Shared by the verbs that do it; <paramref name="save"/> is the save the command names.
+        /// </summary>
+        private static string DecideLeaveSpaceCenter(string save, out string why)
+        {
             ParsekScenario scenario = ParsekScenario.Instance;
             ParsekFlight flight = ParsekFlight.Instance;
             string sceneName = HighLogic.LoadedScene.ToString();
@@ -139,41 +166,32 @@ namespace Parsek.TestCommands
                 MapScene(HighLogic.LoadedScene), loadedSave, save, canLeave, recorderLive,
                 hasActiveTree, hasPendingTree, mergeDialogPending, reFlySession, switchSession,
                 mergeJournal);
-            if (gate != null)
-            {
-                string why = "scene=" + sceneName + " save=" + save + " loadedSave=" + (loadedSave ?? string.Empty)
-                    + " canLeaveToMainMenu=" + Bool(canLeave) + " recorderLive=" + Bool(recorderLive)
-                    + " activeTree=" + Bool(hasActiveTree) + " pendingTree=" + Bool(hasPendingTree)
-                    + " mergeDialogPending=" + Bool(mergeDialogPending) + " reFlySession=" + Bool(reFlySession)
-                    + " switchSegmentSession=" + Bool(switchSession) + " mergeJournal=" + Bool(mergeJournal);
-                ParsekLog.Warn(Tag, $"newgame rejected reason={gate} {why}");
-                SetExecResult("REJECTED", null, gate + " scene=" + sceneName);
-                return;
-            }
+            why = "scene=" + sceneName + " save=" + save + " loadedSave=" + (loadedSave ?? string.Empty)
+                + " canLeaveToMainMenu=" + Bool(canLeave) + " recorderLive=" + Bool(recorderLive)
+                + " activeTree=" + Bool(hasActiveTree) + " pendingTree=" + Bool(hasPendingTree)
+                + " mergeDialogPending=" + Bool(mergeDialogPending) + " reFlySession=" + Bool(reFlySession)
+                + " switchSegmentSession=" + Bool(switchSession) + " mergeJournal=" + Bool(mergeJournal);
+            return gate;
+        }
 
-            ParsekLog.Info(Tag, TestCommandNewGame.FormatStartLine(pending.Mode, pending.Preset, save, sceneName,
-                switchesSave ? pending.Save : null));
-
-            // Stock's Space Center "Quit to Main Menu" (KSCPauseMenu): save persistent, the
-            // analytics close call (internal to Assembly-CSharp, so not callable here; it has
-            // no gameplay effect), then the MAINMENU load. The interceptor's LoadScene prefix
-            // passes a request made outside FLIGHT straight through.
-            string saved = null;
+        /// <summary>
+        /// The save of stock's Space Center "Quit to Main Menu" (decompiled KSP 1.12.5,
+        /// <c>KSCPauseMenu</c>), before its MAINMENU load. Stock's analytics call between the two is
+        /// internal to Assembly-CSharp and has no gameplay effect. The interceptor's LoadScene prefix
+        /// passes a request made outside FLIGHT straight through.
+        /// </summary>
+        private static bool SaveBeforeLeavingSpaceCenter(string verb)
+        {
             try
             {
-                saved = GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+                string saved = GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+                return !string.IsNullOrEmpty(saved);
             }
             catch (Exception ex)
             {
-                ParsekLog.Warn(Tag, $"newgame quit-save threw {ex.GetType().Name}: {ex.Message} - continuing, the save is replaced anyway");
+                ParsekLog.Warn(Tag, $"{verb} quit-save threw {ex.GetType().Name}: {ex.Message}");
+                return false;
             }
-            ParsekLog.Info(Tag,
-                $"newgame quit to main menu: persisted={Bool(!string.IsNullOrEmpty(saved))} save={HighLogic.SaveFolder} " +
-                "analytics=skipped(internal) - requesting MAINMENU");
-
-            newGamePending = pending;
-            HighLogic.LoadScene(GameScenes.MAINMENU);
-            SetExecResult(PendingVerdict, null, null);
         }
 
         private void TryCompleteNewGame(double now)

@@ -119,9 +119,11 @@ namespace Parsek.Tests
                                             // button through its own click body.
                                             "warp",
                                             // Drives the Route Trim window's form.
-                                            "trim" })
+                                            "trim",
+                                            // The multiplayer setup pages (TestCommandUiSetupTests).
+                                            "setup" })
                 Assert.Contains(token, listed.Split(','));
-            Assert.Equal(23, listed.Split(',').Length);
+            Assert.Equal(24, listed.Split(',').Length);
         }
 
         [Theory]
@@ -142,6 +144,7 @@ namespace Parsek.Tests
         [InlineData(15, false)]  // dismiss - the same
         [InlineData(23, true)]   // warp - the spawncontrol row button
         [InlineData(24, true)]   // trim - the Route Trim window's form
+        [InlineData(25, false)]  // setup - uGUI popups, also where no Parsek window exists
         public void OpNeedsWindow_MatchesTheOpsThatNameOne(int op, bool needs)
         {
             Assert.Equal(needs, TestCommandUiAction.OpNeedsWindow((UiActionOp)op));

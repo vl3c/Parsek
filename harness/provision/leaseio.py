@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Callable, Dict, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 _LIB_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "lib"))
 if _LIB_DIR not in sys.path:
@@ -114,6 +114,20 @@ def remove_lease(umbrella_root: str, slot: str) -> bool:
         return True
     except OSError:
         return False
+
+
+def read_waiting(umbrella_root: str) -> List:
+    """The waiting list's raw entries. A missing or unreadable file is an empty
+    list: it only orders claims, the cap does not depend on it."""
+    payload = _read_json(leases.waiting_path(umbrella_root)) or {}
+    entries = payload.get("waiting")
+    return entries if isinstance(entries, list) else []
+
+
+def write_waiting(umbrella_root: str, entries: List[Dict]) -> None:
+    """Written only while the machine lock is held, like the registry."""
+    _write_json_atomic(leases.waiting_path(umbrella_root),
+                       {"schema": leases.WAITING_SCHEMA, "waiting": entries})
 
 
 def read_worktree_ref(worktree_root: str) -> Optional[Dict]:

@@ -274,7 +274,7 @@ RacePlayerRecord                 (one per player, own included; built by R4-04 f
   string FolderNote                      (the tamper mark of 7.15, display only; "" if none)
 
 BoardRules                        (from RaceLink and the manifest)
-  string LadderId; RaceCalendarKind Calendar (Kerbin, Earth); string DateUnit;
+  string LadderId; GameCalendar Calendar (read by RaceCalendar.TryRead); string DateUnit;
   bool NoRetakes; DateTime? EndRealTimeUtc; string ManifestModDigest;
   IReadOnlyList<(string, string)> ManifestMods; string ManifestDifficultyDigest;
   IReadOnlyList<(string key, string value)> ManifestDifficulty  (the manifest's `DIFFICULTY`)
@@ -310,16 +310,19 @@ the one test of design 7.8.
   reason (OV-30, A4): `TryAcceptDateRule(dateUnit, out reason)` refuses any
   `dateUnit` other than `SECOND` with reason `date-unit-not-second` (this task adds the
   `calendar` argument); `RaceInstallCheck` calls it. The `dateUnit` key stays so a later format could
-  add a unit. This task's pull request extends the rule only:
-  `RaceCalendarKind { Kerbin, Earth }` and a refusal of any calendar other than `KERBIN` /
-  `EARTH` with reason `calendar-unknown`; the `date-unit-not-second` rule and its reason
+  add a unit. As built (2026-12-22): the calendar is `GameCalendar` (`Core`), so a planet
+  pack's day and year travel too. `RaceCalendar.Write` makes the `calendar` value: `KERBIN`,
+  `EARTH`, or the seconds of a minute, an hour, a day and a year (`60 3600 36000 15768000`);
+  `TryRead` takes only what `Write` makes, and anything else is refused with
+  `calendar-unknown`, by a create and by a join (both run `RaceInstallCheck`). The
+  `date-unit-not-second` rule and its reason
   string stay as R1-10 wrote them (one rule, one reason). The arithmetic is specified
   here and lands with its first production caller (A1, uncalled-method ratchet), each as
   an edit to this file: `SameSecond(a, b)` (floor(a) == floor(b): two dates are the same
   when they fall in the same whole second) and `IsValidDate(ut)` (finite, not negative)
-  with R4-04's board; for display only, `SecondsPerDay(kind)` (21600, 86400),
-  `DayIndex(ut, kind)` = floor(ut / day) (day 1 is index 0) and `DayNumber` = index + 1
-  with R4-07's message text; `TimeOfDay(ut, kind, out h, out m, out s)` with R4-07's
+  with R4-04's board; for display only, over the calendar's own lengths,
+  `DayIndex(ut, calendar)` = floor(ut / day) (day 1 is index 0) and `DayNumber` = index + 1
+  with R4-07's message text; `TimeOfDay(ut, calendar, out h, out m, out s)` with R4-07's
   message text and R4-10's cells and date hover. No game type, no culture-sensitive formatting.
 - **Proof:** `RaceCalendarTests`: the `calendar-unknown` refusal (R1-10's cell for
   `date-unit-not-second` stays); each arithmetic member's cells land with it: 43300.2 and
@@ -336,9 +339,11 @@ the one test of design 7.8.
 
 Lands in R4-01's pull request (2026-12-22): two small tables with the same start.
 
-- **Change:** `RaceCore/Ladder.cs` (`LadderMilestone`: `Id` ("Mun/Landing"), `Body`,
-  `Step`, `DisplayName` ("Mun Landing"), `Points` (int), `MemberStockIds`, `Order`;
-  `Ladder.TryGet(ladderId, out Ladder)`, `Ladder.IsKnown`, `Ladder.MemberOf(stockId)`) and
+- **As built (2026-12-22):** a join refuses an unknown ladder with the same `ladder-unknown` as a
+  create. The type is `RaceLadder`, since `Ladder` is a part kind in the module scan.
+- **Change:** `RaceCore/RaceLadder.cs` (`LadderMilestone`: `Id` ("Mun/Landing"), `Body`,
+  `Step`, `DisplayName` ("Mun Landing"), `Points` (int), `StockIds`, `Order`;
+  `RaceLadder.TryGet(ladderId, out RaceLadder)`, `RaceLadder.IsKnown`, `RaceLadder.MemberOf(stockId)`) and
   `RaceCore/LadderStandard1.cs` (the data, built once in a static initializer as a
   read-only list). Proposed numbers, tunable until the play test (13.C.1), every value in
   the one data file:
@@ -360,7 +365,8 @@ Lands in R4-01's pull request (2026-12-22): two small tables with the same start
 - **Proof:** `LadderStandard1Tests`: ids unique; every member id is spelled as
   `QualifyMilestoneId` would produce (`Body/Node` or a bare top-level id) and is in a fixed
   list copied from the decompiled node ids of section 3; no member in two rows; points are
-  positive integers; a golden table (id, points) that a retune changes on purpose;
+  positive integers; a golden table (id, points), changed on purpose only while no game can name
+  the ladder: from then on a retune is a new ladder id;
   `TryGet` of an unknown id fails. The live check of the ladder against stock moved here
   from R4-13 (2026-11-15, so it flies at wave 8 instead of 18): an in-game cell
   `SpaceRace.LadderMembersExistInStock` (SPACECENTER): every member id of every ladder row
@@ -368,11 +374,11 @@ Lands in R4-01's pull request (2026-12-22): two small tables with the same start
   gives; hosted by RACE-9 (T-29), which this pull request joins with the `SpaceRace`
   category. The cell is the in-game caller of `IsKnown` and the data before R4-04.
 - **Registers:** callers: R1-10's `RaceInstallCheck` refusal list refuses an unknown
-  `ladderId` (`ladder-unknown`) through `Ladder.IsKnown`, added here; that call is this
+  `ladderId` (`ladder-unknown`) through `RaceLadder.IsKnown`, added here; that call is this
   pull request's only production caller, so it lands the data and `IsKnown` only (A1).
   `TryGet` and `MemberOf` land in R4-04's pull request (R4-03's filter and the board are
   their first callers), and each `LadderMilestone` member lands with its first reader if
-  `IsKnown` does not already read it (`Points`, `MemberStockIds`, `Order` with R4-04;
+  `IsKnown` does not already read it (`Points`, `StockIds`, `Order` with R4-04;
   `DisplayName` with R4-07; `Body`, `Step` with R4-10); `LadderStandard1Tests` cells move
   with them.
 - **Size:** S. **Depends on:** R1-08, R1-10. **PC:** yes (through RACE-9).
@@ -388,7 +394,7 @@ Lands in R4-04's pull request.
   rule for an exact duplicate (same id, same UT) is its `Build`'s tie-break. This task adds
   only the filter the board applies when it is built: `RaceCore/LadderFilter.cs`,
   `LadderFilter.Apply(standing.Milestones, ladder)` gives, per ladder row, the entries whose
-  stock id `Ladder.MemberOf` maps to that row, earliest first (UT, then recording id);
+  stock id `RaceLadder.MemberOf` maps to that row, earliest first (UT, then recording id);
   entries whose id is in no row are ignored by the board and stay in the standing.
 - **Proof:** `LadderFilterTests` (row tables): `Mun/Landing` and `Mun/Splashdown` fall in one
   row; a stock id outside the ladder is ignored and the standing is not changed; a rewind

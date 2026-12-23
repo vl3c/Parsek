@@ -40,13 +40,15 @@ class PortTests(unittest.TestCase):
         # blocks are pinned value for value (modded-restock: design-part-ghost-parity.md
         # E.6, the next free 20-port block after modded-compat; c1-career the block
         # after that; steam-mirror the next; modded-realchute the one after;
-        # then modded-parts, modded-planets and modded-sites).
+        # then modded-parts, modded-planets, modded-sites and, after a gap kept for the
+        # part pack profiles, modded-discovery).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
                           "c1-career": 50080, "steam-mirror": 50100,
                           "modded-realchute": 50120, "modded-parts": 50140,
-                          "modded-planets": 50160, "modded-sites": 50180})
+                          "modded-planets": 50160, "modded-sites": 50180,
+                          "modded-discovery": 50300})
         self.assertEqual(slots.krpc_ports("modded-parts", 1), (50140, 50141))
         self.assertEqual(slots.krpc_ports("modded-parts", 2), (50142, 50143))
         self.assertEqual(slots.parse_slot_name("modded-parts-2"), ("modded-parts", 2))
@@ -54,6 +56,8 @@ class PortTests(unittest.TestCase):
         self.assertEqual(slots.parse_slot_name("modded-planets-2"), ("modded-planets", 2))
         self.assertEqual(slots.krpc_ports("modded-sites", 1), (50180, 50181))
         self.assertEqual(slots.parse_slot_name("modded-sites-2"), ("modded-sites", 2))
+        self.assertEqual(slots.krpc_ports("modded-discovery", 1), (50300, 50301))
+        self.assertEqual(slots.parse_slot_name("modded-discovery-2"), ("modded-discovery", 2))
         self.assertEqual(slots.krpc_ports("modded-restock", 1), (50060, 50061))
         self.assertEqual(slots.parse_slot_name("modded-restock-2"), ("modded-restock", 2))
         self.assertEqual(slots.krpc_ports("c1-career", 1), (50080, 50081))

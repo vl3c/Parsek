@@ -28,12 +28,12 @@ namespace Parsek
     /// two points, and asks there and at the main menu, so the log dates the freeze even when no
     /// race file was about to be written.</para>
     ///
+    /// <para>And the launch rules' hold on the difficulty window (<see cref="ParsekRaceLaunchHold"/>,
+    /// plan R2-08).</para>
+    ///
     /// <para>It starts the exchange of each scene's session and gives it a part of each frame
     /// (<see cref="RaceSyncDriver"/>), and keeps what the exchange remembers of the save across its
     /// scenes.</para>
-    ///
-    /// <para>And the launch rules' hold on the difficulty window (<see cref="ParsekRaceLaunchHold"/>,
-    /// plan R2-08).</para>
     ///
     /// <para>In a single-player game it adds nothing to the save and logs one line per scene.</para>
     /// </summary>

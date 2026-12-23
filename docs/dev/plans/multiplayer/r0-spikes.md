@@ -41,7 +41,7 @@ The spikes and what waits on them:
 | S3 | The four looks, the colors, replacement sets, a DLC suit on a no-DLC game, a suit on a ghost kerbal | 7.4 look table and colors; A4 shape | R5-08, R5-10, R5-11, R5-12; soft: R5-02 (A4), R5-04, R5-07, R5-09; R4-10 (colors) |
 | S4 (done 2026-12-22) | Can the working KSC move (launch, recovery, Space Center, camera) and when | 7.3 moving checklist, the reconcile hook: YES, at the scene request only | nothing any more; it fed R2-01 to R2-04, R2-08, R2-11, R2-15, R1-20 |
 | S5 (done 2026-12-22) | Can stripped KSC copies stand as inert scenery, at what cost; same heights in two processes | 7.3 scenery, 15.13 scenery row: YES, full copies, no measurable cost | nothing any more; it fed R2-02, R2-03, R2-06, R2-07, R2-15 |
-| S6 (done 2026-12-22) | (Does an unknown scenario node survive: yes, by decompile, 3.3); the Start New window in place of stock's new game dialog; create a save from code; where the loaded tech tree and the part values are readable | 6.2 race mark, 7.2 menu and setup, 7.2 race content table: YES on every step; ReStock changes more than looks (Q-27) | nothing any more; it fed R1-14, R1-15, R1-17, R1-19, R1-20, R1-26 and R4-09 |
+| S6 (done 2026-12-22) | (Does an unknown scenario node survive: yes, by decompile, 3.3); the Start New window in place of stock's new game dialog; create a save from code; where the loaded tech tree and the part values are readable | 6.2 race mark, 7.2 menu and setup, 7.2 race content table: YES on every step; ReStock changes more than looks (Q-27, answered: both versions count) | nothing any more; it fed R1-14, R1-15, R1-17, R1-19, R1-20, R1-26 and R4-09 |
 | S7 | Flag replica cloned from the stock `flag` part, with the stock plaque dialog and supplied text; click range | 7.7 readable rival flags | R3W-24, R3W-25 |
 | S8 (runs last) | What a sync client costs a file open; is a copy worker thread needed | 15.9 worker thread (owner yes or no) | R6-10, R3E-23 (both run last too); R3E-16 and T-02 proceed without it |
 | S9 | Which debug actions a mod can observe, with no false positives, including milestones completed outside a flight | 7.12 tool list and disclosure | R3E-09, R6-01 |
@@ -886,7 +886,7 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
     (range 1); 16 engines swivel with a delay. ReStock+ adds 124 parts and also changes stock ones:
     `miniFuelTank` (cost 70 to 18, less fuel and mass), `LiquidEngineLV-T91` (gimbal 4 to 2) and a
     decoupler on `LaunchEscapeSystem`. 61 parts have variants that change cost, mass, nodes or modules
-    with ReStock+, 36 in stock. Whether players may mix is the owner's (Q-27).
+    with ReStock+, 36 in stock. Players may mix: both versions count (owner, 2026-12-22, Q-27).
 
 ### S7 Flag replica with the stock plaque dialog
 

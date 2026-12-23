@@ -49,6 +49,32 @@ namespace Parsek.Tests
                 reaimed, recorded, "Sun", "Sun", 68378238.98, 68378311.28));
         }
 
+        // A folded transfer is two touching Sun segments. With the fold inside a recorded burn, no
+        // single segment spans that burn's leg; asking for one drew the old leg far off the path.
+        [Fact]
+        public void BurnLegAcrossTheFold_IsSuperseded()
+        {
+            var recorded = Recorded();
+            var folded = new List<OrbitSegment>
+            {
+                Seg("Kerbin", 63825858.8, 63901473.5),
+                Seg("Sun", 63901473.58, 68378275.0),
+                Seg("Sun", 68378275.0, 72258643.30),
+                Seg("Duna", 72258643.30, 72279764.82),
+            };
+            Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+                folded, recorded, "Sun", "Sun", 68378238.98, 68378311.28));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+                folded, recorded, "Sun", "Sun", 68378174.93, 68378180.09));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+                folded, recorded, "Sun", "Sun", 72258600.0, 72258700.0));
+
+            // A gap between the two is not spanned.
+            var gap = new List<OrbitSegment>(folded) { [2] = Seg("Sun", 68378280.0, 72258643.30) };
+            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+                gap, recorded, "Sun", "Sun", 68378238.98, 68378311.28));
+        }
+
         [Fact]
         public void FaithfulWindow_NeverSupersedes()
         {

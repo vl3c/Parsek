@@ -83,7 +83,9 @@ namespace Parsek
                 {
                     ResolvePlaybackDistanceOverride = positioner.ResolvePlaybackDistanceForEngine,
                     ResolvePlaybackActiveVesselDistanceOverride = positioner.ResolvePlaybackActiveVesselDistanceForEngine,
-                    ResolvePlaybackPlace = positioner.TryResolvePlaybackWorldPosition,
+                    ResolvePlaybackPlace =
+                        (int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, out Vector3d place)
+                            => positioner.TryResolvePlaybackWorldPosition(index, traj, state, playbackUT, out place),
                 };
                 policy = new RivalPlaybackPolicy(engine);
                 ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
@@ -260,8 +262,11 @@ namespace Parsek
         /// playback budget are read as those of the player's engine. A frame over the budget is said in
         /// this lane's own line.
         /// </summary>
-        private sealed class DiagnosticsSink : IGhostPlaybackDiagnosticsSink
+        internal sealed class DiagnosticsSink : IGhostPlaybackDiagnosticsSink
         {
+            /// <summary>The census lines are read as the player's own flights.</summary>
+            public bool WritesGhostCensus => false;
+
             public void CountGhostBuild() { }
             public void CountReentryFxDeferred() { }
             public void CountReentryFxSkipped() { }

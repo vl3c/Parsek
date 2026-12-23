@@ -107,26 +107,43 @@ namespace Parsek
             out GameParameters parameters, out IRaceSharedFolder shared, out string reason)
         {
             plan = null;
+            RaceJoinView view;
+            RaceInstall install;
+            reason = ReadRace(request.SharedFolderPath, out view, out install, out parameters, out shared);
+            if (reason == null && RaceJoinPlan.TryBuild(request, view, install, NewRaceSave.IsTaken, out plan, out reason))
+                reason = CheckSaveName(plan.SaveName);
+            return Accept(request.StartOverPlayerId != null ? "StartOver" : "Join", reason);
+        }
+
+        /// <summary>
+        /// The race in a folder and this install, for a player who has not chosen a seat yet. False for
+        /// a folder or a race nobody can join from here.
+        /// </summary>
+        internal static bool TryReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
+        {
+            reason = ReadRace(folder, out view, out install, out _, out _)
+                ?? RaceInstallCheck.Check(view.Race, install);
+            return Accept("Join", reason);
+        }
+
+        private static string ReadRace(string typed, out RaceJoinView view, out RaceInstall install,
+            out GameParameters parameters, out IRaceSharedFolder shared)
+        {
+            view = null;
+            install = null;
             parameters = null;
             shared = null;
-            string frozen, folder = null;
-            RaceJoinView view;
-            if (!RaceFreeze.WritesAllowed(out frozen))
-                reason = RaceSetupReasons.With(RaceSetupReasons.Frozen, frozen);
-            else
-                reason = RaceSavePlan.CheckFolderPath(request.SharedFolderPath, out folder);
-            if (reason == null)
-            {
-                shared = RaceSharedFolder.Open(folder);
-                reason = RaceFolderCheck.CheckUsable(shared, folder.Length);
-            }
+            string reason, folder;
+            if (!RaceFreeze.WritesAllowed(out reason))
+                return RaceSetupReasons.With(RaceSetupReasons.Frozen, reason);
+            reason = RaceSavePlan.CheckFolderPath(typed, out folder);
+            if (reason != null)
+                return reason;
+            shared = RaceSharedFolder.Open(folder);
+            reason = RaceFolderCheck.CheckUsable(shared, folder.Length);
             if (reason == null && RaceJoinView.TryRead(shared, out view, out reason))
-            {
-                RaceInstall install = ReadInstallForRace(view.Race, out parameters, out reason);
-                if (install != null && RaceJoinPlan.TryBuild(request, view, install, NewRaceSave.IsTaken, out plan, out reason))
-                    reason = CheckSaveName(plan.SaveName);
-            }
-            return Accept(request.StartOverPlayerId != null ? "StartOver" : "Join", reason);
+                install = ReadInstallForRace(view.Race, out parameters, out reason);
+            return reason;
         }
 
         /// <summary>
@@ -175,7 +192,7 @@ namespace Parsek
             reason = save.Exists ? RaceSetupReasons.SaveExists : null;
             if (!Accept(plan.Action, reason))
                 return false;
-            string detail = null, step = RaceSetupReasons.SaveNotCreated;
+            string detail = null, step = RaceSetupReasons.SaveNotCreated, wrote = "save";
             bool made = false;
             try
             {
@@ -190,7 +207,11 @@ namespace Parsek
                         step = RaceSetupReasons.FolderNotWritten;
                         made = true;
                         foreach (KeyValuePair<string, byte[]> file in plan.SharedFiles)
+                        {
                             made = made && shared.SafeWriteNew(file.Key, file.Value, out detail);
+                            if (made)
+                                wrote += "," + file.Key;
+                        }
                         if (detail == RaceReadReasons.AlreadyExists)
                             step = RaceSetupReasons.FolderHasRace;
                         if (made && !plan.HasSeat(shared))
@@ -219,10 +240,10 @@ namespace Parsek
             }
 
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "{0}: raceId={1} playerId={2} save={3} slot={4} look={5} mode={6} partSets={7}{8}",
+                "{0}: raceId={1} playerId={2} save={3} slot={4} look={5} mode={6} partSets={7} contentTable={8} unscored={9} wrote={10}{11}",
                 plan.Action, plan.Link.RaceId, plan.Link.PlayerId, plan.SaveName, plan.Link.SiteSlot, plan.Look,
                 plan.Link.GameMode, plan.Link.PartSets.Length > 0 ? string.Join(",", plan.Link.PartSets) : "none",
-                plan.LogTail));
+                plan.Link.ContentTableId ?? "none", plan.Link.AllowUnscoredPlay ? "on" : "off", wrote, plan.LogTail));
             try
             {
                 if (!save.Start())
@@ -265,12 +286,12 @@ namespace Parsek
             return null;
         }
 
-        private static RaceInstall ReadInstall(Game.Modes mode, GameParameters parameters, out string reason)
+        internal static RaceInstall ReadInstall(Game.Modes mode, GameParameters parameters, out string reason)
         {
             try
             {
                 reason = null;
-                return RaceInstallFacts.Read(mode, parameters);
+                return RaceInstallFacts.Read(mode, parameters, ParsekTimeFormat.Calendar);
             }
             catch (Exception ex)
             {

@@ -25,6 +25,8 @@ S:"safety-net"
 C:SafetyNetAutoCommitPending
 C:SpawnedHarvesterRestore.CarryIntoSavedFlightState
 S:"OnSave"
+C:ModProgressKeeper.Flush
+S:"save"
 A:currentSaveFolder
 C:IsSaveFolderMismatch
 C:ParsekLog.Warn

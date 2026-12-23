@@ -82,6 +82,13 @@ namespace Parsek
             return reason == null;
         }
 
+        public void RepairReplace(string relativePath)
+        {
+            string path;
+            if (TryResolve(root, relativePath, out path, out _) && MayWrite(out _))
+                FileIOUtils.SweepStaleSafeWriteTemp(path, "Race");
+        }
+
         public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)
         {
             return TryListNames(root, relativeDirectory, maxEntries, out names, out reason);

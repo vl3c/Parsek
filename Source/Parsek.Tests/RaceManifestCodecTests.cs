@@ -110,6 +110,8 @@ namespace Parsek.Tests
             Assert.Null(m.EndRealTime);
             Assert.Null(m.ParsekVersion);
             Assert.Null(m.ModList);
+            Assert.Null(m.ContentTableId);
+            Assert.True(m.AllowUnscoredPlay);
         }
 
         [Fact]
@@ -140,6 +142,7 @@ namespace Parsek.Tests
         [InlineData("gameMode", "MISSION", "bad-value:gameMode")]
         [InlineData("alternateSites", "yes", "bad-value:alternateSites")]
         [InlineData("noRetakes", "1", "bad-value:noRetakes")]
+        [InlineData("allowUnscoredPlay", "1", "bad-value:allowUnscoredPlay")]
         public void BadValues(string key, string value, string reason)
         {
             Assert.Equal(reason, RaceCodecCells.With(Read, InMemoryRaceFolder.RaceCfg(), key, value));
@@ -272,10 +275,22 @@ namespace Parsek.Tests
             Assert.Equal("True", l.Show.GetValue("flags"));
         }
 
+        /// <summary>A save that lost its files keeps the folder before anybody knows the name.</summary>
         [Fact]
-        public void EveryRequiredKey()
+        public void NoKeyIsRequired()
         {
-            RaceCodecCells.RequiredKeys(Read, () => InMemoryRaceFolder.LocalCfg(), "displayName", "look");
+            ConfigNode node = InMemoryRaceFolder.LocalCfg();
+            node.RemoveValue("displayName");
+            node.SetValue("look", " ");
+            RaceLocal l = Local(node);
+            Assert.Null(l.DisplayName);
+            Assert.Equal(-1, l.Look);
+            Assert.Equal("C:\\Sync\\Race", l.SharedFolderPath);
+            ConfigNode written = RaceManifestCodec.WriteLocal(l);
+            Assert.False(written.HasValue("displayName") || written.HasValue("look"));
+            string reason;
+            Assert.False(Read(null, out reason));
+            Assert.Equal("no-node", reason);
         }
 
         [Theory]

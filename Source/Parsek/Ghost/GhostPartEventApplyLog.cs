@@ -400,6 +400,7 @@ namespace Parsek
                 case EngineFxSource.Legacy: return "legacy";
                 case EngineFxSource.EffectsNode: return "effects-node";
                 case EngineFxSource.Supplement: return "supplement";
+                case EngineFxSource.Waterfall: return "waterfall";
                 default: return "none";
             }
         }

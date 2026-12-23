@@ -65,6 +65,13 @@ namespace Parsek
         private const string RewindSaveTag = "RewindSave";
 
         /// <summary>
+        /// The on-screen message of a Discard Re-Fly that could not read or copy the rewind point's
+        /// save because another program holds it; the Re-Fly goes on.
+        /// </summary>
+        internal const string DiscardSaveFileInUseMessage =
+            "Cannot discard the Re-Fly: a save file is in use by another program. Try again in a moment.";
+
+        /// <summary>
         /// Test seam: set to non-null in unit tests to observe that the prefix
         /// asked the dialog to spawn. The real prefix path calls
         /// <see cref="ReFlyRevertDialog.Show"/>; tests can short-circuit.
@@ -318,6 +325,7 @@ namespace Parsek
             // cancels a flight, so the stock renames made inside it are undone. Its load
             // classifies ReFlyStart, which a fresh invoke shares, so the undo runs here.
             VesselNameStore.UndoCurrentFlightEpoch("refly-retry sess=" + oldSessionId);
+            ModProgressHooks.RaiseReFlyAttemptUndone(marker.SessionId, "retry");
 
             // Clear the active marker so the new StartInvoke precondition
             // (§7.5) sees no active session. The provisional recording stays
@@ -376,13 +384,14 @@ namespace Parsek
         /// <list type="number">
         ///   <item><description>Validate marker + resolve the origin RP.</description></item>
         ///   <item><description>Defensive check: refuse if <see cref="ParsekScenario.ActiveMergeJournal"/> is non-null (dialog gate also hides the button in that case).</description></item>
+        ///   <item><description>Stage the origin RP's quicksave: copy it to the save root via <see cref="RewindInvoker.CopyQuicksaveToSaveRoot"/> and keep the copy open. Held by another program to the end of a short wait: one message, nothing changed, the re-fly goes on.</description></item>
         ///   <item><description>Remove the provisional re-fly recording from <see cref="RecordingStore"/> (by-id inline lookup; <see cref="RecordingStore.RemoveCommittedInternal"/> bumps <c>StateVersion</c>).</description></item>
         ///   <item><description>Promote the origin RP: <c>SessionProvisional=false</c>, <c>CreatingSessionId=null</c>.</description></item>
         ///   <item><description>Clear <c>ActiveReFlySessionMarker</c> + <c>ActiveMergeJournal</c>.</description></item>
         ///   <item><description>Bump <c>SupersedeStateVersion</c> (belt-and-braces; <c>RemoveCommittedInternal</c> also bumped <c>StateVersion</c>).</description></item>
         ///   <item><description>Defensively delete the prior session's temp quicksave <c>saves/&lt;save&gt;/Parsek_Rewind_&lt;sessionId&gt;.sfs</c> (99% path: already gone).</description></item>
         ///   <item><description>Check the origin RP's quicksave exists on disk; if missing, show an error toast and leave the player in flight (marker is already cleared so Revert again lands on Continue Flying or Retry).</description></item>
-        ///   <item><description>Copy the RP quicksave to the save root via <see cref="RewindInvoker.CopyQuicksaveToSaveRoot"/>, <see cref="GamePersistence.LoadGame"/>, delete temp, assign <see cref="HighLogic.CurrentGame"/>.</description></item>
+        ///   <item><description><see cref="GamePersistence.LoadGame"/> of the staged copy, delete temp, assign <see cref="HighLogic.CurrentGame"/>.</description></item>
         ///   <item><description>Transition: <see cref="HighLogic.LoadScene(GameScenes)"/> with <see cref="GameScenes.SPACECENTER"/> (Launch) or (for Prelaunch) pre-set <c>EditorDriver.StartupBehaviour=START_CLEAN</c> + <c>EditorDriver.editorFacility=facility</c> then <see cref="GameScenes.EDITOR"/>.</description></item>
         ///   <item><description>Log <c>[ReFlySession] End reason=discardReFly sess=&lt;id&gt; target=&lt;Launch|Prelaunch&gt; facility=&lt;VAB|SPH|--&gt;</c>.</description></item>
         /// </list>
@@ -451,6 +460,34 @@ namespace Parsek
                 return;
             }
 
+            // Step 2b: stage the rewind point's quicksave while the session is whole. This is the
+            // only file the discard cannot do without; one another program holds is tried again
+            // for a moment, and held to the end the click changes nothing and says so. The copy
+            // then stays open until step 9 loads it, so nobody can take it after the session has
+            // ended. Any other failure (a damaged file, a refused access) still ends the session,
+            // and step 9 reports it: it may be there on every click, and a Discard is never
+            // refused for good.
+            var loadGameHook = DiscardReFlyLoadGameForTesting;
+            bool quicksaveExists = QuicksaveExists(originRp);
+            string discardSessionId = "discard_" + Guid.NewGuid().ToString("N");
+            // Closed and deleted on every way out of this method, an exception included.
+            using var staged = new StagedRewindPoint();
+            Exception stageFailure = null;
+            if (loadGameHook == null && quicksaveExists)
+            {
+                stageFailure = TryStageRewindPoint(originRp, discardSessionId, staged);
+                if (FileIOUtils.IsSharingViolation(stageFailure as IOException))
+                {
+                    ParsekLog.Warn(RewindSaveTag,
+                        $"DiscardReFly: stopped before any change, the rewind point's save is held by another " +
+                        $"program rp={rpId} sess={sessionId} target={target}: " +
+                        $"{stageFailure.GetType().Name}: {stageFailure.Message}");
+                    PostScreenMessage(DiscardSaveFileInUseMessage);
+                    CloseLeftoverPauseMenu("Discard Re-Fly stopped", sessionId);
+                    return;
+                }
+            }
+
             // Step 3: drop the provisional + every other in-memory artifact
             // the abandoned attempt produced (the fork dictionary entry in
             // any in-memory tree, attempt-authored debris children created
@@ -504,6 +541,7 @@ namespace Parsek
                 MergeDialog.EndDiscardedReFlySession(
                     scenario, sessionId, "DiscardReFlyHandler:marker-cleared");
             }
+            ModProgressHooks.RaiseReFlyAttemptUndone(sessionId, "discard");
 
             // Step 7: defensively clean up the prior session's temp quicksave
             // (the normal path deletes this in RewindInvoker.ConsumePostLoad's
@@ -512,7 +550,7 @@ namespace Parsek
             TryDeletePriorSessionTemp(sessionId);
 
             // Step 8: verify the origin RP's quicksave is present on disk.
-            if (!QuicksaveExists(originRp))
+            if (!quicksaveExists)
             {
                 ParsekLog.Error(RewindSaveTag,
                     $"DiscardReFly: rewind point quicksave missing rp={rpId} sess={sessionId} " +
@@ -526,15 +564,11 @@ namespace Parsek
                 return;
             }
 
-            // Step 9: stage + LoadGame + LoadScene. In production we use
-            // RewindInvoker.CopyQuicksaveToSaveRoot (same file naming + path
-            // handling RewindInvoker uses) then GamePersistence.LoadGame.
+            // Step 9: LoadGame of the copy step 2b staged, then LoadScene.
             // In unit tests DiscardReFlyLoadGameForTesting short-circuits
-            // both calls — we skip the real copy (no KSP filesystem to copy
-            // from) and synthesize a fake temp name so the seam still sees
-            // the handler's intent.
-            string discardSessionId = "discard_" + Guid.NewGuid().ToString("N");
-            var loadGameHook = DiscardReFlyLoadGameForTesting;
+            // the staging and the load: we skip the real copy (no KSP
+            // filesystem to copy from) and synthesize a fake temp name so
+            // the seam still sees the handler's intent.
             bool loadSucceeded;
             if (loadGameHook != null)
             {
@@ -544,17 +578,11 @@ namespace Parsek
             }
             else
             {
-                string tempPath;
-                string tempLoadName;
-                try
-                {
-                    RewindInvoker.CopyQuicksaveToSaveRoot(
-                        originRp, discardSessionId, out tempPath, out tempLoadName);
-                }
-                catch (Exception ex)
+                if (stageFailure != null)
                 {
                     ParsekLog.Error(RewindSaveTag,
-                        $"DiscardReFly: copy-to-root threw rp={rpId} sess={sessionId}: {ex.GetType().Name}: {ex.Message}");
+                        $"DiscardReFly: copy-to-root threw rp={rpId} sess={sessionId}: " +
+                        $"{stageFailure.GetType().Name}: {stageFailure.Message}");
                     PostScreenMessage("Discard Re-fly failed: could not stage rewind point");
                     ParsekLog.Info(SessionTag,
                         $"End reason=discardReFly sess={sessionId} target={target}" +
@@ -564,7 +592,7 @@ namespace Parsek
                     return;
                 }
 
-                if (string.IsNullOrEmpty(tempPath) || string.IsNullOrEmpty(tempLoadName))
+                if (string.IsNullOrEmpty(staged.Path) || string.IsNullOrEmpty(staged.LoadName))
                 {
                     ParsekLog.Error(RewindSaveTag,
                         $"DiscardReFly: staging returned empty path rp={rpId} sess={sessionId}");
@@ -577,7 +605,7 @@ namespace Parsek
                     return;
                 }
 
-                loadSucceeded = TryLoadGameAndAssign(tempPath, tempLoadName, rpId, sessionId);
+                loadSucceeded = TryLoadGameAndAssign(staged, rpId, sessionId);
             }
 
             if (!loadSucceeded)
@@ -771,8 +799,8 @@ namespace Parsek
 
         /// <summary>
         /// Discard Re-fly step 8: the origin point's stored quicksave exists under either name
-        /// (<c>&lt;rpId&gt;.sfs.gz</c> or <c>&lt;rpId&gt;.sfs</c>). Steps 3-7 have already ended
-        /// the session, so a reader blind to the compressed name would end every Discard
+        /// (<c>&lt;rpId&gt;.sfs.gz</c> or <c>&lt;rpId&gt;.sfs</c>). A missing file still ends the
+        /// session (steps 3-7), so a reader blind to the compressed name would end every Discard
         /// Re-fly of a compressed point and then refuse the load.
         /// </summary>
         internal static bool QuicksaveExists(RewindPoint rp)
@@ -833,32 +861,89 @@ namespace Parsek
             }
         }
 
-        private static void TryDeleteTemp(string tempPath)
+        /// <summary>
+        /// The copy of the rewind point's quicksave in the save root, open for reading until the
+        /// load. <see cref="Dispose"/> closes it, then deletes it (Windows does not delete a file
+        /// a handle still holds); a second call does nothing.
+        /// </summary>
+        private sealed class StagedRewindPoint : IDisposable
         {
-            if (string.IsNullOrEmpty(tempPath)) return;
-            try
+            internal string Path;
+            internal string LoadName;
+            internal FileStream Hold;
+
+            public void Dispose()
             {
-                if (File.Exists(tempPath))
-                {
-                    File.Delete(tempPath);
-                    ParsekLog.Verbose(SessionTag,
-                        $"DiscardReFly: deleted staging temp '{tempPath}'");
-                }
+                Hold?.Dispose();
+                Hold = null;
+                TryDeleteTemp(Path);
+                Path = null;
             }
-            catch (Exception ex)
+
+            internal static void TryDeleteTemp(string tempPath)
             {
-                ParsekLog.Warn(SessionTag,
-                    $"DiscardReFly: staging temp delete threw '{tempPath}': {ex.GetType().Name}: {ex.Message}");
+                if (string.IsNullOrEmpty(tempPath)) return;
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                        ParsekLog.Verbose(SessionTag,
+                            $"DiscardReFly: deleted staging temp '{tempPath}'");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(SessionTag,
+                        $"DiscardReFly: staging temp delete threw '{tempPath}': {ex.GetType().Name}: {ex.Message}");
+                }
             }
         }
 
-        private static bool TryLoadGameAndAssign(
-            string tempPath, string tempLoadName, string rpId, string sessionId)
+        /// <summary>
+        /// Copies the rewind point's quicksave to the save root and keeps the copy open for
+        /// reading, which stock's own read of it shares, so no other program can take it before the
+        /// load. Waits out another program's short hold on either file
+        /// (<see cref="FileIOUtils.RetryWhileHeld"/>). Returns null when it worked (the paths are
+        /// empty when there was nothing to copy), else the exception, with no copy left behind, a
+        /// half written one included.
+        /// </summary>
+        private static Exception TryStageRewindPoint(RewindPoint rp, string stagingId, StagedRewindPoint staged)
+        {
+            int tries = 0;
+            try
+            {
+                FileIOUtils.RetryWhileHeld(last =>
+                {
+                    tries++;
+                    if (string.IsNullOrEmpty(staged.Path))
+                        RewindInvoker.CopyQuicksaveToSaveRoot(rp, stagingId, out staged.Path, out staged.LoadName);
+                    if (!string.IsNullOrEmpty(staged.Path))
+                        staged.Hold = new FileStream(staged.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                }, new FileIOUtils.HeldFileBudget());
+                if (tries > 1)
+                    ParsekLog.Info(RewindSaveTag,
+                        $"DiscardReFly: rewind point save was locked by another program, staged on attempt {tries} " +
+                        $"rp={rp?.RewindPointId ?? "<none>"}");
+                return null;
+            }
+            catch (Exception ex)
+            {
+                staged.Dispose();
+                // A copy that failed half way never handed its path over.
+                string saveRoot = RewindInvoker.ResolveStagingSaveRoot(out _, out _);
+                if (!string.IsNullOrEmpty(saveRoot))
+                    StagedRewindPoint.TryDeleteTemp(Path.Combine(saveRoot, "Parsek_Rewind_" + stagingId + ".sfs"));
+                return ex;
+            }
+        }
+
+        private static bool TryLoadGameAndAssign(StagedRewindPoint staged, string rpId, string sessionId)
         {
             try
             {
                 ParsekLog.Info(RewindSaveTag,
-                    $"DiscardReFly: loading temp tempPath='{tempPath}' loadName='{tempLoadName}' " +
+                    $"DiscardReFly: loading temp tempPath='{staged.Path}' loadName='{staged.LoadName}' " +
                     $"saveFolder='{HighLogic.SaveFolder ?? "<none>"}'");
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1);
                 // the rewind-point game is written to persistent.sfs from CurrentGame next.
@@ -868,20 +953,19 @@ namespace Parsek
                 PreRewindWorldCapture.CaptureLiveVessels("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel,
                     RewindLauncher.ReadPreRewindParsekSpawnPids());
                 Game game = GamePersistence.LoadGame(
-                    tempLoadName, HighLogic.SaveFolder, true, false);
+                    staged.LoadName, HighLogic.SaveFolder, true, false);
                 if (game == null)
                 {
                     PreRewindWorldCapture.Drop("Discard Re-fly load failed");
                     VesselIdTables.Rebuild("Discard Re-Fly load failed");
                     ParsekLog.Error(RewindSaveTag,
                         $"DiscardReFly: LoadGame returned null rp={rpId} sess={sessionId}");
-                    TryDeleteTemp(tempPath);
                     return false;
                 }
 
                 DifficultySettingsCarry.ApplyTo(game, liveParameters, "DiscardReFly");
+                RewindMissingScenarios.AddTo(game, "DiscardReFly");
                 HighLogic.CurrentGame = game;
-                TryDeleteTemp(tempPath);
                 return true;
             }
             catch (Exception ex)
@@ -890,8 +974,11 @@ namespace Parsek
                 VesselIdTables.Rebuild("Discard Re-Fly load threw");
                 ParsekLog.Error(RewindSaveTag,
                     $"DiscardReFly: LoadGame threw rp={rpId} sess={sessionId}: {ex.GetType().Name}: {ex.Message}");
-                TryDeleteTemp(tempPath);
                 return false;
+            }
+            finally
+            {
+                staged.Dispose();
             }
         }
 
@@ -899,7 +986,9 @@ namespace Parsek
         /// Writes the rewind-point game the discard just loaded into
         /// <see cref="HighLogic.CurrentGame"/> to persistent.sfs, so the scene start that reloads
         /// that file lands on the rewind point. Returns false (and logs) when the write did not
-        /// happen; the caller dispatches the scene anyway.
+        /// happen; the caller dispatches the scene anyway, because a Discard is never refused for
+        /// it (owner ruling 2026-12-22). A file another program holds is tried again for a moment
+        /// first, as the plain rewind does (<c>RewindLauncher.WriteRewindGameAsPersistent</c>).
         /// </summary>
         private static bool WriteRewindPointGameAsPersistent(
             bool loadWasStubbed, string rpId, string sessionId, ConfigNode landedRouteState)
@@ -930,6 +1019,15 @@ namespace Parsek
                         "- the scene will reload the session's last persistent.sfs");
                     return false;
                 }
+                // The live node is read from the same file, and a held file would read as one
+                // without a Parsek node.
+                if (!FileIOUtils.WaitUntilWritable(RewindLauncher.ResolvePersistentSavePath(), RewindSaveTag))
+                {
+                    ParsekLog.Warn(RewindSaveTag,
+                        $"DiscardReFly: persistent.sfs is held by another program rp={rpId} sess={sessionId} " +
+                        "- the scene will reload the session's last persistent.sfs");
+                    return false;
+                }
                 // GamePersistence.SaveGame(Game, ...) copies each scenario's stored node verbatim
                 // (no live OnSave), so the loaded game still carries the rewind point's PARSEK
                 // node, which lacks every tree committed after the rewind point. A crash before
@@ -954,8 +1052,11 @@ namespace Parsek
                 // needs the rewind point's own (RouteLoadReconcile.ReconcileColdLoadAfterDiscard).
                 if (landedRouteState != null)
                     targetParsekNode.AddNode(landedRouteState.CreateCopy());
-                string result = GamePersistence.SaveGame(
-                    game, "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+                string result = null;
+                FileIOUtils.RetryWhileHeld(
+                    last => result = GamePersistence.SaveGame(
+                        game, "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE),
+                    new FileIOUtils.HeldFileBudget());
                 if (string.IsNullOrEmpty(result))
                 {
                     ParsekLog.Warn(RewindSaveTag,

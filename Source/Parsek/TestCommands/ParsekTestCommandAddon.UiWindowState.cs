@@ -120,6 +120,12 @@ namespace Parsek.TestCommands
         private void UiActionStateValueKey(ParsekUI ui, UiWindowSpec spec,
                                            UiStateKeySpec keySpec, string rawValue)
         {
+            if (TestCommandUiWindowState.IsReadOnlyKey(keySpec.Key))
+            {
+                ArmStatePending(spec.Name, keySpec.Key, rawValue, false);
+                return;
+            }
+
             if (keySpec.Key == TestCommandUiWindowState.ScrollXKey)
             {
                 if (!TestCommandUiWindowState.TryParseScrollOffset(
@@ -320,7 +326,19 @@ namespace Parsek.TestCommands
                     ParsekWindowSet.Of(ui).GetRecordingsTableUI().WideScroll.ScrollX);
             if (key == TestCommandUiWindowState.PresetKey)
                 return ParsekWindowSet.Of(ui).GetTimelineUI().ActiveTimeRangePresetForTesting ?? string.Empty;
+            if (TestCommandUiWindowState.IsReadOnlyKey(key))
+                return ReadRaceSection(ParsekWindowSet.Of(ui).GetSettingsWindowUI().RaceSectionForTesting, key);
             return TestCommandUiWindowState.BoolToken(ReadBoolState(ui, window, key));
+        }
+
+        private static string ReadRaceSection(SettingsRaceSection section, string key)
+        {
+            if (section == null)
+                return string.Empty;
+            return (key == TestCommandUiWindowState.RaceStatusKey ? section.StatusShown
+                : key == TestCommandUiWindowState.RacePlayerKey ? section.PlayerShown
+                : section.FolderShown ? TestCommandUiWindowState.FolderSetToken
+                    : TestCommandUiWindowState.FolderNoneToken) ?? string.Empty;
         }
 
         /// <summary>Universal time, or zero when Planetarium is not up. Zero is safe for the

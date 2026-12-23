@@ -185,6 +185,9 @@ namespace Parsek.Tests
             Assert.True(link.AlternateSites);
             Assert.Equal("CAREER", link.GameMode);
             Assert.Equal(new[] { "making-history", "breaking-ground", "restock-plus" }, link.PartSets);
+            // Made before the race content table: compared with none, for good.
+            Assert.Null(link.ContentTableId);
+            Assert.True(link.AllowUnscoredPlay);
         }
 
         [Fact]
@@ -201,6 +204,8 @@ namespace Parsek.Tests
 
             RaceManifest race = session.Manifest;
             Assert.Equal("Mun or Bust", race.Name);
+            // Written before the key was.
+            Assert.False(race.TestGame);
             Assert.Equal(link.DifficultyDigest, race.DifficultyDigest);
             Assert.Equal(new DateTime(2027, 6, 30, 20, 0, 0, DateTimeKind.Utc), race.EndRealTime);
             Assert.True(race.NoRetakes);

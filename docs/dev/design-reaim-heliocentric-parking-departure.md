@@ -1,7 +1,7 @@
 # Design: Engage re-aim on a heliocentric-parking (two-burn) interplanetary departure
 
-*Status: SHIPPED on branch `reaim-heliocentric-parking-departure` (classifier fix pinned by xUnit;
-render + P4 acceptance pending in-game). Designed via a multi-agent workflow (4-reader understand
+*Status: SHIPPED (merged 2026-06-16, PR #1166; closed entry in
+`docs/dev/done/todo-and-known-bugs-v7.md`). Designed via a multi-agent workflow (4-reader understand
 pass, 3 independent approaches each adversarially refuted, synthesis) and the two scope forks below
 were maintainer-decided 2026-06-15.*
 

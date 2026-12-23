@@ -5,8 +5,8 @@ using Object = UnityEngine.Object;
 namespace Parsek.TestCommands
 {
     /// <summary>
-    /// The thin Unity applier for the two-phase <c>ExitToMainMenu</c> verb (the flight Esc-menu
-    /// "Quit to Main Menu"). Every decision is in the pure <see cref="TestCommandExitToMainMenu"/>;
+    /// The thin Unity applier for the two-phase <c>ExitToMainMenu</c> verb (the Esc-menu
+    /// "Quit to Main Menu" of FLIGHT and of the Space Center). Every decision is in the pure <see cref="TestCommandExitToMainMenu"/>;
     /// this file samples live state, runs stock's <c>saveAndExit(MAINMENU)</c> sequence and polls
     /// for the settled main menu. The addon is <c>DontDestroyOnLoad</c> and its pump runs at the
     /// main menu (the <c>LoadGame</c> boot verb runs from there), so the two-phase state crosses
@@ -19,8 +19,13 @@ namespace Parsek.TestCommands
 
         private void ExitToMainMenuImpl(ParsedCommand cmd)
         {
-            // Dispatch already gated FLIGHT (RequiresFlight), load-in-flight and
+            // Dispatch already gated FLIGHT or the Space Center, load-in-flight and
             // merge-journal-in-flight.
+            if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
+            {
+                ExitSpaceCenterToMainMenu();
+                return;
+            }
             ParsekFlight flight = ParsekFlight.Instance;
             ParsekScenario scenario = ParsekScenario.Instance;
 
@@ -85,6 +90,31 @@ namespace Parsek.TestCommands
                 "exittomainmenu driving scene-exit dest=MAINMENU persisted=true " +
                 "(stock Quit to Main Menu: confirm-exit, save, load) - the prefix commits a live or pending " +
                 "tree without the dialog under auto-merge");
+            HighLogic.LoadScene(GameScenes.MAINMENU);
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        /// <summary>The Space Center's own Quit: <c>NewGame</c>'s way out, with the save as the end of it.</summary>
+        private void ExitSpaceCenterToMainMenu()
+        {
+            string why, gate = DecideLeaveSpaceCenter(HighLogic.SaveFolder, out why);
+            if (gate != null)
+            {
+                ParsekLog.Warn(Tag, $"exittomainmenu rejected reason={gate} {why}");
+                SetExecResult("REJECTED", null, gate + " scene=SPACECENTER");
+                return;
+            }
+            if (!SaveBeforeLeavingSpaceCenter("exittomainmenu"))
+            {
+                ParsekLog.Error(Tag, $"exittomainmenu failed reason={TestCommandExitToMainMenu.SaveFailedReason} "
+                    + "- the main-menu load is not requested");
+                SetExecResult("ERROR", null, TestCommandExitToMainMenu.SaveFailedReason);
+                return;
+            }
+            exitToMainMenuPolls = 0;
+            exitToMainMenuPersisted = true;
+            ParsekLog.Info(Tag, "exittomainmenu driving scene-exit dest=MAINMENU from=SPACECENTER persisted=true "
+                + $"save={HighLogic.SaveFolder}");
             HighLogic.LoadScene(GameScenes.MAINMENU);
             SetExecResult(PendingVerdict, null, null);
         }

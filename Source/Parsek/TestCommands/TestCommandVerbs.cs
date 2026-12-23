@@ -525,10 +525,10 @@ namespace Parsek.TestCommands
             // single-phase, RequiresFlight, world-mutating.
             "SetVesselOrbit",
             // RaceCommand. ADDITIVE (76 -> 77 implemented, reserved unchanged at 4): the
-            // multiplayer race of the loaded save (plan R1-08, R1-09). action=status, the only
-            // action so far, reads the race gate, the race session and the shared folder's seats.
-            // Contract on TestCommandRaceCommand; single-phase, RequiresGameLoaded, 60 s.
-            // NON-mutating while status is its only action (listed in NonMutatingVerbs below).
+            // multiplayer race of the loaded save (plan R1-08, R1-09). action=status reads the
+            // race gate, the race session and the shared folder's seats; action=set-folder (T-12)
+            // names the shared folder again. Contract on TestCommandRaceCommand; single-phase,
+            // RequiresGameLoaded, 60 s, world-mutating (set-folder writes the save's local.cfg).
             "RaceCommand",
             // RaceSetup. ADDITIVE (77 -> 78 implemented, reserved unchanged at 4): action=create
             // makes a multiplayer race and the save it is played in (plan R1-10). Contract on
@@ -613,9 +613,6 @@ namespace Parsek.TestCommands
             // FrameProbe times frames and three Parsek passes it does not drive and logs one
             // line (hlib: TAIL_ROLE_INERT).
             "FrameProbe",            // reads and logs, nothing else (hlib: TAIL_ROLE_INERT)
-            // RaceCommand action=status reads the race's files and logs one line (hlib:
-            // TAIL_ROLE_INERT). An action that changes anything takes this row out.
-            "RaceCommand",           // reads and logs, nothing else (hlib: TAIL_ROLE_INERT)
             "FlushAndQuit",          // the reader of the latch, not a mutator of the world
         };
 

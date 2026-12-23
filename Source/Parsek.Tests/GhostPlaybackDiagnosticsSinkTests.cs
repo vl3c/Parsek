@@ -42,6 +42,7 @@ namespace Parsek.Tests
             public void CountReentryFxBuild() => Calls.Add("reentryBuild");
             public void CountGhostReusedAcrossCycle() => Calls.Add("reused");
             public void CountGhostDestroy() => Calls.Add("destroy");
+            public bool WritesGhostCensus => false;
             public void ClearPlaybackBudget() => Calls.Add("clearBudget");
             public void PublishPlaybackBudget(
                 long totalMicroseconds, long spawnMicroseconds, long destroyMicroseconds,

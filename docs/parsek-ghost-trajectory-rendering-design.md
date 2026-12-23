@@ -12,12 +12,12 @@
 
 *Parsek is a KSP1 mod for time-rewind mission recording. This document extends the flight recorder, multi-vessel session, and ghost chain systems with the rendering-pipeline algorithm that converts recorded trajectory data into stable, geometrically faithful visual ghosts during playback. It assumes familiarity with the recording DAG, environment and reference-frame taxonomies, ghost chain model, and Rewind to Separation from `parsek-flight-recorder-design.md` and `parsek-rewind-to-separation-design.md`.*
 
-**Status:** as-built design of record for the flight-scene ghost-geometry pipeline. The pipeline is SHIPPED and wired live: the stages described here (Stages 1-4 in Section 5) run in `Source/Parsek/Rendering/*` (`SmoothingSpline`, `SmoothingPipeline`, `AnchorCorrection`, `AnchorPriority`, `AnchorPropagator`, `AnchorCandidateBuilder`, `OutlierClassifier`, `OutlierFlags`, `TerrainCacheBuckets`, `RenderSessionState`, `SectionAnnotationStore`), alongside `Source/Parsek/PannotationsSidecarBinary.cs` and `Source/Parsek/TrajectoryMath.CatmullRomFit.cs`. They are consumed in `ParsekFlight` interpolation (`SectionAnnotationStore.TryGetSmoothingSpline`, `RenderSessionState` lookups, `SmoothingPipeline`) and at `RecordingSidecarStore` commit / load (LoadOrCompute / PersistAfterCommit). Persistence additions are the minimum needed for cache invalidation and raw-data capture for the surface-terrain and structural-event-snapshot phases:
+**Status:** as-built design of record for the flight-scene ghost-geometry pipeline. The code of all four stages (Section 5) is shipped. What is drawn today: a ghost is placed on the straight line between two recorded points (a coasting pair follows its orbit's arc), with the ground correction of Section 13. The Stage 1 and 2 curves are fitted and saved in `.pann`, but `NormalPlaybackSplinePositioningEnabled = false` (`ParsekFlightGhostPositioner`) keeps them off the screen; only the anchor step reads them. The Stage 3 and 4 corrections exist only while a Re-Fly is live and are zero in every other playback. The code is in `Source/Parsek/Rendering/*` (`SmoothingSpline`, `SmoothingPipeline`, `AnchorCorrection`, `AnchorPriority`, `AnchorPropagator`, `AnchorCandidateBuilder`, `OutlierClassifier`, `OutlierFlags`, `TerrainCacheBuckets`, `RenderSessionState`, `SectionAnnotationStore`, `PannotationsSidecarBinary`) and in `Source/Parsek/Trajectory/TrajectoryMath.CatmullRomFit.cs`. They are consumed in `ParsekFlightGhostPositioner` (`RenderSessionState` lookups; the spline read sits behind the switch above) and at `RecordingSidecarStore` commit / load (LoadOrCompute / PersistAfterCommit). Persistence additions are the minimum needed for cache invalidation and raw-data capture for the surface-terrain and structural-event-snapshot phases:
 
 - A new **annotation sidecar `<id>.pann`** (Section 17.3.1): separate binary file, optional, regenerable. Holds smoothing splines, outlier flags, and anchor-candidate UT lists. Recordings without it lazy-compute on first use.
-- The current **`.prec` baseline is format version 1 plus `recordingSchemaGeneration = 4`** (`RecordingStore.CurrentRecordingSchemaGeneration = 4`), after the private-development schema reset (PR #916) and the later generation-4 bump that renamed the parent-anchor ConfigNode key from `debrisParentRecordingId` to `parentAnchorRecordingId` (the `Recording.DebrisParentRecordingId` field became `Recording.ParentAnchorRecordingId`; the loader reads only the new `parentAnchorRecordingId` key, and generation-3-and-older recordings carrying the old `debrisParentRecordingId` key are rejected on load as `generation-older`). The current BinaryV0 payload includes the fields introduced by the older rendering phases (`recordedGroundClearance`, `flags`, body-fixed primary playback, parent anchors). The parent-anchor contract now covers both genuine debris (`IsDebris=true`) and controlled-decoupled children (`IsDebris=false`). Future pipeline work should extend that current contract instead of reviving the old compatibility ladder.
+- The current **`.prec` file is format 1 (row layout) or format 2 (column layout, every new recording), both at `recordingSchemaGeneration = 4`** (`RecordingSchema`; rules in `docs/dev/design-save-format-policy.md`), after the private-development schema reset (PR #916) and the later generation-4 bump that renamed the parent-anchor ConfigNode key from `debrisParentRecordingId` to `parentAnchorRecordingId` (the `Recording.DebrisParentRecordingId` field became `Recording.ParentAnchorRecordingId`; the loader reads only the new `parentAnchorRecordingId` key, and generation-3-and-older recordings carrying the old `debrisParentRecordingId` key are rejected on load as `generation-older`). Both layouts include the fields introduced by the older rendering phases (`recordedGroundClearance`, `flags`, body-fixed primary playback, parent anchors). The parent-anchor contract now covers both genuine debris (`IsDebris=true`) and controlled-decoupled children (`IsDebris=false`).
 
-No `.sfs` save-file shape changes beyond the reset generation stamp. Pre-reset recordings and trajectory sidecars are not compatibility targets; older format notes below describe historical contracts, not accepted load input.
+The pipeline changes no `.sfs` shape. Every recording made with the 1.0 save format or later loads in every later build. Only alpha recordings from before that format are rejected.
 
 > **MAP / TRACKING-STATION RENDER POINTER (2026-06-06):** the map-view and Tracking-Station ghost render path described here is now driven by the modular Director pipeline (chain assemble -> sample -> decide -> treatment -> draw), which replaced the legacy Harmony-patch + OnGUI + lifecycle-tick smear. That render architecture is complete: it is the single render path (the legacy render fallbacks were deleted and the `mapRenderDirectorDrive` gate dropped). See `docs/dev/design-map-ts-render-architecture.md` for the design and `docs/dev/done/plans/maprender-rewrite-status.md` for the per-PR status. This document remains the trajectory-rendering (ghost geometry / anchor-correction) design; the Director pipeline consumes that output for the map/TS layer.
 
@@ -48,7 +48,7 @@ It covers:
 - Implementation phasing: ordered phases naming files to create, types to add, hooks to wire, and per-phase done conditions (Phase 5, co-bubble overlap blend, was retired in v0.9.3; the remaining phases keep their original numbers)
 - Diagnostic logging: per-stage subsystem tags, log lines, levels, and batch counters that make every pipeline decision observable in `KSP.log`
 - Test plan: unit tests, log-assertion tests, in-game tests, synthetic recording fixtures, and a per-phase test-done checklist
-- Loader policy: format version 1 / generation 4 is the accepted `.prec` baseline; `.pann` annotations may lazy-compute, but older trajectory sidecars are rejected instead of compatibility-routed
+- Loader policy: format 1 and 2 at generation 4 load (`docs/dev/design-save-format-policy.md`); `.pann` annotations are recomputed when missing or stale; alpha sidecars from before the 1.0 format are rejected
 - Data lifecycle: storage classes for raw samples, annotations, derived caches, and session state
 - Post-commit optimization opportunities for pure-ghost playback (no live vessel)
 - Hard rules and risk surface across the recorder-to-renderer pipeline
@@ -166,7 +166,7 @@ Smoothing acts on the raw recorded samples. It does not cross segment boundaries
 
 The smoother is conservative: it removes sub-meter jitter without flattening real dynamics. The acceleration profile of the smoothed curve must remain consistent with the recorded velocities and the physics regime of the segment — atmospheric burns can have high accelerations, orbital coasts cannot.
 
-Smoothing is a one-time cost per recording, computed at commit time and cached alongside the recording in the sidecar file. Render-time cost is one spline evaluation per ghost per frame.
+Smoothing is a one-time cost per recording, computed at commit time and cached alongside the recording in the sidecar file. Render-time cost is zero today: the curve is not drawn (see Status).
 
 ### 6.2 Stage 2: Frame Transformation
 
@@ -217,7 +217,7 @@ A segment may have anchors at one or both endpoints, or none.
 
 Interpolation is linear in UT. More sophisticated schemes (e.g., spherical interpolation along the trajectory) are not needed — the correction magnitudes are small and the difference is invisible.
 
-The "no anchors" case is rare in practice. Standalone ghosts with no live reference over the entire trajectory would fall into it. They are rendered without correction (Stage 1 smoothing alone), which is the same as today's naive behavior, acceptable since there is nothing to be misaligned with.
+"No anchors" is the normal case: it is every playback outside a Re-Fly. The ghost is then drawn where it was recorded, with no correction.
 
 ### 6.5 Stage 5: Co-Bubble Overlap Blend (retired)
 
@@ -257,12 +257,12 @@ This section enumerates every situation that produces an anchor. Each entry spec
 
 **Trigger:** A recording transitions between an ABSOLUTE-frame segment and a RELATIVE-frame segment (typically: approach to a docking range, departure after undock).
 
-**Reference position:** The RELATIVE-frame segment is anchored to a real persistent vessel and is resolved at render time through the existing resolver `TrajectoryMath.ResolveRelativePlaybackPosition` (now in `Source/Parsek/TrajectoryMath.RelativeFrame.cs`, fronted by `Source/Parsek/RelativeAnchorResolver.cs`). There is one current RELATIVE contract (the per-format compatibility ladder was retired in the schema reset, PR #916), and playback dispatches per `TrackSection` along these paths:
+**Reference position:** The RELATIVE-frame segment is anchored to another vessel's recording and is resolved at render time through the existing resolver `TrajectoryMath.ResolveRelativePlaybackPosition` (in `Source/Parsek/Trajectory/TrajectoryMath.RelativeFrame.cs`, fronted by `Source/Parsek/Recording/RelativeAnchorResolver.cs`). There is one current RELATIVE contract (the per-format compatibility ladder was retired in the schema reset, PR #916), and playback dispatches per `TrackSection` along these paths:
 
-- **Anchor-local offset:** the RELATIVE `frames` store an anchor-local Cartesian offset in `TrajectoryPoint.latitude/longitude/altitude` as metres along the anchor's local axes, resolved as `anchorWorldPos + anchorWorldRot * (dx, dy, dz)` via `TrajectoryMath.ApplyRelativeLocalOffset` (in `Source/Parsek/TrajectoryMath.RelativeFrame.cs`). The rotation step is mandatory; omitting it misplaces the segment whenever the anchor rotates. See `.claude/CLAUDE.md` -> "Rotation / world frame".
+- **Anchor-local offset:** the RELATIVE `frames` store an anchor-local Cartesian offset in `TrajectoryPoint.latitude/longitude/altitude` as metres along the anchor's local axes, resolved as `anchorWorldPos + anchorWorldRot * (dx, dy, dz)` via `TrajectoryMath.ApplyRelativeLocalOffset` (in `Source/Parsek/Trajectory/TrajectoryMath.RelativeFrame.cs`). The rotation step is mandatory; omitting it misplaces the segment whenever the anchor rotates. See `.claude/CLAUDE.md` -> "Rotation / world frame".
 - **Non-loop Relative:** resolves through recorded anchor trajectories by `TrackSection.anchorRecordingId` (the recorder authors the anchor recording id; playback never reads the live vessel here, per HR).
-- **Loop Relative:** the only surviving live-anchor surface, resolves the live anchor by PID through `Recording.LoopAnchorVesselId` under explicit loop-only gates.
-- **Parent-anchored debris and controlled-decoupled children:** `TrackSection.bodyFixedFrames` is the primary playback surface; anchor-local Relative `frames` remain the secondary path for loop-anchored chains and diagnostics. Past the last track section the recording's own predicted tail is the authored surface: the ghost follows it to its end and a `Destroyed` one explodes there. Any other uncovered UT (before the first section, between sections, past the tail's end) hides the ghost, except a hole a coast bridge spans (the ghost is drawn on the bridge) and except a seam between two authored surfaces: a UT within 1e-6 s past a section's authored end (the orbit-tail dispatch's own wait), or inside a gap of at most 0.5 s (one debris sample interval, the gap the recorder's tail clamp leaves) between two sections whose surfaces reach it, is drawn from the flat points across it, a Relative endpoint through its body-fixed shadow (`DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam`). The same gap between the last section's end and the recording's own end, with no orbit tail past the section, is a seam too (`IsOnRowEndSeam`, todo WATCH-LOST-IN-ROW-END-HOLE: a recording that ends at an EVA ends at the event, its section at the last sample before it). Pre-reset recordings/sidecars are rejected by the current loader policy instead of migrated.
+- **Loop Relative with a live anchor:** only a loop that carries the old `Recording.LoopAnchorVesselId` (no player action sets it; flight recorder design 10.3) resolves a live vessel by PID, under explicit loop-only gates. A looped dock at another mission's station is Section 7.10.1.
+- **Parent-anchored debris and controlled-decoupled children:** `TrackSection.bodyFixedFrames` is the primary playback surface; anchor-local Relative `frames` remain the secondary path for loop-anchored chains and diagnostics. Past the last track section the recording's own predicted tail is the authored surface: the ghost follows it to its end and a `Destroyed` one explodes there. Any other uncovered UT (before the first section, between sections, past the tail's end) hides the ghost, except a hole a coast bridge spans (the ghost is drawn on the bridge) and except a seam between two authored surfaces: a UT within 1e-6 s past a section's authored end (the orbit-tail dispatch's own wait), or inside a gap of at most 0.5 s (one debris sample interval, the gap the recorder's tail clamp leaves) between two sections whose surfaces reach it, is drawn from the flat points across it, a Relative endpoint through its body-fixed shadow (`DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam`). The same gap between the last section's end and the recording's own end, with no orbit tail past the section, is a seam too (`IsOnRowEndSeam`, todo WATCH-LOST-IN-ROW-END-HOLE: a recording that ends at an EVA ends at the event, its section at the last sample before it).
 
 The boundary value of the RELATIVE segment, computed via the resolver, is the reference for the adjacent ABSOLUTE segment. New pipeline code never re-implements the resolver formulas inline; it always calls the existing helpers, which remain the single source of truth for the dispatch.
 
@@ -304,17 +304,17 @@ The epsilon compares that recorded sample with the checkpoint's Kepler point at 
 
 This anchor source (`AnchorSource.CoBubblePeer`) was retired in v0.9.3 (PR #912) along with the rest of the co-bubble subsystem. The numbering and the persisted enum slot are preserved: in code, `AnchorSource` slot 7 is now `Reserved7` so the `.pann` `AnchorCandidatesList` byte layout stays stable (see `Rendering/AnchorCorrection.cs`). Close-formation ghost-ghost geometry is now handled by the parent-anchored debris contract (Section 7.4, `Recording.ParentAnchorRecordingId` + `TrackSection.bodyFixedFrames`), not by a separate peer-relative trace.
 
-### 7.9 Surface Mobile Anchor (Continuous)
+### 7.9 Surface Anchor (Continuous)
 
-**Trigger:** A SURFACE_MOBILE segment.
+**Trigger:** A SURFACE_MOBILE or SURFACE_STATIONARY segment.
 
 **Reference position:** The recorded ground clearance plus the current terrain height at the recorded lat/lon. Effectively a continuous anchor at every rendered frame.
 
-**Applies to:** The SURFACE_MOBILE segment. See Section 13.
+**Applies to:** The whole segment. See Section 13.
 
 ### 7.10 Loop Anchor
 
-**Trigger:** A looped recording segment is anchored to a real persistent vessel. Already specified in the existing flight recorder doc (looped recordings).
+**Trigger:** A looped recording that carries the old `Recording.LoopAnchorVesselId`. No player action sets it (flight recorder design 10.3); an ordinary loop is drawn on its recorded path and has no loop anchor.
 
 **Reference position:** The anchor vessel's current position plus the recorded loop-relative offset.
 
@@ -479,28 +479,23 @@ This is a recorder requirement, not a renderer requirement, but it's listed here
 
 ### 13.1 Continuous Terrain Correction
 
-For SURFACE_MOBILE segments, KSP's procedural terrain can shift sub-meter between sessions. The static spawn-time terrain correction (already specified in the flight recorder doc) is sufficient for endpoints. For continuous playback (a rover driving across terrain), every rendered frame needs terrain-aware altitude.
+For surface segments (SURFACE_MOBILE and SURFACE_STATIONARY), KSP's procedural terrain can shift sub-meter between sessions. The static spawn-time terrain correction (already specified in the flight recorder doc) is sufficient for endpoints. For continuous playback (a rover driving across terrain), every rendered frame needs terrain-aware altitude.
 
-**Rule:** every SURFACE_MOBILE trajectory sample carries a recorded ground-clearance value alongside altitude. At render time:
+**Rule:** every sample of a surface segment carries a recorded ground-clearance value alongside altitude. At render time:
 
 ```
 rendered_altitude = current_terrain_height(lat, lon) + recorded_ground_clearance
 ```
 
-Lat and lon come from the smoothed body-fixed trajectory. Terrain raycast is performed at render time, ideally cached by lat/lon bucket to amortize across frames.
+Lat and lon come from the recorded body-fixed trajectory.
 
-### 13.2 Terrain Raycast Cost
+### 13.2 Terrain Height Cost
 
-Raycasting per ghost per frame is acceptable for a small number of surface ghosts. For dozens of co-located surface ghosts (a base with rover traffic), raycasting would dominate. Cache strategies:
-
-- Per-frame cache keyed by lat/lon at meter granularity.
-- Per-segment pre-pass that raycasts at every recorded sample position once, stores the delta between current and recorded terrain, and applies the delta as a continuous correction along the smoothed trajectory.
-
-The pre-pass approach makes terrain correction structurally identical to other anchor corrections — just with anchors densely placed along the segment.
+The height comes from `body.TerrainAltitude` (the planet's height function), not from a raycast, and is cached by place (`TerrainCacheBuckets`, Section 22.2).
 
 ### 13.3 Terrain Failure Modes
 
-If the raycast misses (hole in collider mesh, transient loading), fall back to recorded altitude. A miss is rare and produces at most a frame of altitude pop, which is preferable to the alternative of clipping into terrain.
+When the height function gives no value (none on the body, or not ready yet), the recorded altitude is used.
 
 ---
 
@@ -603,7 +598,7 @@ Handling: outlier rejection (Section 14) drops the bad sample before smoothing. 
 
 Player time-warps through a ghost playback.
 
-Handling: TIME_JUMP events are hard discontinuities. Rendering at warp rate uses analytical propagation where available (ORBITAL_CHECKPOINT), or skipped frames where it isn't (high-rate ABSOLUTE samples are not interpolated to warp UT — the ghost simply doesn't render between sample times during warp). The per-frame anchor correction lookup is unchanged; the lerp interpolation evaluated at the current warp UT yields the right value.
+Handling: TIME_JUMP events are hard discontinuities. At any warp rate the ghost is placed for the exact time of each frame, from the orbit where there is one, else between two recorded points. Above 50x moving ghosts are hidden; a watched ghost, a parked one and, up to 100x, at most three near ones stay. The per-frame anchor correction lookup is unchanged; the lerp interpolation evaluated at the current warp UT yields the right value.
 
 ### 15.12 Save/Load Mid-Playback
 
@@ -617,15 +612,15 @@ Many ghosts simultaneously loaded in physics bubble (a base with traffic, a debr
 
 Handling: Stage 1 smoothing is precomputed at commit. Stage 2 frame transformation is a single matrix multiply per ghost. Stage 3 anchors are looked up. Stage 4 lerp is a single multiply. (There is no per-pair work since the Stage 5 co-bubble blend was retired in v0.9.3.)
 
-Per-frame cost per ghost: one spline eval, one matrix multiply, one anchor lookup, one lerp. All small and bounded.
+Per-frame cost per ghost: one interpolation between two recorded points and one anchor lookup. Both are small and bounded.
 
-Existing zone-based culling and the distance LOD (flight-recorder design 11.4; it replaced the ghost soft caps in 0.8.1) apply unchanged.
+The distance LOD (flight-recorder design 11.4; it replaced the ghost soft caps in 0.8.1) applies unchanged.
 
 ### 15.14 Looped Ghost Near Live Vessel
 
 A looped recording (e.g., rover doing laps around a base) plays back while the player flies a real vessel near the base.
 
-Handling: looped segments are continuous-anchor (Section 7.10). The loop's anchor is the persistent vessel; the looped trajectory renders exactly as `anchor_vessel_position + loop_offset(loop_phase)`. No smoothing or correction needed: the loop anchor is exact at every frame.
+Handling: the loop is drawn on its recorded path, like the first run, with the ground correction of Section 13. It does not follow the live vessel. Only a looped dock at another mission's station does (Section 7.10.1).
 
 ### 15.15 Ghost in Atmospheric Re-entry
 
@@ -637,7 +632,7 @@ Handling: ATMOSPHERIC segment, body-fixed frame, smoothed. Heating/drag effects 
 
 A player loads another player's saved game with committed Parsek recordings.
 
-Handling: anchor corrections are recomputed from scratch on load (Section 16.2). The shared save's recordings produce the same rendered ghosts on both players' machines, modulo terrain raycast results (Section 13). Visual consistency between players is therefore best-effort, not guaranteed at sub-meter precision.
+Handling: anchor corrections are recomputed from scratch on load (Section 16.2). The shared save's recordings produce the same rendered ghosts on both players' machines, modulo terrain height (Section 13). Visual consistency between players is therefore best-effort, not guaranteed at sub-meter precision.
 
 ### 15.17 Recording Predates Sample-Time Alignment
 
@@ -656,11 +651,11 @@ Handling: anchor corrections at structural events use whatever samples exist nea
 | Smoothing | Recording commit | Linear in sample count, one-time per segment |
 | Anchor identification | Recording commit + re-fly start | One vector subtraction per anchor |
 | Frame transformation | Render time | One matrix multiply per ghost per frame |
-| Spline evaluation | Render time | Constant per ghost per frame |
+| Spline evaluation | Not run today (see Status) | - |
 | Lerp | Render time | One multiply-add per ghost per frame |
-| Terrain raycast | Render time (surface) | One physics raycast per surface ghost per frame, cacheable |
+| Terrain height | Render time (surface) | One height lookup per surface ghost per frame, cached by place |
 
-The total per-ghost per-frame budget is small and bounded. Existing zone-based culling (Zone 3+ ghosts not rendered) and the distance LOD continue to dominate large-scene budgets.
+The total per-ghost per-frame budget is small and bounded. The distance LOD (flight recorder design 11.4: no mesh past 50 km) continues to dominate large-scene budgets.
 
 ### 16.2 Cached Data
 
@@ -693,6 +688,8 @@ Anchor `ε` values invalidate when:
 
 ## 17. Implementation Map
 
+> **Read this first (2026-12).** Sections 17 to 20 are the build plan of 2026-05, kept as history; phases 1 to 4 and 6 to 9 shipped. The save-format statements in 17.3 are kept current. Files have since moved into module folders (`git ls-files '*/<name>'` finds one), and some planned names, test classes, fixtures and log counters were never made under the names given here. For the code as it is, read `Source/Parsek/Rendering/` and `ParsekFlightGhostPositioner.*.cs`.
+
 This pipeline is a rendering-layer addition. It does not modify any existing data structures or persisted formats beyond additive sidecar fields. The following tables anchor each abstract concept to a concrete type, file, or line range in the current Parsek codebase. New code is added to the named seams; existing types are extended only via additive fields.
 
 ### 17.1 Concept-to-Code Map
@@ -708,13 +705,12 @@ This pipeline is a rendering-layer addition. It does not modify any existing dat
 | Mid-segment events (controller, crew, time-jump) | `struct SegmentEvent`                                          | `Source/Parsek/SegmentEvent.cs:18`     | `TimeJump` is a hard discontinuity (Section 11). Other types do not break smoothing. |
 | Orbital checkpoint                       | `struct OrbitSegment`                                                   | `Source/Parsek/OrbitSegment.cs:9`      | Already analytical. Carries `orbitalFrameRotation`, `angularVelocity`, `isPredicted`. |
 | Recording                                | `class Recording` implementing `IPlaybackTrajectory`                    | `Source/Parsek/Recording.cs`           | Renderer accesses recordings only through `IPlaybackTrajectory`.                     |
-| Trajectory boundary                      | `interface IPlaybackTrajectory`                                         | `Source/Parsek/IPlaybackTrajectory.cs:22` | 27-member interface. Must extend additively for new annotation accessors.         |
-| Positioning boundary                     | `interface IGhostPositioner`                                            | `Source/Parsek/IGhostPositioner.cs:32` | 8 methods. Pipeline lives behind these — engine itself does not change.              |
+| Trajectory boundary                      | `interface IPlaybackTrajectory`                                         | `Source/Parsek/IPlaybackTrajectory.cs:22` | Must extend additively for new annotation accessors.         |
+| Positioning boundary                     | `interface IGhostPositioner`                                            | `Source/Parsek/IGhostPositioner.cs:32` | Pipeline lives behind these - engine itself does not change.              |
 | Engine                                   | `GhostPlaybackEngine`                                                   | `Source/Parsek/GhostPlaybackEngine.cs` | Owns `ghostStates`, per-frame loop. Zero `Recording` references.                     |
-| Flight-scene positioner                  | `ParsekFlight : IGhostPositioner`                                       | `Source/Parsek/ParsekFlight.cs`        | Resolves world position. RELATIVE-frame entry points listed below.                   |
+| Flight-scene positioner                  | `ParsekFlightGhostPositioner : IGhostPositioner`                                  | `Source/Parsek/ParsekFlight.cs`        | Resolves world position. RELATIVE-frame entry points listed below.                   |
 | Pure trajectory math                     | `static class TrajectoryMath`                                           | `Source/Parsek/TrajectoryMath.cs` (now split across `TrajectoryMath.*.cs` partials) | Existing helpers (line numbers omitted - approximate/volatile): `InterpolatePoints`, `BracketPointAtUT`, `FindWaypointIndex`, `FindTrackSectionForUT`, `IsSurfaceAtUT`, `SanitizeQuaternion`, `PureSlerp`. The RELATIVE-frame helpers `ApplyRelativeLocalOffset` / `ResolveRelativePlaybackPosition` now live in `Source/Parsek/TrajectoryMath.RelativeFrame.cs`, fronted by `Source/Parsek/RelativeAnchorResolver.cs`. New spline / lerp helpers added here. |
 | Re-fly session marker (live anchor)      | `class ReFlySessionMarker`                                              | `Source/Parsek/ReFlySessionMarker.cs`  | Six durable fields: `SessionId`, `TreeId`, `ActiveReFlyRecordingId`, `OriginChildRecordingId`, `RewindPointId`, `InvokedUT`, `InvokedRealTime`. |
-| Body-fixed primary data                  | `ResolveAbsoluteShadowPlaybackFrames`                                | `Source/Parsek/ParsekFlight.cs`        | `bodyFixedFrames` is the current body-fixed primary list for Relative sections; Phase D removed the old active-Re-Fly fallback selector. |
 | RELATIVE-frame world resolver            | `TryResolveRelativeWorldPosition` / `TryResolveRelativeOffsetWorldPosition` | `Source/Parsek/ParsekFlight.cs` (line numbers omitted - approximate/volatile) | Dispatches the accepted v0 Relative contract through body-fixed primary, recorded-anchor, and loop-anchor paths. Stage 4 anchor-lerp must hook here, not before — RELATIVE positions are already exact. |
 | Map / tracking-station ghosts            | `class GhostMapPresence`                                                | `Source/Parsek/GhostMapPresence.cs`    | Parallel path. Same trajectory inputs but ProtoVessel-driven; pipeline outputs feed both via `IPlaybackTrajectory`. |
 | Camera follow                            | `class WatchModeController`                                             | `Source/Parsek/WatchModeController.cs` | Reads `U_render(t)` to position camera. Out of pipeline scope.                       |
@@ -725,7 +721,7 @@ This pipeline is a rendering-layer addition. It does not modify any existing dat
 | Path validation                          | `RecordingPaths.ValidateRecordingId`                                    | `Source/Parsek/RecordingPaths.cs`      | All new sidecar files must route through `Build*RelativePath` helpers.               |
 | Safe-write file I/O                      | `FileIOUtils`                                                           | `Source/Parsek/FileIOUtils.cs`         | Tmp + atomic rename. New cache file writes use this.                                 |
 | Save / load wiring                       | `ParsekScenario` `OnSave`/`OnLoad`                                      | `Source/Parsek/ParsekScenario.cs`      | Pipeline session state is transient — nothing new persists here. Only marker recompute triggers go here. |
-| Settings / pipeline config               | `ParsekSettings`                                                        | `Source/Parsek/ParsekSettings.cs`      | Now its own file. Holds pipeline tunables. The `useSmoothingSplines` / `useAnchorCorrection` / `useAnchorTaxonomy` / `useOutlierRejection` rollout flags were removed once the pipeline stabilized; the pipeline is unconditionally on with no off-path. |
+| Settings / pipeline config               | `ParsekSettings`                                                        | `Source/Parsek/ParsekSettings.cs`      | Now its own file. Holds pipeline tunables. The `useSmoothingSplines` / `useAnchorCorrection` / `useAnchorTaxonomy` / `useOutlierRejection` rollout flags were removed once the pipeline stabilized; there is no setting. Drawing the curve is off by a constant (see Status). |
 | Logging                                  | `ParsekLog.Info` / `Warn` / `Verbose` / `VerboseRateLimited` / `VerboseOnChange` / `TestSinkForTesting` | `Source/Parsek/ParsekLog.cs` | Section 19.                                                                          |
 | Test generators                          | `RecordingBuilder`, `VesselSnapshotBuilder`, `ScenarioWriter`           | `Source/Parsek.Tests/Generators/`      | Section 20.                                                                          |
 
@@ -746,7 +742,7 @@ Per-stage hook locations in the existing playback path. Each hook is additive; e
 
 ### 17.3 Sidecar Layout
 
-The pipeline persists data in two distinct ways. The split is deliberate: `.prec` is a high-frequency-loaded binary file with its own reset schema (`Source/Parsek/TrajectorySidecarBinary.cs`, magic `PSK0`, current version `0`, recording schema generation `1`); pipeline annotations are derivable from raw recordings and live in a separate binary sidecar so the canonical `.prec` is touched only when actually new *raw* fields are needed.
+The pipeline persists data in two distinct ways. The split is deliberate: `.prec` is a high-frequency-loaded binary file with its own reset schema (`Source/Parsek/TrajectorySidecarBinary.cs`, magic `PSK0`, format 1 or 2, recording schema generation 4); pipeline annotations are derivable from raw recordings and live in a separate binary sidecar so the canonical `.prec` is touched only when actually new *raw* fields are needed.
 
 #### 17.3.1 New Annotation Sidecar `<id>.pann`
 
@@ -755,7 +751,7 @@ A new binary sidecar parallels `<id>.prec`, written via a new `PannotationsSidec
 Binary schema (initial version `PannotationsBinaryVersion = 1`):
 
 ```
-[0..3]    Magic "PANN" (4 bytes ASCII)
+[0..3]    Magic "PNA0" (4 bytes ASCII)
 [4..7]    PannotationsBinaryVersion (int32)
 [8..11]   AlgorithmStampVersion (int32) — bumps when smoothing / outlier classifier algorithms change
 [12..15]  SourceSidecarEpoch (int32) — matches the source .prec's SidecarEpoch (cache-key for self)
@@ -820,7 +816,7 @@ Two pipeline phases require *raw* per-point fields and therefore need a `.prec` 
 | 7     | `recordedGroundClearance : float32` (NaN sentinel for legacy points) | Per-point in `WritePointList` and per-section frames | `TerrainGroundClearanceBinaryVersion = 9` |
 | 9     | `flags : byte`           | Per-point bit-packed (default 0; bit 0 = `StructuralEventSnapshot`) | `StructuralEventFlagBinaryVersion = 10` |
 
-Adding a new raw `.prec` field is a generation bump (the historical per-feature `*FormatVersion` ladder was collapsed to a single `CurrentRecordingFormatVersion` / `CurrentRecordingSchemaGeneration` in the schema reset, PR #916). The proposed-version names in the table above are the original phase-plan labels; in the current codebase such a field would land as part of the single current contract behind a generation bump, with the read/write gated on the per-record schema generation rather than a feature-specific format-version constant. The existing `.prec` file shape is otherwise untouched: Stages 1-4 and Phase 8 (outlier rejection) require no `.prec` changes.
+A new raw `.prec` field changes the binary layout, so it follows `docs/dev/design-save-format-policy.md` section 2: raise the recording format number by one, register the step in `SaveFormat.cs` and keep the old layout's decode branch, so every older recording still loads. The version names in the table above are labels of the original plan and do not exist in code. The existing `.prec` file shape is otherwise untouched: Stages 1-4 and Phase 8 (outlier rejection) require no `.prec` changes.
 
 The shared format constants at `RecordingStore.cs` are the canonical values; `TrajectorySidecarBinary.cs` reads them. Trajectory data is binary-only after the `refactor-4-pass2` series; the `.prec.txt` mirror produced by `RecordingStore.cs` is a debug-only readable dump and does not need parallel field gating.
 
@@ -830,7 +826,7 @@ After all phases ship:
 
 | File                       | Existing / new | Purpose                                                  |
 |----------------------------|----------------|----------------------------------------------------------|
-| `<id>.prec`                | existing       | Canonical trajectory + sections + events (binary; `TrajectorySidecarBinary.cs`). Currently format version 1 / generation 4 (`PSK0`/BinaryV0); the reset payload carries the pipeline raw fields described in 17.3.2 and the debris body-fixed primary contract. |
+| `<id>.prec`                | existing       | Canonical trajectory + sections + events (binary; `TrajectorySidecarBinary.cs`). Format 1 (row layout) or 2 (column layout), generation 4 (`PSK0`); both carry the pipeline raw fields described in 17.3.2 and the debris body-fixed primary contract. |
 | `<id>.prec.txt`            | existing       | Optional debug-only readable mirror of `.prec`. Not consumed at load time. |
 | `<id>_vessel.craft`        | existing       | Vessel proto for spawn. Untouched.                       |
 | `<id>_vessel.craft.txt`    | existing       | Optional debug-only readable mirror.                     |
@@ -840,7 +836,7 @@ After all phases ship:
 
 (Note: `<id>.pcrf`, mentioned in earlier drafts of `.claude/CLAUDE.md`, was retired in the `refactor-4-pass2` series and now lives in `RecordingStore.LegacyRecordingFileSuffixes` for cleanup. New code does not write it.)
 
-Recordings without `.pann` remain loadable when the source `.prec` is on the accepted format version 1 / generation 4 baseline. The pipeline lazy-computes whatever annotations are missing (Section 21.3). Historical pre-reset raw-field behavior is no longer an accepted load path in this branch; the loader rejects older recordings/sidecars instead of deriving a partial compatibility route.
+Recordings without `.pann` remain loadable when the source `.prec` loads (format 1 or 2, generation 4). The pipeline lazy-computes whatever annotations are missing (Section 21.3).
 
 All new readers/writers route through `FileIOUtils.SafeWrite*` (atomic tmp + rename, HR-12) and through `RecordingPaths.Build*RelativePath` helpers (path-traversal validation).
 
@@ -866,13 +862,13 @@ It does not produce or consume:
 - Game state (no resource, science, contract, kerbal effects).
 - Recording on-disk data outside the additive sidecar nodes listed in 17.3.
 
-The recorder change required for Section 12 (sample-time alignment at structural events) is the only modification outside the rendering pipeline. Current playback assumes the accepted format version 1 / generation 4 `.prec` baseline; recordings predating that reset baseline are rejected rather than rendered through a degraded compatibility route. The annotation sidecar additions above remain additive: missing or stale `.pann` data is lazy-computed from an accepted source recording.
+The recorder change required for Section 12 (sample-time alignment at structural events) is the only modification outside the rendering pipeline. Playback reads format 1 and format 2 recordings at generation 4; alpha recordings from before the 1.0 format are rejected. The annotation sidecar additions above remain additive: missing or stale `.pann` data is lazy-computed from an accepted source recording.
 
 ---
 
 ## 18. Implementation Phasing
 
-Suggested phasing for incremental rollout. Each phase is independently shippable, produces a user-visible improvement, and ends in a green `dotnet test` plus an in-game smoke test before the next phase starts. Files / types / hooks listed against each phase reference the implementation map (Section 17). All phases obey the worktree workflow (`.claude/CLAUDE.md` → "Worktree Workflow") — one feature branch per phase off `origin/main`, merge back via `git merge --no-ff`, leave the branch around unless asked to prune.
+History: all phases but the retired Phase 5 have shipped. The plan as written: each phase is independently shippable, produces a user-visible improvement, and ends in a green `dotnet test` plus an in-game smoke test before the next phase starts. Files / types / hooks listed against each phase reference the implementation map (Section 17). All phases obey the worktree workflow (`.claude/CLAUDE.md` -> "Worktree Workflow") - one feature branch per phase off `origin/main`, merge back via `git merge --no-ff`, leave the branch around unless asked to prune.
 
 The first four phases together address the three naive-rendering failure modes (Section 3) for the most common gameplay shapes; phases 5-9 are refinements and edge-case coverage.
 
@@ -884,7 +880,7 @@ The first four phases together address the three naive-rendering failure modes (
 
 - `Source/Parsek/Rendering/SmoothingSpline.cs` — `internal struct SmoothingSpline` holding `KnotsUT`, per-axis control values, type tag (Catmull-Rom v1). Methods: `internal static SmoothingSpline Fit(IList<TrajectoryPoint> samples, SegmentEnvironment env)`, `internal Vector3d EvaluatePosition(double ut)` (returns body-fixed lat/lon/alt-equivalent vector or world delta — exact contract finalized in code review).
 - `Source/Parsek/Rendering/SectionAnnotationStore.cs` — `internal static` accessors over a per-recording dictionary keyed by section index. Holds `SmoothingSpline?`, `OutlierFlags?`, `AnchorCandidate[]?`, all nullable.
-- `Source/Parsek/PannotationsSidecarBinary.cs` — new binary annotation sidecar (Section 17.3.1). Mirrors the shape of `Source/Parsek/TrajectorySidecarBinary.cs`: magic `PANN`, version int (`PannotationsBinaryVersion = 1` initial), `AlgorithmStampVersion` int, sidecar epoch matching the source `.prec`'s epoch, recording ID, string table. Phase 1 implements the `SmoothingSplineList` block; later phases append more blocks. Read / write through `FileIOUtils.SafeWriteBytes` (atomic tmp + rename).
+- `Source/Parsek/PannotationsSidecarBinary.cs` - new binary annotation sidecar (Section 17.3.1). Mirrors the shape of `Source/Parsek/TrajectorySidecarBinary.cs`: magic `PNA0`, version int (`PannotationsBinaryVersion = 1` initial), `AlgorithmStampVersion` int, sidecar epoch matching the source `.prec`'s epoch, recording ID, string table. Phase 1 implements the `SmoothingSplineList` block; later phases append more blocks. Read / write through `FileIOUtils.SafeWriteBytes` (atomic tmp + rename).
 - `Source/Parsek/RecordingPaths.cs` extension (additive helper, not a new file but listed here for visibility) — add `BuildAnnotationsRelativePath(string recordingId)` returning `"Parsek/Recordings/<id>.pann"`. Reuses the existing `ValidateRecordingId` guard.
 - `Source/Parsek.Tests/Rendering/SmoothingSplineTests.cs` — round-trip / monotone-along-track / endpoint-value-preserved.
 - `Source/Parsek.Tests/Rendering/PannotationsSidecarRoundTripTests.cs` — write / read / version-mismatch-discard / atomic-tmp-rename behaviour.
@@ -893,7 +889,7 @@ The first four phases together address the three naive-rendering failure modes (
 
 - `Source/Parsek/RecordingSidecarStore.cs` — wire the new annotation sidecar into the recording load / commit paths (this is the orchestrator added in `refactor-4-pass2`). On load: insert the `.pann` probe + lazy-compute call after the `.prec` deserialization succeeds (around `:235`, immediately after `RecordingStore.DeserializeTrajectorySidecar`). On commit: stage a parallel `.pann` write at the existing `SidecarFileCommitBatch.StageWrite` site (`:729`) so it lands alongside the `.prec` write under the same `rec.SidecarEpoch`. *No `.prec` schema bump in Phase 1* — the canonical recording file is untouched.
 - `Source/Parsek/TrajectoryMath.cs` — add `internal static class CatmullRomFit` with `Fit(IList<TrajectoryPoint> samples, double tension) : SmoothingSpline`, `Evaluate(SmoothingSpline spline, double ut) : Vector3d`. Reuse `SanitizeQuaternion` (`:704`) shape for the coefficient defensiveness pattern.
-- `Source/Parsek/ParsekFlight.cs` — at the existing `InterpolateAndPosition` body-fixed branch, swap the linear `BracketPointAtUT` call for `SmoothingSpline.Evaluate` when an annotation is present; fall through to the existing path on miss. In the as-built pipeline the swap is unconditional: the `useSmoothingSplines` rollout flag was removed from `ParsekSettings.cs` once the pipeline stabilized, so there is no off-path.
+- `Source/Parsek/ParsekFlight.cs` - at the existing `InterpolateAndPosition` body-fixed branch, swap the linear `BracketPointAtUT` call for `SmoothingSpline.Evaluate` when an annotation is present; fall through to the existing path on miss. As built, the swap is there but switched off by `NormalPlaybackSplinePositioningEnabled = false`; the ghost keeps the straight line between recorded points.
 
 **Done condition:** new xUnit tests pass; `dotnet test --filter InjectAllRecordings` produces ghost playback with no visible per-frame bouncing on a recorded coast trajectory; KSP.log carries one `[Pipeline-Smoothing]` summary per loaded recording (Section 19).
 
@@ -974,7 +970,7 @@ This phase delivered sub-metre fidelity at very close range via a co-bubble peer
 **Modified files:**
 
 - `Source/Parsek/TrajectoryPoint.cs` — additive field `public double recordedGroundClearance` (default `double.NaN` for legacy points; readers fill NaN when the field is absent in older binaries).
-- `Source/Parsek/RecordingStore.cs`: the current payload includes terrain ground-clearance samples unconditionally. This phase originally advanced a per-feature format version; the current codebase carries the field in the single current contract at format version 1 / generation 4 instead.
+- `Source/Parsek/RecordingStore.cs`: the current payload includes terrain ground-clearance samples unconditionally. This phase originally advanced a per-feature format version; the current codebase carries the field in both layouts (format 1 and 2, generation 4) instead.
 - `Source/Parsek/TrajectorySidecarBinary.cs` — append `TerrainGroundClearanceBinaryVersion = RecordingStore.TerrainGroundClearanceFormatVersion` to the version constants block. Extend `IsSupportedBinaryVersion` and `GetBinaryEncoding`. Gate the new field's read/write inside `WritePointList` / `ReadPointList` on `binaryVersion >= TerrainGroundClearanceBinaryVersion`. Trajectory data is binary-only (post `refactor-4-pass2`); the `.prec.txt` debug mirror is regenerated from the binary representation and inherits the new field automatically — no parallel text-codec changes required.
 - `Source/Parsek/FlightRecorder.cs` — populate `recordedGroundClearance` for every sample in a `SurfaceMobile` section. Use `body.pqsController.GetSurfaceHeight(...)` minus the recorded altitude at recording time (or the equivalent KSP-API distance to surface).
 - `Source/Parsek/ParsekFlight.cs` — `PositionAtPoint` and `InterpolateAndPosition` for `SurfaceMobile` sections use `body.pqsController.GetSurfaceHeight` plus `recordedGroundClearance` instead of stored `altitude` when `recordedGroundClearance` is non-NaN; otherwise fall through to today's altitude path.
@@ -982,7 +978,7 @@ This phase delivered sub-metre fidelity at very close range via a co-bubble peer
 
 **API substitution note:** the implementation calls `body.TerrainAltitude(lat, lon, true)` rather than `body.pqsController.GetSurfaceHeight(QuaternionD.AngleAxis(...) * radial)` directly. `TerrainAltitude` is the higher-level wrapper that calls `pqsController.GetSurfaceHeight` plus ocean clamping (the `withOcean=true` flag) and matches the prior art in `VesselSpawner.ClampAltitudeForLanded`. Both forms produce identical metres-above-mean-radius output for SurfaceMobile rover terrain; the wrapper is preferred for ocean-bearing bodies and code-path consistency. Future implementers should not "fix" this back to the lower-level call.
 
-**Done condition:** a recorded rover replayed in a second session over the same terrain stays at constant ground clearance; no clipping at procedural-mesh seams. (In the current single-contract schema, all accepted recordings carry the `recordedGroundClearance` field; pre-reset recordings are rejected at load rather than read with a NaN sentinel.)
+**Done condition:** a recorded rover replayed in a second session over the same terrain stays at constant ground clearance; no clipping at procedural-mesh seams. (Every recording since the 1.0 format carries the `recordedGroundClearance` field.)
 
 ### Phase 8: Outlier Rejection (Section 14)
 
@@ -1009,19 +1005,19 @@ This phase delivered sub-metre fidelity at very close range via a co-bubble peer
 **Modified files:**
 
 - `Source/Parsek/TrajectoryPoint.cs` — additive `flags` byte (default 0 for legacy points; bit 0 = `StructuralEventSnapshot`). A new `[Flags] enum TrajectoryPointFlags : byte` documents the bit assignments.
-- `Source/Parsek/RecordingStore.cs`: the current payload includes structural-event point flags unconditionally. This phase originally advanced a per-feature format version; the current codebase carries the field in the single current contract at format version 1 / generation 4 instead.
+- `Source/Parsek/RecordingStore.cs`: the current payload includes structural-event point flags unconditionally. This phase originally advanced a per-feature format version; the current codebase carries the field in both layouts (format 1 and 2, generation 4) instead.
 - `Source/Parsek/TrajectorySidecarBinary.cs` — append `StructuralEventFlagBinaryVersion = RecordingStore.StructuralEventFlagFormatVersion` to the version constants. Extend `IsSupportedBinaryVersion` and `GetBinaryEncoding`. Gate the new `flags` byte read/write inside `WritePointList` / `ReadPointList` on `binaryVersion >= StructuralEventFlagBinaryVersion`. No parallel text-codec change (trajectory is binary-only post-refactor; `.prec.txt` is the debug mirror only).
 - `Source/Parsek/FlightRecorder.cs` — at the dock / undock / EVA / `onPartJointBreak` (`PartJoint joint, float breakForce`) handlers, call a new `AppendStructuralEventSnapshot(double eventUT, IEnumerable<Vessel> involved)` that interpolates each vessel's per-tick state to the exact event UT and writes one `TrajectoryPoint` per involved vessel into the corresponding section, with `flags |= TrajectoryPointFlags.StructuralEventSnapshot`. Both vessels' snapshots are taken from the same physics state (Section 12).
 - `Source/Parsek/Rendering/AnchorCandidateBuilder.cs` — prefer `StructuralEventSnapshot`-flagged points over interpolated samples when computing event ε. Recordings without the flag fall through to today's interpolation behaviour.
 - `Source/Parsek.Tests/Generators/RecordingBuilder.cs` — extend with `WithStructuralEventSnapshot(double ut, ...)` so test fixtures can produce v10 recordings.
 
-**Done condition:** post-Phase-9 recordings show physics-precision ε at every structural event in `BranchPoint`-driven anchors. (In the current single-contract schema, all accepted recordings carry the `flags` byte; the interpolated-event-ε fallback in Section 15.17 applied to pre-reset recordings, which are now rejected at load.)
+**Done condition:** post-Phase-9 recordings show physics-precision eps at every structural event in `BranchPoint`-driven anchors. (Every recording since the 1.0 format carries the `flags` byte.)
 
 ### Phase Ordering Discipline
 
 - Phases 1-4 are sequential and high-leverage. Each builds on the previous and unlocks a visible failure-mode fix.
 - Phases 6-9 are independent and can ship in any order once 1-4 land. None block each other. (Phase 5, co-bubble overlap blend, was retired in v0.9.3; see its retired note above.)
-- Format-version landings: Phase 1 introduces the `.pann` annotation sidecar at its own initial version `PannotationsBinaryVersion = 1`; later phases that touch `.pann` bump only the `AlgorithmStampVersion` inside the file, never `PannotationsBinaryVersion`. The canonical `.prec` chain has been reset to format version 1 / generation 4 (PR #916). The original pipeline plan accounted for historical raw-field additions for `recordedGroundClearance` and `flags` (Section 17.3.2); later work folded recorded-anchor Relative playback, debris parent ownership, and body-fixed primary debris playback into the single current contract. Phases 2, 3, 4, 6, and 8 do not touch `.prec`.
+- Format-version landings: Phase 1 introduces the `.pann` annotation sidecar at its own initial version `PannotationsBinaryVersion = 1`; later phases that touch `.pann` bump only the `AlgorithmStampVersion` inside the file, never `PannotationsBinaryVersion`. The canonical `.prec` file is format 1 or 2 at generation 4. The original pipeline plan accounted for historical raw-field additions for `recordedGroundClearance` and `flags` (Section 17.3.2); later work folded recorded-anchor Relative playback, debris parent ownership, and body-fixed primary debris playback into the single current contract. Phases 2, 3, 4, 6, and 8 do not touch `.prec`.
 - Each phase ends with a CHANGELOG entry under the current Parsek version (per `.claude/CLAUDE.md` -> "Documentation Updates, Per Commit, Not Per PR") and the corresponding `docs/dev/todo-and-known-bugs.md` strikethroughs.
 
 ---
@@ -1320,7 +1316,7 @@ Maps to Section 18's phase ordering. A phase is not done until every box ticks.
 
 ## 21. Backward Compatibility & Format Evolution
 
-The pipeline's persistent additions are sidecar annotation nodes (Section 17.3) plus the current format version 1 / generation 4 `.prec` trajectory baseline. Pre-reset recordings are rejected by the current loader policy; historical format notes in this section describe why the schema evolved, not a compatibility promise for new playback.
+The pipeline's persistent additions are sidecar annotation nodes (Section 17.3) plus the `.prec` trajectory file (format 1 or 2, generation 4). The compatibility promise is `docs/dev/design-save-format-policy.md`: every build loads every recording made with the 1.0 format or later. The older format notes in this section are history.
 
 ### 21.1 Format Version Chain
 
@@ -1328,7 +1324,7 @@ Two version stamps are relevant to the pipeline. Keep them distinct in any revie
 
 **`.prec` (canonical recording, `Source/Parsek/TrajectorySidecarBinary.cs`).** Sidecar magic `PSK0`; any other magic (a text file included) is rejected as `magic-mismatch`. Trajectory data is binary-only post-`refactor-4-pass2`; `.prec.txt` is a debug-only readable mirror, not consumed at load. The canonical format constants are defined on `RecordingSchema` (`RecordingSchema.cs`) and forwarded by `RecordingStore`: `CurrentRecordingFormatVersion = 2` (the column layout, `TrajectorySidecarV2`, written for every new recording; a format-1 recording keeps the row layout and is read through the v1 branch) and `CurrentRecordingSchemaGeneration = 4`. The generation-4 bump (from generation 3) renamed the parent-anchor ConfigNode key from `debrisParentRecordingId` to `parentAnchorRecordingId`; the loader (`RecordingTreeRecordCodec`) reads only the new `parentAnchorRecordingId` key, and generation-3-and-older recordings carrying the old key are rejected on load as `generation-older` (`RecordingStore.IsRecordingSchemaCompatible`).
 
-The historical per-feature `*FormatVersion` ladder (the v4 through v13 constants for loop interval, predicted orbit segments, anchor-local Relative frames, body-fixed primary frames, boundary seam flag, ground clearance, structural-event flags, anchor chains, debris parent ownership, and the debris-frame contract) was deleted in the schema reset (PR #916). All of those fields are now part of the single current contract carried by the BinaryV0 payload at format version 1 / generation 4. There are no per-feature `*FormatVersion` named constants in code anymore; recordings carrying a different format version or an older / newer generation are rejected on load through `RecordingStore.IsRecordingSchemaCompatible`. New behavior should use a generation bump or feature-specific cache stamps, not resurrect raw historical recording-format comparisons.
+The historical per-feature `*FormatVersion` ladder (the v4 through v13 constants for loop interval, predicted orbit segments, anchor-local Relative frames, body-fixed primary frames, boundary seam flag, ground clearance, structural-event flags, anchor chains, debris parent ownership, and the debris-frame contract) was deleted in the schema reset (PR #916). All of those fields are carried by both layouts (format 1 and 2, generation 4). There are no per-feature `*FormatVersion` constants in code. `RecordingStore.IsRecordingSchemaCompatible` accepts the current numbers and every older number since 1.0 that has a registered step; a committed tree with a newer number is kept untouched and written back.
 
 **`.pann` (pipeline annotations, `Source/Parsek/PannotationsSidecarBinary.cs`).** Magic `PNA0` for section annotations and `PNC0` for canonical caches. Independent cache schema stamps.
 
@@ -1343,8 +1339,8 @@ The two chains are independent, but the current loader only accepts generation 4
 
 | Loaded `.prec` baseline | Pipeline behaviour                                                                                                                         |
 |--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| Pre-reset (different format version or older / newer generation) | Rejected by the current loader policy. Historical resolver notes in this document are design background only, not a compatibility contract for new playback. |
-| Current (format version 1 / generation 4) | Accepted baseline. Parent-anchored debris renders from `bodyFixedFrames` first, loop-anchored chains use the explicit live-loop path with body-fixed fallback, and `.pann` annotations are lazy-computed when absent or stale. |
+| Alpha (generation below 4) | Rejected; its tree is kept in the save but not played. |
+| Format 1 or 2, generation 4 | Loads and plays; each recording keeps its own layout. Parent-anchored debris renders from `bodyFixedFrames` first, loop-anchored chains use the explicit live-loop path with body-fixed fallback, and `.pann` annotations are lazy-computed when absent or stale. |
 
 ### 21.3 Lazy-Compute Path
 
@@ -1363,21 +1359,20 @@ The flow:
 2. After deserialization, `PannotationsSidecarBinary.TryProbe(<id>.pann)` runs. On any whole-file mismatch above (returning `Success = false` with `FailureReason` set), the pipeline executes `FitSmoothingSplinesPerSection`, `OutlierClassifier.Run`, `AnchorCandidateBuilder.Run`.
 3. Results land in an in-memory `SectionAnnotationStore` keyed by `recordingId`.
 4. By default the pipeline persists the freshly-computed annotations back to `<id>.pann` via `PannotationsSidecarBinary.Write` (atomic tmp + rename, HR-12). The canonical `.prec` is *not* modified: only the new sibling `.pann` is written. Recordings remain immutable on disk per HR-1.
-5. Setting `ParsekSettings.skipLazyPipelinePersist = true` keeps `.pann` as in-memory only (debug / test scenario). Default off; running with the default persists the cache so subsequent loads are O(1) probe + read.
 
 `Pipeline-Format` Info logs document each degraded-mode entry; `Pipeline-Sidecar` logs document each lazy compute and each `.pann` write (Section 19.2).
 
 ### 21.4 Cross-Version Re-Fly
 
-Cross-version Re-Fly is not a current compatibility target. Every loaded recording in a tree must satisfy the current format version 1 / generation 4 `.prec` baseline before it contributes playback, anchors, or annotations. Older recordings are rejected at load/probe time and do not enter render paths that combine multiple trajectory baselines.
+A tree may hold format 1 and format 2 recordings side by side; both decode to the same points, so a Re-Fly treats them alike. Only alpha recordings are rejected at load.
 
 ### 21.5 Save-File Compatibility
 
-The pipeline writes no annotation payloads to `.sfs` save files. Current `.prec` trajectory sidecars must be format version 1 / generation 4; pre-reset `.prec` versions fail the probe/load gate with an explicit unsupported-version reason. There is no migration or downgrade tool, and no partial-load fallback for older trajectory formats.
+The pipeline writes no annotation payloads to `.sfs` save files. A `.prec` file is format 1 or 2 at generation 4. Alpha versions fail the load gate with a named reason. The upgrade and downgrade rules are in `docs/dev/design-save-format-policy.md`.
 
 ### 21.6 What This Section Is Not
 
-This section does not specify a runtime "compatibility mode" toggle visible to the player. There is no toggle: the pipeline is on for every recording it can use, and the diagnostic logs make degraded-mode entries observable. Section 22 (open questions) covers cases where the right behaviour is genuinely uncertain; that is not a compatibility concern.
+This section does not specify a runtime "compatibility mode" toggle visible to the player. There is no player setting; the diagnostic logs make degraded-mode entries observable. Section 22 (open questions) covers cases where the right behaviour is genuinely uncertain; that is not a compatibility concern.
 
 ---
 
@@ -1520,8 +1515,8 @@ Sidecar files carry a version header. The format evolves additively per the exis
 
 For pipeline-related additions:
 
-- New raw fields (e.g., velocity samples if not previously recorded): require a `.prec` baseline bump. Older baselines are rejected rather than partially derived.
-- New annotation types: additive. Computed lazily for accepted current-baseline recordings whose `.pann` sidecar is absent or stale.
+- New raw fields: a new recording format number with a registered step, and the old decode branch kept (`docs/dev/design-save-format-policy.md`). Older recordings still load, without the new field.
+- New annotation types: additive. Computed lazily for every recording whose `.pann` sidecar is absent or stale.
 - New cache types: additive. Computed on demand if absent.
 
 Sidecar version bumps for pipeline additions follow the existing scheme.
@@ -1549,7 +1544,7 @@ This is the regime where the most aggressive optimizations are safe.
 Without a live anchor, every anchor in a connected ghost network is one of:
 
 - An analytical-orbit anchor (orbital checkpoint, SOI transition).
-- A persistent-vessel anchor (RELATIVE-frame docking, looped recording).
+- A recorded anchor (RELATIVE-frame docking).
 - A DAG-propagated anchor from one of the above.
 
 These are pure functions of raw + annotation data. Their `ε` values are fixed and can be computed once when the ghost set is determined, then reused across all frames until the ghost set changes.
@@ -1741,7 +1736,7 @@ A code review surfacing any of these in pipeline code is a probable bug.
 
 This section does not describe a runtime enforcement mechanism. The hard rules are correctness obligations on the implementing code, not assertions to be checked at runtime (with rare exceptions, e.g., sidecar format validation on read). Most rules are not amenable to runtime checks — there is no efficient way to verify "we did not modify a raw sample" at every access; the obligation is on the structure of the code.
 
-The diagnostic checklist (23.3) is for debugging a known artifact, not for routine validation. Routine validation is the test suite's job, scoped per stage.
+The diagnostic checklist (26.3) is for debugging a known artifact, not for routine validation. Routine validation is the test suite's job, scoped per stage.
 
 ---
 
@@ -1759,7 +1754,7 @@ This section is a non-normative summary intended as a code-base navigation aid. 
 
 **To answer "what about save/load?":** Pipeline state is transient. Rebuild from recording data on every session entry. See Sections 16.2 and 16.3.
 
-**To answer "should I change the recording format?":** No, except for Section 12's sample-time alignment (recorder-side) and Section 16.2's sidecar caches (additive sidecar fields). A raw `.prec` field change is a generation bump on the single current contract, not a new per-feature format-version constant; there are no migration paths, and pre-reset recordings are rejected at load (Section 21).
+**To answer "should I change the recording format?":** No, except for Section 12's sample-time alignment (recorder-side) and Section 16.2's sidecar caches (additive sidecar fields). A raw `.prec` field change follows `docs/dev/design-save-format-policy.md`: raise the format number, register the step, and keep reading every older recording.
 
 **To answer "where do I detect frame discontinuities?":** Section 11 lists every type. Each is already represented in existing data (DAG events, taxonomy fields, checkpoints). The pipeline is a consumer of these signals, not a definer.
 

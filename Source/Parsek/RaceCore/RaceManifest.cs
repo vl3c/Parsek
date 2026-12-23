@@ -25,13 +25,28 @@ namespace Parsek
         /// <summary>Null: the race has no end date.</summary>
         internal DateTime? EndRealTime;
         internal bool NoRetakes;
+        /// <summary>Made by the test tools; a file without the key is a normal game (design 7.12).</summary>
+        internal bool TestGame;
         internal string SiteTableId;
         /// <summary>The counted part sets beside the base one (<see cref="RacePartSets"/>), as read: a newer build may know more.</summary>
         internal string[] PartSets;
+        /// <summary>The race content table the parts and the tech tree are compared with (<see cref="RaceContentTables"/>); null: with none.</summary>
+        internal string ContentTableId;
+        /// <summary>A game whose tree or counted parts differ from the table may play, without scoring.</summary>
+        internal bool AllowUnscoredPlay = true;
         /// <summary>Informational; may be null.</summary>
         internal string ParsekVersion;
         /// <summary>The <c>MOD_LIST</c> node as read, informational; null when absent.</summary>
         internal ConfigNode ModList;
+
+        /// <summary>The name every player sees: a test game's says so.</summary>
+        internal string Title => TitleOf(Name);
+
+        /// <summary><see cref="Title"/> over the name as a surface shows it, cleaned or cut.</summary>
+        internal string TitleOf(string shownName)
+        {
+            return TestGame ? shownName + " - Test game" : shownName;
+        }
     }
 
     /// <summary>
@@ -88,7 +103,9 @@ namespace Parsek
     {
         /// <summary>As the player typed it, unchecked (<see cref="RacePathRules.CheckRoot"/>); null when absent.</summary>
         internal string SharedFolderPath;
+        /// <summary>Null when the key is absent: nobody could say when the file was written.</summary>
         internal string DisplayName;
+        /// <summary>-1 when the key is absent.</summary>
         internal int Look;
         /// <summary>The stamp text of the last sync; null before the first.</summary>
         internal string LastSyncRealTime;
@@ -100,6 +117,11 @@ namespace Parsek
         /// (<see cref="RaceManifestCodec.ReadHiddenRivals"/>).
         /// </summary>
         internal ConfigNode Show;
+
+        internal RaceLocal Copy()
+        {
+            return (RaceLocal)MemberwiseClone();
+        }
     }
 
     /// <summary>
@@ -120,6 +142,7 @@ namespace Parsek
         internal const string KeyCreatedRealTime = "createdRealTime";
         internal const string KeyEndRealTime = "endRealTime";
         internal const string KeyNoRetakes = "noRetakes";
+        internal const string KeyTestGame = "testGame";
         internal const string KeyParsekVersion = "parsekVersion";
         internal const string NodeDifficulty = "DIFFICULTY";
         /// <summary>One <see cref="KeySet"/> per counted part set; absent counts the base game's parts only.</summary>
@@ -143,6 +166,12 @@ namespace Parsek
         /// <summary>In <see cref="NodeShow"/>, one per rival the player has set: his id and <see cref="KeyShow"/>.</summary>
         internal const string NodeShowRival = "RIVAL";
         internal const string KeyShow = "show";
+
+        /// <summary>The values <see cref="WriteLocal"/> writes from a <see cref="RaceLocal"/>.</summary>
+        private static readonly string[] LocalKeys =
+        {
+            KeySharedFolderPath, KeyDisplayName, KeyLook, KeyLastSyncRealTime, KeyLastStandingDigest, KeyFirstImportDone,
+        };
 
         internal const string KindHuman = "HUMAN";
         internal const string ReasonKindUnsupported = "kind-unsupported";
@@ -169,6 +198,8 @@ namespace Parsek
                 return false;
             if (m.GameMode != "SANDBOX" && m.GameMode != "SCIENCE_SANDBOX" && m.GameMode != "CAREER")
                 return Bad(RaceLinkCodec.KeyGameMode, out reason);
+            if (HasValue(node, KeyTestGame) && !RaceLinkCodec.TryReadBool(node, KeyTestGame, out m.TestGame, out reason))
+                return false;
             if (HasValue(node, KeyEndRealTime))
             {
                 DateTime end;
@@ -190,6 +221,8 @@ namespace Parsek
                 return false;
             }
             m.PartSets = sets.GetValues(KeySet);
+            if (!RaceLinkCodec.TryReadContent(node, out m.ContentTableId, out m.AllowUnscoredPlay, out reason))
+                return false;
             m.ParsekVersion = node.GetValue(KeyParsekVersion);
             m.ModList = node.GetNode(NodeModList);
             manifest = m;
@@ -226,6 +259,8 @@ namespace Parsek
         /// <summary>
         /// <c>local.cfg</c> has no format number today and is read by its keys; one written there by
         /// a newer build is honoured, so that build can say its file must not be read as this one's.
+        /// Every key may be absent: a save that lost its files takes the shared folder again before
+        /// anybody knows the player's name (<see cref="RacePlayerSettings"/>).
         /// </summary>
         internal static bool TryReadLocal(ConfigNode node, out RaceLocal local, out string reason)
         {
@@ -238,9 +273,10 @@ namespace Parsek
             int format;
             if (HasValue(node, KeyRaceFormat) && !TryReadFormat(node, out format, out reason))
                 return false;
-            var l = new RaceLocal();
-            if (!TryReadName(node, KeyDisplayName, out l.DisplayName, out reason)
-                || !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out l.Look, out reason))
+            reason = null;
+            var l = new RaceLocal { Look = -1 };
+            if ((HasValue(node, KeyDisplayName) && !TryReadName(node, KeyDisplayName, out l.DisplayName, out reason))
+                || (HasValue(node, KeyLook) && !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out l.Look, out reason)))
                 return false;
             if (HasValue(node, KeySharedFolderPath))
                 l.SharedFolderPath = node.GetValue(KeySharedFolderPath);
@@ -301,7 +337,9 @@ namespace Parsek
             if (race.EndRealTime.HasValue)
                 node.AddValue(KeyEndRealTime, RaceTimestamp.Format(race.EndRealTime.Value));
             node.AddValue(KeyNoRetakes, Text(race.NoRetakes));
+            node.AddValue(KeyTestGame, Text(race.TestGame));
             node.AddValue(RaceLinkCodec.KeySiteTableId, race.SiteTableId);
+            RaceLinkCodec.WriteContent(node, race.ContentTableId, race.AllowUnscoredPlay);
             node.AddValue(KeyParsekVersion, race.ParsekVersion);
             race.Difficulty.CopyTo(node.AddNode(NodeDifficulty));
             ConfigNode sets = node.AddNode(NodePartSets);
@@ -325,19 +363,33 @@ namespace Parsek
             return node;
         }
 
-        /// <summary>Everything a <see cref="RaceLocal"/> holds: a rewrite must not drop what another writer put there.</summary>
-        internal static ConfigNode WriteLocal(RaceLocal local)
+        /// <summary>
+        /// Everything a <see cref="RaceLocal"/> holds, then what the file being replaced,
+        /// <paramref name="before"/>, holds that this build does not know: a rewrite drops nothing
+        /// another writer put there.
+        /// </summary>
+        internal static ConfigNode WriteLocal(RaceLocal local, ConfigNode before = null)
         {
             var node = new ConfigNode();
             AddIfSet(node, KeySharedFolderPath, local.SharedFolderPath);
-            node.AddValue(KeyDisplayName, local.DisplayName);
-            node.AddValue(KeyLook, Text(local.Look));
+            AddIfSet(node, KeyDisplayName, local.DisplayName);
+            if (local.Look >= 0)
+                node.AddValue(KeyLook, Text(local.Look));
             AddIfSet(node, KeyLastSyncRealTime, local.LastSyncRealTime);
             AddIfSet(node, KeyLastStandingDigest, local.LastStandingDigest);
             if (local.FirstImportDone.HasValue)
                 node.AddValue(KeyFirstImportDone, Text(local.FirstImportDone.Value));
             if (local.Show != null)
                 local.Show.CopyTo(node.AddNode(NodeShow));
+            if (before != null)
+            {
+                foreach (ConfigNode.Value value in before.values)
+                    if (Array.IndexOf(LocalKeys, value.name) < 0)
+                        node.AddValue(value.name, value.value);
+                foreach (ConfigNode child in before.nodes)
+                    if (child.name != NodeShow)
+                        child.CopyTo(node.AddNode(child.name));
+            }
             return node;
         }
 
