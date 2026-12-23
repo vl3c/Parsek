@@ -1,0 +1,91 @@
+schema = 1
+id = "SPIKE-S9-CONTROL-B"
+# R0 spike lane, branch mp/spike-s9 only, never merged. Run sheet: spikes/r0/S9-RUN.md.
+# S9 control: no debug action. The first flight of RW-16, for its transmission: CS-3's craft has no
+# antenna that sends science.
+# Needs PARSEK_SPIKE=S9 in the environment run.py is started from (spikes/r0/S9/run_s9.py sets
+# it). Green means every question was MEASURED; the answers are the CHECK lines.
+tier = "operator"
+description = "Spike S9 control: an ordinary flight that transmits a crew report and is recovered must leave no debug line"
+instanceProfile = "stock-tree"
+tags = ["SPIKE-S9-CONTROL-B", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "science_bench_recover"
+
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Flea Antenna" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { phase = "mission", expect = "MISSION-OK", budget = 1440 },
+  # The recovery leaves FLIGHT, so the tree auto-commits at the scene exit.
+  { cmd = "CommitTree", expect = "REJECTED" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RunTests", args = { category = "SpikeS9ControlB" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[driver.missionParams]
+throttle                 = 1.0
+apoapsisWindowMeters     = { min = 6000, max = 30000 }
+chuteArmMaxRateMps       = 30
+chuteFullDeployAltMeters = 1400
+landedSituations         = ["LANDED", "SPLASHED"]
+ascentTimeoutSeconds     = 90
+coastTimeoutSeconds      = 180
+descentTimeoutSeconds    = 360
+padExperiments           = ["crewReport", "temperatureScan"]
+padCollectTimeoutSeconds = 60
+flightExperiments        = ["mysteryGoo"]
+collectMinExperiments    = 4
+collectTimeoutSeconds    = 120
+transmitMaxExperiments = 1
+transmitMinScienceGain = 0.5
+transmitTimeoutSeconds = 120
+recoverMinFundsGain   = 1.0
+recoverTimeoutSeconds = 180
+
+[dimensionsCovered]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 60 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S9",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "\\[Spike\\.S9\\] hooks applied=85 missing=0 failed=0",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS9ControlB ",
+  "CHECK s9\\.control-observed (PASS|FAIL|INFO) ",
+  "CHECK s9\\.control-steps (PASS|FAIL|INFO) ",
+]
+# A spike asks many questions of one process; every category below is pinned by its own tally.
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: each category has its own BATCH_COMPLETE pin and its answers are CHECK lines"
+forbidden = [
+  "checks\\.csv write failed",
+  "hook missing:",
+  "hook failed:",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

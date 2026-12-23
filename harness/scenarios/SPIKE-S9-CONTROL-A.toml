@@ -1,0 +1,97 @@
+schema = 1
+id = "SPIKE-S9-CONTROL-A"
+# R0 spike lane, branch mp/spike-s9 only, never merged. Run sheet: spikes/r0/S9-RUN.md.
+# S9 control: no debug action. CS-3 up to its commit, then the upgrade and the tech of CS-3b and a
+# quicksave and quickload.
+# Needs PARSEK_SPIKE=S9 in the environment run.py is started from (spikes/r0/S9/run_s9.py sets
+# it). Green means every question was MEASURED; the answers are the CHECK lines.
+tier = "operator"
+description = "Spike S9 control: an ordinary career session (two contracts accepted and completed, a hop, a recovery, an upgrade, a tech, a quickload) must leave no debug line"
+instanceProfile = "stock-tree"
+tags = ["SPIKE-S9-CONTROL-A", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-new"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "science_bench_recover"
+
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "KscAction", args = { action = "accept-contract", contract = "a5a1f217-d79b-4ef9-8122-f051ecdd1681" }, expect = "OK", budget = 60 },
+  { cmd = "KscAction", args = { action = "accept-contract", contract = "cae56da0-8ac5-4381-9e41-7080bf9c0e1b" }, expect = "OK", budget = 60 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { phase = "mission", expect = "MISSION-OK", budget = 1380 },
+  # The recovery leaves FLIGHT, so the tree auto-commits at the scene exit.
+  { cmd = "CommitTree", expect = "REJECTED" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "KscAction", args = { action = "upgrade-facility", facility = "SpaceCenter/MissionControl" }, expect = "OK", budget = 60 },
+  { cmd = "KscAction", args = { action = "research-node", node = "basicRocketry" }, expect = "OK", budget = 60 },
+  { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests", args = { category = "SpikeS9ControlA" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[driver.missionParams]
+throttle                 = 1.0
+apoapsisWindowMeters     = { min = 6000, max = 30000 }
+chuteArmMaxRateMps       = 30
+chuteFullDeployAltMeters = 1400
+landedSituations         = ["LANDED", "SPLASHED"]
+ascentTimeoutSeconds     = 90
+coastTimeoutSeconds      = 180
+descentTimeoutSeconds    = 360
+padExperiments           = ["mysteryGoo"]
+padCollectTimeoutSeconds = 60
+flightExperiments        = ["mysteryGoo", "crewReport"]
+collectMinExperiments    = 3
+collectTimeoutSeconds    = 120
+transmitMaxExperiments = 0
+transmitMinScienceGain = 0.5
+transmitTimeoutSeconds = 120
+recoverMinFundsGain   = 1.0
+recoverTimeoutSeconds = 180
+
+[dimensionsCovered]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S9",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "\\[Spike\\.S9\\] hooks applied=85 missing=0 failed=0",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS9ControlA ",
+  "CHECK s9\\.control-observed (PASS|FAIL|INFO) ",
+  "CHECK s9\\.control-steps (PASS|FAIL|INFO) ",
+  "CHECK s9\\.control-progress-events (PASS|FAIL|INFO) ",
+]
+# A spike asks many questions of one process; every category below is pinned by its own tally.
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: each category has its own BATCH_COMPLETE pin and its answers are CHECK lines"
+forbidden = [
+  "checks\\.csv write failed",
+  "hook missing:",
+  "hook failed:",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

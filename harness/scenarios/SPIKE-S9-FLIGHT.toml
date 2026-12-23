@@ -1,0 +1,69 @@
+schema = 1
+id = "SPIKE-S9-FLIGHT"
+# R0 spike lane, branch mp/spike-s9 only, never merged. Run sheet: spikes/r0/S9-RUN.md.
+# S9: the half that needs a vessel: cheat switches, gravity, comets, teleports, repair.
+# Needs PARSEK_SPIKE=S9 in the environment run.py is started from (spikes/r0/S9/run_s9.py sets
+# it). Green means every question was MEASURED; the answers are the CHECK lines.
+tier = "operator"
+description = "Spike S9: presses the cheat switches, gravity, comets, teleports and repair on the launch pad and counts what a mod sees"
+instanceProfile = "stock-tree"
+tags = ["SPIKE-S9-FLIGHT", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-new"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "RunTests", args = { category = "SpikeS9Flight" }, expect = "OK", budget = 600 },
+  # Last: it really moves the vessel, and the batch reloads the pad afterwards.
+  { cmd = "RunTests", args = { category = "SpikeS9Direct" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S9",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "\\[Spike\\.S9\\] hooks applied=85 missing=0 failed=0",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS9Flight ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS9Direct ",
+  "CHECK s9\\.press\\.no-crash-damage (PASS|FAIL|INFO) ",
+  "CHECK s9\\.press\\.hack-gravity-reset (PASS|FAIL|INFO) ",
+  "CHECK s9\\.press\\.set-position (PASS|FAIL|INFO) ",
+  "CHECK s9\\.press\\.console-rendezvous (PASS|FAIL|INFO) ",
+  "CHECK s9\\.press\\.comet-kill (PASS|FAIL|INFO) ",
+  "CHECK s9\\.press\\.teleport-by-method (PASS|FAIL|INFO) ",
+]
+# A spike asks many questions of one process; every category below is pinned by its own tally.
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: each category has its own BATCH_COMPLETE pin and its answers are CHECK lines"
+forbidden = [
+  "checks\\.csv write failed",
+  "hook missing:",
+  "hook failed:",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
