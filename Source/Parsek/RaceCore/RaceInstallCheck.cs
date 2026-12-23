@@ -1,3 +1,5 @@
+using System;
+
 namespace Parsek
 {
     /// <summary>
@@ -8,7 +10,7 @@ namespace Parsek
     internal static class RaceInstallCheck
     {
         /// <summary>Null when the race can be played here, else a <see cref="RaceSetupReasons"/> token.</summary>
-        internal static string Check(RaceManifest race, bool hasMakingHistory)
+        internal static string Check(RaceManifest race, RaceInstall install)
         {
             string reason;
             string[] sets;
@@ -21,7 +23,10 @@ namespace Parsek
                 return RaceSetupReasons.SiteTableUnknown;
             if (!RacePartSets.TryOrder(race.PartSets, out sets))
                 return RaceSetupReasons.PartSetUnknown;
-            return race.AlternateSites && !hasMakingHistory ? RaceSetupReasons.MakingHistoryMissing : null;
+            if (race.AlternateSites && Array.IndexOf(install.PartSets, RacePartSets.MakingHistory) < 0)
+                return RaceSetupReasons.MakingHistoryMissing;
+            return install.KerbinDifference == null ? null
+                : RaceSetupReasons.With(RaceSetupReasons.KerbinChanged, install.KerbinDifference);
         }
     }
 }

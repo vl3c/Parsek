@@ -450,7 +450,7 @@ namespace Parsek.Tests.Generators
             StandingRecording rec = NewestFlight(s);
             EditTree(s, rec.TreeId, file =>
             {
-                ConfigNode node = file.GetNode(RaceTreeProjection.NodeTree).GetNodes(RaceTreeProjection.NodeRecording)
+                ConfigNode node = file.GetNode(RaceTreeFile.NodeTree).GetNodes(RaceTreeFile.NodeRecording)
                     .Single(r => r.GetValue("recordingId") == rec.Id);
                 node.SetValue("tOrbBody", "Kerbin", true);
                 node.SetValue("tOrbSma", number, true);

@@ -32,16 +32,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Table_ALookHasAReplacementSetExactlyWhenItNeedsAnExpansion()
+        public void Table_ALookHasAReplacementSuitExactlyWhenItNeedsAnExpansion()
         {
             for (int i = 0; i < RaceLookTable.LookCount; i++)
             {
                 RaceLook look = RaceLookTable.LookAt(i);
-                Assert.Equal(look.Needs != RaceSuitExpansion.None, look.ReplacementSetId != null);
+                Assert.Equal(look.Needs != RaceSuitExpansion.None, RaceLookTable.ReplacementSuitFor(i, false) != null);
             }
             Assert.Equal(RaceSuitExpansion.MakingHistory, RaceLookTable.LookAt(2).Needs);
             Assert.Equal(RaceSuitExpansion.BreakingGround, RaceLookTable.LookAt(3).Needs);
-            Assert.NotEqual(RaceLookTable.LookAt(2).ReplacementSetId, RaceLookTable.LookAt(3).ReplacementSetId);
         }
 
         [Theory]
@@ -62,6 +61,46 @@ namespace Parsek.Tests
                 .Single(i => RaceLookTable.EvaPartFor(i, female) == part));
 
             Assert.Equal(basePart, RaceLookTable.BasePartFor(RaceLookTable.LookAt(look).Suit, female));
+        }
+
+        [Theory]
+        [InlineData(0, "default_male_2", "default_female_2", null, null)]
+        [InlineData(1, "slim_male_2", "slim_female_2", null, null)]
+        [InlineData(2, "vintage_male_2", "vintage_female_2", "default_male_3", "default_female_3")]
+        [InlineData(3, "future_male_2", "future_female_2", "default_male_0", "default_female_0")]
+        public void SuitNames_AreStocksOwn(int look, string male, string female, string maleInstead, string femaleInstead)
+        {
+            Assert.Equal(male, RaceLookTable.StockSuitFor(look, false));
+            Assert.Equal(female, RaceLookTable.StockSuitFor(look, true));
+            Assert.Equal(maleInstead, RaceLookTable.ReplacementSuitFor(look, false));
+            Assert.Equal(femaleInstead, RaceLookTable.ReplacementSuitFor(look, true));
+        }
+
+        /// <summary>Each color is read on the black of the map (contrast 4.5 or more), and no two are of
+        /// one hue; white has none.</summary>
+        [Fact]
+        public void Colors_ReadOnTheMap_AndAreFarApart()
+        {
+            var hues = new List<double>();
+            for (int i = 0; i < RaceLookTable.LookCount; i++)
+            {
+                int rgb = RaceLookTable.LookAt(i).UiRgb;
+                double[] c = { (rgb >> 16) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0 };
+                double[] l = c.Select(v => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4)).ToArray();
+                Assert.True((0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] + 0.05) / 0.05 >= 4.5, "look " + i);
+                double max = c.Max(), span = max - c.Min();
+                if (span < 0.1)
+                    continue;
+                double hue = max == c[0] ? (c[1] - c[2]) / span : max == c[1] ? 2 + (c[2] - c[0]) / span : 4 + (c[0] - c[1]) / span;
+                hues.Add((hue * 60 + 360) % 360);
+            }
+            Assert.Equal(3, hues.Count);
+            for (int i = 0; i < hues.Count; i++)
+                for (int j = i + 1; j < hues.Count; j++)
+                {
+                    double apart = Math.Abs(hues[i] - hues[j]);
+                    Assert.True(Math.Min(apart, 360 - apart) >= 60, hues[i] + " " + hues[j]);
+                }
         }
 
         [Theory]

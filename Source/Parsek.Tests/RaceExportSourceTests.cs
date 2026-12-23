@@ -988,7 +988,8 @@ namespace Parsek.Tests
             { "RECORDING", ("recordingId vesselName treeId explicitStartUT explicitEndUT terminalState terminalPredicted quietEnd "
                 + "endpointPhase endpointBodyName tOrbInc tOrbEcc tOrbSma tOrbLan tOrbArgPe tOrbMna tOrbEpoch tOrbBody "
                 + "terrainHeightAtEnd recordingFormatVersion recordingSchemaGeneration chainId chainIndex chainBranch isDebris "
-                + "parentAnchorRecordingId TERMINAL_POSITION SURFACE_POSITION").Split(' ') },
+                + "parentAnchorRecordingId splitRuleVersion parentBranchPointId childBranchPointId vesselPersistentId "
+                + "switchSegmentSessionId TERMINAL_POSITION SURFACE_POSITION").Split(' ') },
             { "BRANCH_POINT", "id ut type parentId childId".Split(' ') },
             { "TERMINAL_POSITION", "body lat lon alt rotX rotY rotZ rotW rotationRecorded situation".Split(' ') },
             { "SURFACE_POSITION", "body lat lon alt rotX rotY rotZ rotW rotationRecorded situation".Split(' ') },
@@ -996,10 +997,10 @@ namespace Parsek.Tests
 
         /// <summary>What the save's own writer gives a recording and the exporter cuts. A key in neither list reds.</summary>
         private const string KeptPrivate =
-            "treeOrder vesselPersistentId recordedVesselGuid terminalRemnantSurvives stockHeldUT "
-            + "parentBranchPointId childBranchPointId ghostSnapshotMode sidecarEpoch precHash vesselHash ghostHash "
+            "treeOrder recordedVesselGuid terminalRemnantSurvives stockHeldUT "
+            + "ghostSnapshotMode sidecarEpoch precHash vesselHash ghostHash "
             + "loopPlayback loopIntervalSeconds loopTimeUnit loopStartUT loopEndUT loopAnchorPid loopAnchorBodyName "
-            + "playbackEnabled hidden parentRecordingId evaCrewName segmentPhase segmentBodyName splitRuleVersion "
+            + "playbackEnabled hidden parentRecordingId evaCrewName segmentPhase segmentBodyName "
             + "segmentRole splitPending splitCommitEnd startBodyName startBiome startSituation endBiome "
             + "launchSiteName preLaunchFunds preLaunchScience preLaunchRep rewindSave rewindResFunds rewindResSci "
             + "rewindResRep spawnedPid spawnDeathCount terminalSpawnSupersededBy spawnedDebrisGone "
@@ -1008,7 +1009,7 @@ namespace Parsek.Tests
             + "pointCount autoAssignedStandaloneGroup folderMergeHold settingsHold maxDist generation "
             + "crewEndStatesResolved crewDeathRespawn crewDeathRespawnSec startInvSlots endInvSlots dockTargetPid "
             + "transferTargetPid transferKind runManifestVoided creatingSessionId provisionalForRpId "
-            + "switchSegmentSessionId RECOVERED_CREW GROUND_SCIENCE_CLUSTER CONTROLLER CREW_END_STATES "
+            + "RECOVERED_CREW GROUND_SCIENCE_CLUSTER CONTROLLER CREW_END_STATES "
             + "RESOURCE_MANIFEST INVENTORY_MANIFEST CREW_MANIFEST ROUTE_ORIGIN_PROOF ROUTE_RUN_MANIFEST "
             + "ROUTE_HARVEST_WINDOWS ROUTE_CONNECTION_WINDOWS DELTAV SCIENCE_DATA FOREIGN_ANCHOR PRE_REFLY_ANCHOR "
             + "TOOL_USE groundScanEnd";
@@ -1050,13 +1051,15 @@ namespace Parsek.Tests
             // A filled text is "v<number>_<field>", so a private one that got out names itself.
             string[] fields = System.Text.RegularExpressions.Regex.Matches(Text(shared), @"v\d+_(\w+)")
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().OrderBy(f => f, StringComparer.Ordinal).ToArray();
-            Assert.Equal(new[] { "ChainId", "EndpointBodyName", "ParentAnchorRecordingId", "TerminalOrbitBody", "body" }, fields);
+            Assert.Equal(new[] { "ChainId", "ChildBranchPointId", "EndpointBodyName", "ParentAnchorRecordingId",
+                "ParentBranchPointId", "SwitchSegmentSessionId", "TerminalOrbitBody", "body" }, fields);
 
             Recording back = RecordingTree.Load(TreeNode(shared)).Recordings["full"];
             foreach (string field in ("TerminalStateValue TerminalPredicted QuietDestroyedEnd EndpointPhase EndpointBodyName "
                 + "TerminalOrbitInclination TerminalOrbitEccentricity TerminalOrbitSemiMajorAxis TerminalOrbitLAN "
                 + "TerminalOrbitArgumentOfPeriapsis TerminalOrbitMeanAnomalyAtEpoch TerminalOrbitEpoch TerminalOrbitBody "
-                + "TerminalPosition TerrainHeightAtEnd SurfacePos ChainId ChainIndex ChainBranch IsDebris ParentAnchorRecordingId").Split(' '))
+                + "TerminalPosition TerrainHeightAtEnd SurfacePos ChainId ChainIndex ChainBranch IsDebris ParentAnchorRecordingId "
+                + "SplitRuleVersion ParentBranchPointId ChildBranchPointId VesselPersistentId SwitchSegmentSessionId").Split(' '))
             {
                 FieldInfo f = typeof(Recording).GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 Assert.True(Equals(f.GetValue(rec), f.GetValue(back)), field + " did not survive");

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using Parsek.Patches;
 using Parsek.TestCommands;
 using Parsek.Tests.Generators;
 using Xunit;
@@ -32,6 +34,7 @@ namespace Parsek.Tests.Race
             originalScene = HighLogic.LoadedScene;
             HighLogic.LoadedScene = GameScenes.SPACECENTER;
             SaveWriterDriver.ResetAllStores();
+            FactCapture.ArmForLoadedSave(false, "test");
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekGameModeGate.ResetForTesting();
@@ -106,6 +109,9 @@ namespace Parsek.Tests.Race
 
         private const string Subscribes = "adds or removes the gate's own handlers at the game's start and end; ";
 
+        private const string OnlyInASession = "heard only between RaceSession's Attach and Detach, which an active race alone "
+            + "gets; the category RaceLooks drives a dresser of its own in any save";
+
         private static readonly Dictionary<string, Entry> Entries = new Dictionary<string, Entry>(StringComparer.Ordinal)
         {
             { "ParsekRaceBoot.Awake", new Entry { Ungated = Subscribes + "no game exists" } },
@@ -140,6 +146,28 @@ namespace Parsek.Tests.Race
                 {
                     Ungated = "makes the gate's decision again after the load",
                     Invoke = v => v.Loaded(GameScenes.SPACECENTER),
+                }
+            },
+            { "ParsekRaceBoot.HandleDifficultyShown", new Entry { Invoke = v => HoldsTheOptionByTheMark() } },
+            { "ParsekRaceBoot.HandleDifficultyClosed", new Entry { Invoke = v => HoldsTheOptionByTheMark() } },
+            {
+                "RaceLaunchGuardPatch.Prefix", new Entry
+                {
+                    Invoke = v => Assert.Equal(!RaceGate.HasRaceMark, RunPatch(typeof(RaceLaunchGuardPatch), "Prefix", "KKSite")),
+                }
+            },
+            {
+                "RaceLaunchSiteListPatch.Postfix", new Entry
+                {
+                    // Past the gate it reads stock's live list, which only the game has.
+                    Invoke = v => { if (!RaceGate.HasRaceMark) RunPatch(typeof(RaceLaunchSiteListPatch), "Postfix"); },
+                }
+            },
+            {
+                "RaceLoadGatePatch.Prefix", new Entry
+                {
+                    Ungated = "runs before the gate's decision for the game it may turn back; a game without a mark starts after one look",
+                    Invoke = v => { if (v.Mark == null) Assert.Null(ParsekRaceBoot.RefuseStart(v.Facts(), "SPACECENTER")); },
                 }
             },
             {
@@ -216,7 +244,23 @@ namespace Parsek.Tests.Race
                         RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), RaceJoinPlanTests.Shared()).Action),
                 }
             },
+            { "RaceLooks.OnKerbalAdded", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
+            { "RaceLooks.OnKerbalTypeChange", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
         };
+
+        // The held option goes by the mark, so a race save keeps it off while Parsek is off.
+        private static void HoldsTheOptionByTheMark()
+        {
+            var difficulty = new GameParameters.DifficultyParams { AllowOtherLaunchSites = true };
+            bool held = RaceGate.HasRaceMark && !RaceGate.CurrentLink.AlternateSites;
+            Assert.Equal(held, ParsekRaceLaunchHold.Hold(difficulty, "test"));
+            Assert.Equal(!held, difficulty.AllowOtherLaunchSites);
+        }
+
+        private static object RunPatch(Type patch, string method, params object[] arguments)
+        {
+            return patch.GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, arguments);
+        }
 
         private static void InvokeAll(Visit visit)
         {
