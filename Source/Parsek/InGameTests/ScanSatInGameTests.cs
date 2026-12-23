@@ -219,7 +219,12 @@ namespace Parsek.InGameTests
                 if (ScanSatProgressAdapter.Instance.TryReadLive(out maps)) break;
                 yield return null;
             }
-            if (maps == null) InGameAssert.Skip("SCANsat is not running in this scene");
+            if (maps == null)
+            {
+                bool installed = AssemblyLoader.loadedAssemblies.Any(a => a.assembly.GetName().Name == ScanSatProgressAdapter.AssemblyName);
+                InGameAssert.IsFalse(installed, "SCANsat is loaded, but this game has no SCANsat scenario");
+                InGameAssert.Skip("SCANsat is not installed");
+            }
             // Several polls of the keeper.
             for (float end = Time.realtimeSinceStartup + 3f; Time.realtimeSinceStartup < end;) yield return null;
 

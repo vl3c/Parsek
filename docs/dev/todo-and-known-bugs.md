@@ -859,6 +859,12 @@ Mod facts and gaps: `docs/dev/mod-compatibility-notes.md`, "SCANsat". Left: the 
 
 ---
 
+## MOD-ADDED-LATER-MISSING-AFTER-REWIND: a mod installed during a career may be asleep after a rewind to before it was installed [FILED 2026-12-23 while flying SCN-1; OPEN; read from the code, NOT seen in game; rewind, mods, low]
+
+KSP adds the scenario module of a newly installed mod (SCANsat's `SCANcontroller`) to a save in `GamePersistence.UpdateScenarioModules`, which the main menu's load calls. Parsek's rewinds (`RewindLauncher`, `RewindInvoker`) load a save written before the mod was there and do not call it, so the mod may have no scenario until the save is loaded from the main menu. Seen on the harness's direct flight load of a save made without SCANsat, which skips the call too. What Parsek filed for such a mod is not lost: it is given back at that next load. Next step: read whether stock's F9 calls it; if it does, call it in both rewinds, with one lane.
+
+---
+
 ## MOD-PROGRESS-RETURNS-ON-ITS-DATE: progress a mod keeps in its own save data comes back on the date it was made [FILED and BUILT 2026-12-23 with SCANSAT-SCANNERS-AND-MAPS; shared with ResearchBodies; the rule waits for the owner's word; career, mods, medium]
 
 Rule (built on the recommendation of two independent reviews, after the owner's resource scan ruling of 2026-10-06): after a rewind a mod's maps or discoveries go back to the rewind point, and each piece returns when the clock reaches the date it was first made. Getting it earlier by a new flight is allowed. Nothing arrives before its date and nothing is taken away while the clock runs forward. Player rule and mechanism: `docs/parsek-game-actions-and-resources-recorder-design.md` 3.16.

@@ -61,6 +61,10 @@ craft = []
 [driver]
 kind = "seam"
 steps = [
+  # Through the Space Center first: that load adds the scenario modules of newly installed mods
+  # to the save, as the main menu's load does; a load straight into flight does not, and the
+  # fixture's save was made without SCANsat.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   # No spawned case vessel may start a recording.
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },

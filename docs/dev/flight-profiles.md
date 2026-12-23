@@ -486,7 +486,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | rewind-to-launch | 154 | RW 27, EVA 16, MINE 10, SPW 9, L 5, RSQ 5, CT 3, IR 3, PADX 3 +51 |
 | re-fly | 72 | RF 25, QL 6, RW 5, CI 4, RB 4, S 4, VN 3, LAB 2, RFK 2, RFN 2 +14 |
 | revert | 26 | IR 4, QL 4, RW 4, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +4 |
-| reload | 238 | V 27, QL 25, RF 16, EVA 11, LAB 10, SPW 9, FW 8, RW 8, MINE 7 +65 |
+| reload | 240 | V 27, QL 25, RF 16, EVA 11, LAB 10, SPW 9, FW 8, RW 8, MINE 7 +67 |
 | save | 409 | RW 28, QL 26, V 21, MRW 20, RVR 19, EVA 18, LAB 14, CS 13, MINE 13 +96 |
 | warp | 469 | FW 34, RW 28, PP 24, V 23, EVA 18, LAB 18, MRW 16, QL 16, MINE 15 +118 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
@@ -502,7 +502,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 624 | 138 | 59 | 19 | 196 | 317 | 389 | 23 | 72 | 241 | 36 | - |
+| Kerbin | 624 | 138 | 59 | 19 | 197 | 317 | 389 | 23 | 72 | 241 | 36 | - |
 | Mun | 103 | 41 | 12 | 7 | 26 | 64 | 76 | - | 21 | 61 | 1 | 1 |
 | Minmus | 18 | - | - | - | 2 | 4 | 8 | 1 | 10 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
@@ -519,7 +519,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Pol | 4 | - | - | - | 1 | - | 1 | - | 1 | 1 | - | - |
 | Eeloo | 4 | - | - | - | - | 1 | 1 | - | 1 | 1 | - | - |
 | Sun | 12 | - | - | - | 3 | 3 | 10 | - | 10 | 3 | - | - |
-| (none derived) | 187 | 9 | 13 | 6 | 23 | 58 | 34 | - | 48 | 26 | 3 | 2 |
+| (none derived) | 187 | 9 | 13 | 6 | 24 | 58 | 34 | - | 48 | 26 | 3 | 2 |
 
 ## Family x timeline operation
 
@@ -624,7 +624,7 @@ Lanes per family (rows) per timeline operation (columns).
 | PBR | 1 | 1 | - | - | 1 | 1 | 1 | - | - | - | - | - |
 | PHC | 2 | - | - | - | - | 2 | 2 | - | - | - | - | - |
 | PLH | 2 | - | - | - | - | - | 2 | - | - | - | - | - |
-| PP | 29 | - | - | - | - | - | 24 | - | - | - | - | - |
+| PP | 29 | - | - | - | 1 | - | 24 | - | - | - | - | - |
 | PPB | 4 | - | - | - | 2 | 1 | 1 | - | - | 1 | - | - |
 | PSP | 1 | 1 | - | - | 1 | 1 | 1 | - | - | - | - | - |
 | PSW | 1 | - | - | - | 1 | 1 | 1 | - | - | - | - | - |
@@ -661,7 +661,7 @@ Lanes per family (rows) per timeline operation (columns).
 | SAVE | 2 | - | - | - | 1 | 1 | 2 | - | - | - | 1 | - |
 | SB | 2 | - | - | - | - | - | - | - | - | - | - | - |
 | SCI | 1 | 1 | - | - | - | 1 | 1 | - | - | 1 | - | - |
-| SCN | 1 | 1 | - | - | - | - | 1 | - | - | - | - | - |
+| SCN | 1 | 1 | - | - | 1 | - | 1 | - | - | - | - | - |
 | SD | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | SDM | 1 | - | - | - | - | 1 | 1 | - | - | - | - | - |
 | SE | 1 | - | - | - | 1 | 1 | - | - | 1 | 1 | - | - |
@@ -2129,7 +2129,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | PP-3-part-parity-states-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
 | PP-4-part-parity-states-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
 | PP-46-part-parity-scansat-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-23, NEVER FLOWN |
-| PP-47-part-parity-scansat-states | operator | eva2-lko-crewed | seam | Kerbin | warp | ScanSatParts | AUTHORED 2026-12-23, NEVER FLOWN |
+| PP-47-part-parity-scansat-states | operator | eva2-lko-crewed | seam | Kerbin | reload, warp | ScanSatParts | AUTHORED 2026-12-23, NEVER FLOWN |
 | PP-5-part-parity-chutes-stock | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |
 | PP-6-part-parity-chutes-modded | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |
 | PP-7-part-parity-fx-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-23 |
@@ -2519,7 +2519,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| SCN-1-scansat-map-across-rewind | operator | gloops-airshow | seam | - | rewind-to-launch, warp | ScanSatMaps | AUTHORED 2026-12-23, NEVER FLOWN |
+| SCN-1-scansat-map-across-rewind | operator | gloops-airshow | seam | - | rewind-to-launch, reload, warp | ScanSatMaps | AUTHORED 2026-12-23, NEVER FLOWN |
 
 ### SD (1)
 
