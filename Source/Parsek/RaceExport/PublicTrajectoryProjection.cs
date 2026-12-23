@@ -134,7 +134,8 @@ namespace Parsek
                 AddEnds(edges, s.bodyFixedFrames);
                 if (s.referenceFrame == ReferenceFrame.Relative)
                     placing += points / SpanTestsPerUnit + 1 + PointsInside(times, s)
-                        * (SearchSteps(s.frames) + SearchSteps(s.bodyFixedFrames) + SamplesSharingATime(s.frames));
+                        * ((SearchSteps(s.frames) + SearchSteps(s.bodyFixedFrames)) / RacePayloadLimits.SearchStepsPerUnit
+                            + 1 + SamplesSharingATime(s.frames));
             }
             long work = samples + UnitsPerSpan * (segments + sections + checkpoints) + HoleWork(flight.TrackSections, times);
             if (flatStored)

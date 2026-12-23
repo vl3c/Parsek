@@ -409,9 +409,10 @@ namespace Parsek.Tests
 
         /// <summary>Within 250 m of another craft the recorder samples up to twenty times a second.</summary>
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void AnHourAndAHalfBesideAStation_IsShared(bool relative)
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void AnHourAndAHalfBesideAStation_IsShared(bool relative, bool flatStored)
         {
             Recording rec = Flight();
             rec.TrackSections.Clear();
@@ -423,7 +424,15 @@ namespace Parsek.Tests
             {
                 rec.TrackSections.Add(Section(10 + i * 300, 310 + i * 300, 0.05, relative ? ReferenceFrame.Relative : ReferenceFrame.Absolute, at));
                 rec.Points.AddRange(rec.TrackSections[i].frames.Skip(i == 0 ? 0 : 1));
+                // Metres beside the station, where the flat list has the place on the body.
+                for (int k = 0; flatStored && k < rec.TrackSections[i].frames.Count; k++)
+                {
+                    TrajectoryPoint beside = rec.TrackSections[i].frames[k];
+                    beside.latitude = 40;
+                    rec.TrackSections[i].frames[k] = beside;
+                }
             }
+            Assert.Equal(!flatStored, TrajectorySidecarV2.PlanWrite(rec).SectionAuthoritative);
             Assert.True(rec.Points.Count > 100000);
             Assert.Equal("taken taken", string.Join(" ", Verdicts(rec, relative)));
         }
