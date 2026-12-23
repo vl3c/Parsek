@@ -1655,6 +1655,9 @@ lane's second career) names it in advance under `[fixture]`:
 snapshotSaves = ["${runSave}-b"]     # or the literal "<runSaveName>-b"
 ```
 
+(a save the multiplayer setup pages make is `<game name> - <player name>`; a lane that names its game
+`${runSave}` declares it as `"${runSave} - <player name>"`)
+
 and run.py treats each one like the run save (multiplayer T-04): staging removes
 a prior `saves/<runSave>-<suffix>/` first (fail closed, `INVALID(staging)` when it
 cannot), so a folder present after the flight is this run's; the pipelined
@@ -3767,6 +3770,13 @@ itself and never writes to the command channel (multiplayer T-06):
   name, timeout } }`), the rendezvous of a paired lane; it needs a `[pair]`
   block, and a lost partner reads `INVALID(partner-lost)`, not
   `INVALID(harness-step)`. See "Paired lanes" under "Parallel runs".
+- The third kind is `raceSave` (multiplayer T-43), which spoils one of the lane's own
+  race saves while the game is at the main menu, so that the Continue page meets it:
+  `{ harness = "raceSave", args = { op = "lose", save = "${runSave} - Sam" } }`
+  removes `race.cfg` and `local.cfg` from the save's `Parsek/Race/` (the player's own
+  join record stays), and `op = "newer"` gives a save without a race a mark only a
+  newer Parsek reads. `save` is `${runSave}` or an entry of `snapshotSaves`. The rules
+  above hold for it, and its result row carries `op` and `save`.
 
 ### Operator-local fixture saves (`fixtures/local-saves/`)
 

@@ -252,11 +252,15 @@ namespace Parsek.TestCommands
             // `dismiss` presses a button on a live PopupDialog (uGUI, drawn outside either
             // Parsek host), so it needs no host: a stock-control block refused in the editor
             // raises the same Action Blocked dialog there, and it must be dismissable.
-            if (op == UiActionOp.Dismiss)
+            // `setup` drives stock popups too, most of them at the main menu.
+            if (op == UiActionOp.Dismiss || op == UiActionOp.Setup)
             {
                 try
                 {
-                    UiActionDismissOp(cmd);
+                    if (op == UiActionOp.Setup)
+                        UiActionSetupOp(cmd);
+                    else
+                        UiActionDismissOp(cmd);
                 }
                 catch (Exception ex)
                 {
@@ -714,6 +718,13 @@ namespace Parsek.TestCommands
             if (uiActionPending.Op == UiActionOp.Mock)
             {
                 TryCompleteUiActionMock(now);
+                return;
+            }
+
+            // `setup` waits for a page, or for the game its step starts.
+            if (uiActionPending.Op == UiActionOp.Setup)
+            {
+                TryCompleteUiActionSetup(now);
                 return;
             }
 

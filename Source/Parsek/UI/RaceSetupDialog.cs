@@ -509,7 +509,7 @@ namespace Parsek
 
         // ---- the parts ----
 
-        private static string CancelText => Localizer.Format("#autoLOC_190768");
+        internal static string CancelText => Localizer.Format("#autoLOC_190768");
 
         private DialogGUILabel WhiteLabel(string text)
         {

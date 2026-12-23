@@ -817,5 +817,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # RACE-1-setup-create-join): a race made in a shared folder, a seat taken in it (a new
 # player's and a start over), and a setup the race refuses. `ingame` (multiplayer T-29,
 # claimed by RACE-9-sc-batch): the in-game race categories run in a race save at slot 1.
+# `setup-ui` (multiplayer T-43,
+# claimed by RACE-19-setup-screens): the Start New window, the Create, Join and Continue
+# pages and the Settings section driven through their own controls (`UiAction op=setup`).
 [D19]  # competitive multiplayer race
-values = ["stock-sites", "create", "join", "refusal", "ingame"]
+values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui"]

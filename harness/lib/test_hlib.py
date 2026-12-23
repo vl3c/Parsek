@@ -11346,6 +11346,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. AUTHORED 2026-12-22, NEVER FLOWN; owed: those three flights",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
         "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which pins the split",
+        "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined (multiplayer T-43). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). AUTHORED 2026-12-22, first flight (the window's cell alone) red on the cell's own lock count (fixed); owed: its first green flight",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
         "GWF-1-ghost-plume-under-warp.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded, the new GhostWarpFx cell watching the Kerbal X ascent ghost through its burn at 1x, 50x and 100x rails warp with one picture per rate (owner ruling 2026-12-02, steady ghost FX at every warp). AUTHORED 2026-12-02, LIVE-PROVEN on its first flight `2026-12-02_2147` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
@@ -24287,6 +24288,73 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
             8, {"op": "open", "window": "routetrim", "trimPress": "cancel"})
         self.assertTrue(any("only op=trim reads it" in e for e in errors), errors)
 
+    def test_setup_mirrors_the_c_sharp_tables(self):
+        """Reads OUTSIDE harness/: the keys, tokens and refusals of TestCommandUiSetup and
+        the pages of RaceSetupFlow. One renamed on one side alone validates here and is a
+        typed REJECTED after a whole KSP boot."""
+        with open(os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandUiSetup.cs"),
+                  encoding="utf-8-sig") as fh:
+            text = "\n".join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+        consts = dict(re.findall(r'\b(\w+)\s*=\s*"([^"\\]*)"\s*[;,]', text))
+        self.assertEqual(hlib.UISETUP_KEYS, tuple(
+            consts[k] for k in ("ActKey", "FromKey", "LabelKey", "TextKey", "ThenKey")))
+        acts = re.search(r"ActTokens = \{([^}]*)\}", text).group(1)
+        self.assertEqual(hlib.UISETUP_ACT_VALUES, tuple(re.findall(r'"(\w+)"', acts)))
+        self.assertEqual(hlib.UISETUP_FROM_VALUES, tuple(
+            consts[k] for k in ("FromStartNew", "FromCheck", "FromFolder", "FromPlayer")))
+        with open(os.path.join(PARSEK_SOURCE_DIR, "RaceCore", "RaceSetupFlow.cs"),
+                  encoding="utf-8-sig") as fh:
+            flow = _strip_cs_comment_lines(fh.read())
+        pages = re.findall(r"\w+", re.search(r"enum RaceSetupPage\s*\{([^}]*)\}", flow).group(1))
+        self.assertEqual(hlib.UISETUP_THEN_VALUES, tuple(pages) + tuple(
+            consts[k] for k in ("PageStartOver", "PageMove", "PageStock", "ThenGame")))
+        self.assertIn("GameSeconds = %.1f;" % hlib.UISETUP_GAME_SECONDS, text)
+        reasons = {v for k, v in consts.items() if k.endswith("Reason")}
+        self.assertEqual({"setup-act-arg-invalid", "setup-from-arg-invalid",
+                          "setup-then-arg-invalid", "setup-arg-missing", "setup-arg-unused",
+                          "setup-wrong-scene", "setup-no-race", "setup-no-page",
+                          "setup-not-found", "setup-ambiguous", "setup-greyed",
+                          "setup-page-differs", "setup-two-windows", "setup-lock-left",
+                          "setup-lock-missing", "setup-menu-dead", "setup-timeout"}, reasons)
+
+    def test_setup_validates_its_acts(self):
+        for args in ({"setupAct": "open", "setupFrom": "startNew", "setupThen": "StartNew"},
+                     {"setupAct": "read"}, {"setupAct": "escape", "setupThen": "Closed"},
+                     {"setupAct": "type", "setupLabel": "Shared folder:",
+                      "setupText": "${raceShared}"},
+                     {"setupAct": "pick", "setupLabel": "Rita"},
+                     {"setupAct": "press", "setupLabel": "Next"}):
+            with self.subTest(args=args):
+                self.assertEqual([], hlib.validate_ui_action_step(0, dict(args, op="setup")))
+        for args, needle in (
+                ({}, "setup-act-arg-invalid"),
+                ({"setupAct": "open"}, "setup-arg-missing"),
+                ({"setupAct": "type", "setupLabel": "x"}, "setup-arg-missing"),
+                ({"setupAct": "read", "setupLabel": "x"}, "setup-arg-unused"),
+                ({"setupAct": "press", "setupLabel": "x", "setupText": "y"}, "setup-arg-unused"),
+                ({"setupAct": "read", "window": "settings"}, "does not read it"),
+                ({"setupAct": "type", "setupLabel": "x", "setupText": "C:\\Race"},
+                 "must be ${raceShared}")):
+            with self.subTest(args=args):
+                errors = hlib.validate_ui_action_step(0, dict(args, op="setup"))
+                self.assertEqual(1, len(errors), errors)
+                self.assertIn(needle, errors[0])
+        errors = hlib.validate_ui_action_step(
+            0, {"op": "open", "window": "settings", "setupThen": "Closed"})
+        self.assertTrue(any("only op=setup reads it" in e for e in errors), errors)
+        for key, values in ((hlib.UISETUP_ACT_KEY, hlib.UISETUP_ACT_VALUES),
+                            (hlib.UISETUP_FROM_KEY, hlib.UISETUP_FROM_VALUES),
+                            (hlib.UISETUP_THEN_KEY, hlib.UISETUP_THEN_VALUES)):
+            self.assertEqual(("UiAction", values), hlib.VERB_SCOPED_CLOSED_ARGS[key])
+
+    def test_the_settings_race_keys_take_the_text_expected_there(self):
+        step = {"op": "state", "window": "settings", "key": "raceFolder", "value": "set"}
+        self.assertEqual([], hlib.validate_ui_action_step(0, step))
+        self.assertEqual([], hlib.validate_ui_action_step(
+            0, dict(step, key="raceStatus", value="Not checked yet.")))
+        errors = hlib.validate_ui_action_step(0, dict(step, value="C:"))
+        self.assertTrue(any("neither of raceFolder's two texts" in e for e in errors), errors)
+
     def test_target_routetrim_takes_route_or_mission_not_both(self):
         self.assertEqual([], hlib.validate_ui_action_step(
             0, {"op": "target", "window": "routetrim", "route": "abc"}))
@@ -24674,9 +24742,9 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         self.assertEqual([], hlib.validate_ui_action_step(
             0, {"op": "state", "window": "missions", "key": "archived",
                 "state": "true"}))
-        # A window with no scalar state names the two that have it.
+        # A window with no scalar state names the ones that have it.
         errors = hlib.validate_ui_action_step(
-            0, {"op": "state", "window": "settings", "key": "archived",
+            0, {"op": "state", "window": "kerbals", "key": "archived",
                 "state": "true"})
         self.assertTrue(
             any("state-unsupported-window" in e for e in errors), errors)
@@ -24959,7 +25027,8 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         consts = dict(re.findall(
             r'internal const string (\w+Key) = "([A-Za-z]+)";', text))
         for window, array_name in (("timeline", "TimelineKeys"),
-                                   ("missions", "MissionsKeys")):
+                                   ("missions", "MissionsKeys"),
+                                   ("settings", "SettingsKeys")):
             with self.subTest(window=window):
                 block = _cs_array_block(text, array_name)
                 self.assertIsNotNone(
@@ -33258,7 +33327,8 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
         self.assertIn("seam step args only", errs[0])
 
     # The committed race lanes on a race folder of their own (`[fixture.race]`).
-    RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
+    RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml",
+                         "RACE-19-setup-screens.toml"}
 
     def test_only_the_race_lanes_declare_the_block_or_name_the_token(self):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
@@ -33367,6 +33437,25 @@ class SnapshotSavesSpecTests(unittest.TestCase):
         self.assertEqual([("fresh-career-b", "b"), ("fresh-career-c_2", "c_2")],
                          hlib.spec_snapshot_saves(spec, self.RUN_SAVE))
         self.assertEqual([], hlib.spec_snapshot_saves(self._spec(), self.RUN_SAVE))
+
+    def test_a_save_the_setup_pages_make_is_named_by_game_and_player(self):
+        spec = self._spec(["${runSave} - Rita", "fresh-career - Sam"], ())
+        self.assertEqual([("fresh-career - Rita", "Rita"), ("fresh-career - Sam", "Sam")],
+                         hlib.spec_snapshot_saves(spec, self.RUN_SAVE))
+        got = self._validate(spec)
+        self.assertEqual([], [e for e in got.errors if "snapshotSaves" in e])
+        self.assertEqual(2, len([w for w in got.warnings if "snapshotSaves" in w]))
+        # Both names typed, and the save is expected.
+        for text in ("Rita", "Sam", "${runSave}"):
+            spec["driver"]["steps"].insert(1, {"cmd": "UiAction", "args": {
+                "op": "setup", "setupAct": "type", "setupLabel": "x", "setupText": text}})
+        self.assertEqual([], [w for w in self._validate(spec).warnings if "snapshotSaves" in w])
+        # Two saves, one results/ dir.
+        self.assertEqual(1, len(self._snap_errors(self._spec(["${runSave}-b", "${runSave} - b"]))))
+        for value in ("${runSave} -  b", "${runSave} - ../x", "${runSave} - a b", "x - b",
+                      "${runSave} -b"):
+            with self.subTest(value=value):
+                self.assertEqual([], hlib.spec_snapshot_saves(self._spec([value]), self.RUN_SAVE))
 
     def test_a_name_outside_the_lanes_own_saves_is_refused(self):
         for value in ("other-b", "../fresh-career-b", "/abs/x", "C:/saves/x",
@@ -33491,7 +33580,8 @@ class SnapshotSavesSpecTests(unittest.TestCase):
         self.assertEqual(hlib.VERDICT_PASS, hlib.classify_verdict({}, {}, {}, 1, "once").verdict)
 
     # The committed specs that name second saves, with how many.
-    SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2}
+    SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2,
+                            "RACE-19-setup-screens.toml": 2}
 
     def test_the_committed_specs_that_declare_snapshot_saves(self):
         found = {}
@@ -33500,6 +33590,38 @@ class SnapshotSavesSpecTests(unittest.TestCase):
             if hlib.SNAPSHOT_SAVES_KEY in fixture:
                 found[name] = len(fixture[hlib.SNAPSHOT_SAVES_KEY])
         self.assertEqual(self.SNAPSHOT_SAVES_SPECS, found)
+
+
+class RaceSaveHarnessStepSpecTests(unittest.TestCase):
+    """Multiplayer T-43: the `{ harness = "raceSave" }` step grammar."""
+
+    SPEC = {"fixture": {"snapshotSaves": ["${runSave} - Sam"]}}
+
+    def _problems(self, args, race=True):
+        steps = [{"cmd": "LoadGame"}, {"harness": "raceSave", "args": args},
+                 {"cmd": "FlushAndQuit"}]
+        return hlib.validate_harness_step(1, steps, race, None, False, 600, self.SPEC,
+                                          "fresh-career")
+
+    def test_the_lanes_own_saves_are_accepted(self):
+        for save, name in (("${runSave}", "fresh-career"), ("fresh-career", "fresh-career"),
+                           ("${runSave} - Sam", "fresh-career - Sam")):
+            for op in hlib.RACE_SAVE_OPS:
+                with self.subTest(save=save, op=op):
+                    self.assertEqual([], self._problems({"op": op, "save": save}))
+            self.assertEqual(name, hlib.race_save_step_name(self.SPEC, "fresh-career", save))
+
+    def test_anything_else_is_refused(self):
+        for args in ({"op": "lose", "save": "default"}, {"op": "lose", "save": "${runSave} - Rita"},
+                     {"op": "lose", "save": "../x"}, {"op": "lose"}, {"op": "drop", "save": "${runSave}"},
+                     {"op": "lose", "save": "${runSave}", "path": "x"}, None):
+            with self.subTest(args=args):
+                self.assertEqual(1, len(self._problems(args)), self._problems(args))
+        self.assertEqual(1, len(self._problems({"op": "newer", "save": "${runSave}"}, race=False)))
+
+    def test_the_log_line_names_the_op_and_the_save(self):
+        self.assertEqual("op=lose save=${runSave} - Sam", hlib.format_harness_step_args(
+            {"harness": "raceSave", "args": {"op": "lose", "save": "${runSave} - Sam"}}))
 
 
 class RaceFolderHarnessStepSpecTests(unittest.TestCase):
@@ -33685,10 +33807,12 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
         self.assertEqual((), lanecatalog.ingame_categories(spec))
         self.assertIsNone(parallel.exclusive_reason(spec))
 
-    # The committed specs that carry a harness step: the paired-lane proof pair
-    # (multiplayer T-54), whose raceFolder and barrier steps are its subject.
+    # The committed specs that carry a pair-folder harness step: the paired-lane proof
+    # pair (multiplayer T-54), whose raceFolder and barrier steps are its subject.
     HARNESS_STEP_SPECS = {"PAIR-1a-shared-folder-handshake.toml",
                           "PAIR-1b-shared-folder-handshake.toml"}
+    # The committed specs that spoil a race save of their own (`raceSave`).
+    RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml"}
 
     def test_no_committed_spec_uses_a_harness_step(self):
         users = set()
@@ -33697,7 +33821,7 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
             steps = (spec.get("driver") or {}).get("steps") or []
             if any(hlib.is_harness_step(s) for s in steps):
                 users.add(name)
-        self.assertEqual(self.HARNESS_STEP_SPECS, users)
+        self.assertEqual(self.HARNESS_STEP_SPECS | self.RACE_SAVE_STEP_SPECS, users)
 
 
 class RaceParseRowSpecTests(unittest.TestCase):
@@ -33715,6 +33839,9 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-1 (T-13): authored 2026-12-22, never flown.
     # RACE-9 (T-29): authored 2026-12-23, never flown.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
+    # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
+    # race section on purpose, so the row has no own player to scan that save for.
+    RACEPARSE_REPORT_ONLY_SPECS = {"RACE-19-setup-screens.toml"}
 
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {
@@ -33847,6 +33974,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
                 elif name in self.RACEPARSE_ARMED_SPECS:
                     self.assertIsNotNone(hlib.spec_race_fixture(spec))
                     continue
+                elif name in self.RACEPARSE_REPORT_ONLY_SPECS:
+                    self.assertIsNotNone(hlib.spec_race_fixture(spec))
                 else:
                     self.assertIsNone(hlib.spec_race_fixture(spec))
                 self.assertFalse(raceparse.race_block_declared(spec.get("expectations")))
