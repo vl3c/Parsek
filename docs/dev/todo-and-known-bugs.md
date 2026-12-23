@@ -1734,8 +1734,10 @@ Decided in it:
   the grass colour apart from the paving's, so each site's row carries a factor for it, measured on daylight
   pictures as ground over plate, divided by the same ratio at the stock KSC. It is laid over the material per
   renderer and material slot, never written into a stock material; the plates of a building stock loads or
-  upgrades later get it when stock says so (`OnUpgradeableObjLevelChange`). Site 3's factors were measured at
-  its old place.
+  upgrades later get it when stock says so (`OnUpgradeableObjLevelChange`). Flown at the three
+  sites on 2026-12-23: ground over plate reads within 0.02 of the stock KSC's own ratio at each. Left as it is:
+  stock's glow under the mouse skips a coloured plate, because a slot's own property block replaces the
+  renderer's (decompiled `SpaceCenterBuilding.HighLightBuilding`); the buildings themselves glow.
 
 **Flown 2026-12-23** by a throwaway spec per site (race, single player, race again): the in-game categories
 `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` pass at sites 1, 2 and 3, with
