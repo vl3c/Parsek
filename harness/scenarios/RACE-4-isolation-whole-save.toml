@@ -24,8 +24,9 @@ tier = "operator"
 # through the main menu now. The others are the launched ship's ids and settling, stock's random draws and the
 # clock, each in raceparse.EQUIVALENCE_MASK now with its reason.
 # `2026-12-23_1827` was INVALID (driver stage): `online` came just after the second session's first look into the
-# folder, and `sync` ran out before the next one. It stands before the main menu now. `sameSession.gating` turns true when a second
-# reading is clean.
+# folder, and `sync` ran out before the next one. It stands before the main menu now.
+# SECOND READING `2026-12-23_1839`: PASS, 242 s, 9 differences, none a rival's: the capture number that runs on in one
+# game, a row's fresh id, and a parked ship put down 14 cm lower. All nine are in the mask, and the comparison is armed.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race4LaneLogTests (xUnit) plays both sessions on a copy of
 # the folder through the game's own join, exchange and import; each kind of defect turns the lane red.
@@ -35,8 +36,8 @@ tier = "operator"
 #   - `racecommand-sync-timeout` in the second: `online` did not let the exchange back.
 #   - a finding under SCENARIO:ParsekScenario or a VESSEL more in race4-with: a leak, a product defect.
 #
-# TIME. One boot, one new game, two sessions of a Tracking Station, a launch and 70000 s of warp each: 180 to
-# 220 s.
+# TIME. One boot, one new game, two sessions of a Tracking Station, a launch and 70000 s of warp each: 220 to
+# 245 s.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-3 plays the same folder, but only with rivals;
 # (2) explicit UTs; (3)-(5) no burns, 5 s at normal speed after each warp; (6) retry none; (7) recordings
@@ -125,7 +126,7 @@ count = { min = 0, max = 0 }
 
 [expectations.race]
 gating = true
-sameSession = { without = "race4-without", with = "race4-with", gating = false }
+sameSession = { without = "race4-without", with = "race4-with", gating = true }
 
 [expectations.logContracts]
 required = [

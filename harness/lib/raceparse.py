@@ -501,7 +501,12 @@ MASK_TOLERANCE = "tolerance"
 MASK_IGNORE = "ignore"
 # The whole node at the mask path, on either side or both, whatever it holds.
 MASK_SKIP_NODE = "skip-node"
-MASK_KINDS = (MASK_TOLERANCE, MASK_IGNORE, MASK_SKIP_NODE)
+# A whole number that one session counts on from where the other stopped: every such value of a file
+# differs by the same amount, 0 aside, which counts nothing. A gap or another order still shows.
+MASK_SHIFT = "shift"
+# The first word of the value differs by nature, the rest is compared.
+MASK_FIRST_WORD = "first-word"
+MASK_KINDS = (MASK_TOLERANCE, MASK_IGNORE, MASK_SKIP_NODE, MASK_SHIFT, MASK_FIRST_WORD)
 
 
 @dataclass(frozen=True)
@@ -511,6 +516,7 @@ class MaskEntry:
     ``SCENARIO:<its name value>``, no indices, the key last), both ``fnmatchcase``
     patterns. ``tolerance`` compares both values as numbers (a comma list number by number)
     within ``tolerance``; ``ignore`` compares only that the value is present on both sides;
+    ``shift`` and ``first-word`` are described at their names;
     ``skip-node`` names a node's own path and compares nothing of it, not even that it is
     there (``_node_label`` gives the kinds of node that need it a path of their own)."""
 
@@ -535,21 +541,23 @@ def _launched_ship_mask() -> Tuple[MaskEntry, ...]:
     settles = "a ship settles on its wheels or legs a little differently each time it is put down"
     warms = "a part's heat and pressure follow the ground, the sun and the second it was saved in"
     turns = ("the orbit elements of a ship on the ground are its spin with the planet: the node "
-             "follows the clock, the rest its place, and the half axis reads NaN or 0")
+             "follows the clock, the rest its place, and the half axis reads NaN, 0 or half the radius, "
+             "with the anomaly at 0 or half a turn")
     marks = "MechJeb marks the place and the time of the launch"
     ship = "GAME/FLIGHTSTATE/VESSEL/"
     mark = ship + "PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/"
     rows = [(ship + key, 0.0, ids) for key in ("pid", "ref", "PART/uid", "PART/mid")]
     rows += [("GAME/ROSTER/KERBAL/INVENTORY/STOREDPARTS/STOREDPART/PART/persistentId", 0.0, ids)]
     rows += [(ship + key, tolerance, settles) for key, tolerance in (
-        ("CoM", 0.001), ("alt", 0.05), ("hgt", 0.05), ("lat", 0.00002), ("lon", 0.00002),
+        ("CoM", 0.001), ("alt", 0.2), ("hgt", 0.05), ("lat", 0.00002), ("lon", 0.00002),
         ("nrm", 0.001), ("rot", 0.005))]
     rows += [(ship + "PART/" + key, 5.0, warms) for key in ("temp", "tempExt", "tempExtUnexp")]
     rows += [(ship + "PART/staticPressureAtm", 0.0001, warms)]
     rows += [(ship + "ORBIT/" + key, tolerance, turns) for key, tolerance in (
-        ("INC", 0.001), ("LAN", 1.0), ("LPE", 0.001), ("SMA", 0.0))]
+        ("INC", 0.001), ("LAN", 1.0), ("LPE", 0.001), ("ECC", 0.01), ("SMA", 0.0),
+        ("MNA", 0.0))]
     rows += [(mark + key, tolerance, marks) for key, tolerance in (
-        ("MarkUT", UT_TOLERANCE_SECONDS), ("MarkLAN", 1.0), ("MarkAltitude", 0.05),
+        ("MarkUT", UT_TOLERANCE_SECONDS), ("MarkLAN", 1.0), ("MarkAltitude", 0.2),
         ("MarkLatitude", 0.00002), ("MarkLongitude", 0.00002))]
     return tuple(MaskEntry(SAVE_FILE, key, MASK_TOLERANCE if tolerance else MASK_IGNORE,
                            tolerance, reason) for key, tolerance, reason in rows)
@@ -566,7 +574,13 @@ def _session_mask() -> Tuple[MaskEntry, ...]:
         parsek + "STOCK_POOL_REFERENCE/*/lastPatchUT",
         parsek + "GAME_STATE/LEDGER/GAME_ACTION/ut",
         parsek + "GAME_STATE/PARSEK_GAME_STATE/GAME_STATE_EVENT/ut")]
+    rows += [(parsek + "GAME_STATE/" + key, MASK_SHIFT, 0.0,
+              "the capture number runs on through the main menu for as long as the game is open")
+             for key in ("LEDGER/takeBackFromCseq", "LEDGER/GAME_ACTION/cseq",
+                         "PARSEK_GAME_STATE/GAME_STATE_EVENT/cseq")]
     rows += [
+        (parsek + "STOCK_POOL_REFERENCE/*/row", MASK_FIRST_WORD, 0.0,
+         "a ledger row by its fresh id, then its amounts"),
         (parsek + "GAME_STATE/LEDGER/GAME_ACTION/actionId", MASK_IGNORE, 0.0,
          "a fresh id for each row; the row's kind, amounts and order stay compared"),
         (parsek + "GAME_STATE/LEDGER/GAME_ACTION/dedupKey", MASK_IGNORE, 0.0,
@@ -742,6 +756,30 @@ def _within(x: str, y: str, tolerance: float) -> bool:
         a is not None and b is not None and abs(a - b) <= tolerance for a, b in zip(xs, ys))
 
 
+class _Shifts:
+    """The values under a MASK_SHIFT entry: one shift for each file, set by the first pair."""
+
+    def __init__(self, mask: Sequence[MaskEntry]):
+        self.keys = {e.key_glob.rsplit("/", 1)[-1] for e in mask if e.kind == MASK_SHIFT}
+        self._by_file: Dict[str, int] = {}
+
+    def fits(self, path: str, x: str, y: str) -> bool:
+        if not x.isdecimal() or not y.isdecimal():
+            return x == y
+        if x == y == "0":
+            return True
+        shift = int(y) - int(x)
+        return "0" not in (x, y) and self._by_file.setdefault(path, shift) == shift
+
+
+def _is_masked(entry: MaskEntry, x: str, y: str) -> bool:
+    if entry.kind == MASK_TOLERANCE:
+        return _within(x, y, entry.tolerance)
+    if entry.kind == MASK_FIRST_WORD:
+        return bool(x) and bool(y) and x.split(" ")[1:] == y.split(" ")[1:]
+    return entry.kind == MASK_IGNORE
+
+
 def _join(prefix: str, segment: str) -> str:
     return segment if not prefix else prefix + "/" + segment
 
@@ -754,7 +792,8 @@ def _same_nodes(a: Sequence[saveparse.SfsNode], b: Sequence[saveparse.SfsNode]) 
 
 def _diff_nodes(path: str, a: saveparse.SfsNode, b: saveparse.SfsNode, where: str,
                 mask_where: str, mask: Sequence[MaskEntry],
-                findings: List[EquivalenceFinding], masked: List[MaskedDifference]) -> None:
+                findings: List[EquivalenceFinding], masked: List[MaskedDifference],
+                shifts: _Shifts) -> None:
     va, vb = _group_values(a), _group_values(b)
     for key in sorted(set(va) | set(vb)):
         la, lb = va.get(key, []), vb.get(key, [])
@@ -765,20 +804,20 @@ def _diff_nodes(path: str, a: saveparse.SfsNode, b: saveparse.SfsNode, where: st
                                                str(len(la)), str(len(lb))))
             continue
         for i, (x, y) in enumerate(zip(la, lb)):
-            if x == y:
+            if x == y and key not in shifts.keys:
                 continue
             shown = key_where if len(la) == 1 else "%s[%d]" % (key_where, i)
             entry = _find_mask(mask, path, key_mask)
-            if entry is not None and entry.kind == MASK_IGNORE:
+            if entry is not None and entry.kind == MASK_SHIFT:
+                fits = shifts.fits(path, x, y)
+            else:
+                fits = x == y or (entry is not None and _is_masked(entry, x, y))
+            if not fits:
+                findings.append(EquivalenceFinding(
+                    path, EQ_OUTSIDE_TOLERANCE if entry is not None and entry.kind == MASK_TOLERANCE
+                    else EQ_VALUE_DIFFERS, shown, x, y))
+            elif x != y:
                 masked.append(MaskedDifference(path, shown, x, y, entry.reason))
-                continue
-            if entry is not None and entry.kind == MASK_TOLERANCE:
-                if _within(x, y, entry.tolerance):
-                    masked.append(MaskedDifference(path, shown, x, y, entry.reason))
-                    continue
-                findings.append(EquivalenceFinding(path, EQ_OUTSIDE_TOLERANCE, shown, x, y))
-                continue
-            findings.append(EquivalenceFinding(path, EQ_VALUE_DIFFERS, shown, x, y))
 
     ga, gb = _group_children(a), _group_children(b)
     for label in sorted(set(ga) | set(gb)):
@@ -797,7 +836,7 @@ def _diff_nodes(path: str, a: saveparse.SfsNode, b: saveparse.SfsNode, where: st
                                                    "present" if i < len(cb) else None))
                 continue
             _diff_nodes(path, ca[i], cb[i], shown, _join(mask_where, label), mask,
-                        findings, masked)
+                        findings, masked, shifts)
 
 
 def _as_configNode_text(data: bytes) -> Tuple[Optional[str], str]:
@@ -836,6 +875,7 @@ def save_equivalence_files(files_a: Mapping[str, bytes], files_b: Mapping[str, b
 
     findings: List[EquivalenceFinding] = []
     masked: List[MaskedDifference] = []
+    shifts = _Shifts(mask)
     pa, pb = set(_compared_paths(na)), set(_compared_paths(nb))
     compared = 0
     for path in sorted(pa | pb):
@@ -859,7 +899,7 @@ def save_equivalence_files(files_a: Mapping[str, bytes], files_b: Mapping[str, b
         if ta is not None and tb is not None:
             ra, rb = saveparse.parse_sfs(ta), saveparse.parse_sfs(tb)
             if ra.ok and rb.ok:
-                _diff_nodes(path, ra.root, rb.root, "", "", mask, findings, masked)
+                _diff_nodes(path, ra.root, rb.root, "", "", mask, findings, masked, shifts)
                 continue
             if da == db:
                 continue  # identical text that is not ConfigNode: nothing to canonicalise

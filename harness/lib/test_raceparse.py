@@ -494,7 +494,7 @@ class EquivalenceMaskPinTests(unittest.TestCase):
         ("persistent.sfs", "GAME/ROSTER/KERBAL/INVENTORY/STOREDPARTS/STOREDPART/PART/persistentId",
          "ignore", 0.0),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/CoM", "tolerance", 0.001),
-        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/alt", "tolerance", 0.05),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/alt", "tolerance", 0.2),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/hgt", "tolerance", 0.05),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/lat", "tolerance", 2e-05),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/lon", "tolerance", 2e-05),
@@ -507,13 +507,15 @@ class EquivalenceMaskPinTests(unittest.TestCase):
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/INC", "tolerance", 0.001),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/LAN", "tolerance", 1.0),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/LPE", "tolerance", 0.001),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/ECC", "tolerance", 0.01),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/SMA", "ignore", 0.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/MNA", "ignore", 0.0),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkUT",
          "tolerance", 60.0),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkLAN",
          "tolerance", 1.0),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkAltitude",
-         "tolerance", 0.05),
+         "tolerance", 0.2),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkLatitude",
          "tolerance", 2e-05),
         ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkLongitude",
@@ -526,6 +528,11 @@ class EquivalenceMaskPinTests(unittest.TestCase):
          "tolerance", 60.0),
         ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/PARSEK_GAME_STATE/GAME_STATE_EVENT/ut",
          "tolerance", 60.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/LEDGER/takeBackFromCseq", "shift", 0.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/LEDGER/GAME_ACTION/cseq", "shift", 0.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/PARSEK_GAME_STATE/GAME_STATE_EVENT/cseq",
+         "shift", 0.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/STOCK_POOL_REFERENCE/*/row", "first-word", 0.0),
         ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/LEDGER/GAME_ACTION/actionId",
          "ignore", 0.0),
         ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/LEDGER/GAME_ACTION/dedupKey",
@@ -786,6 +793,25 @@ class SaveEquivalenceTests(unittest.TestCase):
             with self.subTest(what):
                 self.assertIn(old, b)
                 self.assertEqual(rp.STATUS_FAIL, run(b.replace(old, new, 1)).status)
+
+    def test_a_count_that_runs_on_keeps_its_steps(self):
+        save = lambda *cseq: {"persistent.sfs": (
+            "GAME\n{\nSCENARIO\n{\nname = ParsekScenario\nGAME_STATE\n{\nLEDGER\n{\ntakeBackFromCseq = %s\n"
+            "GAME_ACTION\n{\ncseq = %s\n}\nGAME_ACTION\n{\ncseq = %s\n}\n}\n}\n}\n}\n" % cseq).encode()}
+        for a, b, same in ((("1", "0", "3"), ("4", "0", "6"), True), (("1", "2", "3"), ("1", "2", "3"), True),
+                           (("1", "2", "3"), ("4", "5", "7"), False), (("1", "2", "3"), ("4", "6", "5"), False),
+                           (("1", "2", "3"), ("1", "2", "4"), False), (("1", "0", "3"), ("4", "3", "6"), False),
+                           (("1", "2", "x"), ("4", "5", "y"), False)):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(same, self.diff(save(*a), save(*b)).equivalent)
+
+    def test_the_first_word_is_the_id_and_the_rest_is_compared(self):
+        save = lambda row: {"persistent.sfs": (
+            "GAME\n{\nSCENARIO\n{\nname = ParsekScenario\nSTOCK_POOL_REFERENCE\n{\nFUNDS\n{\nrow = %s\n"
+            "}\n}\n}\n}\n" % row).encode()}
+        for row, same in (("act_2 -2932 -2932", True), ("act_2 -2932 -5864", False), ("act_2", False)):
+            with self.subTest(row):
+                self.assertEqual(same, self.diff(save("act_1 -2932 -2932"), save(row)).equivalent)
 
     def test_two_saves_without_a_game_prove_nothing(self):
         for a, b in ((b"", b""), (b"", b" \n"), (b"junk", b"junk"), (b"GAME\n{\n", b"GAME\n{\n"),
