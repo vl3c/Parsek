@@ -170,28 +170,55 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether the standing names a file for which another one is refused. Most of a player's files are in every
-        /// later standing too, so taking it would put the fault in effect again. The file is looked at once
-        /// more before that is final.
+        /// Whether the standing names a file for which another one is refused, and gives it the same proof: the wrong
+        /// proof can be in the other one. Most of a player's files are in every later standing too, so taking it would
+        /// put the fault in effect again. The file is looked at once more before that is final.
         /// </summary>
         private bool NamesFileAtFault(RivalState rival, Standing standing, string proof)
         {
-            RefusedStanding fault = null;
-            foreach (RivalFile file in RivalFile.Of(standing))
+            RivalFile fault = null, open = null;
+            List<RivalFile> files = RivalFile.Of(standing);
+            foreach (RefusedStanding row in rival.Witness.Refused.Values)
             {
-                foreach (RefusedStanding row in rival.Witness.Refused.Values)
-                {
-                    if (row.File == file.Name)
-                        fault = row;
-                }
+                RivalFile file = files.Find(f => f.Name == row.File), tree;
+                if (file == null)
+                    continue;
+                if (ProofIn(rival, files, file, out tree) == row.FileProof)
+                    fault = RivalFile.Named(row.File, row.FileProof);
+                else if (tree != null)
+                    open = tree;
             }
+            // What proves the file is not here yet. It is asked for in the standing's turn, and then the file can be judged.
+            fault = fault ?? open;
             if (fault == null)
                 return false;
-            Refuse(rival, standing.Seq, proof, WitnessLog.WordChanged, fault.File, fault.FileProof);
-            Warn("rival's standing refused", rival, standing.Seq, WitnessLog.WordChanged + ", file=" + fault.File);
-            if (!rival.Asked.Contains(fault.File))
+            Refuse(rival, standing.Seq, proof, WitnessLog.WordChanged, fault.Name, fault.Proof);
+            Warn("rival's standing refused", rival, standing.Seq, WitnessLog.WordChanged + ", file=" + fault.Name);
+            if (!rival.Asked.Contains(fault.Name))
                 rival.Tried.Remove(standing.Seq);
             return true;
+        }
+
+        /// <summary>
+        /// The proof that a standing's <paramref name="files"/> give one of them. That of a flight's file is in the tree
+        /// file; null with <paramref name="open"/> set when that one is not here as the standing wants it.
+        /// </summary>
+        private string ProofIn(RivalState rival, List<RivalFile> files, RivalFile file, out RivalFile open)
+        {
+            open = null;
+            if (file.IsTree || file.TreeName == null)
+                return file.Proof;
+            RivalFile tree = files.Find(f => f.Name == file.TreeName);
+            byte[] bytes;
+            if (!ports.Local.TryRead(RacePaths.RivalTrees(rival.CacheDir) + "/" + tree.Name, StandingCodec.MaxBytes, out bytes, out _)
+                || RaceHash.Proof256(bytes) != tree.Proof)
+            {
+                open = tree;
+                return null;
+            }
+            string proof = null;
+            RivalFile.ReadProofs(bytes, files, tree.Name, out _)?.TryGetValue(file.Name, out proof);
+            return proof;
         }
 
         /// <summary>Whether the same wrong bytes were there long enough.</summary>

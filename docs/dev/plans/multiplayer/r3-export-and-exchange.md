@@ -1821,7 +1821,10 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     before the newest, since that one is read. A row that a kill left behind goes when the cache is read (`ClearSettled`).
   - **A later standing that names the file at fault is refused for it too** (`NamesFileAtFault`): every standing names all the
     flights, so taking it would undo the withdrawal while the file is as bad as before. The file is asked for once more in that poll,
-    so a standing that comes together with the repair is taken at once.
+    so a standing that comes together with the repair is taken at once. Only one that gives the file the SAME proof is refused:
+    an edit can also have put a wrong proof into a standing or a tree file, and then the file is right and the others are too. A flight's
+    proof is in its tree file, so when that is not here the standing waits for the tree file first (`ProofIn`). What was proven or opened by
+    another proof is proven again (`ForgetOtherTrees`).
   - **`SEEN_STANDING` has `otherProof`**, which the plan has not. Without it the case of 7.15 where the writer's heal makes
     the boards agree cannot end: who took the changed file first would refuse the real one as a change for ever. It is
     set only while a standing is new here and a receipt in effect names other bytes, and it never moves who saw the real one.

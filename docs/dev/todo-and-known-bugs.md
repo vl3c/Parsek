@@ -3179,7 +3179,8 @@ Decided in it:
 - **Nothing counts before three polls in a row found the same**, except a standing that contradicts one that was seen. For wrong
   bytes and the chain they are at least 45 seconds apart, however many scenes the player goes through. A folder that is
   missing or not listed is no evidence.
-- **A later standing does not make up for a bad file it names too**: it is refused as well, until the file is right.
+- **A later standing does not make up for a bad file it names too**: it is refused as well, until the file is right. One that gives the
+  file another proof is not: then the proof was edited, not the file.
 - **An older standing that is gone is "history incomplete"**: a log line, no mark.
 - **Two standings that do not connect, neither seen before: neither is used**, the one before them is.
 - **Who took a changed file while a receipt named another takes the real one** when it is back (`otherProof`). Who saw the
