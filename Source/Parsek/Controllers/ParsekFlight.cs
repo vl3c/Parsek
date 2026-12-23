@@ -3407,12 +3407,23 @@ namespace Parsek
 
         /// <summary>The watch camera's mode toggle reaches the far watch through here, so the
         /// watch controller does not name the far watch's type (the architecture knot).</summary>
-        internal void ApplyFarWatchCameraModeToggle(WatchCameraMode previousMode, WatchCameraMode nextMode, bool carryView)
+        internal void ApplyFarWatchCameraModeToggle(WatchCameraMode previousMode, WatchCameraMode nextMode, bool carryView, bool cut)
         {
             if (farWatch == null || !farWatch.IsRunning)
                 return;
-            farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode, carryView);
+            farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode, carryView, cut);
         }
+
+        /// <summary>The watch switches to another ship, a cut (7.7): the far watch finishes a mode ease under way.</summary>
+        internal void SettleFarWatchModeEaseForGhostSwitch() => farWatch?.SettleModeEaseForGhostSwitch();
+
+        /// <summary>The watch is on another ship now (7.7): the far watch's camera is placed for it at once.</summary>
+        internal void PlaceFarWatchViewForGhostSwitch() => farWatch?.PlaceViewForGhostSwitch();
+
+        /// <summary>Right after stock wrote the camera pivot (7.7): the far watch's horizon is the
+        /// ghost's while the drone is still on its way to it.</summary>
+        internal void TurnFarWatchPivotToGhostFrame(FlightCamera cam, Transform pivot) =>
+            farWatch?.TurnPivotToGhostFrame(cam, pivot);
 
         /// <summary>The watch's entry framing was written again by its first reading: the far watch
         /// takes it as its first view (7.7).</summary>

@@ -809,11 +809,13 @@ select:focus-visible {
           </p>
           <p>
             <span
-              ><b>Today's game.</b> The first station, or the moon or planet the ship flies to, is timed. Everything
-              after it is flown as recorded, so later stops can be missed. When no launch fits, the game takes the
-              closest one. These rules were compared with ten recorded test flights of the game: all launch and dock
+              ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
+              the ship circles as in the planned rules, and again on the way to a third station. On every other route
+              the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
+              recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with ten recorded test flights of the game: all launch and dock
               times agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here.
-              Not compared: a landing on Minmus, and a start from a station to another body.</span
+              Not compared: a landing on Minmus, and a start from a station to another body. The laps between two stations
+              can differ from the game by a few, because real station orbits are never quite round.</span
             >
           </p>
           <p>
@@ -840,7 +842,7 @@ select:focus-visible {
           <span
             >Pick a body and a height for both stations. The ship flies from Station A to Station B again and again, one
             ship at a time. See when it leaves, how long it circles and when it docks. With both stations around one
-            body, you can also stretch, tilt and turn the orbits.</span
+            body, you can also stretch, tilt and turn the orbits, or let the ship start on the ground.</span
           >
         </p>
         <div class="pk">
@@ -867,7 +869,7 @@ select:focus-visible {
           <div>
             <svg id="orb" viewBox="0 0 560 520" role="img" aria-label="Orbits of both stations and the ship"></svg>
             <div class="key">
-              <span><i style="background: var(--a)"></i>Station A</span
+              <span><i style="background: var(--a)"></i><span id="keyA">Station A</span></span
               ><span><i style="background: var(--b)"></i>Station B</span
               ><span><i style="background: var(--ship)"></i>Ship</span>
             </div>
@@ -893,7 +895,7 @@ select:focus-visible {
           to a moment.
         </p>
       </section>
-      <section class="band sea">
+      <section class="band sea" id="manysec">
         <h2 id="manyh"></h2>
         <p>
           <span
@@ -965,8 +967,15 @@ select:focus-visible {
             moon is back in its place. "Whole routes" shows them with the planned rules.
           </li>
           <li>
-            <b>"Today"</b> is shown only for one body, because today's game never checks that Station A is in place on
-            longer flights.
+            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used"
+            is what it does today, for one body.
+          </li>
+          <li>
+            <b>From the ground:</b> "Exact window" is what the game does today, "Turned path" is planned and not in the
+            game yet. The whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay
+            exactly where they were. A stretched or tilted orbit never passes at quite the same place, so the ship is
+            moved over a little on the last quarter lap, like a small course correction. Where that would need more
+            than 2% of the station's speed, the ship waits for a later pass. The launch site lies on the equator here.
           </li>
           <li>
             <b>One ship at a time:</b> the next ship leaves after the previous one has docked. Flights to Dres, Jool and
@@ -1464,8 +1473,8 @@ function posB(c, s) {
 }
 // ---- one entry point
 const make = (b1, h1, b2, h2) => (b1 == b2 ? same(b1, [h1, h1], [h2, h2]) : cross(b1, h1, b2, h2));
-const gen = (c, d, p) => (c.kind == "same" ? sameGen(c, d, p) : crossGen(c, d, p)),
-  exact = (c, d, p) => (c.kind == "same" ? sameExact(c, d, p) : crossExact(c, d, p)),
+const gen = (c, d, p) => (c.kind == "same" ? sameGen : c.kind == "pad" ? padGen : crossGen)(c, d, p),
+  exact = (c, d, p) => (c.kind == "cross" ? crossExact : sameExact)(c, d, p),
   now = sameNow;
 function chain(f, N, end) {
   let d = 0,
@@ -1483,12 +1492,116 @@ function mean(c, f, N = 8) {
   const R = chain((d) => f(c, d, c.kind == "same" ? c.tau + 0.37 * c.TB : 0.37 * c.TB), N);
   return R.length < 2 ? Infinity : (R[R.length - 1].dock - R[0].dock) / (R.length - 1);
 }
+// ---- the ground: seconds per turn of each body
+const TROT = {
+  Sun: 432000,
+  Moho: 1210000,
+  Eve: 80500,
+  Gilly: 28255,
+  Kerbin: 21549.425,
+  Mun: 138984.4,
+  Minmus: 40400,
+  Duna: 65517.859,
+  Ike: 65517.862,
+  Dres: 34800,
+  Jool: 36000,
+  Laythe: 52980.88,
+  Vall: 105962.09,
+  Tylo: 211926.36,
+  Bop: 544507.43,
+  Pol: 901902.62,
+  Eeloo: 19460,
+};
+const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
+  rot = (b) => (locked(b) ? O[b].T : TROT[b]),
+  hasGround = (b) => b != "Sun" && b != "Jool";
+
+// ---- from the ground to a station round the same body. The launch site lies on the equator and the recorded flight set off
+// in the station's own plane. The whole recorded flight is turned with the body, so takeoff, climb and fallen stages stay
+// exactly on their ground. The ship leaves when the station then passes the turned meeting point: early or late by no more
+// than the station's own margin, and beside it by no more than 2% of its speed can move the ship over on the last quarter lap.
+function pad(body, Bo, tilt = 0, turn = 0) {
+  const lo = O[body].lo,
+    s = same(body, [lo, lo], Bo, 0, turn),
+    up = s.TA / 4,
+    c = { ...s, kind: "pad", TA: rot(body), up, tau: up + s.tau, tilt: (tilt * Math.PI) / 180, tiltD: tilt, h1: 0 };
+  c.back = tilt > 90;
+  c.wr = TAU / c.TA;
+  c.pass = TAU / Math.abs(((c.back ? -1 : 1) * TAU) / c.TB - c.wr);
+  c.tol = c.TB * TOL;
+  c.far = Math.max(500, (LIM * Math.sqrt(c.mu / c.aB) * (c.TB / 4)) / 1.5);
+  c.meet = in3(c, [-c.rM, 0]);
+  return c;
+}
+// a point of the station's plane (the launch site lies at angle -90 degrees in it) in space; z points north
+const in3 = (c, [x, y]) => [x * Math.cos(c.tilt), y, x * Math.sin(c.tilt)],
+  spin = ([x, y, z], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
+// a launch at L: how late the station is at its nearest, and how far beside the turned meeting point it passes then
+function passing(c, L, ph) {
+  const m = spin(c.meet, c.wr * L),
+    s0 = L + c.tau - ph,
+    d = (s) => {
+      const p = in3(c, posB(c, s0 + s));
+      return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]);
+    };
+  let lo = -c.TB / 12,
+    hi = -lo;
+  for (let i = 0; i < 40; i++) {
+    const a = lo + (hi - lo) * 0.382,
+      b = lo + (hi - lo) * 0.618;
+    if (d(a) < d(b)) hi = b;
+    else lo = a;
+  }
+  return { late: (lo + hi) / 2, miss: d((lo + hi) / 2) };
+}
+// the first pass: at the start the station is (ph - tau) seconds of its lap behind
+function pass0(c, ph) {
+  const w = ((c.back ? -1 : 1) * TAU) / c.TB;
+  return mod(((ph - c.tau) * w) / (w - c.wr), c.pass);
+}
+function padTurned(c, due, ph) {
+  const p0 = pass0(c, ph);
+  for (let k = Math.ceil((due - p0) / c.pass - 1e-9), z = 0; z < 4096; z++, k++) {
+    const L = p0 + k * c.pass,
+      q = passing(c, L, ph);
+    if (Math.abs(q.late) > c.tol || q.miss > c.far) continue;
+    const dock = L + c.tau + q.late;
+    return { L, G: L, E: dock, dock, n: 0, nb: 0, x: 0, miss: q.miss, ok: true };
+  }
+  return null;
+}
+// the planned rule: turned, unless so few passes fit that the exact window comes more often
+function padUse(c, ph) {
+  let n = 0;
+  const p0 = pass0(c, ph);
+  for (let k = 0; k < 360; k++) {
+    const q = passing(c, p0 + k * c.pass, ph);
+    if (Math.abs(q.late) <= c.tol && q.miss <= c.far) n++;
+  }
+  return n / 360;
+}
+function padGen(c, due, ph) {
+  if (c.useAt !== ph) {
+    c.useAt = ph;
+    c.use = padUse(c, ph);
+    c.turned = c.use > 0 && c.pass / c.use <= c.TA * Math.max(1, c.TB / (2 * c.tol));
+  }
+  return c.turned ? padTurned(c, due, ph) : sameExact(c, due, ph);
+}
+// where the ship is s seconds after liftoff, in the station's plane: a quarter lap of climb, then half way round to M
+function posPad(c, s) {
+  if (s >= c.up) return pos(c.mu, c.rD, c.rM, Math.min(s - c.up, c.tau - c.up));
+  const f = Math.max(0, s / c.up),
+    a = (-Math.PI / 2) * (1 - f),
+    r = c.R + (c.rD - c.R) * Math.sin((f * Math.PI) / 2);
+  return [r * Math.cos(a), r * Math.sin(a)];
+}
 
 const PAIRS = {"g":[[842162,1080161,1726415,2085736,2378473,2524554,2846956,3872079,3755885,9383420,19550961,18611430,18090624,17672598,18305805,19003400,28883162],[1126832,5646,3642083,4867563,2918264,2916334,7456411,5081843,5086026,11616129,22636828,20390382,20388955,18380618,22380822,23147788,31464654],[1704694,3642015,5137,388221,14687051,14691752,35925970,8404299,8403492,12832094,23925039,23924049,23924680,23524335,24204966,23956512,35217392],[2166984,4857196,388653,25945,19607828,19614970,89747530,12147090,12137352,16450075,27534627,26586256,26576473,26544606,26516506,26483451,42558162],[2398129,2918550,14686903,17941051,7286,138873,1077291,19645482,19649717,22785656,30272644,30273281,30276998,30272487,30286952,30324567,39106976],[2427022,2918046,14688150,24478218,139027,10380,319400,19645780,19649717,22805997,30300550,30273281,30276998,30272487,30286952,30223476,39089767],[3120457,7458096,14674085,88130380,1077188,318956,8978,45827442,48017232,34145430,37686512,37028750,37112343,37233045,37159673,37198401,84731189],[3871678,5081893,8404190,14001327,19645685,19646301,47991835,8692,65480,27120653,41495983,41499080,41484834,41480141,41538441,41544644,38923969],[3813892,5081642,8404012,14001327,19645250,19646301,63311413,65538,8477,27123943,41506367,41499080,41484834,41480141,41477363,41544644,38933255],[9361370,11616260,12831946,16411850,22785870,22782235,34163812,27120637,27117735,9570,88298619,88298981,88296836,88293009,88306643,88345998,68917464],[19560641,22636770,23925371,27213526,30272666,30261339,37010768,41496005,41454924,88298193,23550,52978,105983,211790,544374,901663,313984713],[15833429,24138364,23926083,26564799,30273753,30261621,37010768,41492728,41491534,88299091,53216,7660,105983,70597,175856,225008,313988264],[19907359,24889791,23924658,26564799,30272666,30261621,37010768,41496898,41498975,88299988,105783,105956,7502,211996,263169,240009,313983074],[17538123,24892058,23925549,26564799,30272448,30261621,37010768,41492430,41498677,88296398,211565,70781,211688,6708,346792,277184,313980889],[18404917,23388449,23926617,26564799,30272230,30261621,37010768,41494217,41498677,88299988,544488,176093,263015,347033,15277,1373854,313993727],[17971520,23899812,23927151,26564799,30269837,30261621,37010768,41491536,41498677,88273066,902072,225211,239988,277051,1374052,9490,313973514],[28864226,31464714,35217127,41075297,39106653,39104616,84731318,38923953,38948521,68917538,313984825,313982412,313989191,313980546,313999262,313962250,10078]],"e":[[15082353,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[9668688,145712,5627217,234414856,9286157,452608411,461098809,21251233,481848800,18585295,30457424,557689386,542873292,480311482,453557926,700915817,38001806],[10803400,6620220,98762,8124959,37389216,372531629,432591837,8409580,333108343,12834324,23928520,447510355,396400871,306140494,390960544,297981311,37887831],[null,609212756,25893850,330802,1384565381,null,null,1037532543,null,1482086338,1689456518,null,null,null,null,null,1322243809],[10046925,7166392,42724226,441936590,116420,6557594,5485074,19642340,367922898,48678895,31196546,494446299,525651391,435736088,406386772,1265038373,39110055],[null,619753046,461960404,32928427322,12837134,181745,8979484,212532563,24596411347,523037597,570580908,null,null,null,null,null,577713544],[542959486,584996531,644894842,16170406539,8815316,14230869,189857,564367338,null,669074284,654988875,null,21387690239,null,null,null,1316299853],[17304351,16628560,9928292,494319426,19646971,396482840,457217155,133086,9184411,39462363,41489022,588501222,456436227,422512004,303682540,554529475,67230819],[259778030,394301383,577593148,null,532214147,25769824388,18741999624,10018230,178013,322986373,609232915,33947208194,17021647717,22721625503,19818521633,null,592719480],[47870644,20274514,13420485,351128877,53871852,587245439,500253736,41888011,599086837,199964,88285168,481565405,650176942,369210498,786649070,537905735,68914981],[104629863,35396052,29363610,1689456521,30268927,1170539233,1082478136,52819028,1218465827,88316495,448672,20450614,20036452,19458750,20493624,27549260,313933262],[228289784,448209154,550282698,2969730258,616460486,null,null,154671638,23988788736,280907218,7003068,109328,5182369,5034780,7773987,7649919,741958655],[279280885,518795361,482317204,null,554087687,7164568583,null,567732097,32055680982,569920813,9103085,8265007,119178,8515386,7295722,7935403,1169984942],[418708569,312800809,417608362,8726785298,335754943,null,null,471566061,22111682662,393361492,5683588,8483315,5818419,85468,10850848,4407135,399288041],[null,723553298,759081416,null,899006137,null,null,248996989,12376242795,979318112,14058171,10692546,14412344,17127656,228397,10618425,1056295303],[313865948,570242061,360505898,null,1275127719,null,null,1169432531,44068825161,618046590,19760874,10223815,16744070,5565879,9618963,198773,1199039415],[157039353,38001806,38955851,625372017,41772398,498611799,1246086664,70786423,686490819,68850614,314008129,1227234599,998981506,770776237,742362934,913380896,143478]]};
 // ---- state
 const $ = (i) => document.getElementById(i),
   MX = PAIRS;
-let A = { b: "Kerbin", h: 100, hi: 100 },
+let A = { b: "Kerbin", g: false, h: 100, hi: 100 },
   Z = { b: "Mun", h: 20, hi: 20, tilt: 0, turn: 0 },
   cur,
   mode = "new",
@@ -1627,6 +1740,33 @@ function drawSame() {
   $("orb").setAttribute("viewBox", "0 0 560 520");
   $("orb").innerHTML = s;
 }
+const SEE = 0.42; // the ground view looks down on the equator from 24 degrees above it
+function drawPad() {
+  const c = cur,
+    W = 560,
+    H = 520,
+    R = Math.max(c.R, c.rM, 2 * c.aB - c.B0[0] * 1e3 - c.R),
+    k = 236 / R;
+  V = { k, p3: ([x, y, z]) => [W / 2 + k * x, H / 2 - k * (y * Math.sin(SEE) + z * Math.cos(SEE))] };
+  if (!c.tiltD) V.p3 = ([x, y]) => [W / 2 + k * x, H / 2 - k * y];
+  let s = `<circle cx="${W / 2}" cy="${H / 2}" r="${k * c.R}" fill="${COL[c.body]}"/><path d="${ring((u) => V.p3(in3(c, posB(c, c.TB * u))))}" class="ob"/><path id="plan" class="plan"/><path id="cir" class="cir" style="stroke-width:4"/>`;
+  s +=
+    dot("ga", "var(--a)", "Launch site") +
+    dot("gb", "var(--b)", "B") +
+    dot("gs", "var(--ship)", "Ship", 6) +
+    '<g id="gw"><circle r="14" fill="none" stroke="var(--b)" stroke-width="2.5" stroke-dasharray="4 3"/></g>';
+  $("orb").setAttribute("viewBox", "0 0 560 520");
+  $("orb").innerHTML = s;
+}
+function whyPad(c) {
+  const p =
+    c.pass > 100 * KD
+      ? "The station stands still over the ground"
+      : `The station passes over the launch site every <b>${dur(c.pass)}</b>`;
+  if (!c.turned)
+    return `${p}, but ${c.use ? "that is not sooner than the exact window" : "never close enough to where the turned flight meets it"}. So the ship waits for the exact window, as today.`;
+  return `${p}. ${c.use > 0.995 ? "The ship can take every pass" : `The ship can take about ${nf(100 * c.use)} of 100 passes: on the others the station is too far beside the path`}. It may be moved over by at most ${nf(c.far / 1e3, 1)} km on the last quarter lap (2% of the speed of B). Takeoff and climb always stay on their ground. Planned: today's game waits for the exact window.`;
+}
 function drawCross() {
   const c = cur,
     R = Math.max(c.r1, c.r2),
@@ -1674,14 +1814,14 @@ function pane(g, b, r, T, Tp, st, ship, col, l, hold) {
 // ---- plan: one time scale, up to the third exact window
 function ph0(c = cur) {
   const d = (+$("ph").value / 360) * c.TB;
-  return c.kind == "same" ? c.tau + d : mod(d, c.TB);
+  return c.kind == "cross" ? mod(d, c.TB) : c.tau + d;
 }
 function plan(c, p) {
   const f = (q) => gen(c, q, p),
     ex = [];
   let end = 0,
     note = "";
-  if (c.kind == "same") {
+  if (c.kind != "cross") {
     let d = 0;
     while (ex.length < 600) {
       const r = exact(c, d, p);
@@ -1739,18 +1879,27 @@ function plan(c, p) {
     }
     return o;
   };
-  if (!ex.length) note = "The exact window never comes: both laps are equally long";
-  return { RN: all(f, 5), RO: all((q) => now(c, q, p), 5), RE: all((q) => exact(c, q, p), 5), END: end, note };
+  if (!ex.length) note = "The exact window never comes";
+  return {
+    RN: all(f, 5),
+    RO: c.kind == "same" ? all((q) => now(c, q, p), 5) : null,
+    RE: all((q) => exact(c, q, p), 5),
+    END: end,
+    note,
+  };
 }
 const sh2 = (q) => (q[0] == q[1] ? km(q[0]) : `${nf(q[0])} x ${km(q[1])}`),
   ttl = (c) =>
-    c.kind == "same"
-      ? `${The(c.body)}, ${sh2(c.A0)} to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}${c.turn && c.eB ? `, turned ${c.turn}` : ""}`
-      : `${The(c.b1)} ${km(c.h1)} to ${the(c.b2)} ${km(c.h2)}`;
+    c.kind == "pad"
+      ? `${The(c.body)}, from the ground to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}`
+      : c.kind == "same"
+        ? `${The(c.body)}, ${sh2(c.A0)} to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}${c.turn && c.eB ? `, turned ${c.turn}` : ""}`
+        : `${The(c.b1)} ${km(c.h1)} to ${the(c.b2)} ${km(c.h2)}`;
 function use(c) {
   cur = c;
-  const s = c.kind == "same";
-  A = { b: c.b1, h: c.h1, hi: s ? c.A0[1] : c.h1 };
+  const s = c.kind != "cross",
+    g = c.kind == "pad";
+  A = { b: c.b1, g, h: g ? O[c.b1].lo : c.h1, hi: c.kind == "same" ? c.A0[1] : g ? O[c.b1].lo : c.h1 };
   Z = { b: c.b2, h: s ? c.B0[0] : c.h2, hi: s ? c.B0[1] : c.h2, tilt: s ? c.tiltD : 0, turn: s ? c.turn : 0 };
   sync();
   calc();
@@ -1766,11 +1915,12 @@ function calc() {
   const d = +$("ph").value;
   $("pho").textContent =
     d == 0 ? "nothing" : Math.abs(d) == 180 ? "half a lap" : `${Math.abs(d)} degrees ${d > 0 ? "behind" : "ahead"}`;
-  $("phw").firstChild.textContent = c.kind == "same" ? "At the start, B is off by: " : "Start position of B: ";
-  if (c.kind != "same") $("pho").textContent = mod(d, 360) + " degrees";
+  $("phw").firstChild.textContent = c.kind != "cross" ? "At the start, B is off by: " : "Start position of B: ";
+  if (c.kind == "cross") $("pho").textContent = mod(d, 360) + " degrees";
+  $("keyA").textContent = c.kind == "pad" ? "Launch site" : "Station A";
   stop();
   t = 0;
-  c.kind == "same" ? drawSame() : drawCross();
+  ({ same: drawSame, pad: drawPad, cross: drawCross })[c.kind]();
   why();
   tline();
   runs();
@@ -1779,7 +1929,8 @@ function calc() {
 function why() {
   const c = cur;
   let s;
-  if (c.kind == "same")
+  if (c.kind == "pad") s = whyPad(c);
+  else if (c.kind == "same")
     s = `The ship circles between the two orbits until B is in place. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
   else {
     const w = c.turn
@@ -1822,7 +1973,7 @@ function frame() {
     $("say").textContent = NOTE || "";
     return;
   }
-  (c.kind == "same" ? frSame : frCross)(c, q);
+  ({ same: frSame, pad: frPad, cross: frCross })[c.kind](c, q);
 }
 const put = (g, q) => {
   const e = $(g);
@@ -1867,6 +2018,33 @@ function frSame(c, { i, r, s }) {
   put("gw", mode == "ex" && V.pr(posB(c, -c.tau), c.tilt));
   t = real;
   $("say").textContent = say;
+}
+function frPad(c, { i, r, s }) {
+  const p = ph0(),
+    real = t,
+    hop = mode == "ex" && r.L - t > c.TA;
+  if (hop) t = Math.floor(t / c.TA) * c.TA;
+  const turn = (q, L) => spin(in3(c, q), c.wr * L),
+    L = r.miss == null ? Math.round(r.L / c.TA) * c.TA : r.L,
+    way = (a, b) => ring((u) => V.p3(turn(posPad(c, a + (b - a) * u), L)), 90),
+    fly = s[0] != "w",
+    f = Math.min(c.tau, Math.max(0, t - r.L));
+  // on the last quarter lap the ship is moved over to where the station really is
+  const at = turn(posPad(c, f), L),
+    end = turn(posPad(c, c.tau), L),
+    real3 = in3(c, posB(c, r.dock - p)),
+    u = Math.min(1, Math.max(0, 1 - (c.tau - f) / (c.TB / 4))),
+    w = r.miss == null ? 0 : u * u * (3 - 2 * u);
+  $("plan").setAttribute("d", way(0, c.tau));
+  $("cir").setAttribute("d", fly && f > 1 ? way(0, f) : "");
+  put("ga", V.p3([c.R * Math.sin(c.wr * t), -c.R * Math.cos(c.wr * t), 0]));
+  put("gb", V.p3(in3(c, posB(c, t - p))));
+  put("gs", fly && V.p3(at.map((q, j) => q + w * (real3[j] - end[j]))));
+  put("gw", !fly && V.p3(in3(c, posB(c, r.L - p))));
+  t = real;
+  $("say").textContent = fly
+    ? `Ship ${i + 1} flies to B, ${dur(r.dock - t)} left.${r.miss > 50 ? ` B passes ${nf(r.miss / 1e3, 1)} km beside the path, so the ship is moved over at the end.` : ""}`
+    : `Ship ${i + 1} stands on the ground for ${dur(r.L - t)}, until ${mode == "ex" ? "the launch site and B both stand as in the recorded flight" : "B passes the empty circle"}.${hop ? " Shown once per turn of the ground." : ""}`;
 }
 let SP = 0;
 function frCross(c, { i, r, s }) {
@@ -2000,16 +2178,21 @@ function axis(x0, x1, y, end, max, fs) {
   return s;
 }
 const rows = (c) =>
-  c.kind == "same"
+  c.kind == "pad"
     ? [
-        ["Today", "RO"],
         ["Exact window", "RE"],
-        ["Fuel Used", "RN"],
+        ["Turned path", "RN"],
       ]
-    : [
-        ["Exact window", "RE"],
-        ["Fuel Used", "RN"],
-      ];
+    : c.kind == "same"
+      ? [
+          ["Before", "RO"],
+          ["Exact window", "RE"],
+          ["Fuel Used", "RN"],
+        ]
+      : [
+          ["Exact window", "RE"],
+          ["Fuel Used", "RN"],
+        ];
 function tline() {
   const c = cur,
     W = $("tl").clientWidth || 1160,
@@ -2049,6 +2232,8 @@ function lists() {
     h = A.h,
     b1 = A.b,
     W = Math.max(300, Math.min(560, box.clientWidth > 760 ? (box.clientWidth - 40) / 2 : box.clientWidth));
+  $("manysec").hidden = A.g;
+  if (A.g) return;
   $("manyh").textContent =
     `From Station A at ${The(b1) == "The Mun" || b1 == "Sun" ? the(b1) : b1}, ${km(h)}, to every other place`;
   const lo = O[b1].lo,
@@ -2098,13 +2283,15 @@ function pick(b, h) {
 const ck = (s) => (s < KY ? clk(s) : clk(s).replace(/, [^,]*$/, ""));
 function runs() {
   const R = RS() || [],
-    x = cur.kind != "same";
+    x = cur.kind == "cross",
+    g = cur.kind == "pad",
+    off = (r) => (r.miss == null ? "as recorded" : r.miss < 50 ? "nothing" : nf(r.miss / 1e3, 1) + " km");
   $("runs").innerHTML =
-    `<thead><tr><th class="l">Ship</th><th>Leaves A</th><th>${x ? "Laps at A" : "Circles"}</th>${x ? "<th>Laps at B</th>" : ""}<th>Docks</th><th>Extra fuel</th></tr></thead><tbody>` +
+    `<thead><tr><th class="l">Ship</th><th>${g ? "Takes off" : "Leaves A"}</th>${g ? "<th>Moved over by</th>" : `<th>${x ? "Laps at A" : "Circles"}</th>`}${x ? "<th>Laps at B</th>" : ""}<th>Docks</th><th>Extra fuel</th></tr></thead><tbody>` +
     R.slice(0, 5)
       .map(
         (r, i) =>
-          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${r.n}${x ? "" : r.n == 1 ? " lap" : " laps"}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
+          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${g ? off(r) : r.n + (x ? "" : r.n == 1 ? " lap" : " laps")}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
       )
       .join("") +
     "</tbody>";
@@ -2171,7 +2358,7 @@ for (const [k, l] of [
   ["Z", "Station B: the ship delivers here"],
 ]) {
   $("p" + k).innerHTML =
-    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
+    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3>${k == "A" ? '<div class="seg" id="gA" style="margin-bottom:10px"></div>' : ""}<div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
       ["h", "Height"],
       ["g", "Highest point"],
       ...(k == "Z"
@@ -2183,7 +2370,7 @@ for (const [k, l] of [
     ]
       .map(
         ([p, l]) =>
-          `<div id="f${p + k}"><label class="l" for="${p + k}"><span>${l}</span>: <output id="o${p + k}"></output></label><input type="range" id="${p + k}" ${p == "i" ? 'min="0" max="180" step="1"' : p == "u" ? 'min="0" max="355" step="5"' : 'min="0" max="1000" step="any"'}></div>`,
+          `<div id="f${p + k}"><label class="l" for="${p + k}"><span>${l}</span>: <output id="o${p + k}"></output></label><input type="range" id="${p + k}" ${p == "i" ? 'min="0" max="180" step="0.1"' : p == "u" ? 'min="0" max="355" step="5"' : 'min="0" max="1000" step="any"'}></div>`,
       )
       .join("")}`;
   const S = () => (k == "A" ? A : Z);
@@ -2194,7 +2381,11 @@ for (const [k, l] of [
       n = b.dataset.n;
     s.b = n;
     s.h = s.hi = O[n].lo;
-    if (A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[n].mid;
+    if (A.g) {
+      A.g = hasGround(n);
+      if (A.g && A.b != Z.b) Object.assign(k == "A" ? Z : A, { b: n, h: O[n].lo, hi: O[n].lo });
+    }
+    if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[n].mid;
     use(now2());
   };
   for (const p of k == "Z" ? ["h", "g", "i", "u"] : ["h", "g"])
@@ -2228,8 +2419,10 @@ function sync(skip) {
   ]) {
     document.querySelectorAll(`#p${k} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.n == s.b));
     const m = A.b == Z.b;
+    $("fh" + k).hidden = k == "A" && A.g;
     $("fh" + k).querySelector("span").textContent = m ? "Lowest point" : "Height";
-    for (const p of k == "Z" ? ["g", "i", "u"] : ["g"]) $("f" + p + k).hidden = !m || (p == "u" && s.h == s.hi);
+    for (const p of k == "Z" ? ["g", "i", "u"] : ["g"])
+      $("f" + p + k).hidden = !m || (p == "u" && s.h == s.hi) || (k == "A" && A.g);
     $("oh" + k).textContent = km(s.h);
     $("og" + k).textContent = s.h == s.hi ? km(s.hi) + " (a circle)" : km(s.hi);
     if ("h" + k != skip) $("h" + k).value = h2s(s.b, s.h);
@@ -2241,13 +2434,36 @@ function sync(skip) {
       if (skip != "uZ") $("uZ").value = s.turn;
     }
   }
+  $("fiZ").querySelector("span").textContent = A.g ? "Tilt against the equator" : "Tilt against the orbit of A";
+  seg(
+    "gA",
+    [
+      ["o", "In orbit"],
+      ["g", "On the ground, equator"],
+    ],
+    A.g ? "g" : "o",
+    (v) => {
+      A.g = v == "g" && hasGround(A.b);
+      if (A.g && Z.b != A.b) Object.assign(Z, { b: A.b, h: O[A.b].lo, hi: O[A.b].lo });
+      if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[A.b].mid;
+      use(now2());
+    },
+  );
   $("ex")
     .querySelectorAll("button")
     .forEach((b, i) => b.setAttribute("aria-pressed", ttl(EX[i]()) == ttl(cur)));
 }
-const now2 = () => (A.b == Z.b ? same(A.b, [A.h, A.hi], [Z.h, Z.hi], Z.tilt, Z.turn) : make(A.b, A.h, Z.b, Z.h)),
+const now2 = () =>
+    A.g
+      ? pad(A.b, [Z.h, Z.hi], Z.tilt, Z.turn)
+      : A.b == Z.b
+        ? same(A.b, [A.h, A.hi], [Z.h, Z.hi], Z.tilt, Z.turn)
+        : make(A.b, A.h, Z.b, Z.h),
   EX = [
     () => make("Kerbin", 100, "Mun", 20),
+    () => pad("Kerbin", [150, 150]),
+    () => pad("Kerbin", [203, 215], 0.1, 90),
+    () => pad("Kerbin", [150, 150], 5),
     () => make("Mun", 20, "Minmus", 15),
     () => make("Kerbin", 100, "Duna", 60),
     () => make("Kerbin", 100, "Laythe", 70),
@@ -2261,6 +2477,9 @@ const now2 = () => (A.b == Z.b ? same(A.b, [A.h, A.hi], [Z.h, Z.hi], Z.tilt, Z.t
   ];
 $("ex").innerHTML = [
   "Kerbin to the Mun",
+  "Space Center to a round orbit",
+  "Space Center to a real station",
+  "Space Center to a tilted orbit",
   "Mun to Minmus",
   "Kerbin to Duna",
   "Kerbin to Laythe",
@@ -2293,7 +2512,11 @@ function seg(id, opts, val, cb) {
 function segs() {
   seg(
     "mode",
-    [...(cur.kind == "same" ? [["old", "Today"]] : []), ["ex", "Exact window"], ["new", "Fuel Used"]],
+    [
+      ...(cur.kind == "same" ? [["old", "Before"]] : []),
+      ["ex", "Exact window"],
+      ["new", cur.kind == "pad" ? "Turned path" : "Fuel Used"],
+    ],
     mode,
     (v) => {
       mode = v;
@@ -2345,12 +2568,12 @@ function speed() {
   if (!q) return END / 20;
   const { r, s } = q,
     d = Math.max(1, s[2] - s[1]);
-  if (c.kind == "same") {
+  if (c.kind != "cross") {
     if (mode == "ex" && r.L - t > c.TA) return d / Math.min(22, Math.max(3, (d / c.TA) * 0.35));
     return Math.max(
       RN.length
         ? RN[Math.min(2, RN.length - 1)].dock /
-            Math.min(70, Math.max(18, (RN[Math.min(2, RN.length - 1)].dock / c.TA) * 1.3))
+            Math.min(70, Math.max(18, (RN[Math.min(2, RN.length - 1)].dock / Math.min(c.TA, c.TB)) * 1.3))
         : 1,
       1,
     );
@@ -2364,7 +2587,7 @@ function tick(n) {
   const q = segAt(),
     e = q && q.s[2];
   let x = t + Math.min(0.1, (n - last) / 1000) * speed();
-  if (cur.kind != "same" && t < e && x > e) x = e + 1;
+  if (cur.kind == "cross" && t < e && x > e) x = e + 1;
   t = x;
   last = n;
   if (t >= END) {
@@ -2389,28 +2612,6 @@ frame();
 
 (() => {
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
-const TROT = {
-  Sun: 432000,
-  Moho: 1210000,
-  Eve: 80500,
-  Gilly: 28255,
-  Kerbin: 21549.425,
-  Mun: 138984.4,
-  Minmus: 40400,
-  Duna: 65517.859,
-  Ike: 65517.862,
-  Dres: 34800,
-  Jool: 36000,
-  Laythe: 52980.88,
-  Vall: 105962.09,
-  Tylo: 211926.36,
-  Bop: 544507.43,
-  Pol: 901902.62,
-  Eeloo: 19460,
-};
-const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
-  rot = (b) => (locked(b) ? O[b].T : TROT[b]),
-  hasGround = (b) => b != "Sun" && b != "Jool";
 const RAD = Math.PI / 180;
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
 const keyOf = (s) => (s.g ? `${s.b} g ${s.lat} ${s.lon}` : `${s.b} o ${s.h}`);
@@ -2733,6 +2934,34 @@ function oldPlanet({ syn, span, due, day }) {
   return L;
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
+// Between two stations round one body today's game circles as the planned rules do, and circles again on the leg to a
+// third station. Every place after those two is flown as recorded.
+function oldCircling(R, d) {
+  const o = [];
+  let on = true;
+  R.legs.forEach((l, i) => {
+    on = on && i < 2 && l.kind == "same" && !l.X.g && !l.Y.g;
+    const pd = i ? o[i - 1].dock : d,
+      sh = i ? pd - R.legs[i - 1].e0 : 0;
+    let r = on ? fly(l, i ? pd + (l.X.stay || 0) : pd) : null;
+    if (!r) {
+      const up = l.kind == "hop" ? 0 : l.X.up,
+        dn = l.kind == "hop" ? 0 : l.Y.dn;
+      r = { l, due: 0, x: 0, n: 0, nb: 0, L: l.s0 + sh, G: l.s0 + sh + up, dock: l.e0 + sh };
+      r.E = l.kind == "cross" ? l.E0 + sh : r.dock - dn;
+    }
+    const T = l.Y.o.T,
+      e = near(r.dock - l.e0, T);
+    r.off = (Math.abs(e) / T) * 360;
+    r.miss = lost(l, null, sh)
+      ? 1e9
+      : l.kind != "hop" && r.off > (l.Y.g ? 5.01 : 3.01)
+        ? ((Math.abs(e) * TAU) / T) * (l.Y.g ? O[l.Y.b].R * Math.cos(l.Y.lat * RAD) : l.Y.o.r)
+        : 0;
+    o.push(r);
+  });
+  return o;
+}
 function runsOld(R, N = 12) {
   const o = [],
     l0 = R.legs[0],
@@ -2745,7 +2974,15 @@ function runsOld(R, N = 12) {
   const lap = per(O[X.b].mu, O[X.b].R + O[X.b].lo * 1e3),
     anyOrbit = R.legs.some((l) => l.kind != "hop"),
     parked = R.legs.find((l) => l.kind != "hop");
+  const circles = R.cr < 0 && l0.kind == "same" && !X.g && !l0.Y.g;
   for (let i = 0; i < N; i++) {
+    if (circles) {
+      const r = pack(R, oldCircling(R, d));
+      r.old = true;
+      o.push(r);
+      d = r.end;
+      continue;
+    }
     let nf = false,
       L = null,
       ex = 0,

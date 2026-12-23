@@ -41,11 +41,13 @@ namespace Parsek
         private readonly Dictionary<uint, int> seedBehindFrames = new Dictionary<uint, int>();
 
         /// <summary>
-        /// Pure: does the endpoint census wait, because the drawn orbit is not yet the re-aimed arc the
+        /// Pure: does the endpoint census wait, because the drawn orbit is not yet the one the
         /// Director's seed asks for? The seed is this frame's and the icon drive puts it on the orbit on
         /// the next physics tick, so on the first frame of a transfer's second arc the orbit is still the
-        /// first one, which ends at the bend and never reaches the destination. Told by the epoch, as the
-        /// crossing census tells it. A wait is short: an orbit that is still another one after
+        /// first one, which ends at the bend and never reaches the destination. A recorded leg waits too:
+        /// a clock jump leaves the orbit of before it for a frame, and a new map orbit carries its stored
+        /// piece's epoch where the leg is joined. Told by the epoch, as the crossing census tells it.
+        /// A wait is short: an orbit that is still another one after
         /// <see cref="SeamCrossingTracker.LateBodyChangeFrames"/> frames is what the map shows, and is
         /// measured.
         /// </summary>

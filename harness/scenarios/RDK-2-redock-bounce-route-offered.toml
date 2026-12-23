@@ -26,7 +26,7 @@ tier = "operator"
 #      with Station B (the BOUNCE: nothing moves), undock, switch, back off, coast, dock with
 #      Station B again and settle.
 #   2. Post-mission: the tug's 75 Ore into B's first tank, the undock, a rails warp to UT
-#      3000, commit, seal, `RouteCommand create`, `send-once`, TimeJump to UT 7000, read both
+#      3000, commit, seal, `RouteCommand create`, `send-once`, warp to UT 8000, read both
 #      stations back.
 #
 # WHAT IT GATES:
@@ -44,15 +44,15 @@ tier = "operator"
 #   (mlib.spair_game_time_bound, redock and stabilize on) is UT 2945, as RDK-0's: four
 #   seam timeouts are budgeted even though the bounce leg runs only its undock, and six
 #   30 s steadying holds. The first post-mission wait (WarpToUT 3000) is past it plus
-#   30 s; TimeJump 7000 leaves at least one crossing inside 3000 -> 7000 (the span A
+#   30 s; the warp to 8000 leaves at least one crossing inside 3000 -> 8000 (the span A
 #   undock -> first B dock is about 100 to 400 s; LSD-5 measured 222 s). Recordings 10
 #   (Tug 4, A 2, B 4), as RDK-0's shape.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: LSD-5's host and mission; the only new machine piece is the opt-in re-dock.
-#   2 explicit-UT waits only (WarpToUT 365 / 3000, TimeJump 7000).
+#   2 explicit-UT waits only (WarpToUT 365 / 3000 / 8000).
 #   3 minimal dwells: start 5 s, settle 5 s, back-off and coast 10 s each.
-#   4 the long waits are one rails warp and one TimeJump.
+#   4 the long waits are two rails warps.
 #   5 no coast lead needed (every dock starts parked within 80 m).
 #   6 fail fast: every mission phase has a named give-up; retry once.
 #   7 tight windows: recordings 10..10, Ore pinned by `expect` reads, net 75 pinned.
@@ -110,7 +110,9 @@ steps = [
   { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "RDK2 Ore Run" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "rdk2-send" },                          expect = "OK" },
   { cmd = "RouteCommand",        args = { action = "send-once", route = "RDK2 Ore Run" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump",            args = { ut = "7000" },                                  expect = "OK", budget = 300 },
+  # A warp, not a jump: a jump leaves the focused vessel where it is and could put the stations
+  # out of step, and the run would circle for hours. One circling lap still ends before 8000.
+  { cmd = "WarpToUT",            args = { ut = "8000", maxRate = "50" },                  expect = "OK", budget = 400 },
   { cmd = "MissionMark",         args = { label = "rdk2-sent" },                          expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rsa", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "rsb", expect = "OK" },
@@ -231,7 +233,7 @@ forbidden = [
 
 [runtime]
 # A LoadGame (300 s), the mission (up to 3,300 s wall), a rails warp, a commit, a seal, a
-# route, one TimeJump and a save.
+# route, a warp to 8000 and a save.
 budgetSeconds = 4900
 
 [retry]

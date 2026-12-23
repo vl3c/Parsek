@@ -17,7 +17,7 @@ namespace Parsek
     // soonest, a lap left out counted like a lap added (LadderLaunchRule), wherever that launch
     // is. With none in the cap, rung 4 flies at once on D's own grid
     // (UT0 - biasD + k * T_D, D exact, S drawn where the recording had it). Rung 3
-    // (plan-route-catch-up-hop.md, behind CirclingEnabled) flies whole laps on an orbit between the
+    // (plan-route-catch-up-hop.md) flies whole laps on an orbit between the
     // stations' on the way, S and D both exact; it replaces the cap and rung 4 wherever the leg has
     // such an orbit (MissionRelaunchSchedule.LadderCircling.cs).
     //
@@ -500,8 +500,8 @@ namespace Parsek
                 input.SpanSeconds = coast.SpanSeconds;
             else if (circling != null)
                 input.SpanSeconds = circling.SpanSeconds;
-            if (stay.IsSet || coastBack != null)
-                ApplyLaterPlaces(input, stay, coastBack);
+            if (stay.IsSet || coastBack != null || circlingBack != null)
+                ApplyLaterPlaces(input, stay, coastBack, circlingBack);
             // Also while the later dock is not timed: a run under way keeps the laps it was launched with.
             if (input.Later.Length > 0)
                 input.CirclingBack = circlingBack;
@@ -510,6 +510,10 @@ namespace Parsek
             input.MeetsNext = Array.Exists(input.Strict, s => s.Role == StationRole.Next && s.LaterPlaces > 0);
             if (!input.MeetsNext)
                 input.Strict = Array.FindAll(input.Strict, s => s.Role != StationRole.Next);
+            // The same for a way back beside a circling way out: the ship circles to meet the
+            // destination, and asking for both would wait for the day both stand as recorded.
+            if (circling != null)
+                input.Strict = Array.FindAll(input.Strict, s => s.Role != StationRole.Return || s.LaterPlaces > 0);
             return true;
         }
 

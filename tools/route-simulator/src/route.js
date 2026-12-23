@@ -1,26 +1,4 @@
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
-const TROT = {
-  Sun: 432000,
-  Moho: 1210000,
-  Eve: 80500,
-  Gilly: 28255,
-  Kerbin: 21549.425,
-  Mun: 138984.4,
-  Minmus: 40400,
-  Duna: 65517.859,
-  Ike: 65517.862,
-  Dres: 34800,
-  Jool: 36000,
-  Laythe: 52980.88,
-  Vall: 105962.09,
-  Tylo: 211926.36,
-  Bop: 544507.43,
-  Pol: 901902.62,
-  Eeloo: 19460,
-};
-const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
-  rot = (b) => (locked(b) ? O[b].T : TROT[b]),
-  hasGround = (b) => b != "Sun" && b != "Jool";
 const RAD = Math.PI / 180;
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
 const keyOf = (s) => (s.g ? `${s.b} g ${s.lat} ${s.lon}` : `${s.b} o ${s.h}`);
@@ -343,6 +321,34 @@ function oldPlanet({ syn, span, due, day }) {
   return L;
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
+// Between two stations round one body today's game circles as the planned rules do, and circles again on the leg to a
+// third station. Every place after those two is flown as recorded.
+function oldCircling(R, d) {
+  const o = [];
+  let on = true;
+  R.legs.forEach((l, i) => {
+    on = on && i < 2 && l.kind == "same" && !l.X.g && !l.Y.g;
+    const pd = i ? o[i - 1].dock : d,
+      sh = i ? pd - R.legs[i - 1].e0 : 0;
+    let r = on ? fly(l, i ? pd + (l.X.stay || 0) : pd) : null;
+    if (!r) {
+      const up = l.kind == "hop" ? 0 : l.X.up,
+        dn = l.kind == "hop" ? 0 : l.Y.dn;
+      r = { l, due: 0, x: 0, n: 0, nb: 0, L: l.s0 + sh, G: l.s0 + sh + up, dock: l.e0 + sh };
+      r.E = l.kind == "cross" ? l.E0 + sh : r.dock - dn;
+    }
+    const T = l.Y.o.T,
+      e = near(r.dock - l.e0, T);
+    r.off = (Math.abs(e) / T) * 360;
+    r.miss = lost(l, null, sh)
+      ? 1e9
+      : l.kind != "hop" && r.off > (l.Y.g ? 5.01 : 3.01)
+        ? ((Math.abs(e) * TAU) / T) * (l.Y.g ? O[l.Y.b].R * Math.cos(l.Y.lat * RAD) : l.Y.o.r)
+        : 0;
+    o.push(r);
+  });
+  return o;
+}
 function runsOld(R, N = 12) {
   const o = [],
     l0 = R.legs[0],
@@ -355,7 +361,15 @@ function runsOld(R, N = 12) {
   const lap = per(O[X.b].mu, O[X.b].R + O[X.b].lo * 1e3),
     anyOrbit = R.legs.some((l) => l.kind != "hop"),
     parked = R.legs.find((l) => l.kind != "hop");
+  const circles = R.cr < 0 && l0.kind == "same" && !X.g && !l0.Y.g;
   for (let i = 0; i < N; i++) {
+    if (circles) {
+      const r = pack(R, oldCircling(R, d));
+      r.old = true;
+      o.push(r);
+      d = r.end;
+      continue;
+    }
     let nf = false,
       L = null,
       ex = 0,
