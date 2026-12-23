@@ -716,3 +716,10 @@ select:focus-visible {
   max-width: 70ch;
   margin-bottom: 8px;
 }
+.how th,
+.how td {
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  min-width: 150px;
+}

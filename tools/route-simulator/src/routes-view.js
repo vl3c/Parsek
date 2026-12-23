@@ -418,6 +418,17 @@ function one() {
       .join("") +
     "</tbody>";
 }
+function how() {
+  E("rhow").innerHTML =
+    "<thead><tr><th>Trip</th><th>Today's game</th><th>Optimized</th><th>State</th></tr></thead><tbody>" +
+    methods(R)
+      .map(
+        (m) =>
+          `<tr><td><b>${cap(nm(m.l.X))} to ${nm(m.l.Y)}</b><br><small>${m.id}</small></td><td>${m.old}</td><td>${m.plan}</td><td>${m.st}</td></tr>`,
+      )
+      .join("") +
+    "</tbody>";
+}
 function nums() {
   const Q = K(),
     f = E("rfig");
@@ -509,7 +520,7 @@ function solve() {
 function show() {
   if (!R) {
     E("rorb").innerHTML = '<text x="280" y="250" text-anchor="middle">No flight found between these places</text>';
-    E("rtl").innerHTML = E("rone").innerHTML = E("rtab").innerHTML = E("rfig").innerHTML = "";
+    E("rtl").innerHTML = E("rone").innerHTML = E("rtab").innerHTML = E("rfig").innerHTML = E("rhow").innerHTML = "";
     E("rsay").textContent = "";
     E("rbad").textContent = "";
     return;
@@ -522,6 +533,7 @@ function show() {
   lines();
   nums();
   one();
+  how();
   tickR();
 }
 function tickR() {
