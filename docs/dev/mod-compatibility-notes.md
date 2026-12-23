@@ -103,7 +103,8 @@ icons. No GameEvent announces a change.
   - No flight owns a find: the science it paid stays when a Re-Fly replaces the flight, so the find
     stays too.
   - A stopped research plan is filed as a reset. The keeper only ever adds, so after a rewind to
-    before the stop the refund returns at its date and the research shown stays until the next load.
+    before the stop the refund returns at its date and the research stays, on the timeline too. If the
+    player then stops that plan again, the second refund is taken back.
   - Replays show at a planet that is still hidden: a rewind takes the find back to its date, and the
     replay that reaches the planet gets there at the same date. Map lines are not hidden.
 - **Money.** Science is paid under `TransactionReasons.None`, research bills and refunds under
