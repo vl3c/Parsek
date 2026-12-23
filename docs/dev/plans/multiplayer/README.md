@@ -89,7 +89,7 @@ Counts and waves as of 2026-12-22; a wave counts from today (section 5).
 | MS-4 The rival world beyond flight | 30 (3) | 0 to 12 | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
 | MS-5 Messages and the finished window | 6 (1) | 7 to 9 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
 | MS-6 Scoring rules | 13 (1) | 1 to 10 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41) |
-| MS-7 Looks | 7 (1) | 1 to 12 | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; the single-player halves on RACE-20 |
+| MS-7 Looks | 7 (1) | 1 to 12 | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; R5-11's single-player half on RACE-20 (its log contract) |
 | MS-8 End date and no retakes | 10 (0) | 6 to 11 | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RCA-3r to RCA-3f and RCB-3r to RCB-3f (T-56, stage S4) |
 | MS-9 Sync tuning (S8, last) | 4 (0) | 9 to 11 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
 | MS-10 Two scripted careers to the Mun (capstone) | 3 (0) | 7 to 11 | Both scripted players fly their whole careers to the Mun in one race from two sites, and the board oracle agrees at every stage. | RCA-1 to RCA-5 and RCB-1 to RCB-5 on two slots (T-57, stage S5), with the board oracle (T-51) |
@@ -151,10 +151,10 @@ wrong.
    of the category (`total=` is attribute-exact), so every spec that runs a category is re-pinned
    together when a cell is added. The race categories have six such specs: the host lanes RACE-9
    (T-29, wave 2), RACE-10 (T-35) and RACE-11 (T-36, both wave 3), one per scene, which run them in
-   a race save; RACE-20 (T-44), which runs `RaceLooks`, `RaceFacts` and `RaceFactsTrackingStation`
+   a race save; RACE-20 (T-44), which runs `RaceFacts` and `RaceFactsTrackingStation`
    in a SINGLE-PLAYER save, one `RunTests` step per category in that category's scene (the cells
    that need a race save skip there, the single-player halves run), so a cell added to one of those
-   three re-pins RACE-20 with its race host; and the SITES lanes, which pin their own categories
+   two re-pins RACE-20 with its race host; and the SITES lanes, which pin their own categories
    from wave 7 (`RaceSitesStock` in SITES-2, R2-13; `RaceSitesEditor` in SITES-3, R2-14). RACE-9
    creates and joins its own race at slot 1; RACE-10 and RACE-11 move onto the staged race when the
    rival categories need rivals (R3W-09, R3W-20). A spec that does not pin a category yet needs no
@@ -357,17 +357,17 @@ wrong.
 ### In-game test categories
 
 One scene and one race-save host lane per category: RACE-9, RACE-10 and RACE-11 are the hosts
-in a RACE save. RACE-20 (T-44) hosts `RaceLooks` (SPACECENTER), `RaceFacts` (FLIGHT) and
+in a RACE save. RACE-20 (T-44) hosts `RaceFacts` (FLIGHT) and
 `RaceFactsTrackingStation` (TRACKSTATION) in a SINGLE-PLAYER save, one `RunTests` step per
 category and scene (the cells that need a race save skip there; the single-player halves
-run), so it pins those three categories too and its tally is re-pinned with theirs. No other
+run), so it pins those two categories too and its tally is re-pinned with theirs. No other
 spec runs a batch of a race category. Cells that need no race save go into existing
 categories on their existing hosts (`GhostVisuals` on H15; `GhostMap` on S1.6 in FLIGHT and
 H44 in TRACKSTATION, both re-pinned for a new cell).
 
 | Category | Scene | Host lane |
 |----------|-------|-----------|
-| RaceMode, RaceSites, RaceExchange, SpaceRace, RaceLooks | SPACECENTER | RACE-9 (T-29); `RaceLooks` also on RACE-20 (T-44, single-player save) |
+| RaceMode, RaceSites, RaceExchange, SpaceRace, RaceLooks | SPACECENTER | RACE-9 (T-29) |
 | RaceSitesFlight, RaceFacts, RaceRivalLane, RaceRivalIsolation, SpaceRaceFlight, RaceLooksFlight | FLIGHT | RACE-10 (T-35); `RaceFacts` also on RACE-20 (T-44, single-player save) |
 | RaceSitesTrackingStation, RaceFactsTrackingStation, RaceRivalLaneTrackingStation, RaceRivalIsolationTrackingStation | TRACKSTATION | RACE-11 (T-36); `RaceFactsTrackingStation` also on RACE-20 (T-44, single-player save) |
 | RaceSitesStock | SPACECENTER, a single-player save loaded after a race save | SITES-2 (R2-13) |

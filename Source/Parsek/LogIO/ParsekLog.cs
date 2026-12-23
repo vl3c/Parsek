@@ -17,7 +17,7 @@ namespace Parsek
         [ThreadStatic]
         internal static bool SuppressLogging;
 
-        private sealed class RateLimitState
+        internal sealed class RateLimitState
         {
             public double LastEmitSeconds;
             public int SuppressedCount;
@@ -33,7 +33,7 @@ namespace Parsek
             }
         }
 
-        private sealed class OnChangeState
+        internal sealed class OnChangeState
         {
             public string LastKey;
             public int SuppressedCount;
@@ -44,7 +44,8 @@ namespace Parsek
         [ThreadStatic]
         private static Dictionary<StateKey, RateLimitState> t_rateLimitStateByKey;
         private static Dictionary<StateKey, RateLimitState> rateLimitStateByKey =>
-            t_rateLimitStateByKey
+            t_lane?.RateLimits
+            ?? t_rateLimitStateByKey
             ?? (t_rateLimitStateByKey = new Dictionary<StateKey, RateLimitState>(StateKeyComparer.Instance));
 
         // Tracks last-emitted key per stable identity for VerboseOnChange. The
@@ -55,8 +56,47 @@ namespace Parsek
         [ThreadStatic]
         private static Dictionary<StateKey, OnChangeState> t_onChangeStateByIdentity;
         private static Dictionary<StateKey, OnChangeState> onChangeStateByIdentity =>
-            t_onChangeStateByIdentity
+            t_lane?.OnChanges
+            ?? t_onChangeStateByIdentity
             ?? (t_onChangeStateByIdentity = new Dictionary<StateKey, OnChangeState>(StateKeyComparer.Instance));
+
+        /// <summary>
+        /// A second user of the code that logs per ghost and per frame. Its keys are built from
+        /// slot numbers and recording ids, which repeat from one ghost engine to the next, so
+        /// with one memory of what was printed the lines of one would hide the other's. While a
+        /// lane is entered, the keyed helpers read and write its memory, and every line ends in
+        /// its name.
+        /// </summary>
+        internal sealed class Lane
+        {
+            internal readonly string Suffix;
+            internal readonly Dictionary<StateKey, RateLimitState> RateLimits =
+                new Dictionary<StateKey, RateLimitState>(StateKeyComparer.Instance);
+            internal readonly Dictionary<StateKey, OnChangeState> OnChanges =
+                new Dictionary<StateKey, OnChangeState>(StateKeyComparer.Instance);
+
+            internal Lane(string name)
+            {
+                Suffix = " | lane=" + name;
+            }
+        }
+
+        [ThreadStatic]
+        private static Lane t_lane;
+
+        /// <summary>Enters <paramref name="lane"/> and returns the one it was in (null: none), which
+        /// the caller hands to <see cref="ExitLane"/> in a finally block.</summary>
+        internal static Lane EnterLane(Lane lane)
+        {
+            Lane before = t_lane;
+            t_lane = lane;
+            return before;
+        }
+
+        internal static void ExitLane(Lane before)
+        {
+            t_lane = before;
+        }
 
         /// <summary>Keys the calling thread's rate limiter holds (read-only; the automation
         /// MemoryProbe verb logs it, because a key composed from a changing value is never
@@ -202,6 +242,7 @@ namespace Parsek
         {
             SuppressLogging = false;
             quietVerboseDepth = 0;
+            t_lane = null;
             t_captureLines = null;
             ClockOverrideForTesting = null;
             TestSinkForTesting = null;
@@ -944,7 +985,7 @@ namespace Parsek
                 return;
 
             string safeSubsystem = string.IsNullOrEmpty(subsystem) ? "General" : subsystem;
-            string safeMessage = string.IsNullOrEmpty(message) ? "(empty)" : message;
+            string safeMessage = (string.IsNullOrEmpty(message) ? "(empty)" : message) + t_lane?.Suffix;
             List<CapturedLine> capture = t_captureLines;
             if (capture != null)
             {

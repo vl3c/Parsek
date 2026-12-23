@@ -15,6 +15,9 @@ namespace Parsek
         /// <summary>The longest name of a player or race.</summary>
         internal const int MaxNameLength = 64;
 
+        /// <summary>The longest name of a vessel or mission.</summary>
+        internal const int MaxVesselNameLength = 100;
+
         /// <summary>A player's or a race's name on one line.</summary>
         internal static string CleanName(string text)
         {

@@ -111,6 +111,7 @@ namespace Parsek.Tests.Race
             Assert.Equal(1, link.SiteSlot);
             Line("RaceLooksInGameTests.cs", "InGameTest", "RaceLooks: looks=", RaceLookTable.LookCount.ToString(),
                 " crewDressed=", "16", " joined=", (2 * RaceLookTable.LookCount).ToString(), " raceLook=", "1");
+            Line("RaceSuitPickerInGameTests.cs", "InGameTest", "RaceSuitPicker: suits=", "4", " choices=", "4", " labelWidth=", "150");
         }
 
         private static void RaceExchange()
@@ -147,8 +148,8 @@ namespace Parsek.Tests.Race
             // SharedFilesAreDerivedInSteps has no committed flight here.
             Batch("RaceExchange", 3, RaceExchange, skipped: 1);
             Batch("SpaceRace", 1, SpaceRace);
-            Batch("RaceLooks", 1, () => Looks(bob.Plan.Link));
-            Tally("multi:5", 15, 1);
+            Batch("RaceLooks", 2, () => Looks(bob.Plan.Link));
+            Tally("multi:5", 16, 1);
             lane.Status(bob);
             lane.Label("race9-done");
             return string.Join("\n", lane.log) + "\n";
@@ -172,7 +173,7 @@ namespace Parsek.Tests.Race
             string text = Fly();
             Assert.Contains("category = \"" + Categories + "\"", Spec());
             string[] required = Patterns("required");
-            Assert.Equal(24, required.Length);
+            Assert.Equal(25, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
