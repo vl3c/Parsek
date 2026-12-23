@@ -52,7 +52,7 @@ namespace Parsek
     /// <summary>
     /// The fixed list of values that change how a part flies (design 7.2), read from a part's config
     /// as ModuleManager left it, and their hash. What is not on the list is never read: looks, texts,
-    /// attach points, gimbal range, propellants. The list is frozen with the first content table: a
+    /// attach points. The list is frozen with the first content table: a
     /// key added later would make every older table read as changed.
     /// </summary>
     internal static class GameplayFingerprint
@@ -68,10 +68,14 @@ namespace Parsek
         {
             internal string[] Values = new string[0];
             internal string[] Curves = new string[0];
-            /// <summary>Its resource nodes are the rates it makes and uses.</summary>
-            internal bool Rates;
+            /// <summary>Nodes that name a resource and how much of it: rates, or a mixture's shares.</summary>
+            internal string[] Resources = new string[0];
         }
 
+        private static readonly string[] RateNodes = { "INPUT_RESOURCE", "OUTPUT_RESOURCE", "REQUIRED_RESOURCE", "RESOURCE" };
+        private static readonly string[] PropellantNodes = { "PROPELLANT" };
+
+        // An engine with two modes is two of these modules, so each mode has its own lines.
         private static readonly ModuleKeys Engine = new ModuleKeys
         {
             Values = new[]
@@ -84,16 +88,19 @@ namespace Parsek
                 "atmosphereCurve", "atmCurve", "velCurve", "atmCurveIsp", "velCurveIsp", "thrustCurve",
                 "throttleIspCurve", "throttleIspCurveAtmStrength",
             },
+            Resources = PropellantNodes,
         };
 
         private static readonly ModuleKeys Thruster = new ModuleKeys
         {
             Values = new[] { "thrusterPower", "useThrustCurve" },
             Curves = new[] { "atmosphereCurve", "thrustCurve" },
+            // One that names none by a node gets a node from stock as the part loads (decompiled ModuleRCS.OnLoad).
+            Resources = PropellantNodes,
         };
 
-        private static readonly ModuleKeys Rates = new ModuleKeys { Rates = true };
-        private static readonly ModuleKeys Drill = new ModuleKeys { Values = new[] { "Efficiency", "PowerConsumption" }, Rates = true };
+        private static readonly ModuleKeys Rates = new ModuleKeys { Resources = RateNodes };
+        private static readonly ModuleKeys Drill = new ModuleKeys { Values = new[] { "Efficiency", "PowerConsumption" }, Resources = RateNodes };
 
         // Stock's own modules; a mod's subclass has another name and reads as another module.
         private static readonly Dictionary<string, ModuleKeys> ByModule = new Dictionary<string, ModuleKeys>(StringComparer.Ordinal)
@@ -102,11 +109,12 @@ namespace Parsek
             { "ModuleEnginesFX", Engine },
             { "ModuleRCS", Thruster },
             { "ModuleRCSFX", Thruster },
+            { "ModuleGimbal", new ModuleKeys { Values = new[] { "gimbalRange", "gimbalRangeXP", "gimbalRangeXN", "gimbalRangeYP", "gimbalRangeYN" } } },
             { "ModuleReactionWheel", new ModuleKeys { Values = new[] { "PitchTorque", "YawTorque", "RollTorque" } } },
             { "ModuleDataTransmitter", new ModuleKeys { Values = new[] { "antennaType", "antennaPower" } } },
             { "ModuleGenerator", Rates },
             { "ModuleAlternator", Rates },
-            { "ModuleDeployableSolarPanel", new ModuleKeys { Values = new[] { "chargeRate", "efficiencyMult" }, Curves = new[] { "powerCurve" }, Rates = true } },
+            { "ModuleDeployableSolarPanel", new ModuleKeys { Values = new[] { "chargeRate", "efficiencyMult" }, Curves = new[] { "powerCurve" }, Resources = RateNodes } },
             { "ModuleResourceConverter", Rates },
             { "ModuleResourceHarvester", Drill },
             { "ModuleAsteroidDrill", Drill },
@@ -122,8 +130,6 @@ namespace Parsek
                 }
             },
         };
-
-        private static readonly string[] RateNodes = { "INPUT_RESOURCE", "OUTPUT_RESOURCE", "REQUIRED_RESOURCE", "RESOURCE" };
 
         /// <summary>
         /// Stock modules that change nothing about how a part flies: looks, lights, editor help, contract
@@ -184,14 +190,11 @@ namespace Parsek
                 if (node != null)
                     group.Lines.Add(curve + "=" + string.Join(";", node.GetValues("key").Select(Normalize)));
             }
-            if (keys.Rates)
+            foreach (string kind in keys.Resources)
             {
-                foreach (string kind in RateNodes)
-                {
-                    foreach (string line in module.GetNodes(kind).Select(r => kind + "." + Clean(r.GetValue("name") ?? r.GetValue("ResourceName"))
-                        + "=" + Normalize(r.GetValue("rate") ?? r.GetValue("Ratio") ?? r.GetValue("amount") ?? "")).OrderBy(l => l, StringComparer.Ordinal))
-                        group.Lines.Add(line);
-                }
+                group.Lines.AddRange(module.GetNodes(kind).Select(r => kind + "." + Clean(r.GetValue("name") ?? r.GetValue("ResourceName"))
+                    + "=" + Normalize(r.GetValue("rate") ?? r.GetValue("Ratio") ?? r.GetValue("ratio") ?? r.GetValue("amount") ?? ""))
+                    .OrderBy(l => l, StringComparer.Ordinal));
             }
             return group;
         }

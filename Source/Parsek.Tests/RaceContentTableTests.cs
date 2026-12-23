@@ -97,8 +97,8 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "stock" }, Match(table, Part("stock", "InflatableAirlock")).Sources);
             Assert.Equal(new[] { "restock", "restock-plus" }, Match(table, Part("restock", "Clydesdale")).Sources);
             Assert.Equal(new[] { "restock-plus" }, Match(table, Part("restock-plus", "LaunchEscapeSystem")).Sources);
-            // The gimbal range is not on the list.
-            Assert.Equal(SyntheticRaceContent.Sources, Match(table, Part("restock-plus", "liquidEngineT91")).Sources);
+            Assert.Equal(new[] { "stock", "restock" }, Match(table, Part("stock", "liquidEngineT91")).Sources);
+            Assert.Equal(new[] { "restock-plus" }, Match(table, Part("restock-plus", "liquidEngineT91")).Sources);
         }
 
         [Fact]
@@ -111,6 +111,12 @@ namespace Parsek.Tests
             });
             Assert.Empty(match.Changes);
             Assert.Equal(new[] { "ModKrpcHook", "MechJebCore", "ModuleReactionWheel" }, match.ExtraModules);
+
+            // The same rule for the gimbal ReStock adds: with another range it is stock's part and one module more.
+            match = MatchChanged("restock", "Clydesdale", p => p.GetNodes("MODULE")[2].SetValue("gimbalRange", "15"));
+            Assert.Empty(match.Changes);
+            Assert.Equal(new[] { "stock" }, match.Sources);
+            Assert.Equal(new[] { "ModuleGimbal", "ModRestockGlow" }, match.ExtraModules);
         }
 
         [Fact]
@@ -126,6 +132,10 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "changed:ModuleEnginesFX" }, MatchChanged("restock", "Clydesdale",
                 p => p.GetNode("MODULE").SetValue("maxThrust", "9999")).Changes);
             Assert.Equal(new[] { "values" }, MatchChanged("stock", "rtg", p => p.SetValue("mass", "0.01")).Changes);
+            Assert.Equal(new[] { "changed:ModuleEnginesFX" }, MatchChanged("restock-plus", "liquidEngineT91",
+                p => p.GetNode("MODULE").GetNodes("PROPELLANT")[1].SetValue("name", "MonoPropellant")).Changes);
+            Assert.Equal(new[] { "changed:ModuleGimbal" }, MatchChanged("restock", "Clydesdale",
+                p => p.GetNodes("MODULE")[1].SetValue("gimbalRange", "15")).Changes);
         }
 
         // Values of one version with modules of another are nobody's part.

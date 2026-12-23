@@ -122,7 +122,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(read(SYNTHETIC, "table.cfg"), read(root, "t", SYNTHETIC_ID + ".cfg"))
             for source in bct.SOURCES:
                 self.assertEqual(read(SYNTHETIC, source + ".dump.cfg"), read(root, "d", SYNTHETIC_ID, source + ".dump.cfg"))
-            self.assertIn("restock-plus has its own version of 5 stock parts", out.getvalue())
+            self.assertIn("restock-plus has its own version of 6 stock parts", out.getvalue())
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(1, bct.main(args))

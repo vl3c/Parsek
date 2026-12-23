@@ -52,14 +52,14 @@ namespace Parsek.Tests.Generators
                 New("miniFuelTank", "Squad/Parts/FuelTank/a", "general", 900, plus ? 20 : 75,
                     "mass = " + (plus ? "0.01" : "0.025") + "; crashTolerance = 6; RESOURCE { name = Oxidizer; maxAmount = "
                     + (plus ? "8" : "22") + " } RESOURCE { name = LiquidFuel; maxAmount = " + (plus ? "6" : "18") + " }"),
-                // Its gimbal range is no value of the list, so the engine is one version in all three.
+                // ReStock+ halves its gimbal range.
                 New("liquidEngineT91", "SquadExpansion/MakingHistory/Parts/Engine/b", "general", 5000, 1100,
                     Engine("ModuleEnginesFX", "210") + " MODULE { name = ModuleGimbal; gimbalRange = " + (plus ? "2" : "4") + " }"),
                 New("InflatableAirlock", "Squad/Parts/Utility/c", "general", 4000, 700,
                     "mass = 0.2; MODULE { name = ModuleInflatableDoor } " + (restock ? "MODULE { name = ModuleDecouple }" : "")),
                 New("Clydesdale", "SquadExpansion/MakingHistory/Parts/Engine/d", "heavy", 15000, 18500,
-                    Engine("ModuleEnginesFX", "3300") + " MODULE { name = ModuleGimbal } "
-                    + (restock ? "MODULE { name = ModuleGimbal } MODULE { name = ModRestockGlow }" : "MODULE { name = FXModuleAnimateThrottle }")),
+                    Engine("ModuleEnginesFX", "3300") + " MODULE { name = ModuleGimbal; gimbalRange = 1.5 } "
+                    + (restock ? "MODULE { name = ModuleGimbal; gimbalRange = 0.5 } MODULE { name = ModRestockGlow }" : "MODULE { name = FXModuleAnimateThrottle }")),
                 New("LaunchEscapeSystem", "Squad/Parts/Engine/e", "general", 2000, 1000,
                     Engine("ModuleEngines", "750") + (plus ? " MODULE { name = ModuleDecouple }" : "")),
                 New("probeCore", "Squad/Parts/Command/f", "start", 0, 300,
@@ -109,7 +109,8 @@ namespace Parsek.Tests.Generators
         internal static string Engine(string module, string thrust)
         {
             return "mass = 1.5; maxTemp = 2000; maximum_drag = 0.2; MODULE { name = " + module + "; minThrust = 0; maxThrust = " + thrust
-                + "; fxOffset = 0, 0, 0.1; atmosphereCurve { key = 0 310; key = 1 270.50; key = 6 0.001 } }";
+                + "; fxOffset = 0, 0, 0.1; atmosphereCurve { key = 0 310; key = 1 270.50; key = 6 0.001 }"
+                + " PROPELLANT { name = LiquidFuel; ratio = 0.8 } PROPELLANT { name = Oxidizer; ratio = 1.2 } }";
         }
 
         private static Part New(string name, string url, string node, int entryCost, float cost, string config)

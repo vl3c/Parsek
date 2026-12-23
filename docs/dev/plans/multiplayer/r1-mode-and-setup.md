@@ -1445,14 +1445,18 @@ three dumps need the owner's PC ("Making the table" below).
   - Of the part: cost, mass, crew capacity, each `RESOURCE`'s `maxAmount`, `maxTemp` and
     `skinMaxTemp`, `crashTolerance`, and the drag fields. The cost is `AvailablePart.cost`: stock
     takes the key out of the config it keeps (decompiled `PartLoader.ParsePart`).
-  - Of a module: thrust and Isp curves (engines and RCS), wheel torques, antenna type and power,
-    generator, converter, drill, solar panel and science lab rates. Any other module is its name
-    alone. Modules that only draw, only work in the editor or only serve contracts are not read at
-    all (`NotCounted`): a visual mod such as Waterfall removes them.
+  - Of a module: thrust, Isp curves and propellants with their ratios (engines and RCS; each engine
+    mode is a module of its own), gimbal range (all five range keys, of every gimbal module), wheel
+    torques, antenna type and power, generator, converter, drill, solar panel and science lab rates.
+    Any other module is its name alone. Modules that only draw, only work in the editor or only serve
+    contracts are not read at all (`NotCounted`): a visual mod such as Waterfall removes them.
   - Of a variant: only one that changes a value is listed, by name (`ModulePartVariants` mass and
     cost; the subtypes of `ModuleB9PartSwitch`).
-  - NOT read: attach points (the owner's answer), a gimbal's range, an engine's propellants. The last
-    two can still join the list before the first table is made, never after.
+  - A key written twice (a patch without its `@`) counts as stock reads it: the last line of a part's
+    or module's own key and the last node of a curve, the first line inside a resource or a variant.
+  - NOT read: attach points (the owner's answer), and everything else the lists of
+    `GameplayFingerprint.cs` leave out, such as a gimbal's response speed. A value can still join
+    before the first table is made, never after.
 - **One part, several versions.** A part of the table has one version for each of the three installs
   (stock, with ReStock, with ReStock and ReStock+) that differs, tagged with the installs it was found
   in. `RaceContentPart.Match(values, node, entryCost)` finds the closest one. The rule:
@@ -1461,13 +1465,14 @@ three dumps need the owner's PC ("Making the table" below).
   - **A module the version has and the part lacks is a change** (`missing:<module>`): the part no
     longer does for its player what it does for everyone else. Other values in it are one too
     (`changed:<module>`).
-  - **A module more is named and is no change,** whatever it does (design 7.15, known limit).
+  - **A module more is named and is no change,** whatever it does (design 7.15, known limit). That
+    holds for a module ReStock adds too: its second gimbal of the Clydesdale with another range reads as
+    stock's Clydesdale and one gimbal more.
   - A variant is judged alone: with values the version does not know it makes the part "changed" only
     for a flight that flew that variant. A missing variant is less choice and no change.
   - So `InflatableAirlock` with ReStock's decoupler and the Clydesdale with its second gimbal are
     ReStock's version, and stock's where ReStock is not; ReStock+'s `miniFuelTank` and
-    `LaunchEscapeSystem` are its own version; its `LiquidEngineLV-T91` is known either way (the gimbal
-    range is not on the list).
+    `LaunchEscapeSystem` and its `LiquidEngineLV-T91` with half the gimbal range are its own version.
   - Only KSP's own modules are in a table. The tools of the install a dump is made on (MechJeb), or a
     module of ReStock's plugin, would otherwise be asked of every player.
 - **The table is a file inside the DLL,** `RaceCore/ContentTables/<id>.cfg`, embedded by a wildcard in
@@ -1533,9 +1538,10 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
    `python tools\ksp_lease.py release` in `harness`.
 7. `python scripts\race\build_content_table.py --id race-content-1 --stock <stock.cfg> --restock
    <restock.cfg> --restock-plus <restock-plus.cfg>`. Read its summary and the table: 63 nodes; two or
-   more `values` lines for `InflatableAirlock`, `Clydesdale`, `miniFuelTank` and `LaunchEscapeSystem`;
-   parts without a node only among the EVA, flag, asteroid, comet and test parts. A long list of
-   ReStock versions that S6 did not measure means the value list reads something it should not: stop.
+   more `values` lines for `InflatableAirlock`, `Clydesdale`, `miniFuelTank`, `LaunchEscapeSystem` and
+   `LiquidEngineLV-T91`; parts without a node only among the EVA, flag, asteroid, comet and test
+   parts. A long list of ReStock versions that S6 did not measure means the value list reads something
+   it should not: stop.
 8. `python -m unittest discover -s scripts/race -q`, and in `Source\Parsek.Tests`
    `dotnet test --filter "FullyQualifiedName~RaceContentTableTests"`.
 9. Commit the four new files. From then on new games name `race-content-1` and it is frozen.

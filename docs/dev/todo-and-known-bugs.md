@@ -5057,9 +5057,9 @@ Decided in it:
   every player.
 
 Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run the script and commit
-the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). Before
-that, the owner or the supervisor may still add a gimbal's range or an engine's propellants to the list;
-after it the list is frozen with the table. The comparison at Create, Join and load is R1-20.
+the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). From
+then on the list of values is frozen with the table; an engine's propellants and a gimbal's range joined
+it before that (2026-12-22). The comparison at Create, Join and load is R1-20.
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
 

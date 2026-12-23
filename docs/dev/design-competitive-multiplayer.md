@@ -1352,18 +1352,19 @@ does not know a game's table refuses the join, like an unknown ladder (`content-
 
 **Gameplay values.** The fingerprint covers a fixed list of the values that change how a
 part flies: mass, cost, crew capacity, resource capacities, engine thrust and Isp curves,
-reaction wheel torque, antenna power, generator and converter rates, heat limits, crash
-tolerance, the fields drag is computed from, and the list of its modules by type. Cosmetic
-fields (model, textures, effects, sounds, a variant that only changes looks) and modules that only
-draw are never part of it, so a visual mod such as Waterfall does not change it. Attach points are not
-on the list either.
+engine propellants and their ratios (in each engine mode), gimbal range, reaction wheel torque,
+antenna power, generator and converter rates, heat limits, crash tolerance, the fields drag is
+computed from, and the list of its modules by type. Cosmetic fields (model, textures, effects,
+sounds, a variant that only changes looks) and modules that only draw are never part of it, so a
+visual mod such as Waterfall does not change it. Attach points are not on the list either.
 
 ReStock does more than visuals (spike S6, 2026-12-22): cost, mass and thrust stay, but it moves the
 attach points of four stock parts by 4 to 16 cm, lets 11 engines be mounted on the side of a part, and
-gives a few parts a node or a module. ReStock+ also changes the cost and fuel of one stock tank and adds
-a decoupler to the escape tower. **Both versions count** (owner, 2026-12-22, Q-27): anyone joins, with
-or without ReStock; the table keeps every known version of a part, tagged with the install it comes
-from, each scores like stock's own, and the differences in attachment are accepted.
+gives a few parts a node or a module. ReStock+ also changes the cost and fuel of one stock tank, halves
+the gimbal range of one stock engine and adds a decoupler to the escape tower. **Both versions count**
+(owner, 2026-12-22, Q-27): anyone joins, with or without ReStock; the table keeps every known
+version of a part, tagged with the install it comes from, each scores like stock's own, and the
+differences in attachment are accepted.
 
 A part is a known version when all its listed values are that version's; a mix of two versions is
 changed values. A module the version has and the part lacks is a change too, since the part no longer
@@ -2788,8 +2789,7 @@ and progression rules have their own known limits, each a candidate for later ha
   reaction wheel or an engine) is not in the part's gameplay values; the mod list shows the mod
   (7.2, 7.12);
 - a player with ReStock builds with slightly other attach points and a few more side-mounted engines
-  than one without; the owner accepted it (2026-12-22, 7.2). A gimbal's range and an engine's
-  propellants are not on the list of values either;
+  than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped
   table; the payload does not carry them, so other games cannot check that finding;
 - facility costs and limits, contract packs and strategy mods are not in the race content
