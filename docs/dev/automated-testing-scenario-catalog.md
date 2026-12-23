@@ -140,7 +140,11 @@ report; headline values only here.
   players take its other seats, and one starts over in his) and `refusal` (what the
   setup turns away: a second race, a folder with none, a taken name or look, a fifth
   player). RACE-9 (T-29) claims `ingame` (the Space Center's race categories run in a
-  race save it makes, at slot 1).
+  race save it makes, at slot 1). SITES-1 (R2-12)
+  claims `player-sites`: the same reading in a race save of each of the four sites,
+  before a launch, in the flight and after a full-value recovery at the player's own pad.
+  SITES-3 (R2-14) claims `launch-rules`: where a race lets a player launch from, with
+  and without the other launch sites.
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

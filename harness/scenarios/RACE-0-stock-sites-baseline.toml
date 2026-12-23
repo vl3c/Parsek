@@ -30,7 +30,8 @@ tier = "operator"
 #       (kind=alternate; Making History is junctioned into every instance), each group
 #       ordinal by site name, then by point name;
 #   listhandles sites terrain index=<j> name=.. lat=.. lon=.. height=..
-#       the PQS terrain height at the fixed sample points (pad, runwayWest, runwayEast).
+#       the PQS terrain height at the fixed sample points (pad, runwayWest, runwayEast, then the
+#       pads of race sites 1 to 3).
 # Degrees carry seven decimals and metres three, invariant. The Verbose
 # `listhandles sites read:` line counts the two groups and the measured samples.
 #
@@ -38,8 +39,8 @@ tier = "operator"
 # center object, the launch-site spawn points, the recovery point, the terrain under the
 # patches). SITES-2 (R2-13) reads the same kind after a race save and compares it with
 # THIS lane's pins; SITES-1 to SITES-3 read their per-site values with the kind, not with
-# extra batches (OV-03). R2-12 adds the four race patches to the sample table and re-pins
-# the terrain lines here.
+# extra batches (OV-03). R2-12 (2026-12-23) added the pads of race sites 1 to 3 to the sample
+# table: natural ground here, the sites' own flat ground in a race save (SITES-1).
 #
 # WHAT THE FIRST FLIGHT MEASURED (run 2026-11-17_0035). Eleven spawn points, count=11:
 # three facility points (LaunchPad / VAB; the Runway site's TWO points, `Runway` and
@@ -55,7 +56,7 @@ tier = "operator"
 # height with a surface altitude; no table fix follows.
 #
 # WHAT IS PINNED, AND HOW. Exact: the summary (count=11 truncated=false body=Kerbin
-# samples=3), the read line (facilityPoints=3 alternatePoints=8 samplesMeasured=3/3),
+# samples=6), the read line (facilityPoints=3 alternatePoints=8 samplesMeasured=6/6),
 # every spawn point's index, name, point, kind, editor and src, and every sample point's
 # name and coordinates (this lane's own inputs). Measured values are pinned as WINDOWS
 # at the precision below, because a regex cannot compare numbers and T-46's `tolerance=`
@@ -138,8 +139,8 @@ count = { min = 0, max = 0 }
 required = [
   # The summary line: count is the number of launch-site spawn points (3 facility + 8
   # alternate on the first flight), and the Verbose read line that splits it.
-  "listhandles kind=sites count=11 truncated=false body=Kerbin samples=3",
-  "listhandles sites read: spaceCenter=True recovery=True facilityPoints=3 alternatePoints=8 samplesMeasured=3/3",
+  "listhandles kind=sites count=11 truncated=false body=Kerbin samples=6",
+  "listhandles sites read: spaceCenter=True recovery=True facilityPoints=3 alternatePoints=8 samplesMeasured=6/6",
   # The working space center and the recovery reference point (lat / lon windows placed
   # on the 2026-11-17_0035 values, alt on the 0035 / 0317 midpoint; see the header).
   "listhandles sites spaceCenter body=Kerbin lat=-0\\.0917[0-9]{3} lon=-74\\.629(6[4-9]|7[0-3])[0-9]{2} alt=(67\\.2[2-9][0-9]|67\\.[3-7][0-9]{2}|67\\.8[0-3][0-9])",
@@ -162,6 +163,11 @@ required = [
   "listhandles sites terrain index=0 name=pad lat=-0\\.0972000 lon=-74\\.5575000 height=64\\.(7[3-9]|8[0-2])[0-9]",
   "listhandles sites terrain index=1 name=runwayWest lat=-0\\.0502000 lon=-74\\.7300000 height=64\\.(7[3-9]|8[0-2])[0-9]",
   "listhandles sites terrain index=2 name=runwayEast lat=-0\\.0502000 lon=-74\\.5000000 height=60\\.(3[1-9]|40)[0-9]",
+  # The race sites' pads (R2-12): natural ground in single player, as R2's flights
+  # measured it on 2026-12-23 (99.86, 540.07 and 744.21 m).
+  "listhandles sites terrain index=3 name=siteOnePad lat=-0\\.0972000 lon=106\\.7825000 height=99\\.(8[1-9]|90)[0-9]",
+  "listhandles sites terrain index=4 name=siteTwoPad lat=-0\\.0972000 lon=18\\.8825000 height=540\\.(0[2-9]|1[0-1])[0-9]",
+  "listhandles sites terrain index=5 name=siteThreePad lat=-0\\.0972000 lon=-166\\.4775000 height=744\\.(1[6-9]|2[0-5])[0-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

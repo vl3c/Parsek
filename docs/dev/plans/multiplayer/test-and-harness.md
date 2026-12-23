@@ -970,9 +970,9 @@ staged race in their own pull requests (R3W-09, R3W-20).
   request, and after a host lands every new test in a category it hosts re-pins that host
   in its own pull request (section 6).
 - **As built (2026-12-23, not flown).** RACE-9 hosts all five categories: `RaceMode` 7 (the seventh is R1-21's),
-  `RaceSites` 3, `RaceExchange` 3, `SpaceRace` 1, `RaceLooks` 1, `multi:5` 15, predicted 14 passed
+  `RaceSites` 4, `RaceExchange` 3, `SpaceRace` 1, `RaceLooks` 1, `multi:5` 16, predicted 15 passed
   and 1 skipped (`SharedFilesAreDerivedInSteps`, which needs a committed flight this save has not).
-  The split is interim until the first flight, and the own line of each of the 14 is required
+  The split is interim until the first flight, and the own line of each of the 15 is required
   meanwhile, so another skipped cell is red. xUnit `Race9LaneLogTests` matches every pattern before a flight.
 - **To join RACE-9, a pull request edits:** the lane's `RunTests` list and its `runtests start`
   line with `multi=`; the category's `BATCH_COMPLETE` line and the aggregate's; the cell's own
