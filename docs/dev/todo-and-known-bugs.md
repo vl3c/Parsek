@@ -1020,7 +1020,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 - Owner ruling 2026-12-22 (the same as the launch pad): a plane or rover that never left its runway start spot is put away at the end of its flight (`KscPadRetirementTests`).
 - Four green nightly lanes needed a ship on that spot to come back, and are changed: `LF-1`, `LF-2` and `RLH-9` now record `miner-rover-landed`'s rover, 820 m away; `RLH-6` now requires the retirement.
-- Owed (all stock-minimal): `LF-1`, `LF-2`, `RLH-6`, `RLH-9`, then `BAY-1` (its spec allows a retirement) and `AIR-2` (ends in the sea, a guard).
+- Owed (all stock-minimal): `LF-1`, `LF-2`, `RLH-6`, `RLH-9`, then `BAY-1` (its plane now taxies out of the circle before the bays move; `2026-12-23_0025` was red because it never left) and `AIR-2` (ends in the sea, a guard).
 - Proof: `Spawn RETIRED for #N (Jumping Flea): flight ended within KSC exclusion zone (runway)` in `RLH-6`; no `Spawn RETIRED` in the other three.
 
 Full history: `done/todo-and-known-bugs-v13.md`.

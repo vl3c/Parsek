@@ -33613,9 +33613,22 @@ def evaluate_rfo_assertions(frames, params: RfoParams, state) -> List[AssertionO
 # The smallest flight that records a cargo-bay door cycle a replay can then show:
 # roll a stock spaceplane out onto the Runway, stage it where it stands (brakes on,
 # throttle zero), which is Parsek's own first-staging-on-the-pad auto-record trigger
-# (it reads PRELAUNCH, and a runway rollout IS PRELAUNCH), open every cargo bay, hold,
-# close them, hold, done. The plane never moves. The bay animation is the subject;
-# the flight is not, and nothing here pretends otherwise.
+# (it reads PRELAUNCH, and a runway rollout IS PRELAUNCH) and lights its two jets,
+# taxi it ``rollDistanceMeters`` straight down the runway, stop, open every cargo bay,
+# hold, close them, hold, done. The bay animation is the subject; the flight is not.
+#
+# WHY IT TAXIES. A vessel whose every recorded point lies within 50 m of the runway start
+# spot (``LaunchSiteOnlyGhost``: flat surface distance to that one spot, the same circle
+# the pad has) and that ends parked there replays with NO ghost, so there would be no
+# doors to watch. The rollout puts the plane ON that spot, so the distance from the brake
+# release point is the rule's own distance.
+#
+# THE TAXI is AIR-1's live-proven ground roll at a jog: the nose wheel steers from the
+# heading error to the heading read at ARM (``air_ground_steer_command``, the sign that
+# flight confirmed), the AutoPilot is never engaged, and a proportional governor holds
+# ``cruiseSpeedMps`` under a throttle cap. A roll that does not start, veers off (heading
+# or sideways distance), or does not get there in time is a named MISSION-FLAKE with the
+# throttle cut and the brakes on.
 #
 # WHAT THE MISSION DOES NOT DO: commit, rewind or watch. The scenario's seam steps own
 # all three after MISSION-OK, exactly as EX-1 does for its pad subject, because they
@@ -33631,15 +33644,23 @@ def evaluate_rfo_assertions(frames, params: RfoParams, state) -> List[AssertionO
 BAY1_ROLLOUT = "ROLLOUT"
 BAY1_ARM = "ARM"
 BAY1_RECORD_SETTLE = "RECORD-SETTLE"
+BAY1_ROLL = "ROLL"
+BAY1_STOP = "STOP"
 BAY1_BAYS_OPEN = "BAYS-OPEN"
 BAY1_BAYS_CLOSE = "BAYS-CLOSE"
 BAY1_DONE = "DONE"
 BAY1_PHASES: Tuple[str, ...] = (BAY1_ROLLOUT, BAY1_ARM, BAY1_RECORD_SETTLE,
-                                BAY1_BAYS_OPEN, BAY1_BAYS_CLOSE, BAY1_DONE)
+                                BAY1_ROLL, BAY1_STOP, BAY1_BAYS_OPEN, BAY1_BAYS_CLOSE, BAY1_DONE)
 
 # The kRPC situation a fresh rollout reads. The auto-record staging trigger requires
 # Parsek's PRELAUNCH, which is the same vessel state.
 BAY1_PRELAUNCH_SITUATIONS: Tuple[str, ...] = ("PRE_LAUNCH",)
+# The launch-site circle the taxi must leave (``DefaultKscExclusionRadiusMeters``).
+BAY1_START_CIRCLE_METERS = 50.0
+# The roll counts as started once the plane is this far from the brake release point.
+BAY1_ROLL_STARTED_METERS = 5.0
+# Frames the aircraft channel (heading / position / speed) may stay unread at ARM.
+BAY1_CHANNEL_FRAMES = 20
 
 
 @dataclass(frozen=True)
@@ -33649,9 +33670,23 @@ class Bay1Params:
     launch_site: str = "Runway"
     rollout_frames: int = 240
     rollout_ready_debounce: int = 2
-    # Frames between the stage click and the first bay command, so the recorder is
-    # sampling before the doors move (the first sample is the closed pose).
+    # Frames between the stage click and the brake release, so the recorder's first
+    # samples are the plane standing on the start spot with its doors shut.
     record_settle_frames: int = 8
+    # The taxi: metres from the brake release point at which the throttle is cut.
+    roll_distance: float = 150.0
+    cruise_speed: float = 12.0
+    throttle_max: float = 0.4
+    throttle_gain: float = 0.06       # throttle per m/s under cruise_speed
+    steer_gain: float = 0.1           # AIR-1's groundSteerGain
+    roll_start_timeout: float = 20.0
+    roll_timeout: float = 45.0
+    heading_abort_deg: float = 8.0
+    lateral_abort: float = 15.0
+    # The stop: surface speed under rest_speed on rest_debounce_frames frames.
+    rest_speed: float = 0.5
+    rest_debounce_frames: int = 4
+    stop_timeout: float = 20.0
     # Frames each door state is held. Long enough for the slowest stock bay animation
     # to finish, because the recorder emits CargoBayOpened / CargoBayClosed only when
     # the animation reaches its end, never mid-travel.
@@ -33667,6 +33702,18 @@ def bay1_params_from_dict(params: Dict) -> Bay1Params:
         rollout_frames=int(params.get("rolloutFrames", 240)),
         rollout_ready_debounce=int(params.get("rolloutReadyDebounceFrames", 2)),
         record_settle_frames=int(params.get("recordSettleFrames", 8)),
+        roll_distance=float(params.get("rollDistanceMeters", 150.0)),
+        cruise_speed=float(params.get("cruiseSpeedMps", 12.0)),
+        throttle_max=float(params.get("throttleMax", 0.4)),
+        throttle_gain=float(params.get("throttleGainPerMps", 0.06)),
+        steer_gain=float(params.get("groundSteerGain", 0.1)),
+        roll_start_timeout=float(params.get("rollStartTimeoutSeconds", 20.0)),
+        roll_timeout=float(params.get("rollTimeoutSeconds", 45.0)),
+        heading_abort_deg=float(params.get("groundHeadingAbortDeg", 8.0)),
+        lateral_abort=float(params.get("lateralAbortMeters", 15.0)),
+        rest_speed=float(params.get("restSpeedMps", 0.5)),
+        rest_debounce_frames=int(params.get("restDebounceFrames", 4)),
+        stop_timeout=float(params.get("stopTimeoutSeconds", 20.0)),
         bay_hold_frames=int(params.get("bayHoldFrames", 16)),
     )
 
@@ -33685,6 +33732,23 @@ class Bay1State:
     # trigger only fires on PRELAUNCH, so this is the evidence the recorder armed.
     stage_situation: Optional[str] = None
     stage_ut: Optional[float] = None
+    # The taxi.
+    runway_heading: Optional[float] = None
+    release_ut: Optional[float] = None
+    release_lat: Optional[float] = None
+    release_lon: Optional[float] = None
+    cmd_throttle: Optional[float] = None
+    cmd_wheel_steer: Optional[float] = None
+    last_heading_err: Optional[float] = None
+    last_heading_ut: Optional[float] = None
+    max_heading_err: float = 0.0
+    max_lateral: float = 0.0
+    max_speed_seen: float = 0.0
+    cut_ut: Optional[float] = None
+    cut_distance: Optional[float] = None
+    rest_streak: int = 0
+    rest_ut: Optional[float] = None
+    rest_distance: Optional[float] = None
     bays_open_ut: Optional[float] = None
     bays_close_ut: Optional[float] = None
     verdict: Optional[str] = None
@@ -33711,12 +33775,98 @@ def _bay1_flake(state: Bay1State, reason: str) -> Bay1State:
                    flake_reason=reason)
 
 
+def bay1_throttle_command(params: Bay1Params, speed: float) -> float:
+    """The taxi governor: ``throttle_gain`` per m/s under the cruise speed, between zero
+    and ``throttle_max``. An unread speed holds the throttle shut."""
+    if not _is_finite(speed):
+        return 0.0
+    return max(0.0, min(params.throttle_max,
+                        params.throttle_gain * (params.cruise_speed - speed)))
+
+
+def bay1_lateral_offset(state: Bay1State, snapshot: TelemetrySnapshot,
+                        distance: float) -> float:
+    """Metres off the line down the runway from the brake release point (positive =
+    right of it). NaN on an unread position."""
+    bearing = air_bearing(state.release_lat, state.release_lon,
+                          snapshot.latitude, snapshot.longitude)
+    if not _is_finite(distance) or not _is_finite(bearing):
+        return float("nan")
+    return distance * math.sin(math.radians(
+        air_heading_error(state.runway_heading, bearing)))
+
+
+def _bay1_roll_abort(state: Bay1State, reason: str) -> Tuple[Bay1State, List[Action]]:
+    """A named taxi give-up: throttle cut, brakes on, nose wheel straight."""
+    return (_bay1_flake(state, "phase %s: %s" % (state.phase, reason)),
+            [Action(ACTION_CUT_THROTTLE, 0.0), Action(ACTION_SET_BRAKES, 1.0),
+             Action(ACTION_SET_WHEEL_STEERING, 0.0)])
+
+
+def _bay1_roll_step(state: Bay1State,
+                    snapshot: TelemetrySnapshot) -> Tuple[Bay1State, List[Action]]:
+    """One frame of the taxi (phase ROLL)."""
+    p = state.params
+    ut = snapshot.ut
+    speed = snapshot.surface_speed
+    rolled = air_ground_distance(state.release_lat, state.release_lon,
+                                 snapshot.latitude, snapshot.longitude)
+    lateral = bay1_lateral_offset(state, snapshot, rolled)
+    err = (air_heading_error(snapshot.heading, state.runway_heading)
+           if _is_finite(snapshot.heading) else float("nan"))
+    if _is_finite(speed):
+        state = replace(state, max_speed_seen=max(state.max_speed_seen, float(speed)))
+    if _is_finite(err):
+        state = replace(state, max_heading_err=max(state.max_heading_err, abs(err)))
+    if _is_finite(lateral):
+        state = replace(state, max_lateral=max(state.max_lateral, abs(lateral)))
+    where = "%.0f m from the brake release at %.1f m/s, heading %.1f vs runway %.1f, " \
+            "%.1f m off the line" % (rolled, speed, snapshot.heading,
+                                     state.runway_heading, lateral)
+    if _is_finite(err) and abs(err) > p.heading_abort_deg:
+        return _bay1_roll_abort(state, "veered off: heading error %+.1f deg past the "
+                                "%.1f deg limit (%s)" % (err, p.heading_abort_deg, where))
+    if _is_finite(lateral) and abs(lateral) > p.lateral_abort:
+        return _bay1_roll_abort(state, "veered off: %+.1f m sideways past the %.1f m "
+                                "limit (%s)" % (lateral, p.lateral_abort, where))
+    if _is_finite(rolled) and rolled >= p.roll_distance:
+        state = _bay1_enter(state, BAY1_STOP, cut_ut=ut, cut_distance=rolled,
+                            cmd_throttle=0.0, cmd_wheel_steer=0.0)
+        return state, [Action(ACTION_CUT_THROTTLE, 0.0), Action(ACTION_SET_BRAKES, 1.0),
+                       Action(ACTION_SET_WHEEL_STEERING, 0.0)]
+    elapsed = ut - state.release_ut
+    if elapsed > p.roll_start_timeout and not (rolled >= BAY1_ROLL_STARTED_METERS):
+        return _bay1_roll_abort(state, "the roll did not start: under %.0f m in %.0f s "
+                                "with the brakes off (throttle %s; %s)"
+                                % (BAY1_ROLL_STARTED_METERS, p.roll_start_timeout,
+                                   state.cmd_throttle, where))
+    if elapsed > p.roll_timeout:
+        return _bay1_roll_abort(state, "the roll did not reach %.0f m in %.0f s (%s)"
+                                % (p.roll_distance, p.roll_timeout, where))
+    actions: List[Action] = []
+    rate = (air_rate(state.last_heading_err, state.last_heading_ut, err, ut)
+            if _is_finite(err) else float("nan"))
+    steer = air_ground_steer_command(err, rate, p.steer_gain, 1.0)
+    state = replace(state, last_heading_err=float(err) if _is_finite(err) else None,
+                    last_heading_ut=float(ut) if _is_finite(ut) else None)
+    if abs(steer - (state.cmd_wheel_steer or 0.0)) > AIR_WHEEL_STEER_DEADBAND:
+        state = replace(state, cmd_wheel_steer=steer)
+        actions.append(Action(ACTION_SET_WHEEL_STEERING, steer))
+    throttle = bay1_throttle_command(p, speed)
+    if (abs(throttle - state.cmd_throttle) > AIR_THROTTLE_DEADBAND
+            or (throttle == 0.0 and state.cmd_throttle != 0.0)):
+        state = replace(state, cmd_throttle=throttle)
+        actions.append(Action(ACTION_SET_THROTTLE, throttle))
+    return state, actions
+
+
 def bay1_decide(state: Bay1State, snapshot: TelemetrySnapshot) -> Tuple[Bay1State, List[Action]]:
     """Advance the BAY-1 machine one frame; return (new_state, actions).
 
-    ROLLOUT -> ARM -> RECORD-SETTLE -> BAYS-OPEN -> BAYS-CLOSE -> DONE. Every wait is a
-    frame count; only ROLLOUT can flake (the craft never read back as the active
-    vessel), and a vessel loss after it is a deterministic mission failure."""
+    ROLLOUT -> ARM -> RECORD-SETTLE -> ROLL -> STOP -> BAYS-OPEN -> BAYS-CLOSE -> DONE.
+    A plane that did not do what it was told (never read back, dark telemetry, a taxi
+    that did not start, veered off, ran out of time or did not stop) is a named
+    MISSION-FLAKE; a vessel loss after the rollout is a deterministic mission failure."""
     if state.done:
         return state, []
     p = state.params
@@ -33756,24 +33906,60 @@ def bay1_decide(state: Bay1State, snapshot: TelemetrySnapshot) -> Tuple[Bay1Stat
 
     if snapshot.vessel_lost:
         return replace(state, done=True, verdict=MISSION_ASSERT_FAIL,
-                       loss_reason="vessel-lost in phase %s (the plane never moves; "
+                       loss_reason="vessel-lost in phase %s (the plane only taxies; "
                                    "a lost handle here is not a flight outcome)"
                                    % state.phase), []
 
     if state.phase == BAY1_ARM:
-        # Brakes first, throttle zero, then the click: the click is Parsek's
-        # first-staging-on-the-pad auto-record trigger and the plane must not roll.
+        # The taxi steers by heading and position, so both must read before the click.
+        if not air_channel_ready(snapshot):
+            if state.phase_frames > BAY1_CHANNEL_FRAMES:
+                return _bay1_flake(
+                    state, "phase %s: heading / latitude / longitude / surface speed never "
+                    "read finite within %d frames; is the shell built with "
+                    "read_aircraft=True?" % (BAY1_ARM, BAY1_CHANNEL_FRAMES)), []
+            return state, []
+        # Brakes first, throttle zero, then the click: the click lights the jets and is
+        # Parsek's first-staging-on-the-pad auto-record trigger, and the recorder's
+        # first samples want the plane standing still.
         actions = [Action(ACTION_SET_BRAKES, 1.0),
                    Action(ACTION_SET_THROTTLE, 0.0),
                    Action(ACTION_ACTIVATE_STAGE)]
         return _bay1_enter(state, BAY1_RECORD_SETTLE,
                            stage_situation=snapshot.situation or "",
-                           stage_ut=snapshot.ut), actions
+                           stage_ut=snapshot.ut, cmd_throttle=0.0,
+                           runway_heading=air_wrap_heading(snapshot.heading)), actions
 
     if state.phase == BAY1_RECORD_SETTLE:
-        if state.phase_frames >= max(1, p.record_settle_frames):
-            return (_bay1_enter(state, BAY1_BAYS_OPEN, bays_open_ut=snapshot.ut),
+        if (state.phase_frames < max(1, p.record_settle_frames)
+                or not air_channel_ready(snapshot)):
+            return state, []
+        throttle = bay1_throttle_command(p, snapshot.surface_speed)
+        return (_bay1_enter(state, BAY1_ROLL, release_ut=snapshot.ut,
+                            release_lat=snapshot.latitude,
+                            release_lon=snapshot.longitude,
+                            cmd_throttle=throttle, cmd_wheel_steer=0.0),
+                [Action(ACTION_SET_BRAKES, 0.0), Action(ACTION_SET_WHEEL_STEERING, 0.0),
+                 Action(ACTION_SET_THROTTLE, throttle)])
+
+    if state.phase == BAY1_ROLL:
+        return _bay1_roll_step(state, snapshot)
+
+    if state.phase == BAY1_STOP:
+        resting = (_is_finite(snapshot.surface_speed)
+                   and snapshot.surface_speed < p.rest_speed)
+        state = replace(state, rest_streak=state.rest_streak + 1 if resting else 0)
+        if state.rest_streak >= max(1, p.rest_debounce_frames):
+            return (_bay1_enter(state, BAY1_BAYS_OPEN, bays_open_ut=snapshot.ut,
+                                rest_ut=snapshot.ut,
+                                rest_distance=air_ground_distance(
+                                    state.release_lat, state.release_lon,
+                                    snapshot.latitude, snapshot.longitude)),
                     [Action(ACTION_SET_CARGO_BAYS, 1.0)])
+        if snapshot.ut - state.cut_ut > p.stop_timeout:
+            return _bay1_roll_abort(state, "still moving at %.2f m/s %.0f s after the "
+                                    "throttle cut and the brakes"
+                                    % (snapshot.surface_speed, p.stop_timeout))
         return state, []
 
     if state.phase == BAY1_BAYS_OPEN:
@@ -33807,6 +33993,21 @@ def evaluate_bay1_assertions(frames, params: Bay1Params,
             "stagedAtPrelaunch", staged, st.stage_situation if st is not None else None,
             {"note": "Parsek's first-staging auto-record trigger requires PRELAUNCH",
              "stageUT": st.stage_ut if st is not None else None}),
+        AssertionOutcome(
+            "leftTheStartCircle",
+            bool(st is not None and st.rest_distance is not None
+                 and st.rest_distance > BAY1_START_CIRCLE_METERS
+                 and st.rest_distance >= params.roll_distance),
+            st.rest_distance if st is not None else None,
+            {"rollDistance": params.roll_distance,
+             "circleMeters": BAY1_START_CIRCLE_METERS,
+             "releaseUT": st.release_ut if st is not None else None,
+             "cutUT": st.cut_ut if st is not None else None,
+             "cutDistance": st.cut_distance if st is not None else None,
+             "restUT": st.rest_ut if st is not None else None,
+             "maxSpeed": st.max_speed_seen if st is not None else None,
+             "maxHeadingErr": st.max_heading_err if st is not None else None,
+             "maxLateral": st.max_lateral if st is not None else None}),
         AssertionOutcome(
             "baysCycled", cycled, st.phase if st is not None else None,
             {"baysOpenUT": st.bays_open_ut if st is not None else None,
