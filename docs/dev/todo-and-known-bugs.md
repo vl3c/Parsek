@@ -1310,6 +1310,23 @@ through the same helper.
 
 Open: Alt+F12 can change a setting between two scene loads; the next load sets it back.
 
+## RACE-RUNWAY-START-AFTER-UPGRADE: a plane left on a lower-level runway's start spot at a race's site 1 to 3 comes back as a real ship once the runway is upgraded [FILED and FIXED 2026-12-23, branch `mp/r2-17-runway-starts`, multiplayer; FLIGHT OWED]
+
+- Found by reading when main's fix for the stock KSC (PR 3560, archived as RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS) was
+  merged. That fix knows the first and second level's spots at the stock position alone. On a moved space center the runway circle
+  followed the spawn point stock has now, so an upgrade moved it 150 m (119 m) west, away from the planes that had started earlier.
+- Also wrong before the upgrade: a plane that landed or taxied onto the first level's spot was put away in a race and
+  stays in a single-player game.
+- Fix: a race's space center is the stock one turned about Kerbin's axis. `LiveHomeSpaceCenter.Resolve` recognises that (pad at
+  stock's latitude, runway start on one of the three levels' spots, all turned by one angle, 10 m), keeps the angle in
+  `HomeSpaceCenter.TurnedEastDegrees`, and takes the fully built runway's start at every level, as for the stock KSC;
+  `LaunchSiteExclusionZones.WithOwnRunwayStart` turns the two lower spots with it. A KSC Switcher site at another latitude or
+  heading is as before: the circle is the start spot of the level that stands.
+- Tests: `KscPadRetirementTests.Evaluate_RunwayStart_OnATurnedSpaceCenter_IsJudgedAsOnTheStockOne`,
+  `ModdedLaunchSiteTests.TurnedStockKsc_TakesTheFullRunwaysStart_AtEveryLevel`. Lane: SITES-3's runway part at site 1.
+
+---
+
 ## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479), R2-07 (#3482), R2-05 (branch `mp/r2-05-home-position`), R2-09 and R2-11 (#3506) and R2-02 (#3507), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game

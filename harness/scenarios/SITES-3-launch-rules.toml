@@ -17,6 +17,9 @@ tier = "operator"
 #   the own pad  A rocket launches from Bob's pad and stays there. A second one gets stock's "launch
 #                site not clear" window, which names the first: stock finds what stands on a pad by the
 #                pad's place in the landed name, so the pad moved with everything stock hangs on it.
+#   the runway   A plane left on the first-level runway's start spot of site 1 is put away at the end of its
+#                replay although the runway was upgraded before that (todo RACE-RUNWAY-START-AFTER-UPGRADE;
+#                LS-3 is the stock space center's). Stock starts it 150 m further west after the upgrade.
 #   The second race, "Open Sites", is created with them, in the same folder emptied between the two:
 #   the desert   The same launch from the desert site goes through and stands there.
 #
@@ -24,17 +27,22 @@ tier = "operator"
 # second is created. Bob's game is then still open and has nothing left to do; a race whose
 # folder is gone plays on (design 7.2).
 #
+# THE RUNWAY PART: recorded for about 20 s from UT 100, then Rewind-to-Launch, and the upgrade right after it,
+# so that it is done before the replay ends. The first race is created on Easy, whose 250 000 funds pay
+# for it (stock halves the price there); nothing else in the lane reads the difficulty.
+#
 # PRE-REGISTERED READINGS:
+#   - `Vessel spawned for` on the runway: the start spot was read off the runway's new level.
 #   - the desert launch in Bob's race ends OK or in a flight: the site list let it through.
 #   - no window for the second rocket (`launched without a launch-site dialog`): stock does not
 #     see the first on the moved pad.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - SITES-1 makes a race without the sites too,
 # but its flights end in a recovery and the option belongs to a race as a whole, so the second race
-# is needed here; (2)-(5) no waits, dwells, burns or coasts; (6) every step is deterministic, retry none;
-# (7) recordings {0,0}; (8) operator, as every race lane; (9) first flight 77 s.
+# is needed here; (2) explicit-UT WarpToUT only; (3)-(5) no dwells, burns or coasts; (6) every step is deterministic,
+# retry none; (7) recordings {0,0}, read in the run's own save, which records nothing; (8) operator, as every race lane; (9) first flight 77 s.
 # =====================================================================================
-description = "The launch rules of a race (multiplayer R2-14): in a race created without the other launch sites the option is held off and grey, the editor offers the own launch pad only and a desert launch is turned down, while a rocket left on the player's own pad at site 1 is found there by stock; in a race created with them the desert launch goes through."
+description = "The launch rules of a race (multiplayer R2-14): in a race created without the other launch sites the option is held off and grey, the editor offers the own launch pad only and a desert launch is turned down, while a rocket left on the player's own pad at site 1 is found there by stock, and a plane left on that site's first-level runway is put away at its replay's end after the runway was upgraded; in a race created with them the desert launch goes through."
 instanceProfile = "stock-tree"
 tags = ["race", "SITES-3", "sites", "launch-site", "career", "new-game", "editor", "ingame-batch"]
 
@@ -53,7 +61,7 @@ steps = [
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
 
   # ---- the race without the other launch sites; Bob is at site 1 ----
-  { cmd = "RaceSetup", args = { action = "create", race = "Own Pads", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup", args = { action = "create", race = "Own Pads", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Easy", as = "fresh-career-a" }, expect = "OK", budget = 300 },
   { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
@@ -67,6 +75,22 @@ steps = [
   { cmd = "LaunchSiteProbe", args = { answer = "abort" }, expect = "OK", budget = 120 },
   { cmd = "StockScreen", args = { screen = "editor", act = "close" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "sites3-own-pads" }, expect = "OK" },
+
+  # ---- a plane left on Bob's first-level runway, which is upgraded before its replay ends ----
+  { cmd = "WarpToUT", args = { ut = "100", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "125", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "KscAction", args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "sites3-runway-upgraded" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "150", maxRate = "5" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "sites3-runway-settled" }, expect = "OK" },
 
   # ---- the race with them ----
   { harness = "raceFolder", args = { op = "delete", path = "race.cfg" } },
@@ -100,8 +124,12 @@ required = [
   "launchfromeditor refused reason=launchfromeditor-site-invalid gate=SiteInvalid [^\\n]*site=Desert_Launch_Site ",
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?launchsiteprobe start path=editor scene=EDITOR answer=abort site=LaunchPad obstructing=1 first=Jumping_Flea[\\s\\S]*?launchsiteprobe complete path=editor site=LaunchPad dialog=TestWarning buttons=2 proceedOffered=1 proceedInteractable=1 pressed=abort outcome=stayed obstructingBefore=1 obstructingAfter=1 firstAfter=Jumping_Flea [\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
 
+  # ---- the plane on the runway of site 1: launched at the first level, upgraded, put away at that level's spot ----
+  "\\[HomeSpaceCenter\\] Home space center moved: pad=-0\\.0972,106\\.782[0-9] runway=-0\\.0487,106\\.615[0-9] version=[0-9]+ was=[0-9]+ turnedEast=-178\\.6[56][0-9]{2}",
+  "MISSIONMARK label=sites3-own-pads (?:(?!kscaction action=upgrade-facility )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=Runway situation=PRELAUNCH (?:(?!kscaction action=upgrade-facility )[\\s\\S])*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true [^\\n]*observedAfter=level=1[\\s\\S]*?MISSIONMARK label=sites3-runway-upgraded (?:(?!MISSIONMARK )[\\s\\S])*?Spawn RETIRED for #0 \\(Jumping Flea\\): flight ended within KSC exclusion zone \\(runway\\) - no vessel lat=-0\\.0489 lon=106\\.6(?:29[89]|30[01]) (?:(?!MISSIONMARK )[\\s\\S])*?MISSIONMARK label=sites3-runway-settled ",
+
   # ---- with them ----
-  "MISSIONMARK label=sites3-own-pads [\\s\\S]*?\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=Desert_Launch_Site situation=PRELAUNCH [\\s\\S]*?MISSIONMARK label=sites3-open-sites ",
+  "MISSIONMARK label=sites3-runway-settled [\\s\\S]*?\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=Desert_Launch_Site situation=PRELAUNCH [\\s\\S]*?MISSIONMARK label=sites3-open-sites ",
 ]
 batchVacuityOptOut = true
 batchVacuityOptOutReason = "RaceLaunch runs twice, its two Space Center cells and its editor cell; the first pattern pins both tallies whole, in order; a cell of the other scene counts as skipped"
@@ -111,13 +139,15 @@ forbidden = [
   "\\[RaceSites\\] Sites (?:apply|restore) failed at step=",
   "\\[RaceSites\\] Reconcile: [^\\n]* action=Refuse",
   "launchsiteprobe rejected",
+  # The parked plane never comes back as a real ship.
+  "Vessel spawned for #[0-9]+ \"Jumping Flea\" ",
   "launchsiteprobe launched without a launch-site dialog",
   "Launch rules: the other launch sites switch was not found",
   "MISSIONMARK label=sites3-own-pads [\\s\\S]*?Launch rules: launch refused",
 ]
 
 [runtime]
-budgetSeconds = 3300
+budgetSeconds = 4800
 
 [retry]
 policy = "none"
