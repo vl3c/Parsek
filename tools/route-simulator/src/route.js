@@ -156,10 +156,9 @@ function fly(l, due) {
       ? { L: (S ? L : due) - l.s0, dock: (S ? L : due) - l.s0 + l.off, n: 0, Tp: 0, x: 0, ok: true }
       : sameGen(l.x, due - l.s0, l.e0 - l.s0);
     if (!r) return null;
-    r = { ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
+    r = { nb: 0, ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
     r.G = r.L + l.X.up + r.n * r.Tp;
-    r.E = r.dock - l.Y.dn;
-    r.nb = 0;
+    r.E = r.nb ? r.G + l.c.tau : r.dock - l.Y.dn;
   } else if (turns(l)) r = turned(l, due);
   else r = crossGen(l.c, due, 0, l.x);
   return r && { ...r, l, due };

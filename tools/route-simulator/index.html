@@ -799,7 +799,8 @@ select:focus-visible {
           <p>
             <span
               ><b>Planned rules.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
-              circles until the next stop is in place, and may use up to 2% extra fuel for it. A planet and its own
+              circles until the next stop is in place, right after it leaves or near the height of the next stop. It may
+              use up to 2% extra fuel for it. A planet and its own
               moon: the whole path is turned round the planet to where the moon is now, so the ship leaves whenever both
               ends stand to each other as in the recorded flight. A trip with an end on the ground of the same body is
               turned in the same way, so every takeoff and landing stays on its recorded ground. This works for the Mun,
@@ -815,10 +816,13 @@ select:focus-visible {
               has a second station, a stop on the ground on the way, or leaves that body. On every other route the first
               station, or the moon or planet the ship flies to, is timed. Everything after it is flown as recorded, so
               later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared
-              with ten recorded test flights of the game: all launch and dock times agree within 20 seconds, except the
-              wait before one Duna landing, which is 19 minutes shorter here. Not compared: a landing on Minmus, and a
-              start from a station to another body. The laps between two stations can differ from the game by a few,
-              because real station orbits are never quite round.</span
+              with recorded test flights of the game. In ten of them all launch and dock times agree within 20 seconds,
+              except the wait before one Duna landing, which is 19 minutes shorter here. In six more, between two
+              stations, the launches the game planned, the circling laps and the docks are the same when the page gets
+              their real orbits. Not compared: a landing on Minmus, and a start from a station to another body. The laps
+              you get for your own stations can still differ, because this view draws every station orbit round.
+              <b>Looped missions</b> do not circle between two stations and are not turned with the ground: they wait
+              until everything stands as recorded.</span
             >
           </p>
           <p>
@@ -929,8 +933,7 @@ select:focus-visible {
         <div class="two">
           <p>
             <span
-              ><b>Around one body.</b> Only the two stations matter. The ship circles between the two orbits until B is
-              in place. That takes hours or a few days, unless both orbits are almost equally high.</span
+              ><b>Around one body.</b> Only the two stations matter. The ship circles on its way until B is in place. That takes hours or a few days, unless both orbits are almost equally high.</span
             >
           </p>
           <p>
@@ -971,7 +974,7 @@ select:focus-visible {
           </li>
           <li>
             <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is
-            what it does today, for one body.
+            what supply routes do today, for one body. Looped missions do not circle.
           </li>
           <li>
             <b>From the ground:</b> "Turned path" is what the game does today, "Exact window" is what it did before. The
@@ -1109,52 +1112,75 @@ function same(body, A, Bo, tilt = 0, turn = 0) {
     nM,
   };
   c.max = LIM * c.vo;
-  c.lim = lims(c, c.max);
+  c.pl = places(c);
+  c.lim = lims(c);
   return c;
 }
-function lims(c, x) {
-  const f = (v) => per(c.mu, 1 / (2 / c.rD - (v * v) / c.mu));
-  let lo = Math.min(c.vA, c.vt) - x / 2,
-    hi = Math.max(c.vA, c.vt) + x / 2;
-  const rp = c.R + c.atm + 1e3,
-    vm = Math.sqrt(c.mu * (2 / c.rD - 2 / (c.rD + rp)));
-  lo = Math.max(lo, Math.min(vm, c.vA, c.vt));
-  return [f(lo), f(hi)];
+// Where on the way the ship can circle: at D, on any orbit between A's and the trip's, or on the trip itself just before
+// M. A change of speed moves the lap most where the ship is fastest, so of the whole trip only its two ends matter.
+// lo, hi: the speeds of the recorded flight there. la: the laps it allows, each burn changing the speed by half the limit,
+// on an orbit that stays out of the air (or above the mountains).
+function places(c) {
+  const vM = Math.sqrt(c.mu * (2 / c.rM - 1 / c.at));
+  return [
+    { r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) },
+    { r: c.rM, lo: vM, hi: vM },
+  ].map((p) => reach(c, p));
+}
+function reach(c, p) {
+  const f = (v) => per(c.mu, 1 / (2 / p.r - (v * v) / c.mu)),
+    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + c.atm)));
+  p.la = [f(Math.max(p.lo - c.max / 2, Math.min(low, p.lo))), f(p.hi + c.max / 2)];
+  return p;
+}
+// how far B may be from its place for a flight as recorded: 3 degrees, less on a very short trip
+const slack = (c) => Math.max(1, Math.min(c.TB * TOL, (0.05 * c.tau) / 1.55));
+function lims(c) {
+  return [Math.min(...c.pl.map((p) => p.la[0])), Math.max(...c.pl.map((p) => p.la[1]))];
 }
 function smaOf(c, T) {
   return Math.cbrt(c.mu * (T / TAU) ** 2);
 }
+// the extra fuel of an orbit with a lap of Tp, and at which end of the trip it is flown
 function cost(c, Tp) {
-  const v = Math.sqrt(c.mu * (2 / c.rD - 1 / smaOf(c, Tp)));
-  return Math.max(0, 2 * (Math.min(c.vA, c.vt) - v), 2 * (v - Math.max(c.vA, c.vt)));
+  let b = null;
+  c.pl.forEach((p, i) => {
+    if (Tp < p.la[0] - 1e-6 || Tp > p.la[1] + 1e-6) return;
+    const v = Math.sqrt(c.mu * (2 / p.r - 1 / smaOf(c, Tp))),
+      x = Math.round(200 * Math.max(0, p.lo - v, v - p.hi)) / 100;
+    if (!b || x < b[0]) b = [x, i];
+  });
+  return b;
 }
 function sameGen(c, due, ph) {
   const lim = c.lim,
+    e0 = slack(c),
     k0 = Math.ceil(due / c.TA - 1e-9);
-  let m = Math.ceil((k0 * c.TA + c.tau - ph - 0.5) / c.TB);
-  for (let z = 0; z < 800; z++, m++) {
+  let m = Math.ceil((k0 * c.TA + c.tau - ph - e0) / c.TB);
+  for (let z = 0; z < 2000; z++, m++) {
     const dock = ph + m * c.TB;
     let b = null;
-    for (let k = k0; k * c.TA + c.tau <= dock + 0.5; k++) {
+    for (let k = Math.floor((dock - c.tau + e0) / c.TA); k >= k0; k--) {
       const E = dock - c.tau - k * c.TA;
-      let q = null;
-      if (Math.abs(E) <= 0.5) q = [0, 0, -k, 0];
-      else
-        for (
-          let n = Math.max(1, Math.ceil(E / lim[1] - 1e-12));
-          n <= Math.min(400, Math.floor(E / lim[0] + 1e-12));
-          n++
-        ) {
-          const x = Math.round(cost(c, E / n) * 100) / 100;
-          if (!q || x < q[0]) q = [x, n, -k, E / n];
-          if (!x) break;
-        }
-      if (q && (!b || q[0] < b[0] || (q[0] == b[0] && (q[1] < b[1] || (q[1] == b[1] && q[2] < b[2]))))) b = q;
+      if (Math.abs(E) <= e0) {
+        b = { x: 0, n: 0, k, Tp: 0, at: 0 };
+        break;
+      }
+      const n0 = Math.max(1, Math.ceil(E / lim[1] - 1e-12));
+      if (n0 > 400 || (b && !b.x && n0 >= b.n)) break;
+      for (let n = n0; n <= Math.min(400, Math.floor(E / lim[0] + 1e-12)); n++) {
+        const x = cost(c, E / n);
+        // the least fuel, then the fewest laps, then the latest launch
+        if (x && (!b || x[0] < b.x || (x[0] == b.x && n < b.n))) b = { x: x[0], n, k, Tp: E / n, at: x[1] };
+        if (x && !x[0]) break;
+      }
     }
-    if (b) {
-      const L = -b[2] * c.TA;
-      return { L, G: dock - c.tau, E: dock, dock, n: b[1], x: b[0], Tp: b[3], nb: 0, ok: true };
-    }
+    if (!b) continue;
+    const L = b.k * c.TA,
+      r = { L, dock, x: b.x, ok: true };
+    if (!b.n) return { ...r, G: L, E: dock, n: 0, Tp: 0, nb: 0 };
+    if (b.at) return { ...r, G: L, E: L + c.tau, n: 0, Tp: 0, nb: b.n, Tb: b.Tp };
+    return { ...r, G: dock - c.tau, E: dock, n: b.n, Tp: b.Tp, nb: 0 };
   }
   return null;
 }
@@ -1935,7 +1961,7 @@ function why() {
   let s;
   if (c.kind == "pad") s = whyPad(c);
   else if (c.kind == "same")
-    s = `The ship circles between the two orbits until B is in place. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
+    s = `The ship circles on its way until B is in place: right after leaving A, or near the height of B, whichever takes less fuel. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
   else {
     const w = c.turn
       ? `${c.k1 ? The(c.k1) : "A"} and ${c.k2 ? the(c.k2) : "B"} are in the right position to each other once every <b>${dur(c.syn)}</b>.`
@@ -2009,8 +2035,15 @@ function frSame(c, { i, r, s }) {
     S = pos(c.mu, c.rD, r2, t - r.L);
     cir = path(c.rD, r2, 0, TAU, (q) => V.pr(q));
     say = `Ship ${i + 1} circles, lap ${k} of ${r.n}, ${dur(r.Tp)} each, while B moves into place.`;
+  } else if (s[0] == "b") {
+    const r2 = 2 * smaOf(c, r.Tb) - c.rM,
+      k = Math.min(r.nb, Math.floor((t - r.E) / r.Tb) + 1),
+      half = (q) => [-q[0], -q[1]];
+    S = half(pos(c.mu, c.rM, r2, t - r.E));
+    cir = path(c.rM, r2, 0, TAU, (q) => V.pr(half(q)));
+    say = `Ship ${i + 1} circles close to the height of B, lap ${k} of ${r.nb}, ${dur(r.Tb)} each, while B moves into place.`;
   } else {
-    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.dock - c.tau)));
+    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.nb ? r.L : r.dock - c.tau)));
     say = r.ok
       ? `Ship ${i + 1} flies to B and docks at M.`
       : `Ship ${i + 1} flies to B, but it started at D while A was somewhere else.`;
@@ -2295,7 +2328,7 @@ function runs() {
     R.slice(0, 5)
       .map(
         (r, i) =>
-          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${g ? off(r) : r.n + (x ? "" : r.n == 1 ? " lap" : " laps")}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
+          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${g ? off(r) : x ? r.n : `${r.n + r.nb} lap${r.n + r.nb == 1 ? "" : "s"}${r.nb ? " near B" : ""}`}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
       )
       .join("") +
     "</tbody>";
@@ -2773,10 +2806,9 @@ function fly(l, due) {
       ? { L: (S ? L : due) - l.s0, dock: (S ? L : due) - l.s0 + l.off, n: 0, Tp: 0, x: 0, ok: true }
       : sameGen(l.x, due - l.s0, l.e0 - l.s0);
     if (!r) return null;
-    r = { ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
+    r = { nb: 0, ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
     r.G = r.L + l.X.up + r.n * r.Tp;
-    r.E = r.dock - l.Y.dn;
-    r.nb = 0;
+    r.E = r.nb ? r.G + l.c.tau : r.dock - l.Y.dn;
   } else if (turns(l)) r = turned(l, due);
   else r = crossGen(l.c, due, 0, l.x);
   return r && { ...r, l, due };
