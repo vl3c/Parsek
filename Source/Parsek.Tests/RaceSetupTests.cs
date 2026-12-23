@@ -100,6 +100,11 @@ namespace Parsek.Tests
             // Nothing chosen: the sets the creator has.
             Assert.Equal(new[] { "making-history", "restock-plus" }, race.PartSets);
             Assert.Equal(race.PartSets, plan.Link.PartSets);
+            // The newest table this build ships. With none, no key: a frozen id is never named early.
+            Assert.Equal(RaceContentTables.CurrentId, race.ContentTableId);
+            Assert.Equal(RaceContentTables.CurrentId != null, Parse(plan.RaceFile).HasValue("contentTableId"));
+            Assert.Equal(race.ContentTableId, plan.Link.ContentTableId);
+            Assert.True(race.AllowUnscoredPlay && plan.Link.AllowUnscoredPlay);
             Assert.Null(race.EndRealTime);
             // Only the automation seam asks for one.
             Assert.False(race.TestGame);
@@ -123,6 +128,8 @@ namespace Parsek.Tests
             RaceCreateRequest request = Request();
             request.AlternateSites = true;
             request.NoRetakes = true;
+            request.AllowUnscoredPlay = false;
+
             request.TestGame = true;
             request.EndRealTime = Now.AddDays(3);
             request.PartSets = new[] { "restock-plus", "breaking-ground" };
@@ -132,6 +139,9 @@ namespace Parsek.Tests
             Assert.True(RaceCreatePlan.TryBuild(request, Install(), out plan, out reason), reason);
             RaceManifest race;
             Assert.True(RaceManifestCodec.TryReadRace(Parse(plan.RaceFile), out race, out reason), reason);
+            Assert.True(race.AlternateSites && race.NoRetakes && plan.Link.AlternateSites);
+            Assert.False(race.AllowUnscoredPlay || plan.Link.AllowUnscoredPlay);
+
             Assert.True(race.AlternateSites && race.NoRetakes && race.TestGame && plan.Link.AlternateSites);
             Assert.Equal(" testGame=true", plan.LogTail);
             Assert.Equal(Now.AddDays(3), race.EndRealTime);
@@ -486,6 +496,9 @@ namespace Parsek.Tests
             Assert.Null(RaceInstallCheck.Check(race, true));
             race.PartSets = new[] { "restock-plus", "near-future" };
             Assert.Equal("part-set-unknown", RaceInstallCheck.Check(race, true));
+            // A race of a newer Parsek names a table this build does not ship.
+            race.ContentTableId = "race-content-0";
+            Assert.Equal("content-table-unknown", RaceInstallCheck.Check(race, true));
             race.SiteTableId = "kerbin-equator-2";
             Assert.Equal("site-table-unknown", RaceInstallCheck.Check(race, true));
             race.LadderId = "standard-2";

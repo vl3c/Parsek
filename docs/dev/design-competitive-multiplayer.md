@@ -677,7 +677,8 @@ RaceManifest (race.cfg, written once by the creator)
   siteTableId: string       - which site table applies ("kerbin-equator-1", 7.3)
   contentTableId: string    - which race content table applies ("race-content-1",
                               7.2): the stock tree and the parts with their values,
-                              shipped with the mod, frozen per game
+                              shipped with the mod, frozen per game. Absent in a race
+                              made by a build that ships no table: compared with none
   PART_SETS { SET ... }     - the part sets the creator ticked: any of
                               making-history, breaking-ground, restock-plus; the
                               dialog starts with the ones the creator has
@@ -700,11 +701,13 @@ RaceContentTable (shipped with the mod, named by contentTableId; never in the fo
                             - every node of the stock tech tree: id, science cost,
                               the any-or-all flag, the hidden-when-empty flag
                               (stock's own key names) and the ids it needs first
-  PART { name set node entryCost VALUES VARIANT ... }
+  PART { name set VERSION { sources node entryCost VALUES MODULES VARIANT ... } ... }
                             - every part of the base game, Making History, Breaking
                               Ground and ReStock+: runtime dot-form name, its set,
-                              its node, its entry cost and the fingerprint of its
-                              gameplay values, one per variant that changes them
+                              and one version per install it differs in (stock, with
+                              ReStock, with ReStock+): its node, its entry cost, the
+                              fingerprint of its gameplay values, its modules, and
+                              one fingerprint per variant that changes values
   UPGRADE { name node entryCost }
                             - every stock part upgrade (`PARTUPGRADE`) a part names
   EXPERIMENT { id baseValue scienceCap dataScale }
@@ -1336,32 +1339,47 @@ nodes, so there's no cheating". It holds:
   or all of them are needed, whether it hides while empty, and the node of each part and of
   each stock part upgrade;
 - every part of the base game, Making History, Breaking Ground and ReStock+: its runtime name
-  (dots, not underscores), its set, its node, its entry cost and a fingerprint of its
-  gameplay values (below). The base set also holds the kerbal EVA parts in every suit, the
+  (dots, not underscores), its set, and for each version of it a player may have (stock's,
+  ReStock's, ReStock+'s) its node, its entry cost and a fingerprint of its gameplay values (below). The base set also holds the kerbal EVA parts in every suit, the
   flag and the stock asteroid and comet parts;
 - the science value of every experiment (base value, cap, data scale) and each body's
   science multipliers, because they set how fast science buys the tree (13.B).
 
-A dev tool generates the table on the owner's PC from a clean 1.12.5 install with both expansions,
-ReStock and ReStock+ and no mod that changes the tech tree (so the stock tree loads), reading the
-part configs as ModuleManager left them and the tree at the main menu. The manifest names the table
+A dev tool generates the table on the owner's PC from three clean 1.12.5 installs with both
+expansions and no mod that changes the tech tree (so the stock tree loads): without ReStock, with
+ReStock, and with ReStock and ReStock+. It reads the part configs as ModuleManager left them and the
+tree at the main menu. The manifest names the table
 (`contentTableId`), so a table is frozen once a game uses it: a newer build adds a new id and keeps
 every older one, and a Parsek update never changes what counts in a game that exists. A build that
 does not know a game's table refuses the join, like an unknown ladder (`content-table-unknown`).
 
 **Gameplay values.** The fingerprint covers a fixed list of the values that change how a
-part flies: mass, cost, crew capacity, resource capacities, engine thrust and Isp curves,
-reaction wheel torque, antenna power, generator and converter rates, heat limits, crash
-tolerance, the fields drag is computed from, and the list of its modules by type. Cosmetic
-fields (model, textures, effects, sounds, a variant that only changes looks) are never part
-of it, so a visual mod such as Waterfall does not change it. ReStock does more than visuals (spike S6,
-2026-12-22): cost, mass and thrust stay, but it moves the attach points of four stock parts by 4 to
-16 cm, lets 11 engines be mounted on the side of a part, and gives a few parts a node or a module.
-Whether players in one race may mix ReStock and stock is open (Q-27, 13.C). A variant that changes
-gameplay values (a ReStock+ tank switch) has a fingerprint of its own, and a flight is judged
-by the variant it flew. A rescaled part reads as changed values. A module another mod adds to
-a counted part (an autopilot module, a plume module) is not part of it; the mod list shows it
-(7.12, 7.15).
+part flies: mass, cost, crew capacity, resource capacities, heat limits, crash tolerance, the fields
+drag is computed from; of its modules engine thrust, flow and Isp curves, propellants with their
+ratios and how they are drawn (in each engine mode), gimbal range and speed, reaction wheel torque, the
+lift and drag of wings, control surfaces and parachutes, heat shield values, decoupler force, antenna
+power and how antennas combine, generator, converter, drill and solar panel rates; the same values in a
+module's upgrades, because an unlocked upgrade sets them in play; and the list of its modules by
+type. What stays unread is listed with its reason in plan R1-19. Cosmetic fields (model, textures, effects,
+sounds, a variant that only changes looks) and modules that only draw are never part of it, so a
+visual mod such as Waterfall does not change it. Attach points are not on the list either.
+
+ReStock does more than visuals (spike S6, 2026-12-22): cost, mass and thrust stay, but it moves the
+attach points of four stock parts by 4 to 16 cm, lets 11 engines be mounted on the side of a part, and
+gives a few parts a node or a module. ReStock+ also changes the cost and fuel of one stock tank, halves
+the gimbal range of one stock engine and adds a decoupler to the escape tower. **Both versions count**
+(owner, 2026-12-22, Q-27): anyone joins, with or without ReStock; the table keeps every known
+version of a part, tagged with the install it comes from, each scores like stock's own, and the
+differences in attachment are accepted.
+
+A part is a known version when all its listed values are that version's; a mix of two versions is
+changed values. A module the version has and the part lacks is a change too, since the part no longer
+does what it does for everyone else. So is one more module of a kind the part already has: a second
+gimbal turns the engine further (the one ReStock gives an engine is in ReStock's version). A module of
+a kind the part does not have at all is not a change (an autopilot module, a plume module): it is
+named, and the mod list shows the mod (7.12, 7.15). A variant that changes gameplay values
+(a ReStock+ tank switch) has a fingerprint of its own, and a flight is judged by the variant it flew. A
+rescaled part reads as changed values.
 
 **One tree for everyone** (owner, 2026-11-15). In Science and Career every player scores under
 one tech tree. In the first build it is always the stock tree of the content table: "for the
@@ -2777,8 +2795,12 @@ with no flight behind it, a quietly replaced history. What it does not catch, sa
 edited so that everything agrees with itself, and help from tools outside the game. The part
 and progression rules have their own known limits, each a candidate for later hardening:
 
-- a module another mod adds to a counted part (an autopilot module, a plume module) is not
-  in the part's gameplay values; the mod list shows the mod (7.2, 7.12);
+- a module of a kind the part does not have at all, added by another mod (an autopilot module, a plume
+  module, but also a reaction wheel on a fuel tank), is not in the part's gameplay values; the mod list
+  shows the mod (7.2, 7.12). One more of a kind the part has is a change;
+- what no part says about itself is not compared, such as the density of a fuel;
+- a player with ReStock builds with slightly other attach points and a few more side-mounted engines
+  than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped
   table; the payload does not carry them, so other games cannot check that finding;
 - facility costs and limits, contract packs and strategy mods are not in the race content
@@ -2975,8 +2997,8 @@ is the one place where what a machine remembers decides what it scores (principl
     content table. If the race allows play without scoring, the engine counts as changed:
     flights carrying it score 0, their hover says "changed values", and the launch warning
     names it. If the race does not allow it, my save does not load until I remove the mod
-    (7.2, 7.12). A mod that only adds a module to the engine (an autopilot) is not caught by
-    this; the mod list shows it (7.15).
+    (7.2, 7.12). A mod that only adds a module of a new kind to the engine (an autopilot) is not
+    caught by this; the mod list shows it (7.15).
 37. **I use the debug menu in the Space Center to add science.** Every milestone my game
     reaches from that date on does not score, on every flight; the board shows them marked
     (7.12).
@@ -3351,7 +3373,7 @@ running game.
 | Readable rival flags | `FlagSite` exposes Read Plaque, Take Down and Pick Up as separate part events, but a real flag is a saved vessel whose placed state re-enables taking it down, and the plaque is readable only from within 2 m on EVA. A replica (flag model, click target, the stock plaque dialog) avoids all of that. The stock `flag` part has a prefab with its model, which stock's `FlagSite.CreateFlag` instantiates, so the replica is an ordinary ghost clone; the dialog's entry `FlagPlaqueDialog.Spawn(string, string, Callback)` is public, static and shows the text it is given (decompiled, 2026-12-22) | S7: look at the clone; open the stock plaque dialog with supplied text (if it cannot, one small Parsek popup, owner 2026-11-15, 7.7); decide the click range |
 | Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway threshold or a stock alternate site (50 m circles: the KSC pad and runway threshold are constants in `SpawnCollisionDetector`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b); their final coordinates come with S1b |
 | Cheat disclosure | `CheatOptions` holds the stock cheat switches as public static fields; hack gravity is not one of them but the state of the `HackGravity` debug widget, whose switch Parsek refuses. The stock teleport buttons lead into teleport test mode, which marks nothing (7.12). The debug menu's ACTIONS (set orbit, set position, add science, unlock technology, max tech, max facilities, the console's currency sets) are not switches, no "fill resources" action is among the 1.12.5 cheat types (S9 confirms it in game), and Max Progression and the console complete milestones through `ProgressNode.CheatComplete()` | S9: which of those actions and completions a mod can observe |
-| One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | PROVEN 2026-12-22 (S6): the tree read at the main menu equals the R&D building's (63 nodes), and the check there found a planted tree change and a planted part change and nothing else. ReStock leaves cost, mass and thrust alone but moves the attach points of four stock parts and changes a few modules, so the owner decides before the table is frozen (Q-27, 13.C). ReStock+ adds 124 parts and also changes three stock ones (one tank's cost and fuel, one engine's gimbal range, a decoupler on the escape tower), so the table needs a second accepted value for them. 36 stock parts have variants that change values, 61 with ReStock+. Left: the dev tool that writes the table (plan task R1-19) |
+| One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | PROVEN 2026-12-22 (S6): the tree read at the main menu equals the R&D building's (63 nodes), and the check there found a planted tree change and a planted part change and nothing else. ReStock leaves cost, mass and thrust alone but moves the attach points of four stock parts and changes a few modules, and both versions count (owner, 2026-12-22, Q-27, 13.A). ReStock+ adds 124 parts and also changes three stock ones (one tank's cost and fuel, one engine's gimbal range, a decoupler on the escape tower), so the table keeps every known version of a part. 36 stock parts have variants that change values, 61 with ReStock+. BUILT 2026-12-22 (plan task R1-19) and proven on a made-up game; left: the three dumps on the owner's PC that make the first table |
 | Joining later | Nothing game-side: a join writes one new subfolder; all four sites exist in every game from the start | None |
 | Noticing edited files | Hashes, a chain and a local witness log need only file reads and a hash function, which the recording sidecars already use | None for the simple version; for signed standings, spike S12 (optional) proves the runtime's signing classes work inside KSP |
 
@@ -3410,6 +3432,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Content table | What is the tree and part list compared with? | DECIDED 2026-11-15: one versioned reference table shipped with Parsek: the stock tree, and for every part of the base game, both expansions and ReStock+, its name, node, entry cost and a fingerprint of its gameplay values ("a reference list ... that locks part names and their stock values, same as for the tech tree nodes, so there's no cheating"); generated by a dev tool from a clean install; frozen per game (7.2) |
 | Play without scoring | What does a game that differs from the table do? | DECIDED 2026-11-15: a creator setting, "allow play without scoring", ticked by default (decision card), fixed after creation. On: nothing is blocked; one warning, Continue or Cancel, before the create, join or load; flights recorded while the tree differs, and flights carrying a counted part with changed values, score 0; a node bought while the tree differs stops the save scoring from that date for good; the player shows as not scoring. Off: no race is created from the game, it does not join and the save does not load, with one message naming what differs. Parts outside the ticked sets score 0 by what flew in both states, and no launch or research button is blocked in either (7.2) |
 | Part sets | Which parts count? | DECIDED 2026-11-15: the base game's parts always; the creator ticks Making History, Breaking Ground and ReStock+ separately at creation, fixed afterwards; a player without a ticked set has fewer parts (decision card "One checkbox per set", replacing the single "allow extra supported parts" toggle). The expansions are no longer always counted. The default: DECIDED 2026-12-22 (decision card "The ones the creator has installed"): the sets the creator has installed are ticked at first (7.2) |
+| Q-27 | May players in one race mix ReStock and stock? | DECIDED 2026-12-22 (decision card "Both versions count"): yes. Anyone joins, with or without ReStock; ReStock's and ReStock+'s versions of stock parts score like stock's own, and small differences such as side-mounted engines or moved attach points are accepted (7.2, 7.15) |
 | Parts by what flew | How is the part rule enforced? | DECIDED 2026-11-15: by what flew; a flight that carries a part outside the counted sets is marked and does not score, like a tool-marked flight; no mod part is refused for being installed (decision card "By what flew"); the window lists such a milestone at its date with 0 points and names the parts in its hover (7.12, 7.13) |
 | Later clean flight | Does a later clean flight score a milestone a marked flight reached? | DECIDED 2026-11-15: no, as for cheat tools; only a rewind and an earlier clean arrival does; the warning at launch is the protection (decision card "No, the launch warning is enough") (7.12) |
 | Progression settings | May the settings that speed up progression change mid-game? | DECIDED 2026-11-15: no; the reward multipliers, the entry purchase bypass, part upgrades, resource abundance and kerbal experience are greyed once the game is created; the other difficulty settings stay free and shown (decision card "Lock them") (7.12) |
@@ -3456,7 +3479,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | The replacement suit sets are applied only to race kerbals and rival ghosts, not listed in the stock suit picker, if spike S3 shows the applied texture in EVA, IVA and the portrait (question Q-19; with the race picker blocked, what is open is only a listing in single-player saves) | 7.4 |
 | The first board of a session is compared with what the player was last told, so a first lost while the game was closed is announced once, at the next Space Center or Tracking Station; the load itself posts nothing (which changes are announced is the owner's, Q-14 and Q-16, 13.A) | 7.8 |
 | What the race content table compares: the tree nodes (id, cost, parents, any-or-all, hidden when empty), each counted part's node and, in Career with the entry purchase bypass off, its entry cost, the part upgrades a part names, the experiment values and the body science multipliers, and each counted part's gameplay values; an extra branch with no counted part and a counted part this install lacks are not differences | 7.2 |
-| The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine curves, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; a module another mod adds is not in it | 7.2 |
+| The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine, wing, parachute and heat shield values, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, the same values in upgrades, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; one more module of a kind the part has is a change, a module of a new kind is only named | 7.2 |
 | Sandbox has no tree check, but the counted part sets and their values still apply | 7.2 |
 | An unknown content table id refuses the join like an unknown ladder | 7.2 |
 | With play without scoring on, a flight recorded while the tree differs carries a mark like a tool's from its start, and a node bought meanwhile writes a dated save mark | 7.2, 7.12 |
@@ -3530,11 +3553,6 @@ so none was asked; the owner can overrule any of them.
 Until the owner answers, the design and the plans follow the recommendation given here.
 The questions the owner has answered are in 13.A.
 
-- *To answer now.*
-  - Q-27 (asked 2026-12-22, after S6): may players in one race mix ReStock and stock? ReStock moves the
-    attach points of four stock parts by 4 to 16 cm and changes a few modules. Either everyone in a race
-    has the same ReStock setup, or mixing is allowed and the differences are accepted. The
-    recommendation is pending (7.2, 12).
 - *Assumed as recommended; the plans already follow them.*
   - Q-25: two game copies racing on one PC is an optional operator lane (11).
 - *Asked after a spike.*

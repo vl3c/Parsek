@@ -67,6 +67,7 @@ namespace Parsek
             IRaceSharedFolder shared;
             RaceFolderUse use;
             reason = Inspect(session, typed, open, out folder, out shared, out use);
+            bool samePath = folder != null && folder == session.Local?.SharedFolderPath;
             if (reason == null && use == RaceFolderUse.MoveHere && !moveHere)
                 reason = RaceSetupReasons.FolderNoRace;
             if (reason == null)
@@ -82,7 +83,7 @@ namespace Parsek
                 return false;
             }
             session.NoteFolder(null);
-            ParsekLog.Info(Tag, "Folder changed: before=" + before + " case="
+            ParsekLog.Info(Tag, (samePath ? "Folder kept: same path" : "Folder changed: before=" + before) + " case="
                 + (use == RaceFolderUse.ThisRace ? "same-race" : use == RaceFolderUse.PutBack ? "put-back" : "moved")
                 + " wrote=" + (wrote.Length > 0 ? wrote.Substring(1) : "none"));
             return true;

@@ -165,7 +165,9 @@ namespace Parsek
                 && a.AlternateSites == b.AlternateSites
                 && a.GameMode == b.GameMode
                 && a.DifficultyDigest == b.DifficultyDigest
-                && a.PartSets.SequenceEqual(b.PartSets);
+                && a.PartSets.SequenceEqual(b.PartSets)
+                && a.ContentTableId == b.ContentTableId
+                && a.AllowUnscoredPlay == b.AllowUnscoredPlay;
         }
     }
 }

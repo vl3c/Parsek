@@ -38,6 +38,7 @@ namespace Parsek.Tests.Race
         public void Dispose()
         {
             RaceSession.Current?.Detach();
+            RaceSites.Reconcile(SitesState.Stock, "test");
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
             ParsekGameModeGate.ResetForTesting();
@@ -235,7 +236,7 @@ namespace Parsek.Tests.Race
         {
             string text = Fly();
             string[] required = Patterns("required"), forbidden = Patterns("forbidden");
-            Assert.Equal(20, required.Length);
+            Assert.Equal(21, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(forbidden, p => Assert.DoesNotMatch(p, text));
             Assert.DoesNotContain(SharedPath, text);
@@ -251,6 +252,8 @@ namespace Parsek.Tests.Race
         [InlineData("two at one site", "slot=3 look=3", "slot=2 look=3")]
         [InlineData("no mark in the scene", "Gate: race save .*slot=1 .*", "Gate: not a race save")]
         [InlineData("gate kept at the main menu", ".*Gate: cleared at main menu.*", "")]
+        [InlineData("sites kept at the main menu", ".*Reconcile: scene=MAINMENU.*", "")]
+        [InlineData("another player's home site", "wanted=(\\S+)/2 ", "wanted=$1/1 ")]
         [InlineData("a mark in the single-player save", "mark=false active=false reason=no-mark", "mark=true active=false reason=inert")]
         [InlineData("a recording", "count=0", "count=1")]
         [InlineData("a fifth player let in", ".*reason=race-full.*", "")]
@@ -318,6 +321,7 @@ namespace Parsek.Tests.Race
 
             // A race that does not say it is a test game, and one whose file is missing.
             Enter("fresh-career-x", link);
+            RaceSites.CheckLoadedGame(SitesState.Stock, "SPACECENTER");
             Status(new Player { Plan = RaceCreatePlanTests.Plan(), Save = WithRace(RaceCreatePlanTests.Plan()) });
             Status(new Player { Plan = RaceCreatePlanTests.Plan(), Save = new RaceSetupRunTests.FakeSave() });
             ParsekLog.Info(Seam, "listhandles kind=" + TestCommandListHandles.KindToken(ListHandlesKind.Committed) + " count=2 truncated=false");

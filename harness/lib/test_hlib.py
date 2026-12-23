@@ -11329,6 +11329,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "CTW-1-contract-goal-twin-withdrawn.toml": "tier=operator by MECHANISM, NOT debt: its host `career-new-goal-twin` derives from `cs-career-new`, which needs the stock-tree instance (not in the nightly instance set). Seam-only: a committed pad launch, the original 'reach space' offer accepted at the Space Center, Rewind-to-Launch, the Offered copy withdrawn by its goal key and its Accept refused (todo CONTRACT-TWIN-GUID-SEEDED-TYPES). AUTHORED 2026-11-06, NEVER FLOWN; owed: its first flight",
         "RACE-0-stock-sites-baseline.toml": "tier=operator by MECHANISM, NOT debt: a race lane (multiplayer plan test-and-harness section 4: every race lane is operator-tier and flies with `--tag race`), seam-only on `fresh-career`: `ListHandles kind=sites` reads the stock site baseline SITES-2 compares against (T-07). AUTHORED 2026-11-16; LIVE-PROVEN 2026-11-17 (`2026-11-17_0035`, first flight, PASS attempt 1, 46 s) and its measured values re-pinned from that flight's KSP.log; the confirming flight `2026-11-17_0317` red on a one-flight altitude pin, the windows were re-sized from both flights and `2026-11-17_0340` read PASS attempt 1 (52 s; flight_efficiency.py total 45 s)",
         "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
+        "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. AUTHORED 2026-12-22, NEVER FLOWN; owed: those three flights",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). AUTHORED 2026-12-22, first flight (the window's cell alone) red on the cell's own lock count (fixed); owed: its first green flight",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
@@ -20779,7 +20780,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
             return hlib.validate_race_setup_step(3, args, "camp", ("camp-r",))
         self.assertEqual([], check(self.OK))
         self.assertEqual([], check(dict(self.OK, look="3", sites="on", noRetakes="off",
-                                        parts="mh,rsp", endDate="2026-12-24T00:00:00Z")))
+                                        parts="mh,rsp", unscored="off", endDate="2026-12-24T00:00:00Z")))
         self.assertEqual([], check(dict(self.OK, parts="installed")))
         # What the race refuses is a lane's to drive.
         self.assertEqual([], check(dict(self.OK, race="a{b", look="9")))
@@ -20792,6 +20793,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"mode": "MISSION"}, "racesetup-arg-invalid"),
                                ({"preset": "Custom"}, "racesetup-arg-invalid"),
                                ({"sites": "true"}, "racesetup-arg-invalid"),
+                               ({"unscored": "no"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
                                ({"parts": "mh,"}, "racesetup-arg-invalid"),
                                ({"endDate": "2026-12-24"}, "racesetup-arg-invalid"),

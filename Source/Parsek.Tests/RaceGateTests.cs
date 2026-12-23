@@ -218,13 +218,21 @@ namespace Parsek.Tests
                 Assert.False(RaceGate.SameLink(link, changed), key + " is not compared");
                 compared++;
             }
-            // The one optional key: a mark without it counts no part set.
-            ConfigNode withSets = Mark();
-            withSets.SetValue(RaceLinkCodec.KeyPartSets, "breaking-ground", true);
-            RaceLink changedSets = RaceGate.Decide(withSets, true, false).Link;
-            Assert.False(RaceGate.SameLink(link, changedSets));
-            Assert.True(RaceGate.SameLink(changedSets, RaceGate.Decide(withSets, true, false).Link));
-            compared++;
+            // The optional keys, absent from the first marks.
+            foreach (string[] optional in new[]
+            {
+                new[] { RaceLinkCodec.KeyPartSets, "breaking-ground" },
+                new[] { RaceLinkCodec.KeyContentTableId, "race-content-1" },
+                new[] { RaceLinkCodec.KeyAllowUnscoredPlay, "False" },
+            })
+            {
+                ConfigNode node = Mark();
+                node.SetValue(optional[0], optional[1], true);
+                RaceLink changed = RaceGate.Decide(node, true, false).Link;
+                Assert.False(RaceGate.SameLink(link, changed), optional[0] + " is not compared");
+                Assert.True(RaceGate.SameLink(changed, RaceGate.Decide(node, true, false).Link));
+                compared++;
+            }
             Assert.Equal(typeof(RaceLink).GetFields(System.Reflection.BindingFlags.Instance
                 | System.Reflection.BindingFlags.NonPublic).Length - 1, compared);
         }

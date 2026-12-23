@@ -110,6 +110,8 @@ namespace Parsek.Tests
             Assert.Null(m.EndRealTime);
             Assert.Null(m.ParsekVersion);
             Assert.Null(m.ModList);
+            Assert.Null(m.ContentTableId);
+            Assert.True(m.AllowUnscoredPlay);
         }
 
         [Fact]
@@ -140,6 +142,7 @@ namespace Parsek.Tests
         [InlineData("gameMode", "MISSION", "bad-value:gameMode")]
         [InlineData("alternateSites", "yes", "bad-value:alternateSites")]
         [InlineData("noRetakes", "1", "bad-value:noRetakes")]
+        [InlineData("allowUnscoredPlay", "1", "bad-value:allowUnscoredPlay")]
         public void BadValues(string key, string value, string reason)
         {
             Assert.Equal(reason, RaceCodecCells.With(Read, InMemoryRaceFolder.RaceCfg(), key, value));

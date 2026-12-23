@@ -170,6 +170,9 @@ namespace Parsek.Tests
             Assert.True(link.AlternateSites);
             Assert.Equal("CAREER", link.GameMode);
             Assert.Equal(new[] { "making-history", "breaking-ground", "restock-plus" }, link.PartSets);
+            // Made before the race content table: compared with none, for good.
+            Assert.Null(link.ContentTableId);
+            Assert.True(link.AllowUnscoredPlay);
         }
 
         [Fact]

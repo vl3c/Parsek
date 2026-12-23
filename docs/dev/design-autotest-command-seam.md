@@ -6305,8 +6305,8 @@ mode=<M> preset=<P>`, all required (`missing-arg <key>`; another action is `unkn
 `NewGame`'s mode and preset tokens. Optional: `look=0..3` (0), `sites=on|off` (alternate launch
 sites, off), `noRetakes=on|off` (off), `parts=` (a comma list of `mh`, `bg`, `rsp`, or `installed`
 for the sets this install has, the dialog's first offer; left out means none, so a lane never
-depends on the install by accident), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save
-folder>` (`<race> - <name>`). A bad value is `racesetup-arg-invalid <key>=<value>`.
+depends on the install by accident), `unscored=on|off` (on: a game that differs from the race content
+table may play without scoring), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save folder>` (`<race> - <name>`). A bad value is `racesetup-arg-invalid <key>=<value>`.
 
 **Grammar, join.** `cmd=RaceSetup action=join folder=<absolute path> name=<display name>`, both
 required. Optional: `look=0..3` (the first free one), `anyway=on|off` (off: `players-arriving`
@@ -6346,7 +6346,7 @@ when the name is taken).
   `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
 - REJECTED, of a join: `folder-no-race`, `race-unreadable <why>` (still arriving, or damaged),
   `race-format-newer`, `difficulty-unreadable <key or digest>`, `ladder-unknown`,
-  `site-table-unknown`, `players-arriving [<player id>:<why>]` (a player folder that does not read,
+  `site-table-unknown`, `content-table-unknown`, `players-arriving [<player id>:<why>]` (a player folder that does not read,
   or the creator's not there), `race-full`, `display-name-taken <player id> [nothing-shared]` (that
   player's seat can be started over; the suffix when he has shared no flight yet), `look-taken`,
   `player-unknown`, `player-unreadable <player id>:<why>`. A folder that does not read counts as a
@@ -6357,7 +6357,8 @@ when the name is taken).
   `racesetup-not-active gate=<reason>`, and `NewGame`'s waits (`newgame-exit-timeout`,
   `newgame-returned-to-menu`, `newgame-mismatch`, `newgame-start-timeout`).
 
-OK payload: `action raceId playerId slot sites partSets`, then of a join `look startedOver late`
+OK payload: `action raceId playerId slot sites partSets contentTable unscored` (`contentTable=none`: the
+race names no table), then of a join `look startedOver late`
 (somebody has shared a flight) `onlyUntouchedFirsts` (late in a race without retakes: only
 milestones nobody has count) `setsMissing modsMissing modsExtra modsChanged` (the installs'
 differences by name, at most 20 each and `+<n>`, `none` when there is none; a changed one reads

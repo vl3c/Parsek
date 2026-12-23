@@ -4404,6 +4404,9 @@ python -m unittest discover -s provision -q
 python -m unittest discover -s missions/lib -q
 ```
 
+The race content table's generator, which reads what lane RACE-22 dumps, has its test beside it, from the
+repo root: `python -m unittest discover -s scripts/race -q`.
+
 A `lib` test that reads a committed spec reads it through `lib/_fixture_corpus.py`
 (`load_toml`, `scenario_names`): the file is parsed once per test process and every
 caller gets its own copy. A module that drives `run.py` or a tool over the whole spec

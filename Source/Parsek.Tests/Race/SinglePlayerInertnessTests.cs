@@ -46,6 +46,7 @@ namespace Parsek.Tests.Race
         public void Dispose()
         {
             RaceSession.Current?.Detach();
+            RaceSites.Reconcile(SitesState.Stock, "test");
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
             ParsekGameModeGate.ResetForTesting();

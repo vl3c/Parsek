@@ -16,6 +16,9 @@ namespace Parsek
         /// <summary>UTC; null: the race never ends.</summary>
         internal DateTime? EndRealTime;
         internal bool NoRetakes;
+        /// <summary>Whether a game that differs from the race content table may play, without scoring (design 7.2).</summary>
+        internal bool AllowUnscoredPlay = true;
+
         /// <summary>Set by the automation seam and by nothing a player can reach (design 7.12).</summary>
         internal bool TestGame { get; set; }
         /// <summary>Null: made from the two names. The automation seam names it in advance.</summary>
@@ -103,6 +106,8 @@ namespace Parsek
                 TestGame = request.TestGame,
                 SiteTableId = RaceFormat.SiteTableKerbinEquator1,
                 PartSets = partSets,
+                ContentTableId = RaceContentTables.CurrentId,
+                AllowUnscoredPlay = request.AllowUnscoredPlay,
                 ParsekVersion = install.ParsekVersion,
                 ModList = install.ModList,
             };

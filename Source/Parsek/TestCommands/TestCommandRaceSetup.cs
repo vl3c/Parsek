@@ -22,7 +22,8 @@ namespace Parsek.TestCommands
     /// <c>look=0..3</c> (0), <c>sites=on|off</c> (off), <c>noRetakes=on|off</c> (off),
     /// <c>parts=</c> (a comma list of <c>mh</c>, <c>bg</c>, <c>rsp</c>, or <c>installed</c>, which is
     /// what the dialog offers first; left out means none, so a lane never depends on the install by
-    /// accident), <c>endDate=yyyy-MM-ddTHH:mm:ssZ</c>, <c>as=&lt;save folder&gt;</c>.</para>
+    /// accident), <c>unscored=on|off</c> (on: a game that differs from the race content table may play
+    /// without scoring), <c>endDate=yyyy-MM-ddTHH:mm:ssZ</c>, <c>as=&lt;save folder&gt;</c>.</para>
     ///
     /// <para>What the race itself refuses carries the dialog's own words
     /// (<see cref="RaceSetupReasons"/>): REJECTED while nothing has happened yet, ERROR once the
@@ -42,6 +43,7 @@ namespace Parsek.TestCommands
         internal const string SitesKey = "sites";
         internal const string NoRetakesKey = "noRetakes";
         internal const string PartsKey = "parts";
+        internal const string UnscoredKey = "unscored";
         internal const string EndDateKey = "endDate";
         internal const string AsKey = "as";
         internal const string StartOverKey = "startOverPlayerId";
@@ -115,6 +117,9 @@ namespace Parsek.TestCommands
             string[] parts;
             if (!TryReadParts(arg(PartsKey), out parts))
                 return Invalid(PartsKey, arg, out reject);
+            bool unscored = true;
+            if (arg(UnscoredKey) != null && !TryReadSwitch(arg(UnscoredKey), out unscored))
+                return Invalid(UnscoredKey, arg, out reject);
             DateTime end = default(DateTime);
             if (arg(EndDateKey) != null && !RaceTimestamp.TryParse(arg(EndDateKey), out end))
                 return Invalid(EndDateKey, arg, out reject);
@@ -131,6 +136,7 @@ namespace Parsek.TestCommands
                 PartSets = parts,
                 EndRealTime = arg(EndDateKey) != null ? end : (DateTime?)null,
                 NoRetakes = noRetakes,
+                AllowUnscoredPlay = unscored,
                 SaveName = arg(AsKey),
             };
             reject = null;
@@ -228,6 +234,8 @@ namespace Parsek.TestCommands
                 new KeyValuePair<string, string>("sites", SwitchTokens[link.AlternateSites ? 1 : 0]),
                 new KeyValuePair<string, string>("partSets",
                     link.PartSets.Length > 0 ? string.Join(",", link.PartSets) : "none"),
+                new KeyValuePair<string, string>("contentTable", link.ContentTableId ?? "none"),
+                new KeyValuePair<string, string>("unscored", SwitchTokens[link.AllowUnscoredPlay ? 1 : 0]),
             };
             if (join != null)
             {

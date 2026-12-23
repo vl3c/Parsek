@@ -1396,6 +1396,13 @@ reason = "the multiplayer race gate: one answer for the whole process, about whi
 current = "process: the race gate's decision; recomputed at every scene request and again after the load, cleared at every main menu return, never owned by a load"
 
 [[type]]
+name = "Parsek.RaceContentTables"
+reason = "the race content tables embedded in the DLL: read once, the same for every save"
+[type.fields]
+ids = "process: the ids of the embedded tables, fixed for the life of the DLL"
+loaded = "process: the tables parsed so far; one never changes"
+
+[[type]]
 name = "Parsek.RaceSites"
 reason = "Kerbin's objects outlive a save, so what a race changed on them does too"
 [type.fields]

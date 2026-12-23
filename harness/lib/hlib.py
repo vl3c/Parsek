@@ -6658,7 +6658,8 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
 RACESETUP_VERB = "RaceSetup"
 RACESETUP_ACTIONS: Tuple[str, ...] = ("create", "join")
 RACESETUP_REQUIRED_KEYS: Tuple[str, ...] = ("race", "name", "folder", "mode", "preset")
-RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "endDate", "as")
+RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "unscored",
+                                            "endDate", "as")
 RACESETUP_START_OVER_KEY = "startOverPlayerId"
 RACESETUP_ANYWAY_KEY = "anyway"
 # Starting over (startOverPlayerId=) takes the seat's own name and look.
@@ -6684,7 +6685,7 @@ RACESETUP_REASONS: Tuple[str, ...] = (
     "folder-not-writable", "folder-unreadable", "folder-has-race", "folder-has-players",
     "folder-no-race", "race-unreadable", "race-format-newer", "difficulty-unreadable",
     "players-arriving", "race-full", "display-name-taken", "look-taken", "player-unknown",
-    "player-unreadable", "ladder-unknown", "site-table-unknown",
+    "player-unreadable", "ladder-unknown", "site-table-unknown", "content-table-unknown",
     "install-unreadable", "save-path-too-long", "save-name-unusable", "save-exists",
     "race-frozen",
     "save-not-created", "save-not-written", "folder-not-written", "seat-taken", "start-failed",
@@ -6727,6 +6728,7 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
                                      else RACESETUP_OPTIONAL_KEYS)
     for key, values in (("mode", NEWGAME_MODE_VALUES), ("preset", NEWGAME_PRESET_VALUES),
                         ("sites", RACESETUP_SWITCH_VALUES), ("noRetakes", RACESETUP_SWITCH_VALUES),
+                        ("unscored", RACESETUP_SWITCH_VALUES),
                         (RACESETUP_ANYWAY_KEY, RACESETUP_SWITCH_VALUES)):
         raw = step_args.get(key)
         if key in read and raw is not None and raw not in values:
@@ -16865,6 +16867,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "player-unreadable": "driver-gate",
     "ladder-unknown": "driver-gate",
     "site-table-unknown": "driver-gate",
+    "content-table-unknown": "driver-gate",
     "install-unreadable": "driver-gate",
     "save-path-too-long": "driver-gate",
     "save-name-unusable": "driver-arg",

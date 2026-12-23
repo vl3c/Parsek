@@ -24,13 +24,13 @@ tier = "operator"
 #              save with no such node only), and A's race save loaded again is the same race.
 #   isolation  The raceParse row (armed): no save holds another player's id outside its race
 #              directory.
+#   sites      Each scene request asks for the space centers of the game it enters: the player's
+#              own site for each race save, stock's Kerbin at each main menu and for the
+#              single-player save (R2-01). Until R2-04 they are only asked for (`executed=False`).
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race1LaneLogTests (xUnit) plays these steps
 # through the code that writes the lines (the race gate's host, ParsekRaceSetup.Run, the seam's
 # formatters) and matches every pattern below, required and forbidden, against what it wrote.
-#
-# WHAT JOINS IT. From R2-01 on, the `[RaceSites] Reconcile:` line of each scene request of a
-# race save and at the main menu, in the later pull request of the two.
 #
 # PRE-REGISTERED READINGS:
 #   - `racesetup-not-active` on the create: the mark did not reach the scene. A product defect,
@@ -136,10 +136,10 @@ required = [
 
   # ---- each save: the mark in the scene, the line of the setup with the order of its writes,
   # and no recording. The mods of one install do not differ from themselves.
-  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-a slot=0 look=0 mode=CAREER partSets=none wrote=save,players/\\1/player\\.cfg,race\\.cfg testGame=true",
-  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 look=1 mode=CAREER partSets=none wrote=save,players/\\1/player\\.cfg late=false onlyUntouchedFirsts=false setsMissing=none modsMissing=none modsExtra=none modsChanged=none",
-  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-c slot=2 look=2 mode=CAREER partSets=none wrote=save,players/\\1/player\\.cfg late=false ",
-  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-d slot=3 look=3 mode=CAREER partSets=none wrote=save,players/\\1/player\\.cfg late=false ",
+  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-a slot=0 look=0 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save,players/\\1/player\\.cfg,race\\.cfg testGame=true",
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 look=1 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save,players/\\1/player\\.cfg late=false onlyUntouchedFirsts=false setsMissing=none modsMissing=none modsExtra=none modsChanged=none",
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-c slot=2 look=2 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save,players/\\1/player\\.cfg late=false ",
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-d slot=3 look=3 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save,players/\\1/player\\.cfg late=false ",
   "newgame complete action=create [^\\n]* save=fresh-career-a scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-a ut=",
   "newgame complete action=join [^\\n]* save=fresh-career-b scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-b ut=",
   "newgame complete action=join [^\\n]* save=fresh-career-c scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-c ut=",
@@ -148,6 +148,9 @@ required = [
 
   # ---- one race throughout, and the gate: on in each new save, cleared at each main menu ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?Gate: race save raceId=\\1 playerId=p_[0-9a-f]{32} slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?Gate: cleared at main menu[\\s\\S]*?\\[Race\\] Join: raceId=\\1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=p_[0-9a-f]{32} slot=1 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?Gate: cleared at main menu[\\s\\S]*?\\[Race\\] Join: raceId=\\1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=p_[0-9a-f]{32} slot=2 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?Gate: cleared at main menu[\\s\\S]*?\\[Race\\] Join: raceId=\\1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=p_[0-9a-f]{32} slot=3 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?Gate: cleared at main menu[\\s\\S]*?\\[Race\\] StartOver: raceId=\\1 ",
+
+  # ---- the space centers each scene request asks for ----
+  "\\[RaceSites\\] Reconcile: scene=SPACECENTER applied=stock wanted=(\\S+)/0 action=Apply[\\s\\S]*?Reconcile: scene=MAINMENU applied=\\1/0 wanted=stock action=Restore[\\s\\S]*?Reconcile: scene=SPACECENTER applied=stock wanted=\\1/1 action=Apply[\\s\\S]*?Reconcile: scene=MAINMENU applied=\\1/1 wanted=stock action=Restore[\\s\\S]*?Reconcile: scene=SPACECENTER applied=stock wanted=\\1/2 action=Apply[\\s\\S]*?Reconcile: scene=MAINMENU applied=\\1/2 wanted=stock action=Restore[\\s\\S]*?Reconcile: scene=SPACECENTER applied=stock wanted=\\1/3 action=Apply[\\s\\S]*?Reconcile: scene=MAINMENU applied=\\1/3 wanted=stock action=Restore[\\s\\S]*?Reconcile: scene=SPACECENTER applied=stock wanted=\\1/1 action=Apply[\\s\\S]*?MISSIONMARK label=race1-b2 ut=[\\s\\S]*?applied=\\1/1 wanted=stock action=Restore[\\s\\S]*?MISSIONMARK label=race1-single ut=[\\s\\S]*?wanted=\\1/0 action=Apply",
 
   # ---- what each player reads: a test game, the seats in the order they were taken ----
   "racecommand status: mark=true active=true reason=race raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) slot=0 session=true race=Mun or Bust testGame=true name=Ana look=0 lastSync=none folder=ok seats=1 seat1=\\1,0,0,Ana ignored=none otherRace=none refused=0 freeSlot=1 freeLooks=1,2,3 seated=true sameSiteAs=none ",
@@ -160,7 +163,7 @@ required = [
   "MISSIONMARK label=race1-d ut=[\\s\\S]*?racesetup rejected reason=race-full[\\s\\S]*?MISSIONMARK label=race1-full ut=",
 
   # ---- B starts over: the same seat, a new save, and still four players ----
-  "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career-b [\\s\\S]*?\\[Race\\] StartOver: raceId=\\1 playerId=\\2 save=fresh-career-b2 slot=1 look=1 mode=CAREER partSets=none wrote=save late=false [\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=none folder=ok seats=4 [\\s\\S]*?MISSIONMARK label=race1-b2 ut=",
+  "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career-b [\\s\\S]*?\\[Race\\] StartOver: raceId=\\1 playerId=\\2 save=fresh-career-b2 slot=1 look=1 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save late=false [\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=none folder=ok seats=4 [\\s\\S]*?MISSIONMARK label=race1-b2 ut=",
 
   # ---- single player again, then A's race again: the same race and the same player ----
   "MISSIONMARK label=race1-b2 ut=[\\s\\S]*?\\[Race\\] Gate: not a race save reason=no-mark scene=SPACECENTER mark=False active=False[\\s\\S]*?racecommand status: mark=false active=false reason=no-mark session=false[\\s\\S]*?MISSIONMARK label=race1-single ut=",
@@ -174,6 +177,7 @@ forbidden = [
   "\\[Race\\] Gate: the loaded race mark is not the one of the scene request",
   "\\[Race\\] Gate: race save [^\\n]* active=False",
   "\\[Race\\] Mark held verbatim: ",
+  "\\[RaceSites\\] Loaded game wants other sites: ",
   "racecommand status: mark=true [^\\n]*testGame=(?:false|none) ",
   "listhandles kind=committed count=[1-9]",
 ]
