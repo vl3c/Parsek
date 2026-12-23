@@ -73,11 +73,36 @@ class PickRunnerTests(unittest.TestCase):
     def test_a_fork_always_goes_to_the_cloud(self):
         self.assertEqual(pick.decide("force", "%d 3 0" % NOW, True, NOW)[0], pick.CLOUD)
 
+    def test_a_push_to_another_branch_leaves_the_pc_to_pull_requests(self):
+        idle = "%d 3 0" % NOW
+        runs_on, reason = pick.decide("", idle, False, NOW, is_branch_push=True)
+        self.assertEqual(runs_on, pick.CLOUD)
+        self.assertIn("pull requests", reason)
+        self.assertEqual(pick.decide("", idle, False, NOW)[0], pick.PC_LABELS)
+        self.assertEqual(pick.decide("force", idle, False, NOW, is_branch_push=True)[0], pick.PC_LABELS)
+
+    def test_the_workflow_tells_the_pick_about_a_branch_push(self):
+        root = os.path.dirname(os.path.dirname(SHARD_SCRIPT))
+        with open(os.path.join(root, ".github", "workflows", "tests.yml"), encoding="utf-8") as f:
+            lines = [line.strip() for line in f]
+        self.assertIn("branches: [main, multiplayer]", lines)
+        self.assertIn("IS_BRANCH_PUSH: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}", lines)
+
+    def test_main_reads_the_branch_push(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "out")
+            env = {"GITHUB_OUTPUT": out, "NOW": str(NOW), "PC_RUNNER_HEARTBEAT": "%d 2 0" % NOW,
+                   "CI_LOCAL_RUNNER": "", "IS_FORK": "false", "IS_BRANCH_PUSH": "true"}
+            with mock.patch.dict(os.environ, env, clear=False), redirect_stdout(io.StringIO()):
+                self.assertEqual(pick.main(), 0)
+            with open(out) as f:
+                self.assertIn('runs_on="ubuntu-latest"\n', f.read())
+
     def test_main_writes_json_runs_on(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "out")
             env = {"GITHUB_OUTPUT": out, "NOW": str(NOW), "PC_RUNNER_HEARTBEAT": "%d 2 0" % NOW,
-                   "CI_LOCAL_RUNNER": "", "IS_FORK": "false"}
+                   "CI_LOCAL_RUNNER": "", "IS_FORK": "false", "IS_BRANCH_PUSH": "false"}
             with mock.patch.dict(os.environ, env, clear=False), redirect_stdout(io.StringIO()):
                 self.assertEqual(pick.main(), 0)
             with open(out) as f:

@@ -94,6 +94,24 @@ namespace Parsek
             return RivalCache.ReadVerdicts(folder);
         }
 
+        /// <summary>
+        /// When the shared folder was last asked, as <c>local.cfg</c> has it now and not as the session was
+        /// opened with it; null when it never was or the file does not read. For the automation seam.
+        /// </summary>
+        internal string ReadLastSync()
+        {
+            ConfigNode node;
+            RaceLocal local;
+            return RaceSession.TryReadNode(folder, RaceManifestCodec.LocalFileName, out node, out _)
+                && RaceManifestCodec.TryReadLocal(node, out local, out _) ? local.LastSyncRealTime : null;
+        }
+
+        /// <summary>This player's newest standing on this PC, read from the disk now; null with none. For the automation seam.</summary>
+        internal Standing ReadOwnStanding()
+        {
+            return OwnMirror.Scan(folder, Session.Link.PlayerId).Latest;
+        }
+
         /// <summary>The scene that asked for the rivals ends.</summary>
         internal void SceneExit()
         {
@@ -169,7 +187,7 @@ namespace Parsek
         {
             return record.AsNow(Session.DisplayName ?? record.DisplayName,
                 Session.Look >= 0 ? Session.Look : record.Look,
-                Session.Link.SiteSlot, record.HasShared);
+                Session.Link.SiteSlot, record.HasShared, record.HasFlown);
         }
 
         /// <summary>What <see cref="RaceStatus.Folder"/> says of a folder that has a usable location.</summary>

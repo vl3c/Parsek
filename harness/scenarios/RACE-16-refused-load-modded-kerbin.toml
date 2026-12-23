@@ -1,0 +1,86 @@
+# =====================================================================================
+# RACE-16: A RACE SAVE ON AN INSTALL WITH A CHANGED KERBIN (multiplayer T-42,
+# docs/dev/plans/multiplayer/test-and-harness.md; the refusal is R2-02's, design case 24).
+# AUTHORED 2026-12-23, never flown.
+#
+# WHAT IT PROVES. modded-compat carries Kopernicus, a mod that changes planets. Loading Bob's save
+# (site 1) there is refused before its first scene: the reason names the mod, the game stays at the
+# main menu, no gate opens, no site is moved, and the parts and the tree, which differ here too, are
+# not even compared: a changed Kerbin comes first.
+#
+# THE SAVE IS LEFT ALONE. The step `raceSave op=unchanged` compares, before the game quits, the
+# race's mark in persistent.sfs and every file under Parsek/ with what staging laid there. The rest
+# of persistent.sfs is stock's: its Load button (and the seam's, which does the same) writes that
+# file before Parsek is asked. A save the game changed reads INVALID(harness-step), and the reason
+# names the file.
+#
+# THE RACE is laid over the staged save (`[fixture.raceOverlay]`), because no race can be made on
+# this install. It names a content table the lane never comes to read.
+#
+# FOR A PERSON TO LOOK AT: race16-refused (is the message on screen, does it say what to do?).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - the other modded-compat lanes hold no race
+# save; (2)-(5) no waits, burns or coasts, and no scene but the main menu; (6) retry none; (7)
+# recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed.
+# EXPECTED about 45 s, nearly all of it the game's start.
+# =====================================================================================
+
+schema = 1
+id = "RACE-16-refused-load-modded-kerbin"
+tier = "operator"
+description = "A race save is loaded on an install with Kopernicus: the load is refused with that reason before its first scene, the game stays at the main menu, and the race's part of the save is as it was."
+instanceProfile = "modded-compat"
+tags = ["race", "RACE-16", "refusal", "modded", "career"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "empty"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/career-no-unscored"
+slot = 1
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "ERROR", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "race16-refused" }, expect = "OK" },
+  { harness = "raceSave",      args = { op = "unchanged", save = "${runSave}" } },
+  { cmd = "FlushAndQuit",      expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career"]
+D19 = ["refused-load"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[RaceSites\\] Reconcile: scene=start-SPACECENTER applied=stock wanted=kerbin-equator-1/1 action=Refuse reason=kerbin-changed mod:Kopernicus[\\r\\n][\\s\\S]*?\\[Race\\] Race load refused: reason=kerbin-changed mod:Kopernicus path=MAINMENU->SPACECENTER save=fresh-career[\\r\\n]",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Race\\] Content check: ",
+  "\\[Race\\] Gate: race save ",
+  "\\[Race\\] Session: raceId=",
+  "\\[RaceSites\\] Sites applied: ",
+  "loadgame complete ",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

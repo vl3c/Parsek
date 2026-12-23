@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using Parsek.Tests.Generators;
@@ -129,6 +130,11 @@ namespace Parsek.Tests.Race.Sim
             return own.HasPendingFlight();
         }
 
+        public bool HasVessel()
+        {
+            return own.HasVessel();
+        }
+
         public int DiscardsByPlayer()
         {
             return own.DiscardsByPlayer();
@@ -206,6 +212,10 @@ namespace Parsek.Tests.Race.Sim
         internal int Discards;
         /// <summary>What the player did beside flying.</summary>
         internal int Booked;
+        /// <summary>A craft of the player is in the world.</summary>
+        internal bool Vessel;
+        /// <summary>The race mark in the save. An older save can have an older one.</summary>
+        internal ConfigNode Mark;
 
         // The PC.
         internal bool Joined;
@@ -234,7 +244,26 @@ namespace Parsek.Tests.Race.Sim
             Name = name;
             PlayerId = playerId;
             Clock = new FakeClock(now);
+            Mark = RaceLinkCodecTests.BuildLinkNode();
+            Mark.SetValue(RaceLinkCodec.KeyPlayerId, playerId);
             NewGame();
+        }
+
+        /// <summary>The space center the last scene was entered at.</summary>
+        internal int Site => int.Parse(Mark.GetValue(RaceLinkCodec.KeySiteSlot), CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Joins in the first look, as everybody does who joins at that moment, on site <paramref name="slot"/>.
+        /// </summary>
+        /// <param name="keepsRecord">Without the own copy of the join record a game settles no clash.</param>
+        internal void Join(bool keepsRecord, int slot = 2)
+        {
+            Mark = RaceLinkCodec.WithSlot(Mark, slot);
+            byte[] record = System.Text.Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.PlayerCfg(PlayerId, Name, slot: slot)));
+            store.Write(Name, RacePaths.SharedPlayer(PlayerId) + "/" + RaceManifestCodec.PlayerFileName, record);
+            if (keepsRecord)
+                Files.Files[RacePaths.OwnPlayer] = record;
+            Joined = true;
         }
 
         internal bool InScene => driver != null;
@@ -295,12 +324,13 @@ namespace Parsek.Tests.Race.Sim
             IRaceTransport transport = Transport;
             if (Plant == SimPlant.StandingBeforeItsFiles || Plant == SimPlant.StandingKeptBack)
                 transport = new PlantedTransport(Transport, Plant);
+            Mark = RaceSession.MarkNow(Mark, Files);
             driver = new RaceSyncDriver(Disk);
             // As RaceSession.StartSync does.
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
                 PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
-                Look = new StandingLook { DisplayName = Name, Look = 1, SiteSlot = 2 }, LastStandingDigest = local.LastStandingDigest,
+                Look = new StandingLook { DisplayName = Name, Look = local.Look, SiteSlot = Site }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
             NoteRivals();
@@ -338,6 +368,7 @@ namespace Parsek.Tests.Race.Sim
             own.Flights.Clear();
             own.Flights.AddRange(Flights);
             own.Pending = Flies;
+            own.Vessel = Vessel;
             own.Discards = Discards;
             // Planted: a scene change counts as something the player did.
             own.Booked = Booked + (Plant == SimPlant.LookTakenForPlayingOn && IsLoaded ? 1 : 0);

@@ -3,7 +3,8 @@
 Status line: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main). **S4a, S4b, S5
 and S6 flew on 2026-12-22: the space center can move, at a scene change, and the Start New window
 works.** Their answers are in "As flown" under each spike. S0 is done with them. S10a's half over the
-committed saves is done. S2 is next. Design sections covered: 12 (feasibility table and
+committed saves is done. S1b, S2, S3, S7 and S11 flew by 2026-12-23 (S7's report is not merged yet); left
+are S9, the rest of S10a, S10b, S12, the close-out S13, and S8 last. Design sections covered: 12 (feasibility table and
 "still to prove"), 15.11 (S8 to S10), 7.3 (sites), 7.4 (looks), 7.7 (flag replica, launch areas), 7.12
 (observable debug actions), 15.9 (file access on sync clients), 15.5 (flattened relative stretches),
 15.13 (costs). Phase R0.

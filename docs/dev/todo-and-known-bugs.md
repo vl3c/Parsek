@@ -1687,12 +1687,12 @@ S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 ## MP-SUIT-CHOICE-BLOCKED: in a race save stock's suit window offers no other suit [BUILT 2026-12-23, branch `mp/r5-14-suit-picker`; multiplayer R5-14, design 7.4]
 
 The window opens as always and the helmet, neck ring and suit light stay the player's. The suit buttons
-are grey, stock's suit label says "Set by your race look", and a choice that gets
+are grey, stock's suit label says "Your suit in this game", and a choice that gets
 through anyway is refused (`RaceSuitPickerPatches`). Opening the window also no longer puts a race
 kerbal who has never been outside in the first suit of the list, which stock does by itself.
 
-Gates: `RaceSuitPickerPatchTests`; in game `RaceLooks` `SuitChoiceIsBlockedInARaceSaveOnly` (never flown;
-RACE-9 hosts it). Owed: one look at the label's second line in the window.
+Gates: `RaceSuitPickerPatchTests`; in game `RaceLooks` `SuitChoiceIsBlockedInARaceSaveOnly`
+(RACE-9, green 2026-12-23). Owed: one look at the label's second line in the window.
 
 ## MP-OWN-CREW-SUITS: in a race save the player's own kerbals wear his suit, `RaceLooks` [BUILT 2026-12-23, branch `mp/r5-11-own-suits`; multiplayer R5-10 and R5-11, design 7.4]
 
@@ -2202,12 +2202,14 @@ open queue to the flights behind it.
 
 Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, passed on the PC on 2026-12-23.
 
-## RACE-OVERLAY-WRITER: the race overlay's files have no writer yet, so no lane can use `[fixture.raceOverlay]` [FILED 2026-12-23 by multiplayer T-48's first half, branch `mp/t-48-race-overlay`; harness, M]
+## ~~RACE-OVERLAY-WRITER: the race overlay's files have no writer yet, so no lane can use `[fixture.raceOverlay]`~~ [DONE 2026-12-23, branch `mp/t-41-t-42-lanes`, multiplayer T-48's second half; harness]
 
-Staging reads `fixtures/race-overlay/<name>/slot<N>/` (`harness/lib/raceoverlay.py`). Owed: an env-gated
-xUnit writer that builds each seat through the mod's own create and join code with
-`RaceCreateRequest.TestGame` set, a currency test that compares every committed overlay with a fresh
-write, and the first overlay (slots 0 and 1 for T-53). It waits for R1-12 and R1-23.
+`Source/Parsek.Tests/Generators/RaceOverlays.cs` makes each overlay through the mod's own start over
+(`RaceJoinPlan`) and codecs, as a test game; `RaceOverlayTests` compares the committed files with a fresh
+write (`PARSEK_WRITE_RACE_FIXTURES=1` writes them). First users: RACE-15, RACE-16, RACE-17, all never
+flown. An overlay names the content table by its id in the writer, so a newer table moves none.
+
+Owed: slots 0 and 1 over `cs-career-mc1`, with T-53.
 
 ## MP-RIVAL-PAYLOAD-LOADER: reads a rival's files into a `RivalFlight` and makes its relative stretches body-fixed, `RivalFlightLoader.TryLoadPayload` [BUILT 2026-12-22, branch `mp/r3w-04-rival-payload`; multiplayer R3W-04, design 7.7; no player-visible change, nothing loads one in play until R3W-10]
 
@@ -2481,7 +2483,8 @@ Not told: a game whose tech tree differs says so before it loads (MP-RACE-CONTEN
 do not repeat it; and what a kerbal carries in his own inventory is not read, like in the design's
 rule, which goes by the ghost snapshot.
 
-Owed: T-41's RACE-15 (a launch with an uncounted part, a dock with another), once a table is committed.
+Owed: the first flight of RACE-15 (a launch with an uncounted part; authored 2026-12-23), once a table is
+committed; a dock with another such part, which no lane has.
 
 Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
 
@@ -2514,13 +2517,13 @@ Decided in it:
   loaded values at every question, `RaceContentCheck.WithWorld` compares within 0.1 percent, in Sandbox too.
   Not caught: drag shapes edited in `PartDatabase.cfg`, terrain, a slider moved during a flight (spike S9).
 
-Owed: RACE-9 with these two cells (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`); once a table is committed, the second `Game.Start` after
-Continue at the main menu (SITES-2, T-41's RACE-15), the refused load (T-42's RACE-17), and the
+RACE-9 has flown green with these two cells (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`, `2026-12-23_1006`). Owed: once a table is committed, the second `Game.Start` after
+Continue at the main menu (SITES-2), the refused load (RACE-17, authored 2026-12-23), and the
 question on the Create and Join pages (a step of RACE-19 on an install that differs).
 
 Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
 
-## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; lane RACE-21 flown green 2026-12-23, `2026-12-23_0648`]
+## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, whose notes came 2026-12-23 on `mp/r1-26-continue-notes`, design 7.1, 7.2; lane RACE-21 flown green 2026-12-23, `2026-12-23_1011`]
 
 What: `Controllers/ParsekRaceMenu.cs` puts `UI/RaceSetupDialog.cs` behind the main menu's Start New.
 Singleplayer calls what the button called before; Multiplayer opens the setup dialog's first page.
@@ -2563,8 +2566,8 @@ Cancel", build c09702588), flown green since (`2026-12-23_0648`):
 Fixed on `mp/r1-picture-flaws` (2026-12-23) from the pictures of RACE-21 `2026-12-23_0648`:
 
 - "Check again" touched both edges of its button: stock never widens a button that has a width. Each
-  button now grows to its text and stock's margin of 8, a player's name is cut inside its own, and
-  RACE-21 measures every button on every page.
+  button now grows to its text and a margin, a player's name is cut inside its own, and RACE-21
+  measures every button on every page.
 - Join's second page counted the players twice: the answer of the first page came along. A page's
   answer is now dropped when the page changes, so an old one is not there on a later visit either.
 - Create and Join showed no answer beside "Check" at UI scale 1.5 because the test never pressed Check
@@ -2574,11 +2577,29 @@ Fixed on `mp/r1-picture-flaws` (2026-12-23) from the pictures of RACE-21 `2026-1
   beside them. RACE-21 compares the two.
 - `r114-start-new-singleplayer` showed the choice another cell had picked, which the window remembers.
 
-Left for R1-26: whether the shared folder is there and when it was last shared, and the note for a
-copied save whose sharing is paused.
+The rest of R1-26 (2026-12-23, branch `mp/r1-26-continue-notes`):
+
+- **The page itself picked the save without its files** (RACE-19 and RACE-21, `2026-12-23_1007` and
+  `_1011`): it took the last played save that loads. It takes the last played one without a note, or none.
+- **Two notes joined:** the shared folder is not found, and two saves of the same game and player. The
+  folder is asked for once per row, one a frame, after the rows are up. No file says which of two such
+  saves is the copy, so each names the other; the paused sharing is R3E-20's.
+- **A folder on a network is not asked for and gets no note.** Windows can hold the question for many
+  seconds, Parsek starts no thread, and the plan allows none before Q-18 is answered. Windows is asked what
+  that one drive letter is (`GetDriveTypeW`): Mono's `DriveInfo` asks every drive first, also one whose PC
+  is off, and throws for a letter nothing has, so that save looked in order. RACE-21's save with the missing
+  folder now names a free letter.
+- **"Check again" still had about 3 px a side:** 8 is what stock leaves on both sides together. A button
+  now gets the room stock's Cancel has around its word, and RACE-21 compares the two.
+- **A save cut off while `local.cfg` was swapped is read right:** the old file is read under its `.bak.`
+  name, and only the started game puts it back.
+- **Texts about the multiplayer game say "game", not "race".** "Space Race" stays the window's name.
+
+Owed: a flight of RACE-19 and RACE-21 with the new checks. The last sync beside "Last played" shows once
+the sync driver writes `lastSyncRealTime`.
 
 Gates: `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSaveListingTests`; in game the category
-`RaceSetupMenu` (RACE-21, flown green 2026-12-23).
+`RaceSetupMenu` (RACE-21).
 
 ## MP-RACE-CREATE: Parsek creates a race and the save it is played in [BUILT 2026-12-22, branch `mp/r1-10-create-race`; multiplayer R1-10, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=create` reaches it until the setup dialog (R1-15)]
 
@@ -2857,9 +2878,9 @@ Decided in it:
   fails counts as shared. All of it lies in the shared folder, so every PC seats the same four, and a
   late record with an early join time never pushes out a player who has shared.
 - **Of two on one site the later one moves before his first launch** (owner, 2026-12-22). The rule
-  is `RaceSlots.Settle`: join time, then player id; whoever has shared stays. A launch that is not
+  is `RaceSlots.Settle`: join time, then player id; whoever has flown stays. A launch that is not
   shared yet is known to the player's own PC only: it ends his own move and changes no seat.
-  `moveToSlot` of `RaceCommand action=status` tells it.
+  `moveToSlot` of `RaceCommand action=status` tells it. The move is MP-LATER-JOINER-MOVES.
 - **A join never ends as the second player at a site.** Somebody who was there first, or who has
   shared from it, keeps it: the joiner is undone (`seat-taken`) and tries the next free site, and
   with none left he is refused (`race-full`).
@@ -2876,11 +2897,51 @@ Decided in it:
 - **Install differences are told by name** and refuse nothing, except Making History when the race
   uses the other launch sites.
 
-Owed: R1-27 moves a seated player's own mark to `moveToSlot`; once standings carry a look block, starting over must take the name, look and
-site from the newest standing, not from `player.cfg`; the in-game proof, lane RACE-1 (T-13).
+- **A player in the shared folder is who his newest standing says** (since MP-LATER-JOINER-MOVES): the name,
+  look and site of a seat come from it (`RacePlayerFolders.Read`), from `player.cfg` where none reads.
+
+Owed: the in-game proof, lane RACE-1 (T-13).
 
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
 `RaceDifficultyTests`, `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`.
+
+## MP-LATER-JOINER-MOVES: of two who joined at the same moment on one site, the later one moves [BUILT 2026-12-23, branch `mp/r1-27-later-joiner-moves`; multiplayer R1-27, design 7.3; in-game cell never flown]
+
+What: two friends who join before either's file has reached the other can get the same space center. At the
+first look at the shared folder that shows it, the later one (join time, then player id) gets the first free
+one and is told so: `Ana joined at the same moment and has space center 3. Yours is now space center 2, from the
+next scene on.` The numbers are those of the join page. Once he has launched both stay, and each is told once.
+
+How it is made:
+
+- **Flown decides, not shared.** Everybody writes an empty standing right after the join, before he can know of
+  the other, so "has shared" would have pinned both. For another player it is a flight in his newest standing
+  (`PlayerManifest.HasFlown`). For the player himself it is that, a committed or held-back flight, or a craft of
+  his in the world (`ParsekRaceBoot.HasOwnVessel`). While a mission is flown or waits for its merge the import
+  does not conclude, and in a rewatch nothing is written, so nothing moves then.
+- **The move is one note, `MOVED { playerId siteSlot }` in `local.cfg`**, written by the driver
+  (`RaceSyncDriver.Move`) before the message and the standing. When it cannot be written nothing has happened
+  and the next poll finds the clash again.
+- **One place puts it into a mark: `RaceSession.MarkNow`.** Whoever takes a mark from a game asks it:
+  the gate at each scene request, at a game's start and after the load, and the race scenario, which saves the
+  mark with the new site from then on. The scene that stands stays as it was built.
+- **A quickload to before the move opens at the new site**, without a second message and without another
+  standing: no load takes `local.cfg` back, and everybody else has been told the new site. The mark in
+  the old save is not used for the site again. A note of another player id (a file copied by hand) is ignored.
+- **Not while the shared folder has more of him than this save** (he started over): the save cannot tell
+  then whether he has launched.
+- A same look is settled in the same pass, and one standing says both.
+
+When the files arrive one by one, who gets which free site can depend on the order; nobody ends on a taken one.
+From the same files every PC gives the same answer. Left as it is: a rocket launched and recovered with recording
+off leaves nothing behind, so its player still moves, and the others do not know of a craft without a flight.
+
+Gates: `RaceSlotsTests`, `RaceSessionTests`, `RaceSitesTests.AfterAMove_EveryWayIn_LeadsToTheNewSite`,
+`RaceSyncImportTests`, `RaceSyncSimulatorTests` (five told cases, and the drawn runs of `SimShape.Race`, whose
+players join on one site in one look), `RaceJoinPlanTests.WhoeverMoved_CountsWhereHeIsNow`. In-game cell
+`RaceExchange.AMoveCountsFromTheNextScene` on RACE-9.
+
+Owed: RACE-9 with it; two real PCs that join at once.
 
 ## MP-RACE-FORMATS: the race formats are registered and frozen in a golden folder [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-12; no player-visible change]
 
@@ -3120,6 +3181,50 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
 Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
 loaded from the save's own files; every number field of every row is judged alike by writer and loader).
 
+## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, NEVER FLOWN, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
+
+`RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana
+commits a flight in which stock pays her the first orbit of Kerbin, Bob joins, receives it and has her date on
+his board, Ana loads her save from before the flight and plays on, and the flight and the date leave the race.
+`RaceCommand action=sync` waits for the exchange instead of a dwell. `Race6LaneLogTests` plays the lane on two
+saves and a shared folder on the disk.
+
+She gets to orbit by `CheatTeleport op=orbit-direct`, 10 s instead of the ten minutes of a flown ascent. The price: the
+date carries the teleport's mark, so nobody holds the row and it gives no points.
+
+**Next:** its first flight. The sharing code it needs is in `multiplayer` (pull request #3525).
+
+**FOLLOW-UP, the rest of the second form (T-28).** Each step waits for what it reads:
+
+- Ana's ghost in Bob's game, starting at site 0 (`ListHandles kind=rivals` in the flight scene): R3W-22, which
+  hands an imported flight to the ghosts.
+- A row that somebody holds, its points, and the loss of both: a flight with no other tool than the seam's own,
+  which may score in a test game. That is a flown orbit (the kRPC mission of CS-4).
+- Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`).
+- A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
+- The structure facets of the race evaluator (T-21): declared, report-only; to be armed after two reading runs.
+- `RaceCommand action=offline|online` (T-19's other half) is not built: RACE-8 (T-25) needs it, RACE-6 does not.
+
+## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [OPEN, found 2026-12-23 with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
+
+Both are pinned as they are today by a `Today_...` test in `RaceSyncImportTests.Joined.cs`, to be turned round
+with the fix.
+
+1. **"N shared flights left the game" is shown in a flight.** `RaceSync.Export.cs` adds it whenever a new own
+   standing without them is written, and `RaceSyncDriver.Post` shows every message in every scene. A player who
+   loads a quicksave in flight and commits there reads it during the flight, while the shared folder still has
+   the flights until the flight scene ends. Design 7.5: told once, after the load.
+   **Fix:** keep it in the result until a run outside a flight, or until the standing is copied out.
+2. **A commit whose files are saved later waits.** `EffectiveState.ContentToken` reads ids, ends and ledger
+   rows, not `Recording.FilesDirty`. A flight held as `files-dirty` is therefore not looked at again when the save
+   clears it: at the Space Center it waits for the next minute's poll, and holds the import so long
+   (`own-flight:files-dirty`); in a flight, which has no polls, until something else changes or the scene ends.
+   It loses nothing. **Fix:** let the token count the unsaved flights.
+
+Three more were found and are right in the joined code, each now with a test there: a newcomer or a fifth player
+who flew before the first import still gets it, an import that a scene cut off does not keep `Leave` busy, and a run
+without an import keeps the rivals on the board.
+
 ## MP-SYNC-TICKS: a flight goes out as soon as it is committed, and a look at an old save changes nothing [BUILT 2026-12-23, branch `mp/r3e-17-sync-ticks`; multiplayer R3E-17, design 7.5; no player-visible change: race saves only, and no rival is shown yet]
 
 What: `RaceSyncDriver` works for as long as a scene of a race save lasts. It shares at the scene's start,
@@ -3230,7 +3335,7 @@ Decided in it:
 - **The fifth player shares nothing** (`no-seat`) and is told once.
 - **A look that an earlier joiner has is changed**, in `local.cfg` and in the next standing. A shared space
   center is only told, once nobody will move.
-- **"N shared flights left the race" counts missions**, so a Re-Fly is none, also while its new files are not
+- **"N shared flights left the game" counts missions**, so a Re-Fly is none, also while its new files are not
   ready.
 
 - **Nothing is taken in while `ImportHold` says no** (MP-SYNC-TICKS). An answer that comes then is dropped and
@@ -3241,8 +3346,8 @@ Decided in it:
 
 A withdrawal outlives the visit of the save, and a changed file marks its player, since MP-WITNESS.
 
-Owed: R3E-21 (nothing is pruned from `rivals/`, `incoming/` and part files included); R1-27 (the later joiner's
-move and its message); R4-09 (a reader of the driver's last `SyncResult`, "receiving n of m"); R6-06 (the
+Owed: R3E-21 (nothing is pruned from `rivals/`, `incoming/` and part files included); R4-09 (a reader of the
+driver's last `SyncResult`, "receiving n of m"); R6-06 (the
 milestones of a newer-format standing); with MP-RIVAL-STORE, whoever shows a verdict cleans its names or
 takes `RivalCache.ReadVerdicts`.
 
@@ -3304,7 +3409,7 @@ R3E-29's to decide.
 Since MP-WITNESS `RaceSim.Rival` answers with the import's own verdict.
 
 Owed: R3E-20 and R3E-29 (end what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs, a lost race
-directory); R1-27 (its case).
+directory).
 
 Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
 `RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.

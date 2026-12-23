@@ -119,7 +119,7 @@ namespace Parsek
                 if (!rival.IsNew || unseated.Contains(rival.PlayerId))
                     continue;
                 rival.IsNew = false;
-                result.Messages.Add(NameOf(AsNow(rival)) + " joined the race");
+                result.Messages.Add(NameOf(AsNow(rival)) + " joined the game");
             }
             if (own != null && seated.Contains(own))
                 NoteClashes(seated, own, result);
@@ -132,9 +132,7 @@ namespace Parsek
         /// <summary>The record brought up to date with the standing in effect, as <see cref="RaceSlots"/> wants it.</summary>
         private static PlayerManifest AsNow(RivalState rival)
         {
-            PlayerManifest record = rival.Record;
-            return rival.Shared == null ? record
-                : record.AsNow(rival.Shared.Look.DisplayName, rival.Shared.Look.Look, rival.Shared.Look.SiteSlot, true);
+            return rival.Shared == null ? rival.Record : rival.Record.AsIn(rival.Shared);
         }
 
         private PlayerManifest ReadOwn()
@@ -146,8 +144,11 @@ namespace Parsek
                 own = ReadRecord(bytes, self.PlayerId, out reason);
             if (own == null)
                 Warn("own join record not used, reason=" + reason);
-            return own?.AsNow(self.Look.DisplayName, self.Look.Look, self.Look.SiteSlot, Poll.HighestSeq > 0 || !Poll.StandingsListed && self.HadShared);
+            return own?.AsNow(self.Look.DisplayName, self.Look.Look, self.Look.SiteSlot, Poll.HighestSeq > 0 || !Poll.StandingsListed && self.HadShared,
+                HasSharedAFlight);
         }
+
+        private bool HasSharedAFlight => self.Mirror.Latest != null && self.Mirror.Latest.Recordings.Count > 0;
 
         /// <summary>
         /// The join record goes beside the rival's first standing, so the cache alone can name him. Until it is
@@ -176,7 +177,7 @@ namespace Parsek
         private void NoteClashes(List<PlayerManifest> seated, PlayerManifest own, SyncResult result)
         {
             bool hasLaunched = result.PublicState != null && result.PublicState.Recordings.Count + result.PublicState.NotReadyTrees.Count > 0
-                || self.Mirror.Latest != null && self.Mirror.Latest.Recordings.Count > 0;
+                || HasSharedAFlight || ports.Own.HasVessel();
             RaceClash clash = RaceSlots.ResolveClashes(seated, own.PlayerId, hasLaunched);
             if (clash.LookChanged)
             {
@@ -184,14 +185,23 @@ namespace Parsek
                 result.NewLook = clash.Look;
                 result.Messages.Add(NameOf(other) + " already has your look. Yours changes at the next load.");
             }
-            if (clash.SameSiteAs == null)
+            // With more in the shared folder than this save knows of (he started over), it cannot tell whether he
+            // has launched, and nothing it says would go out.
+            if (clash.SameSiteAs == null || Poll.HighestSeq > self.Mirror.HighestSeq)
                 return;
-            // Who has not launched moves away, which is no clash that stays.
             PlayerManifest neighbour = seated.Find(p => p.PlayerId == clash.SameSiteAs);
             Warn(string.Format(CultureInfo.InvariantCulture, "same space center: player={0} later={1} moveTo={2}",
                 neighbour.PlayerId, clash.LaterAtSite, clash.MoveToSlot));
+            if (clash.MoveToSlot >= 0)
+            {
+                result.NewSlot = clash.MoveToSlot;
+                result.NewSlotMessage = NameOf(neighbour) + " joined at the same moment and has " + RaceSetupText.NumberOfSlot(own.SiteSlot)
+                    + ". Yours is now " + RaceSetupText.NumberOfSlot(clash.MoveToSlot) + ", from the next scene on.";
+                return;
+            }
+            // A later joiner who has not launched moves away, which is no clash that stays.
             string key = ToldSameSitePrefix + neighbour.PlayerId;
-            if ((clash.LaterAtSite ? hasLaunched : neighbour.HasShared) && !told.ContainsKey(key))
+            if ((clash.LaterAtSite || neighbour.HasFlown) && !told.ContainsKey(key))
                 Tell(result, key, NameOf(neighbour) + " has the same space center as you. You both keep it.");
         }
 

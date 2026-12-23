@@ -86,8 +86,8 @@ written it refuses a folder that is not a `*_race` folder inside `harness/result
 (symlinks resolved, `..` refused, an absolute path elsewhere refused, no link
 inside the folder) and a name `[fixture.race]` could not stage, and it checks the
 folder against its listing and against the shared-folder grammar `raceparse`
-reads (`race_folder_problems`; the chain facets wait for T-21, see
-`race_chain_facets`). The save half is the ordinary harvest above, with one prune
+reads (`race_folder_problems`), and what every player shared must hold together
+(`race_chain_facets`). The save half is the ordinary harvest above, with one prune
 added for every race save: the rebuildable rival cache `Parsek/Race/rivals/`
 (design 4.4: a cache, never part of the save) is never copied, so no rival
 `.prec.txt` lands where `OptimizerTransferCohesionTests` globs `fixtures/saves/`.
@@ -117,6 +117,7 @@ if _HARNESS_LIB not in sys.path:
 
 import hlib  # noqa: E402
 import raceparse  # noqa: E402
+import racestructure  # noqa: E402
 
 _FIXTURES_SAVES = os.path.join(_HARNESS_ROOT, "fixtures", "saves")
 # The race harvest: where a run's race folder snapshot may come from, and where the
@@ -1088,16 +1089,15 @@ def race_listing_problems(listed: Dict[str, Tuple[int, str]],
     return problems
 
 
-def race_chain_facets(listing: Sequence[str]) -> Tuple[str, str]:
-    """``(status, detail)`` of the per-player standing chain of a race folder.
-
-    The plug point for T-21's structure facets (chain intact, latest complete seq,
-    seq gaps, payload completeness): `raceparse` reads the folder grammar today but
-    no standing, so this answers "unchecked" and the harvest logs it. When T-21
-    lands, this calls its facets over the folder and a broken chain becomes a
-    problem `check_race_folder` refuses."""
-    return ("unchecked", "raceparse has no chain facets yet (multiplayer T-21); "
-                         "%d file(s) not chain-checked" % len(listing))
+def race_chain_facets(folder: str) -> Tuple[List[str], str]:
+    """``(problems, summary)`` of what the players of a race folder shared, from the
+    structure facets of the raceParse row (``racestructure``): a broken chain, a standing
+    the game refuses, a file that is missing or has other bytes than it should is a problem
+    `check_race_folder` refuses. Gaps and a half-arrived newest standing are normal in a
+    shared folder, so the summary says them."""
+    files, problems = raceparse.read_save_tree(folder, skip_race=False)
+    found, summary = racestructure.folder_problems(files)
+    return list(problems) + found, summary
 
 
 def race_folder_problems(listing: Sequence[str]) -> Tuple[List[str], Tuple[str, ...], str]:
@@ -1152,8 +1152,8 @@ def _race_rows(root: str, rels: Sequence[str]) -> Dict[str, Tuple[int, str]]:
 def check_race_folder(folder: str, name: str, force: bool) -> RaceFolderCheck:
     """The --race-folder gate, run BEFORE anything is written. The name, the
     path containment, a link inside the folder and a folder that cannot be listed
-    whole are refused even with --force; a listing mismatch or a grammar problem
-    is refused unless --force (diagnostics only, like every gate of this tool)."""
+    whole are refused even with --force; a listing mismatch, a grammar problem or a
+    broken chain is refused unless --force (diagnostics only, like every gate of this tool)."""
     problem = race_name_problem(name) or race_folder_path_problem(folder, _RESULTS_DIR)
     if problem:
         raise SystemExit("harvest: race folder refused: " + problem)
@@ -1180,9 +1180,10 @@ def check_race_folder(folder: str, name: str, force: bool) -> RaceFolderCheck:
                         "race snapshot)" % listing_path)
     grammar, skipped, summary = race_folder_problems(listing)
     problems.extend(grammar)
-    chain_status, chain_detail = race_chain_facets(listing)
+    chain, chain_summary = race_chain_facets(real)
+    problems.extend(chain)
     log("race folder %s: files=%d %s" % (real, len(actual), summary))
-    log("race folder chain: %s (%s)" % (chain_status, chain_detail))
+    log("race folder chain: %s" % chain_summary)
     for rel in skipped:
         log("race folder: skipping safe-write leftover %s" % rel)
     if problems:

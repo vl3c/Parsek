@@ -275,6 +275,27 @@ namespace Parsek.Tests
             Assert.Equal("True", l.Show.GetValue("flags"));
         }
 
+        [Theory]
+        [InlineData("p_fedcba9876543210fedcba9876543210", "3", 3)]
+        [InlineData("p_fedcba9876543210fedcba9876543210", "4", -1)]
+        [InlineData("p_fedcba9876543210fedcba9876543210", "x", -1)]
+        [InlineData("p_0edcba9876543210fedcba9876543210", "3", -1)]
+        [InlineData(null, "3", -1)]
+        [InlineData("p_fedcba9876543210fedcba9876543210", null, -1)]
+        public void TheSiteHeMovedTo(string player, string slot, int read)
+        {
+            ConfigNode node = InMemoryRaceFolder.LocalCfg(), moved = node.AddNode("MOVED");
+            if (player != null)
+                moved.AddValue("playerId", player);
+            if (slot != null)
+                moved.AddValue("siteSlot", slot);
+            Assert.Equal(read, RaceManifestCodec.ReadMovedSlot(Local(node).Moved, "p_fedcba9876543210fedcba9876543210"));
+            // Whatever it says, no change of another setting takes it away.
+            ConfigNode written = RaceManifestCodec.WriteLocal(Local(node).Copy()), again = RaceManifestCodec.WriteLocal(Local(node), node);
+            Assert.Equal(moved.ToString(), Assert.Single(written.GetNodes("MOVED")).ToString());
+            Assert.Equal(moved.ToString(), Assert.Single(again.GetNodes("MOVED")).ToString());
+        }
+
         /// <summary>A save that lost its files keeps the folder before anybody knows the name.</summary>
         [Fact]
         public void NoKeyIsRequired()

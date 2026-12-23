@@ -1,7 +1,7 @@
 # The board and the rules (R4, R6) - implementation plan
 
-Status: PLAN (2026-11-14, reviewed 2026-12-22). R4-08 is merged; R4-01 with R4-02 is being built;
-the rest waits for the export. Design sections covered: 6.5, 6.6, 7.8, 7.9, 7.10, 7.11, 7.12 (the scoring and display
+Status: IN PROGRESS (2026-11-14, reviewed 2026-12-22). By 2026-12-23 phase R4 is merged but for R4-07,
+Sync now of R4-09 and the camera half of R4-11 (deferred); of R6, R6-01 and R6-05 are in review (#3541). Design sections covered: 6.5, 6.6, 7.8, 7.9, 7.10, 7.11, 7.12 (the scoring and display
 half), 7.13, 7.14, section 8 cases 7, 10, 11, 12, 14, 19, 20, 21, 28, section 11 (board,
 verification, no retakes, end date, two dates), 15.10 (checks pipeline, house rules as functions),
 15.12, 15.14 (the GUI gates and the uncalled ratchet), addition A6, and the 2026-11-15 rulings on
@@ -767,7 +767,7 @@ date scores or not. Parsek's other windows keep the plain skin.
     starts, because that is where a rewind has to go.
   - The hover strip holds 248 characters. The date, the points and the marks are always said; the way
     to see the flight, the other dates and the length of a race day follow in that order as far as
-    they fit. So the length of the day is now the last sentence, "A race day is 6 hours."
+    they fit. So the length of the day is now the last sentence, "A game day is 6 hours."
   - The words are made anew once a second while the window is open. The cells are in
     `RaceBoardPresentationTests`.
 

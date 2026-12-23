@@ -898,6 +898,9 @@ RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the sav
                               Continue shows it (7.2)
   firstImportDone: bool     - the first import after joining has completed; until it
                               has, this game writes no standing (7.5)
+  MOVED { playerId siteSlot } - the site this player moved to as the later of two who
+                              joined at the same moment (7.3); it goes before the
+                              siteSlot of the race mark in every save of this folder
   TOLD { ROW id ut holders ... } - who held each first when the player was last told,
                               so that a change made while the game was closed is
                               still announced, once (7.8)
@@ -1471,7 +1474,7 @@ player count to set. Join works at any time while a seat is free: an hour after 
 created or two months in. Sharing the folder is the invitation. Nothing changes in anyone
 else's save when somebody joins: their site's buildings were already standing in every game,
 so the newcomer only adds a column to the board, ghosts to the sky and one on-screen message
-at the next sync ("Dan joined the race"). What a late joiner gets:
+at the next sync ("Dan joined the game"). What a late joiner gets:
 
 - A fresh save at day 1, like everyone. Game dates stay comparable because every save starts
   at day 1; the newcomer is behind only in real time.
@@ -1640,9 +1643,12 @@ race mark, vessels stand on it, and a load must find it where the save left it. 
 - *The same site* (owner, 2026-12-22): the later joiner (by
   `joinedRealTime`, ties by player id, so every game picks the same one) moves to the first free
   site, as long as they have not launched anything, and one message says so. The new site goes
-  out in their next standing, and their buildings stand there from the next scene on. Has the
-  later joiner launched already, both keep the site and each is told once: it only means that
-  their ghosts overlap on the pad.
+  out in their next standing, and their buildings stand there from the next scene on. The move is
+  kept in `local.cfg`, which no load rolls back, so a save from before it opens at the new site
+  too. Launched means a flight, kept or waiting, or a craft in the world; of another player it is
+  a flight in their newest standing, because everybody shares an empty one right after joining.
+  Has the later joiner launched already, both keep the site and each is told once: it only means
+  that their ghosts overlap on the pad.
 - *The same look:* the later joiner's look is changed to the first free one, with one
   on-screen message. A look is cosmetic and lives outside the save file (6.1), so this is
   safe at any time; their kerbals are re-dressed once, at the next load.
@@ -1906,7 +1912,7 @@ kerbals. A look is therefore always available and always distinct, with or witho
   dialog both show, so one block covers every place (found by decompile; the task that
   blocks the picker, plan, looks phase, re-checks it). The block is a stock-control
   annotation under the standing exception: the suit buttons' own disabled state, with the
-  reason "Set by your race look" on those same controls, and a click-block
+  reason "Your suit in this game" on those same controls, and a click-block
   on the suit choice that reads the same predicate, so a click that reaches it anyway changes
   nothing.
   In a single-player save the picker is untouched.
@@ -1985,7 +1991,7 @@ flight that was merged and is not superseded, retired or discarded. So:
   old save and going back to the newest one leaves the race untouched. A save with a flight that was never
   shared is always shared: the player had played on in it, and the game ended before it could be. A date that comes back that
   way keeps the standing it first appeared in (`since`, 7.11). The player is told once, after the
-  load: "2 shared flights left the race", because under the no-retakes rule a dropped first may not
+  load: "2 shared flights left the game", because under the no-retakes rule a dropped first may not
   be retakable (7.11).
 - A rewind changes nothing by itself: committed flights in the player's future are still
   theirs and stay shared.
@@ -3163,7 +3169,7 @@ is the one place where what a machine remembers decides what it scores (principl
 | Rival cache deleted or damaged | Rebuilt from the folder at the next sync | None; the witness log restarts, so earlier changes to a rival's history can no longer be noticed by this machine |
 | A rival standing changed after it was seen, or its chain does not connect | Not applied; the last good state stays and keeps scoring; the window says files in that player's folder were changed, with the reason; that player's own game repairs it at its next sync, and once it is repaired it applies and the mark goes | None |
 | The local player's subfolder was changed by someone else | Files this game wrote are put back; a standing it did not write is superseded by a fresh one with a note (7.15); one on-screen message. The same files changed again after two put-backs: the game stops putting them back and says the folder is being written from two computers (8 case 3; owner, 2026-11-15); Sync now or the next load tries again | None |
-| A load rolls the save back | The rival store is unaffected; once the player does something new there, the next export is a fresh snapshot of that state (7.5); one message says how many shared flights left the race | The dropped flights leave the race, as they left the save |
+| A load rolls the save back | The rival store is unaffected; once the player does something new there, the next export is a fresh snapshot of that state (7.5); one message says how many shared flights left the game | The dropped flights leave the race, as they left the save |
 | The local race directory beside the save is gone | Settings asks for the shared folder again; the own mirror is rebuilt from it before anything is shared, so every date keeps the standing it first appeared in, and then the rival cache | None; the witness log restarts |
 | The save was restored from an older backup | Plays on; numbering continues from the folder; the next export is a snapshot of the restored state | Flights made after the backup leave the race |
 | Race manifest missing from the folder | When the player's own subfolder is there, their game puts `race.cfg` back from its local copy at the next sync; every player's game does, not only the creator's. In a folder with neither, the save keeps playing on its `RaceLink` (sites, ladder, mode) and sharing pauses with a status note: it is a wrong or a fresh folder (7.2) | None |
@@ -4081,7 +4087,7 @@ The sizes and the order of the prerefactors are in 15.11.
 
 | State | Where | Lifetime | Rule |
 |-------|-------|----------|------|
-| `RaceLink` | Its own scenario node in the save (6.2) | the save | Holds only identity and choices that never change (race id, player id, site, table ids, date unit; the site can change once, before the first launch, 7.3), and its own format number `raceLinkFormat` (the `race-link` row of `SaveFormat.cs`). So every load kind (cold, quickload, rewind, Re-Fly, revert) can take it from the loaded save with no special case; `LoadReconcilePolicy` gets one row saying so. The gate reads it from the game's scenario node list, which exists before any scene is built |
+| `RaceLink` | Its own scenario node in the save (6.2) | the save | Holds only identity and choices that never change (race id, player id, site, table ids, date unit; the site can change once, before the first launch, 7.3: `local.cfg` says so and `RaceSession.MarkNow` puts it into the mark), and its own format number `raceLinkFormat` (the `race-link` row of `SaveFormat.cs`). So every load kind (cold, quickload, rewind, Re-Fly, revert) can take it from the loaded save with no special case; `LoadReconcilePolicy` gets one row saying so. The gate reads it from the game's scenario node list, which exists before any scene is built |
 | `RaceSession` | memory | one scene of the loaded save | Built by the race scenario module's load in each scene, from `RaceLink` and `local.cfg`, and dropped in its `OnDestroy`; its one static, `RaceSession.Current`, is tagged `scene` in `scripts/arch/lifetimes.toml` |
 | The child of the race scenario node: `RACE_FACTS` (whether test tooling ran, `testTooling`; the debug-menu completions, `DEBUG_COMPLETION` rows; the save marks that no ledger row carries, 7.12) | the race scenario node, through the `IRaceScenarioChild` hook | the save | It has its own `LoadReconcilePolicy` row: a cold load and a quickload take the loaded save's copy; a plain rewind, a Re-Fly start and a discarded Re-Fly take the union of memory and the loaded save, because what the player did goes on through them and a mark must not get lost while its cause stays. A child the build does not know is kept verbatim. No suit state is kept: the suit is locked to the look and every load dresses the roster (7.4) |
 | Rival store | memory | the loaded save, rebuilt each scene | Replaced whole, never edited in place |

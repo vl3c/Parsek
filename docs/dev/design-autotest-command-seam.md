@@ -809,7 +809,7 @@ the updates below record how each verb arrived.
 > Update (RaceCommand, 2026-12-22): one ADDITIVE verb, `RaceCommand action=status`, taking the
 > table to **77 implemented / 4 reserved**: what Parsek knows of the multiplayer race of the loaded
 > save, and the seats of its shared folder (multiplayer R1-08, R1-09). Full contract below
-> (`#### RaceCommand`).
+> (`#### RaceCommand`). T-12 adds `action=set-folder` and T-19 (2026-12-23) `action=sync`, no verb.
 
 > Update (RaceSetup, 2026-12-22): one ADDITIVE verb, `RaceSetup action=create`, taking the table
 > to **78 implemented / 4 reserved**: a multiplayer race made in a shared folder, with the save it
@@ -6347,10 +6347,10 @@ are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbi
 **Why.** A race lane has to read what Parsek made of the save's race mark, this PC's race settings
 and the shared folder without a window to look at.
 
-**Grammar.** `cmd=RaceCommand action=status`, or `cmd=RaceCommand action=set-folder path=<absolute
-path>`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
-driver-arg, and so is `missing-arg path`. `sync`, `offline` and `online` are planned (T-19).
-SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
+**Grammar.** `cmd=RaceCommand action=status`, `cmd=RaceCommand action=set-folder path=<absolute
+path>`, or `cmd=RaceCommand action=sync`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
+driver-arg, and so is `missing-arg path`. `offline` and `online` are planned (T-19).
+SINGLE-PHASE but for `sync`, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
 `set-folder` writes; `recording` post-mission role.
 
 **`set-folder`.** In a running race it names the shared folder again, as the player does in Settings
@@ -6366,6 +6366,20 @@ runs), `other-race`, and `RaceSetup`'s words for the rest (`folder-path-unsafe`,
 `folder-unreadable`, `folder-no-race`, `folder-has-players`, `race-unreadable`, `race-format-newer`,
 `file-not-readable`, `race-frozen`), `own-files-unreadable <file>` (the save lost the copy the
 folder needs) and `local-format-newer` (a newer Parsek wrote `local.cfg`). ERROR: `local-not-written <why>`, `folder-not-written <why>`. In a spec `path` takes `${raceShared}` only.
+
+**`sync` (TWO-PHASE).** Waits until the exchange of this scene (`RaceSyncDriver`) has nothing left to
+do. It starts no poll and shares nothing by itself: a scene begins with a poll, and one second after
+the player did something the exchange sees it, so a lane issues `sync` after a load and after each such
+step. It answers when all of this holds: `local.cfg` has another `lastSyncRealTime` than the scene
+began with (the scene's first poll reached the folder and is over), 1.5 s have passed since the verb
+began (one more look was taken), and the driver has no work. OK payload, all read from this PC's race
+directory: `action`, `lastSync`, `ownSeq` and `ownFlights` (the newest own standing; 0 with none),
+`rivals`, and `rival1`.. as `<player id>,<share number in effect>,<its flights>,<files here>/<files it
+names>`. The log line is `racecommand sync:` with the same fields. REJECTED: `racecommand-no-race`,
+`folder-missing` (none named), `racecommand-in-flight` (a flight leaves the shared folder alone) and
+`race-frozen <why>` (a Mission Rewatch, or a race that is not active). ERROR: `racecommand-sync-timeout` after 60 s, which is also
+what a folder that is away gives, and `racecommand-no-race` when the race ended meanwhile. In a
+scene in which `set-folder` was used it waits for the next poll, up to a minute.
 
 **`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and
@@ -6393,7 +6407,7 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `refused` `firstRefused` | folder | player folders whose record does not read, and the first one's `<player id>:<why>` |
 | `freeSlot` `freeLooks` | folder | the site (1 to 3; 0 is the creator's) and the looks a joiner would get (-1, `none`: the race is full, refused folders counted) |
 | `seated` | folder | whether this player has a seat |
-| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays) |
+| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays). The move is made at the next sync and shows in `slot` from the next scene on |
 | `settledLook` `lookChanged` | seated | this player's look once clashes are settled, and whether it is not the chosen one |
 | `nameTaken` | folder | whether another seat has this display name |
 

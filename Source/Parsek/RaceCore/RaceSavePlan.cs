@@ -46,7 +46,7 @@ namespace Parsek
 
         /// <summary>This player's record in the shared folder.</summary>
         internal string SharedPlayerPath =>
-            RacePlayerFolders.DirectoryName + "/" + Link.PlayerId + "/" + RaceManifestCodec.PlayerFileName;
+            RacePaths.SharedPlayers + "/" + Link.PlayerId + "/" + RaceManifestCodec.PlayerFileName;
 
         protected static RaceLink BuildLink(RaceManifest race, PlayerManifest player, string[] partSets)
         {

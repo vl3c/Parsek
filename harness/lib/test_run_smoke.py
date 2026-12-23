@@ -60,6 +60,7 @@ import run  # noqa: E402
 import _fixture_corpus as corpus  # noqa: E402
 import savepatch  # noqa: E402
 import status  # noqa: E402
+import test_racefolder  # noqa: E402
 
 
 def setUpModule():
@@ -9694,14 +9695,14 @@ class RaceParseRowSmokeTests(unittest.TestCase):
     shared-folder snapshot and the lane's produced saves (the private post-quit copy on
     the pipelined path), so a next lane that wipes the instance first changes nothing;
     armed, a rival id in a produced save reds PARSEK-FAIL(race-isolation) and a scan
-    that proves nothing reads INVALID(race-parse); unarmed, it reports only; a spec
-    without [fixture.race] gets no row."""
+    that proves nothing reads INVALID(race-parse); private data in the shared folder reds
+    PARSEK-FAIL(race-folder-leak); unarmed, it reports only; a spec without [fixture.race] gets no row."""
 
     FIXTURE = "two-players"
     PLAYER_A = "p_" + "a" * 32
     PLAYER_B = "p_" + "b" * 32
+    REC_A = "a" * 8 + "0" * 24
     REC_B = "b" * 8 + "0" * 24
-    HASH = "0123456789abcdef"
     RUN_SAVE = "fresh-career"
 
     def setUp(self):
@@ -9714,16 +9715,13 @@ class RaceParseRowSmokeTests(unittest.TestCase):
         with open(os.path.join(self.template, "persistent.sfs"), "w") as fh:
             fh.write(self._sfs(self.PLAYER_A))
         self.fixtures = os.path.join(self.tmp, "fixtures", "race")
-        for rel, text in {
-                "race.cfg": "raceId = race_1\n",
-                "players/%s/player.cfg" % self.PLAYER_A: "slot = 0\n",
-                "players/%s/player.cfg" % self.PLAYER_B: "slot = 1\n",
-                "players/%s/payload/%s.%s.prec" % (self.PLAYER_B, self.REC_B, self.HASH): "x\n",
-        }.items():
+        self.folder = test_racefolder.folder(self.PLAYER_A, self.PLAYER_B, flight=self.REC_A,
+                                             second_flight=self.REC_B)
+        for rel, data in self.folder.items():
             path = os.path.join(self.fixtures, self.FIXTURE, *rel.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(text)
+            with open(path, "wb") as fh:
+                fh.write(data)
         self._orig = (run.RESULTS_DIR, run.RACE_FIXTURES_DIR)
         run.RESULTS_DIR = os.path.join(self.tmp, "results")
         run.RACE_FIXTURES_DIR = self.fixtures
@@ -9778,8 +9776,68 @@ class RaceParseRowSmokeTests(unittest.TestCase):
         row = result["verifiers"]["raceParse"]
         self.assertEqual((raceparse.STATUS_PASS, False, False),
                          (row["status"], row["leaked"], row["unevaluable"]))
-        # Not vacuous: B's player id and B's recording id were looked for.
-        self.assertEqual(2, row["saves"][0]["idsScanned"])
+        # Not vacuous: B's player, recording and mission ids were looked for, and every
+        # file of the folder was read.
+        self.assertEqual(3, row["saves"][0]["idsScanned"])
+        self.assertEqual((raceparse.STATUS_PASS, 2, 1),
+                         (row["folder"]["status"], row["folder"]["players"],
+                          row["folder"]["playersWithSave"]))
+        self.assertFalse(row["folderLeaked"])
+
+    def _shared(self, name, text):
+        """The game writes one file into its player's part of the shared race folder."""
+        return {"rs/0/players/%s/%s" % (self.PLAYER_A, name): text}
+
+    def test_private_data_the_game_shared_reds_race_folder_leak(self):
+        record = self.folder["players/%s/player.cfg" % self.PLAYER_A].decode("utf-8")
+        for leak, name, text in (
+                ("money", "player.cfg", record + "funds = 25000\n"),
+                ("save-name", "player.cfg", record.replace("2026-12-22T18:30:05Z", self.RUN_SAVE)),
+                ("path", "player.cfg", record.replace("2026-12-22T18:30:05Z", "C:\\Users\\x")),
+                ("file", "local.cfg", "look = 1\n")):
+            with self.subTest(leak=leak):
+                result = self._attempt(self._spec(), self._shared(name, text))
+                self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_FOLDER_LEAK_SUBKIND),
+                                 (result["verdict"], result["subkind"]), result.get("note"))
+                row = result["verifiers"]["raceParse"]
+                self.assertEqual((False, True), (row["leaked"], row["folderLeaked"]))
+                self.assertEqual([leak], row["folder"]["leaks"], row["folder"]["findings"])
+
+    def test_what_others_leave_in_the_folder_passes_an_armed_scan(self):
+        # A sync program's files, a standing that is half there and the harness's own edit.
+        record = self.folder["players/%s/player.cfg" % self.PLAYER_A].decode("utf-8")
+        files = self._shared("player.cfg", record + hlib.RACE_FOLDER_EDIT_BYTES.decode("ascii"))
+        files.update(self._shared("desktop.ini", "[.ShellClassInfo]\n"))
+        files.update(self._shared("player (1).cfg", record))
+        files.update(self._shared("player.cfg.parsek-part", record[:40]))
+        files["rs/0/players/%s/standings/000002.pstd" % self.PLAYER_B] = "STANDING\n{\n"
+        result = self._attempt(self._spec(), files)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        folder = result["verifiers"]["raceParse"]["folder"]
+        self.assertEqual((0, 2), (folder["findingCount"], folder["unreadCount"]), folder)
+        self.assertEqual((1, 1, 1), tuple(folder["filesByKind"][k]
+                                          for k in ("sync", "conflict", "leftover")))
+
+    def test_a_standing_the_save_shared_and_the_folder_lacks_is_no_pass(self):
+        files = {"saves/%s/Parsek/Race/own/index.cfg" % self.RUN_SAVE:
+                 "indexVersion = 1\ncopiedOut = 000001.pstd\n"}
+        self.assertEqual(hlib.VERDICT_PASS, self._attempt(self._spec(), files)["verdict"])
+        gone = os.path.join(self.fixtures, self.FIXTURE, "players", self.PLAYER_A, "standings")
+        shutil.rmtree(gone)
+        result = self._attempt(self._spec(), files)
+        self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
+                         (result["verdict"], result["subkind"]), result.get("note"))
+
+    def test_an_unarmed_folder_leak_is_reported_and_moves_no_verdict(self):
+        result = self._attempt(self._spec(gating=False), self._shared("local.cfg", "look = 1\n"))
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        self.assertTrue(result["verifiers"]["raceParse"]["folderLeaked"])
+
+    def test_a_shared_file_that_does_not_read_is_no_pass(self):
+        name = "payload/%s.%s.prec" % (self.REC_A, test_racefolder.HASH)
+        result = self._attempt(self._spec(), self._shared(name, "x\n"))
+        self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
+                         (result["verdict"], result["subkind"]), result.get("note"))
 
     def test_an_unarmed_leak_is_reported_and_moves_no_verdict(self):
         for gating in (None, False):
@@ -9805,7 +9863,7 @@ class RaceParseRowSmokeTests(unittest.TestCase):
         self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_ISOLATION_SUBKIND),
                          (result["verdict"], result["subkind"]), result.get("note"))
         row = result["verifiers"]["raceParse"]
-        self.assertEqual(4, row["folderFiles"])
+        self.assertEqual(len(self.folder), row["folderFiles"])
         self.assertEqual(1, row["saves"][0]["findingCount"])
 
     def test_a_named_save_is_scanned_against_its_own_player(self):
@@ -9835,6 +9893,73 @@ class RaceParseRowSmokeTests(unittest.TestCase):
                          (result["verdict"], result["subkind"]), result.get("note"))
         row = result["verifiers"]["raceParse"]
         self.assertEqual((raceparse.STATUS_ERROR, True), (row["status"], row["unevaluable"]))
+
+    VERA = "p_d97b2b29bc9c4d5b8abc438a748281a8"
+    TORN = {"rs/0/players/%s/standings/000003.pstd" % VERA: "STANDING\n"}
+
+    def _structure(self, gating=True, saves=None, **row):
+        """The race of the golden format folder and its player's own copy, with one row of
+        structure windows. The leak scan stays unarmed: the two halves are armed apart."""
+        golden = os.path.join(os.path.dirname(os.path.dirname(HERE)), "Source", "Parsek.Tests",
+                              "Fixtures", "FormatGolden", "v5")
+        race = os.path.join(self.fixtures, "golden")
+        if not os.path.isdir(race):
+            shutil.copytree(os.path.join(golden, "shared"), race)
+            shutil.copytree(os.path.join(golden, "Parsek", "Race", "own"),
+                            os.path.join(self.template, "Parsek", "Race", "own"))
+            with open(os.path.join(self.template, "persistent.sfs"), "w") as fh:
+                fh.write(self._sfs(self.VERA))
+        spec = self._spec(gating=None, shared="fixtures/race/golden", saves=saves)
+        spec["expectations"]["race"] = {"structure": {"gating": gating, "player": [
+            dict(row, slot=0)]}}
+        return spec
+
+    def test_an_armed_structure_window_that_holds_passes(self):
+        spec = self._structure(standings=2, latestSeq=2, latestComplete=2, links=1, behind=0,
+                               brokenLinks=0, gaps=0, unusable=0, missingFiles=0, changedFiles=0,
+                               mirrorDiffs=0)
+        result = self._attempt(spec)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        row = result["verifiers"]["raceParse"]
+        self.assertEqual(("PASS", True, []), (row["structure"]["status"],
+                                              row["structure"]["gating"],
+                                              row["structure"]["mismatches"]))
+        (player,) = row["structure"]["players"]
+        self.assertTrue(all(player["read"].values()), player["read"])
+
+    def test_an_armed_structure_window_that_does_not_hold_reds_race_structure(self):
+        result = self._attempt(self._structure(behind=0, mirrorDiffs=0), self.TORN)
+        self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_STRUCTURE_SUBKIND),
+                         (result["verdict"], result["subkind"]), result.get("note"))
+        structure = result["verifiers"]["raceParse"]["structure"]
+        self.assertEqual(["race.structure.slot0.behind", "race.structure.slot0.mirrorDiffs"],
+                         [m.split(" ")[0] for m in structure["mismatches"]])
+
+    def test_an_unarmed_structure_window_is_reported_and_moves_no_verdict(self):
+        result = self._attempt(self._structure(gating=False, behind=0), self.TORN)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        structure = result["verifiers"]["raceParse"]["structure"]
+        self.assertEqual(("REPORT", 1), (structure["status"], len(structure["mismatches"])))
+
+    def test_an_armed_structure_window_over_an_unread_save_reads_invalid(self):
+        spec = self._structure(saves=["${runSave}-b"], mirrorDiffs=0)
+        result = self._attempt(spec, {
+            "saves/%s-b/persistent.sfs" % self.RUN_SAVE: "GAME\n{\n"})
+        self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
+                         (result["verdict"], result["subkind"]), result.get("note"))
+
+    def test_the_plan_says_which_half_is_armed(self):
+        for gating, needle in ((True, "raceStructure(armed: "), (False, "raceStructure(report-only"),
+                               (None, "")):
+            spec = self._structure(gating=gating is True, gaps=0)
+            if gating is None:
+                spec["expectations"].pop("race")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                run.print_dry_run_plan([spec], lambda p: self.instance, self.logger)
+            self.assertIn("raceParse(report-only leak scan)", out.getvalue())
+            self.assertEqual(bool(needle), "raceStructure(" in out.getvalue())
+            self.assertIn(needle, out.getvalue())
 
     def test_a_spec_without_the_race_fixture_has_no_row(self):
         result = self._attempt(self._spec(gating=None, race=False))
