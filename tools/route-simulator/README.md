@@ -1,0 +1,32 @@
+# Supply route simulator
+
+One page that builds a supply route (a start, any number of stops, an end; on the ground or in orbit) in the stock Kerbal
+system, flies it again and again, and shows every flight phase, every wait and the time between deliveries.
+
+- **Open it:** double click `index.html`. It needs no server and no network.
+- **Online:** https://vl3c.github.io/Parsek/ (GitHub Pages, only this one file, `.github/workflows/route-simulator-page.yml`).
+
+It is a planning tool: all numbers are calculated, none are flown.
+
+| Choice in the page | What it is |
+|---|---|
+| Planned rules | The rules of `docs/dev/plans/plan-route-catch-up-hop.md`, built or not |
+| Today's game | The rules of the released route scheduler, checked against flight logs by `check/flown-lanes.js` |
+
+## Changing it
+
+Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.html` with the change
+(`scripts/test_ci_route_simulator.py` fails when the two differ).
+
+| File | What it holds |
+|---|---|
+| `src/model.js` | The bodies, the trips and the 2% circling rule for one pair of places |
+| `src/route.js` | Whole routes: the recorded flight, the planned rules, today's rules |
+| `src/routes-view.js` | The "Whole routes" view |
+| `src/stations-view.js` | The "Two stations in detail" view |
+| `src/pairs.json` | The table of all pairs of bodies, written by `node check/pairs.js` |
+| `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
+| `check/random-routes.js` | `node check/random-routes.js 300`: random routes, every place checked at every launch and dock |
+
+Simplified: round orbits in one plane, the cheapest trip between two places, a landing always starts from a low orbit.
+The font is Overpass (SIL Open Font License 1.1).

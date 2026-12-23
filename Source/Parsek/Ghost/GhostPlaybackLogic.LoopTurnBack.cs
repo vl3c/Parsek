@@ -482,7 +482,7 @@ namespace Parsek
             {
                 int clockIndex = ResolveKnobClockIndex(index, trajectories, units);
                 turnBack.KnobShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
-                    clockIndex, liveUT, sampleUT, units);
+                    clockIndex, liveUT, sampleUT, units, index);
                 if (units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
                     && unit.LaunchCutVariesByCycle)
                     turnBack = turnBack.WithLaunchTurn(unit.LaunchCutAt(liveUT), sampleUT);

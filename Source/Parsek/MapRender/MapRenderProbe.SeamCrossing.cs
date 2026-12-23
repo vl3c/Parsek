@@ -134,6 +134,19 @@ namespace Parsek
                 out standIn);
         }
 
+        /// <summary>
+        /// PURE: is the ghost on its map conic this frame, as the seam measure reads it? Its icon or
+        /// its stock line shows there, or the only thing that took it off is the zoom fade of a conic
+        /// that dips under the ground (<see cref="GhostStockLineRule.HeldFadedOut"/>): a map looking
+        /// at another planet fades every orbit there, and one above the ground is measured through
+        /// that fade too.
+        /// </summary>
+        internal static bool IsOnConic(
+            bool placed, bool standIn, bool iconSuppressed, bool lineActive, bool heldFadedOut)
+        {
+            return !placed && !standIn && (!iconSuppressed || lineActive || heldFadedOut);
+        }
+
         private void ObserveSeamCrossing(Vessel v, uint pid, int frame, double currentUT)
         {
             OrbitDriver driver = v.orbitDriver;
@@ -150,8 +163,9 @@ namespace Parsek
                     ? fresh
                     : (GhostPlaybackLogic.LoopUnit?)null);
             double shift = ResolveSeamShift(pid, out bool standIn);
-            bool placed = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement)
-                && placement.Mode == GhostIconMode.Placed;
+            bool hasPlacement = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement);
+            bool placed = hasPlacement && placement.Mode == GhostIconMode.Placed;
+            bool fadedOut = hasPlacement && placement.LineRule == GhostStockLineRule.HeldFadedOut;
 
             seamCrossingScratch.Clear();
             SeamCrossings.Observe(new SeamCrossingTracker.Sample
@@ -176,8 +190,8 @@ namespace Parsek
                     pid, frame, out OrbitSegment seed, out string _)
                     ? seed
                     : (OrbitSegment?)null,
-                OnConic = !placed && !standIn && (!GhostMapPresence.IsIconSuppressed(pid)
-                    || ReadLineActive(v.orbitRenderer) == "True"),
+                OnConic = IsOnConic(placed, standIn, GhostMapPresence.IsIconSuppressed(pid),
+                    ReadLineActive(v.orbitRenderer) == "True", fadedOut),
                 Reaimed = seamUnitByPid.TryGetValue(pid, out GhostPlaybackLogic.LoopUnit unit) && unit.IsReaim,
                 Segments = rec.OrbitSegments,
             }, seamCrossingScratch);

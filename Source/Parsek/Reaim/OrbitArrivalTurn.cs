@@ -370,6 +370,10 @@ namespace Parsek.Reaim
 
         internal struct ShellInputs
         {
+            /// <summary>The arrival keeps its recorded place (it may not turn): the leg ends at the target's
+            /// centre, and none of the arrival gates is asked. Turned then only means solved, with a turn of
+            /// 0.</summary>
+            public bool ToCentre;
             /// <summary>Gravitational parameter of the common parent (the Sun).</summary>
             public double Mu;
             /// <summary>Launch body centre at departure (parent-relative).</summary>
@@ -406,6 +410,8 @@ namespace Parsek.Reaim
             /// turned about the pole. False: at its centre <see cref="R1"/>. The one-arc solve here
             /// reads none of the three.</summary>
             public bool TurnDeparture;
+            /// <summary><see cref="OrbitDepartureTurn.Inputs.ExitFixed"/>.</summary>
+            public bool ExitFixed;
             public Vector3d ExitPos;
             /// <summary>Launch planet centre position (parent-relative) at any UT.</summary>
             public Func<double, Vector3d> LaunchPositionAtUT;
@@ -581,10 +587,13 @@ namespace Parsek.Reaim
                 return Decline(r, ReasonEntryState, "degenerate recorded entry");
 
             // 1. The centre solution: the first psi and the latitude gate.
-            if (!SolveLeg(i, i.TargetPos, out Vector3d v1c, out Vector3d v2c, out _, out string centreDetail))
+            if (!SolveLeg(i, i.TargetPos, out Vector3d v1c, out Vector3d v2c,
+                    out BallisticExtrapolator.TwoBodyOrbit centreConic, out string centreDetail))
                 return Decline(r, ReasonSolver, "centre " + centreDetail);
             v1Drawn = v1c;
             v2Drawn = v2c;
+            if (i.ToCentre)
+                return SolvedToCentre(r, i, v1c, v2c, centreConic);
             if (!TryBearing(v2c - i.TargetVel, out double centreBearing, out double centreLat))
                 return Decline(r, ReasonVinfLatitude, "polar centre v-infinity");
             r.CentreVinfLatitudeDeg = centreLat;
@@ -665,6 +674,20 @@ namespace Parsek.Reaim
 
             r.Turned = true;
             r.Reason = null;
+            return r;
+        }
+
+        // The one arc to the target's centre of an arrival that may not turn.
+        private static ShellResult SolvedToCentre(ShellResult r, in ShellInputs i, Vector3d v1, Vector3d v2,
+            in BallisticExtrapolator.TwoBodyOrbit conic)
+        {
+            r.PsiDeg = r.FirstPsiDeg = r.LastStepDeg = 0.0;
+            r.R2 = i.TargetPos;
+            r.V1 = v1;
+            r.V2 = v2;
+            r.IncDeg = conic.Inclination * 180.0 / Math.PI;
+            r.EndpointGapMeters = (conic.GetPositionAtUT(i.DepartureUT + i.TofSeconds).xzy - r.R2).magnitude;
+            r.Turned = true;
             return r;
         }
 

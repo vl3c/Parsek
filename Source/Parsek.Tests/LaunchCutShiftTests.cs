@@ -220,6 +220,121 @@ namespace Parsek.Tests
                 && l.Contains("launch side after a cut parking orbit: #1 rec=stage cycle=1 bodyFixedShift=-250.0s"));
         }
 
+        // The mirror at the target: minus nothing before the arrival, the time still to be cut up to each
+        // cut, nothing after the last.
+        [Theory]
+        [InlineData(300.0, -200.0)] // the launch side is untouched
+        [InlineData(600.0, 0.0)]    // between the two spheres
+        [InlineData(649.9, 0.0)]
+        [InlineData(650.0, 140.0)]  // the arrival
+        [InlineData(700.0, 140.0)]  // the first cut's start, the last instant drawn before it
+        [InlineData(790.0, 50.0)]   // its end, where the loop resumes
+        [InlineData(900.0, 0.0)]
+        [InlineData(double.NaN, 0.0)]
+        public void TheShiftAtTheTarget_IsTheTimeStillToBeCut(double loopUT, double expected)
+        {
+            var cuts = new[] { Cut(100, 200), Cut(700, 90), Cut(850, 50) };
+            ArrivalCutShift at = GhostPlaybackLogic.DecideArrivalCutShift(cuts, 650.0, "Duna", false, true,
+                new[] { Flown("ship") }, new[] { 0 }, b => "Sun", out double removed, out string why);
+            Assert.Null(why);
+            Assert.Equal(140.0, removed);
+            GhostPlaybackLogic.LoopUnit Built(double launchEnd, ArrivalCutShift shift) => new GhostPlaybackLogic.LoopUnit(
+                0, new[] { 0 }, 0, 1000, 1000, 5000, 1000, null, null, null, null,
+                loiterCuts: cuts, launchCutShiftEndUT: launchEnd, arrivalCutShift: shift);
+            GhostPlaybackLogic.LoopUnit unit = Built(600.0, at);
+            Assert.Equal(expected, GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, 0));
+            Assert.Equal(loopUT >= 650.0 ? expected : 0.0,
+                GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(Built(double.NaN, at), loopUT, 0));
+            LaunchCutClock turned = LaunchCutClock.WithArrivalTurn(unit.LaunchCut, null);
+            Assert.Equal(expected, turned.ShiftAt(loopUT));
+            Assert.Null(Built(double.NaN, null).LaunchCut);
+        }
+
+        [Fact]
+        public void TheDecisionAtTheTarget_NamesWhyItDeclines()
+        {
+            var cuts = new[] { Cut(100, 200), Cut(700, 90) };
+            TrackSection On(string body, SegmentEnvironment env, double from, double to) => new TrackSection
+            { environment = env, startUT = from, endUT = to, frames = new List<TrajectoryPoint> { new TrajectoryPoint { ut = from, bodyName = body } } };
+            Recording With(params TrackSection[] sections)
+            {
+                var r = new Recording { RecordingId = "x" };
+                r.TrackSections.AddRange(sections);
+                return r;
+            }
+            Recording ship = With(On("Kerbin", SegmentEnvironment.Atmospheric, 0, 80), On("Duna", SegmentEnvironment.ExoPropulsive, 660, 690),
+                On("Duna", SegmentEnvironment.Atmospheric, 900, 1000));
+            string Why(Recording other, out ArrivalCutShift shift, IReadOnlyList<LoopCut> c = null, bool trigger = false, bool holds = true, double clockSetFor = double.NaN)
+            {
+                shift = GhostPlaybackLogic.DecideArrivalCutShift(c ?? cuts, 650.0, "Duna", trigger, holds,
+                    new[] { ship, other }, new[] { 0, 1 }, b => b == "Ike" ? "Duna" : "Sun", out _, out string why, clockSetFor);
+                Assert.Equal(why == null, shift != null);
+                return why;
+            }
+            Assert.Null(Why(null, out ArrivalCutShift at));
+            Assert.True(at.Covers(0));
+            Assert.Equal("no-cut-at-target", Why(null, out _, new[] { Cut(100, 200) }));
+            Assert.Equal("descent-trigger", Why(null, out _, trigger: true));
+            Assert.Equal("no-rotation-hold", Why(null, out _, holds: false));
+            foreach (SegmentEnvironment env in new[] { SegmentEnvironment.Atmospheric, SegmentEnvironment.SurfaceStationary, SegmentEnvironment.Approach })
+                foreach (string body in new[] { "Duna", "Ike" })
+                    Assert.Equal(env == SegmentEnvironment.Approach && body == "Duna" ? null : "ground-before-cut rec=x env=" + env + " at=660",
+                        Why(With(On(body, env, 660, 680)), out _));
+            // Low over a target with no air the ship goes with its orbit, unless it comes down there before the cut ends.
+            foreach (TerminalState end in new[] { TerminalState.Destroyed, TerminalState.Landed })
+                foreach (double until in new[] { 680.0, 800.0 })
+                {
+                    Recording falls = With(On("Duna", SegmentEnvironment.Approach, 660, until));
+                    falls.TerminalStateValue = end;
+                    falls.ExplicitEndUT = until;
+                    Assert.Equal(until > 790.0 ? null : "ground-before-cut rec=x env=Approach at=660", Why(falls, out _));
+                }
+            // The clock has to stand the planet right after the cut.
+            Assert.Null(Why(null, out _, clockSetFor: 790.0));
+            Assert.Equal("clock-set-before-cut at=670", Why(null, out _, clockSetFor: 670.0));
+            // Before the arrival and after the cut the ground is where it should be.
+            Assert.Null(Why(With(On("Duna", SegmentEnvironment.SurfaceStationary, 600, 650), On("Duna", SegmentEnvironment.SurfaceStationary, 790, 800)), out _));
+            // A ship at Kerbin, which the mission lifted off from, is left alone; one round the Sun or a moon is not.
+            Assert.Null(Why(With(On("Kerbin", SegmentEnvironment.ExoBallistic, 600, 700)), out at));
+            Assert.True(at.Covers(0) && !at.Covers(1));
+            Assert.Null(Why(With(On("Sun", SegmentEnvironment.ExoBallistic, 600, 700), On("Ike", SegmentEnvironment.ExoBallistic, 700, 720)), out at));
+            Assert.True(at.Covers(1));
+        }
+
+        // The engine stamps the ship before the cut at its target with the shift and says so once.
+        [UnityEntryFact]
+        public void TheEngine_StampsTheShipBeforeTheCutAtItsTarget()
+        {
+            var at = new ArrivalCutShift(650.0, new[] { 790.0 }, new[] { 90.0 }, new HashSet<int> { 1 });
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                0, new[] { 0, 1 }, 0, 1000, 1000, 5000, 1000, null, null, null, null, loiterCuts: new[] { Cut(700, 90) }, arrivalCutShift: at);
+            var engine = new GhostPlaybackEngine(new UnitMemberPlaybackCharacterizationTests.InertPositioner(new List<string>()));
+            engine.DestroyGhostResourcesOverrideForTesting = s => { };
+            engine.SetLoopUnits(new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } }, new Dictionary<int, int> { { 0, 0 }, { 1, 0 } }));
+            var trajs = new List<IPlaybackTrajectory> { Traj("ship", 0, 1000), Traj("left", 0, 1000) };
+            foreach ((int i, double phase, double expected) in new[] { (0, 660.0, 90.0), (1, 660.0, 0.0), (0, 720.0, 0.0) })
+            {
+                engine.ghostStates[i] = new GhostPlaybackState { loopCycleIndex = 1, bodyFixedShiftSeconds = 7.0 };
+                GhostPlaybackState state = engine.ghostStates[i];
+                bool active = false;
+                try
+                {
+                    engine.UpdateUnitMemberPlaybackForTesting(i, trajs[i],
+                        new TrajectoryPlaybackFlags { recordingId = trajs[i].RecordingId, chainEndUT = 1000 },
+                        new FrameContext { currentUT = 6000.0 + phase, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 },
+                        trajs, false, true, true, true, false, false, ref state, ref active);
+                }
+                catch (Exception ex) when (ex is MissingMethodException || ex is SecurityException || ex is MethodAccessException)
+                {
+                }
+                Assert.Equal(expected, engine.ghostStates[i].bodyFixedShiftSeconds);
+                Assert.Same(unit.LaunchCut.ForIndex(i), engine.ghostStates[i].launchCut);
+            }
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][Engine]")
+                && l.Contains("target side before a cut parking orbit: #0 rec=ship cycle=1 bodyFixedShift=90.0s"));
+        }
+
         // The early second ghost (copy N+1 climbing while N is still out) is at its own place on the
         // launch side: here past the cut while
         // the ship itself has left this recording.

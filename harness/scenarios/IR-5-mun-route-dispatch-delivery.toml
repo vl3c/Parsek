@@ -117,6 +117,8 @@ required = [
   "LoopRoute: route 8f644e71 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",
 ]
 forbidden = [
+  # A probe that left the ship takes its own turned orbits on the map (LAUNCH-PIECE-PROBE-MAP-LINE-UNTURNED).
+  "handed a re-aimed segment override",
   "\\[Parsek\\]\\[ERROR\\]",
   "routecommand rejected",
   "route 8f644e71 [^\\r\\n]*BLOCKED kind=",

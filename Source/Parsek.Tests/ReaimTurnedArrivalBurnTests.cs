@@ -18,7 +18,7 @@ namespace Parsek.Tests
     /// the window's own orbits or the recorded path turned as one piece, never against the code's own turn.
     /// </summary>
     [Collection("Sequential")]
-    public class ReaimTurnedArrivalBurnTests : IDisposable
+    public partial class ReaimTurnedArrivalBurnTests : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private const long LastWindow = 4;
@@ -31,8 +31,6 @@ namespace Parsek.Tests
         private List<IPlaybackTrajectory> all;
         private Recording rec;
         private Planetarium clock;
-
-        public ReaimTurnedArrivalBurnTests() { Reset(); }
 
         public void Dispose()
         {
@@ -60,9 +58,18 @@ namespace Parsek.Tests
             { "Jool", 0.0 }, { "Eeloo", 25.0 }, { "Mun", 230.0 }, { "Minmus", 230.0 },
         };
 
-        private void Load(string fixture)
+        private void Load(string fixture, Action<List<Recording>> mutate = null)
+        {
+            StandUpTheBodies();
+            Take(OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
+                c => { CommittedListOptimizer.PopulateLoopSyncParentIndices(c); mutate?.Invoke(c); },
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true)));
+        }
+
+        private void StandUpTheBodies()
         {
             zup = 40.0;
+            stock?.Dispose(); // a second set-up would save this one's turned frame as the frame to put back
             stock = new StockReaimBodies(zup);
             foreach (KeyValuePair<string, double> body in GroundAtZero)
                 stock[body.Key].initialRotation = body.Value;
@@ -70,9 +77,11 @@ namespace Parsek.Tests
                 (Planetarium)FormatterServices.GetUninitializedObject(typeof(Planetarium)));
             Planetarium.fetch = clock;
             ParsekFlight.PlaybackBodiesForTesting = GroundAtZero.Keys.Select(n => stock[n]).ToList();
-            u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                c => CommittedListOptimizer.PopulateLoopSyncParentIndices(c),
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true));
+        }
+
+        private void Take(OrbitArrivalTurnFixtureTests.LoadedUnit loaded)
+        {
+            u = loaded;
             unit = u.Unit;
             set = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
@@ -140,7 +149,7 @@ namespace Parsek.Tests
             new object[] { "duna-direct-recorded" }, new object[] { "eeloo-orbit-recorded" },
             new object[] { "eve-orbit-recorded" }, new object[] { "jool-orbit-recorded" },
             new object[] { "minmus-duna-recorded" }, new object[] { "minmus-kpark-duna-recorded" },
-            new object[] { "mun-duna-recorded" },
+            new object[] { "mun-duna-recorded" }, new object[] { "minmus-ground-duna-recorded" },
         };
 
         /// <summary>The premise of every distance below: recorded samples and recorded orbits are the same
@@ -250,7 +259,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// A burn between two orbits a window turned about the pole lies on its own turned path from end to
+        /// A burn between two orbits a window turned lies on its own turned path from end to
         /// end. Fitted between the two alone, its middle slid off by up to 16 km, on a flat launch orbit.
         /// </summary>
         [Theory]
@@ -260,9 +269,11 @@ namespace Parsek.Tests
         [InlineData("jool-orbit-recorded")]
         [InlineData("duna-direct-landing-recorded")]
         [InlineData("mun-duna-recorded")]
+        [InlineData("minmus-ground-duna-recorded")]
         public void ABurnBetweenTwoTurnedOrbits_DoesNotSlideOffItsPath(string fixture)
         {
             Load(fixture);
+            LaunchTurnAxis axis = u.Plan.MoonTurnAxis;
             int anchoredLegs = 0;
             for (long k = 0; k <= LastWindow; k++)
             {
@@ -284,9 +295,11 @@ namespace Parsek.Tests
                             if (!anchored)
                                 break;
                             anchoredLegs += i == 0 ? 1 : 0;
-                            Assert.NotNull(segs);
-                            double off = (head
-                                - InSpace(body, leg.lats[i], leg.lons[i], leg.alts[i], ut, live, psiD)).magnitude;
+                            Assert.True(psiD == 0.0 || segs != null); // else the recorded orbits hold it
+                            Vector3d onItsPath = InSpace(body, leg.lats[i], leg.lons[i], leg.alts[i], ut, live, axis == null ? psiD : 0.0);
+                            if (axis != null) // from Minmus's ground: about its pole there, with Minmus round Kerbin
+                                onItsPath = axis.Turn(psiD, leg.bodyName).InFrameAt(zup).Rotate(onItsPath.xzy).xzy;
+                            double off = (head - onItsPath).magnitude;
                             Assert.True(off < 20.0, fixture + " w" + k + " " + leg.bodyName + " ut="
                                 + ut.ToString("F1", IC) + ": " + off.ToString("F0", IC) + " m");
                         }

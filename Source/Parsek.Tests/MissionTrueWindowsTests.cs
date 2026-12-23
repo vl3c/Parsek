@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Parsek.Logistics;
 using Parsek.Reaim;
 using Xunit;
@@ -79,6 +80,39 @@ namespace Parsek.Tests
             node.SetValue("loopAnchorUT", "2000");
             Assert.False(Mission.Load(node).LoopFliesTrueWindows);
         }
+
+        // An F9, a revert or a rewind to before the switch-on moves the loop's start back with the clock.
+        // catches: the loop dropping to an old loop's look (its cadence and its copies change) after an F9.
+        [Fact]
+        public void ALoopWhoseStartGoesBackWithTheClock_KeepsItsWindows()
+        {
+            var now = new Mission("now", "a", "new loop");
+            var old = new Mission("old", "b", "old loop") { LoopPlayback = true, LoopAnchorUT = 5000.0 };
+            var ahead = new Mission("ahead", "c", "on again in an older build")
+                { LoopPlayback = true, LoopAnchorUT = 5000.0, LoopTrueWindowsFromUT = 4000.0 };
+            var before = new Mission("before", "d", "ticked before the clock");
+            MissionStore.SetLoopEnabled(now, true, 5000.0);
+            MissionStore.SetLoopEnabled(before, true, 3000.0);
+            Store(now, old, ahead, before);
+            Assert.Equal(3, MissionStore.RestampLoopsAheadOfClock(4700.0, false, "test"));
+            Assert.Equal(new[] { 4700.0, 4700.0, 4700.0, 3000.0 },
+                new[] { now, old, ahead, before }.Select(m => m.LoopAnchorUT));
+            Assert.Equal(new[] { true, false, false, true },
+                new[] { now, old, ahead, before }.Select(m => m.LoopFliesTrueWindows));
+            Assert.Null(Saved(old).GetValue("loopTrueWindowsFromUT"));
+            // Every other way a loop is carried on keeps it too.
+            Assert.True(Mission.Load(Saved(now)).LoopFliesTrueWindows);
+            Assert.True(now.Clone("copy").LoopFliesTrueWindows);
+            MissionStore.RenameMission(now, "renamed");
+            Assert.True(now.LoopFliesTrueWindows);
+            // A rewatch goes back on purpose and moves nothing.
+            Assert.Equal(0, MissionStore.RestampLoopsAheadOfClock(1000.0, true, "test"));
+            Assert.True(now.LoopFliesTrueWindows);
+        }
+
+        private static void Store(params Mission[] all)
+            => ((List<Mission>)typeof(MissionStore).GetField("missions",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null)).AddRange(all);
 
         // The pad snap's first launch and departure, moved together, and nothing else of it.
         [Fact]

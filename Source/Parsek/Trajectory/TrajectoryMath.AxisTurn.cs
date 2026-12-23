@@ -24,6 +24,23 @@ namespace Parsek
                 return new AxisTurn { w = Math.Cos(half), x = s * unitAxis.x, y = s * unitAxis.y, z = s * unitAxis.z };
             }
 
+            /// <summary>The smallest turn that points <paramref name="from"/> along <paramref name="to"/>; none
+            /// for two directions that already agree. Not for opposite ones, which have no smallest.</summary>
+            internal static AxisTurn Shortest(Vector3d from, Vector3d to)
+            {
+                Vector3d a = from.normalized, b = to.normalized, half = (a + b).normalized;
+                Vector3d c = Vector3d.Cross(a, half);
+                return new AxisTurn { w = Vector3d.Dot(a, half), x = c.x, y = c.y, z = c.z };
+            }
+
+            /// <summary>The same turn said in a frame that stands <paramref name="degrees"/> further round the
+            /// pole: a body's own frame, for its rotation angle.</summary>
+            internal AxisTurn InFrameAt(double degrees)
+            {
+                Vector3d v = About(new Vector3d(0.0, 0.0, 1.0), -degrees).Rotate(new Vector3d(x, y, z));
+                return new AxisTurn { w = w, x = v.x, y = v.y, z = v.z };
+            }
+
             /// <summary>The normal of an orbit from its stored inclination and ascending node.</summary>
             internal static Vector3d OrbitNormal(double inclinationDeg, double lanDeg)
             {

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Parsek.Reaim
 {
@@ -50,8 +51,14 @@ namespace Parsek.Reaim
     // assembled segment covers the UT; Points and TrackSections stay EMPTY (the loop turn-back unwrap and
     // the map chain assembler read that). A window that turned an arrival which stays in orbit names its
     // own the same way (todo REAIM-MAP-LEG-TURN-LEFTOVERS): nothing waits there, so those samples take the
-    // window's turn from the loop turn-back (LaunchCutClock.ArrivalTurn). No other window (declined,
-    // faithful, a re-timed capture) names any.
+    // window's turn from the loop turn-back (LaunchCutClock.ArrivalTurn). A flight aimed from its burn round
+    // the Sun (KeptFirstLeg) names its own although its arrival did not turn: it never re-times the capture.
+    // No other window (declined, faithful, a re-timed capture) names any.
+    //
+    // ATTITUDE: such a window also names its recorded attitude (AttitudeWindowOf). The coast attitude plan
+    // reads which end leads, and how the ship is held through the samples the window does not draw (the
+    // burn round the Sun, a course correction), from the recording: a ship held as recorded against its
+    // path is right on the turned and the solved orbits too.
     internal sealed class ReaimedTrajectory : IPlaybackTrajectory, IBorrowedPayloadStart
     {
         private readonly IPlaybackTrajectory inner;
@@ -69,6 +76,10 @@ namespace Parsek.Reaim
         // whether this window's launch-side conics are turned off the recorded ones.
         private readonly double launchSideEndUT = double.NaN;
         private readonly bool launchSideTurned;
+        private readonly double departureTurnDeg;
+        // The end of the burn a kept first leg is aimed from (NaN: none) and KeptFirstLeg.ThrustTurn there.
+        private readonly double aimedBurnUT;
+        private readonly Quaternion aimedBurnTurn;
         private static readonly List<TrajectoryPoint> EmptyPoints = new List<TrajectoryPoint>();
         private static readonly List<TrackSection> EmptySections = new List<TrackSection>();
         private static readonly List<FlagEvent> EmptyFlagEvents = new List<FlagEvent>();
@@ -121,13 +132,18 @@ namespace Parsek.Reaim
         /// (<see cref="TryFindLandingTurnSection"/>). <paramref name="recordedSoiExitUT"/> is where
         /// the launch side ends (<see cref="DrawnSourceAt"/>; NaN: the window borrows no launch) and
         /// <paramref name="departureTurnDeg"/> the turn its launch-side conics carry.
+        /// <paramref name="aimedBurnUT"/> and <paramref name="aimedBurnTurn"/>: <see cref="TryGetAimedBurn"/>.
         /// </summary>
         internal ReaimedTrajectory(
             IPlaybackTrajectory inner, List<OrbitSegment> assembledSegments, List<PartEvent> retimedPartEvents,
             double arrivalTurnDeg, string arrivalTurnTargetBody,
             string landingTurnBody, double recordedArrivalUT,
-            double recordedSoiExitUT = double.NaN, double departureTurnDeg = 0.0)
+            double recordedSoiExitUT = double.NaN, double departureTurnDeg = 0.0,
+            double aimedBurnUT = double.NaN, Quaternion aimedBurnTurn = default(Quaternion))
         {
+            this.departureTurnDeg = departureTurnDeg;
+            this.aimedBurnUT = aimedBurnUT;
+            this.aimedBurnTurn = aimedBurnTurn;
             this.landingTurnBody = string.IsNullOrEmpty(landingTurnBody) ? null : landingTurnBody;
             this.landingTurnArrivalUT = recordedArrivalUT;
             this.arrivalTurnDeg = arrivalTurnDeg;
@@ -218,6 +234,30 @@ namespace Parsek.Reaim
             return sampled;
         }
 
+        /// <summary>
+        /// The recording a window with a turned arrival takes its attitude from, null for every other
+        /// trajectory: the solved legs of the other windows run on their own clock (a re-timed capture) or
+        /// keep the look they have. Pure.
+        /// </summary>
+        internal static ReaimedTrajectory AttitudeWindowOf(IPlaybackTrajectory traj)
+            => traj is ReaimedTrajectory window && window.landingTurnBody != null
+                && window.inner?.TrackSections != null && window.inner.TrackSections.Count > 0 ? window : null;
+
+        /// <summary>True when the window can place the ghost on the samples of
+        /// <paramref name="section"/>, one of <see cref="Inner"/>'s: on the launch side, or named after the
+        /// arrival. The others are recorded on a path the window does not fly. Pure.</summary>
+        internal bool PlacesOnSamplesOf(TrackSection section)
+            => section.startUT < launchSideEndUT || IsLandingTurnSection(section, landingTurnBody, landingTurnArrivalUT);
+
+        /// <summary>The burn the window was aimed from: its recorded end and the turn of its push in the
+        /// ship's orbital frame (<see cref="KeptFirstLeg.ThrustTurn"/>). False on every other window. Pure.</summary>
+        internal bool TryGetAimedBurn(out double burnUT, out Quaternion turn)
+        {
+            burnUT = aimedBurnUT;
+            turn = aimedBurnTurn;
+            return !double.IsNaN(aimedBurnUT);
+        }
+
         private bool DrawsRecordedLaunchAt(double ut)
         {
             if (!(ut < launchSideEndUT))
@@ -249,6 +289,11 @@ namespace Parsek.Reaim
         /// <summary>The target body of a landing-turned window, whose recorded post-arrival
         /// sections the window names; null on every other window.</summary>
         internal string LandingTurnBody => landingTurnBody;
+
+        /// <summary>The two turns that tell one window of a recording from another for a cache that holds
+        /// per-window attitudes: two launches in flight at once are two trajectories of one recording id.</summary>
+        internal double DepartureTurnDeg => departureTurnDeg;
+        internal double ArrivalTurnDeg => arrivalTurnDeg;
 
         /// <summary>
         /// The index, in <see cref="Inner"/>'s own <c>TrackSections</c>, of the section covering

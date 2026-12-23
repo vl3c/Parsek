@@ -92,12 +92,13 @@ id = "V20K-jool-kerbin-ksc-arrival"
 # -------------------------------------------------------------------------------------
 # 3. THE SEED
 # -------------------------------------------------------------------------------------
-# The single jump `ut = 94621776` is V20T's, reused verbatim: V20M's cycle-1 coast epoch,
-# about 70% through seg#16's replay window, reached by V20T's green runs
-# `2026-08-27_1913` and `_1940_a2`. So the pair's three hosts observe the SAME INSTANT and
-# a divergence is attributable to the host. It stays a SEED for THIS host: seg#16 is the
-# Kerbin-arrival COAST segment (an orbit source), and what the KSC pose resolvers do on an
-# orbit-segment coast is what no flight has read yet.
+# RE-DERIVED 2026-12-23 (step 3 of docs/dev/plans/plan-reaim-two-arc-trips.md): a loop of this flight
+# switched on now is aimed from its burn round the Sun, so it has one copy, on windows of its own, and the
+# old jump (UT 94621776, the un-aimed loop's cycle 1) stands on no arrival any more. The jump is now 70
+# percent of the way through launch 0's coast at Kerbin, `${mc.phaseAnchorUt+32597954}`, the same place in
+# the flight as before; `ReaimKeptFirstLegLaneSpecTests` recomputes it. What the lane pins at the Space
+# Center is unchanged: the flight starts at Jool, so nothing of it is drawn there. NOT FLOWN YET on the
+# new jump; the ledger in section 7 is of the old one.
 #
 # -------------------------------------------------------------------------------------
 # 4. THE DWELL
@@ -236,17 +237,16 @@ steps = [
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
-  { cmd = "MissionConfig", args = { tree = "6c0002fea2134f688e2c3e9252026543", loop = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "6c0002fea2134f688e2c3e9252026543", loop = "true" }, label = "mc", expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "6c0002fea2134f688e2c3e9252026543" }, expect = "OK", budget = 300 },
-  # V20T's jump, verbatim (section 3).
-  { cmd = "TimeJump", args = { ut = "94621776" }, expect = "OK", budget = 300 },
+  # Launch 0, 70 percent of the way through the coast at Kerbin (section 3).
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+32597954}" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  # 1x Space Center time to UT 94621788: 12 s after the save at the jump UT 94621776 (40 inert steps before 2026-10-07: since PR #2017 one costs a
-  # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "94621788", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 1x Space Center time to 12 s after the jump.
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+32597966}", maxRate = "1" }, expect = "OK", budget = 120 },
   # M-A7 capture at a chosen instant, immediately before teardown
   # (`test_every_declarer_exports_immediately_before_teardown`). Inert by construction.
   { cmd = "ExportRenderManifest",                        expect = "OK", budget = 120 },
@@ -273,6 +273,8 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  # The loop is aimed from the burn round the Sun since 2026-12-23 (section 3).
+  "kept first leg: mission='[^']*' member=\\S+ loop=aimed reason=none exitUT=36198519\\.4 burnUT=37099419\\.3 [^\\r\\n]*launch=in-place refusedLaunches=0/11",
   "FastForwardToEventUT: jumping to UT=",
   "loadgame spacecenter route \\(requested\\): resuming to SPACECENTER save=",
   "loadgame complete scene=SPACECENTER save=.* game-loaded=true expected=SpaceCenter",

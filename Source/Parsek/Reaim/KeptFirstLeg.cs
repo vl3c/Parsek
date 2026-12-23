@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// The part of a flight's Sun coast that is flown as recorded before its transfer burn (plan
+    /// docs/dev/plans/plan-reaim-two-arc-trips.md): the Sun orbits from the launch planet's edge to the
+    /// burn. Every launch turns them about the pole with the launch planet's direction of travel
+    /// (<c>ReaimPlaybackResolver.TryKeptLegTurn</c>) and solves only the arc after the burn. The plan's
+    /// <c>RecordedDepartureUT</c> is then the burn, not the edge. Immutable. Null on every other plan.
+    /// </summary>
+    internal sealed class KeptFirstLeg
+    {
+        /// <summary>Test-only: every loop is built as if no first leg were ever kept.</summary>
+        internal static bool OffForTesting;
+
+        /// <summary>A burn later than this share of the trip (whole turns of the stay left out) refuses the
+        /// loop: the short last arc cannot make up for where the target is.</summary>
+        internal const double MaxBurnTripFraction = 0.8;
+
+        /// <summary>A launch whose burn turns the path this much more than the recorded burn did is
+        /// refused, degrees.</summary>
+        internal const double MaxExtraBurnTurnDeg = 30.0;
+
+        /// <summary>How many launches a loop's build line answers for.</summary>
+        internal const int LaunchesAskedAtBuild = 11;
+
+        // Whole loop, known when it is built.
+        internal const string ReasonNotAsked = "not-asked";
+        internal const string ReasonBurnLate = "burn-late";
+        internal const string ReasonLaunchMoon = "launch-moon";
+        internal const string ReasonOtherAtSun = "other-recording-round-the-sun";
+        internal const string ReasonCutInStay = "cut-in-the-stay";
+        // One launch.
+        internal const string ReasonBurnTurn = "burn-turn";
+        internal const string ReasonKeptState = "kept-leg-state";
+        internal const string ReasonAssemble = "assemble";
+
+        /// <summary>The recorded Sun orbits, one per orbit flown, in order. Each is flown from its own start
+        /// to the next one's (the last one to <see cref="BurnUT"/>), so the leg has no holes.</summary>
+        internal IReadOnlyList<OrbitSegment> Orbits { get; }
+
+        /// <summary>The recorded launch sphere exit.</summary>
+        internal double ExitUT { get; }
+
+        /// <summary>The recorded instant the solved arc starts: the end of the transfer burn.</summary>
+        internal double BurnUT { get; }
+
+        /// <summary>The recorded target sphere entry.</summary>
+        internal double ArrivalUT { get; }
+
+        /// <summary>The longest stay on one of the orbits, in turns of it.</summary>
+        internal double StayTurns { get; }
+
+        /// <summary>True when the flight never touches the launch planet's ground or air. Nothing there has
+        /// to line up with the planet's spin, so the launch does not move and nothing waits: the recorded
+        /// samples take the turn themselves (<c>LaunchSideTurn</c>).</summary>
+        internal bool TurnsInPlace { get; }
+
+        /// <summary>How long the whole turns of the stay took, seconds.</summary>
+        private readonly double wholeTurnSeconds;
+
+        private KeptFirstLeg(IReadOnlyList<OrbitSegment> orbits, double exitUT, double burnUT, double arrivalUT,
+            double stayTurns, double wholeTurnSeconds, bool turnsInPlace)
+        {
+            Orbits = orbits;
+            ExitUT = exitUT;
+            BurnUT = burnUT;
+            ArrivalUT = arrivalUT;
+            StayTurns = stayTurns;
+            this.wholeTurnSeconds = wholeTurnSeconds;
+            TurnsInPlace = turnsInPlace;
+        }
+
+        internal KeptFirstLeg InPlace(bool turnsInPlace)
+            => new KeptFirstLeg(Orbits, ExitUT, BurnUT, ArrivalUT, StayTurns, wholeTurnSeconds, turnsInPlace);
+
+        /// <summary>Where in the trip the burn was, 0 at the launch planet's edge, 1 at the target's. Whole
+        /// turns round the Sun bring the ship back to where it was, so they are no part of the trip.</summary>
+        internal double BurnTripFraction
+            => (BurnUT - ExitUT - wholeTurnSeconds) / (ArrivalUT - ExitUT - wholeTurnSeconds);
+
+        /// <summary>
+        /// The kept leg of <paramref name="sorted"/> between its first Sun segment
+        /// (<paramref name="firstSun"/>) and the transfer run (<paramref name="runStart"/>); null when the
+        /// ship was not on <paramref name="sun"/> orbits all that time, or no whole orbit is left. Pieces of
+        /// one orbit are joined. Pure.
+        /// </summary>
+        internal static KeptFirstLeg From(
+            IReadOnlyList<OrbitSegment> sorted, int firstSun, int runStart, double arrivalUT, string sun, double sunMu)
+        {
+            double exit = sorted[firstSun].startUT, burn = sorted[runStart].startUT;
+            if (!(burn > exit) || !(arrivalUT > burn))
+                return null;
+            var orbits = new List<OrbitSegment>();
+            for (int i = firstSun; i < runStart; i++)
+            {
+                OrbitSegment s = sorted[i];
+                if (!string.Equals(s.bodyName, sun, StringComparison.Ordinal))
+                    return null;
+                if (orbits.Count > 0
+                    && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(orbits[orbits.Count - 1], s))
+                    continue;
+                if (s.startUT < burn)
+                    orbits.Add(s);
+            }
+            if (orbits.Count == 0)
+                return null;
+            double turns = 0.0, whole = 0.0;
+            for (int i = 0; i < orbits.Count; i++)
+            {
+                OrbitSegment o = orbits[i];
+                o.endUT = i + 1 < orbits.Count ? orbits[i + 1].startUT : burn;
+                orbits[i] = o;
+                double period = 2.0 * Math.PI * Math.Sqrt(o.semiMajorAxis * o.semiMajorAxis * o.semiMajorAxis / sunMu);
+                if (!(period > 0.0) || double.IsInfinity(period))
+                    return null; // an open orbit, or no Sun
+                double flown = (o.endUT - o.startUT) / period;
+                turns = Math.Max(turns, flown);
+                whole += Math.Floor(flown) * period;
+            }
+            return new KeptFirstLeg(orbits, exit, burn, arrivalUT, turns, whole, false);
+        }
+
+        /// <summary>
+        /// Why a loop's launches cannot be aimed from the burn, null when they can: a late burn, an arrival
+        /// that cannot be flown (<c>arrival-</c> and its reason, <see cref="ArrivalRefusal"/>), a flight
+        /// that starts at a moon, a loiter cut inside the stay (its end, else NaN), a launch side that cannot turn (<c>launch-</c> and its reason). The two
+        /// declines are null for a side that may turn. Pure.
+        /// </summary>
+        internal string DecideLoop(
+            string arrivalDecline, string launchDecline, bool launchesFromMoon, double firstCutEndInStay)
+        {
+            if (!(BurnTripFraction <= MaxBurnTripFraction))
+                return ReasonBurnLate;
+            if (arrivalDecline != null)
+                return "arrival-" + arrivalDecline;
+            if (launchesFromMoon)
+                return ReasonLaunchMoon;
+            if (!double.IsNaN(firstCutEndInStay))
+                return ReasonCutInStay;
+            return launchDecline != null ? "launch-" + launchDecline : null;
+        }
+
+        /// <summary>
+        /// Why the arrival refuses the whole loop, null when it does not, from the plan's answers: whether it may
+        /// turn, and why the orbit turn and the landing turn do not take it. An arrival that may turn does not refuse
+        /// the loop. Neither does a landing that may not turn: it is aimed at the target's centre, its arrival stands
+        /// as recorded, one sphere radius off at the edge like every aimed landing whose arrival is refused, and
+        /// <paramref name="keepsPlace"/> names why it does not turn (null: it turns). A landing the descent
+        /// trigger times does refuse it, since the trigger would play it before the ship is there. Pure.
+        /// </summary>
+        internal static string ArrivalRefusal(
+            bool mayTurn, string orbitTurnDecline, string landingTurnDecline, bool descentTrigger, out string keepsPlace)
+        {
+            keepsPlace = null;
+            if (mayTurn)
+                return null;
+            string orbit = orbitTurnDecline ?? "not-decided";
+            if (!string.Equals(orbit, OrbitArrivalTurn.ReasonLanding, StringComparison.Ordinal))
+                return orbit;
+            if (descentTrigger)
+                return OrbitArrivalTurn.ReasonDescentTrigger;
+            keepsPlace = landingTurnDecline ?? "not-decided";
+            return null;
+        }
+
+        /// <summary>The bend of the path at a burn from <paramref name="before"/> to
+        /// <paramref name="after"/>, degrees. Pure.</summary>
+        internal static double BendDegrees(Vector3d before, Vector3d after)
+            => Math.Atan2(Vector3d.Cross(before, after).magnitude, Vector3d.Dot(before, after)) * 180.0 / Math.PI;
+
+        /// <summary>
+        /// The rotation, in the ship's orbital frame just before the burn (+z along the path, +y away from the
+        /// Sun), that takes the recorded push of the burn to this launch's: the ship drawn through the burn is
+        /// turned by it, so its engines push the way the drawn path bends. Identity for a burn of no strength.
+        /// Pure.
+        /// </summary>
+        internal static Quaternion ThrustTurn(Vector3d recordedPos, Vector3d recordedBefore, Vector3d recordedAfter,
+            Vector3d pos, Vector3d before, Vector3d after)
+        {
+            Vector3 from = PushInOrbitalFrame(recordedPos, recordedBefore, recordedAfter),
+                to = PushInOrbitalFrame(pos, before, after);
+            if (from == Vector3.zero || to == Vector3.zero)
+                return Quaternion.identity;
+            Vector3 axis = Vector3.Cross(from, to);
+            if (axis.magnitude < 1e-5f)
+            {
+                if (Vector3.Dot(from, to) > 0f)
+                    return Quaternion.identity;
+                axis = Vector3.Cross(from, Math.Abs(from.y) < 0.9f ? Vector3.up : Vector3.right); // straight back
+            }
+            return TrajectoryMath.PureAngleAxis(
+                (float)(Math.Atan2(Vector3.Cross(from, to).magnitude, Vector3.Dot(from, to)) * 180.0 / Math.PI), axis);
+        }
+
+        private static Vector3 PushInOrbitalFrame(Vector3d pos, Vector3d before, Vector3d after)
+        {
+            Vector3d push = after - before;
+            if (!(push.magnitude > 1e-3))
+                return Vector3.zero;
+            return TrajectoryMath.PureRotateVector(
+                TrajectoryMath.PureInverse(TrajectoryMath.PureLookRotation(
+                    (Vector3)(before / before.magnitude), (Vector3)(pos / pos.magnitude))),
+                (Vector3)(push / push.magnitude));
+        }
+
+        /// <summary>True when a launch's burn bends the path too much more than the recorded one. Pure.</summary>
+        internal static bool BendsTooFar(double burnTurnDeg, double recordedBurnTurnDeg)
+            => !(burnTurnDeg <= recordedBurnTurnDeg + MaxExtraBurnTurnDeg);
+
+        /// <summary>The one line a launch prints (the lanes match it): what its first leg and its burn do, or
+        /// why it keeps the recorded look. A launch refused before its solve has no burn: NaN.
+        /// <paramref name="thrustTurnDeg"/> is the size of <see cref="ThrustTurn"/>. Pure.</summary>
+        internal static string FormatLaunchLine(
+            string memberId, long window, string reason, double psiDeg, double burnUT, double burnTurnDeg, double burnDv,
+            double thrustTurnDeg)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return $"kept first leg: member={memberId} window={window.ToString(ic)} " +
+                $"verdict={(reason == null ? "aimed" : "refused")} reason={reason ?? "none"} " +
+                $"psi={psiDeg.ToString("F3", ic)} burnUT={burnUT.ToString("F1", ic)} " +
+                $"burnTurn={burnTurnDeg.ToString("F2", ic)} burnDv={burnDv.ToString("F1", ic)} " +
+                $"thrustTurn={thrustTurnDeg.ToString("F2", ic)}";
+        }
+
+        /// <summary>The one line a loop prints when it is built. <paramref name="refusedLaunches"/> of the
+        /// first <see cref="LaunchesAskedAtBuild"/> launches of an aimed loop keep the recorded look;
+        /// negative when the planets are not loaded to ask. <paramref name="keepsPlace"/>: why its arrival does
+        /// not turn, null when it does. Pure.</summary>
+        internal static string FormatLoopLine(
+            string missionName, string memberId, KeptFirstLeg leg, string reason, int refusedLaunches,
+            string keepsPlace = null)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return $"kept first leg: mission='{missionName}' member={memberId} loop=" +
+                $"{(reason == null ? "aimed" : "refused")} reason={reason ?? "none"} " +
+                $"exitUT={leg.ExitUT.ToString("F1", ic)} burnUT={leg.BurnUT.ToString("F1", ic)} " +
+                $"burnAt={leg.BurnTripFraction.ToString("F3", ic)} stayTurns={leg.StayTurns.ToString("F2", ic)} " +
+                $"orbits={leg.Orbits.Count.ToString(ic)}" +
+                (reason != null ? " - today's look"
+                    : " arrival=" + (keepsPlace ?? "turned") +
+                        (leg.TurnsInPlace ? " launch=in-place" : " launch=early") + " refusedLaunches=" +
+                        (refusedLaunches < 0 ? "unknown" : refusedLaunches.ToString(ic)) +
+                        "/" + LaunchesAskedAtBuild.ToString(ic));
+        }
+    }
+}
