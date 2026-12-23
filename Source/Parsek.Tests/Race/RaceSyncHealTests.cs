@@ -291,6 +291,7 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData("flight")]
         [InlineData("rewatch")]
+        [InlineData("rewatch-meanwhile")]
         [InlineData("leaving")]
         [InlineData("away")]
         public void NothingIsPutBack_WhileItMayNotBe(string when)
@@ -302,6 +303,9 @@ namespace Parsek.Tests.Race
             clock.AdvanceReal(TimeSpan.FromMinutes(1));
             if (when == "rewatch")
                 RaceFreeze.Install(() => true);
+            // It begins while the shared folder is being asked.
+            if (when == "rewatch-meanwhile")
+                RaceFreeze.Install(() => memory.Shared != null && memory.Shared.Answered);
             transport.Missing = when == "away";
             Scene(when == "flight", when == "leaving");
             transport.Missing = false;
@@ -375,6 +379,26 @@ namespace Parsek.Tests.Race
             Assert.Equal(new[] { old }, transport.Sent);
             Assert.Equal(was, There(old));
             Assert.Equal(files, store.List(Pc, Mine + "payload").Select(f => f.Path));
+        }
+
+        /// <summary>
+        /// With one of them lost here, one more of the older ones is among the last twenty of the own mirror. The
+        /// shared folder still has them all, and by those it is of no use and on its way out.
+        /// </summary>
+        [Fact]
+        public void WhatIsToBeDeleted_IsNotPutBack_AlsoWhenTheOwnMirrorAloneWouldKeepIt()
+        {
+            Share(22);
+            Assert.True(folder.Files.Remove(RacePaths.OwnStanding(10)));
+            StartGame();
+            AMinuteLater();
+            AMinuteLater();
+            Assert.True(memory.Files.IsUnkept("000002.pstd"));
+            TakeAway(Mine + "standings/000002.pstd");
+            TakeAway(Mine + "standings/000005.pstd");
+            AMinuteLater();
+            AMinuteLater();
+            Assert.Equal(new[] { Mine + "standings/000005.pstd" }, transport.Sent);
         }
 
         [Fact]
@@ -646,7 +670,7 @@ namespace Parsek.Tests.Race
             Share(1);
             string path = Newest(".prec");
             PutBackTwice(path);
-            for (int poll = 0; poll < OwnHeal.AnswerPolls; poll++)
+            for (int poll = 0; poll < 10; poll++)
                 AMinuteLater();
             PutBackTwice(path);
         }
