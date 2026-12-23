@@ -3982,15 +3982,15 @@
   },
   "TestCommands": {
    "levels": {
-    "ERROR": 180,
-    "INFO": 474,
+    "ERROR": 182,
+    "INFO": 476,
     "VERBOSE": 52,
-    "WARN": 440
+    "WARN": 443
    },
    "modules": {
-    "TestCommands": 1146
+    "TestCommands": 1153
    },
-   "sites": 1146
+   "sites": 1153
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4324,7 +4324,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12865,
+  "sites": 12872,
   "tags": 368
  }
 }
