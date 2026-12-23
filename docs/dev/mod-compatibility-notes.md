@@ -82,6 +82,44 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
 - **Hangars are not supported** (owner ruling 2026-12-16): a stored ship leaves the world without an
   event Parsek could record.
 
+## ResearchBodies (planets hidden until found)
+Supported from 1.0.6 (todo RESEARCHBODIES-SUPPORT; read from the source of version 1.13.0). The mod
+keeps, per planet, found or hidden plus a research percentage (scenario `ResearchBodies`, node
+`RBGameSettings`), and shows it through stock's `CelestialBody.DiscoveryInfo` level and the map node
+icons. No GameEvent announces a change.
+
+- **Replays do not find planets.** `ResearchBodiesController.CheckVesselsSOI` walks every vessel at each
+  scene start and `onVesselSOIChanged` hears every one; both end in `ProcessVesselToSOI`. A ghost map
+  vessel carries its recorded type, so without the fence a replay would find the planet it orbits, be
+  paid for it, and be billed for research every month it stays (`ResearchBodiesGhostDiscoveryFencePatch`,
+  the watch camera's vessel included).
+- **Finds and research come back at their own date.** Game rule: after a rewind a planet is hidden or
+  known as it was then, and each find and research step returns when the clock reaches the date it was
+  first made; finding it earlier is allowed. Built on the shared mod progress rows
+  (`ModProgressKeeper`) with `ResearchBodiesProgressAdapter`: one row per change, holding the whole
+  state of the planet (`found=1,percent=30`), read and raised by `ResearchBodiesLive`. The Timeline
+  shows the find and the finished research, not the monthly steps. Planets found before this version
+  are filed at the first load, without a Timeline line.
+  - No flight owns a find: the science it paid stays when a Re-Fly replaces the flight, so the find
+    stays too.
+  - A stopped research plan is filed as a reset. The keeper only ever adds, so after a rewind to
+    before the stop the refund returns at its date and the research stays, on the timeline too. If the
+    player then stops that plan again, the second refund is taken back.
+  - Replays show at a planet that is still hidden: a rewind takes the find back to its date, and the
+    replay that reaches the planet gets there at the same date. Map lines are not hidden.
+- **Money.** Science is paid under `TransactionReasons.None`, research bills and refunds under
+  `Progression`. `ModMoneyScope` names both after the planet and they are counted once across a rewind
+  (ledger design 3.15, item 9, "Money of a supported mod").
+- **Never set a hidden planet above 10%.** `SetIndividualBodyDiscoveryLevel` calls itself without end
+  for a body with `isResearched` false and `researchState` above 10, which kills the game
+  (`ResearchBodiesProgress.Of` marks any researched planet found).
+- **The Observatory has two levels**, not three (`StockFacilityLevels.LevelCountOf`). A career the mod
+  is added to later gets it at the top level for free: stock does that for a facility the save does not
+  name. Parsek leaves the level alone while its timeline has no upgrade of it.
+- **The telescope needs no part work**: its mesh has no moving part.
+- **Not Parsek's**: the mod reads `lastTimeCheckedSOIs` from another node than it writes, so its weekly
+  check starts again at each load.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods to support next (resumed 2026-12-21) and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).

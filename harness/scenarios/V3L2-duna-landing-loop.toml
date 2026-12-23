@@ -7,7 +7,7 @@
 #     (3d48ea63d91b4ef484fdb9936a438474, the deorbit row) no longer declines the landing turn: the
 #     unit is ELIGIBLE, the later-piece set is switched on with that row turned, and the
 #     row is substituted with the arrival's own psi in two windows (window 0 psi
-#     55.522, window 1 psi 113.098);
+#     54.787, window 1 psi 112.534);
 #   - the FLIGHT scene draws the turned conic where the body-fixed descent picks up: the
 #     lane far-watches the ghost at Duna from 60 s before the deorbit through the
 #     touchdown with the flight tracer on. The row alternates body-fixed samples (burn),
@@ -16,13 +16,18 @@
 #     logs as a same-body jump of its follow target (forbidden below: it is kept out of
 #     maxGhostDevM, and the flight tracer's large-delta row is not a Tier-C anomaly, so
 #     neither of those would red). maxGhostDevM ties the drawn ghost to that target;
-#   - the map draws the arrival, the edge hold and the park of window 0 with no map anomaly.
+#   - the map draws the arrival, the edge hold and the park of window 0 with no map anomaly;
+#   - the ship waits 12,252.8 s where it enters Duna's space, on Duna's leg, and moves on with Duna
+#     (added 2026-12-22, NOT YET FLOWN; todo REAIM-ARRIVAL-WAIT-READS-AS-JUMP). Flight `2026-12-22_2233`
+#     read `verdict=jump ratio=0.0616` there: the census took Duna 383 s after the ship's last Sun
+#     frame. Both are now read at one instant, so the crossing is clean at any warp; the 50x steps draw
+#     frames on both sides of each end of the wait for the anomaly sweep.
 #
 # WHAT IT DOES NOT PROVE: the Kerbin departures (tracers off there, as V3L: the known
 # one-frame map blinks MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME), the Tracking Station,
 # and window 1 beyond its log lines.
 #
-# THE SLOW STRETCH over the capture (28825600 to 28825800): between two recorded stretches the
+# THE SLOW STRETCH over the capture (28825466 to 28825666): between two recorded stretches the
 # capture coasts on rails for 115 s (loop 9160176 to 9160291). At 1000x that is 6 frames, and
 # the map line's correct change from the recorded line to the orbit and back read as a
 # `line-blink` (run 2026-12-21_2304, todo MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME; nothing
@@ -34,15 +39,19 @@
 # THE UT ARITHMETIC (headless: the real MissionLoopUnitBuilder over stock bodies, the clock
 # read back through TryResolveLiveUTAtLoopUT with the solved psi as the turn source):
 #   span [4653504.3, 9169648.2], cadence 19653075.767, hold W 2281.933 s, T 65517.859 s
+# RE-DERIVED 2026-12-22 with the departure turn (todo REAIM-SOI-EDGE-DEPARTURE-JUMP), NOT YET FLOWN:
+# both ends are solved together, so the arrival turn that is drawn and waited for is 54.787 (window 0)
+# and 112.534 (window 1), and everything after the Duna hold comes 133.8 s and 102.7 s earlier. The
+# `landing turn engaged` lines print the arrival-only solve, which still runs first (55.522, 113.098).
 #                        window 0          window 1
-#   launch                 24306581.1       43959656.8
+#   launch                 24289886.6       43946190.4
+#   at Kerbin's SOI edge   24379341.0       44035644.8
 #   Kerbin departure       24396034.5       44049110.3
 #   Duna SOI entry         28781317.9       48434393.6
-#   leaves the edge        28793705.5       48459541.7
-#   deorbit row starts     28831520.2       48497356.4
-#   its rails conic        28831528.3       48497364.5
-#   touchdown              28834989.4       48500825.6
-#   span end               28835110.6       48500946.8
+#   leaves the edge        28793570.7       48459438.0
+#   deorbit row starts     28831386.5       48497253.8
+#   touchdown              28834855.6       48500722.9
+#   span end               28834976.8       48500844.1
 
 schema = 1
 id = "V3L2-duna-landing-loop"
@@ -75,20 +84,26 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   # The heliocentric coast and the seam census.
   { cmd = "WarpToUT", args = { ut = "28770000", maxRate = "100000" }, expect = "OK", budget = 300 },
-  # SOI entry, the held turn and the capture burn's start.
-  { cmd = "WarpToUT", args = { ut = "28825600", maxRate = "10000" },  expect = "OK", budget = 240 },
+  # Both ends of the wait beside Duna at 50x, 300 s to each side: the SOI entry 28,781,317.9 (the census reads
+  # the crossing there) and the instant the ship flies on, 28,793,570.7.
+  { cmd = "WarpToUT", args = { ut = "28781018", maxRate = "10000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "28781618", maxRate = "50" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "28793270", maxRate = "10000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "28793870", maxRate = "50" },     expect = "OK", budget = 120 },
+  # The way in to the capture burn's start.
+  { cmd = "WarpToUT", args = { ut = "28825466", maxRate = "10000" },  expect = "OK", budget = 240 },
   # The capture's 115 s conic between two recorded stretches, slow enough to be a phase of
   # its own on the map (header, MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME).
-  { cmd = "WarpToUT", args = { ut = "28825800", maxRate = "50" },     expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "28825666", maxRate = "50" },     expect = "OK", budget = 60 },
   # The parked lap.
-  { cmd = "WarpToUT", args = { ut = "28831460", maxRate = "10000" },  expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "28831326", maxRate = "10000" },  expect = "OK", budget = 240 },
   { cmd = "RecordingState",                                            expect = "OK" },
   { cmd = "ExitMapView",                                               expect = "OK", budget = 60 },
   # Beside the ghost: deorbit burn, rails conic, entry, touchdown.
   { cmd = "FarWatch", args = { op = "start", tree = "d7c1c2982b1e4b4884034090503b8a87", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                        expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "28834929", maxRate = "50" },     expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "28835100", maxRate = "10" },     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "28834795", maxRate = "50" },     expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "28834966", maxRate = "10" },     expect = "OK", budget = 180 },
   { cmd = "FarWatch", args = { op = "status" },                        expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" },                          expect = "OK", budget = 120 },
   # Off before window 1's Kerbin departure; never back on.
@@ -116,13 +131,22 @@ required = [
   "startloopplayback initiated:",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing line=4 accepted=4 turned=1 .*switch=on",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\)",
-  "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=0 landing turn engaged: psi=55\\.522deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
-  "\\[ReaimPlayback\\] member=0c8368939292431e8dbf43db1e011f29 window=1 landing turn engaged: psi=113\\.098deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=0 landing turn engaged: psi=55\\.522deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=1 landing turn engaged: psi=113\\.098deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  # The departure turn (DepartureTurnLaneSyncTests holds numbers and patterns); the Kerbin edge
+  # itself is not watched here (tracers off), V2 reads it on the same flight's orbits.
+  "departure turn engaged member=[\\w-]+ window=0 psiD=81\\.1[0-9]{2} left=0\\.[78][0-9] advance=1669[0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=1 psiD=135\\.0[0-9]{2} left=0\\.[67][0-9] advance=1346[0-9]\\.[0-9]",
+  # A landing may bend in mid-course too (T5 of plan-reaim-transfer-plane.md); Duna's corners are small,
+  # so this one keeps one arc and says so.
+  "transfer plane: member=[\\w-]+ window=0 legs=one reason=corners-small foldUT=NaN mid=0\\.00 arrive=0\\.0[0-9] depart=0\\.[78][0-9]",
   # The later piece, turned by the arrival's own angle in both windows, and drawn turned.
-  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=0 psi=55\\.52",
-  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=1 psi=113\\.09",
+  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=0 psi=54\\.7[89]",
+  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=1 psi=112\\.53",
   "re-aim later piece=[0-9]+ id=3d48ea63d91b4ef484fdb9936a438474 window=0 turned with the arrival",
   "\\[MapRenderTrace\\] seam-endpoint summary evaluated=1 outsideSoi=0",
+  # The edge itself: the ship waits ON Duna, so the crossing is clean at any warp (ArrivalHoldSeamTests flies these steps).
+  "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Sun to=Duna verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   # The watch beside the ghost at Duna.
   # Entered while the orbit row plays between its conics (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS),
   # then handed on to the deorbit row and the reentry row.
@@ -135,12 +159,14 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "landing turn not eligible reason=",
-  "landing turn declined: member=0c8368939292431e8dbf43db1e011f29",
+  "landing turn declined: member=[\\w-]+",
+  "departure turn declined: member=[\\w-]+",
   "later piece not turned: ",
   "later pieces not switched on: ",
   "window=[01] window not turned: drawn as recorded",
-  "reaim window fell back faithful: member=0c8368939292431e8dbf43db1e011f29",
+  "reaim window fell back faithful: member=[\\w-]+",
   "seam-endpoint summary evaluated=[0-9]+ outsideSoi=[1-9]",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
   "maxGhostDevM=[0-9]{5,}",
   "drone follow target jumped kind=SameBody",
   "FORCED FAITHFUL",

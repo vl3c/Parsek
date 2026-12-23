@@ -490,6 +490,10 @@ namespace Parsek
                     int maxLevel0 = 0;
                     if (facilityMaxLevels != null)
                         facilityMaxLevels.TryGetValue(facilityId, out maxLevel0);
+                    // A row above the building's own highest level means that level, as the
+                    // facility patch applies it (FacilityStatePatcher.ResolveFacilityLevelPatch).
+                    if (maxLevel0 > 0 && reconLevel0 > maxLevel0)
+                        reconLevel0 = maxLevel0;
 
                     int saveLevel0 = (int)Math.Round(saveFrac * maxLevel0, MidpointRounding.AwayFromZero);
 

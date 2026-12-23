@@ -378,7 +378,7 @@ SOURCE_LITERALS = (
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "\" ids=[\" + KspStatePatcher.ComposeBoundedIdentitySample(sample, 10) + \"]\""),
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "r => r.FacilityId + \"->\" + r.ToLevel.ToString(CultureInfo.InvariantCulture)"),
     ("GameActions/StockFacilityLevels.cs", "result[p.Id] = p.RefLevelIndex + 1;"),
-    ("GameActions/StockFacilityLevels.cs", "result[p.Id] = LedgerLevelFromNormalized(norm);"),
+    ("GameActions/StockFacilityLevels.cs", "result[p.Id] = LedgerLevelFromNormalized(p.Id, norm);"),
     ("GameActions/StockFacilityLevels.cs", "probe.SavedLvl = proto.configNode.GetValue(\"lvl\");"),
     ("UI/TimelineWindowUI.cs", "\"Warp to time not pressed: button disabled (targetUT={0:F1} reason={1})\""),
     ("UI/TimelineWindowUI.cs", "WarpToTimeRefusalButtonDisabled = \"warp-button-disabled\""),

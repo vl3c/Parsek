@@ -404,7 +404,7 @@ namespace Parsek.Tests
         [InlineData(float.NaN, 1)]
         public void LedgerLevelFromNormalized_MapsStockTiers(float norm, int expected)
         {
-            Assert.Equal(expected, FacilitiesModule.LedgerLevelFromNormalized(norm));
+            Assert.Equal(expected, FacilitiesModule.LedgerLevelFromNormalized("SpaceCenter/LaunchPad", norm));
         }
 
         [Fact]
