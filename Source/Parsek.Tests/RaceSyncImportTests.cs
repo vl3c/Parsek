@@ -113,16 +113,27 @@ namespace Parsek.Tests
             SortedDictionary<string, byte[]> files = race.Files();
             string[] online = race.Placeholders();
             foreach (string path in store.List(Pc, "").Select(f => f.Path).Where(p => !p.Contains(Me) && !files.ContainsKey(p)).ToArray())
+            {
                 store.Delete(Pc, path);
+                Deliver();
+            }
             foreach (KeyValuePair<string, byte[]> file in files)
             {
                 byte[] there;
+                Deliver();
                 if (online.Contains(file.Key))
                     PutOnline(file.Key, file.Value);
                 else if (!store.TryOpen(Pc, file.Key, out there, out _) || !there.SequenceEqual(file.Value))
                     Put(file.Key, file.Value);
             }
             store.RunUntilQuiet();
+        }
+
+        /// <summary>The store looks through all that is under way for each delivery: with ten thousand files that takes half a minute.</summary>
+        private void Deliver()
+        {
+            if (store.PendingCount >= 100)
+                store.RunUntilQuiet();
         }
 
         private void PutOnline(string path, byte[] bytes)
