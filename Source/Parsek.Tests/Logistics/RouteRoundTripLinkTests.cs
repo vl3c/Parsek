@@ -337,6 +337,82 @@ namespace Parsek.Tests.Logistics
             public bool RouteHasValidSourcesInErs(Route route) => true;
         }
 
+        // Env in which the end with pid 42 (route A's stop) does not resolve, for the given reason.
+        private sealed class MissingStopEnv : IRouteRuntimeEnvironment
+        {
+            internal string Reason;
+            public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason)
+            {
+                bool missing = Reason != null && endpoint.VesselPersistentId == 42u;
+                reason = missing ? Reason : string.Empty;
+                return !missing;
+            }
+            public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason) { vessel = null; reason = string.Empty; return true; }
+            public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall) { shortfall = 0.0; lackingResource = string.Empty; return true; }
+            public bool DestinationHasCapacity(Route route, out string fullResource) { fullResource = string.Empty; return true; }
+            public bool RouteHasValidSourcesInErs(Route route) => true;
+        }
+
+        // catches S8-G2 (todo DESIGN-REVIEW-2026-12-23): route A lost its station, keeps its status
+        // and never completes a run, so route B waits for it for ever. B runs on its own schedule
+        // instead, at every crossing, and once A's end is found again the two take turns again.
+        // A station moved off its orbit ends A's runs the same way.
+        [Theory]
+        [InlineData("pid-miss-no-surface-fallback")]
+        [InlineData("no-vessel-within-radius")]
+        [InlineData("endpoint-station-off-orbit:Moved")]
+        public void PartnerThatLostItsEnd_BRunsOnItsOwnSchedule_UntilItIsBack(string reason)
+        {
+            var a = BuildLinkedRoute("route-a", linkedRouteId: "route-b", dispatchPriority: 0,
+                completedCycles: 1);
+            var b = BuildLinkedRoute("route-b", linkedRouteId: "route-a", dispatchPriority: 1,
+                completedCycles: 1, lastConsumedPartnerCycle: 1);
+            a.LastConsumedPartnerCycle = 0;
+            b.Stops[0].Endpoint = new RouteEndpoint { VesselPersistentId = 43u };
+            RouteStore.AddRoute(a);
+            RouteStore.AddRoute(b);
+            InstallUnitResolver(BuildUnit());
+            InstallRealPathRowEmitter();
+            var env = new MissingStopEnv { Reason = reason };
+
+            TickAtDock(b, 0, env);
+            TickAtDock(b, 1, env);
+            Assert.Equal(RouteStatus.Active, a.Status);
+            Assert.Equal(0, Dispatched("route-a"));
+            Assert.Equal(2, Dispatched("route-b"));
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("PartnerGate: route route-b partner=route-a")
+                && l.Contains("last run held at a lost or moved end (stop-0-" + reason + ")"));
+
+            // A's end is found again: A runs, B takes the next turn, then waits for A as before.
+            env.Reason = null;
+            TickAtDock(b, 2, env);
+            Assert.Equal(1, Dispatched("route-a"));
+            Assert.Equal(3, Dispatched("route-b"));
+            Assert.False(RouteDispatchEvaluator.PartnerConstraintSatisfied(b, out string waits));
+            Assert.Equal("partner:route-a", waits);
+        }
+
+        // Mirror: a partner whose station is only held back for a saved flight comes back by itself,
+        // and a full or dry partner is a wait the round trip was built with. B keeps waiting.
+        [Theory]
+        [InlineData("endpoint-chain-ghosted:2000")]
+        [InlineData("endpoint-chain-ghosted")]
+        public void PartnerHeldForASavedFlight_BKeepsWaiting(string reason)
+        {
+            var a = BuildLinkedRoute("route-a", linkedRouteId: "route-b", dispatchPriority: 0, completedCycles: 1);
+            var b = BuildLinkedRoute("route-b", linkedRouteId: "route-a", dispatchPriority: 1,
+                completedCycles: 1, lastConsumedPartnerCycle: 1);
+            b.Stops[0].Endpoint = new RouteEndpoint { VesselPersistentId = 43u };
+            RouteStore.AddRoute(a);
+            RouteStore.AddRoute(b);
+            InstallUnitResolver(BuildUnit());
+            InstallRealPathRowEmitter();
+
+            TickAtDock(b, 0, new MissingStopEnv { Reason = reason });
+            Assert.Equal(0, Dispatched("route-b"));
+            Assert.Equal(RouteDispatchEvaluator.EligibilityFailureKind.WaitingForPartner, b.LastHoldKind);
+        }
+
         // ==================================================================
         // (3) Paused partner -> B bypasses the constraint (design 10.14)
         // ==================================================================

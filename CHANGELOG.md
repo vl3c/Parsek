@@ -466,6 +466,11 @@ Not released yet.
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a route between orbiting stations runs no longer delivers at once:** the
   ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
+- **After a rewind, a supply route waits for a station a saved flight still uses,** and says until
+  when. (X1-G1)
+- **A supply route whose base or station is gone reads Broken in red,** and says what you can do.
+  (S7-G3)
+- **A linked supply route no longer waits for a partner whose base or station is lost.** (S8-G2)
 - **A route ship flying from one station to another now docks at the destination's port,** not
   a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
 - **A looped ship on its way to dock at a real station no longer jumps far away for 20 seconds**

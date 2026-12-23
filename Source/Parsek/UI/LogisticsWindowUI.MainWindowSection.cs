@@ -64,7 +64,8 @@ namespace Parsek
             // --- Logistics (v0, available in both Flight and KSC) ---
             // Grouped with Timeline + Recordings as the primary navigation set.
             // The whole button tints red when any route is hard-broken (EndpointLost /
-            // MissingSourceRecording / SourceChanged) so a problem is visible without
+            // MissingSourceRecording / SourceChanged) or a running route has lost an end (its
+            // status stays Active) so a problem is visible without
             // opening the window. The label is just "Logistics" (no live count); the
             // route count is still computed for the broken-tint diagnostic log only.
             IReadOnlyList<Route> logisticsRoutes = RouteStore.CommittedRoutes;
@@ -72,7 +73,8 @@ namespace Parsek
             bool anyLogisticsBroken = LogisticsButtonState.AnyRouteHardBroken(
                 logisticsRoutes != null
                     ? logisticsRoutes.Select(r => r.Status)
-                    : Enumerable.Empty<RouteStatus>());
+                    : Enumerable.Empty<RouteStatus>())
+                || RouteLostEnd.Any(logisticsRoutes, TryGetCurrentUT());
             if (anyLogisticsBroken)
             {
                 ParsekLog.VerboseRateLimited("UI", "logistics-button-broken-tint",
