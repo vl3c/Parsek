@@ -49,6 +49,7 @@ namespace Parsek.Tests
             { "meshSpawnTraced", Decision.Reset },
             { "isBoundaryOverlapSecondary", Decision.Reset },
             { "bodyFixedShiftSeconds", Decision.Reset },
+            { "launchCut", Decision.Reset },
             { "loopTurnBackBodies", Decision.Reset },
             { "loopTurnBackLiveUT", Decision.Reset },
             { "loopReplayOffsetSeconds", Decision.Reset },

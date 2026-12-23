@@ -191,7 +191,7 @@ namespace Parsek
         /// </summary>
         private static bool RefreshOverlapCopyOrbit(
             int recIdx, Recording rec, long cycle, double effUT, double shift,
-            bool liveLaunchMatchedAnchorOfActiveMember)
+            bool liveLaunchMatchedAnchorOfActiveMember, List<OrbitSegment> copyWindowSegments = null)
         {
             if (!overlapInstanceVessels.TryGetValue((recIdx, cycle), out Vessel vessel)
                 || vessel == null || vessel.orbitDriver == null)
@@ -201,7 +201,8 @@ namespace Parsek
             bool hasShift = ghostOrbitEpochShift.TryGetValue(pid, out double storedShift);
             bool hasBounds = ghostOrbitBounds.TryGetValue(pid, out var bounds);
             OrbitSegment? covering = TrajectoryMath.FindOrbitSegmentForMapDisplay(
-                ResolveMapPresenceChainSegments(rec, ResolveLiveChainTipSegments, out _, out _), effUT);
+                copyWindowSegments ?? ResolveMapPresenceChainSegments(rec, ResolveLiveChainTipSegments, out _, out _),
+                effUT);
             if (!ShouldReseedOverlapCopy(
                     hasShift, storedShift, hasBounds, bounds.startUT, bounds.endUT, effUT, shift, covering))
                 return false;
@@ -221,6 +222,8 @@ namespace Parsek
                 recordingIndex: recIdx,
                 loopMemberInWindow: true,
                 liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember);
+            if (copyWindowSegments != null)
+                segment = covering.Value;
             if ((source != TrackingStationGhostSource.Segment
                     && source != TrackingStationGhostSource.EndpointTail)
                 || effUT < segment.startUT || effUT > segment.endUT)

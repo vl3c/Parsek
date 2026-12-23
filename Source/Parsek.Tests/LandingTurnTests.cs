@@ -59,6 +59,7 @@ namespace Parsek.Tests
 
         private static void ResetResolver()
         {
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
             ReaimPlaybackResolver.Shared.RestitchRotationOverrideForTesting = null;
             ReaimPlaybackResolver.Shared.ArrivalTurnOverrideForTesting = null;
@@ -1094,6 +1095,7 @@ namespace Parsek.Tests
         [Fact]
         public void DunaOne_MoonPassLanding_KeepsTodaysLook()
         {
+            OrbitDepartureTurn.SwitchOffForTesting = true; // the unit's launch end turns
             OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit("duna-one-recorded");
             Assert.False(u.Plan.LandingTurnEligible);
             Assert.Equal(OrbitArrivalTurn.ReasonMoonPass, u.Plan.LandingTurnDecline);
