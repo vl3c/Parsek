@@ -985,6 +985,9 @@ Dropped: replaced by R3W-29 (OV-20).
   differ in player id, site and roster before any rival is there. The comparison is a key of the `raceParse` row,
   `sameSession`, report-only until the reading runs; it knows a list of numbers and a node to skip, and asteroids and
   applicants no longer shift the vessels and kerbals beside them. The pad is the runway, and the ship stays on it.
+  The first reading (2026-12-23) had 91 differences and none was a rival's. Both sessions start from the main menu since,
+  because Parsek keeps its ledger over a load inside the running game. The mask names the launched ship's ids and
+  settling, stock's random draws and time stamps, each with its reason; a second clean reading arms the comparison.
 
 ### T-28 Lane RACE-6-two-saves-in-turn
 

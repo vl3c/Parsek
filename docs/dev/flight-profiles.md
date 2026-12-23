@@ -29,8 +29,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 191 |
 | seam-only lanes | 783 |
-| LIVE-PROVEN date in status row | 845 |
-| no LIVE-PROVEN date | 129 |
+| LIVE-PROVEN date in status row | 847 |
+| no LIVE-PROVEN date | 127 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -153,7 +153,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | QTM | 1 | - | 1 | - | - | - | 1 |
 | QWS | 1 | - | 1 | - | - | - | 1 |
 | R | 3 | - | 2 | 1 | - | 1 | 3 |
-| RACE | 14 | - | - | 14 | - | - | 6 |
+| RACE | 14 | - | - | 14 | - | - | 8 |
 | RB | 4 | - | 2 | 2 | - | 4 | 3 |
 | RBD | 1 | - | - | 1 | - | - | 1 |
 | RC | 3 | - | 2 | 1 | - | - | 3 |
@@ -477,7 +477,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 673 | 157 | 591 | PP 36, QL 30, FW 29, RF 29, RW 29, B 28, V 28, EVA 23 +140 |
+| Kerbin | 673 | 157 | 593 | PP 36, QL 30, FW 29, RF 29, RW 29, B 28, V 28, EVA 23 +140 |
 | Mun | 105 | 16 | 95 | RW 24, V 9, FW 8, B 6, RSQ 6, CS 5, MRW 5, SOI 5, CT 4 +26 |
 | Minmus | 20 | 7 | 16 | V 8, B 7, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -852,8 +852,8 @@ Lanes per family (rows) per timeline operation (columns).
 | MapCamera | 14 | TP 9, FW 1, LSD 1, OPM 1, RACE 1, WL 1 |
 | RealSpawn | 14 | CI 6, MINE 4, VN 4 |
 | RenameVessel | 14 | VN 14 |
+| ExitToMainMenu | 13 | RACE 4, ASR 2, IR 1, LFH 1, MMV 1, QTM 1, RFQ 1, RVR 1, SITES 1 |
 | DumpMapGeometry | 12 | TP 9, FW 1, LSD 1, WL 1 |
-| ExitToMainMenu | 12 | RACE 3, ASR 2, IR 1, LFH 1, MMV 1, QTM 1, RFQ 1, RVR 1, SITES 1 |
 | PlantFlag | 11 | EVA 4, FLG 2, SAVE 2, CX 1, RLH 1, WF 1 |
 | RevertToLaunch | 11 | IR 3, FAR 1, LAB 1, REV 1, RW 1, SITES 1, SR 1, STR 1, VN 1 |
 | DriveVessel | 10 | MINE 3, RVR 2, CI 1, RS 1, RSF 1, RVC 1, TSS 1 |
@@ -2320,14 +2320,14 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RACE-1-setup-create-join | operator | fresh-career | seam | Kerbin | reload, scene-change, new-game | - | AUTHORED 2026-12-22, FLOWN RED ONCE (2026... |
 | RACE-10-flight-batch | operator | fresh-career | seam | Kerbin | scene-change, new-game | SpaceRaceFlight, RaceFacts +3 | AUTHORED 2026-12-23, NEVER FLOWN |
 | RACE-19-setup-screens | operator | fresh-career | seam | Kerbin | scene-change | - | LIVE-PROVEN 2026-12-23 |
-| RACE-2-import-generator-folder | operator | fresh-career | seam | Kerbin | save, warp, scene-change, new-game | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| RACE-2-import-generator-folder | operator | fresh-career | seam | Kerbin | save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-23 |
 | RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | RaceFacts, RaceFactsTrackingStation | LIVE-PROVEN 2026-12-23 |
 | RACE-21-start-new-window | operator | eva2-lko-crewed | seam | Kerbin | scene-change | RaceSetupMenu | LIVE-PROVEN 2026-12-23 |
 | RACE-22-content-dump | operator | career-pad-craft | seam | Kerbin | scene-change | RaceDev | AUTHORED 2026-12-22, NEVER FLOWN |
 | RACE-23-rival-cells-pad | operator | gloops-airshow-career +inj all-... | seam | - | - | RaceRivalLane, RaceRivalIsolation | LIVE-PROVEN 2026-12-23 |
 | RACE-24-rival-cells-orbit | operator | bdock-recorded | seam | Kerbin | scene-change | RaceRivalLane +1 | AUTHORED 2026-12-23, FLOWN TWICE: 2026-12... |
-| RACE-3-rival-ghosts-flight | operator | fresh-career | seam | Kerbin | rewind-to-launch, save, warp +2 | - | AUTHORED 2026-12-23, NEVER FLOWN |
-| RACE-4-isolation-whole-save | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| RACE-3-rival-ghosts-flight | operator | fresh-career | seam | Kerbin | rewind-to-launch, save, warp +2 | - | LIVE-PROVEN 2026-12-23 |
+| RACE-4-isolation-whole-save | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | FLOWN ONCE: 2026-12-23_1802 PASS with the... |
 | RACE-6-two-saves-in-turn | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | AUTHORED 2026-12-23, NEVER FLOWN |
 | RACE-9-sc-batch | operator | fresh-career | seam | Kerbin | new-game | RaceMode, RaceSites, RaceExchange +2 | LIVE-PROVEN 2026-12-23 |
 

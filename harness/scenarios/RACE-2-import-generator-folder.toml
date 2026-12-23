@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A SHARED FOLDER WITH DAMAGED, HALF-SYNCED AND NEWER FILES IS TAKEN IN AS FAR AS IT CAN BE TRUSTED
 # (multiplayer T-24; docs/dev/plans/multiplayer/test-and-harness.md; design
-# docs/dev/design-competitive-multiplayer.md 7.15). AUTHORED 2026-12-23, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.15). LIVE-PROVEN `2026-12-23_1800` on its first flight (86 s).
 #
 # WHAT IT PROVES, on `fixtures/race/three-rivals-faults` in a running game:
 #   Ada    her sync program left conflict copies: they are passed over, and her newest share counts.
@@ -32,9 +32,9 @@ tier = "operator"
 # (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first
 # flight.
 # =====================================================================================
-description = "A shared race folder with faults (multiplayer T-24, AUTHORED, NEVER FLOWN): conflict copies, a half-synced share and one of a newer Parsek are passed over, each rival's last good share counts with all its files, and in the Tracking Station only flights of those shares are on the map."
+description = "A shared race folder with faults (multiplayer T-24): conflict copies, a half-synced share and one of a newer Parsek are passed over, each rival's last good share counts with all its files, and in the Tracking Station only flights of those shares are on the map."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-2", "career", "new-game", "tracking-station", "rivals", "board", "pending-flight"]
+tags = ["race", "RACE-2", "career", "new-game", "tracking-station", "rivals", "board"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"

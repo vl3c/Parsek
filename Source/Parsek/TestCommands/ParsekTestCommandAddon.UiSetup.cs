@@ -71,6 +71,7 @@ namespace Parsek.TestCommands
             if (session == null)
                 return TestCommandUiSetup.NoRaceReason;
             SettingsRaceButton button = from == TestCommandUiSetup.FromCheck ? SettingsRaceButton.Check
+                : from == TestCommandUiSetup.FromSync ? SettingsRaceButton.SyncNow
                 : from == TestCommandUiSetup.FromFolder ? SettingsRaceButton.ChangeFolder : SettingsRaceButton.ChangePlayer;
             if (SettingsRaceSection.WhyGreyed(session, button) != null)
                 return TestCommandUiSetup.GreyedReason;

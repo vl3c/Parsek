@@ -112,6 +112,29 @@ namespace Parsek
             return OwnMirror.Scan(folder, Session.Link.PlayerId).Latest;
         }
 
+        /// <summary>
+        /// The parts of a rival's ships that this install lacks, each once, as far as it is known
+        /// (<see cref="SyncMemory.MissingParts"/>). The list grows as flights are opened.
+        /// </summary>
+        internal IReadOnlyList<string> MissingPartsOf(string playerId)
+        {
+            Dictionary<string, SortedSet<string>> known = Session.Sync.MissingParts;
+            if (known == null)
+                return new string[0];
+            SortedSet<string> found;
+            if (!known.TryGetValue(playerId, out found))
+                known[playerId] = found = new SortedSet<string>(StringComparer.Ordinal);
+            if (Rivals != null)
+            {
+                foreach (RivalFlight flight in Rivals.Flights)
+                {
+                    if (flight.MissingParts.Count > 0 && flight.Header.PlayerId == playerId)
+                        found.UnionWith(flight.MissingParts);
+                }
+            }
+            return new List<string>(found);
+        }
+
         /// <summary>The scene that asked for the rivals ends.</summary>
         internal void SceneExit()
         {
@@ -119,6 +142,9 @@ namespace Parsek
                 return;
             ParsekLog.Verbose(RivalFlightLoader.StoreLogTag, string.Format(CultureInfo.InvariantCulture,
                 "scene exit, dropped flights={0}", Rivals.Flights.Count));
+            // Keeps what this store found.
+            foreach (string playerId in Rivals.Looks.Keys)
+                MissingPartsOf(playerId);
             Rivals = null;
         }
 

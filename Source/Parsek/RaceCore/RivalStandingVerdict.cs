@@ -36,6 +36,11 @@ namespace Parsek
         internal Standing BeforeEnd;
         /// <summary>One of the rival's older standings by its number; null when it is not here.</summary>
         internal Func<int, Standing> Kept;
+        /// <summary>
+        /// When this PC first took a standing of the rival with this number or a higher one, up to
+        /// <see cref="BeforeEnd"/>'s, in UTC by its own clock; null when it does not know.
+        /// </summary>
+        internal Func<int, DateTime?> SeenFrom;
         /// <summary>Of the files the standing in effect names: how many are here, and how many there are.</summary>
         internal int FilesDone;
         internal int FilesTotal;

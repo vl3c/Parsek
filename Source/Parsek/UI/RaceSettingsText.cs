@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -14,6 +15,7 @@ namespace Parsek
         internal const string CheckHover = "See whether the folder can be reached and holds this game.";
         internal const string ChangeFolderHover = "Name another shared folder.";
         internal const string ChangePlayerHover = "Take another name, or another color and suit.";
+        internal const string SyncHover = "Share what is new and get what the others shared, right now.";
         internal const string SetFolderFirst = "Set the shared folder first.";
         internal const string PutBackFirst = "A rewatch was cut off. Restart KSP to put this save back first.";
 
@@ -60,6 +62,64 @@ namespace Parsek
             return use == RaceFolderUse.ThisRace ? "This game is in the folder."
                 : use == RaceFolderUse.PutBack ? "This is the folder of this game, but its game file is gone. Save puts it back."
                 : "There is no game in this folder. Save asks whether this game moves there.";
+        }
+
+        // ------------------------------------------------------------------ the line beside Sync now
+
+        /// <summary>Of a folder that was named in this scene.</summary>
+        internal const string NextScene = "Sharing begins in the next scene.";
+        private const string WaitsForAFile = "A file cannot be read or written now. Parsek tries again every minute.";
+
+        /// <summary>By what a reason of <see cref="RaceSync"/> begins with. The rest are files that do not open.</summary>
+        private static readonly Dictionary<string, string> Waits = new Dictionary<string, string>
+        {
+            { RaceSync.ReasonOtherRace, "Nothing is shared: this folder holds another multiplayer game." },
+            { RaceSync.ReasonNoRace, "Nothing is shared: this game is not in the folder." },
+            { RaceSync.ReasonNoRaceFile, "Nothing is shared: this save's copy of the game's rules cannot be read." },
+            { RivalImport.ReasonNoSeat, "Nothing of yours is shared: this game already has four players." },
+            { RaceSync.ReasonFirstImport, "Getting what the others shared. Your flights go out after that." },
+            { RaceSync.ReasonOwnHistory, "Waiting for your own earlier shares to arrive in the folder." },
+            { RaceSync.SharedNewerPrefix, "The folder has a newer share of yours, from another PC or another copy of this save." },
+            { RaceSync.ConflictPrefix, "A file of yours in the folder is not the one this game put there." },
+            { RaceSync.ReasonWithdrawal, "This save is older than what you shared. The next thing you do in it shares it." },
+            { RaceSync.ReasonReFly, "Waiting until you merge or discard your Re-Fly." },
+        };
+
+        /// <summary>Where the exchange stands. What the player can do something about, or waits for, comes first.</summary>
+        internal static string Sync(RaceSyncReport sync, DateTime utcNow)
+        {
+            if (sync.Freeze != null)
+                return WhyBlocked(sync.Freeze);
+            if (sync.LookedAt == null)
+                return "The folder was not looked at yet.";
+            if (sync.InFlight)
+                return sync.ToSend > 0 ? "What you flew goes out after this flight." : "Sharing goes on after this flight.";
+            if (sync.Outcome == SyncOutcome.Asking)
+                return "Looking at the folder.";
+            if (sync.Share == ShareState.NoFolder)
+                return NextScene;
+            if (sync.Share == ShareState.Offline || sync.Rivals == RivalsLook.Offline)
+                return "The folder is not there now. Everything goes out when it is back.";
+            if (sync.WaitsFor != null)
+                return Waits.TryGetValue(sync.WaitsFor.Substring(0, sync.WaitsFor.IndexOf(':') + 1), out string text)
+                    || Waits.TryGetValue(sync.WaitsFor, out text) ? text : WaitsForAFile;
+            if (sync.ImportHold == RaceSync.HoldNotMerged)
+                return "What the others shared waits until you merge or discard your flight.";
+            if (sync.Outcome == SyncOutcome.Deriving || sync.Share == ShareState.Sending)
+                return "Sending your flights.";
+            if (sync.FilesDone < sync.FilesTotal)
+                return string.Format(CultureInfo.InvariantCulture, "Receiving: {0} of {1} files are here.", sync.FilesDone, sync.FilesTotal);
+            if (sync.ImportHold == RaceSync.OwnFlightPrefix + RaceSync.ReasonFilesDirty)
+                return "What you flew goes out once the game was saved.";
+            if (sync.ImportHold != null || sync.Rivals == RivalsLook.Failed)
+                return WaitsForAFile;
+            if (sync.Rivals == RivalsLook.UnderWay)
+                return "Looking at what the others shared.";
+            if (sync.IsArriving)
+                return "Something the others shared is still on its way.";
+            if (sync.NeverOut > 0)
+                return string.Format(CultureInfo.InvariantCulture, "{0} of your missions cannot be shared: files of it are missing or damaged.", sync.NeverOut);
+            return "Up to date, looked " + SpaceRaceText.Ago(utcNow - sync.LookedAt.Value) + ".";
         }
 
         /// <summary>The section's line under the folder.</summary>

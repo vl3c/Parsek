@@ -196,6 +196,26 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a sample board that lost one of the marks it is there to show.
+        [Fact]
+        public void ASpaceRaceBoard_HasEveryMarkItClaims()
+        {
+            const string prefix = "ClaimStatus.";
+            int claimed = 0;
+            foreach (GuiMockState state in GuiMockCatalogue.All)
+            {
+                foreach (string covers in state.Covers)
+                {
+                    if (!covers.StartsWith(prefix, StringComparison.Ordinal))
+                        continue;
+                    claimed++;
+                    var mark = (ClaimStatus)Enum.Parse(typeof(ClaimStatus), covers.Substring(prefix.Length));
+                    Assert.True(state.Build().SpaceRace.View.Dates.Exists(d => (d.Entry.Marks & mark) != 0), state.Id + " has no date with " + covers);
+                }
+            }
+            Assert.True(claimed >= 8, claimed + " marks");
+        }
+
         [Fact]
         public void NoTwoStatesShareAnIdenticalWitnessSet()
         {

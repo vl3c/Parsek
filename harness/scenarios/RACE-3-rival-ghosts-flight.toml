@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL'S FLIGHTS FROM THE SHARED FOLDER FLY IN THIS PLAYER'S GAME, AND A REWIND KEEPS THEM
 # (multiplayer T-26; docs/dev/plans/multiplayer/test-and-harness.md; design
-# docs/dev/design-competitive-multiplayer.md 7.7, edge 8). AUTHORED 2026-12-23, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.7, edge 8). LIVE-PROVEN `2026-12-23_1757` on its first flight (207 s).
 #
 # WHAT IT PROVES. The whole way of a rival's flight: a race folder as a sync program leaves it
 # (`fixtures/race/rival-station`, Ada alone), a player who joins it, the import, and then a flight of his
@@ -18,8 +18,9 @@ tier = "operator"
 #             there again, and the exchange has taken nothing of Ada's away.
 # In every reading no ghost is a vessel, has a collider or is a node of the network.
 #
-# WHAT IT DOES NOT PROVE. The rivals are too far away to have a mesh (50 km): how they look is RACE-23's and
-# RACE-24's part. This race has the network switched off, so `commNet=false` is weak here; RACE-24's cells
+# WHAT IT DOES NOT PROVE. The rivals are too far away to be drawn (50 km): how they look is RACE-23's and
+# RACE-24's part. `mesh=true` can still be read here: the engine keeps a ghost built under warp, switched off,
+# for some seconds after it. This race has the network switched off, so `commNet=false` is weak here; RACE-24's cells
 # carry it. That the career is untouched is RaceRivalIsolation's part (RACE-23).
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race3LaneLogTests (xUnit) joins a copy of the same folder
@@ -45,9 +46,9 @@ tier = "operator"
 # the lane was staged with stays as it was; (8) operator, as every race lane; (9) flight_efficiency.py is
 # owed after the first flight.
 # =====================================================================================
-description = "A rival's flights from a shared race folder in this player's game (multiplayer T-26, AUTHORED, NEVER FLOWN): Dan joins Ada's race, and in a flight of his own her station is in orbit, her probe crosses into the Mun's sphere of influence and her lander stands on the Mun, each at its own date, none of them a vessel; after a rewind to his launch they are all there again."
+description = "A rival's flights from a shared race folder in this player's game (multiplayer T-26): Dan joins Ada's race, and in a flight of his own her station is in orbit, her probe crosses into the Mun's sphere of influence and her lander stands on the Mun, each at its own date, none of them a vessel; after a rewind to his launch they are all there again."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-3", "career", "new-game", "editor", "rewind", "rivals", "pending-flight"]
+tags = ["race", "RACE-3", "career", "new-game", "editor", "rewind", "rivals"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
