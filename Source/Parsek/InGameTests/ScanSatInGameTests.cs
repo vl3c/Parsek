@@ -105,6 +105,9 @@ namespace Parsek.InGameTests
                     InGameAssert.IsNotNull(entry, what + ": the recorder does not cover it");
                     InGameAssert.IsNotNull(entry.sharedClipSpeed, what + ": its clip cannot be read");
                     InGameAssert.AreEqual(ModPartStateRead.Off, entry.ReadState(), what + " reads folded");
+                    // SCANsat lets Unity skip the clip of a scanner no camera sees.
+                    foreach (Animation anim in real.rootPart.GetComponentsInChildren<Animation>(true))
+                        anim.cullingType = AnimationCullingType.AlwaysAnimate;
                     Call(entry.module, "startScan");
                     InGameAssert.AreEqual(ModPartStateRead.On, entry.ReadState(), what + " reads out at the scan start");
                     // A lone scanner has no charge, so SCANsat clears its flag again and again.
@@ -136,6 +139,10 @@ namespace Parsek.InGameTests
                 DeployableGhostInfo clip = ModPartModuleGhostTests.ClipOf(state, what);
                 ModPartModuleGhostTests.Play(rec, state, t0 + 1.0);
                 InGameAssert.IsTrue(clip.deployFraction > 0.99f, what + ": the ghost of an open scanner starts open");
+                string liveClips = string.Join(", ", real.rootPart.GetComponentsInChildren<Animation>(true)
+                    .Where(a => a[ClipName(prefab)] != null)
+                    .Select(a => string.Format(IC, "playing={0} time={1:F2} speed={2:F1} enabled={3}",
+                        a.IsPlaying(ClipName(prefab)), a[ClipName(prefab)].normalizedTime, a[ClipName(prefab)].speed, a.enabled)).ToArray());
                 Transform[] live = real.rootPart.GetComponentsInChildren<Transform>(true);
                 int compared = 0;
                 foreach (DeployableTransformState moved in clip.transforms)
@@ -148,7 +155,7 @@ namespace Parsek.InGameTests
                             && (l.localScale - ghost.localScale).magnitude < 0.02f),
                         $"{what}: '{ghost.name}' of the ghost stands at {ghost.localPosition.ToString("F3")} " +
                         $"{ghost.localEulerAngles.ToString("F1")}, of the real scanner at " +
-                        $"{same[0].localPosition.ToString("F3")} {same[0].localEulerAngles.ToString("F1")}");
+                        $"{same[0].localPosition.ToString("F3")} {same[0].localEulerAngles.ToString("F1")}, its clip {liveClips}");
                     compared++;
                 }
                 InGameAssert.IsTrue(compared > 0, what + ": nothing to compare");
@@ -174,8 +181,14 @@ namespace Parsek.InGameTests
             {
                 uint pid = GrappleCaptureInGameTest.SpawnSinglePartVessel(
                     what, "parsektest-scan-far", VesselType.Probe, FlightGlobals.ActiveVessel, 60000.0,
-                    part => part.GetNodes("MODULE").First(m => m.GetValue("name") == ModuleName)
-                        .SetValue(StateField, scanning.ToString(), true));
+                    part =>
+                    {
+                        // A made-up part node holds no module; a satellite saved in flight has this one.
+                        ConfigNode module = part.AddNode("MODULE");
+                        module.AddValue("name", ModuleName);
+                        module.AddValue("isEnabled", "True");
+                        module.AddValue(StateField, scanning.ToString());
+                    });
                 Vessel far = FlightGlobals.Vessels.Find(v => v != null && v.persistentId == pid);
                 if (pid == 0 || far == null) InGameAssert.Skip(what + " could not be spawned");
                 try
@@ -219,7 +232,12 @@ namespace Parsek.InGameTests
                 if (ScanSatProgressAdapter.Instance.TryReadLive(out maps)) break;
                 yield return null;
             }
-            if (maps == null) InGameAssert.Skip("SCANsat is not running in this scene");
+            if (maps == null)
+            {
+                bool installed = AssemblyLoader.loadedAssemblies.Any(a => a.assembly.GetName().Name == ScanSatProgressAdapter.AssemblyName);
+                InGameAssert.IsFalse(installed, "SCANsat is loaded, but this game has no SCANsat scenario");
+                InGameAssert.Skip("SCANsat is not installed");
+            }
             // Several polls of the keeper.
             for (float end = Time.realtimeSinceStartup + 3f; Time.realtimeSinceStartup < end;) yield return null;
 
@@ -246,6 +264,8 @@ namespace Parsek.InGameTests
             }
             else
             {
+                InGameAssert.IsTrue(EffectiveState.ComputeELS().Any(a => ModProgressRows.IsModProgressRow(a)
+                    && a.ModSubject == MapBody && Math.Abs(a.UT - stripMadeUT) < 0.01), "the strip's row is still on the timeline");
                 bool due = now >= stripMadeUT;
                 InGameAssert.AreEqual(due ? StripColumns * StripRows : 0, cells,
                     string.Format(IC, "strip cells on the map at UT {0:F1}, scanned at UT {1:F1}", now, stripMadeUT));

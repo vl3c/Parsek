@@ -4,7 +4,7 @@
 
 *Parsek is a KSP1 mod for time-rewind mission recording. Players fly missions, commit recordings to an immutable timeline, and see previously recorded missions play back as ghost vessels alongside new ones. This document extends the flight recorder, timeline, and ledger systems with Rewind-to-Separation. It assumes familiarity with the recording DAG, BranchPoint model, controller identity, ghost chains, and the additive-only invariant (see `parsek-flight-recorder-design.md`) and with the ledger model, immutable ActionId, reservations, and career-state replay (see `parsek-game-actions-and-resources-recorder-design.md`).*
 
-**Status:** shipped. Core feature in v0.9.0; stable-leaf extension (broadened Unfinished Flights predicate, per-slot Seal / Stash actions, Re-Fly merge auto-seal contract, invocation linearization) in v0.9.1. Kept current through v0.10.5, including the 2026-09-27 rulings that Re-Fly is for vessel separations only (section 1.5) and that a slot follows its vessel through its own crew's EVA / Board (section 1.6), and the Rewind-to-Launch interaction rules in section 8. The 2026-11-30 rulings that a committed interaction seals a vessel's or kerbal's fate (section 1.8) are ruled and being built.
+**Status:** shipped. Core feature in v0.9.0; stable-leaf extension (broadened Unfinished Flights predicate, per-slot Seal / Stash actions, Re-Fly merge auto-seal contract, invocation linearization) in v0.9.1. Kept current through 1.0.6 (2026-12-23), including the 2026-09-27 rulings that Re-Fly is for vessel separations only (section 1.5) and that a slot follows its vessel through its own crew's EVA / Board (section 1.6), and the Rewind-to-Launch interaction rules in section 8. The 2026-11-30 rulings that a committed interaction seals a vessel's or kerbal's fate (section 1.8) are built for vessels; the seal for a kerbal who has flown again is not (todo DESIGN-REVIEW-2026-12-23, X2-G1).
 **Pre-implementation specs (archived):**
 - `docs/dev/done/parsek-rewind-separation-design.md` — pre-v0.9.0 spec, archived as-is alongside the v0.9 rollout.
 - `docs/dev/done/parsek-unfinished-flights-stable-leaves-design.md` — pre-v0.9.1 spec for the stable-leaf extension, archived alongside the v0.9.1 rollout. Promoted from research note `docs/dev/research/extending-rewind-to-stable-leaves.md` (R17, merged in PR #634).
@@ -31,22 +31,22 @@ The shipped feature covers:
 - **Split detection** at joint-break and undock boundaries. `SegmentBoundaryLogic.IsMultiControllableSplit` (`Source/Parsek/SegmentBoundaryLogic.cs`) is the gate; debris-only splits and single-controllable splits do not receive a Rewind Point, and neither does an EVA split (`RewindPointAuthor.IsReFlySplitType`, §1.5).
 - **Rewind Point capture.** `RewindPointAuthor.Begin` (`Source/Parsek/RewindPointAuthor.cs:52`) synchronously attaches the RP to its `BranchPoint` and to `ParsekScenario.RewindPoints`, then a one-frame-deferred coroutine drops warp to zero, populates both PID-to-slot maps from live vessels, writes a stock KSP save, and atomically moves the result into `saves/<save>/Parsek/RewindPoints/<rpId>.sfs`. The author also captures `RewindPoint.FocusSlotIndex` (the slot index of the active vessel at split time, or `-1` when no live slot matches the active focus) for the v0.9.1 predicate to consume.
 - **Unfinished Flights UI group.** A virtual, read-only group in the Recordings tab (`Source/Parsek/UI/UnfinishedFlightsGroup.cs`) computed per-frame from ERS filtered by `EffectiveState.IsUnfinishedFlight`. Membership updates automatically as flights are flown, sealed, stashed, and merged.
-- **Invocation.** `RewindInvoker` (`Source/Parsek/RewindInvoker.cs`) runs a five-precondition gate, captures a pre-load reconciliation bundle, copies the RP quicksave to the save-root (KSP's `LoadGame` does not accept subdirectory paths), triggers `GamePersistence.LoadGame` + `HighLogic.LoadScene(FLIGHT)`, then on the reloaded scene atomically runs Restore → Strip → Activate → provisional + `ReFlySessionMarker` write.
+- **Invocation.** `RewindInvoker` (`Source/Parsek/RewindInvoker.cs`) runs a twelve-precondition gate (section 6.8), captures a pre-load reconciliation bundle, copies the RP quicksave to the save-root (KSP's `LoadGame` does not accept subdirectory paths), triggers `GamePersistence.LoadGame` + `HighLogic.LoadScene(FLIGHT)`, then on the reloaded scene atomically runs Restore → Strip → Activate → provisional + `ReFlySessionMarker` write.
 - **Append-only supersede.** On merge, `SupersedeCommit.AppendRelations` (`Source/Parsek/SupersedeCommit.cs:108`) appends one `RecordingSupersedeRelation` per recording in the forward-only merge-guarded subtree closure of the retired sibling. No field on a committed Recording is mutated post-commit.
 - **Broad reviewed-career tombstone scope, value-gated.** Merge tombstones retire reviewed, non-seed, recording-scoped career actions from the superseded subtree, including contracts, milestones, science, funds/reputation, facilities, strategies, and kerbal consequences. Null-scoped KSC/system rows, initial seeds, already-paid rollout costs, and unknown future action types are preserved until reviewed. Tombstone refreshes immediately recalculate and patch KSP state so removed science, contract, facility, and roster consequences are actively reconciled where safe. Since the 2026-10-19 rulings (section 2.12) a slot whose retire set holds anything but losses (crew deaths, crew bookkeeping, vessel-loss reputation, building damage) cannot be re-flown, so in practice the tombstones retire only those losses, and a pre-merge dominance check refuses any merge that would still lower a balance.
 - **Crashed re-fly stays rewindable.** `TerminalKindClassifier.Classify` (`Source/Parsek/TerminalKindClassifier.cs`) maps the provisional's terminal state to `Landed` (commits `Immutable`), `Crashed` (commits `CommittedProvisional` so the slot stays an Unfinished Flight), or `InFlight` (same as Landed). The v0.9.1 Re-Fly auto-seal contract (§4.9) tightens this for player-chosen slots reaching stable terminals.
 - **Journaled staged commit.** `MergeJournalOrchestrator.RunMerge` (`Source/Parsek/MergeJournalOrchestrator.cs:149`) drives the merge through eleven phase checkpoints, all reflected in `MergeJournal.Phase` (`Source/Parsek/MergeJournal.cs:53`). A load-time finisher drives every phase to completion via idempotent re-run, `Begin` included: the attempt's tree is already committed when the journal is first written, so no phase on disk is a pre-merge snapshot to roll back to. The `Begin` save runs after the in-place-continuation fork migrates into the committed tree (`TreeMerge`), and `Split` (cuts the origin recording at the rewind UT) carries its own DurableSave barrier.
-- **Load-time sweep.** `LoadTimeSweep.Run` (`Source/Parsek/LoadTimeSweep.cs:51`) validates the re-fly marker's six durable fields via `MarkerValidator.Validate` (`Source/Parsek/MarkerValidator.cs:86`), discards zombie NotCommitted provisionals and session-scoped RPs not referenced by a valid marker, warn-logs orphan supersede/tombstone rows, and clears stray `SupersedeTargetId` fields. Normal staging RPs with `CreatingSessionId == null` are retained across merge-dialog scene loads.
+- **Load-time sweep.** `LoadTimeSweep.Run` (`Source/Parsek/LoadTimeSweep.cs:51`) validates the re-fly marker's six durable fields via `MarkerValidator.Validate` (`Source/Parsek/MarkerValidator.cs:86`), discards zombie NotCommitted provisionals and session-scoped RPs not referenced by a valid marker, removes supersede rows with both ends missing, warn-logs one-sided orphan supersede rows and orphan tombstones, and clears stray `SupersedeTargetId` fields. Normal staging RPs with `CreatingSessionId == null` are retained across merge-dialog scene loads.
 - **Revert-during-re-fly dialog.** `RevertInterceptor` (`Source/Parsek/RevertInterceptor.cs`) prefixes `FlightDriver.RevertToLaunch` via Harmony and routes the player to `ReFlyRevertDialog` (`Source/Parsek/ReFlyRevertDialog.cs`) with three options: Retry from Rewind Point, Discard Re-fly, Continue Flying.
 - **Difficulty flags (owner ruling S7, 2026-09-26).** Rewind and Re-Fly ignore `Flight.CanQuickLoad` / `Flight.CanRestart`: no Parsek path reads them. Stock builds the Esc-menu Revert Flight button, its Revert to Launch entry and the flight-results Revert to Launch button only when `Flight.CanRestart` is true, so on the Hard preset the re-fly Retry choice (this dialog) is not offered (owner decision 2026-09-26; Parsek does not flip the flag). Merge and Discard stay reachable through scene exit (`SceneExitInterceptor`'s Re-Fly merge dialog). `ReFlyRevertButtonGate.Apply` logs an Info line naming the case.
 
 **v0.9.1 stable-leaf extension:**
 
-- **Broadened predicate.** `EffectiveState.IsUnfinishedFlight` is rewritten to include stable-terminal non-focus controllable leaves (`Orbiting`, `SubOrbital`) alongside the v0.9.0 `Destroyed` qualification. (v0.9.1 also admitted stranded EVA kerbals; that branch was removed by the 2026-09-27 ruling, §1.5: an EVA kerbal never qualifies.) The structural-leaf gate, controllable-subject gate, and slot-still-open gate are all preserved or tightened. Focus-slot continuation siblings stay excluded so routine upper stages do not pollute the list.
+- **Broadened predicate.** `EffectiveState.IsUnfinishedFlight` is rewritten to include stable-terminal non-focus controllable leaves (`Orbiting`, `SubOrbital`) alongside the v0.9.0 `Destroyed` qualification. (v0.9.1 also admitted stranded EVA kerbals; that branch was removed by the 2026-09-27 ruling, section 1.5: an EVA kerbal never qualifies.) The structural-leaf gate, controllable-subject gate, and slot-still-open gate are all preserved or tightened. A focus slot that ended `Orbiting` or landed stays excluded so routine upper stages do not pollute the list; one that ended `SubOrbital` qualifies.
 - **One Unfinished Flights group, broader membership.** No new virtual group. The existing tooltip and group affordances stay; the predicate behind it changes.
 - **Per-row Seal action.** A new in-table action that permanently closes a slot by flipping its effective chain+supersede tip recording from `CommittedProvisional` to `Immutable`, so the player can clear over-included rows and let the reaper free disk space. Open/closed is read solely from the tip `MergeState`, the single source of truth (the old separate `ChildSlot.Sealed` bit was collapsed into `MergeState`). See §6.24.
 - **Per-row Stash action.** A complementary in-table action that promotes a default-excluded stable terminal leaf into Unfinished Flights while the backing Rewind Point still exists. Manual Stash is conservative: only spawnable stable terminals (`Landed`, `Splashed`, `Orbiting`, `SubOrbital`) qualify; `Recovered`, `Docked`, `Boarded`, and recordings whose retire set holds a sealing row (section 2.12; before 2026-10-19 only a credited `ScienceEarning`) are not stashable.
-- **Re-Fly merge auto-seal (§4.9).** When the player Re-Flies a slot and the merge commits the chain tip at a stable terminal (`Orbiting`, `Landed`, `Splashed`, plus the existing hard-safety set `Recovered` / `Docked` / `Boarded`), or the session authors a structural mutation (decouple / stage / undock / joint break / EVA), or the re-fly filed a sealing row (any gain, contract outcome or flight-tagged spend, section 2.12), the slot seals (its tip commits `Immutable`). Terminal-failure outcomes (Destroyed) that filed no sealing row stay `CommittedProvisional` so the player can retry the failure. `SubOrbital` is NOT auto-sealed: a suborbital arc is still in flight (the vessel will crash, land, splash, or with a burn reach orbit), so the slot stays open and the recording commits as `CommittedProvisional`. The player can manually Stash + Seal a SubOrbital row if they want to close the engagement, or Re-Fly the slot again to let the arc resolve.
+- **Re-Fly merge auto-seal (section 4.9).** When the player Re-Flies a slot and the merge commits the chain tip at a stable terminal (`Orbiting`, `Landed`, `Splashed`, plus the existing hard-safety set `Recovered` / `Docked` / `Boarded`), or the session authors a structural mutation (decouple / stage / undock / joint break / EVA) and did not crash, or the re-fly filed a sealing row (any gain, contract outcome or flight-tagged spend, section 2.12), the slot seals (its tip commits `Immutable`). Terminal-failure outcomes (Destroyed) that filed no sealing row stay `CommittedProvisional` so the player can retry the failure. `SubOrbital` is NOT auto-sealed: a suborbital arc is still in flight (the vessel will crash, land, splash, or with a burn reach orbit), so the slot stays open and the recording commits as `CommittedProvisional`. The player can manually Stash + Seal a SubOrbital row if they want to close the engagement, or Re-Fly the slot again to let the arc resolve.
 - **New persistent fields.** `ChildSlot.Stashed` (+ `StashedRealTime`), `RewindPoint.FocusSlotIndex`, `ReFlySessionMarker.SupersedeTargetId`, and `ReFlySessionMarker.PreSessionBranchPointIds`. (The original `ChildSlot.Sealed` / `SealedRealTime` fields were later removed when Seal collapsed into `MergeState`; see §6.24.) Legacy ConfigNodes load with safe defaults.
 - **Helper extraction.** `TryResolveRewindPointForRecording` and friends move from `UI/RecordingsTableUI.cs` into a new `UnfinishedFlightClassifier` static class so non-UI consumers (`RecordingStore`, `SupersedeCommit`) can call them without a layering inversion.
 - **Closure-helper split + invocation linearization.** `EffectiveState.ComputeSessionSuppressedSubtree(marker)` becomes a thin wrapper around `ComputeSubtreeClosureInternal(marker, rootOverride)`. `RewindInvoker.AtomicMarkerWrite` stamps `marker.SupersedeTargetId = priorTip` so chain extension produces a linear graph instead of a star. Required prerequisite for the v0.9.1 Site B-1 merge classifier (see §6.22 and §10.10).
@@ -62,7 +62,7 @@ The shipped feature deliberately does NOT attempt:
 - A recovery-snapshot mechanism for corrupt quicksaves. The pre-impl `SplitTimeSnapshot` concept was dropped before v0.9.0 shipped; the KSP quicksave is the sole source of truth.
 - Voluntary-action heuristics for stable-leaf surfacing (orbit-shift, mid-chain-surface, body-change classifiers). The R1-R3 exploration in the stable-leaves research note explicitly rejected this; over-inclusion of the broadened predicate is handled by the per-row Seal button instead.
 - Migration sweep for legacy star-shaped supersede graphs. The v0.9.1 closure-helper split (§6.22) tolerates legacy stars and grows linearly off whichever leaf the walker reaches; the existing star portions in pre-v0.9.1 saves are not flattened.
-- An in-game un-Seal path. The Seal action is permanent and intentionally one-way: it flips the tip to `Immutable`, which is never demoted back. Tree-scoped Full-Revert is the only undo. There is no Un-Seal affordance (the earlier "deferred unless playtest demands it" hedge is retired).
+- An in-game un-Seal path. The Seal action is permanent and intentionally one-way: it flips the tip to `Immutable`, which is never demoted back. The only way back is to load a save made before the seal. There is no Un-Seal affordance (the earlier "deferred unless playtest demands it" hedge is retired).
 
 ### 1.3 Who benefits
 
@@ -150,7 +150,7 @@ Ruled while fixing todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER (re-flying a st
 
 **How it is built (for the implementer).** There is one predicate for "the committed future uses this vessel": the rewind hold classifier (`ReFlyInvokeHold`, `ParsekScenario.RewindVesselHold`), which already counts chain claims, a committed recording flying or recovering the vessel, and docks / boards that change it. The slot seal reads it at the Rewind Point's UT, counting only claims after that UT and ignoring claims from recordings inside the slot's own re-fly closure (so section 1.6, the vessel's own EVA, keeps working). Identity is launch-guid aware: a pid match seals unless the launch guids conclusively differ (section 2.12, "every doubt seals"). The refusal lives in the one Re-Fly gate (`RewindInvoker.EvaluateCanInvoke`) and in the classifier (`UnfinishedFlightClassifier`, Stash, Site B-1, the auto-seal preview); GC-2 and the Fly greying read the same predicate. No new save key: the seal is the existing `MergeState` flip to Immutable.
 
-**Status (2026-11-30).** Ruled; being built in separate PRs: the seal predicate and gate (todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER, PR #2929, as built below), writing the seal into `MergeState` at commit and on load and refusing the Merge of a session whose slot became sealed (todo REFLY-INTERACTION-SEAL-PERSIST, built 2026-12-02, below), Fly greying (todo FLY-GATE-CLAIMED-VESSEL, PR #2939), rescued kerbals (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER), the stranded vessel and rule 9 for rescue and part-recovery contracts (todo REWOUND-RESCUE-POD-STAYS-LIVE, section 10.13; the plain rewind and Discard Re-fly holds only so far). A deployed ground part a later flight's kerbal retrieves is adopted into that flight like the construction pick-up, so the rewind hold takes it, and a Klaw grab of an asteroid holds the rock even when the grab's branch point carries no launch guid (2026-12-02); an old dock or board claim with no launch guid holds an ordinary vessel only when that vessel's root part flightID is in the claimer's merged-vessel snapshot, so a ship an older recorded flight docked to is held even when that flight later ended recovered or lost (2026-12-10, PR #3141, as built below). Rule 5 beyond the chain: a vessel the committed future flies, recovers, changes or rescues from is held on a stock revert too, and GC-2 / the Fly greying read the hold classifier's own arm (2026-12-02, as built below). Tracked as todo SEALED-FATE-RULINGS-2026-11-30.
+**Status.** Ruled 2026-11-30, built for vessels in separate PRs (rule 1 for a kerbal who has flown again is not built, todo DESIGN-REVIEW-2026-12-23, X2-G1): the seal predicate and gate (todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER, PR #2929, as built below), writing the seal into `MergeState` at commit and on load and refusing the Merge of a session whose slot became sealed (todo REFLY-INTERACTION-SEAL-PERSIST, built 2026-12-02, below), Fly greying (todo FLY-GATE-CLAIMED-VESSEL, PR #2939), rescued kerbals (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER), the stranded vessel and rule 9 for rescue and part-recovery contracts (todo REWOUND-RESCUE-POD-STAYS-LIVE, section 10.13; the plain rewind and Discard Re-fly holds only so far). A deployed ground part a later flight's kerbal retrieves is adopted into that flight like the construction pick-up, so the rewind hold takes it, and a Klaw grab of an asteroid holds the rock even when the grab's branch point carries no launch guid (2026-12-02); an old dock or board claim with no launch guid holds an ordinary vessel only when that vessel's root part flightID is in the claimer's merged-vessel snapshot, so a ship an older recorded flight docked to is held even when that flight later ended recovered or lost (2026-12-10, PR #3141, as built below). Rule 5 beyond the chain: a vessel the committed future flies, recovers, changes or rescues from is held on a stock revert too, and GC-2 / the Fly greying read the hold classifier's own arm (2026-12-02, as built below). Tracked as todo SEALED-FATE-RULINGS-2026-11-30.
 
 **As built: the Re-Fly slot seal (PR #2929, rules 1-3 and 6 for vessels).**
 
@@ -204,7 +204,7 @@ Supersede is both a physical-visibility/claim-tracker mechanism and, for reviewe
 
 The eligible type list stays broad so that the two flights can never both count. What changed on 2026-10-19 (section 2.12) is which flights can be retired at all: a slot whose retire set holds a sealing row (any gain, contract outcome or flight-tagged spend) is not re-flyable, so a merge only ever retires loss rows (crew deaths and bookkeeping, vessel-loss reputation, building damage) and can only raise the career's balances. The broad list and the value gate are one design: narrowing the list would bring back double credit, and dropping the gate would bring back retired credit that later purchases relied on.
 
-The same narrowness governs the v0.9.1 broadened predicate. The classifier auto-includes obvious-feeling cases (Crashed, Orbiting non-focus, SubOrbital non-focus). Over-inclusion is handled by the player Sealing the row. Under-inclusion (rover drove 20m and the player wants it re-flyable) is handled by Stashing the row while its backing Rewind Point still exists. **No heuristic predicates** beyond the simple terminal-state-plus-focus rule. The R1-R3 voluntary-action heuristic exploration was explicitly rejected.
+The same narrowness governs the v0.9.1 broadened predicate. The classifier auto-includes obvious-feeling cases (Crashed, Orbiting non-focus, SubOrbital, a predicted touchdown). Over-inclusion is handled by the player Sealing the row. Under-inclusion (rover drove 20m and the player wants it re-flyable) is handled by Stashing the row while its backing Rewind Point still exists. **No heuristic predicates** beyond the simple terminal-state-plus-focus rule. The R1-R3 voluntary-action heuristic exploration was explicitly rejected.
 
 ### 2.4 Crash-recoverable merge
 
@@ -216,15 +216,15 @@ The provisional re-fly Recording and its `ReFlySessionMarker` must land in the s
 
 ### 2.6 Player-visible opt-in
 
-A re-fly never happens behind the player's back. It requires an explicit click on the Rewind button for an Unfinished Flight row; both the virtual group copy and the normal recordings-table copy route through `RewindInvoker` instead of the legacy tree-root launch rewind. The confirmation dialog names the canonical semantics (`RewindInvoker.ShowDialog` body at `RewindInvoker.cs:157`). Rewind Points are written automatically on every multi-controllable split, but they are invisible until a sibling ends up Unfinished — the player sees the UI entry only when it is actionable.
+A re-fly never happens behind the player's back. It requires an explicit click on the `Fly` button of an Unfinished Flight row; both the virtual group copy and the normal recordings-table copy route through `RewindInvoker` instead of the legacy tree-root launch rewind. The confirmation dialog says what goes back with the clock and what stays (`RewindInvoker.ShowDialog`, section 6.8). Rewind Points are written automatically on every multi-controllable split, but they are invisible until a sibling ends up Unfinished - the player sees the UI entry only when it is actionable.
 
 ### 2.7 Observable from logs alone
 
-Every decision point in section 6 and every RP / marker / journal / sweep / reap state transition emits a log line. The tag catalog in section 12 is what a KSP.log reader needs to reconstruct a session's history: the `[Rewind]`, `[RewindSave]`, `[RewindUI]`, `[ReFlySession]`, `[Supersede]`, `[LedgerSwap]`, `[MergeJournal]`, `[LoadSweep]`, `[UnfinishedFlights]`, `[CrewReservations]`, `[RevertInterceptor]`, `[Recording]`, `[ReconciliationBundle]`, `[ERS]`, `[ELS]` tags appear exactly where section 6 and section 12 say they do. The predicate gates emit `[UnfinishedFlights] Verbose` lines with structured reasons (`crashed`, `stableLeafUnconcluded`, `evaNotSeparation`, `evaCrewJoinedForeignVessel`, `sealedTipClosed`, `downstreamBp`, `noFocusSignalOrbiting`, `stableTerminalFocusSlot`, `recordingAction:*`; a verdict read through the vessel's own EVA carries `walkedEva=N walkedBoard=M` after its `side=` token); Site A and Site B-1 emit `[UnfinishedFlights] Info` on promotion with the resolved slot+RP; Seal accept/cancel logs the slot's tip `mergeState=<old>-><new>`. A KSP.log reader can reconstruct why every row appeared or didn't, and what the Seal action did to each slot.
+Every decision point in section 6 and every RP / marker / journal / sweep / reap state transition emits a log line. The tag catalog in section 12 is what a KSP.log reader needs to reconstruct a session's history: the `[Rewind]`, `[RewindSave]`, `[RewindUI]`, `[ReFlySession]`, `[Supersede]`, `[LedgerSwap]`, `[MergeJournal]`, `[LoadSweep]`, `[UnfinishedFlights]`, `[CrewReservations]`, `[RevertInterceptor]`, `[Recording]`, `[ReconciliationBundle]`, `[ERS]`, `[ELS]` tags appear exactly where section 6 and section 12 say they do. The predicate gates emit `[UnfinishedFlights] Verbose` lines with structured reasons (`crashed`, `stableLeafUnconcluded`, `predictedTouchdown`, `evaNotSeparation`, `evaCrewJoinedForeignVessel`, `sealedTipClosed`, `downstreamBp`, `noFocusSignalOrbiting`, `stableTerminalFocusSlot`, `recordingAction:*`; a verdict read through the vessel's own EVA carries `walkedEva=N walkedBoard=M` after its `side=` token); Site A and Site B-1 emit `[UnfinishedFlights] Info` on promotion with the resolved slot+RP; Seal accept/cancel logs the slot's tip `mergeState=<old>-><new>`. A KSP.log reader can reconstruct why every row appeared or didn't, and what the Seal action did to each slot.
 
 ### 2.8 Predicate is shared; safety gates cap retry intent
 
-The Unfinished-Flight membership predicate is shared between Site A (original tree commit) and Site B-1 (re-fly merge classification) for diagnostics and crash detection. Manual Stash is the player's intent signal for a stable leaf, but retry intent is capped by hard safety gates: no recovered/docked/boarded terminal, no downstream structural/world interaction, and no sealing row in the slot's retire set (section 2.12; before 2026-10-19 only a credited `ScienceEarning` counted). The gates read the slot's whole walked history (section 1.6): the vessel's real tip past its own EVA and re-board, a crew member who left for a foreign vessel (`evaCrewJoinedForeignVessel`), and science earned on the crew's EVA recordings. Site A keeps `stableLeafUnconcluded` and `stashedStableLeaf` rows open so the player can come back to them — the original-tree commit does not represent player intent to conclude a slot. **Site B-1 (re-fly merge) is stricter:** the slot the player chose to Re-Fly is treated as the merge-time focus regardless of `RewindPoint.FocusSlotIndex`, and reaching a stable terminal on that slot now seals it, because the player explicitly engaged the slot to fly it themselves and the merge concludes that engagement. A Re-Fly that authors a structural branch point during the session (decouple / stage / undock / joint break / EVA) also seals on merge regardless of where the chain tip lands, since those are explicit player-driven shape mutations the player wants preserved. Terminal failure outcomes (`Destroyed`) remain retryable only while the slot's retire set holds loss rows alone (crew deaths and bookkeeping, vessel-loss reputation, building damage), because retiring a loss can only raise the timeline (section 2.12). Any other row seals: an automatic consequence (milestone, contract result, funds or reputation earning, recovery, rescue) and a flight-tagged spend are value the timeline may already have spent at the Space Center, so retiring it could leave a later purchase unpaid. KSC-scene player decisions carry no flight tag and never reach the retire set; the rollout vessel-build cost is never eligible. Background protection still applies for vessels the player merely controlled and then switched away from at scene exit (handled by Site A's natural-promotion path, which does not flow through the focus override). See section 4.9 for the full Re-Fly auto-seal contract and section 6.21 for the algorithm.
+The Unfinished-Flight membership predicate is shared between Site A (original tree commit) and Site B-1 (re-fly merge classification) for diagnostics and crash detection. Manual Stash is the player's intent signal for a stable leaf, but retry intent is capped by hard safety gates: no recovered/docked/boarded terminal, no downstream structural/world interaction, and no sealing row in the slot's retire set (section 2.12; before 2026-10-19 only a credited `ScienceEarning` counted). The gates read the slot's whole walked history (section 1.6): the vessel's real tip past its own EVA and re-board, a crew member who left for a foreign vessel (`evaCrewJoinedForeignVessel`), and science earned on the crew's EVA recordings. Site A keeps `stableLeafUnconcluded` and `stashedStableLeaf` rows open so the player can come back to them - the original-tree commit does not represent player intent to conclude a slot. **Site B-1 (re-fly merge) is stricter:** the slot the player chose to Re-Fly is treated as the merge-time focus regardless of `RewindPoint.FocusSlotIndex`, and reaching a stable terminal on that slot now seals it, because the player explicitly engaged the slot to fly it themselves and the merge concludes that engagement. A Re-Fly that authors a structural branch point during the session (decouple / stage / undock / joint break / EVA) also seals on merge unless the attempt crashed, since those are explicit player-driven shape mutations the player wants preserved. A crashed attempt (`Destroyed`) remains retryable only while the slot's retire set holds loss rows alone (crew deaths and bookkeeping, vessel-loss reputation, building damage), because retiring a loss can only raise the timeline (section 2.12). Any other row seals: an automatic consequence (milestone, contract result, funds or reputation earning, recovery, rescue) and a flight-tagged spend are value the timeline may already have spent at the Space Center, so retiring it could leave a later purchase unpaid. KSC-scene player decisions carry no flight tag and never reach the retire set; the rollout vessel-build cost is never eligible. Background protection still applies for vessels the player merely controlled and then switched away from at scene exit (handled by Site A's natural-promotion path, which does not flow through the focus override). See section 4.9 for the full Re-Fly auto-seal contract and section 6.21 for the algorithm.
 
 ### 2.9 Layering: classifier owns the helpers, UI consumes
 
@@ -329,14 +329,14 @@ This section fixes the vocabulary. Throughout the doc, "recording" (lowercase) i
 - **PidSlotMap** — `Dictionary<uint, int>` mapping `Vessel.persistentId` to `ChildSlot.SlotIndex`. Populated at quicksave-write time by `RewindPointAuthor.ExecuteDeferredBody` (`Source/Parsek/RewindPointAuthor.cs:202`). The authoritative primary match for the post-load strip.
 - **RootPartPidMap** — `Dictionary<uint, int>` mapping root-part `Part.persistentId` to `ChildSlot.SlotIndex`. Populated at the same time as PidSlotMap. Fallback match when KSP has reassigned a vessel-level persistentId between save and load. `Part.persistentId` is the stable cross-save/load identity for a physical part; `Part.flightID` is session-scoped and unstable.
 - **Finished recording** — a Recording with `MergeState == Immutable`.
-- **Unfinished Flight** — a Recording matching `EffectiveState.IsUnfinishedFlight` (see §5). Visible in the ERS with a live RewindPoint entry on the parent BranchPoint (non-null `RewindPointId`), and a qualifying terminal state: Crashed, or a non-focus Orbiting or SubOrbital stable leaf. An EVA kerbal never qualifies (§1.5). See §5 for the full `EffectiveState.IsUnfinishedFlight` predicate.
-- **Re-fly session** — the period between a Rewind Point invocation and its merge / discard. Identified by a `SessionId` GUID generated at invocation (`RewindInvoker.cs:230`). Ends on merge, discard, retry (new SessionId), full-revert, or load-time validation failure.
+- **Unfinished Flight** - a Recording matching `EffectiveState.IsUnfinishedFlight` (see section 5). Visible in the ERS with a live RewindPoint entry on the parent BranchPoint (non-null `RewindPointId`), and a qualifying terminal state: Crashed, SubOrbital, a non-focus Orbiting leaf, or a landing Parsek only predicted. An EVA kerbal never qualifies (section 1.5). See section 5 for the full `EffectiveState.IsUnfinishedFlight` predicate.
+- **Re-fly session** - the period between a Rewind Point invocation and its merge / discard. Identified by a `SessionId` GUID generated at invocation (`RewindInvoker.cs:230`). Ends on merge, discard, retry (new SessionId), or load-time validation failure.
 - **Session-provisional RP** — an RP whose `SessionProvisional` flag is `true`. Newly created RPs are session-provisional; the flag flips to `false` during the merge's `TagRpsForReap` step (`MergeJournalOrchestrator.cs:441`) for RPs whose `CreatingSessionId` matches the merging session. Load-time sweep discards session-provisional RPs only when they are session-scoped (`CreatingSessionId` non-empty) and not referenced by a valid marker; normal staging RPs created outside a re-fly session have `CreatingSessionId == null`, survive merge-dialog scene loads, and are promoted to persistent when the owning tree commits.
 - **Supersede** — an append-only relation `RecordingSupersedeRelation { RelationId, OldRecordingId, NewRecordingId, UT, CreatedRealTime }` stored in `ParsekScenario.RecordingSupersedes`. No Recording is mutated; `EffectiveState.IsVisible` filters via the list.
 - **Supersede chain** — the forward walk through `RecordingSupersedes` from a `ChildSlot.OriginChildRecordingId`. Chains can extend through multiple re-fly attempts (AB → AB' → AB'' if AB' was merged as a crashed `CommittedProvisional`).
 - **Session-suppressed subtree** — during an active re-fly, a second narrow carve-out applied to physical-visibility subsystems only (ghost walker, chain tip, map presence, watch mode). Forward-only closure from the marker's `OriginChildRecordingId`, halting at mixed-parent BranchPoints. Each member also expands to its chain siblings (same `ChainId` AND same `ChainBranch`) so a `RecordingOptimizer.SplitAtSection` env split between HEAD and TIP is suppressed atomically — without this, the merge-time supersede would only retire the BP-linked HEAD and leave the terminal-Destroyed TIP visible. Different `ChainBranch` values stay independent (parallel ghost-only continuations). Computed by `EffectiveState.ComputeSessionSuppressedSubtree` (called from `Source/Parsek/SessionSuppressionState.cs`). Career and ledger subsystems do NOT consume this view — they read ERS / ELS directly.
 - **Tombstone** — an append-only `LedgerTombstone { TombstoneId, ActionId, RetiringRecordingId, UT, CreatedRealTime }` in `ParsekScenario.LedgerTombstones`. Keyed by the retired `GameAction.ActionId`. Multiple tombstones for the same ActionId are tolerated; the ELS filter is "at least one tombstone exists." Defined in `Source/Parsek/GameActions/LedgerTombstone.cs`.
-- **ReFlySessionMarker** — the singleton marker persisted while a session is live. Seven fields total; six are validated on load (`MarkerValidator.Validate`), `InvokedRealTime` is informational and never fails a load. Defined in `Source/Parsek/ReFlySessionMarker.cs`.
+- **ReFlySessionMarker** - the singleton marker persisted while a session is live. Six fields are validated on load (`MarkerValidator.Validate`); the others are informational or carry session state and never fail a load (section 5.9). Defined in `Source/Parsek/ReFlySessionMarker.cs`.
 - **Provisional re-fly Recording** — the live Recording created at invocation with `MergeState == NotCommitted`, `CreatingSessionId` set to the session GUID, `SupersedeTargetId` set to the retired sibling's id, `ProvisionalForRpId` set to the invoked RP's id. Becomes `Immutable` or `CommittedProvisional` at merge.
 - **MergeJournal** — the singleton journal that carries the merge through eleven phase strings (`Begin`, `TreeMerge`, `Split`, `Supersede`, `Tombstone`, `Finalize`, `Durable1Done`, `RpReap`, `MarkerCleared`, `Durable2Done`, `Complete`). Its presence on load triggers the finisher. Defined in `Source/Parsek/MergeJournal.cs`.
 - **Effective Recording Set (ERS)** — the derived, read-only view of committed recordings that count right now. Computed by `EffectiveState.ComputeERS` (`Source/Parsek/EffectiveState.cs:236`). Filters out `NotCommitted`, superseded, and (during an active session) session-suppressed recordings.
@@ -347,7 +347,7 @@ This section fixes the vocabulary. Throughout the doc, "recording" (lowercase) i
 - **Focus slot** — the `ChildSlot` in a `RewindPoint` whose vessel was the active focus at the moment the multi-controllable split fired. Identified by `RewindPoint.FocusSlotIndex` (default `-1` = no focus signal).
 - **Non-focus slot** — any slot other than the focus slot. `slot.SlotIndex != RP.FocusSlotIndex AND RP.FocusSlotIndex >= 0`.
 - **No-focus-signal RP** — a RewindPoint with `FocusSlotIndex == -1`. Either a legacy RP that predates the v0.9.1 field, OR a new RP where no slot was focused at split time (rare: e.g. the player was focused on an unrelated vessel outside the split).
-- **Sealed slot** — a slot whose effective chain+supersede tip recording is `MergeState.Immutable` (closed / concluded). Either the player explicitly closed this slot via the Seal button (flipping the tip `CommittedProvisional -> Immutable`), or the Re-Fly merge auto-seal gate (§4.9) committed the provisional tip `Immutable` after a hard-close signal: a stable terminal on the player-chosen slot (`Orbiting` / `Landed` / `Splashed`, NOT `SubOrbital` which stays open as still-in-flight), a sealing row filed by the re-fly (any gain, contract outcome or flight-tagged spend, section 2.12), a structural mutation (decouple / stage / undock / EVA / joint break), or a hard safety terminal (Recovered / Docked / Boarded). The row drops from UF and the reaper treats an Immutable tip as closed for reap eligibility. There is no separate persisted seal flag; open/closed is the recording's `MergeState`. The auto-seal reason is logged at merge time; persisted `SealedBy` / `SealedReason` metadata remains a deferred follow-up.
+- **Sealed slot** - a slot whose effective chain+supersede tip recording is `MergeState.Immutable` (closed / concluded). Either the player explicitly closed this slot via the Seal button (flipping the tip `CommittedProvisional -> Immutable`), or the Re-Fly merge auto-seal gate (section 4.9) committed the provisional tip `Immutable` after a hard-close signal: a stable terminal on the player-chosen slot (`Orbiting` / `Landed` / `Splashed`, NOT `SubOrbital` which stays open as still-in-flight), a sealing row filed by the re-fly (any gain, contract outcome or flight-tagged spend, section 2.12), a structural mutation (decouple / stage / undock / EVA / joint break) by an attempt that did not crash, or a hard safety terminal (Recovered / Docked / Boarded). The row drops from UF and the reaper treats an Immutable tip as closed for reap eligibility. There is no separate persisted seal flag; open/closed is the recording's `MergeState`. The auto-seal reason is logged at merge time; persisted `SealedBy` / `SealedReason` metadata remains a deferred follow-up.
 - **Stashed slot** — a `ChildSlot` with `Stashed == true`. The player explicitly promoted a default-excluded stable terminal leaf into Unfinished Flights via the Stash button. Only spawnable stable terminals (`Landed`, `Splashed`, `Orbiting`, `SubOrbital`) qualify; `Recovered`, `Docked`, `Boarded`, and rows whose retire set holds a sealing row (section 2.12) are rejected by the resolver. Stash does not resurrect already-reaped RP quicksaves.
 - **Retire set** — the ledger rows a merge into a slot would tombstone if it ran now: rows tagged to the merge closure of the slot's current tip, tombstone-eligible, and not kept as earned before the rewind point. The same helper feeds the value gate and `CommitTombstones` (section 2.12).
 - **Loss row / sealing row** — the two classes of the retire set (section 2.12). Loss rows (crew deaths and bookkeeping, vessel-loss and crew-death reputation, building damage) can be retired; any sealing row (every gain, contract outcome and flight-tagged spend) makes the slot not re-flyable.
@@ -394,7 +394,7 @@ ABC (I)                                     (V)
 
 `A` now satisfies `IsUnfinishedFlight`: visible, terminal kind classified as Crashed, parent BranchPoint has a live RP. The Recordings tab shows it in the Unfinished Flights virtual group (`STASH`) with `Fly` + `Seal` buttons.
 
-**Invocation:** player clicks Rewind on row A. `RewindInvoker` runs through preconditions, captures the reconciliation bundle, copies the RP quicksave to the save-root as `Parsek_Rewind_<sessionId>.sfs`, triggers `GamePersistence.LoadGame` + `HighLogic.LoadScene(FLIGHT)`. On the reloaded scene, `ParsekScenario.OnLoad` calls `RewindInvoker.ConsumePostLoad`, which atomically:
+**Invocation:** player clicks `Fly` on row A. `RewindInvoker` runs through preconditions, captures the reconciliation bundle, copies the RP quicksave to the save-root as `Parsek_Rewind_<sessionId>.sfs`, triggers `GamePersistence.LoadGame` + `HighLogic.LoadScene(FLIGHT)`. On the reloaded scene, `ParsekScenario.OnLoad` calls `RewindInvoker.ConsumePostLoad`, which atomically:
 1. Restores the pre-load reconciliation bundle over the quicksave-loaded state (recordings, supersedes, tombstones, reservations, etc. preserved).
 2. Runs `PostLoadStripper.Strip(rp, slotIdx=1)` — AB is matched via `PidSlotMap` and stripped (`Vessel.Die()`); A is matched and kept; unrelated vessels are left alone; ghost ProtoVessels are skipped.
 3. Calls `FlightGlobals.SetActiveVessel(A)`.
@@ -419,7 +419,7 @@ ABC (I)                                     (V)
 3. `SupersedeCommit.CommitTombstones`: scans ledger actions in-scope and tombstones any reviewed recording-scoped career actions owned by A. This example has no such A-scoped career action rows, so it writes zero tombstones.
 4. `SupersedeCommit.FlipMergeStateAndClearTransient`: A' becomes `Immutable` (Landed). `SupersedeTargetId` cleared. Supersede state version bumped. Marker preserved for step 7.
 5. Durable Save #1 (deferred — journal phase string is the durable barrier).
-6. `TagRpsForReap`: RP-1's `SessionProvisional` was already false (from merge-1); its `CreatingSessionId` does not match sess1 (it was `null` when A's tree committed), so nothing is tagged here. `RewindPointReaper.ReapOrphanedRPs`: RP-1's slot-0 effective is AB (`Immutable`), slot-1's effective is A' (`Immutable`). Both slots are `Immutable` → RP-1 is reap-eligible. Quicksave file deleted, scenario entry removed, BranchPoint.RewindPointId cleared.
+6. `TagRpsForReap`: RP-1's `SessionProvisional` was already false (from merge-1); its `CreatingSessionId` does not match sess1 (it was `null` when A's tree committed), so nothing is tagged here. `RewindPointReaper.ReapOrphanedRPs`: RP-1's slot-0 effective is AB (`Immutable`), slot-1's effective is A' (`Immutable`). Both slots are `Immutable` -> RP-1 is reap-eligible. Quicksave file released, scenario entry removed, BranchPoint.RewindPointId cleared.
 7. Marker cleared. Supersede state version bumped again.
 8. Durable Save #2 (deferred).
 9. Journal set to `Complete`, then cleared. Durable Save #3 (deferred).
@@ -432,7 +432,7 @@ ABC (I)                                     (V)
  +-- AB  (I)                                (V)
  +-- A   (CP, Crashed, SUPERSEDED)          (H)
  +-- A'  (I, Landed)                        (V)  effective slot-1
-     RP-1 reaped (quicksave deleted)
+     RP-1 reaped (quicksave released)
      RecordingSupersedes: {A -> A'}
      Unfinished Flights = {}
 ```
@@ -456,7 +456,7 @@ ABC (I)                                     (V)
 
 The player invokes RP-1 again. `PidSlotMap` still carries the original vessels' PIDs from the quicksave — that's the same quicksave, nothing about it changed. After strip + activate, a new provisional `A''` is created with `SupersedeTargetId = A'.Id` (note: targets `A'`, not `A`; the UI's "effective recording for slot-1" is A' now).
 
-A'' lands safely. Merge. `TerminalKind = Landed`, so `A''.MergeState = Immutable`. Supersede relation `{A' -> A''}` appends. The chain is now `A -> A' -> A''`; `ChildSlot.EffectiveRecordingId(supersedes)` walks forward: start at A, find `{A -> A'}`, step to A', find `{A' -> A''}`, step to A'', no further relation → return A''. Slot-1's effective recording is A''. Both slots immutable → RP-1 reap-eligible → quicksave deleted, scenario entry removed.
+A'' lands safely. Merge. `TerminalKind = Landed`, so `A''.MergeState = Immutable`. Supersede relation `{A' -> A''}` appends. The chain is now `A -> A' -> A''`; `ChildSlot.EffectiveRecordingId(supersedes)` walks forward: start at A, find `{A -> A'}`, step to A', find `{A' -> A''}`, step to A'', no further relation -> return A''. Slot-1's effective recording is A''. Both slots immutable -> RP-1 reap-eligible -> quicksave released, scenario entry removed.
 
 ```
 ABC (I)                                     (V)
@@ -518,7 +518,7 @@ Player flies M back to Kerbin. P1-P4 background-record their parking coast.
 Tree commits.
 ```
 
-Under v0.9.0 alone: all 5 recordings commit `Immutable` (none crashed). `RewindPointReaper.IsReapEligible` sees all-slots-Immutable -> reap RP-1. Quicksave deleted, BranchPoint.RewindPointId cleared. P1-P4 are inert rows in the Recordings table forever.
+Under v0.9.0 alone: all 5 recordings commit `Immutable` (none crashed). `RewindPointReaper.IsReapEligible` sees all-slots-Immutable -> reap RP-1. Quicksave released, BranchPoint.RewindPointId cleared. P1-P4 are inert rows in the Recordings table forever.
 
 Under the v0.9.1 extension:
 
@@ -587,11 +587,11 @@ The original v0.9.0 design held that a clean stable Re-Fly outcome stayed `Commi
 **Revised contract.** Site B-1 (re-fly merge) seals the slot (commits its tip `Immutable`) when ANY of these is true:
 
 1. **Player-chosen slot reached a stable terminal** (`Orbiting`, `Landed`, `Splashed`, plus the existing hard-safety set `Recovered` / `Docked` / `Boarded`). The player engaged the slot to fly it; the merge concludes the engagement. `SubOrbital` is NOT in this set — a suborbital arc is still in flight (the vessel will crash, land, splash, or with a burn reach orbit), so the slot stays open until the arc resolves. The player can manually Stash + Seal a SubOrbital row.
-2. **Structural mutation during the session** — the Re-Fly authored a new `BranchPoint` of type `Breakup`, `Undock`, `EVA`, or `JointBreak` in the provisional's tree. Decouple, stage, undock, joint break, kerbal EVA — these are explicit player-driven shape mutations the player wants preserved, regardless of where the chain tip ends.
+2. **Structural mutation during the session** - the Re-Fly authored a new `BranchPoint` of type `Breakup`, `Undock`, `EVA`, or `JointBreak` in the provisional's tree. Decouple, stage, undock, joint break, kerbal EVA - these are explicit player-driven shape mutations the player wants preserved. A crashed attempt is the exception: the crash is checked first, so the slot stays retryable. When the split it made has its own Rewind Point, the old slot closes as `downstreamBp` and the vessel is re-flown from the later split.
 3. **Sealing row in the re-fly's retire set** (section 2.12 Rule 1, replacing the earlier `ScienceEarning`-only gate). After the merge the re-fly is the slot's tip, so the rows it filed are what a later re-fly of the slot would retire. Any sealing row among them (every gain, including credited science, lab science, funds and reputation earnings, milestones, recoveries and rescues; every contract outcome; every flight-tagged spend) seals the slot, on any recording of the walked history (the vessel's segments, its own EVA crew's recordings and the parts they placed, section 1.6, and the rest of the merge closure). Only loss rows (crew deaths and bookkeeping, crew-death and vessel-loss reputation, building damage) leave the slot open. KSC-scene player decisions (`ContractAccept` / `Cancel`, `KerbalHire`, `FacilityUpgrade` / `Repair`, `StrategyActivate` / `Deactivate`, `ScienceSpending`) emit with no flight-recording tag and never reach the retire set; the rollout `FundsSpending(VesselBuild)` adopted by `TryAdoptRolloutAction` is never tombstone-eligible, so it is not in the retire set either. The reason keeps the existing prefix: `recordingAction:<Type>:<ActionId>`.
 4. **Downstream structural/world interaction** — the chain tip's `ChildBranchPointId` resolves to a deeper RP, or (section 1.6) a crew member who went EVA from the vessel joined a foreign vessel (`evaCrewJoinedForeignVessel`). The chain tip is the vessel's real tip, read through its own EVA and re-board.
 
-The slot **stays open** (tip `CommittedProvisional`) only on the terminal-failure outcome `Destroyed` with nothing but loss rows filed, so the player can retry the failure. Before 2026-10-19 automatic consequence rows also kept the slot open, on the reasoning that a later retry would retire them through the broad tombstone path; section 2.12 removed that, because the retired value could already have paid for a later Space Center purchase.
+The slot **stays open** (tip `CommittedProvisional`) only when nothing but loss rows were filed and the attempt either crashed (`Destroyed`), or, without a structural mutation, ended sub-orbital or in a touchdown Parsek only predicted (`predictedTouchdown`, owner ruling Q4c). Before 2026-10-19 automatic consequence rows also kept the slot open, on the reasoning that a later retry would retire them through the broad tombstone path; section 2.12 removed that, because the retired value could already have paid for a later Space Center purchase.
 
 **Site A is unaffected by this contract** (it reads the section 2.12 value gate like every other arm, but not the focus override). The original-tree-commit predicate that surfaces stable-leaf siblings into Unfinished Flights does not know about Re-Fly intent; it continues to promote `stableLeafUnconcluded` and `stashedStableLeaf` rows so the player can come back to them. The auto-seal revision lives entirely in the Re-Fly merge call site (Site B-1 / Site B-2). Background vessels the player merely controlled and then switched away from at scene exit still take the Site A path and stay re-flyable.
 
@@ -606,7 +606,7 @@ The slot **stays open** (tip `CommittedProvisional`) only on the terminal-failur
 
 **What does NOT count as structural mutation.** Detection is on `BranchPointType`, not on `Recording.PartEvents`. Solar panel deploy, ladder extend, landing leg toggle, cargo bay open/close, control surface deflect, animation toggle, gear lower/raise — none of those author a `BranchPoint` and none of them auto-seal. Branch points are only authored when KSP changes vessel topology (decouple / stage / undock / joint break / EVA / dock / board / launch / terminal); only the structural-split subset closes the slot.
 
-**Reap consequence.** An auto-sealed slot may make its rewind point reap-eligible. `MergeDialog.TryCommitReFlySupersede`'s post-merge reap call deletes the RP's quicksave file when all slots in that RP are closed. A successful Re-Fly to stable orbit, or a Re-Fly that staged debris, cannot be re-flown again afterward — the on-disk file is gone. This is the intended outcome ("player is done with that line of flight") but is irreversible for that session.
+**Reap consequence.** An auto-sealed slot may make its rewind point reap-eligible. `MergeDialog.TryCommitReFlySupersede`'s post-merge reap call removes the RP when all its slots are closed. Its quicksave file is only released: `ParsekFileCollector` deletes it once no save lists the point. A successful Re-Fly to stable orbit, or a Re-Fly that decoupled a vessel, cannot be re-flown again from this save. This is the intended outcome ("player is done with that line of flight"). Loading a save made before the merge brings the point back.
 
 ---
 
@@ -678,10 +678,10 @@ File: `Source/Parsek/RewindPoint.cs`.
 | `PidSlotMap` | `Dictionary<uint, int>` | `Vessel.persistentId` → `ChildSlot.SlotIndex`. Primary match for post-load strip. |
 | `RootPartPidMap` | `Dictionary<uint, int>` | Root `Part.persistentId` → `ChildSlot.SlotIndex`. Fallback when KSP reassigned a vessel persistentId between save and load. |
 | `SessionProvisional` | `bool` | `true` while the creating session still owns the RP. Normal split RPs created outside a re-fly session remain `true` with `CreatingSessionId == null` only until their owning tree is accepted; load-time sweep retains them during merge-dialog scene loads, and the tree-commit path promotes them to persistent. Session-scoped RPs flip `false` at `TagRpsForReap` during merge. |
-| `Corrupted` | `bool` | `true` when quicksave validation failed (file missing at deferred save, all slots undetectable, quicksave damaged or unparsable; not for missing parts, 7.29). RP kept for diagnostic visibility; Rewind button disabled. |
+| `Corrupted` | `bool` | `true` when quicksave validation failed (file missing at deferred save, all slots undetectable, quicksave damaged or unparsable; not for missing parts, 7.29). RP kept for diagnostic visibility; the `Fly` button is disabled. |
 | `CreatingSessionId` | `string` | Session GUID when the RP was created inside an active session; `null` otherwise. |
 | `CreatedRealTime` | `string` | Wall-clock ISO-8601 UTC timestamp. |
-| `FocusSlotIndex` | `int` | (v0.9.1) Slot index (0-based, into `ChildSlots`) of the vessel that was the active focus at split time. `-1` means "no focus signal available" — either a legacy RP that predates this field, OR a new RP where no slot was focused at split time (rare: e.g. background joint break, or a split where the player was focused on an unrelated vessel outside the split). Used by `IsUnfinishedFlight`'s `TerminalOutcomeQualifies` to gate stable-terminal qualification: focus-continuation slots are excluded from auto-UF for `Orbiting` / `SubOrbital`. `Crashed` terminals qualify regardless of focus (an EVA kerbal never qualifies, §1.5). `FocusSlotIndex == -1` short-circuits Orbiting/SubOrbital to false (the conservative choice when no focus signal is available), preserving v0.9.0 Crashed-only behavior for legacy RPs and avoiding retroactive flooding from background-only splits. The Re-Fly merge auto-seal contract (§4.9) treats the merge-time slot as `focusSlotOverride`, which routes around this static field. |
+| `FocusSlotIndex` | `int` | (v0.9.1) Slot index (0-based, into `ChildSlots`) of the vessel that was the active focus at split time. `-1` means "no focus signal available" - either a legacy RP that predates this field, OR a new RP where no slot was focused at split time (rare: e.g. background joint break, or a split where the player was focused on an unrelated vessel outside the split). Used by `IsUnfinishedFlight`'s `TerminalOutcomeQualifies` to gate stable-terminal qualification: a focus-continuation slot is excluded from auto-UF for `Orbiting` (a `SubOrbital` end qualifies on any slot). `Crashed` terminals qualify regardless of focus (an EVA kerbal never qualifies, section 1.5). `FocusSlotIndex == -1` short-circuits Orbiting/SubOrbital to false (the conservative choice when no focus signal is available), preserving v0.9.0 Crashed-only behavior for legacy RPs and avoiding retroactive flooding from background-only splits. The Re-Fly merge auto-seal contract (section 4.9) treats the merge-time slot as `focusSlotOverride`, which routes around this static field. |
 
 Node layout (emitted by `RewindPoint.SaveInto`, `RewindPoint.cs:75`):
 
@@ -718,9 +718,9 @@ File: `Source/Parsek/ChildSlot.cs`.
 | `SlotIndex` | `int` | Zero-based position within `RewindPoint.ChildSlots`. |
 | `OriginChildRecordingId` | `string` | Immutable id of the recording originally created for this slot at split time. |
 | `Controllable` | `bool` | Reserved for future classifier churn; currently always `true` (only controllable entities produce slots). |
-| `Disabled` | `bool` | `true` if the Rewind button for this slot must be grayed out (PidSlotMap lookup failed for this slot at split time, or a loader sanity check failed). |
+| `Disabled` | `bool` | `true` if the `Fly` button for this slot must be grayed out (PidSlotMap lookup failed for this slot at split time, or a loader sanity check failed). |
 | `DisabledReason` | `string` | Human-readable reason shown in the UI tooltip. Current reasons: `no-live-vessel`. |
-| ~~`Sealed`~~ / ~~`SealedRealTime`~~ | (removed) | The original v0.9.1 per-slot seal bit + timestamp were removed by collapse-seal-into-mergestate. Open/closed is now read from the slot's effective tip `MergeState` (open iff `CommittedProvisional`, sealed iff `Immutable`). Seal flips the tip to `Immutable`; there is no in-game un-seal path (tree-scoped Full-Revert is the only undo). See §2.2 / §6.24. |
+| ~~`Sealed`~~ / ~~`SealedRealTime`~~ | (removed) | The original v0.9.1 per-slot seal bit + timestamp were removed by collapse-seal-into-mergestate. Open/closed is now read from the slot's effective tip `MergeState` (open iff `CommittedProvisional`, sealed iff `Immutable`). Seal flips the tip to `Immutable`; there is no in-game un-seal path (only loading a save made before the seal brings the open slot back). See section 2.2 / section 6.24. |
 | `Stashed` | `bool` | (v0.9.1) `true` when the player invoked the per-row Stash action on this slot, promoting a default-excluded stable terminal leaf into Unfinished Flights. Only spawnable stable terminals (`Landed`, `Splashed`, `Orbiting`, `SubOrbital`) qualify; `Recovered`, `Docked`, `Boarded`, and rows whose retire set holds a sealing row (section 2.12) are rejected by the resolver. Default `false`; legacy saves load with `false`. Stash is only possible while the backing RewindPoint still exists; it does not resurrect already-reaped RP quicksaves. |
 | `StashedRealTime` | `string` | (v0.9.1) Wall-clock ISO-8601 UTC timestamp the Stash was applied. Diagnostic only; null when `Stashed` is false. |
 
@@ -737,8 +737,6 @@ CHILD_SLOT
     controllable = True
     disabled = True              # omitted when False
     disabledReason = no-live-vessel  # omitted when null
-    sealed = True                # (v0.9.1) omitted when False
-    sealedRealTime = 2026-...    # (v0.9.1) omitted when null
     stashed = True               # (v0.9.1) omitted when False
     stashedRealTime = 2026-...   # (v0.9.1) omitted when null
 }
@@ -802,7 +800,7 @@ ENTRY
 
 File: `Source/Parsek/ReFlySessionMarker.cs`.
 
-Singleton marker present in `ParsekScenario` iff a re-fly session is live. The v0.9.0 release defined seven fields (six validated, one informational); v0.9.1 adds `SupersedeTargetId` (weakly validated) and `PreSessionBranchPointIds` (informational baseline for the structural-mutation gate).
+Singleton marker present in `ParsekScenario` iff a re-fly session is live. The v0.9.0 release defined seven fields (six validated, one informational); v0.9.1 adds `SupersedeTargetId` (weakly validated) and `PreSessionBranchPointIds` (informational baseline for the structural-mutation gate); the last rows below came later and are never validated.
 
 | Field | Validated? | Purpose |
 |---|---|---|
@@ -815,6 +813,11 @@ Singleton marker present in `ParsekScenario` iff a re-fly session is live. The v
 | `InvokedUT` | yes | `Planetarium.UT` at invocation. Must not be strictly greater than the current UT. |
 | `InvokedRealTime` | **no** | Wall-clock ISO-8601 UTC. Informational; purely for human-readable logs and diagnostics. |
 | `PreSessionBranchPointIds` | **no** (v0.9.1) | Snapshot of every `BranchPoint.Id` present in the marker's tree at the moment the marker was created. Consumed by `SupersedeCommit.HasReFlySessionStructuralMutation` as a session-local baseline so post-RP structural BPs that the load-time `SpliceMissingCommittedRecordingsIntoLoadedTree` path re-grafts back into the loaded tree are excluded from the gate. Without it, any old structural BP from the original future would auto-seal a stashed slot the player never mutated. Populated by `RewindInvoker.SnapshotTreeBranchPointIds(treeId)` called inline in `AtomicMarkerWrite`. Legacy markers persisted before this field shipped load with `null`; the structural-mutation gate skips on those markers so in-flight sessions at upgrade time preserve the pre-fix keep-open behavior on merge. |
+| `SelectedRootPartPersistentId` | **no** | Root part id of the chosen craft at the invocation. |
+| `RewindPointUT` | **no** | UT of the invoked point. Unlike `InvokedUT` it does not move with the load; the playback engine reads it to keep the debris drawn before the rewind moment. |
+| `InPlaceContinuation` | **no** | True when the player flies the slot's own vessel on. The attempt is still its own recording (`ActiveReFlyRecordingId`). |
+| `InvokeHolds` | **no** | The vessels held as ghosts for this session because the committed future still uses them (section 2.12 Rule 3). The flight scene redraws them from this list after every reload. |
+| `SkippedRecoveries` | **no** | Recoveries of real vessels made while the session ran, the earliest per launch. Written to the ledger on Merge, dropped on Discard. |
 
 Persisted as a single `REFLY_SESSION_MARKER` ConfigNode on `ParsekScenario`:
 
@@ -832,12 +835,17 @@ REFLY_SESSION_MARKER
     preSessionBranchPointIdsPresent = true      # (v0.9.1) presence sentinel
     preSessionBranchPointId = bp_...            # (v0.9.1) repeated value entries
     preSessionBranchPointId = bp_...
+    selectedRootPartPersistentId = ...          # omitted when 0
+    rewindPointUT = ...                         # omitted when unset
+    inPlaceContinuation = true                  # omitted when false
+    INVOKE_HOLD { ... }                         # one per held vessel
+    SKIPPED_RECOVERY { ... }                    # one per recovered launch
 }
 ```
 
 The `preSessionBranchPointIdsPresent` sentinel distinguishes "post-fix marker on a tree that had no BPs at invocation" (sentinel set, list empty — gate runs and treats every current BP as session-authored) from "legacy marker from before this field shipped" (sentinel absent — gate conservatively skips). The reader populates the list only when the sentinel is set.
 
-Cleared on: re-fly merge (after Durable Save #1), re-fly discard (return-to-Space-Center), retry (a fresh marker with a new `SessionId` replaces the old one), full-revert (tree discard clears it if scoped to the discarded tree), load-time validation failure (cleared + Warn-logged).
+Cleared on: re-fly merge (after Durable Save #1), re-fly discard (return-to-Space-Center), retry (a fresh marker with a new `SessionId` replaces the old one), the discard of the pending tree the marker belongs to, load-time validation failure (cleared + Warn-logged).
 
 ### 5.10 MergeJournal
 
@@ -852,7 +860,7 @@ Singleton journal present on `ParsekScenario` only during a staged-commit merge.
 | `Phase` | `string` | One of the `Phases` constants (below). |
 | `StartedUT` | `double` | `Planetarium.UT` at merge start. |
 | `StartedRealTime` | `string` | Wall-clock ISO-8601 UTC. |
-| `LossSwapVariant` | `string` | (Section 2.12 Rule 2, designed 2026-10-19.) `A` or `B`, chosen by the pre-Begin dominance check (section 6.12 step 0) and read by the Tombstone step and its crash-recovery re-run so both write the same set. Optional; absent reads as `A`, the only behaviour before the rule. Persisted as `lossSwapVariant` (omitted when `A`). Not a recording-schema change. |
+| `LossSwapVariant` | `string` | (Section 2.12 Rule 2.) `A` or `B`, chosen by the pre-Begin dominance check (section 6.12 step 0) and read by the Tombstone step and its crash-recovery re-run so both write the same set. Optional; absent reads as `A`, the only behaviour before the rule. Persisted as `lossSwapVariant` (omitted when `A`). Not a recording-schema change. |
 
 The `Phases` vocabulary (`MergeJournal.cs:53`):
 
@@ -923,9 +931,9 @@ saves/<save>/
             <recordingId>.prec                 (existing, unchanged)
             <recordingId>_vessel.craft         (existing, unchanged)
             <recordingId>_ghost.craft          (existing, unchanged)
-            <recordingId>.pcrf                 (existing, unchanged)
+            <recordingId>.pcrf                 (retired; no longer written or read)
         RewindPoints/
-            <rewindPointId>.sfs                (NEW; KSP-format quicksave)
+            <rewindPointId>.sfs.gz             (gzip of the KSP-format quicksave; plain .sfs for an older point; the record keeps the .sfs name)
     Parsek_Rewind_<sessionId>.sfs              (NEW; transient, root-level)
 ```
 
@@ -935,7 +943,7 @@ The transient `Parsek_Rewind_<sessionId>.sfs` at save-root exists only between `
 
 File: `Source/Parsek/UI/UnfinishedFlightsGroup.cs`.
 
-Not stored in `GroupHierarchyStore`. Membership derived per frame from ERS filtered by `EffectiveState.IsUnfinishedFlight`. As a system group it **cannot be hidden** and **cannot be a drop target** for manual group assignment. Rename on an individual member row still persists through the standard `Recording.VesselName` path; hide on a member row warns and refuses via `ParsekLog` → `ScreenMessages` advisory.
+Not stored in `GroupHierarchyStore`. Membership derived per frame from ERS filtered by `EffectiveState.IsUnfinishedFlight`. As a system group it **cannot be hidden** and **cannot be a drop target** for manual group assignment. Rename on an individual member row is a vessel name decision like any other (`VesselNameStore`, `docs/dev/design-vessel-and-mission-names.md`); Archive on a member row warns and refuses with a message on the screen.
 
 The virtual group is not the only safe affordance. The same recording can also appear in the normal recordings table, where its tree root still carries a legacy launch rewind save. RP-backed unfinished-flight rows therefore preempt the normal `RecordingStore.CanRewind` / `InitiateRewind` path and resolve the row's child slot before any legacy fallback is considered.
 
@@ -1067,9 +1075,8 @@ The recorder keeps recording normally: the focused vessel is actively sampled, u
 
 On session merge (the NON-re-fly merge that commits the tree that just ran):
 
-- Focused vessel's recording → `Immutable`.
-- BG-recorded controllable children whose parent BranchPoint has `RewindPointId != null` → `CommittedProvisional`. (They might become Unfinished Flights.)
-- Other BG children under a BranchPoint without an RP → `Immutable`.
+- Children of a BranchPoint with a Rewind Point whose slot qualifies (section 6.21, Site A; a crashed focus slot too) -> `CommittedProvisional`: they are Unfinished Flights.
+- Every other recording, the focused vessel's included -> `Immutable`.
 - Session-provisional RPs promote to persistent during `TagRpsForReap` when their `CreatingSessionId` matches the merging session — but for tree merges outside an active re-fly session, `CreatingSessionId` is null on the RPs written during flight, so the session promote path doesn't apply. `LoadTimeSweep` retains those normal staging RPs during the scene load that presents the merge dialog; `TreeCommitService.CommitTree` promotes the accepted tree's normal staging RPs to persistent. Nested/session-created RPs with a dead `CreatingSessionId` are the ones purged. Unfinished Flights membership recomputes.
 
 Note: the distinction between "session merge of a normal flight" and "session merge of a re-fly session" is driven by whether `ActiveReFlySessionMarker` is non-null. Only re-fly merges go through `MergeJournalOrchestrator.RunMerge`.
@@ -1086,23 +1093,23 @@ File: `Source/Parsek/RewindInvoker.cs`.
 4. Quicksave file exists on disk at the expected path (`ResolveAbsoluteQuicksavePath`).
 5. No active re-fly session (`ParsekScenario.Instance.ActiveReFlySessionMarker == null`).
 6. Deep-parse precondition passes: the quicksave is loaded as a ConfigNode and every `PART` node's `name` must resolve via `PartLoader.getPartInfoByName`. Cached per RP via `PreconditionCache` until the scene unloads: a pass or a missing-parts refusal while the stored file is unchanged (path, length, write time; checked every 60 seconds), a file that could not be read for 60 seconds. Missing parts refuse the invoke without marking the RP (7.29).
-7. (Section 2.12 Rule 1, designed 2026-10-19.) The selected slot's retire set holds no sealing row (`SupersedeCommit.RetireSetHoldsSealingRow`). Unfinished Flights already hides such a slot; the re-check catches a ledger that changed after the row was drawn. Reason `recordingAction:<Type>:<ActionId>` in the log and the command seam; the player reads `This flight earned something after the separation, so it stays as flown.` (`UnfinishedFlightClassifier.PlayerReason`).
+7. (Section 2.12 Rule 1.) The selected slot's retire set holds no sealing row (`SupersedeCommit.RetireSetHoldsSealingRow`). Unfinished Flights already hides such a slot; the re-check catches a ledger that changed after the row was drawn. Reason `recordingAction:<Type>:<ActionId>` in the log and the command seam; the player reads `This flight earned something after the separation, so it stays as flown.` (`UnfinishedFlightClassifier.PlayerReason`).
 8. (Section 1.8, owner rulings 2026-11-30, as built.) No later committed mission used the selected slot's vessel and no supply route delivers to it (`SlotInteractionSeal.IsSlotSealed`). Checked after precondition 7. Player reason "A later mission used this vessel - its flight is sealed" or "A supply route delivers to this vessel - delete the route to re-fly it"; logged `reason=claimedByCommittedFlight` / `routeDeliversToVessel`.
+9. No camera drone exists (a far watch or a Mission Rewatch is running). Reason `CameraDroneIdentity.BlockedHoverText`.
+10. (Owner ruling 2026-09-23.) The Rewind Point is not in the player's future. Reason "This separation is in your future - Re-Fly opens once the clock reaches it".
+11. (Owner ruling 2026-12-18.) The Rewind Point is not from before the latest reinstall of Parsek (`RewindLauncher.IsBeforeLatestReinstall`). Reason "Parsek was removed and reinstalled after this point, so you can't go back to before the reinstall".
+12. (Owner ruling Q17.) No supply route is built from the slot's flight (`SlotFlightIsRouteSource`). Reason "A supply route is built from this flight - delete the route to re-fly it".
 
-**Confirmation dialog** (`ShowDialog`, `RewindInvoker.cs:138`). A `PopupDialog.SpawnPopupDialog` with a MultiOptionDialog. The message names the UT, the selected slot / origin recording, and the supersede semantics:
+The numbers are names, not the order. `EvaluateCanInvoke` asks 9, 1, 2, 3, 10, 11, 4, 5, 12, 7, 8, 6, and the first refusal wins.
 
-```
-Rewind to rewind point <rpId> at UT <utText>?
-Spawning the selected child (slot <N>, origin=<rec>) live; merged siblings will play as ghosts.
+**Confirmation dialog** (`ShowDialog`, `RewindInvoker.cs:138`). A `PopupDialog.SpawnPopupDialog` with a MultiOptionDialog. Title `Confirm: Re-Fly`, dialog id `ParsekRewindInvoke`. The message asks "Do you want to fly this again?" and says the player goes to the moment after the separation, in control of that craft. Then the advisory (`ComposeReFlyAdvisoryBody`) says, in this order:
 
-Career state during this attempt stays as it is now. Supersede on merge
-retires reviewed recording-scoped career actions from the superseded subtree
-and recalculates KSP state from the surviving ledger.
-```
+- The world goes back to the rewind point. The science, tech tree, funds, reputation, facility upgrades, milestones and contracts are carried forward (`PatchedCareerFacetsSummary`). This flight earned nothing after its separation, so a merge takes nothing back. Kerbal experience, resource surveys, contract waypoints and deployed science gathered since then go back with the clock.
+- Which other craft of the same separation are put away and replayed as ghosts, by name.
+- That craft recovered after this point are back in flight and their recovery rewards are returned. (This sentence is out of date, see todo DESIGN-REVIEW-2026-12-23: such a craft is held as a ghost and its recovery stays, section 2.12 Rule 3.)
+- Everything else stays where it is.
 
-Section 2.12 rewrites the career paragraph (wording settled with the implementation; it must say that the replaced flight earned nothing, that its crew losses are undone if the re-fly avoids them, and that everything the re-fly earns is added).
-
-Buttons: `Rewind` (fires `StartInvoke`), `Cancel` (logs and dismisses).
+Buttons: `Fly` (fires `StartInvoke`), `Cancel` (logs and dismisses).
 
 **Pre-load phase** (`StartInvoke`, `RewindInvoker.cs:206`). All synchronous, no yield:
 
@@ -1137,7 +1144,7 @@ For each live `Vessel` in the enumeration:
 2. **Primary match** via `RewindPoint.PidSlotMap`: if `pid` is in the map, record the match with the slot index.
 3. **Fallback match** via `RewindPoint.RootPartPidMap` using the vessel's root-part `Part.persistentId`: if primary miss but rootPart is present and the map has a matching entry, record the match and increment `FallbackMatches`; log `[Rewind] Warn: Fallback match via root-part v=<pid> rootPart=<rootPid> slotIdx=<idx>`.
 4. **No match**: `LeftAlone`++. Log `[Rewind] Verbose: Strip leaveAlone: unrelated v=<pid> name=<name>`.
-5. **Used by the committed future** (section 2.12 Rule 3, designed 2026-10-19): an unmatched vessel that a committed recording of the same launch (`VesselLaunchIdentity`) flies, changes or recovers after the rewind UT is not left alone: it goes to the claimed-vessel hold (`VesselGhoster`, drawn by `ParsekFlight.UpdateClaimedVesselHoldGhosts` in its rewind-save shape until its first committed recording starts, which then plays it). Its committed rows stay, a later recovery's included. Log `[Rewind] Info: Strip heldForCommittedFuture v=<pid> rec=<id> firstUT=<ut>`. This replaces Step 3b (section 6.8). A vessel with no committed recording after the rewind UT stays live. Implemented in `RewindInvoker.HoldResurrectedVesselsWithCommittedFuture`, which runs after the post-strip spawn reconcile (pure decision `ReFlyInvokeHold.Classify`, POSITIVE launch identity: pid and both launch guids known and equal, the re-flown and stripped vessels excluded) and feeds `ParsekFlight.HoldReFlyInvokeVessels`. A recording that flies the vessel after the rewind UT claims it at its start (or at the rewind UT when it is already playing), and its end-spawn stamp on the despawned pid is released so it brings the vessel back at its end; a recovery claims it at the earliest post-rewind recovery row. A vessel a committed recording changes (a dock, a board, a part transfer) is a ghost-chain claim and stays with the chain feed. The per-vessel line also carries `evidence=<recovery|flies> sess=<s>`, followed by one summary `Resurrected vessel hold: survivors=<n> held=<m> notLive=<k> alreadyHeld=<a> matchedWithoutFuture=<j> cutoffUT=<ut>`.
+5. **Used by the committed future** (section 2.12 Rule 3): an unmatched vessel that a committed recording of the same launch (`VesselLaunchIdentity`) flies, changes or recovers after the rewind UT is not left alone: it goes to the claimed-vessel hold (`VesselGhoster`, drawn by `ParsekFlight.UpdateClaimedVesselHoldGhosts` in its rewind-save shape until its first committed recording starts, which then plays it). Its committed rows stay, a later recovery's included. Log `[Rewind] Info: Strip heldForCommittedFuture v=<pid> rec=<id> firstUT=<ut>`. This replaces Step 3b (section 6.8). A vessel with no committed recording after the rewind UT stays live. Implemented in `RewindInvoker.HoldResurrectedVesselsWithCommittedFuture`, which runs after the post-strip spawn reconcile (pure decision `ReFlyInvokeHold.Classify`, POSITIVE launch identity: pid and both launch guids known and equal, the re-flown and stripped vessels excluded) and feeds `ParsekFlight.HoldReFlyInvokeVessels`. A recording that flies the vessel after the rewind UT claims it at its start (or at the rewind UT when it is already playing), and its end-spawn stamp on the despawned pid is released so it brings the vessel back at its end; a recovery claims it at the earliest post-rewind recovery row. A vessel a committed recording changes (a dock, a board, a part transfer) is a ghost-chain claim and stays with the chain feed. The per-vessel line also carries `evidence=<recovery|flies> sess=<s>`, followed by one summary `Resurrected vessel hold: survivors=<n> held=<m> notLive=<k> alreadyHeld=<a> matchedWithoutFuture=<j> cutoffUT=<ut>`.
 
 After enumeration: walk the matches. The vessel matching the selected slot is kept as `SelectedVessel`; all other matches are stripped via `Vessel.Die()`. If multiple vessels match the selected slot (shouldn't happen in practice), the first is kept and the rest are stripped with a `[Rewind] Warn: Multiple vessels match selectedSlot=<n>`.
 
@@ -1185,20 +1192,22 @@ Nested multi-controllable splits during the session create additional session-pr
 
 File: `Source/Parsek/Rewind/MergeJournalOrchestrator.cs`.
 
-Triggered by `MergeDialog.MergeCommit` when `ActiveReFlySessionMarker` is non-null. The 14-step design-spec merge is consolidated into eleven phase transitions:
+Triggered by `MergeDialog.MergeCommit` when `ActiveReFlySessionMarker` is non-null. The dialog's button reads `Merge & Seal` when the outcome closes the slot (section 4.9). Otherwise the dialog shows `Commit (don't seal)`, which keeps the slot open, and `Merge & Seal`, which closes it (`MergeDialog.DialogText.cs`). The 14-step design-spec merge is consolidated into eleven phase transitions:
 
-0. **Dominance check, before the tree commits** (section 2.12 Rules 2 and 5, designed 2026-10-19; `ReFlyMergeDominance.EvaluateForMerge`, the row build `LedgerOrchestrator.BuildTreeCommitRowsPreview`, the cloned walk `RecalculationEngine.WalkBalancesOnClones`). It runs in `MergeDialog` when the merge dialog opens and again on the Merge click, BEFORE `MergeDialog.MergeCommit` calls `CommitPendingTree`, because the attempt's rows are filed at tree commit (`NotifyLedgerTreeCommitted`), before any journal step; it reads them from the pure row-build step section 2.12 Rule 5 splits out of `FileRecordingCommitRows`. It computes the merge closure and the retire set the Supersede and Tombstone steps will write, picks the loss-swap variant (A, or B when A would lower reputation at some UT), and evaluates Invariant LS on cloned resource modules over `L` (ELS without the attempt's rows) and the chosen `L'`. It also refuses when the retire set holds a sealing row (Rule 1 re-checked at the last moment). Nothing live is touched and nothing is written, so a refusal needs no rollback. On refuse the merge is not offered: the existing merge dialog says why in its body and keeps Discard (and Retry where stock offers it); a refusal at the click (the state changed after the dialog opened) commits nothing and shows the dialog again with Discard only. The check is a no-op outside a session and while a merge journal is already running (the journal carries its variant). `MergeCommit` hands the chosen variant to `RunMerge`, which stores it on the journal at `Begin` so a crash-recovered Tombstone step writes the same set (`MergeJournal.LossSwapVariant`, a new optional value, absent = A). Log `[LedgerSwap] Info: Merge dominance check ...` and `[LedgerSwap] Info: Loss swap ...` (section 12.6).
+0. **Dominance check, before the tree commits** (section 2.12 Rules 2 and 5; `ReFlyMergeDominance.EvaluateForMerge`, the row build `LedgerOrchestrator.BuildTreeCommitRowsPreview`, the cloned walk `RecalculationEngine.WalkBalancesOnClones`). It runs in `MergeDialog` when the merge dialog opens and again on the Merge click, BEFORE `MergeDialog.MergeCommit` calls `CommitPendingTree`, because the attempt's rows are filed at tree commit (`NotifyLedgerTreeCommitted`), before any journal step; it reads them from the pure row-build step section 2.12 Rule 5 splits out of `FileRecordingCommitRows`. It computes the merge closure and the retire set the Supersede and Tombstone steps will write, picks the loss-swap variant (A, or B when A would lower reputation at some UT), and evaluates Invariant LS on cloned resource modules over `L` (ELS without the attempt's rows) and the chosen `L'`. It also refuses when the retire set holds a sealing row (Rule 1 re-checked at the last moment). Nothing live is touched and nothing is written, so a refusal needs no rollback. On refuse the merge is not offered: the existing merge dialog says why in its body and keeps Discard (and Retry where stock offers it); a refusal at the click (the state changed after the dialog opened) commits nothing and shows the dialog again with Discard only. The check is a no-op outside a session and while a merge journal is already running (the journal carries its variant). `MergeCommit` hands the chosen variant to `RunMerge`, which stores it on the journal at `Begin` so a crash-recovered Tombstone step writes the same set (`MergeJournal.LossSwapVariant`, a new optional value, absent = A). Log `[LedgerSwap] Info: Merge dominance check ...` and `[LedgerSwap] Info: Loss swap ...` (section 12.6).
 1. **Journal write, phase = `Begin`**. `scenario.ActiveMergeJournal` assigned. Log `[MergeJournal] Info: sess=<sid> phase=Begin lossSwapVariant=<A|B>`.
 2. **Tree merge, then the Begin save**. `MigrateActiveReFlyForkIntoCommittedTree` folds an in-place-continuation re-fly fork into the committed tree (a no-op when there is no such fork), then `DurableSave("begin", persistSynchronously: true)` writes the journal with the committed attempt and the migrated fork, and the phase advances to `TreeMerge`. The forward-completion path (`CompleteFromPostDurable`) begins at `Begin`, resumed as `TreeMerge`. Idempotent on re-run.
 3. **Origin split at rewind UT** (`AdvancePhase → Split`). When the closure-root recording's lifetime strictly spans `marker.RewindPointUT`, `RecordingTreeSplitter.SplitOriginAtRewindUT(marker, scenario)` cuts it into HEAD (kept visible, pre-rewind half) + TIP (the tail from the cut onward that the fork will supersede; its `StartUT` can sit a fraction of a second BEFORE the rewind UT - RW-7 measured a TIP from 185786.41 with the rewind at 185786.49 - so nothing may assume a TIP row or sample is dated at or after the rewind point), and rewrites `marker.SupersedeTargetId = TIP.RecordingId` so the supersede write-set in step 4 retires TIP instead of the spanning origin. The splitter owns its own deep-clone snapshot + ChainIndex map + incremental retag ledger and rolls back transactionally on exception. A dedicated `DurableSave("split", persistSynchronously: true)` barrier sits between this step and step 4, isolating the in-memory split from the post-Begin forward-completion path. Idempotent on re-run: if TIP already exists (or the origin's lifetime does not span the rewind UT), the splitter exits via the existing-tip / not-yet-mutated arms without re-cutting. The cut never lands inside a time jump or a teleport (owner ruling Q18): when the rewind UT falls strictly inside one, the cut moves to its start, the last recorded point before it, so HEAD still ends at or before the rewind (`RecordingTreeSplitter.ResolveDiscontinuitySafeCutUT` over `RecordingDiscontinuities`, Info `[Splitter] Re-Fly cut moved out of <kind>[a,b]: ... rewindUT=<ut> cutUT=<ut>`); the windows are read over the vessel's chain neighbours, so a re-entry after the split resolves the same cut. Relative sections of any other recording anchored to the origin after the cut follow to TIP (a section straddling the cut stays on HEAD and is counted). Log `[Splitter] Info: Split origin <originId> at UT=<cutUT>: HEAD=[..] (kept, id unchanged), TIP=<tipId> [..] ...` (or the existing-tip / not-spanning short-circuit log).
 4. **Supersede relations** (`AdvancePhase → Supersede`). `SupersedeCommit.AppendRelations` computes the forward-only merge-guarded subtree closure via `EffectiveState.ComputeSessionSuppressedSubtree(marker)`, appends one `RecordingSupersedeRelation { old=subtreeId, new=provisional.Id, UT, CreatedRealTime }` per subtree id. Idempotent — a pre-existing relation with the same old/new pair is skipped with a Verbose log. Log `[Supersede] Info: Added <N> supersede relations for subtree rooted at <originId>`. Before any row, the provisional is validated by `SupersedeCommit.ValidateReFlySessionSupersedeSource` (see "A session that went EVA" below); a refusal writes 0 rows and logs `outcome=refused-unflown-provisional` with the payload and walk evidence. The closure never admits the live session's own recordings: the fork is fenced by the NotCommitted guards, and everything the recorder created from it (`EffectiveState.CollectActiveSessionOwnedRecordingIds`: forward along every branch point naming a member as a parent, chain segments of a descendant, anchored debris) is removed from the walk's candidate index, because a continuation carries the re-flown vessel's pid and starts after the rewind point, which is exactly the pid-peer gate. Verbose `fenced live session's own recordings ... count=N`.
 5. **Tombstones** (`AdvancePhase → Tombstone`). `SupersedeCommit.CommitTombstones` walks `Ledger.Actions`, groups in-scope actions by RecordingId for bounded rep-pairing, emits `LedgerTombstone`s for every action passing `TombstoneEligibility.IsSupersedeTombstoneEligible`. See §6.13. Under section 2.12 the retire set it walks holds only loss rows (the value gate kept every other slot from being re-flown); with loss-swap variant B it skips the replaced flight's `ReputationPenalty` loss rows and tombstones the re-fly's own instead (`RetiringRecordingId` = the re-fly's recording). The re-run on crash recovery reads the variant from the journal. `TombstoneStateVersion` bumped. `CrewReservationManager.RecomputeAfterTombstones` re-derives reservations; tombstoned crew reservations disappear and roster-created kerbals queue guarded cleanup. Log `[LedgerSwap] Info: Tombstoned <N> career actions (Contract=<c>, Milestone=<m>, Facility=<f>, Strategy=<s>, ScienceSpending=<t>, Science=<sc>, Funds=<fn>, Reputation=<r>, Kerbal=<k>, Other=<o>); <M> excluded (Seed=<s>, Rollout=<r>, Other=<o>)` plus `[Supersede] Info: Supersede tombstone effects: tombstoned <N> recording-scoped career actions; ... from the old subtree are removed from ELS.`
-6. **Finalize** (`AdvancePhase → Finalize`). `SupersedeCommit.FlipMergeStateAndClearTransient` flips `provisional.MergeState` to `Immutable` (Landed / InFlight) or `CommittedProvisional` (Crashed), clears `SupersedeTargetId`, bumps `SupersedeStateVersion`. When the slot walk from the provisional hops (own EVA, same-vessel Board, switch continuation), the same verdict is written on the walked tip (`SupersedeCommit.ApplyMergeStateToSessionVesselTip`, log `session vessel tip rec=... mergeState a->b`): open/closed is read there (section 4.7), and a continuation is born `Immutable`. Marker preserved (`preserveMarker: true`) so it stays live across Durable Save #1.
+6. **Finalize** (`AdvancePhase -> Finalize`). `SupersedeCommit.FlipMergeStateAndClearTransient` flips `provisional.MergeState` to `Immutable` (slot closed) or `CommittedProvisional` (slot stays open) by the section 6.21 rule, clears `SupersedeTargetId`, bumps `SupersedeStateVersion`. When the slot walk from the provisional hops (own EVA, same-vessel Board, switch continuation), the same verdict is written on the walked tip (`SupersedeCommit.ApplyMergeStateToSessionVesselTip`, log `session vessel tip rec=... mergeState a->b`): open/closed is read there (section 4.7), and a continuation is born `Immutable`. Marker preserved (`preserveMarker: true`) so it stays live across Durable Save #1.
 7. **Durable Save #1** (`AdvancePhase → Durable1Done`). Deferred to the next natural `ScenarioModule.OnSave` in production; tests inject a synchronous hook. This is the durability barrier — on-disk state is now supersedes + tombstones + MergeState all committed; marker + RPs still live.
-8. **RP reap** (`AdvancePhase → RpReap`). `TagRpsForReap(marker, scenario)` flips `SessionProvisional = false` on every RP with matching `CreatingSessionId`, and defensively promotes the marker's origin RP when it is a normal staging RP with `CreatingSessionId == null`. Then `RewindPointReaper.ReapOrphanedRPs` walks all RPs; for each non-session-provisional RP, it walks every ChildSlot's `EffectiveRecordingId` and marks the RP reap-eligible if every effective recording has `MergeState == Immutable`. Eligible RPs get their quicksave file deleted (`File.Delete` is best-effort), scenario entry removed, BranchPoint back-reference cleared. Log `[Rewind] Info: ReapOrphanedRPs: reaped=<R> remaining=<rem>`.
+8. **RP reap** (`AdvancePhase -> RpReap`). `TagRpsForReap(marker, scenario)` flips `SessionProvisional = false` on every RP with matching `CreatingSessionId`, and defensively promotes the marker's origin RP when it is a normal staging RP with `CreatingSessionId == null`. Then `RewindPointReaper.ReapOrphanedRPs` walks all RPs; for each non-session-provisional RP, it walks every ChildSlot's `EffectiveRecordingId` and marks the RP reap-eligible if every effective recording has `MergeState == Immutable`. Eligible RPs get their quicksave file released (`ParsekFileCollector` deletes it once no save lists the point), scenario entry removed, BranchPoint back-reference cleared. Log `[Rewind] Info: ReapOrphanedRPs: reaped=<R> remaining=<rem>`.
 9. **Marker clear** (`AdvancePhase → MarkerCleared`). `scenario.ActiveReFlySessionMarker = null`; `BumpSupersedeStateVersion`. Log `[ReFlySession] Info: End reason=merged sess=<sid> provisional=<rid>`.
 10. **Durable Save #2** (`AdvancePhase → Durable2Done`).
 11. **Clear journal** (`ClearJournalAndFinalSave`). `ActiveMergeJournal = null`, then one committed-list optimizer pass (owner ruling Q6, so the new attempt is split into its rows at once instead of on the next commit or cold load; never while a journal or marker is live, and a throw is logged and the merge stands: `[MergeJournal] Info: Post-merge optimization pass ran sess=<sid> route=<merge|finisher>`), then Durable Save #3, which holds the split. The load-time finisher marks the journal `Complete` and clears it in memory in the same step (it never re-enters `SaveGame`). Log `[MergeJournal] Info: Completed sess=<sid>`.
+
+**The message after the merge (owner ruling 2026-11-06).** When a merge took losses of the replaced flight off the career, one message names them, for example "Re-Fly merged - the old flight's losses are gone: Bob Kerman's death, 1 contract failure, 2 reputation penalties". It is shown once, and nothing is shown when nothing was undone (`SupersedeCommit.UndoneMessage.cs`). (Not met today when the merge is answered on the way out of flight: the scene change wipes the message, see todo DESIGN-REVIEW-2026-12-23.)
 
 **A session that went EVA** (REFLY-SESSION-EVA-CANNOT-SUPERSEDE, fixed 2026-09-27). When the player steps a kerbal out of the re-flown vessel, the recorder ends the provisional fork at the `EVA` branch point with no terminal; the vessel flies on as a same-pid continuation, and a re-board merges it again at a `Board` point. A stock Switch-To away and back splits the fork the same way at a `VesselSwitchContinuation` point. The merge contract:
 
@@ -1243,7 +1252,7 @@ For actions in scope, broad reviewed-career eligibility retires recording-owned 
 
 Null-scoped actions (action's `RecordingId == null`) are not tombstoned because they are not owned by the supersede subtree (§7.41).
 
-**Loss and sealing classes (section 2.12, designed 2026-10-19).** The eligible rows of a slot's closure after the rewind point are its retire set. Before a slot is offered, and again before a merge, the set is split in two:
+**Loss and sealing classes (section 2.12).** The eligible rows of a slot's closure after the rewind point are its retire set. Before a slot is offered, and again before a merge, the set is split in two:
 
 | Class | Rows | What happens |
 |---|---|---|
@@ -1287,21 +1296,21 @@ The dialog takes an input lock (`DialogLockId = "ParsekReFlyRevertDialog"`) whil
 
 File: `Source/Parsek/Rewind/LoadTimeSweep.cs`.
 
-**Save-file loads are cold (owner ruling 2026-10-19, `docs/dev/design-load-restores-the-save.md` 4.1):** a load of a save file stock announces (F9, the pause-menu Load, the main-menu Load; `SaveFileLoadIntent`, armed by `onGameStatePostLoad`) that is not a revert classifies `Cold` with `coldReason=save-file`. It reads every list below, the recordings and the ledger from that save; the in-session handoff is dropped (`save-file-load`). The in-session handoff and the OQ-1 resumed-merged-attempt handling described in 6.14 and here are therefore reached only by scene changes, stock reverts, the Discard Re-fly load and a load of a save no stock path announced (the `saveStamp` canary logs a Warn on one). Rewinds and Re-Fly loads keep D2. The machinery stays in place until Phase 3 of the load plan deletes what no load kind reaches.
+**Save-file loads are cold (owner ruling 2026-10-19, `docs/dev/design-load-restores-the-save.md` 4.1):** a load of a save file stock announces (F9, the pause-menu Load, the main-menu Load; `SaveFileLoadIntent`, armed by `onGameStatePostLoad`) that is not a revert classifies `Cold` with `coldReason=save-file`. It reads every list below, the recordings and the ledger from that save; the in-session handoff is dropped (`save-file-load`). The in-session handoff and the OQ-1 resumed-merged-attempt handling described in 6.14 and here are therefore reached only by scene changes, stock reverts, the Discard Re-fly load and a load of a save no stock path announced (the `saveStamp` canary logs a Warn on one). Rewinds and Re-Fly loads keep D2. Phase 3 of the load plan has deleted what no load kind reaches (section 2.2).
 
-**Where the sweep's inputs come from.** Committed recordings and the ledger survive every in-session load in memory, so the bookkeeping that indexes them does too. `ParsekScenario.OnDestroy` (stock `ScenarioRunner.OnGameSceneLoadRequested` destroys every scenario module when a scene load is requested, before the next scene's `Game.Load` creates the new instance; an `OnAwake` fallback captures from a predecessor still registered) hands the instance's rewind points, supersede rows, retirements, tombstones, merge journal and marker to the next OnLoad (`InSessionStagedStateHandoff`, `ParsekScenario.InSessionHandoff.cs`). Every OnLoad consumes it once: a cold load drops it (`cold-load`), a plain rewind keeps its own carry (`rewind-carry-owns`), a Re-Fly start its reconciliation bundle (`refly-bundle-owns`); the main-menu transition, a save-folder change, a save-file load (`save-file-load`) and the inert game-mode return drop it too. On every other load (revert, scene change, the Discard Re-fly load, a load no stock path announced) step A, right after the plain-rewind carries, installs memory's supersede rows, retirements and tombstones, the journal when memory's is null or `Complete` (memory drove or rolled back every journal it holds; an in-flight one keeps the loaded journal with a Warn), and, on the Discard Re-fly load only, memory's cleared marker; on the other kinds the marker comes from the save and step 1 below validates it. Step B, after the active-tree restore has detached a resumed tree and the pending-tree restore ran, partitions the rewind points by owner: a session-scoped point (`SessionProvisional` with a `CreatingSessionId`) is kept from either side, memory's instance first, and the spare / discard steps below decide it against the LOADED marker (a session the save never had is purged with its files); a point of a tree memory holds committed comes from memory (a point created after the save stays listed and gated by the future-RP rule; one reaped since is not resurrected); every other point (the resumed or reverted flight, an unknown owner) follows the save, its file untouched (owner ruling OQ-3, todo REWIND-POINT-FILES-OF-AN-ABANDONED-FUTURE-STAY-ON-DISK). Supersede rows, retirements and tombstones all come from memory: Phase 3 of the load design deleted the resumed-tree row rule and the abandoned Re-Fly fork prune, which only an in-session resume of a tree committed after the save reached, and save-file loads are cold. An in-session load of a quicksave taken during a session that has since merged (a load no stock path announces; an F9 is a cold load and resumes it from the save, unmerged, with none of the merge's rows) keeps memory's rows, and the session's points come back session-scoped from the save. A scenario instance hands off only once its own OnLoad got through step A (an OnLoad that threw earlier leaves lists no later load should install): its teardown skips the capture with a Warn (`staged-state-not-loaded`) and drops the older handoff that OnLoad never took, so the next load keeps its save's lists. Logs: `[Rewind] Staged-list handoff captured reason=<OnDestroy|OnAwake> ...`, `... dropped reason=<r>`, `In-session staged lists from memory: kind=<k> ...`, `In-session RP owner partition: ...`, and a Warn when an in-session load finds no handoff (the save's lists then stand).
+**Where the sweep's inputs come from.** Committed recordings and the ledger survive every in-session load in memory, so the bookkeeping that indexes them does too. `ParsekScenario.OnDestroy` (stock `ScenarioRunner.OnGameSceneLoadRequested` destroys every scenario module when a scene load is requested, before the next scene's `Game.Load` creates the new instance; an `OnAwake` fallback captures from a predecessor still registered) hands the instance's rewind points, supersede rows, retirements, tombstones, merge journal and marker to the next OnLoad (`InSessionStagedStateHandoff`, `ParsekScenario.InSessionHandoff.cs`). Every OnLoad consumes it once: a cold load drops it (`cold-load`), a plain rewind keeps its own carry (`rewind-carry-owns`), a Re-Fly start its reconciliation bundle (`refly-bundle-owns`); the main-menu transition, a save-folder change, a save-file load (`save-file-load`) and the inert game-mode return drop it too. On every other load (revert, scene change, the Discard Re-fly load, a load no stock path announced) step A, right after the plain-rewind carries, installs memory's supersede rows, retirements and tombstones, the journal when memory's is null or `Complete` (memory drove every journal it holds to its end; an in-flight one keeps the loaded journal with a Warn), and, on the Discard Re-fly load only, memory's cleared marker; on the other kinds the marker comes from the save and step 1 below validates it. Step B, after the active-tree restore has detached a resumed tree and the pending-tree restore ran, partitions the rewind points by owner: a session-scoped point (`SessionProvisional` with a `CreatingSessionId`) is kept from either side, memory's instance first, and the spare / discard steps below decide it against the LOADED marker (a session the save never had is purged with its files); a point of a tree memory holds committed comes from memory (a point created after the save stays listed and gated by the future-RP rule; one reaped since is not resurrected); every other point (the resumed or reverted flight, an unknown owner) follows the save, its file untouched (owner ruling OQ-3, todo REWIND-POINT-FILES-OF-AN-ABANDONED-FUTURE-STAY-ON-DISK). Supersede rows, retirements and tombstones all come from memory: Phase 3 of the load design deleted the resumed-tree row rule and the abandoned Re-Fly fork prune, which only an in-session resume of a tree committed after the save reached, and save-file loads are cold. An in-session load of a quicksave taken during a session that has since merged (a load no stock path announces; an F9 is a cold load and resumes it from the save, unmerged, with none of the merge's rows) keeps memory's rows, and the session's points come back session-scoped from the save. A scenario instance hands off only once its own OnLoad got through step A (an OnLoad that threw earlier leaves lists no later load should install): its teardown skips the capture with a Warn (`staged-state-not-loaded`) and drops the older handoff that OnLoad never took, so the next load keeps its save's lists. Logs: `[Rewind] Staged-list handoff captured reason=<OnDestroy|OnAwake> ...`, `... dropped reason=<r>`, `In-session staged lists from memory: kind=<k> ...`, `In-session RP owner partition: ...`, and a Warn when an in-session load finds no handoff (the save's lists then stand).
 
 Runs from `ParsekScenario.OnLoad` AFTER `MergeJournalOrchestrator.RunFinisher` and `RewindInvoker.ConsumePostLoad`, and BEFORE `RewindPointReaper.ReapOrphanedRPs`. Single-pass gather-then-delete (eligibility decisions are made against a stable snapshot before any mutation):
 
-1. **Marker validation** (`MarkerValidator.Validate`, `MarkerValidator.cs:86`). Six durable fields checked in order: `SessionId` non-empty; `TreeId` present in `RecordingStore.CommittedTrees`; `ActiveReFlyRecordingId` resolves in `CommittedRecordings` with `MergeState == NotCommitted`; `OriginChildRecordingId` resolves in `CommittedRecordings`; `RewindPointId` resolves in `ParsekScenario.RewindPoints`; `InvokedUT` is not strictly greater than current UT. The seventh field (`InvokedRealTime`) is informational only and does not fail a load. On any failure, `[ReFlySession] Warn: Marker invalid field=<f>; clearing` + marker cleared before the sweep continues (nested cleanup below depends on the cleared marker's session id).
+1. **Marker validation** (`MarkerValidator.Validate`, `MarkerValidator.cs:86`). Six durable fields checked in order: `SessionId` non-empty; `TreeId` present in `RecordingStore.CommittedTrees`; `ActiveReFlyRecordingId` resolves in `CommittedRecordings` with `MergeState == NotCommitted`; `OriginChildRecordingId` resolves in `CommittedRecordings`; `RewindPointId` resolves in `ParsekScenario.RewindPoints`; `InvokedUT` is not strictly greater than current UT. The other fields (section 5.9) do not fail a load. On any failure, `[ReFlySession] Warn: Marker invalid field=<f>; clearing` + marker cleared before the sweep continues (nested cleanup below depends on the cleared marker's session id).
 2. **Spare set.** If marker valid: `ActiveReFlyRecordingId` and `RewindPointId` are in the spare set; additionally, any Recording with `CreatingSessionId == marker.SessionId` and any RP with `CreatingSessionId == marker.SessionId` join the spare set.
 3. **Discard set.** Any Recording with `MergeState == NotCommitted` and not in the spare set is a zombie. Any RP with `SessionProvisional == true`, non-empty `CreatingSessionId`, and not in the spare set is a dead session-provisional RP. RPs with `CreatingSessionId == null` are normal staging RPs and are retained.
-4. **Orphan supersede relations.** Walk `RecordingSupersedes`; log Warn for each relation whose `OldRecordingId` or `NewRecordingId` doesn't resolve. NOT removed — invariant 7.
+4. **Orphan supersede relations.** Walk `RecordingSupersedes`; remove a relation when NEITHER end resolves (`removedFullyOrphanSupersedes` in the summary line), and one that names the same recording at both ends (`selfSupersedes`); log a Warn and keep it when only one end is missing (section 7.47).
 5. **Orphan tombstones.** Walk `LedgerTombstones`; log Warn for each `ActionId` that doesn't resolve in `Ledger.Actions`. NOT removed.
 6. **Stray `SupersedeTargetId`.** Walk committed recordings; for each `Immutable` or `CommittedProvisional` recording with non-empty `SupersedeTargetId`, log `[Recording] Warn: Stray SupersedeTargetId on committed rec=<id>; treating as cleared` and clear the field.
 7. **Nested session-prov cleanup** (§7.11). When step 1 cleared the marker, count the discard-set entries that carried the cleared marker's session id and emit `[ReFlySession] Info: Nested session-prov cleanup sess=<sid> recordings=<n> rps=<m>`. (The discard set already caught them — this is an observational log for the §7.11 contract.)
-8. **Delete.** Remove discard-set recordings from `RecordingStore`, and (section 2.12 Rule 3, designed 2026-10-19) the ledger rows tagged to them, so a crash-quit session leaves the ledger as it was before the invocation. Remove discard-set RPs from `ParsekScenario.RewindPoints` (and delete their quicksave files best-effort; a lock / IO failure Warns but still clears the scenario entry).
-9. **Summary log.** Single `[LoadSweep] Info: Marker valid=<b>; spare=<n> discarded=<r> orphanSupersedes=<os> orphanTombstones=<ot> strayFields=<s> discardedRps=<rps>`.
+8. **Delete.** Remove discard-set recordings from `RecordingStore`, and (section 2.12 Rule 3) the ledger rows tagged to them, so a crash-quit session leaves the ledger as it was before the invocation. Remove discard-set RPs from `ParsekScenario.RewindPoints` (and release their quicksave files: `ParsekFileCollector` deletes them once no save lists the point).
+9. **Summary log.** Single `[LoadSweep] Info: Marker valid=<b>; spare=<n> discarded=<r> selfSupersedes=<n> orphanSupersedes=<os> removedFullyOrphanSupersedes=<n> removedOrphanRewindRetirements=<n> orphanTombstones=<ot> strayFields=<s> discardedRps=<rps> missingQuicksaveRps=<n> orphanReFlyAnchors=<n>`.
 10. **Cache invalidation.** `BumpSupersedeStateVersion` + `BumpTombstoneStateVersion` + `EffectiveState.ResetCachesForTesting` so ERS / ELS rebuild on next access.
 
 ### 6.17 Tree-scoped rewind-state purge
@@ -1310,7 +1319,7 @@ File: `Source/Parsek/TreeDiscardPurge.cs`.
 
 Triggered by merge-discard (`TreeDiscardService.DiscardPendingTree`) or by any other path that discards a whole tree. Note: the Revert-during-re-fly dialog's Discard Re-fly button does NOT reach this path — design §6.14's `DiscardReFlyHandler` is session-scoped and leaves the tree's supersede / tombstone / RP state untouched. `TreeDiscardPurge.PurgeTree(treeId)` removes every Rewind-to-Separation artifact tied to the tree:
 
-- Remove every RP whose `BranchPointId` is in the tree; delete each RP's quicksave file on disk.
+- Remove every RP whose `BranchPointId` is in the tree; release each RP's quicksave file (deleted once no save lists the point).
 - Remove every `RecordingSupersedeRelation` with either endpoint in the tree.
 - Remove every `LedgerTombstone` whose target `GameAction.RecordingId` is in the tree.
 - Clear `ActiveReFlySessionMarker` if it references the tree.
@@ -1319,7 +1328,7 @@ Triggered by merge-discard (`TreeDiscardService.DiscardPendingTree`) or by any o
 
 **What this does NOT do:** it does not remove the tree's committed recordings themselves and does not delete the tree from `RecordingStore.CommittedTrees`. Removal of the recordings (for a pending tree being discarded before commit) is the caller's responsibility — `TreeDiscardPurge.PurgeTree` is invoked by `TreeDiscardService.DiscardPendingTree` BEFORE the recordings are removed from `CommittedRecordings` so the purge can still resolve recording ids to tree membership. The Revert-during-re-fly dialog's Discard Re-fly button is explicitly NOT a caller of this purge — it only clears the session artifacts and reloads the origin RP's quicksave; the tree's other RPs / supersede relations / tombstones are preserved (design §6.14).
 
-Purging a tree's rewind-state is the **only** path that deletes supersede relations or ledger tombstones (invariant 7). Orphans left by partial crash states stay in place and are logged on every load.
+Few paths delete supersede relations or ledger tombstones: this purge, the load sweep's removal of a supersede row with both ends missing or naming itself (section 6.16 step 4), and a merge the load-time finisher gives up, which removes only its own rows (section 2.2). One-sided orphans and orphan tombstones stay in place and are logged on every load.
 
 ### 6.18 Disk-usage diagnostic
 
@@ -1364,7 +1373,7 @@ IsUnfinishedFlight(rec) :=
         // Outcome gate
         AND TerminalOutcomeQualifies(chainTip, slot, RP)            // §7
 
-        // Value gate (section 2.12 Rule 1, designed 2026-10-19). Run inside
+        // Value gate (section 2.12 Rule 1). Run inside
         // every qualifying arm of TerminalOutcomeQualifies (crashed,
         // stashedStableLeaf, stableLeafUnconcluded, the focus override), as
         // the ScienceEarning-only recording-action check it replaced was,
@@ -1389,6 +1398,11 @@ TerminalOutcomeQualifies(chainTip, slot, RP) :=
     // Crashed always qualifies, regardless of focus/everything.
     if terminal.Value == Destroyed:
         return true                           // Crashed
+
+    // Owner ruling Q4c: a Landed / Splashed end Parsek only predicted was
+    // not flown by anyone, so it qualifies on any slot.
+    if IsPredictedTouchdown(chainTip):
+        return true                           // predictedTouchdown
 
     // Stable in-flight terminals: only non-focus slots on RPs with a
     // defined focus signal qualify. noFocusSignal short-circuits to false.
@@ -1454,7 +1468,7 @@ for each rec in tree.Recordings:
 
     rec.MergeState = CommittedProvisional
     log [UnfinishedFlights] Info: CommitTree promoted rec=<rid>
-        slot=<slotIdx> rp=<rpId> reason=<crashed|stableLeafUnconcluded>
+        slot=<slotIdx> rp=<rpId> reason=<crashed|stableLeafUnconcluded|predictedTouchdown>
 ```
 
 The existing v0.9.0 crash-only path is subsumed: `Qualifies` returns true for `terminal == Destroyed` regardless of focus.
@@ -1499,12 +1513,10 @@ bool terminalFailure =
 
 bool hasRetryBlockingPlayerAction =
     RetireSetHoldsSealingRow(slot)   // the slot's tip is the provisional now
-    // section 2.12 Rule 1 (designed 2026-10-19): any sealing row the re-fly
+    // section 2.12 Rule 1: any sealing row the re-fly
     // filed (every gain, contract outcome and flight-tagged spend) seals;
     // only loss rows (crew deaths and bookkeeping, crew-death and
     // vessel-loss reputation, building damage) leave the retry path open.
-    // Shipped today: HasRetryBlockingRecordingAction, credited
-    // ScienceEarning only.
 
 // Structural mutation during this Re-Fly session: any BranchPoint with
 // Type in {Breakup, Undock, EVA, JointBreak} authored at UT > rp.UT
@@ -1517,8 +1529,10 @@ bool hasStructuralMutation =
 bool keepOpen =
     qualifies
     AND NOT hasRetryBlockingPlayerAction
-    AND terminalFailure                  // ONLY terminal failure keeps open
-    AND NOT hasStructuralMutation        // ... and no structural mutation
+    AND (terminalFailure                 // a crash stays open, checked first
+         OR (NOT hasStructuralMutation
+             AND safeStableRetryReason)) // stableLeafUnconcluded (a SubOrbital end),
+                                         // stashedStableLeaf, predictedTouchdown
 
 provisional.MergeState = keepOpen
     ? CommittedProvisional
@@ -1529,17 +1543,16 @@ provisional.MergeState = keepOpen
 // new structural BP), recordingAction (a sealing row, section 2.12),
 // downstreamBp (chain tip's child BP resolves to a deeper RP), and the
 // existing hard-safety terminals (Recovered/Docked/Boarded).
-if (!keepOpen AND closeReason is an auto-seal reason)
-    slot.Sealed = true
+// Nothing more is written: the Immutable tip is the seal.
 
 log [Supersede] Info: provisional=<rid> mergeState=<state> qualifies=<b>
     slot=<slotIdx> rp=<rpId> focusSlot=<rp.FocusSlotIndex> focusSlotOverride=<slotIdx>
     classifierReason=<reason> autoSeal=<b> autoSealReason=<reason>
 ```
 
-Under the v0.9.1 auto-seal revision (section 4.9), a `stableLeafUnconcluded` reason can no longer come out of Site B-1 because `focusSlotOverride: slotIdx` reroutes the player-chosen-slot Orbiting/SubOrbital path to `stableTerminalFocusSlot` and the `!keepOpen` branch. `stableLeafUnconcluded` still appears at Site A and from non-Re-Fly callers (UI display, reap eligibility), where the override is `null`. Stable retry-keep-open at merge time is therefore deliberately narrowed to terminal-failure outcomes (Destroyed) without a sealing row (section 2.12). If the player wants the stable Re-Fly to remain re-flyable, they unstash via the manual STASH affordance from a separate slot - or they don't merge yet (Discard/Retry the Re-Fly).
+Under the v0.9.1 auto-seal revision (section 4.9), a `stableLeafUnconcluded` reason comes out of Site B-1 only for a SubOrbital end, which stays open: `focusSlotOverride: slotIdx` reroutes the player-chosen slot's Orbiting, Landed and Splashed ends to `stableTerminalFocusSlot` and the `!keepOpen` branch. `stableLeafUnconcluded` still appears at Site A and from non-Re-Fly callers (UI display, reap eligibility), where the override is `null`. At merge time the slot therefore stays open only after a crash, a SubOrbital end or a predicted touchdown, and only without a sealing row (section 2.12). If the player wants the stable Re-Fly to remain re-flyable, they unstash via the manual STASH affordance from a separate slot - or they don't merge yet (Discard/Retry the Re-Fly).
 
-**Site B-2: in-place continuation merge handling.** `MergeDialog.TryCommitReFlySupersede` consumes Site B-1's result. Under the v0.9.1 revision, clean stable in-place outcomes commit `Immutable` + auto-seal at Site B-1, so Site B-2 lets the reaper remove the RP. Safety-closed outcomes follow the same path. Terminal-failure outcomes (`Destroyed`) without a sealing row (section 2.12) still stay `CommittedProvisional` and remain retryable from the same RP.
+**Site B-2: in-place continuation merge handling.** `MergeDialog.TryCommitReFlySupersede` consumes Site B-1's result. Under the v0.9.1 revision, clean stable in-place outcomes commit `Immutable` + auto-seal at Site B-1, so Site B-2 lets the reaper remove the RP. Safety-closed outcomes follow the same path. A crash, a SubOrbital end or a predicted touchdown without a sealing row (section 2.12) stays `CommittedProvisional` and remains retryable from the same RP.
 
 ### 6.22 Closure-helper split + invocation linearization (v0.9.1 prerequisite)
 
@@ -1619,20 +1632,20 @@ SlotIsClosed(slot, effectiveTipRecording) :=
 RP is reap-eligible iff (not SessionProvisional) AND every ChildSlot satisfies SlotIsClosed.
 ```
 
-A tip in `CommittedProvisional` (re-flyable Unfinished Flight or stashed stable leaf) or `NotCommitted` (recorder still running) is OPEN and blocks reap. Keeping `NotCommitted` open is the live-recorder guard: never delete an RP quicksave while an active re-fly is still recording.
+A tip in `CommittedProvisional` (re-flyable Unfinished Flight or stashed stable leaf) or `NotCommitted` (recorder still running) is OPEN and blocks reap. Keeping `NotCommitted` open is the live-recorder guard: never remove an RP while an active re-fly is still recording.
 
 Logging on reap:
 
 ```
 [Rewind] Info: ReapOrphanedRPs: reaped=<R> remaining=<rem>
-    fileDeleteOk=<n> fileDeleteFail=<n> bpBackrefCleared=<n>
+    fileReleaseOk=<n> fileReleaseFail=<n> bpBackrefCleared=<n> contractSnapshotsPurged=<n>
 ```
 
 ### 6.24 The Seal handler (v0.9.1)
 
 > SUPERSEDED (collapse-seal-into-mergestate): the original v0.9.1 design below used a separate `ChildSlot.Sealed` bit decoupled from `MergeState`. That bit (and `SealedRealTime`, the `considerSealed` classifier parameter, and the `sealedSlotsContributing` reaper counter) was removed. Open/closed is now read solely from the slot's effective chain+supersede tip `MergeState`: `CommittedProvisional` = open, `Immutable` = sealed/closed. Seal flips the tip `CommittedProvisional -> Immutable` (permanent); the step "slot.Sealed = true" below is now "set the tip recording's MergeState = Immutable". The rest of the handler (dialog, lock, SupersedeStateVersion bump, reaperImpact, logging, persist-before-reap) is unchanged. See §2.2 and the plan `docs/dev/done/plans/collapse-seal-into-mergestate.md`.
 
-The Seal action lives on each Unfinished Flight row in the Recordings tab. Visual layout per section 6.25.
+The Seal action lives on each Unfinished Flight row in the Recordings tab. (`Merge & Seal` in the merge dialog closes a slot at the merge, section 6.12.) Visual layout per section 6.25.
 
 Handler (in a new `UnfinishedFlightSealHandler` static class or as a method on the classifier):
 
@@ -1733,7 +1746,7 @@ Station `S` from a different tree's Immutable recording is real at its chain tip
 Standard — the stripper leaves unrelated vessels alone (§6.9 step 4). **Shipped (test)**: `PostLoadStripperTests`.
 
 ### 7.9 Visual divergence for cross-recording stock vessel
-Ghost-B recorded a dock with S at UT=X; the live re-fly also docks with S at UT=X−100 and moves S. Ghost-B's playback tries to dock with S-where-ghost-B-remembers-it. Accepted v1 visual limitation.
+Ghost-B recorded a dock with S at UT=X; the live re-fly also docks with S at UT=X-100 and moves S. This cannot happen any more: a committed flight still uses S, so S is held as a ghost during the session (section 2.12 Rule 3, section 7.83) and the re-fly can neither dock with it nor move it.
 
 ### 7.10 EVA duplicate on load
 Strip detects a kerbal present in EVA form AND in a source vessel's crew. Canonical live location is the selected child's crew manifest; dedup via KSP crew removal. **Shipped (integration)**: KSP's own reload logic handles the dedup; the stripper's ghost-ProtoVessel guard + left-alone path cover the remaining cases.
@@ -1745,7 +1758,7 @@ Nested RP's `CreatingSessionId` matches the discarded session; load-sweep spare-
 Marker validates; all session-tagged recordings AND RPs spared; re-fly resumes. Atomic §6.10 write means no save can capture an intermediate state. **Shipped (integration)**: in-game `F5MidReFlyResumeTest`.
 
 ### 7.13 Contract supersede retires old-branch contract rows
-**Unreachable under section 2.12 (designed 2026-10-19):** a `ContractComplete` is a sealing row, so a flight that completed a contract after its separation is not offered for a Re-Fly. The text below is the shipped behaviour, kept for the patcher contract it documents (the same patch path still runs for a tree discard). BG-crash completed contract X. Player re-flies, merges. The old `ContractComplete` action is tombstoned, disappears from ELS, and the post-tombstone patch removes unsupported active stock contract state plus terminal stock state only for the explicit tombstoned Parsek contract id. Terminal preservation is outcome-aware, so a surviving retry failure/cancel for the same contract id does not preserve the old completed stock row. A retry completion can then be credited from the surviving branch subject to normal once-ever and deadline rules. **Shipped (integration)**: `TombstoneEligibilityTests` and `PatchContractsPreservationTests`. The in-game `ContractTombstonesAcrossSupersedeTest` no longer drives this path (it skipped on every host because the state is unreachable); since 2026-10-24 it asserts section 2.12 in a live session: no contract row in the merge's retire set, and no stock Active contract accepted after the session clock.
+**Unreachable under section 2.12:** a `ContractComplete` is a sealing row, so a flight that completed a contract after its separation is not offered for a Re-Fly. The text below is the shipped behaviour, kept for the patcher contract it documents (the same patch path still runs for a tree discard). BG-crash completed contract X. Player re-flies, merges. The old `ContractComplete` action is tombstoned, disappears from ELS, and the post-tombstone patch removes unsupported active stock contract state plus terminal stock state only for the explicit tombstoned Parsek contract id. Terminal preservation is outcome-aware, so a surviving retry failure/cancel for the same contract id does not preserve the old completed stock row. A retry completion can then be credited from the surviving branch subject to normal once-ever and deadline rules. **Shipped (integration)**: `TombstoneEligibilityTests` and `PatchContractsPreservationTests`. The in-game `ContractTombstonesAcrossSupersedeTest` no longer drives this path (it skipped on every host because the state is unreachable); since 2026-10-24 it asserts section 2.12 in a live session: no contract row in the merge's retire set, and no stock Active contract accepted after the session clock.
 
 ### 7.14 Contract failed by BG-crash; re-fly succeeds
 **Unreachable under section 2.12:** a `ContractFail` is a sealing row (during a session stock already holds the contract as failed, so the re-fly could never fail it again and retiring the old failure would erase its penalty for good). A booster whose crash failed a contract is not re-flyable. Shipped behaviour, kept for the patcher contract: BG-crash failed contract X. The old `ContractFail` action is tombstoned with the old subtree. The contract patcher removes unsupported terminal stock state only for that explicit tombstoned Parsek contract id when the surviving ledger no longer carries a compatible fail/deadline-expired outcome, so a retry can supply the canonical result without erasing unrelated stock finished history.
@@ -1793,7 +1806,7 @@ Forced to 0 during save (`RewindPointAuthor.ExecuteDeferredBody` step 2). **Ship
 Settings → Diagnostics shows total RP disk usage with a 10-second cache. **Shipped (test)**: `DiskUsageDiagnosticsTests`.
 
 ### 7.29 Mod part missing on re-fly load
-Deep-parse precondition (`RewindInvoker.CanInvoke` step 6) walks the quicksave's PART nodes through `PartLoader.getPartInfoByName`. Any missing part disables the Rewind button and names the parts, but does not mark the RP `Corrupted`: it says nothing about the file, and the point works again once the mod is back (2026-12-22, todo MISSING-MOD-DISABLES-REWIND-POINT; until 1.0.5 the mark was permanent). A load drops the mark older versions left on a point whose file is still named and which has a usable slot (`ParsekScenario.DropRecheckableCorruptedMarks`); the gate marks a damaged file again. **Shipped (test)**: `RewindTests` precondition matrix.
+Deep-parse precondition (`RewindInvoker.CanInvoke` step 6) walks the quicksave's PART nodes through `PartLoader.getPartInfoByName`. Any missing part disables the `Fly` button and names the parts, but does not mark the RP `Corrupted`: it says nothing about the file, and the point works again once the mod is back (2026-12-22, todo MISSING-MOD-DISABLES-REWIND-POINT; until 1.0.5 the mark was permanent). A load drops the mark older versions left on a point whose file is still named and which has a usable slot (`ParsekScenario.DropRecheckableCorruptedMarks`); the gate marks a damaged file again. **Shipped (test)**: `RewindTests` precondition matrix.
 
 ### 7.30 Cannot hide Unfinished Flights group
 `GroupHierarchyStore.CanHide` denies. UI hide checkbox is not drawn for the virtual group. **Shipped (test)**: `UnfinishedFlightsGroupCannotHideTests`.
@@ -1801,9 +1814,10 @@ Deep-parse precondition (`RewindInvoker.CanInvoke` step 6) walks the quicksave's
 ### 7.31 Non-crashed BG sibling — focus vs non-focus (v0.9.1 contract)
 Terminal kind classifies as `Landed` / `Orbiting` / `SubOrbital` / `InFlight` via `TerminalKindClassifier`. v0.9.1's broadened predicate splits this case in two:
 
-- **Focus-continuation slot** (`slot.SlotIndex == RP.FocusSlotIndex`) reaching `Landed` / `Splashed` / `Orbiting` / `SubOrbital`: `IsUnfinishedFlight` returns **false**. The recording does NOT enter the Unfinished Flights group and NO Re-Fly button is drawn — this slot is the player's continued mission, and broadening to it would pollute the list with every routine upper-stage-to-orbit. The recording plays back from its committed trajectory and the end-of-recording spawn puts the real vessel where it actually ended up. Manual Stash (§6.25.1) is the explicit escape hatch when the player decides post-hoc that they want such a slot re-flyable.
+- **Focus-continuation slot** (`slot.SlotIndex == RP.FocusSlotIndex`) reaching `Landed` / `Splashed` / `Orbiting`: `IsUnfinishedFlight` returns **false**. The recording does NOT enter the Unfinished Flights group and NO Re-Fly button is drawn - this slot is the player's continued mission, and broadening to it would pollute the list with every routine upper-stage-to-orbit. The recording plays back from its committed trajectory and the end-of-recording spawn puts the real vessel where it actually ended up. Manual Stash (section 6.25.1) is the explicit escape hatch when the player decides post-hoc that they want such a slot re-flyable.
 - **Non-focus slot** reaching `Orbiting` / `SubOrbital`: `IsUnfinishedFlight` returns **true** under the v0.9.1 stable-leaf contract (the 4-probe deploy case in §4.4, the upper-stage-left-coasting case in §4.5). Site A promotes the recording to `CommittedProvisional` and the row appears in Unfinished Flights with `Fly` + `Seal` affordances. `Landed` / `Splashed` / `Recovered` / `Docked` / `Boarded` non-focus terminals still return false (stable conclusion, no re-fly opportunity by default); manual Stash is available for `Landed` / `Splashed`.
-- **EVA kerbal** (`EvaCrewName != null`): never qualifies, whatever its terminal (`evaNotSeparation`, §1.5 / §4.6).
+- **Any slot** ending `SubOrbital` (still in flight, `stableLeafUnconcluded`), or `Landed` / `Splashed` where Parsek only predicted the touchdown (`predictedTouchdown`, owner ruling Q4c; `parsek-recording-finalization-design.md` edge cases 27, 28 and 38): returns **true**, the focus slot included.
+- **EVA kerbal** (`EvaCrewName != null`): never qualifies, whatever its terminal (`evaNotSeparation`, section 1.5 / section 4.6).
 - **Legacy / no-focus-signal RPs** (`FocusSlotIndex == -1`): conservatively short-circuit Orbiting / SubOrbital to false (the focus signal is missing), preserving v0.9.0 Crashed-only behavior on pre-feature saves.
 
 Corollary: if a sibling that **should** have been destroyed shows up with a non-crashed terminal (e.g. a booster left behind on reentry but misclassified `Orbiting`), the bug is in the terminal-state classifier, not the UF predicate. The scene-exit finalizer (`IncompleteBallisticSceneExitFinalizer` / `BallisticExtrapolator`) is the usual suspect; its `[Extrapolator]` log tag traces the decisions. A `Start: body=… alt=-<large>` preceded by `PatchedConicSnapshot: solver unavailable` (NullSolver) means KSP has already invalidated the vessel, and the extrapolator now short-circuits to `TerminalState.Destroyed` via `ExtrapolationFailureReason.SubSurfaceStart` rather than silently horizon-capping to Orbiting. Fixing the classifier upstream restores the Crashed Unfinished Flights entry automatically — do not work around it by further broadening the UI predicate.
@@ -1812,10 +1826,10 @@ Corollary: if a sibling that **should** have been destroyed shows up with a non-
 Old RPs retained; no reclassify. `[Rewind] Verbose` notes the mismatch.
 
 ### 7.33 Rename / hide on Unfinished Flight row
-Rename persists through the generic `Recording.VesselName` path. Hide warns via `ScreenMessages` + refuses. **Shipped (test)**: `RenameOnUnfinishedFlightTests`.
+Rename is a vessel name decision (`VesselNameStore`). Archive is refused with the message "Cannot archive '<name>': it is an Unfinished Flight. Fly it again or press Seal first." **Shipped (test)**: `RenameOnUnfinishedFlightTests`.
 
 ### 7.34 Corrupted quicksave on invocation
-RP marked Corrupted via `HandleQuicksaveMissing` at CanInvoke time (file missing) or via `PartLoaderPrecondition.MarkCorrupted` (damaged file / parse failure; missing parts do not mark, 7.29). Rewind button disabled with the precondition reason. **Shipped (test)**: `RewindTests`.
+RP marked Corrupted via `HandleQuicksaveMissing` at CanInvoke time (file missing) or via `PartLoaderPrecondition.MarkCorrupted` (damaged file / parse failure; missing parts do not mark, 7.29). The `Fly` button is disabled with the precondition reason. **Shipped (test)**: `RewindTests`.
 
 ### 7.35 Auto-save concurrent with RP save
 One-frame defer + root-save-then-move + KSP's serial save pipeline. Auto-save is blocked during the synchronous `GamePersistence.SaveGame` inside the deferred body. **Shipped (integration)**.
@@ -1857,13 +1871,13 @@ Walks forward via `RecordingSupersedes`. Cycle detection via visited set (`Effec
 Step 4 of load sweep logs Warn and retains one-sided orphans; fully orphaned rows (`oldResolved=false && newResolved=false`) are removed because neither endpoint can affect effective state. Walk treats retained one-sided orphans as terminators. **Shipped (test)**: `LoadTimeSweepTests`.
 
 ### 7.48 Immutable-merged re-fly — player wants to retry anyway
-They cannot. `Immutable` seals the slot. The same holds for a slot sealed by section 2.12's value gate (the original flight or the re-fly earned something): the earning may already have paid for something later, and re-flying it away is the paradox the gate exists to prevent. To retry, the player must Full-Revert, which clears the rewind point + supersede / tombstone state for the tree (the committed recordings stay in the timeline). **Shipped (integration)**: documented behavior + `TreeDiscardPurgeTests` for the full-revert path.
+They cannot. `Immutable` seals the slot. The same holds for a slot sealed by section 2.12's value gate (the original flight or the re-fly earned something): the earning may already have paid for something later, and re-flying it away is the paradox the gate exists to prevent. To retry, the player loads a save made before that merge (a load restores the save exactly, section 6.16). `TreeDiscardPurgeTests` covers the purge of a discarded pending tree.
 
 ### 7.49 4-probe deploy from a Mun mothership (the canonical v0.9.1 stable-leaf case)
 Mothership is focus → Immutable. 4 probes are non-focus, terminal Orbiting → 4 CP slots → 4 UF rows. RP stays alive while any probe slot is unsealed. **Shipped (in-game test)**: end-to-end coverage in `RuntimeTests` (Mun-mothership-deploy → fly probe #2 → land → merge → slot closure + supersede chain extension).
 
 ### 7.50 Auto-parachute booster, focus on upper stage
-Booster non-focus, terminal Landed → not UF (Landed always returns false from `TerminalOutcomeQualifies`) → Immutable. Upper stage is focus, terminal Orbiting → not UF (focus exclusion) → Immutable. RP reaps cleanly. **Critical regression guard test** (largest-impact failure mode of an over-broad predicate).
+Booster non-focus, terminal Landed -> not UF (a flown landing returns false from `TerminalOutcomeQualifies`; one Parsek only predicted qualifies, section 7.31) -> Immutable. Upper stage is focus, terminal Orbiting -> not UF (focus exclusion) -> Immutable. RP reaps cleanly. **Critical regression guard test** (largest-impact failure mode of an over-broad predicate).
 
 ### 7.51 Inverted: focus on booster, upper stage left orbiting
 Booster is focus, terminal Landed → not UF → Immutable. Upper stage non-focus, terminal Orbiting → UF → CP. RP stays alive while upper-stage slot is unsealed.
@@ -1881,7 +1895,7 @@ Terminal `Destroyed`. Not UF: the EVA gate runs before the Crashed branch (`evaN
 Survivor V's chain TIP terminal Destroyed. Crashed branch returns true regardless of focus. UF. v0.9.0 behavior preserved exactly.
 
 ### 7.56 Breakup-survivor active parent, terminal Landed
-Survivor V's chain TIP terminal Landed. Landed always returns false from `TerminalOutcomeQualifies`. Not UF. RP reaps when other slots close. v0.9.0 behavior.
+Survivor V's chain TIP terminal Landed. A flown landing returns false from `TerminalOutcomeQualifies`. Not UF. RP reaps when other slots close. v0.9.0 behavior.
 
 ### 7.57 Breakup-survivor active parent, terminal Orbiting, focus slot
 Survivor V is FocusSlot, terminal Orbiting → not UF (focus exclusion). Player loses access to re-fly the breakup moment via UF by default unless they use Stash (§6.25.1) while the backing RP still exists. The origin-only fallback from §4.8 does not bypass focus exclusion; it only restores the missing RP-slot link when the slot would otherwise qualify.
@@ -1893,13 +1907,13 @@ Re-flown probe docks with another tree's station. Dock BP fires; probe-re-fly's 
 Re-fly merge under the v0.9.1 auto-seal revision (§4.9): Site B-1 calls the classifier with `focusSlotOverride: slotIdx`. The chain tip is Orbiting and the slot the player chose to fly equals the override, so the classifier returns `classifierReason=stableTerminalFocusSlot`. `ShouldKeepReFlySlotOpenAfterMerge` exits at `!classifierQualifies` with `closeReason=ClassifierClosed/stableTerminalFocusSlot`; the provisional tip commits `MergeState=Immutable` (the slot is sealed). Supersede still appends `{priorTip -> provisional}` so the timeline points at the new recording. The row drops from UF. The player intentionally engaged this slot to fly it; the merge concludes the engagement. If the player wants the stable-orbit retry to remain open, they don't merge — they Discard or Retry the Re-Fly. The variant where the re-fly also earned something (credited science, funds, reputation, a milestone, a contract outcome, a recovery) follows the same Immutable + auto-seal path through the `recordingAction:*` reason (the section 2.12 value gate fires before the focus override branch; it reads the attempt's own retire set, so the replaced flight's rows no longer decide it). KSC-scene player decisions (`ScienceSpending`, `ContractAccept`, `KerbalHire`, `FacilityUpgrade`, ...) carry no flight-recording tag in practice, so they are in no retire set; only loss rows (a kerbal death, its reputation penalty, a destroyed facility) stay non-sealing.
 
 ### 7.60 Re-fly an auto-included stable-leaf probe, end Landed
-The chain tip is Landed (a stable conclusion) and the slot the player chose to fly equals `focusSlotOverride`. Under the v0.9.1 focus-override contract, `IsReFlyOverrideStableTerminal` accepts `{Orbiting, SubOrbital, Landed, Splashed}`, so Site B-1's classifier returns `classifierReason=stableTerminalFocusSlot`; the provisional tip commits `MergeState=Immutable` (the slot is sealed). The row drops from UF and the rewind point reaps once all sibling slots are closed. Re-fly merges from non-Re-Fly call sites (`focusSlotOverride=null`) still fall through to the existing `terminal != Orbiting && terminal != SubOrbital` branch and return `stableTerminal` without auto-seal — used by `EffectiveState.IsUnfinishedFlightCandidate`, the natural scene-exit promotion path, and reap-eligibility checks. Retry-blocking `ScienceEarning` recording-linked actions still fire ahead of the override and report `recordingAction:*` + auto-seal. Manual-Stash variant: a stashed slot Re-Fly to Landed routes through the same `stableTerminalFocusSlot` close reason because the override precedes the stashed-keep-open branch by design.
+The chain tip is Landed (a stable conclusion) and the slot the player chose to fly equals `focusSlotOverride`. Under the v0.9.1 focus-override contract, `IsReFlyOverrideStableTerminal` accepts `{Orbiting, Landed, Splashed}`, so Site B-1's classifier returns `classifierReason=stableTerminalFocusSlot`; the provisional tip commits `MergeState=Immutable` (the slot is sealed). The row drops from UF and the rewind point reaps once all sibling slots are closed. Re-fly merges from non-Re-Fly call sites (`focusSlotOverride=null`) still fall through to the existing `terminal != Orbiting && terminal != SubOrbital` branch and return `stableTerminal` without auto-seal - used by `EffectiveState.IsUnfinishedFlightCandidate`, the natural scene-exit promotion path, and reap-eligibility checks. Any sealing row (section 2.12) still fires ahead of the override and reports `recordingAction:*` + auto-seal. Manual-Stash variant: a stashed slot Re-Fly to Landed routes through the same `stableTerminalFocusSlot` close reason because the override precedes the stashed-keep-open branch by design.
 
 ### 7.61 Re-fly a stashed stranded EVA kerbal (retired 2026-09-27)
 No longer reachable: an EVA kerbal is never stashable or re-flyable (§1.5). A Re-Fly session a player started on a legacy EVA Rewind Point before upgrading still concludes: the classifier returns `evaNotSeparation` and Site B-1 closes the slot.
 
 ### 7.62 Player Seals a UF row
-The slot's effective tip flips to `Immutable`; row drops from group; reaper runs (RP deleted if all sibling slots are also closed, i.e. every tip is `Immutable`). Recording trajectory unchanged; ghost playback unchanged on subsequent rewinds. **Shipped (test)**: Seal handler + reaper integration tests.
+The slot's effective tip flips to `Immutable`; row drops from group; reaper runs (RP removed if all sibling slots are also closed, i.e. every tip is `Immutable`). Recording trajectory unchanged; ghost playback unchanged on subsequent rewinds. **Shipped (test)**: Seal handler + reaper integration tests.
 
 ### 7.63 Player Seals a Crashed row (not a stable leaf)
 Same Seal handler. The Crashed terminal originally qualified the row; Sealing closes it as "I accept the crash as canonical." Provides v0.9.0 users with a cleanup affordance they didn't have before.
@@ -1954,7 +1968,7 @@ The upper stage reaches orbit and earns the orbit milestone and a contract rewar
 The booster transmitted a crew report on the way down, then crashed. Its retire set holds a `ScienceEarning` (a sealing row), so it is not offered (`recordingAction:ScienceEarning:<id>`, the reason the shipped gate already gave). The same now holds for a milestone, a contract result, lab science, a recovery or any funds or reputation earning filed on the booster after the split.
 
 ### 7.79 Earn, spend at the Space Center, then try to re-fly (the bank-then-retire exploit)
-A flight earns a contract reward on a background booster, the booster crashes, the player commits and spends the money on a facility upgrade, then comes back to re-fly the booster. Under the shipped scope the merge retired the reward and left the upgrade unpaid (funds below zero). Under section 2.12 the reward is a sealing row, so the booster was never offered. **Red-first test**: the facility upgrade case on main must show the negative balance before the fix and a sealed slot after it.
+A flight earns a contract reward on a background booster, the booster crashes, the player commits and spends the money on a facility upgrade, then comes back to re-fly the booster. Before the value gate the merge retired the reward and left the upgrade unpaid (funds below zero). Under section 2.12 the reward is a sealing row, so the booster was never offered. **Red-first test**: the facility upgrade case showed the negative balance before the fix and shows a sealed slot after it.
 
 ### 7.80 Re-fly kills more crew than the original (section 2.12 Rule 2)
 The original crash killed one kerbal; the re-fly crashes too and kills two. Variant A (retire the original's penalty, count the re-fly's two) would lower reputation, so the merge takes variant B: the original's death penalty stays, the re-fly's two penalties are tombstoned with the re-fly as the retiring recording. The roster follows the re-fly (both kerbals dead, the original victim among them). The slot stays open (a crash that filed only losses).
@@ -1966,10 +1980,10 @@ Contract X was accepted before the rewind point and is still active in the commi
 `]`, map Switch-To, Tracking Station Fly, a KSC marker Fly or an alarm's Jump button to any vessel other than the re-flown vessel and its own crew on EVA is refused, with a `[ReFlySession] Info: Switch refused` line. Going EVA from the re-flown vessel, boarding it again, and switching between the vessel and that kerbal stay allowed. A probe the re-fly itself decoupled is refused too; it keeps its session rewind point and can be re-flown after the merge.
 
 ### 7.83 Rewind point brings back a vessel the committed future uses (section 2.12 Rule 3)
-Vessel V was live at the rewind point (UT 1000), a committed recording flies it from UT 1500 and recovers it later for 50k. The strip hands V to the claimed-vessel hold (section 6.9 step 5): a hold ghost in its rewind-save shape until UT 1500, then the recording's ghost until the recovery. Its recovery rows stay, and the player cannot dock with, board or recover V during the session. Shipped instead: Step 3b tombstoned V's recovery rows at invoke, so a facility upgrade that recovery paid for went unpaid, and the tombstones stayed after a Discard. **Red-first test**: the Step 3b example (20k start, +50k recovery, -65k upgrade, re-fly of another split) reads -45k after a Discard on main.
+Vessel V was live at the rewind point (UT 1000), a committed recording flies it from UT 1500 and recovers it later for 50k. The strip hands V to the claimed-vessel hold (section 6.9 step 5): a hold ghost in its rewind-save shape until UT 1500, then the recording's ghost until the recovery. Its recovery rows stay, and the player cannot dock with, board or recover V during the session. Before the fix (2026-10-20) Step 3b tombstoned V's recovery rows at invoke, so a facility upgrade that recovery paid for went unpaid, and the tombstones stayed after a Discard. **Red-first test**: the Step 3b example (20k start, +50k recovery, -65k upgrade, re-fly of another split) read -45k after a Discard before the fix.
 
 ### 7.84 Deadline contracts during a session (section 2.12 Rule 3)
-A contract with a deadline after the session's UT, and after every committed row, stays active in stock during the session. One whose deadline a committed row walks past expired in the committed timeline: the session walk fails it at the deadline with its penalty, as every other walk of that ledger does. Shipped instead: the invoke walk passes its `double.MaxValue` horizon as the deadline clock, so every deadline contract reads as expired, a synthetic failure is charged in the session's pools, and the contract leaves stock's active list until the merge walk restores it. **Red-first test**: a unit cell on `ContractsModule.PrePass` with a horizon past the deadline and a clock before it.
+A contract with a deadline after the session's UT, and after every committed row, stays active in stock during the session. One whose deadline a committed row walks past expired in the committed timeline: the session walk fails it at the deadline with its penalty, as every other walk of that ledger does. Before the fix (2026-10-20) the invoke walk passed its `double.MaxValue` horizon as the deadline clock, so every deadline contract read as expired, a synthetic failure was charged in the session's pools, and the contract left stock's active list until the merge walk restored it. **Red-first test**: a unit cell on `ContractsModule.PrePass` with a horizon past the deadline and a clock before it.
 
 ### 7.85 Existing save with an open slot that holds value (section 2.12 Migration)
 A save made before the change has a crashed booster in Unfinished Flights whose flight earned a milestone. On load the sweep concludes its tip `Immutable` (`[LoadSweep] Value-sealed slots ...`), the row leaves Unfinished Flights, and the reaper can delete its rewind point once every slot is closed. A deficit an earlier merge already wrote stays; nothing is repaired.
@@ -1978,7 +1992,7 @@ A save made before the change has a crashed booster in Unfinished Flights whose 
 
 ## 8. What Doesn't Change
 
-- **Flight-recorder principle 10** (additive-only recording tree). Enforced rigorously: supersede is a relation, not a field; tombstones are append-only; no field on a committed Recording is ever written post-commit; orphan supersede relations are never deleted outside tree-discard (and the resumed-session discard prune of rows naming the deleted attempt, section 6.14, and the quickload that hands a resumed flight's rows back to its save, section 6.16).
+- **Flight-recorder principle 10** (additive-only recording tree). Enforced rigorously: supersede is a relation, not a field; tombstones are append-only; no field on a committed Recording is written post-commit except the ones section 2.2 names; supersede relations are deleted only by the few paths section 2.2 names.
 - **Single-controllable split path.** Unchanged.
 - **Merge dialog UI shell.** Unchanged; the feature adds a supersede-advisory line when an active session is present, and (section 2.12 Rule 5) the reason in the body text when the dominance check refuses the merge.
 - **Ghost playback engine.** Reads ERS via `SessionSuppressionState`; `SessionSuppressedSubtree` is upstream of the engine, not inside it. The v0.9.1 closure-helper split (§6.22) preserves the wrapper contract — runtime ghost suppression continues calling `ComputeSessionSuppressedSubtree(marker)` and gets the same return value as before.
@@ -2000,7 +2014,7 @@ A save made before the change has a crashed booster in Unfinished Flights whose 
 - **TreeDiscardPurge.** New v0.9.1 fields are removed alongside their parent objects; no purge-side changes.
 - **ERS / ELS routing rules.** No new raw-read sites; the v0.9.1 classifier reads through `EffectiveState.ComputeERS()` like every other consumer.
 - **EVA kerbal-death retry behavior.** Retired 2026-09-27 (§1.5): EVA crash / stranded rows no longer qualify. Tombstone eligibility itself is unchanged: kerbal-death rows in a superseded vessel subtree are still retired alongside the other reviewed recording-scoped career consequences.
-- **Legacy saves.** Pre-1.0 saves load best effort (section 9): a ledger row with no `actionId` keeps the fresh id its constructor assigns, and an absent `mergeState` reads as `Immutable`; new ConfigNode sections (`REWIND_POINTS`, `RECORDING_SUPERSEDES`, `LEDGER_TOMBSTONES`, `REFLY_SESSION_MARKER`, `MERGE_JOURNAL`) are optional and absent on pre-v0.9.0 saves. v0.9.1 fields (`ChildSlot.Sealed` / `Stashed`, `RewindPoint.FocusSlotIndex`, `ReFlySessionMarker.SupersedeTargetId` / `PreSessionBranchPointIds`) are absent on pre-v0.9.1 saves; defaults match v0.9.0 behaviour.
+- **Legacy saves.** Pre-1.0 saves load best effort (section 9): a ledger row with no `actionId` keeps the fresh id its constructor assigns, and an absent `mergeState` reads as `Immutable`; new ConfigNode sections (`REWIND_POINTS`, `RECORDING_SUPERSEDES`, `LEDGER_TOMBSTONES`, `REFLY_SESSION_MARKER`, `MERGE_JOURNAL`) are optional and absent on pre-v0.9.0 saves. v0.9.1 fields (`ChildSlot.Stashed`, `RewindPoint.FocusSlotIndex`, `ReFlySessionMarker.SupersedeTargetId` / `PreSessionBranchPointIds`) are absent on pre-v0.9.1 saves; defaults match v0.9.0 behaviour.
 - **Standalone ghost playback mod (Gloops).** The feature touches only Parsek-internal code; nothing the engine depends on moves.
 - **Existing chain semantics outside a re-fly session.** BranchPoints, chain tips, ghost extension, trajectory walkback, etc. are read-only consumers of the new ERS view; the session-suppressed subtree only takes effect while a marker is live.
 
@@ -2032,7 +2046,7 @@ All new entities are ignorable as orphans. Removing the feature from a save woul
 
 ### 9.4 Pre-v0.9.1 saves on v0.9.1+
 
-- Load cleanly. The four new ConfigNode keys (`sealed`, `stashed`, `focusSlotIndex`, `supersedeTargetId`) are absent on disk. Default values match v0.9.0 behavior:
+- Load cleanly. The new ConfigNode keys (`stashed`, `focusSlotIndex`, `supersedeTargetId`) are absent on disk. Default values match v0.9.0 behavior:
   - no slots are pre-sealed; existing CommittedProvisional-tip slots stay open.
   - `slot.Stashed = false` → no slots are pre-Stashed; default predicate continues to govern membership.
   - `RewindPoint.FocusSlotIndex = -1` → the `noFocusSignal` short-circuit suppresses Orbiting/SubOrbital qualification on every legacy RP. **Forward-only migration for vessels.**
@@ -2051,17 +2065,17 @@ The v0.9.1 migration + behavior-change story splits into three notes that must b
 
 > **Stranded EVA kerbals.** (Superseded 2026-09-27.) The v0.9.1 note announced stranded EVA kerbals in Unfinished Flights. EVA kerbals no longer appear there and cannot be re-flown; use F9 or Discard.
 
-> **Re-Flying a stashed entry to a stable conclusion seals the slot.** When you Fly a UF entry and the merge commits the slot's chain tip at a stable terminal (`Orbiting`, `SubOrbital`, `Landed`, `Splashed`, plus the existing `Recovered`/`Docked`/`Boarded` set), Parsek seals that retry slot — the recording is `Immutable`, the row drops from Unfinished Flights, and the rewind point's quicksave is reaped on the next sweep. The same applies if the Re-Fly authors any structural shape change during the session (decouple, stage, undock, joint break, kerbal EVA — anything that creates a new sibling vessel). The intent: when you actively engage a slot to fly it yourself, the merge concludes that engagement. Destroyed vessels still stay retryable for another attempt unless they also credited science via Crew Report / EVA Report / Surface Sample / Transmit / Recover during the recording. Automatic milestones / contract complete-fail / funds-rep rewards, KSC-scene player decisions you happened to make while the recording was live (tech unlock, contract accept/cancel, hire, facility upgrade/repair, strategy toggle, vessel build cost), and tombstoneable kerbal death stay retryable. Routine non-structural part actions like deploying solar panels, ladders, gear, cargo bays, or braking a rover do NOT count as structural mutation. If you want to keep a stable Re-Fly retryable, don't merge — Discard the Re-Fly and revisit the slot later.
+> **Re-Flying a stashed entry to a stable conclusion seals the slot.** (Partly superseded. Since 2026-10-19 (section 2.12) a flight that earned anything after its separation, a milestone, a contract result, funds, science or reputation, is closed and cannot be re-flown; the sentence below that keeps those retryable is history. A `SubOrbital` end keeps the slot open, section 4.9.) When you Fly a UF entry and the merge commits the slot's chain tip at a stable terminal (`Orbiting`, `SubOrbital`, `Landed`, `Splashed`, plus the existing `Recovered`/`Docked`/`Boarded` set), Parsek seals that retry slot - the recording is `Immutable`, the row drops from Unfinished Flights, and the rewind point's quicksave is reaped on the next sweep. The same applies if the Re-Fly authors any structural shape change during the session (decouple, stage, undock, joint break, kerbal EVA - anything that creates a new sibling vessel). The intent: when you actively engage a slot to fly it yourself, the merge concludes that engagement. Destroyed vessels still stay retryable for another attempt unless they also credited science via Crew Report / EVA Report / Surface Sample / Transmit / Recover during the recording. Automatic milestones / contract complete-fail / funds-rep rewards, KSC-scene player decisions you happened to make while the recording was live (tech unlock, contract accept/cancel, hire, facility upgrade/repair, strategy toggle, vessel build cost), and tombstoneable kerbal death stay retryable. Routine non-structural part actions like deploying solar panels, ladders, gear, cargo bays, or braking a rover do NOT count as structural mutation. If you want to keep a stable Re-Fly retryable, don't merge - Discard the Re-Fly and revisit the slot later.
 
 ### 9.7 Post-v0.9.1 saves on v0.9.0
 
-Not supported. The four new ConfigNode keys (`sealed`, `stashed`, `focusSlotIndex`, `supersedeTargetId`, plus `preSessionBranchPointIdsPresent` / `preSessionBranchPointId`) would be silently dropped on next save. The player would lose Sealed / Stashed state and the FocusSlotIndex; UF predicate would degrade to the v0.9.0 Crashed-only behavior on the now-modified save. **No downgrade path provided.**
+Not supported. The new ConfigNode keys (`stashed`, `focusSlotIndex`, `supersedeTargetId`, plus `preSessionBranchPointIdsPresent` / `preSessionBranchPointId`) would be silently dropped on next save. The player would lose the Stashed state and the FocusSlotIndex; UF predicate would degrade to the v0.9.0 Crashed-only behavior on the now-modified save. **No downgrade path provided.**
 
 ### 9.8 Hybrid supersede graphs
 
 Per §6.22 migration concern + §7.72: legacy star-shaped supersede portions in pre-v0.9.1 chains stay as-is. New post-feature chains extend linearly from whichever leaf the walker picks in the star portion. No migration sweep.
 
-### 9.9 Saves with open slots that hold value (section 2.12, designed 2026-10-19)
+### 9.9 Saves with open slots that hold value (section 2.12)
 
 Forward-only, like section 2.10. A slot that is open in an existing save but whose retire set holds a sealing row is concluded on the first load (`LoadTimeSweep`, `[LoadSweep] Value-sealed slots ...`), so it leaves Unfinished Flights and its rewind point becomes reap-eligible once every slot of it is closed. Tombstones earlier merges wrote, and any deficit they left, stay as they are: repairing them would rewrite past events again. A `MERGE_JOURNAL` written before the change has no `lossSwapVariant` and resumes as variant A, which is what the old code would have done.
 
@@ -2071,7 +2085,7 @@ Forward-only, like section 2.10. A slot that is open in an existing save but who
 
 ### 10.1 ERS-exempt consumers (index-keyed state)
 
-The ERS-audit allowlist (`scripts/ers-els-audit-allowlist.txt`) now carries many more files than the original thirteen; the map/TS render rewrite and ledger-trace subsystems added exemptions, each with an inline `[ERS-exempt]` comment and a `TODO(phase 6+)` marker. The twelve enumerated below (`ChainSegmentManager.cs` was the thirteenth until its removal on 2026-09-27) are the index-keyed subset holding raw state keyed by positions in `RecordingStore.CommittedRecordings`:
+The ERS-audit allowlist (`scripts/ers-els-audit-allowlist.txt`) now carries many more files than the original thirteen; the map/TS render rewrite and ledger-trace subsystems added exemptions, each with an inline `[ERS-exempt]` comment and a `TODO(phase 6+)` marker. The eleven enumerated below (`ChainSegmentManager.cs` was the thirteenth until its removal on 2026-09-27) are the index-keyed subset holding raw state keyed by positions in `RecordingStore.CommittedRecordings`:
 
 - `Source/Parsek/GhostMapPresence.cs`
 - `Source/Parsek/WatchModeController.cs`
@@ -2108,11 +2122,11 @@ availability and KSC facility levels.
 
 ### 10.5 End-to-end automated in-game RunInvoke test
 
-Stubbed. Scene reload is not drivable under xUnit, and the KSP in-game test runner does not yet support the full Restore → Strip → Activate → AtomicMarkerWrite pipeline as a single test. The in-game `InvokeRPStripAndActivateTest` covers the strip + activate portion; the pre-load copy-to-root / scene reload is exercised only via manual playtest.
+Stubbed. Scene reload is not drivable under xUnit, and the KSP in-game test runner does not yet support the full Restore -> Strip -> Activate -> AtomicMarkerWrite pipeline as a single test. The in-game `InvokeRPStripAndActivateTest` covers the strip + activate portion; the pre-load copy-to-root and the scene reload are flown by harness lanes (for example RF-11, RW-5, LAB-10b).
 
 ### 10.6 Auto-purge policies for reap-eligible RPs
 
-There are none in v1. The disk-usage diagnostic surfaces the current total. (The player could once clear them with Wipe All Recordings; that button was removed 2026-09-26, since recordings are never player-deletable.) A scheduled purge for old reap-eligible RPs (TTL-based) is future work.
+A point whose slots are all closed is removed at the merge, at Seal and at every load (`RewindPointReaper.ReapOrphanedRPs`). A point with an open slot stays for as long as the slot is open. The disk-usage diagnostic surfaces the current total. (The player could once clear them with Wipe All Recordings; that button was removed 2026-09-26, since recordings are never player-deletable.) A purge of old points that are still open (age-based) is future work.
 
 ### 10.7 Recovery-snapshot feature
 
@@ -2120,7 +2134,7 @@ The pre-impl doc's `SplitTimeSnapshot` concept (`_split.craft` sidecar, redundan
 
 ### 10.8 Player-selectable merge mode for crashes
 
-v1 auto-picks `CommittedProvisional` for crash outcomes per `TerminalKindClassifier`. v2 could offer "commit as final (no further rewind)" for players who want to seal the slot and accept the crash.
+Shipped. When the slot could stay open (section 4.9), the merge dialog shows two buttons: `Commit (don't seal)` keeps the slot open, `Merge & Seal` closes it at once.
 
 ### 10.9 SpawnGhost_PrimesFreshGhostToCurrentPlaybackUT
 
@@ -2161,7 +2175,7 @@ Section 2.12 makes a Re-Fly invoke hold back every vessel a committed recording 
 
 The shipped feature carries a handful of known risks. Each is mitigated in code or playtest practice; this section is the inventory for code reviewers and reviewers of follow-up changes.
 
-- **Fewer re-flyable flights (section 2.12).** The value gate removes every crashed or stranded flight that earned anything after its separation from Unfinished Flights, including ones the player could re-fly today. That is the accepted cost of never taking credit back. The motivating case (a background booster that crashed and earned nothing) is unaffected; the regression lane for it must stay green. A player who wants a value-holding flight back can only Full-Revert the tree, as for any sealed slot (section 7.48).
+- **Fewer re-flyable flights (section 2.12).** The value gate removes every crashed or stranded flight that earned anything after its separation from Unfinished Flights, including ones the player could re-fly today. That is the accepted cost of never taking credit back. The motivating case (a background booster that crashed and earned nothing) is unaffected; the regression lane for it must stay green. A player who wants a value-holding flight back can only load a save made before it was sealed (section 7.48).
 
 - **Loss list drift.** The loss class is a closed allowlist; a new loss-shaped row type that is not added to it seals slots it should not. That fails safe (fewer re-flies, never a negative balance). The reverse mistake, a gain added to the loss list, is the dangerous one: the dominance check (section 2.12 Rule 5) is the backstop and must stay wired before `Begin`.
 
@@ -2171,7 +2185,7 @@ The shipped feature carries a handful of known risks. Each is mitigated in code 
 
 - **Predicate-vs-merge policy confusion.** Site A's UF-display predicate and Site B's post-merge policy share the classifier reason but compare against different focus signals. Site A uses the static `rp.FocusSlotIndex`, so non-focus stable leaves stay open. Site B-1 passes `focusSlotOverride: slotIdx` so the merge-time slot becomes the de-facto focus and a successful Re-Fly closes it. Tests must pin both the Site A classifier reason (`stableLeafUnconcluded` for non-Re-Fly callers) and the Site B merge result (`stableTerminalFocusSlot` + `Immutable` + auto-seal) so this contract does not regress into accidental closure or paradox-prone re-fly exposure.
 
-- **Irreversible RP reap on stable Re-Fly.** Site B-1 auto-seal makes the slot reap-eligible immediately at merge, so the post-merge sweep deletes the rewind-point quicksave file. A successful Re-Fly to stable orbit, or one that authored a structural BP, cannot be re-flown again afterward — the on-disk file is gone. This is intended behaviour ("player is done with that line of flight") but it removes the synchronization pass that an earlier draft of the design's keep-open contract was meant to enable. Players who want that retry path must Discard / Retry the Re-Fly instead of merging.
+- **Irreversible RP reap on stable Re-Fly.** Site B-1 auto-seal makes the slot reap-eligible immediately at merge, so the post-merge sweep removes the rewind point; its quicksave file is deleted once no save lists the point (`ParsekFileCollector`). A successful Re-Fly to stable orbit, or one that authored a structural BP, cannot be re-flown again from this save. Loading a save made before the merge brings the point back. This is intended behaviour ("player is done with that line of flight") but it removes the synchronization pass that an earlier draft of the design's keep-open contract was meant to enable. Players who want that retry path must Discard / Retry the Re-Fly instead of merging.
 
 - **Structural-mutation false-positive surface.** Detection scans tree branch points with `UT > rp.UT` and excludes `marker.PreSessionBranchPointIds` (the snapshot taken at marker creation). The session-local baseline closes the obvious false-positive vector — `SpliceMissingCommittedRecordingsIntoLoadedTree` re-grafting pre-Re-Fly post-RP BPs back into the loaded tree. The remaining surface is BPs authored after marker creation but before the player actually engaged the slot (e.g. an RP captured during a F5 quicksave that snapshotted a tree mid-stage). The marker is created synchronously with the RP load, so this is a narrow window; tests must pin the cutoff and baseline together to prevent regression.
 
@@ -2190,7 +2204,7 @@ The shipped feature carries a handful of known risks. Each is mitigated in code 
 
 ## 12. Diagnostic Logging
 
-Every decision point in §6 emits a log line. The tag catalog below enumerates what appears in `KSP.log` for a Rewind-to-Separation session. **All tags are verified against the shipped source** in the files named in §1.1. The pre-impl spec's candidate tags `Reap`, `Strip`, and `Tombstone` did NOT ship as distinct tag names — their log lines fold into `[Rewind]` and `[LedgerSwap]` respectively. `RewindSave`, `ERS`, and `ELS` DID ship as distinct tags and are cataloged below.
+Every decision point in section 6 emits a log line. The tag catalog below enumerates what appears in `KSP.log` for a Rewind-to-Separation session. The tags are those of the shipped source; when a line's exact wording matters, grep the source, not this list. The pre-impl spec's candidate tags `Reap`, `Strip`, and `Tombstone` did NOT ship as distinct tag names - their log lines fold into `[Rewind]` and `[LedgerSwap]` respectively. `RewindSave`, `ERS`, and `ELS` DID ship as distinct tags and are cataloged below.
 
 ### 12.1 `[Rewind]`
 
@@ -2205,11 +2219,11 @@ Broad tag for RP lifecycle and strip outcomes. Used by `RewindPointAuthor`, `Rew
 - Strip fallback match: `Warn: Fallback match via root-part v=<pid> rootPart=<rootPid> slotIdx=<idx>`.
 - Strip leave-alone: `Verbose: Strip leaveAlone: unrelated v=<pid> name=<n>`.
 - Strip ghost guard: `Verbose: Strip guard: ghost-ProtoVessel v=<pid> name=<n>`.
-- (Section 2.12, designed 2026-10-19) Strip of a vessel the committed future uses: `Info: Strip heldForCommittedFuture v=<pid> rec=<id> firstUT=<ut>`. Replaces the Step 3b retirement's lines.
-- Reaper: `Info: ReapOrphanedRPs: reaped=<R> remaining=<rem> fileDeleteOk=<n> fileDeleteFail=<n> bpBackrefCleared=<n>`. `Verbose: ReapOrphanedRPs: reaped=0 remaining=<n>` when nothing to do.
-- Tree discard: `Info: TreeDiscardPurge: tree=<id> removedRps=<r> removedSupersedes=<s> removedTombstones=<t>`.
+- (Section 2.12) Strip of a vessel the committed future uses: `Info: Strip heldForCommittedFuture v=<pid> rec=<id> firstUT=<ut>`. Replaces the Step 3b retirement's lines.
+- Reaper: `Info: ReapOrphanedRPs: reaped=<R> remaining=<rem> fileReleaseOk=<n> fileReleaseFail=<n> bpBackrefCleared=<n> contractSnapshotsPurged=<n>`. `Verbose: ReapOrphanedRPs: reaped=0 remaining=<n>` when nothing to do.
+- Tree discard: `Info: PurgeTree: tree=<id> rps=<r> supersedes=<s> rewindRetirements=<x> tombstones=<t> markerCleared=<b> journalCleared=<b>`.
 - Load summary: `Info: [LoadSweep] Marker valid=<b>; spare=<n> discarded=<r> ...` (see `[LoadSweep]`).
-- Disk usage Warn (directory walk failure): `Warn: RewindPointDiskUsage directory walk failed: <reason>`.
+- Disk usage Warn (directory walk failure): `Warn: Disk usage: failed to enumerate '<dir>': <Type>: <message>`.
 
 ### 12.2 `[RewindSave]`
 
@@ -2237,10 +2251,10 @@ UI-layer decisions. Used by `RewindInvoker.ShowDialog` and `ReFlyRevertDialog`.
 Session lifecycle. Used by `RewindInvoker`, `SessionSuppressionState`, `MergeJournalOrchestrator`, `LoadTimeSweep`, `RevertInterceptor`, `ReFlyRevertDialog`, `TreeDiscardPurge`.
 
 - Session start: `Info: Started sess=<sid> rp=<id> slot=<idx> provisional=<rid> origin=<oid> tree=<tid>`.
-- Session-suppressed subtree Start/End: `Verbose: SuppressedSubtree entered sess=<sid> ids=[...]` / `... exited`.
-- Retry: `Info: Retry sess=<old> → <new>` (issued by `RevertInterceptor.RetryHandler`).
+- Session-suppressed subtree Start/End: `Info: Start. sess=<sid> SuppressedSubtree=[<n> ids: ...]` / `Info: End reason=<cleared> sess=<sid>`.
+- Retry: `Info: End reason=retry sess=<old> rp=<id> slot=<i> target=<t>` (issued by `RevertInterceptor.RetryHandler`).
 - End (merged): `Info: End reason=merged sess=<sid> provisional=<rid>`.
-- End (full revert): `Info: End reason=fullRevert sess=<sid>`.
+- End (discard): `Info: End reason=discardReFly sess=<sid> target=<Launch|Prelaunch> facility=<VAB|SPH|--> dispatched=<b>` from the revert dialog, `End reason=discardReFlyAttemptFromMergeDialog` from the merge dialog, `End reason=discardReFlyForRewind` from a plain rewind.
 - Revert dialog shown: `Info: Revert dialog shown sess=<sid>`.
 - Revert dialog cancelled: `Info: Revert dialog cancelled sess=<sid>`.
 - Marker valid on load: `Info: Marker valid sess=<sid> tree=<tid> active=<rid> origin=<oid> rp=<rpid>`.
@@ -2257,9 +2271,9 @@ Supersede relation writes + ERS-effective observations. Used by `SupersedeCommit
 - Flip MergeState: `Info: provisional=<rid> mergeState=<state> terminalKind=<kind> priorTarget=<oid>`.
 - Advisory: `Info: Supersede tombstone effects: tombstoned <N> recording-scoped career actions; contracts/milestones/facilities/strategies/science-spending/science/funds/reputation/kerbals from the old subtree are removed from ELS.`
 - Cycle detection: `Warn: EffectiveRecordingId: cycle detected in supersede chain starting from <id> ...`.
-- Orphan relation on load: `Warn: Orphan supersede relation=<relId> oldResolved=<b> newResolved=<b>`.
+- Orphan relation on load: `Warn: Orphan relation=<relId> oldResolved=<b> newResolved=<b> old=<oid> new=<nid>`.
 - Fully orphaned relation on load: `Info: Fully orphaned relation=<relId> old=<oid> new=<nid>; removing`.
-- Tree-discard purge count: `Info: PurgeTree: removed <N> supersedes with endpoint in tree=<id>`.
+- Tree-discard purge, one line per row: `Info: Purged supersede relation=<relId> old=<oid> new=<nid> tree=<id>`.
 - (v0.9.1) Site B-1 verdict: `Info: provisional=<rid> mergeState=<state> qualifies=<b> slot=<slotIdx> rp=<rpId> focusSlot=<rp.FocusSlotIndex> focusSlotOverride=<slotIdx> classifierReason=<reason> autoSeal=<b> autoSealReason=<reason>` — the merge-time classifier verdict including separate `focusSlot` and `focusSlotOverride` fields so the source of the focus decision is greppable.
 - (v0.9.1) Auto-seal observation: `Info: Auto-sealed re-fly slot=<slotIdx> rec=<rid> rp=<rpId> terminal=<state> reason=<reason>` (where `reason` is one of `stableTerminalFocusSlot`, `recordingAction:ScienceEarning:<actionId>`, `structuralMutation:<bpType>`, `downstreamBp`, `IsHardSafetyTerminal`).
 - (v0.9.1) Site B-1 slot lookup failure: `Error: Site B-1 slot lookup failed for provisional=<rid> rpId=<marker.RewindPointId> originChildRec=<marker.OriginChildRecordingId> supersedeTargetId=<marker.SupersedeTargetId>` — fires when `TryResolveRewindPointForRecording` fails after `AppendRelations`; indicates a §6.22 prerequisite regression or `AppendRelations` bug.
@@ -2268,11 +2282,9 @@ Supersede relation writes + ERS-effective observations. Used by `SupersedeCommit
 
 Tombstone writes + reservation-recompute diagnostics. Used by `SupersedeCommit`, `LoadTimeSweep`, `TreeDiscardPurge`.
 
-- Tombstone batch: `Info: Tombstoned <N> actions (KerbalDeath=<d> repBundled=<r>); <M> actions matched subtree but type-ineligible (breakdown: contract=<c> milestone=<m> facility=<f> strategy=<s> tech=<t> science=<sc> funds=<fn> rep-unbundled=<ru>)`.
-- Skip existing: `Verbose: skip existing tombstone action=<aid>`.
-- Reservation recompute: `Info: CrewReservation re-derived; kerbals returned active: [names]`.
+- Tombstone batch: `Info: Tombstoned <n> career actions (Contract=, Milestone=, Facility=, Strategy=, ScienceSpending=, Science=, Funds=, Reputation=, Kerbal=, Other=); <x> excluded (Seed=, Rollout=, Other=)`.
 - Orphan tombstone on load: `Warn: Orphan tombstone=<tid> actionId=<aid>`.
-- (Section 2.12, designed 2026-10-19) Dominance check before `Begin`: `Info: Merge dominance check sess=<sid> result=<pass|refuse> pool=<Funds|Science|Reputation|-> ut=<u> before=<b> after=<a>`; on a world-object refusal `world=<kerbal|facility>:<id>` replaces the pool fields; on a retire set holding a sealing row `reason=recordingAction:<Type>:<ActionId>`.
+- (Section 2.12) Dominance check before `Begin`: `Info: Merge dominance check sess=<sid> result=<pass|refuse> pool=<Funds|Science|Reputation|-> ut=<u> before=<b> after=<a>`; on a world-object refusal `world=<kerbal|facility>:<id>` replaces the pool fields; on a retire set holding a sealing row `reason=recordingAction:<Type>:<ActionId>`.
 - (Section 2.12) Loss swap: `Info: Loss swap sess=<sid> variant=<A|B> repLossOld=<x> repLossNew=<y>`. Both lines are written at dialog open and again at the Merge click, followed by `context=<dialog-open|merge-click> attemptRows=<n> retireSet=<n> closure=<n>` (and `spend=<Type>:<ActionId>` on an affordability refusal).
 - (Section 2.12) Variant B at the Tombstone step: `Info: Loss swap variant B applied sess=<sid> keptReplacedRepLoss=<n> tombstonedAttemptRepLoss=<n> retiring=<rid>`.
 
@@ -2293,9 +2305,9 @@ Staged-commit phase transitions + finisher outcomes. Used by `MergeJournalOrches
 
 Single summary line per load after `LoadTimeSweep.Run` completes.
 
-- `Info: [LoadSweep] Marker valid=<b>; spare=<n> discarded=<r> orphanSupersedes=<os> orphanTombstones=<ot> strayFields=<s> discardedRps=<rps>`.
+- `Info: [LoadSweep] Marker valid=<b>; spare=<n> discarded=<r> selfSupersedes=<n> orphanSupersedes=<os> removedFullyOrphanSupersedes=<n> removedOrphanRewindRetirements=<n> orphanTombstones=<ot> strayFields=<s> discardedRps=<rps> missingQuicksaveRps=<n> orphanReFlyAnchors=<n>`.
 - Pre-summary Verbose: `Verbose: LoadTimeSweep.Run: no ParsekScenario instance — skipping` when no scenario live.
-- (Section 2.12, designed 2026-10-19) Migration: `Info: [LoadSweep] Value-sealed slots (section 2.12): found=<n> sealed=<m>` with one Verbose line per slot naming the sealing row (`recordingAction:<Type>:<ActionId>`).
+- (Section 2.12) Migration: `Info: [LoadSweep] Value-sealed slots (section 2.12): found=<n> sealed=<m>` with one Verbose line per slot naming the sealing row (`recordingAction:<Type>:<ActionId>`).
 
 ### 12.9 `[UnfinishedFlights]`
 
@@ -2309,7 +2321,7 @@ IsUnfinishedFlight=false rec=<rid> reason=notControllable headIsDebris=true
 IsUnfinishedFlight=false rec=<rid> reason=noParentBp
 IsUnfinishedFlight=false rec=<rid> reason=noScenario
 IsUnfinishedFlight=false rec=<rid> reason=noMatchingRP bp=<bpId> rpCount=<n>
-IsUnfinishedFlight=false rec=<rid> reason=slotSealed slot=<idx>
+IsUnfinishedFlight=false rec=<rid> reason=sealedTipClosed rp=<rpId> slot=<idx>
 IsUnfinishedFlight=false rec=<rid> reason=downstreamBp
     chainTipChildBp=<bpId> matchedRpBp=<bpId>
 IsUnfinishedFlight=false rec=<rid> reason=stableTerminalFocusSlot
@@ -2321,6 +2333,7 @@ IsUnfinishedFlight=false rec=<rid> reason=noFocusSignalOrbiting
 IsUnfinishedFlight=true  rec=<rid> reason=crashed terminal=Destroyed
 IsUnfinishedFlight=true  rec=<rid> reason=stableLeafUnconcluded
     slot=<idx> terminal=<state>
+IsUnfinishedFlight=true  rec=<rid> reason=predictedTouchdown ...
 IsUnfinishedFlight=false rec=<rid> reason=evaNotSeparation terminal=<state> crew=<name>
 ```
 
@@ -2329,7 +2342,7 @@ Site A promotion (Info, one-shot per promotion, v0.9.1):
 ```
 [UnfinishedFlights] Info: CommitTree promoted rec=<rid>
     slot=<slotIdx> rp=<rpId>
-    reason=<crashed|stableLeafUnconcluded>
+    reason=<crashed|stableLeafUnconcluded|predictedTouchdown>
 ```
 
 Seal handler (Info, v0.9.1):
@@ -2342,29 +2355,26 @@ Seal handler (Info, v0.9.1):
 [UnfinishedFlights] Error: Seal could not resolve slot for rec=<rid>
 ```
 
-UI drag-into rejection: Verbose log + `ScreenMessages` toast (`Unfinished Flights is a system group and cannot receive dropped recordings`).
-
 ### 12.10 `[CrewReservations]`
 
 Tree-discard reservation recomputation. Used by `TreeDiscardPurge`.
 
-- Re-derive after tombstone set shrunk: `Info: Reservation re-derived after tree discard tree=<id>`.
-- No-op: `Verbose: PurgeTree: no reservations affected tree=<id>`.
+- Re-derive after tombstone set shrunk: `Info: PurgeTree: recomputed reservations after <n> tombstone(s) purged for tree=<id>`.
+- No-op: `Verbose: PurgeTree: no tombstones purged for tree=<id> ...`.
 
 ### 12.11 `[RevertInterceptor]`
 
 Harmony prefix decisions. Used by `RevertInterceptor.Prefix`.
 
-- Pass-through (no session): `Verbose: Prefix: no active re-fly session — allowing stock RevertToLaunch`.
-- Block: `Info: Prefix: blocking stock RevertToLaunch sess=<sid> — showing re-fly dialog`.
-- Error paths: `Error: ReflyRevertInterceptor internal failure: <reason>`.
+- Pass-through (no session): `Verbose: Prefix: no active re-fly session ...`.
+- Block: `Info: Prefix: blocking stock RevertTo<Launch|Prelaunch> sess=<sid> target=<t> facility=<f> ...`.
 
 ### 12.12 `[ReconciliationBundle]`
 
 Invocation Restore / Capture observations. Used by `ReconciliationBundle`.
 
-- Capture: `Info: Captured bundle: recordings=<n> trees=<m> ledgerActions=<l> supersedes=<s> tombstones=<t> rps=<rps> marker=<b> journal=<b>`.
-- Restore: `Info: Restored bundle: <same fields>`.
+- Capture: `Info: Captured: recs=<n> trees=<m> actions=<l> routeEvents=<e> rps=<rps> supersedes=<s> rewindRetirements=<x> tombstones=<t> marker=<b> journal=<b> ...`.
+- Restore: `Info: Restored: recs=<n> trees=<m> ...`, the same fields.
 
 ### 12.13 `[ERS]` / `[ELS]`
 
@@ -2407,7 +2417,7 @@ The Rewind-scoped test classes in `Source/Parsek.Tests/`:
 - `ActionIdMigrationTests` — ActionId assignment and round trip.
 - `LoadTimeSweepTests` — marker validation, spare/discard sets, orphan logs, stray field, nested cleanup, summary.
 - `MergeCrashRecoveryMatrixTests` — per-window state-invariant assertions for the 5-point crash matrix.
-- `MergeJournalOrchestratorTests` — happy path + rollback + completion + idempotence + null-guard.
+- `MergeJournalOrchestratorTests` - happy path, completion from every phase, idempotence, null-guard.
 - `MergeJournalRoundTripTests` — MergeJournal ConfigNode round-trip.
 - `MultiControllableClassifierTests` — `IsMultiControllableSplit` gate coverage.
 - `PostLoadStripperTests` — ghost guard, primary match, fallback match, unrelated left alone, multi-slot conflict.
@@ -2426,7 +2436,7 @@ The Rewind-scoped test classes in `Source/Parsek.Tests/`:
 - `SupersedeCommitTests` / `SupersedeCommitTombstoneTests` — commit + tombstone matrix + subtree + mixed-parent halt + idempotence.
 - `TombstoneEligibilityTests` — full type matrix + 1s pairing window.
 - `TreeDiscardPurgeTests` — RPs + supersedes + tombstones + reservations + marker/journal + sibling-tree isolation + state-version bumps.
-- `UnfinishedFlightsDragRejectTests` / `UnfinishedFlightsGroupCannotHideTests` / `UnfinishedFlightsMembershipTests` — UI group invariants.
+- `UnfinishedFlightsGroupCannotHideTests` / `UnfinishedFlightsMembershipTests` - UI group invariants.
 - `EarningsReconciliationTests` — earnings-ledger interactions with tombstoned rep bundles.
 
 The v0.9.1 stable-leaf extension adds:
@@ -2447,11 +2457,11 @@ The v0.9.1 stable-leaf extension adds:
 - `SupersedeCommitTests.HybridStarAndLinearGraph_ResolvesDominantTipAndAllSlotTrails` — the §7.72 hybrid topology test, a single cell rather than a `HybridSupersedeGraphTests` class: a legacy star (`probeOrig` superseded by both `probeReFly1` and `probeReFly2`) plus a linear extension onto `probeReFly1`; `EffectiveRecordingId` resolves the origin to the chain tip, and `TryResolveRewindPointForRecording` finds the same RP and slot from both the new tip and the orphaned star branch.
 - `UnfinishedFlightStashHandlerTests` / `PendingStashLifecycleTests` / `RecordingsTableUIStashRewindTests` — Stash resolver matrix: spawnable stable terminals (`Landed`, `Splashed`, `Orbiting`, `SubOrbital`) accepted; `Recovered` / `Docked` / `Boarded` / Destroyed rejected; `ScienceEarning`-bearing recordings rejected; already-reaped RPs rejected (no resurrection).
 
-Section 2.12 (designed 2026-10-19, to be written with the implementation; red-first on main where marked):
+Section 2.12 (built: `ReFlyValueGateTests`, `ReFlyMergeDominanceTests`, `ReFlyLossSwapJournalTests`, `ReFlySwitchGateTests`):
 
 - **Red-first:** a facility upgrade paid by the replaced flight's contract reward reads a negative balance after the merge (section 7.79); a tech node paid by the replaced flight's lab science is never unlocked; a first-time milestone of the replaced flight is lost; a contract failure of the replaced flight is erased; the Step 3b retirement of a later-recovered vessel survives a Discard and leaves a later upgrade unpaid (section 7.83); a deadline contract reads as expired during a session (section 7.84).
 - **Value gate:** the loss / sealing classification pinned per `GameActionType` and per `ReputationPenaltySource`, with a reflection cell that fails when an enum member is added without a class; every classifier arm, the Stash resolver, `CanInvoke` and Site B-1 refuse on a sealing row with `recordingAction:<Type>:<ActionId>`; a slot holding only loss rows stays open; pre-rewind rows on a spanning origin do not seal.
-- **Loss swap:** variant A when the re-fly loses no more reputation than the original at every UT, variant B otherwise; variant B's tombstones carry the re-fly as `RetiringRecordingId` and are removed by the attempt-row prune; the journal round-trips `lossSwapVariant` and a crash-recovered Tombstone step writes the same set.
+- **Loss swap:** variant A when the re-fly loses no more reputation than the original at every UT, variant B otherwise; variant B's tombstones carry the re-fly as `RetiringRecordingId`; the journal round-trips `lossSwapVariant` and a crash-recovered Tombstone step writes the same set.
 - **Dominance check:** runs before `CommitPendingTree` from the pure row-build step and refuses with no state touched (section 7.81); the build step's rows equal the rows `FileRecordingCommitRows` then files (amounts and UTs; tags may move with the optimizer split); a re-fly that kills a kerbal a later committed recording flies is refused only when stock respawn would not return him in time; a property cell walks generated ledgers and asserts that no admitted merge lowers any pool at any UT or makes an affordable spend unaffordable.
 - **Session isolation:** each switch entry point refuses a target outside the allowed set and allows the re-flown vessel and its EVA crew; awards are tagged to the causing vessel's recording; every discard path and Retry leave `Ledger.Actions` equal to the pre-invoke list apart from untagged session rows, the discard of an attempt resumed after its merge included (the science-node example from the design review is a red-first cell: the quickload undoes the node bought after the save, the discard removes the attempt's science, and science never goes below zero); the strip holds back every vessel a committed recording uses after the rewind UT.
 - **Migration:** the load sweep concludes an open value-holding slot and logs it; a slot holding only losses is untouched.
@@ -2504,12 +2514,12 @@ S17 stands and the code was fixed, not the intent. Reading the produced save clo
 ### 13.3 Grep-audit CI gate
 
 - `scripts/grep-audit-ers-els.ps1` scans every source file outside the allowlist for raw `RecordingStore.CommittedRecordings` or `Ledger.Actions` reads.
-- `scripts/ers-els-audit-allowlist.txt` enumerates the 35 permitted exemptions with rationale comments. Each exemption has an inline `[ERS-exempt]` comment at the call site.
+- `scripts/ers-els-audit-allowlist.txt` lists the permitted exemptions with rationale comments. Each exemption has an inline `[ERS-exempt]` comment at the call site.
 - `GrepAuditTests.GrepAudit_AllRawAccessIsAllowlisted` fails the build on any un-allowlisted raw read.
 
 ### 13.4 Crash-recovery reviewer sign-off
 
-The pre-impl spec's v0.5 sign-off condition was "crash recovery matrix covers every window." `MergeCrashRecoveryMatrixTests` asserts per-window state invariants for the crash-point cases; `MergeJournalOrchestratorTests` exercises the rollback and forward-completion paths via `FaultInjectionPoint` + `DurableSaveForTesting` seams. Together they cover every crash window referenced in §6.12's failure-recovery matrix — the single `Begin`-rollback window plus the post-Begin forward-completion windows (`Split` / `Supersede` / `Tombstone` / `Finalize` / `Durable1Done` / `RpReap` / `MarkerCleared` / `Durable2Done` / `Complete`).
+The pre-impl spec's v0.5 sign-off condition was "crash recovery matrix covers every window." `MergeCrashRecoveryMatrixTests` asserts per-window state invariants for the crash-point cases; `MergeJournalOrchestratorTests` exercises the forward-completion paths via `FaultInjectionPoint` + `DurableSaveForTesting` seams. Together they cover every crash window referenced in section 6.12's failure-recovery matrix - every window completes forward (`Begin` / `TreeMerge` / `Split` / `Supersede` / `Tombstone` / `Finalize` / `Durable1Done` / `RpReap` / `MarkerCleared` / `Durable2Done` / `Complete`).
 
 ### 13.5 v0.9.1 migration tests
 
@@ -2537,10 +2547,10 @@ The pre-impl spec's v0.5 sign-off condition was "crash recovery matrix covers ev
 2. Staging: the decoupler fires. A and B split. Both controllable → RP-1 is captured (one-frame-deferred quicksave under `Parsek/RewindPoints/`). PidSlotMap records B and A by Vessel.persistentId; RootPartPidMap records their root-part PIDs.
 3. Player flies B to orbit. A is BG-recorded; the player gets no chance to deploy the chute in time and A crashes into the ocean.
 4. Player returns to Space Center. Merge dialog -> Merge to Timeline. Tree commits: ABC Immutable, B Immutable (Orbited), A CommittedProvisional (Crashed, terminal kind classifies as Crashed). RP-1 survives the scene load as a normal staging RP (`SessionProvisional=true`, `CreatingSessionId=null`) and is promoted to persistent when the tree commits. Recordings tab shows the Unfinished Flights virtual group (`STASH`) containing A with `Fly` + `Seal` buttons.
-5. Player opens the Recordings tab, finds A under Unfinished Flights, clicks **Fly**. The `Confirm: Re-Fly` dialog names the split UT and the supersede/recalculation advisory. Player clicks **Fly**.
+5. Player opens the Recordings tab, finds A under Unfinished Flights, clicks **Fly**. The `Confirm: Re-Fly` dialog says it takes the player to the moment after the separation, what goes back with the clock and what stays (section 6.8). Player clicks **Fly**.
 6. Scene reloads into FLIGHT at the staging moment. A is the active vessel (live physics); B has been stripped and now plays back as a ghost from its committed recording. ABC plays back as a ghost up to the split moment, then terminates. Player's career state matches what it was immediately before Rewind (B's orbit entry + all milestones / contracts are intact).
 7. Player deploys A's parachute and lands it safely on the launch pad. Recorder finalizes A' with TerminalKind=Landed.
-8. Merge dialog → Merge to Timeline. `MergeJournalOrchestrator.RunMerge` drives through the eleven phases. A → hidden (superseded); A' → Immutable + effective slot-1 representative. This example writes no tombstones because A has no reviewed recording-scoped career action rows to retire. RP-1 reap-eligible (both slots Immutable) → quicksave deleted, scenario entry removed, BranchPoint back-reference cleared.
+8. Merge dialog -> Merge & Seal. `MergeJournalOrchestrator.RunMerge` drives through the eleven phases. A -> hidden (superseded); A' -> Immutable + effective slot-1 representative. This example writes no tombstones because A has no reviewed recording-scoped career action rows to retire. RP-1 reap-eligible (both slots Immutable) -> quicksave released, scenario entry removed, BranchPoint back-reference cleared.
 9. Unfinished Flights is now empty. The timeline shows B's orbit entry AND A's safe landing (the sealed slot points at `A'` via the supersede relation); both play back on any subsequent rewind-to-launch.
 
 ### A.2 EVA re-fly (retired 2026-09-27)
@@ -2552,7 +2562,7 @@ This example walked a kerbal who slipped off a ladder being re-flown from an EVA
 1. Player launches a tanker to rendezvous with a station. Lander undocks from the station; both controllable → RP captured.
 2. Player flies the tanker. Lander is BG-recorded. Due to an autopilot bug the lander de-orbits and crashes.
 3. Merge. Lander CommittedProvisional Crashed → Unfinished Flight. Tanker Immutable.
-4. Player rewinds. Lander is live; tanker plays back as a ghost; station's own tree is unrelated and stays physical (or ghost, depending on its own chain state).
+4. Player rewinds. Lander is live; tanker plays back as a ghost; the station stays real, unless a committed flight uses it after the split: then it is held as a ghost (section 2.12 Rule 3) and step 5 cannot dock with it.
 5. Player manually flies the lander back up and docks with the station. Recording terminates at dock; `TerminalKind = Docked` → maps to Landed kind → Immutable merge.
 6. Supersede `{Lander → Lander'}`. Station's tree unchanged. RP reaps if the tanker slot is also Immutable.
 
@@ -2576,7 +2586,7 @@ The same 3-option dialog appears when the player picks Revert-to-VAB (or Revert-
 6. `RewindPointReaper.ReapOrphanedRPs` runs. The RP is in the spare set and session-provisional; nothing to reap.
 7. Player picks up where they left off. The live scene may need them to recover physics state (KSP's own auto-save quirks), but the Parsek-side re-fly session is intact.
 
-Alternative: if the scenario state drifted (e.g. the provisional was corrupted on disk), `MarkerValidator` fails on the first mismatching field, emits `[ReFlySession] Warn: Marker invalid field=<f>; clearing`, clears the marker, and the nested-cleanup pass discards the provisional + session-provisional RPs. The player reverts to the pre-invocation state, with Unfinished Flights still showing the original retired sibling (because its CommittedProvisional stays). They can click Rewind again.
+Alternative: if the scenario state drifted (e.g. the provisional was corrupted on disk), `MarkerValidator` fails on the first mismatching field, emits `[ReFlySession] Warn: Marker invalid field=<f>; clearing`, clears the marker, and the nested-cleanup pass discards the provisional + session-provisional RPs. The player reverts to the pre-invocation state, with Unfinished Flights still showing the original retired sibling (because its CommittedProvisional stays). They can click Fly again.
 
 ---
 

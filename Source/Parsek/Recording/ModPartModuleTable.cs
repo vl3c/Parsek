@@ -388,8 +388,8 @@ namespace Parsek
             PlanetaryBaseRow(PlanetaryLightModuleName),
             // SCANsat's scanners. A scanner that runs out of charge clears "scanning" with its dish
             // still out, and sets it again a few ticks later (SCANsat 22.3, SCANsat.OnFixedUpdate),
-            // so the dish goes by its clip. SCANsat's resource scanners animate through stock's
-            // ModuleAnimationGroup and are no concern of this row.
+            // so the dish goes by its clip. SCANsat's resource scanner module has no
+            // clip and is no concern of this row.
             new ModPartModuleRow
             {
                 moduleName = ScanSatModuleName, family = ModPartStateFamily.Deploy, stateField = "scanning",
