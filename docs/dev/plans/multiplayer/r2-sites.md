@@ -818,6 +818,12 @@ Logging (tag `RaceSites`, design section 10):
   onto a copy's pad, VAB roof and grounds hits only `Untagged`, non-trigger colliders, which
   by Part.cs:7787-7791 and :9561-9583 cannot set `landedAt`).
 - **Proof:** the three tests above; a note in the test file citing the stock lines.
+- **As built** (todo id `MP-RACE-SITES`): one test, `RaceSitesFlight.HomeMiniBiomes`, stands the craft on the
+  home pad and on the space center's grounds; it is also what S2 was to measure at a moved site. "None at a
+  copy" is `CopiesPresent` (no tag, no trigger on any copy) and `CraftStandsOnEachCopy` (`landedAt` empty).
+  The decompiled code leaves no third place: the name comes from the tag of the shape under the craft
+  (`Part.LandedCollisionChecks`, `Part.OnTriggerEnter`), the rest from the biome map. So flying low over a
+  site reads that site's natural biome, and R2-10 is needed only if a site's grounds turn out untagged.
 - **Registers:** RACE-10's pinned tally (`CommittedBatchTallySourceSyncTests`), if T-35's
   spec is committed by then; until T-35 no spec pins the category and nothing is re-pinned.
 - **Size:** S. **Depends on:** R2-04, R2-07. **Spike:** S2, which can fly now on S4b's and S5's
