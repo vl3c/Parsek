@@ -163,6 +163,7 @@ namespace Parsek.InGameTests
                     InGameAssert.IsNull(ghost.GetComponentInChildren<Vessel>(true), "The ghost is no vessel");
                     InGameAssert.IsFalse(host.Engine.OwnsGhostGameObject(ghost), "The own engine does not know the ghost");
                 }
+                yield return CheckRivalLabel(lane, slot, ut, host, race, state);
 
                 lane.Dispose();
                 lane = null;
@@ -178,6 +179,63 @@ namespace Parsek.InGameTests
             {
                 lane?.Dispose();
                 Directory.Delete(scratch, true);
+            }
+        }
+
+        /// <summary>
+        /// The lane under test is not the scene's, so its labels are drawn from an own <c>OnGUI</c>, with
+        /// the camera turned at the ghost. A ghost past stock's label range or without a mesh has none.
+        /// </summary>
+        private static IEnumerator CheckRivalLabel(ParsekFlightRivalLane lane, int slot, double ut, ParsekFlight host,
+            RaceRuntime race, GhostPlaybackState state)
+        {
+            float range = VesselLabels.Instance.ShipLabel.maxDrawDistance;
+            bool labels = GameSettings.FLT_VESSEL_LABELS;
+            FlightCamera camera = FlightCamera.fetch;
+            float pitch = camera.camPitch, heading = camera.camHdg;
+            var gui = new UnityEngine.GameObject("ParsekRivalLabelTest").AddComponent<RivalLabelGui>();
+            float distance = -1f;
+            try
+            {
+                gui.Lane = lane;
+                foreach (bool on in new[] { true, false })
+                {
+                    GameSettings.FLT_VESSEL_LABELS = on;
+                    int most = 0;
+                    for (int frame = 0; frame < 24; frame++)
+                    {
+                        // Once around, for the ghost may stand anywhere.
+                        camera.camHdg = heading + frame * (UnityEngine.Mathf.PI / 12f);
+                        camera.camPitch = 0f;
+                        ParsekFlightRivalLane.Drive(ref lane, host, race, ut, null);
+                        yield return new UnityEngine.WaitForEndOfFrame();
+                        most = Math.Max(most, lane.LabelsShown);
+                    }
+                    if (state.ghost != null)
+                        distance = UnityEngine.Vector3.Distance(state.ghost.transform.position, FlightGlobals.ActiveVessel.transform.position);
+                    bool expected = on && state.ghost != null && state.ghost.activeInHierarchy && distance <= range;
+                    InGameAssert.IsTrue(expected ? most > 0 : on || most == 0, string.Format(CultureInfo.InvariantCulture,
+                        "Labels on={0} distance={1:F0} range={2:F0}: drew {3}", on, distance, range, most));
+                    ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
+                        "RaceRivalLane label: on={0} slot={1} drawn={2} distance={3:F0} range={4:F0}", on, slot, most, distance, range));
+                }
+            }
+            finally
+            {
+                GameSettings.FLT_VESSEL_LABELS = labels;
+                camera.camPitch = pitch;
+                camera.camHdg = heading;
+                UnityEngine.Object.Destroy(gui.gameObject);
+            }
+        }
+
+        private sealed class RivalLabelGui : UnityEngine.MonoBehaviour
+        {
+            internal ParsekFlightRivalLane Lane;
+
+            private void OnGUI()
+            {
+                Lane.DrawLabels();
             }
         }
 

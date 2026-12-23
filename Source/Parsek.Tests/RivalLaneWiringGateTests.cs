@@ -21,6 +21,7 @@ namespace Parsek.Tests
             "Source/Parsek/Controllers/ParsekFlightRivalLane.cs",
             "Source/Parsek/RaceWorld/RivalLaneFrame.cs",
             "Source/Parsek/RaceWorld/RivalPlaybackPolicy.cs",
+            "Source/Parsek/RaceWorld/RivalStyleSource.cs",
         };
 
         private static readonly string[] Banned =
@@ -79,7 +80,7 @@ namespace Parsek.Tests
             string source = Path.Combine(GrepAuditTests.ResolveRepoRoot(), "Source", "Parsek");
             string[] lane = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
                 .Select(f => f.Substring(source.Length).Replace('\\', '/'))
-                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
+                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalStyle[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
                 .Select(f => "Source/Parsek" + f).OrderBy(f => f, StringComparer.Ordinal).ToArray();
             Assert.Equal(Files, lane);
         }

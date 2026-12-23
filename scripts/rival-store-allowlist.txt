@@ -17,6 +17,7 @@ Source/Parsek/RaceWorld/RivalCoastHoles.cs the stretches of a flight that are no
 Source/Parsek/RaceWorld/RivalRelativeSections.cs the stretches of a flight that are not drawn
 Source/Parsek/RaceWorld/RivalSpanCover.cs the stretches of a flight that are not drawn
 Source/Parsek/RaceWorld/RivalPlaybackPolicy.cs what happens around a rival ghost's life
+Source/Parsek/RaceWorld/RivalStyleSource.cs the name and color of the rival who flew it
 Source/Parsek/RaceWorld/RaceRuntime.cs builds the store as a scene begins and drops it as it ends
 Source/Parsek/Controllers/ParsekFlightRivalLane.cs draws the flights in the flight scene
 Source/Parsek/TestCommands/ParsekTestCommandAddon.ListHandlesRivals.cs lists the rival ghosts of the scene for a lane to read

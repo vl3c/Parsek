@@ -1,4 +1,5 @@
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -22,6 +23,19 @@ namespace Parsek
     {
         private const string Tag = "SpawnWarning";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+
+        private const float LabelWidth = 250f;
+        private const float LabelHeight = 40f;
+
+        /// <summary>Where the label of a ghost goes, in GUI units; false when the ghost is behind the
+        /// camera or off the screen.</summary>
+        /// <param name="screenPos">From <c>Camera.WorldToScreenPoint</c>: y counts from the bottom.</param>
+        internal static bool TryPlaceGhostLabel(Vector3 screenPos, float screenWidth, float screenHeight, out Rect rect)
+        {
+            rect = new Rect(screenPos.x - LabelWidth / 2f, screenHeight - screenPos.y - LabelHeight, LabelWidth, LabelHeight);
+            return screenPos.z >= 0f && screenPos.x >= 0f && screenPos.x <= screenWidth
+                && screenPos.y >= 0f && screenPos.y <= screenHeight;
+        }
 
         /// <summary>
         /// Pure: compute chain status text for display in the recording list UI.

@@ -1028,6 +1028,9 @@ cells and stay their own pull requests; the one member that waits for a later ta
   `Core/PlaybackTrajectoryStyle.cs`; this task's file is under `RaceWorld/`).
 - **Size:** S. **Depends on:** R3W-09, R5-03 (lands first). **PC:** no.
 - **Risk:** low; the own lane has no source.
+- **As built:** `RivalStore.Looks` (name, look and site per player, from the standing in effect) feeds
+  `RivalStyleSource`; the colors are `RaceLookTable`'s at once, so there is no placeholder. The rival
+  engine gets it, so a ghost that falls back to the sphere has its rival's color.
 
 ### R3W-16 Labels on rival ghosts in flight
 
@@ -1043,6 +1046,13 @@ cells and stay their own pull requests; the one member that waits for a later ta
 - **Registers:** `design-gui-inventory.md` (label kinds); UI-scale gate if the helper moves.
 - **Size:** S. **Depends on:** R3W-15. **PC:** yes.
 - **Risk:** low.
+- **As built:** the shared helper is `SpawnWarningUI.TryPlaceGhostLabel` (where a label goes, or
+  that the ghost is out of view); each lane draws its own. There was no label range, so stock's rules for
+  a ship's label are taken (`VesselLabels.ProcessLabel`): `ShipLabel.maxDrawDistance` from the flown
+  vessel, `GameSettings.FLT_VESSEL_LABELS` (F4), not on the map; F2 hides them too. Debris has none. The
+  names are drawn without markup. `RaceRivalLane.RivalFlightPlaysAsGhost` turns the camera once around
+  and checks that a label in range is drawn, and none with the labels off. The GUI-tree key on
+  RACE-10 waits for that lane's staged race (R3W-09's note).
 
 ### R3W-17 Landed variant of the ghost map vessel primitive
 

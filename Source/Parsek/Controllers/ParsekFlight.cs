@@ -1569,6 +1569,8 @@ namespace Parsek
 
             // Phase 6d: Ghost labels on chain ghost GOs (no-op when ghost GOs are null)
             SpawnHost.DrawGhostLabels();
+            if (!uiHiddenByF2)
+                rivalLane?.DrawLabels();
 
             if (showUI && !parsekDialogOpen)
             {
