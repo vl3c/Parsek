@@ -78,7 +78,7 @@
         <div class="two">
           <p>
             <span
-              ><b>Planned rules.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
+              ><b>Optimized.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
               circles until the next stop is in place. It may use up to 2% extra fuel for it. A planet and its own
               moon: the whole path is turned round the planet to where the moon is now, so the ship leaves whenever both
               ends stand to each other as in the recorded flight. A trip with an end on the ground of the same body is
@@ -90,25 +90,15 @@
           <p>
             <span
               ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
-              the ship circles as in the planned rules, and again on the way to a third station. On every other route
+              the ship circles as in the optimized view, and again on the way to a third station. On every other route
               the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
               recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with recorded test flights of the game. In ten of them all launch and dock times
               agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here. In five
               more, between two stations, the launches the game planned and the number of laps
               are the same when the check uses the real orbits of the stations.
               Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ: this view draws
-              every station orbit round, and in the game a flight recorded with waiting laps on the way can also circle there. <b>Looped missions</b> do not circle: between two stations they wait until
-              Station B is back at its recorded place, and the ship can leave where Station A is not.</span
-            >
-          </p>
-          <p>
-            <span
-              ><b>Planned for looped missions.</b> This page draws supply routes. A looped mission is meant to keep the
-              shape that was flown and only be shifted or turned to fit. Between two stations it waits until both stand to
-              each other as in the flight, then the whole flight is turned, with no circling. If they never line up, only
-              Station B is timed. Every long wait in orbit is cut to about one lap, and a wait on the ground to about 10
-              seconds, unless a landing, a dock or a launch window needs more. All rules, situation by situation, are in
-              docs/dev/route-and-loop-rules.md of the Parsek repository.</span
+              every station orbit round, and in the game the ship can start to circle at other moments of your recorded flight too. <b>Looped missions</b> do not circle: between two stations they wait until
+              Station B is back at its recorded place, and the ship can leave where Station A is not. They keep the path as it was flown; only supply routes get the optimized one.</span
             >
           </p>
           <p>
@@ -219,7 +209,7 @@
         <div class="two">
           <p>
             <span
-              ><b>Around one body.</b> Only the two stations matter. The ship circles on its way until B is in place. That takes hours or a few days, unless both orbits are almost equally high.</span
+              ><b>Around one body.</b> Only the two stations matter. The ship circles until B is in place. That takes hours or a few days, unless both orbits are almost equally high.</span
             >
           </p>
           <p>
@@ -256,7 +246,7 @@
         <ul class="steps">
           <li>
             <b>Turned paths are not shown here:</b> trips between a planet and its own moon wait in this view until the
-            moon is back in its place. "Whole routes" shows them with the planned rules.
+            moon is back in its place. "Whole routes" shows them under "Optimized".
           </li>
           <li>
             <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is what supply routes do today, for one body. Looped missions do not circle yet.

@@ -1,7 +1,7 @@
 // ---- whole routes: the page part
 const E = (i) => document.getElementById(i),
   MO = [
-    ["plan", "Planned rules"],
+    ["plan", "Optimized"],
     ["old", "Today's game"],
   ];
 let ST = [],

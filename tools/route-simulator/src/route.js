@@ -156,9 +156,9 @@ function fly(l, due) {
       ? { L: (S ? L : due) - l.s0, dock: (S ? L : due) - l.s0 + l.off, n: 0, Tp: 0, x: 0, ok: true }
       : sameGen(l.x, due - l.s0, l.e0 - l.s0);
     if (!r) return null;
-    r = { ...r, L: r.L + l.s0, dock: r.dock + l.s0, nb: 0 };
+    r = { nb: 0, ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
     r.G = r.L + l.X.up + r.n * r.Tp;
-    r.E = r.dock - l.Y.dn;
+    r.E = r.nb ? r.G + l.c.tau : r.dock - l.Y.dn;
   } else if (turns(l)) r = turned(l, due);
   else r = crossGen(l.c, due, 0, l.x);
   return r && { ...r, l, due };
@@ -320,7 +320,7 @@ function oldPlanet({ syn, span, due, day }) {
   return L;
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
-// Between two stations round one body today's game circles as the planned rules do, and circles again on the leg to a
+// Between two stations round one body today's game circles as the optimized view does, and circles again on the leg to a
 // third station. Every place after those two is flown as recorded.
 function oldCircling(R, d) {
   const o = [];
@@ -409,15 +409,38 @@ function runsOld(R, N = 12) {
           const t0 = fits[0].tol,
             w = fits.length > 1 ? t0 : 0,
             sp = Math.max(10, Math.min(...fits.map((f) => f.tol)) / 2);
-          for (let k = Math.ceil(due / tm - 1e-9), z = 0; z < 800 && L == null; z++, k++)
+          let miss = Infinity,
+            by = null;
+          for (let k = Math.ceil(due / tm - 1e-9), z = 0; z < 4096 && L == null; z++, k++)
             for (let u = -w; u <= w; u += sp) {
               const s = k * tm + u;
-              if (s >= due - 1 && fits.every((f) => Math.abs(near(s, f.T)) <= f.tol)) {
+              if (s < due - 1) continue;
+              // nothing in 4,096 fits: the one with the smallest worst miss, as oldGround does
+              let e = 0,
+                ok = true,
+                st = true;
+              for (const f of fits) {
+                const g = Math.abs(near(s, f.T));
+                if (g > e) e = g;
+                if (g > f.tol) {
+                  ok = false;
+                  if (f.st) st = false;
+                }
+              }
+              if (ok) {
                 L = s;
                 break;
               }
+              if (st && e < miss) {
+                miss = e;
+                by = s;
+              }
             }
-          if (L == null) break;
+          if (L == null) {
+            if (by == null) break;
+            L = by;
+            nf = true;
+          }
         }
       }
     } else if (tl) {

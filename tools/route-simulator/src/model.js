@@ -108,10 +108,28 @@ function same(body, A, Bo, tilt = 0, turn = 0, leave = A[0]) {
   c.lim = lims(c);
   return c;
 }
-// Where the ship can circle: at D, on any orbit between A's and the trip's. Not at the other end: the trip is one half lap,
-// and there the ship is beside B's place already. (A flight recorded with whole laps on the way has one more place, see
-// check/flown-lanes.js.) lo, hi: the speeds of the recorded flight at the place.
-const places = (c) => [reach(c, { r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) })];
+// Where the ship can circle: at D, on any orbit between A's and the trip's, or on the trip just before it meets B. The game
+// takes any moment of the recorded trip that is on record, but none beside B (nearer than 2.5 km). A coast in time warp is
+// on record only where it starts and ends, so the page takes the ship out of warp a minute before the meeting: a fast one
+// has its place there, and in a slow one, between two orbits of almost one height, the ship is beside B by then.
+// lo, hi: the speeds of the recorded flight at the place.
+const OUT = 60,
+  BESIDE = 2500;
+function places(c) {
+  const h = Math.sqrt(c.mu * c.aB * (1 - c.eB * c.eB)),
+    vM = Math.sqrt(c.mu * (2 / c.rM - 1 / c.at)),
+    // B at M: along its way, up or down, and out of the ship's plane
+    along = h / c.rM,
+    up = (c.mu / h) * c.eB * Math.sin(c.nM),
+    pass = Math.hypot(along * Math.cos(c.tilt) - vM, along * Math.sin(c.tilt), up),
+    o = [{ r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) }];
+  if (pass * OUT > BESIDE) {
+    const r = c.rM + 0.5 * (vM * vM - c.mu / c.rM) * (OUT * OUT) / c.rM,
+      v = Math.sqrt(c.mu * (2 / r - 1 / c.at));
+    o.push({ r, lo: v, hi: v });
+  }
+  return o.map((p) => reach(c, p));
+}
 // la: the laps a place allows, each burn changing the speed by half the limit, on an orbit that stays out of the air. As in
 // the game, a body without air has no lower limit but its ground.
 const AIR = ["Sun", "Eve", "Kerbin", "Duna", "Jool", "Laythe"];
@@ -129,14 +147,14 @@ function lims(c) {
 function smaOf(c, T) {
   return Math.cbrt(c.mu * (T / TAU) ** 2);
 }
-// the extra fuel of an orbit with a lap of Tp; null when no place allows it
+// the extra fuel of an orbit with a lap of Tp, and the place it is flown at; null when no place allows it
 function cost(c, Tp) {
   let b = null;
-  c.pl.forEach((p) => {
+  c.pl.forEach((p, i) => {
     if (Tp < p.la[0] - 1e-6 || Tp > p.la[1] + 1e-6) return;
     const v = Math.sqrt(c.mu * (2 / p.r - 1 / smaOf(c, Tp))),
       x = Math.round(200 * Math.max(0, p.lo - v, v - p.hi)) / 100;
-    if (b == null || x < b) b = x;
+    if (!b || x < b[0]) b = [x, i];
   });
   return b;
 }
@@ -151,7 +169,7 @@ function sameGen(c, due, ph) {
     for (let k = Math.floor((dock - c.tau + e0) / c.TA); k >= k0; k--) {
       const E = dock - c.tau - k * c.TA;
       if (Math.abs(E) <= e0) {
-        b = { x: 0, n: 0, k, Tp: 0 };
+        b = { x: 0, n: 0, k, Tp: 0, at: 0 };
         break;
       }
       const n0 = Math.max(1, Math.ceil(E / lim[1] - 1e-12));
@@ -159,13 +177,16 @@ function sameGen(c, due, ph) {
       for (let n = n0; n <= Math.min(400, Math.floor(E / lim[0] + 1e-12)); n++) {
         const x = cost(c, E / n);
         // the least fuel, then the fewest laps, then the latest launch
-        if (x != null && (!b || x < b.x || (x == b.x && n < b.n))) b = { x, n, k, Tp: E / n };
-        if (x === 0) break;
+        if (x && (!b || x[0] < b.x || (x[0] == b.x && n < b.n))) b = { x: x[0], n, k, Tp: E / n, at: x[1] };
+        if (x && !x[0]) break;
       }
     }
     if (!b) continue;
-    const L = b.k * c.TA;
-    return { L, G: b.n ? dock - c.tau : L, E: dock, dock, n: b.n, x: b.x, Tp: b.Tp, nb: 0, ok: true };
+    const L = b.k * c.TA,
+      r = { L, dock, x: b.x, ok: true };
+    if (!b.n) return { ...r, G: L, E: dock, n: 0, Tp: 0, nb: 0 };
+    if (b.at) return { ...r, G: L, E: L + c.tau, n: 0, Tp: 0, nb: b.n, Tb: b.Tp };
+    return { ...r, G: dock - c.tau, E: dock, n: b.n, Tp: b.Tp, nb: 0 };
   }
   return null;
 }

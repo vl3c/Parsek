@@ -1194,7 +1194,7 @@ Status 2026-12-23: built and switched on, the fuel charge (rule 7) with it. Sums
 
 ### 8.4 Two stations round different bodies
 
-**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets and sibling moons by their transfer window, a planet and its own moon by the moon back in its recorded place, and Station A is not timed.
+**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets by their transfer window, a planet and its own moon by the moon back in its recorded place, two moons of one planet by both moons back in their recorded places, and Station A is not timed.
 
 1. The two bodies decide when the trip can be flown: two planets or two moons of one planet once per transfer window, a planet and its own moon once per lap of the moon.
 2. The ship leaves the real Station A and circles round A's body until that moment, then flies to the other body.

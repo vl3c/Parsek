@@ -172,7 +172,7 @@ Player's rules: design doc 8.4. What it needs here, after G6:
 
 | Step | What |
 |---|---|
-| H1 | The window of the pair as the base of the grid: re-aimed windows (two planets, two moons of one planet) or the moon back in place (a planet and its own moon). Station A must become a constraint of these flights; today only the destination is one |
+| H1 | The window of the pair as the base of the grid: re-aimed windows (two planets), the moon back in place (a planet and its own moon) or both moons back in place (two moons of one planet). Station A must become a constraint of these flights; today only the destination is one |
 | H2 | Circling at A: the laps between A's undock and the departure, so that the ship leaves the real A and departs at the window. Free: a longer wait has a longer lap to choose from |
 | H3 | Circling at B: the same between the arrival and the dock |
 | H4 | A trip from or to a moon of another planet: departure and arrival a little early or late, within 2% of the trip's fuel, so that the moon is in place. Belongs to the re-aim solver (track S) |

@@ -163,8 +163,8 @@ ck("RVR-30 dock", 412.62 + 61.64, 474.26, 0.1);
     runs.forEach(([due, launch, n, Tp], i) => {
       const r = sameGen(c, due - UT0, lead - ahead);
       ck(`${id} launch ${i + 1}`, r.L + UT0, launch, 1);
-      ck(`${id} laps ${i + 1}`, r.n, n, 0);
-      if (n) ck(`${id} lap time ${i + 1}`, r.Tp, Tp, 1.5);
+      ck(`${id} laps ${i + 1}`, r.n + r.nb, n, 0);
+      if (n) ck(`${id} lap time ${i + 1}`, r.Tp || r.Tb, Tp, 1.5);
       ck(`${id} dock ${i + 1}`, r.dock + UT0, launch + lead + n * Tp, n ? 2 : slack(c));
     });
   };
