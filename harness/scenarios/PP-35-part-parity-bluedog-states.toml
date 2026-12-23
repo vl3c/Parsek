@@ -20,8 +20,8 @@ tier = "operator"
 # plugins it bundles (ModuleSimpleAdjustableFairing, ModuleBdbJettison,
 # ModuleBdbDecouplerAnimation, ModuleBdbAnimatedEngine, ModuleBdbSymmetricalPart,
 # DMModuleScienceAnimateGeneric, ModuleAdvancedLookAtConstraint, ModuleDeployableEngine).
-# None derives from a stock family that PartParityStateRules plans, so in-game cells on real
-# spawned parts have to check them, as PP-29's closing batch does.
+# None derives from a stock family that PartParityStateRules plans, so the closing PartPacks
+# batch checks them, one ghost of every loaded part that carries one.
 #
 # WHY A SAMPLE. About 580 parts have a stock state module; all of them would take 25 to 40
 # minutes. `shard=1/6` takes every sixth case of the name order, so it spreads over all the
@@ -73,6 +73,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp35", op = "run", source = "Bluedog_DB", states = "all", shard = "1/6", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp35", op = "run", source = "Bluedog_DB", states = "all", shard = "1/6", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp35", op = "run", source = "Bluedog_DB", states = "all", shard = "1/6", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The packs' own modules, which the sweep does not plan.
+  { cmd = "RunTests",   args = { category = "PartPacks" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -98,15 +100,18 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp35 elapsed=[0-9.]+s label=pp35 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # Never flown: the total is exact, the split regexed (a cell skips when no installed pack
+  # carries its modules).
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=PartPacks scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 3 run steps) come to 2160 s;
+# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 3 run steps, the in-game batch 300) come to 2460 s;
 # the rest is the slower boot of the modded install.
-budgetSeconds = 2460
+budgetSeconds = 2760
 
 [retry]
 policy = "none"

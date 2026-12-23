@@ -37,7 +37,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 76 implemented): `CleanVessel`
 - Dimension values (2 of 254 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (6 of 178 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
+- In-game test categories (6 of 179 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
 
 ## Lanes per family
 
@@ -784,7 +784,7 @@ Lanes per family (rows) per timeline operation (columns).
 | RecordingState | 334 | RF 28, V 23, FW 20, QL 20, LAB 14, EVA 13, MINE 13, VN 12, CS 11 +77 |
 | MissionMark | 331 | RW 28, EVA 20, LAB 17, MINE 13, SPW 11, CS 10, QL 10, IR 9, RLH 9 +99 |
 | StartRecording | 293 | B 26, RW 26, EVA 21, LAB 14, MINE 13, QL 9, RLH 9, SPW 9, VN 8 +79 |
-| RunTests | 265 | H 71, RW 27, CS 10, V 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, PP 4 +66 |
+| RunTests | 268 | H 71, RW 27, CS 10, V 10, SPW 9, L 8, PP 7, CN 6, LT 5, S 5, FAR 4 +66 |
 | CommitTree | 261 | RW 27, EVA 20, QL 13, MINE 10, L 9, SPW 9, VN 9, CS 8, LAB 8, B 7 +76 |
 | ListHandles | 241 | RF 23, QL 20, EVA 17, MINE 13, CI 12, SPW 11, VN 11, IR 9, LAB 9 +61 |
 | TimeJump | 163 | V 44, RVR 17, FW 12, RF 9, TP 8, IR 6, QL 6, GUI 5, H 5, MINE 5 +30 |
@@ -853,7 +853,7 @@ Lanes per family (rows) per timeline operation (columns).
 
 ## Lanes per in-game test category
 
-Categories named by `RunTests` steps (`(all)`: a step with no category). 265 lanes run at least one batch.
+Categories named by `RunTests` steps (`(all)`: a step with no category). 268 lanes run at least one batch.
 
 | category | lanes | lane ids |
 |---|---|---|
@@ -867,6 +867,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 265 lan
 | RecordingInvariants | 4 | H5-invariants-corpus, QL-18-loaded-save-keeps-bg-member-orbit +2 |
 | FlightGhostPosition | 3 | EVA-17-orbit-jetpack-hop-rewind, GPOS-1-kerbalx-ascent-ghost-position +1 |
 | Missions | 3 | H54-missions, LT-4-long-tail-route-flight, M1-mission-loop-unit |
+| PartPacks | 3 | PP-31-part-parity-planes-states, PP-33-part-parity-rockets-states +1 |
 | StandaloneLoopMap | 3 | SLM-1-standalone-loop-map-position, SLM-1T-standalone-loop-ts-position +1 |
 | ClockJumpCrewLoss | 2 | SOI-4-clock-jump-other-ships, SOI-5-clock-jump-crew-loss-career |
 | Contracts | 2 | CT-1-contracts-discard-economy, LT-3-long-tail-career-flight |
@@ -2123,11 +2124,11 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | PP-29-part-parity-kpbs-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PlanetaryBaseParts | LIVE-PROVEN 2026-12-22 |
 | PP-3-part-parity-states-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
 | PP-30-part-parity-planes-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-31-part-parity-planes-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| PP-31-part-parity-planes-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PartPacks | AUTHORED 2026-12-22, NEVER FLOWN |
 | PP-32-part-parity-rockets-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-33-part-parity-rockets-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| PP-33-part-parity-rockets-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PartPacks | AUTHORED 2026-12-22, NEVER FLOWN |
 | PP-34-part-parity-bluedog-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-35-part-parity-bluedog-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| PP-35-part-parity-bluedog-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PartPacks | AUTHORED 2026-12-22, NEVER FLOWN |
 | PP-4-part-parity-states-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
 | PP-5-part-parity-chutes-stock | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |
 | PP-6-part-parity-chutes-modded | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |

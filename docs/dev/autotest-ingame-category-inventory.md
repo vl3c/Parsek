@@ -193,6 +193,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `Pipeline-Outlier` | 1 | 1 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
 | `Pipeline-Smoothing` | 4 | 4 | 0 | 0 | 0 | 1 | H18 | A |
 | `Pipeline-Terrain` | 1 | 1 | 0 | 0 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
+| `PartPacks` | 6 | 6 | 0 | 0 | 0 | 6 | PP-31-part-parity-planes-states, PP-33-part-parity-rockets-states and PP-35-part-parity-bluedog-states (authored 2026-12-23, never flown; todo PART-PACK-SUPPORT). Six FLIGHT cells, each over EVERY loaded part that carries its modules: the animation modules of Bluedog, Tundra and Firespitter on their events; adjustable fairings with their saved walls and after opening; Bluedog's shrouds and scuppers; engine nozzle extensions on the ignition; Firespitter propellers through run-up, disc and stop; mesh and texture switches on two saved choices. Each skips when no installed pack carries its modules | A |
 | `PlanetaryBaseParts` | 6 | 6 | 0 | 0 | 0 | 6 | PP-29-part-parity-kpbs-states (LIVE-PROVEN `2026-12-22_2150`, 6 / 0, pinned whole; todo KPBS-BASE-MODULES). Six FLIGHT cells over the loaded Kerbal Planetary Base Systems parts: each folding module and its light on their own events; a real spawned module pressed, read by the recorder's poll and compared with a ghost of its snapshot; each garage model; a corridor's arms with a neighbour and after it is decoupled; the garage side wall's two doors; the crossing's corner walls. Each skips without the mod | A |
 | `PlaybackControl` | 1 | 0 | 0 | 0 | 1 | 1 | H66-playback-control-isolated (ISOLATED, LIVE-PROVEN 2026-09-06, run `2026-09-06_2015`: PASS attempt 1, 74 s wall - the most expensive per cell in the wave - every verifier PASS or SKIPPED, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=PlaybackControl scene=FLIGHT` pinned whole. EXECUTED 1 of 1. Commits a synthetic keep-vessel tree over `gloops-airshow`, fast-forwards the timeline into playback past the 15 s `RewindToLaunchLeadTimeSeconds` lead, and asserts the spawn happens EXACTLY ONCE and is not replaced by a second pid - checked immediately and again after a duplicate-prevention wait. Claims D9 `fast-forward` and D6 `spawn-at-end-pid-dedup`; the unsettled guard - whether `TryBuildSyntheticKeepVesselTree` succeeds unattended, which nothing had ever run - did NOT fire) | A |
 | `PlaybackFidelity` | 12 | 12 | 0 | 0 | 0 | 12 | H36 (cell twelve, the part colours a loop cycle puts back, added 2026-12-22, flight owed; cells nine to eleven, ghost removal leaks, added 2026-12-16, flown green `2026-12-16_2106`) | A |
@@ -272,9 +273,12 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-22: **178 categories / 848 declarations**.
-Buckets **A 139 categories (514 declarations)**, **B 32 categories (314 declarations)**,
-**C 7 categories (20 declarations)**: on 2026-12-22 todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY added the
+Totals, re-derived from the table on 2026-12-23: **179 categories / 854 declarations**.
+Buckets **A 140 categories (520 declarations)**, **B 32 categories (314 declarations)**,
+**C 7 categories (20 declarations)**: on 2026-12-23 todo PART-PACK-SUPPORT added the FLIGHT
+category `PartPacks` 6 (lanes PP-31, PP-33 and PP-35) in **A** (A 139 -> 140 categories,
+514 -> 520 declarations), 178 -> 179 categories, 848 -> 854 declarations. Before it, on 2026-12-22,
+todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY added the
 SPACECENTER category `ModdedLaunchSites` 3 (lanes KKS-1 and KSW-1) in **A** (A 138 -> 139
 categories, 511 -> 514 declarations), 177 -> 178 categories, 845 -> 848 declarations. Before it, the
 same day, todo KPBS-BASE-MODULES added the FLIGHT

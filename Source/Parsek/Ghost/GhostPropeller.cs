@@ -18,8 +18,8 @@ namespace Parsek
         /// <summary>Degrees per second at full speed, and of the disc.</summary>
         public float bladeRate;
         public float discRate;
-        /// <summary>The share above which the disc stands for the blades; infinite for a propeller without one.</summary>
-        public float discFrom = float.PositiveInfinity;
+        /// <summary>The share above which the disc stands for the blades; above 1 for a propeller without one.</summary>
+        public float discFrom = 2f;
         /// <summary>The disc is part of the propeller, which then turns on at the disc's rate.</summary>
         public bool discTurnsPropeller;
         /// <summary>The exponential curve's rate per second; 0 for the straight lines below.</summary>
@@ -90,7 +90,7 @@ namespace Parsek
         /// <summary>When the segment passes <see cref="discFrom"/>; infinite when it does not.</summary>
         private double CrossingTime()
         {
-            if (float.IsInfinity(discFrom) || (startShare > discFrom) == (target > discFrom))
+            if ((startShare > discFrom) == (target > discFrom))
                 return double.PositiveInfinity;
             double left = (discFrom - target) / (startShare - target);
             return response > 0f ? -Math.Log(left) / response : RampTime * (1.0 - left);
@@ -106,7 +106,7 @@ namespace Parsek
     /// <summary>One propeller on a ghost: its motion and what it moves and shows.</summary>
     internal sealed class PropellerGhostInfo
     {
-        public PropellerMotion motion = new PropellerMotion();
+        public PropellerMotion motion;
         /// <summary>Null when an earlier propeller module of the part turns the same transform.</summary>
         public Transform propeller;
         public Quaternion propellerRest = Quaternion.identity;

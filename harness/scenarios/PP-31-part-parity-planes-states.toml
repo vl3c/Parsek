@@ -20,6 +20,7 @@ tier = "operator"
 # WHAT DOES NOT, and prints no line saying so: the packs' own modules (Firespitter's FS*
 # wheels, propellers, wings and switches, Airplane Plus' own light module, Interstellar Fuel
 # Switch), because PartParityStateRules plans stock families only.
+# The closing PartPacks batch checks those, one ghost of every loaded part that carries one.
 #
 # SIZING. About 215 parts have such a module; at 2.2 to 4 s per case that is 8 to 15
 # minutes, plus 150 s of boot, load and controls. A run step stops itself after its
@@ -69,6 +70,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp31", op = "run", source = "Mk2Expansion,Mk3Expansion,MarkIVSystem,AirplanePlus,Firespitter,InterstellarFuelSwitch,OPT,OPT_Legacy,OPT_Reconfig", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp31", op = "run", source = "Mk2Expansion,Mk3Expansion,MarkIVSystem,AirplanePlus,Firespitter,InterstellarFuelSwitch,OPT,OPT_Legacy,OPT_Reconfig", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp31", op = "run", source = "Mk2Expansion,Mk3Expansion,MarkIVSystem,AirplanePlus,Firespitter,InterstellarFuelSwitch,OPT,OPT_Legacy,OPT_Reconfig", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The packs' own modules, which the sweep does not plan.
+  { cmd = "RunTests",   args = { category = "PartPacks" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -94,15 +97,18 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp31 elapsed=[0-9.]+s label=pp31 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # Never flown: the total is exact, the split regexed (a cell skips when no installed pack
+  # carries its modules).
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=PartPacks scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 4 run steps) come to 2700 s;
+# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 4 run steps, the in-game batch 300) come to 3000 s;
 # the rest is the slower boot of the modded install.
-budgetSeconds = 2880
+budgetSeconds = 3180
 
 [retry]
 policy = "none"

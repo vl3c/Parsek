@@ -5224,9 +5224,15 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PP-29-part-parity-kpbs-states ENTERED on 2026-12-22 (todo KPBS-BASE-MODULES: the
     # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
+    # PP-31 / PP-33 / PP-35 ENTERED on 2026-12-23 (todo PART-PACK-SUPPORT: the PartPacks
+    # category, `total=6` literal with the split regexed; a cell skips when no installed pack
+    # carries its modules). Not H-series ids. They leave on their first green flights.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
+        "PP-31-part-parity-planes-states",
+        "PP-33-part-parity-rockets-states",
+        "PP-35-part-parity-bluedog-states",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 

@@ -105,7 +105,7 @@ namespace Parsek
             {
                 PartModule module = prefab.Modules[m];
                 if (module == null || module.moduleName != ModPartModuleTable.FirespitterPropellerModuleName) continue;
-                var info = new PropellerGhostInfo();
+                var info = new PropellerGhostInfo { motion = new PropellerMotion() };
                 string name = ModPartMember.ReadText(module, "propellerName");
                 Transform propeller = ResolveModPartTransform(name, modelRoot, modelNode, cloneMap, out _);
                 bool runs = stockEngine != null

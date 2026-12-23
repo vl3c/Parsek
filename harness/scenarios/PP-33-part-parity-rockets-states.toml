@@ -20,6 +20,7 @@ tier = "operator"
 # WHAT DOES NOT, and prints no line saying so: the packs' own modules
 # (SimpleAdjustableFairings, Tundra's plugin, Kerbal Reusability Expansion's
 # DeployableAeroSurfaces), because PartParityStateRules plans stock families only.
+# The closing PartPacks batch checks those, one ghost of every loaded part that carries one.
 # Parachutes need the air (`contexts=air`) and are not here.
 #
 # SIZING. About 340 parts have such a module, some of them parachutes; at 2.2 to 4 s per
@@ -71,6 +72,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp33", op = "run", source = "Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,TundraTechnologies,KerbalReusabilityExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp33", op = "run", source = "Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,TundraTechnologies,KerbalReusabilityExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp33", op = "run", source = "Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,TundraTechnologies,KerbalReusabilityExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The packs' own modules, which the sweep does not plan.
+  { cmd = "RunTests",   args = { category = "PartPacks" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -96,15 +99,18 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp33 elapsed=[0-9.]+s label=pp33 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # Never flown: the total is exact, the split regexed (a cell skips when no installed pack
+  # carries its modules).
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=PartPacks scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 5 run steps) come to 3240 s;
+# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 5 run steps, the in-game batch 300) come to 3540 s;
 # the rest is the slower boot of the modded install.
-budgetSeconds = 3420
+budgetSeconds = 3720
 
 [retry]
 policy = "none"
