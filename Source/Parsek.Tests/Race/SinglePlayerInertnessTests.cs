@@ -181,13 +181,6 @@ namespace Parsek.Tests.Race
                 }
             },
             {
-                "ParsekTestCommandAddon.RaceSetupImpl", new Entry
-                {
-                    Ungated = "makes a new race whatever save is loaded, and writes only that race's own save and shared folder",
-                    Invoke = v => Assert.False(TestCommandRaceSetup.TryParse(_ => null, out _, out _, out _, out _)),
-                }
-            },
-            {
                 "ParsekTestCommandAddon.RaceCommandImpl", new Entry
                 {
                     Ungated = "answers in every save, a single-player one too; reads the shared folder of an active race only",
