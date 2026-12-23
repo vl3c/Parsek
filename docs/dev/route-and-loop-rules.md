@@ -46,7 +46,9 @@ section says where, for every situation below and for any new one. Each line say
 4. Circle at the target, until the station comes round or the landing place has turned under the ship
    (decided, 12-23 20:17 and 20:21).
 
-It never stands still at the edge of a planet's space: a real ship cannot do that (decided, 12-23 20:21).
+Between planets, a recording that has no orbit at one end is aimed instead: the new path leaves or arrives when the ground
+there is in the right spot (decided, 12-23 20:23). It never stands still at the edge of a planet's space: a real ship
+cannot do that (decided, 12-23 20:21).
 
 **As flown (loops)**, the first one that is possible:
 
@@ -64,12 +66,12 @@ Edge cases, by what the recording shows at each end:
 | The recording | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | Leaves the ground, circles, then goes to another planet | Laps in that orbit, the rest at the edge. Decided. | Launches with its ground back in place, then laps in that orbit. Decided (examples 7 and 8). |
-| Leaves the ground and goes directly to another planet | The edge of the launch planet's space. Decided. | Open. Proposal: leave at the launch site's best moment near the window, at most 3 hours off, on a new path aimed for that. |
+| Leaves the ground and goes directly to another planet | The edge of the launch planet's space. Decided. | Leaves at the launch site's best moment near the window, at most 3 hours off, on a new path aimed for that. Decided, 12-23 20:23. |
 | Leaves a station for another planet | Open: today the station is not timed. | Circles beside the station. Decided. |
 | Leaves a moon for another planet | The moon has to be back in its place first. From Minmus decided, 12-22 18:03. | Open. The simulator takes the cheapest path of each window that has the moon in place. |
 | Arrives in orbit, then docks | Laps in that orbit, the rest at the edge of the target's space. Decided. | Laps until the station comes round. Decided. |
 | Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided (example 8). |
-| Arrives and lands directly, with no orbit | The edge of the target's space. Decided. | Open. Proposal: aim the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turn the recorded approach round the planet to match. Less than 1 m/s for Duna, Eve, Dres, Laythe and Eeloo with round, flat orbits; to be checked with the real ones. Moho turns too slowly for it: an orbit before the landing. |
+| Arrives and lands directly, with no orbit | The edge of the target's space. Decided. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: an orbit before the landing. Decided, 12-23 20:23. The page's model gives less than 1 m/s for Duna, Eve, Dres, Laythe and Eeloo with round, flat orbits; to be checked with the real ones. |
 | Lands on a body that always shows its planet the same side (Mun, Minmus, Ike) | Nothing to wait for on arrival from that planet. | The same. |
 | Arrives at a moon of another planet | The edge, until the moon is there. | Laps cannot bring the moon into place. Open. The simulator takes the cheapest path of each window that has the moon in place. |
 | Stays round one planet (its stations, its ground, its moons) | Never the edge: it waits before it leaves. | Never the edge: turn, wait docked, or circle. |
