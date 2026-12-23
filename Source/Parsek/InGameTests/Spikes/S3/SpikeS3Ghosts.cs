@@ -37,6 +37,7 @@ namespace Parsek.InGameTests.Spikes.S3
             internal readonly List<Material> Owned = new List<Material>();         // swapped copies
             internal readonly List<GameObject> Dressed = new List<GameObject>();   // row B
             internal readonly List<string> DressedLabels = new List<string>();
+            internal readonly List<GameObject> Close = new List<GameObject>();     // the close row
             internal uint NextPid = PidBase;
         }
 
@@ -237,12 +238,68 @@ namespace Parsek.InGameTests.Spikes.S3
                 yield return null;
                 IEnumerator b = Capture("s3-ghosts-back");
                 while (b.MoveNext()) yield return b.Current;
+                foreach (GameObject g in run.Kept) if (g != null) g.SetActive(false);
+                foreach (GameObject g in run.Dressed) if (g != null) g.SetActive(false);
+                BuildClose(run);
+                foreach (float turn in new[] { 0f, 180f })
+                {
+                    PlaceClose(run, cam, turn);
+                    yield return null;
+                    yield return null;
+                    IEnumerator c = Capture(turn > 0f ? "s3-close-back" : "s3-close-front");
+                    while (c.MoveNext()) yield return c.Current;
+                }
             }
             finally
             {
                 if (hidden) GameEvents.onShowUI.Fire();
                 Cleanup(run);
             }
+        }
+
+        // The close row: stock's own base-suit variants next to the expansion suits they may
+        // stand in for. "part|combo"; without a combo the part keeps its prefab texture.
+        private static readonly string[] CloseRow =
+        {
+            "kerbalEVA|default_male_2", "kerbalEVA|default_male_3", "kerbalEVAVintage|",
+            "kerbalEVA|default_male_0", "kerbalEVAFuture|", "kerbalEVASlimSuit|"
+        };
+
+        private static void BuildClose(Run run)
+        {
+            SuitCombos combos = SpikeS3Looks.FindCombos();
+            foreach (string entry in CloseRow)
+            {
+                string part = entry.Split('|')[0], combo = entry.Split('|')[1];
+                GameObject g = null;
+                bool ok = true;
+                try
+                {
+                    AvailablePart ap = GhostVisualBuilder.ResolveAvailablePart(part);
+                    g = Build(part, run.NextPid++);
+                    if (g != null && combo.Length > 0)
+                    {
+                        SuitCombo c = combos != null ? combos.GetCombo(combo) : null;
+                        // A stock combo's own texture takes the scale (1, 1), as in stock
+                        // KerbalEVA.SetDefaultTextures; only a GameDatabase texture is flipped.
+                        ok = c != null && Swap(g, RolesOf(ap.partPrefab), c.defaultSuitTexture,
+                            c.defaultNormalTexture, run.Owned, 1f).TextureOk;
+                    }
+                }
+                catch (Exception ex) { LogThrow("close", part, ex); }
+                if (g != null) run.Close.Add(g);
+                ParsekLog.Info(Tag, SpikeS3Format.Line("ghost close", "part", part, "combo", combo,
+                    "shown", SpikeS3Format.B(g != null), "textureOk", SpikeS3Format.B(ok)));
+            }
+        }
+
+        private static void PlaceClose(Run run, Camera cam, float turnDegrees)
+        {
+            Transform ct = cam.transform;
+            Quaternion face = Quaternion.AngleAxis(turnDegrees, ct.up) * Quaternion.LookRotation(-ct.forward, ct.up);
+            for (int i = 0; i < run.Close.Count; i++)
+                Put(run.Close[i], ct.position + ct.forward * 3.5f
+                    + ct.right * (float)SpikeS3Format.RowOffset(i, run.Close.Count, 0.95), face);
         }
 
         private static void Place(Run run, Camera cam, float turnDegrees)
@@ -310,9 +367,11 @@ namespace Parsek.InGameTests.Spikes.S3
         {
             foreach (GameObject g in run.Kept) if (g != null) UnityEngine.Object.Destroy(g);
             foreach (GameObject g in run.Dressed) if (g != null) UnityEngine.Object.Destroy(g);
+            foreach (GameObject g in run.Close) if (g != null) UnityEngine.Object.Destroy(g);
             foreach (Material m in run.Owned) if (m != null) UnityEngine.Object.Destroy(m);
             run.Kept.Clear();
             run.Dressed.Clear();
+            run.Close.Clear();
             run.Owned.Clear();
         }
 
@@ -348,7 +407,8 @@ namespace Parsek.InGameTests.Spikes.S3
             return r;
         }
 
-        private static SwapStats Swap(GameObject root, Roles roles, Texture tex, Texture nrm, List<Material> owned)
+        private static SwapStats Swap(GameObject root, Roles roles, Texture tex, Texture nrm, List<Material> owned,
+            float scaleY = -1f)
         {
             var s = new SwapStats();
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
@@ -369,12 +429,12 @@ namespace Parsek.InGameTests.Spikes.S3
                     if (tex != null)
                     {
                         c.mainTexture = tex;
-                        c.mainTextureScale = new Vector2(1f, -1f);
+                        c.mainTextureScale = new Vector2(1f, scaleY);
                     }
                     if (nrm != null && c.HasProperty("_BumpMap"))
                     {
                         c.SetTexture("_BumpMap", nrm);
-                        c.SetTextureScale("_BumpMap", new Vector2(1f, -1f));
+                        c.SetTextureScale("_BumpMap", new Vector2(1f, scaleY));
                     }
                     if (tex == null || c.mainTexture != tex) s.TextureOk = false;
                 }

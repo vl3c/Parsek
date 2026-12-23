@@ -42,6 +42,8 @@ namespace Parsek.InGameTests.Spikes.S3
         private readonly Dictionary<string, float> evaSeen = new Dictionary<string, float>();
         private readonly HashSet<string> evaLogged = new HashSet<string>();
         private const float EvaSettleSeconds = 2f;
+        private const float EvaPictureDistance = 3f; // stock FlightCamera.minDistance
+        private float distanceBeforeEva;
 
         // ------------------------------------------------------------------ apply
 
@@ -95,6 +97,7 @@ namespace Parsek.InGameTests.Spikes.S3
                 else if (HighLogic.LoadedSceneIsFlight)
                 {
                     PollEva();
+                    MoveCameraToEva();
                 }
             }
             catch (Exception ex)
@@ -119,6 +122,25 @@ namespace Parsek.InGameTests.Spikes.S3
             Destroy(dialog);
             ParsekLog.Info(Tag, SpikeS3Format.Line("expansion advert closed", "lock", lockId,
                 "scene", HighLogic.LoadedScene.ToString()));
+        }
+
+        // The lane photographs an EVA kerbal; at the stock distance he is a few pixels high.
+        private void MoveCameraToEva()
+        {
+            Vessel v = FlightGlobals.ActiveVessel;
+            FlightCamera cam = FlightCamera.fetch;
+            if (v == null || cam == null) return;
+            if (v.isEVA)
+            {
+                if (cam.Distance <= EvaPictureDistance + 0.1f) return;
+                if (distanceBeforeEva <= 0f) distanceBeforeEva = cam.Distance;
+                cam.SetDistanceImmediate(EvaPictureDistance);
+            }
+            else if (distanceBeforeEva > 0f)
+            {
+                cam.SetDistanceImmediate(distanceBeforeEva);
+                distanceBeforeEva = 0f;
+            }
         }
 
         // Logs every EVA kerbal once, with what stock actually put on it.
@@ -753,12 +775,29 @@ namespace Parsek.InGameTests.Spikes.S3
         public IEnumerator PhotographIva()
         {
             if (!Armed()) { InGameAssert.Skip("PARSEK_SPIKE does not name S3"); yield break; }
+            // Stock CameraManager.SetCameraIVA refuses until a crew member's Kerbal is spawned and
+            // alive, which is after the launch reports done; the loading screen is still up then.
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (!AnyCrewSpawned() && Time.realtimeSinceStartup < deadline) yield return null;
+            InGameAssert.IsTrue(AnyCrewSpawned(), "no crew member spawned inside the pod within 30 s");
+            yield return new WaitForSecondsRealtime(3f);
+            IEnumerator outside = SpikeShot.Take(SpikeS3Format.SpikeId, "s3-flight-phase1");
+            while (outside.MoveNext()) yield return outside.Current;
             InGameAssert.IsTrue(CameraManager.Instance.SetCameraIVA(), "stock refused the inside view");
             yield return new WaitForSecondsRealtime(3f);
             IEnumerator shot = SpikeShot.Take(SpikeS3Format.SpikeId, "s3-iva-phase1");
             while (shot.MoveNext()) yield return shot.Current;
             CameraManager.Instance.SetCameraFlight();
             yield return null;
+        }
+
+        private static bool AnyCrewSpawned()
+        {
+            Vessel v = FlightGlobals.ActiveVessel;
+            if (v == null) return false;
+            foreach (ProtoCrewMember p in v.GetVesselCrew())
+                if (p.KerbalRef != null && p.KerbalRef.state == Kerbal.States.ALIVE) return true;
+            return false;
         }
 
         private static void DressAndSave(int phase)

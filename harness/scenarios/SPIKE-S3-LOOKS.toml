@@ -29,7 +29,7 @@ steps = [
   # No close step: starting a test batch closes the Astronaut Complex by itself.
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Kerbal X" }, expect = "OK", budget = 180 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 240 },
-  { cmd = "CaptureScreenshot", args = { label = "s3-flight-phase1" }, expect = "OK" },
+  # SpikeS3Iva also takes s3-flight-phase1: right after the launch the loading screen is still up.
   { cmd = "RunTests", args = { category = "SpikeS3Iva" }, expect = "OK", budget = 300 },
   { cmd = "RunTests", args = { category = "SpikeS3" }, expect = "OK", budget = 300 },
   { cmd = "EvaExit", args = { kerbal = "Jebediah Kerman", settleSeconds = "4" }, expect = "OK", budget = 120 },
