@@ -24,18 +24,16 @@ trip between planets is a separate rule, "which can use more or less fuel than w
 mission did; i consider them separate" (19:51Z). The player sees the time between deliveries when
 creating a route: a slingshot route may have a window only every 6 years.
 
-This replaces two rulings of the same evening: that new routes start on a separate cleaner path
-(19:51Z), and that a route skips the orbit round Duna on the way to Ike (20:36Z).
+This replaces three rulings of the same evening: that new routes start on a separate cleaner path
+(19:51Z), that a drop-down per route picks between the two (19:49Z), and that a route skips the orbit round Duna on the way to Ike (20:36Z).
 
 The rules of each situation, with their dates and what is still open, are in
 `docs/dev/route-and-loop-rules.md` and only there. For the code this means:
 
-- One set of rules. What differs (the circling) is a setting of the trip, never "is a route" or "is a
-  loop": "if we build both, separately but coordinated, we can choose between them later" (19:23Z).
-- The cleaner path of its own and the drop-down per route to pick it, "each will have their own
-  separate cadence probably" (19:49Z), wait until the owner still misses them (step 7). So nothing
-  is built for them now, but the launch interval of a route comes from its planned launches, not
-  from a constant.
+- One method and one set of rules. What differs, the circling, is a setting of the trip, never "is a
+  route" or "is a loop".
+- No cleaner path of its own and no drop-down: "this way we don't need to add both optimized and
+  as-flown in a dropdown, we just optimize the as-flown mission" (20:45Z).
 - Fuel, cargo, holding a run and the announced launch belong to the route. A loop pays no fuel.
 - Loops switched on before 1.0.6 and routes without the new key keep their transfer windows.
 - The simulator shows today's game and the planned path of a route. A change of a looped mission
@@ -73,7 +71,6 @@ The replay, the unit builder's member work and the path mathematics are not rewr
 | 4 | one result per launch between planets too; about 30 files read the two schedules | nothing | open |
 | 5 | the design rule in full: waits as laps in the flown orbit, aimed arrivals, planet trips from the real start station, turned Mun paths, exact landings after added laps, shorter waits | per rule: no more standing at the edge of a planet's space, except as the last resort | open |
 | 6 | new arcs between kept parts: from the parking orbit to the station (`ground-to-station` in the rules file); round the Sun for slingshot missions, whose parts near a planet are only turned | smoother route flights; slingshot missions loop and can be routes | open, the largest one; how far off the planets may be is not decided |
-| 7 | later, only if the owner still misses it: a cleaner path of its own for a route, and the drop-down to pick it | the choice, in the Logistics window | not planned now |
 
 The time between deliveries at the creation of a route belongs to step 4, where the launches of a
 planet trip become known one by one; first check what the window shows today.
