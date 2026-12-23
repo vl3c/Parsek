@@ -135,7 +135,9 @@ report; headline values only here.
   `ListHandles kind=sites` in a single-player save (RACE-0, multiplayer T-07), the
   values a restored stock Kerbin is compared against after a race save. RACE-20
   (T-44) claims no value: a save with no race mark logs only the race gate's idle
-  line in flight, at the Space Center and in the Tracking Station.
+  line in flight, at the Space Center and in the Tracking Station. SITES-1 (R2-12)
+  claims `player-sites`: the same reading in a race save of each of the four sites,
+  before a launch, in the flight and after a full-value recovery at the player's own pad.
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

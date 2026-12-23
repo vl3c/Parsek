@@ -11329,6 +11329,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "CTW-1-contract-goal-twin-withdrawn.toml": "tier=operator by MECHANISM, NOT debt: its host `career-new-goal-twin` derives from `cs-career-new`, which needs the stock-tree instance (not in the nightly instance set). Seam-only: a committed pad launch, the original 'reach space' offer accepted at the Space Center, Rewind-to-Launch, the Offered copy withdrawn by its goal key and its Accept refused (todo CONTRACT-TWIN-GUID-SEEDED-TYPES). AUTHORED 2026-11-06, NEVER FLOWN; owed: its first flight",
         "RACE-0-stock-sites-baseline.toml": "tier=operator by MECHANISM, NOT debt: a race lane (multiplayer plan test-and-harness section 4: every race lane is operator-tier and flies with `--tag race`), seam-only on `fresh-career`: `ListHandles kind=sites` reads the stock site baseline SITES-2 compares against (T-07). AUTHORED 2026-11-16; LIVE-PROVEN 2026-11-17 (`2026-11-17_0035`, first flight, PASS attempt 1, 46 s) and its measured values re-pinned from that flight's KSP.log; the confirming flight `2026-11-17_0317` red on a one-flight altitude pin, the windows were re-sized from both flights and `2026-11-17_0340` read PASS attempt 1 (52 s; flight_efficiency.py total 45 s)",
         "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
+        "SITES-1-four-sites.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created and joined three times, and in each player's save the space center, the recovery point, the pad, the runway and the ground read at the player's own site before a launch, in the flight and after a full-value recovery, with one revert at site 1 (multiplayer R2-12). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
         "GWF-1-ghost-plume-under-warp.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded, the new GhostWarpFx cell watching the Kerbal X ascent ghost through its burn at 1x, 50x and 100x rails warp with one picture per rate (owner ruling 2026-12-02, steady ghost FX at every warp). AUTHORED 2026-12-02, LIVE-PROVEN on its first flight `2026-12-02_2147` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
         "PVS-1-poodle-bells-after-staging.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded watched at 15 m through EnterWatchMode's framing args, proving PR #2876 in game (the Poodle's TwoBell resolves to DoubleBell, the Shroud1 skirt leaves with the decoupled stage) with pictures before and after staging. AUTHORED 2026-11-29, LIVE-PROVEN on its first flight `2026-11-29_1129` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
@@ -33188,12 +33189,21 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
         self.assertEqual(1, len(errs), errs)
         self.assertIn("seam step args only", errs[0])
 
-    def test_no_committed_spec_declares_the_block_or_names_the_token(self):
+    # The committed race lanes on a race folder of their own (`[fixture.race]`).
+    RACE_FOLDER_SPECS = {"SITES-1-four-sites.toml"}
+
+    def test_only_the_race_lanes_declare_the_block_or_name_the_token(self):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
             with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
                 raw = fh.read()
             with self.subTest(spec=name):
                 spec = load_toml(os.path.join(SCENARIOS_DIR, name))
+                if name in self.RACE_FOLDER_SPECS:
+                    self.assertIn("race", spec["tags"])
+                    self.assertFalse(hlib.spec_uses_pair_folder(spec))
+                    self.assertIsNotNone(hlib.spec_race_fixture(spec))
+                    self.assertIn(hlib.RACE_SHARED_TOKEN.encode("ascii"), raw)
+                    continue
                 if name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS:
                     # The paired-lane proof pair (multiplayer T-54): the pair folder only.
                     self.assertTrue(hlib.spec_uses_pair_folder(spec))
@@ -33412,11 +33422,16 @@ class SnapshotSavesSpecTests(unittest.TestCase):
         self.assertEqual(hlib.VERDICT_INVALID, invalid.verdict)
         self.assertEqual(hlib.VERDICT_PASS, hlib.classify_verdict({}, {}, {}, 1, "once").verdict)
 
-    def test_no_committed_spec_declares_snapshot_saves(self):
+    # The committed specs that name second saves, with how many.
+    SNAPSHOT_SAVES_SPECS = {"SITES-1-four-sites.toml": 4}
+
+    def test_the_committed_specs_that_declare_snapshot_saves(self):
+        found = {}
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
-            with self.subTest(spec=name):
-                self.assertNotIn(hlib.SNAPSHOT_SAVES_KEY, spec.get("fixture") or {})
+            fixture = load_toml(os.path.join(SCENARIOS_DIR, name)).get("fixture") or {}
+            if hlib.SNAPSHOT_SAVES_KEY in fixture:
+                found[name] = len(fixture[hlib.SNAPSHOT_SAVES_KEY])
+        self.assertEqual(self.SNAPSHOT_SAVES_SPECS, found)
 
 
 class RaceFolderHarnessStepSpecTests(unittest.TestCase):
@@ -33750,18 +33765,21 @@ class RaceParseRowSpecTests(unittest.TestCase):
                          "the spec in RACEPARSE_ARMED_SPECS in the commit that arms it, "
                          "citing its first armed flight")
 
-    def test_no_committed_spec_runs_the_row_today(self):
-        # The row runs only for a spec with [fixture.race]. The only committed ones are
-        # the paired-lane proof pair (multiplayer T-54, new lanes, on the pair folder),
-        # where it runs report-only; no other lane's verdict or result JSON can move.
+    def test_only_the_race_lanes_run_the_row(self):
+        # The row runs only for a spec with [fixture.race]: the lanes on a race folder of their
+        # own, and the paired-lane proof pair (multiplayer T-54, on the pair folder). It is
+        # report-only unless the lane arms it; no other lane's verdict or result JSON can move.
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             with self.subTest(spec=name):
                 if name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS:
                     self.assertTrue(hlib.spec_uses_pair_folder(spec))
+                elif name in RaceSharedFolderSpecTests.RACE_FOLDER_SPECS:
+                    self.assertIsNotNone(hlib.spec_race_fixture(spec))
                 else:
                     self.assertIsNone(hlib.spec_race_fixture(spec))
-                self.assertFalse(raceparse.race_block_declared(spec.get("expectations")))
+                if name not in self.RACEPARSE_ARMED_SPECS:
+                    self.assertFalse(raceparse.race_block_declared(spec.get("expectations")))
 
 
 class RelaunchStepTests(unittest.TestCase):

@@ -929,6 +929,13 @@ Logging (tag `RaceSites`, design section 10):
 - **Proof:** the lane; pre-registered readings in its header (a `Sites apply failed` line,
   a `ListHandles kind=sites` value off its row, a launch that lands at the stock pad in a
   slot 1-3 save). No batch, so no `INTERIM_PIN_IDS` entry.
+- **As built (2026-12-23, not flown).** The values are regex windows, as in RACE-0 (T-46's comparator does not
+  exist yet): RACE-0's measured values turned to the site and raised to its height. xUnit
+  `Sites1LaneLogTests` turns the same values by `SiteTable`, so a changed row is red there before a flight.
+  The sample table gained three points, not four patches: the pads of sites 1 to 3 (site 0's is `pad`). The
+  third reading is taken where `Recover` ends, so there is no `ExitToSpaceCenter` step. The launch is proven
+  to stand on the player's own pad by stock's recovery line, "At LaunchPad" for 100.0%: only the working
+  space center's pad carries that name (`CopiesPresent`).
 - **Registers:** `docs/dev/autotest-status.md` row; `python harness/tools/lane_catalog.py`
   (new lane, `test_lanecatalog`); `harness/coverage/registry.toml` values if a new
   dimension value is used; check open PR branches for the `SITES-` prefix before taking it

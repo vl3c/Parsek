@@ -2065,9 +2065,9 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   `src=cache` reads the spawn point's own cached position (what stock spawns from),
   `transform` its transform when the cache is not set, `none` neither. `sample<j>` is the
   terrain height (`CelestialBody.TerrainAltitude`, negative allowed) at the fixed sample points
-  `TestCommandSitesReadback.SamplePoints`, today `pad` (-0.0972, -74.5575), `runwayWest`
-  (-0.0502, -74.7300) and `runwayEast` (-0.0502, -74.5000); R2-12 adds the race sites'
-  patches. Degrees are `F7` and metres `F3`, invariant: the positions come from world
+  `TestCommandSitesReadback.SamplePoints`: `pad` (-0.0972, -74.5575), `runwayWest`
+  (-0.0502, -74.7300) and `runwayEast` (-0.0502, -74.5000), then `siteOnePad`, `siteTwoPad` and
+  `siteThreePad`, the pads of race sites 1 to 3 off `SiteTable` (R2-12). Degrees are `F7` and metres `F3`, invariant: the positions come from world
   transforms whose last bits move with the floating origin, so a round-trip format could not
   be pinned. A value that cannot be read is `none`; nothing is refreshed or written (no stock
   cache is recomputed by the read). Any scene. The summary line gains ` body=<b>
