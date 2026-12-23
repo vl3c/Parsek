@@ -49,6 +49,8 @@ namespace Parsek
         /// <summary>Where the flight ended, when it ended on a surface.</summary>
         public SurfacePosition? TerminalPosition;
         public SurfacePosition? SurfacePos;
+        /// <summary>Where on the ground the flight ended; null when the file gives no such place.</summary>
+        internal SurfacePosition? EndPlace => TerminalPosition ?? SurfacePos;
         /// <summary>Terrain height under the end, NaN when unknown (as on an own recording).</summary>
         public double TerrainHeightAtEnd;
         public RecordingEndpointPhase EndpointPhase;
@@ -285,7 +287,7 @@ namespace Parsek
             }
             // The points stop short of the end when the last stretch could not be placed. The craft did not stay
             // there, and maybe it was still in the air.
-            SurfacePosition place = RivalLeftover.PlaceOf(header).Value;
+            SurfacePosition place = header.EndPlace.Value;
             double radius = bodies(place.body)?.Rotation.Radius ?? double.NaN;
             TrajectoryPoint last = points.Count > 0 ? points[points.Count - 1] : default(TrajectoryPoint);
             bool isThere = points.Count > 0 && string.Equals(last.bodyName, place.body, StringComparison.Ordinal)

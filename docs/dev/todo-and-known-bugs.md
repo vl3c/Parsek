@@ -2088,6 +2088,10 @@ Known limits, each minor:
   `BallisticExtrapolator`, once, when the store is built.
 - The two airfields' circles hide what a rival parked up to 2 km from the strip. Next: measure the strips' ends in the
   game and use strips, as for the runways.
+- Above 50x warp, a lander left on the ground counts as a moving ghost, so with more than three ghosts near the
+  player it is hidden with them until the warp is over (`GhostPlaybackLogic.IsSurfaceStationaryAtPlaybackUT` knows
+  a parked ghost by its track section, and a leftover is past its last one).
+- At most 300 leftovers of one rival are shown (`notLeft[too-many]`).
 
 ## GHOST-ROW-MET-FROM-BUILD: a ghost's Tracking Station row counts its mission time from the moment its icon was built [OPEN, minor; seen on a rival's row, 2026-12-23; read in the code to hold for the player's own ghosts too]
 

@@ -35,7 +35,7 @@ namespace Parsek
             double until = Math.Min(row.UntilUT ?? OpenEndUT, OpenEndUT);
             if (StandsOnGround(header))
             {
-                SurfacePosition? place = PlaceOf(header);
+                var place = header.EndPlace;
                 if (!place.HasValue)
                     dropped = DroppedNoPlace;
                 else if (SiteTable.IsInLaunchArea(place.Value.body, place.Value.latitude, place.Value.longitude))
@@ -59,10 +59,14 @@ namespace Parsek
             VesselType type;
             // A name alone: the parser takes numbers and lists too.
             if (!string.IsNullOrEmpty(row.TypeName) && char.IsLetter(row.TypeName[0]) && Enum.TryParse(row.TypeName, out type)
-                && Enum.IsDefined(typeof(VesselType), type) && !VesselTypeKinds.IsRefused(type))
+                && IsCraft(type))
                 header.LeftoverType = type;
             return true;
         }
+
+        private static bool IsCraft(VesselType type)
+            => type == VesselType.Probe || type == VesselType.Relay || type == VesselType.Rover || type == VesselType.Lander
+                || type == VesselType.Ship || type == VesselType.Plane || type == VesselType.Station || type == VesselType.Base;
 
         // The rival's game decides what stands; an ending that leaves nothing is refused all the same. One in
         // flight is a craft on its way out of a body's reach.
@@ -72,9 +76,7 @@ namespace Parsek
 
         internal static bool StandsOnGround(RivalFlightHeader header)
             => header.TerminalStateValue == TerminalState.Landed || header.TerminalStateValue == TerminalState.Splashed
-                || !header.TerminalStateValue.HasValue && PlaceOf(header).HasValue;
-
-        internal static SurfacePosition? PlaceOf(RivalFlightHeader header) => header.TerminalPosition ?? header.SurfacePos;
+                || !header.TerminalStateValue.HasValue && header.EndPlace.HasValue;
 
         internal static OrbitSegment OrbitOf(RivalFlightHeader header, double startUT, double endUT)
         {

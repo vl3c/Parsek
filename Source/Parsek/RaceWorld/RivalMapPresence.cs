@@ -60,6 +60,7 @@ namespace Parsek
         /// <summary>A map vessel is a whole stock vessel, so a scene that begins among many flights builds
         /// them over some ticks.</summary>
         internal const int MaxCreatesPerTick = 2;
+        internal const double ListSeconds = 3.0;
 
         // The slack of the own ghosts' placement at the first and last sample.
         private const double EndSlackSeconds = 1e-6;
@@ -81,6 +82,8 @@ namespace Parsek
         private readonly Func<string, bool> isShown;
         private readonly IRivalMapVessels vessels;
         private double nextTick = double.NegativeInfinity;
+        private double nextList = double.NegativeInfinity;
+        private bool listIsOld;
 
         /// <param name="vessels">Null for those of the game.</param>
         internal RivalMapPresence(IReadOnlyList<RivalFlight> flights, RivalStyleSource styles, Func<string, bool> isShown,
@@ -155,7 +158,7 @@ namespace Parsek
                 {
                     PlaceKind = RivalMapKind.Orbit, Segment = RivalLeftover.OrbitOf(header, flight.FlightEndUT, flight.EndUT),
                 };
-            SurfacePosition place = RivalLeftover.PlaceOf(header).Value;
+            var place = header.EndPlace.Value;
             return new RivalMapPlace
             {
                 PlaceKind = RivalMapKind.Sample,
@@ -213,7 +216,8 @@ namespace Parsek
         /// that are somewhere now, moves the ones that changed orbit and removes the ones that are over.
         /// </summary>
         /// <param name="realSeconds">The clock that no time warp moves.</param>
-        /// <returns>Whether it built one.</returns>
+        /// <returns>Whether it is time for a list of the vessels to be made again. Stock makes all of its rows
+        /// new, so while more are to be built that is every <see cref="ListSeconds"/>.</returns>
         internal bool Tick(double ut, double realSeconds)
         {
             if (realSeconds < nextTick)
@@ -257,7 +261,12 @@ namespace Parsek
             if (waiting > 0)
                 ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "map-create-budget", string.Format(CultureInfo.InvariantCulture,
                     "map vessels wait for the next tick: created={0} waiting={1}", created, waiting));
-            return created > 0;
+            listIsOld |= created > 0;
+            if (!listIsOld || waiting > 0 && realSeconds < nextList)
+                return false;
+            listIsOld = false;
+            nextList = realSeconds + ListSeconds;
+            return true;
         }
 
         private void Create(Entry entry, RivalMapPlace place, double ut)

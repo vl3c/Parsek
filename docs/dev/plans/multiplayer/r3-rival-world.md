@@ -957,7 +957,10 @@ cells and stay their own pull requests; the one member that waits for a later ta
   - On the ground the header's place decides. A flight whose points stop more than 1 km from it gets a not-drawn
     window for the leftover, so the ghost is missing instead of standing in the air.
   - `RivalGhostRoom` keeps eight of its 24 places from leftovers.
-  - The `built` line says what was left out: `leftovers=N notLeft[ending|no-place|orbit|launch-area|over]=N`.
+  - The `built` line says what was left out: `leftovers=N notLeft[ending|no-place|orbit|launch-area|over|too-many]=N`.
+  - Each leftover is a stock vessel on the map with no file opened, so the cap of opened files no longer bounds them:
+    300 a rival (`RivalStore.MaxLeftoversPerRival`). While many are being built the Tracking Station's list is made
+    again every three seconds, not after each two.
   - Not followed, and written in the todo: past the edge of a sphere of influence, and encounters with a moon.
 
 ### R3W-12 Launch areas kept clear

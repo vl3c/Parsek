@@ -90,6 +90,7 @@ namespace Parsek.InGameTests
             return new TrajectoryPoint
             {
                 bodyName = vessel.mainBody.bodyName, latitude = lat, longitude = lon, altitude = alt, rotation = vessel.srfRelRotation,
+                recordedGroundClearance = double.NaN,
             };
         }
 
@@ -167,11 +168,11 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(offMap < LeftoverPlaceToleranceMeters, "Its icon is at its place, off by "
                     + offMap.ToString("F1", CultureInfo.InvariantCulture));
 
-                // Three frames each: the engine and the map drop what is over in the frame they see it.
                 foreach (double later in new[] { begin + 500.0, begin + 700.0 })
                 {
                     bool stands = !until.HasValue || later <= until.Value;
-                    for (int frame = 0; frame < 3; frame++)
+                    // The map looks every quarter of a second.
+                    for (float end = Time.realtimeSinceStartup + 0.6f; Time.realtimeSinceStartup < end;)
                     {
                         ParsekFlightRivalLane.Drive(ref lane, host, race, later, null);
                         yield return null;

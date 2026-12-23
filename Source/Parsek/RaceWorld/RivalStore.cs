@@ -29,6 +29,13 @@ namespace Parsek
         /// </summary>
         internal const int MaxTreeBytesPerRival = 2 * StandingCodec.MaxBytes;
 
+        /// <summary>
+        /// The most leftovers of one rival. Each is a vessel of stock's on the map with no file opened for it,
+        /// so nothing else would stop a made-up standing.
+        /// </summary>
+        internal const int MaxLeftoversPerRival = 300;
+        internal const string NotLeftTooMany = "too-many";
+
         private readonly List<RivalFlight> flights = new List<RivalFlight>();
         private readonly Dictionary<RivalFlight, RivalPayloadPaths> paths = new Dictionary<RivalFlight, RivalPayloadPaths>();
         private readonly Dictionary<string, StandingLook> looks = new Dictionary<string, StandingLook>(StringComparer.Ordinal);
@@ -116,6 +123,7 @@ namespace Parsek
             foreach (StandingLeftover leftover in standing.Leftovers)
                 leftovers[leftover.RecordingId] = leftover;
             int bytesLeft = MaxTreeBytesPerRival;
+            int leftoversLeft = MaxLeftoversPerRival;
             foreach (StandingTree tree in standing.Trees)
             {
                 if (!waiting.TryGetValue(tree.Id, out Dictionary<string, StandingRecording> rows))
@@ -137,9 +145,14 @@ namespace Parsek
                 foreach (RivalFlightHeader read in headers)
                 {
                     RivalFlightHeader header = read;
-                    if (leftovers.TryGetValue(header.RecordingId, out StandingLeftover leftover)
-                        && !RivalLeftover.TryAdd(ref header, leftover, bodies, out string dropped))
-                        Count(notLeft, dropped, 1);
+                    if (leftovers.TryGetValue(header.RecordingId, out StandingLeftover leftover))
+                    {
+                        string dropped = NotLeftTooMany;
+                        if (leftoversLeft > 0 && RivalLeftover.TryAdd(ref header, leftover, bodies, out dropped))
+                            leftoversLeft--;
+                        else
+                            Count(notLeft, dropped, 1);
+                    }
                     Add(header, rows[header.RecordingId], verdict.CacheDir, here, folder);
                 }
             }

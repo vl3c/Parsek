@@ -199,6 +199,24 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void LeftoversPastTheLimitOfARival_AreNotShown()
+        {
+            int count = RivalStore.MaxLeftoversPerRival + 2;
+            string[] ids = Enumerable.Range(0, count).Select(i => "f" + i.ToString("D3")).ToArray();
+            RacePlayerBuilder cy = race.Player("Cy").Fly(ids.Select((id, i) => RaceFolderBuilder.Flight(id, 10 * i, 10 * i + 5)
+                    .WithTerminalState((int)TerminalState.Orbiting).WithTerminalOrbit("Kerbin", 700000, 0.01, 5, 0, 0, 0.2, 10 * i + 5)).ToArray())
+                .Share("2026-12-22T19:20:00Z").Says(s =>
+                {
+                    s.Leftovers.Clear();
+                    s.Leftovers.AddRange(ids.Select(id => new StandingLeftover { RecordingId = id, FromUT = 0 }));
+                });
+            new RivalCacheBuilder(cy).WriteTo(folder);
+
+            Assert.Equal(count, Build().Flights.Count);
+            Assert.EndsWith(" leftovers=300 notLeft[too-many]=2", BuiltLine());
+        }
+
+        [Fact]
         public void MissionFilesPastTheLimitOfARival_AreNotRead()
         {
             var cache = new RivalCacheBuilder(ana);
