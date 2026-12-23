@@ -45,11 +45,11 @@ namespace Parsek.Tests
             Assert.Equal(66.0, r.GroundHeightMeters);
         }
 
-        /// <summary>The provisional rows (the spots spikes S4b and S5 flew); S1b replaces them.</summary>
+        /// <summary>The rows spike S1b's scan of 2026-12-23 settled.</summary>
         [Theory]
         [InlineData(1, 106.7, 135.0)]
         [InlineData(2, 18.8, 520.0)]
-        [InlineData(3, -162.3, 676.0)]
+        [InlineData(3, -166.56, 716.0)]
         public void OtherSites_AreTheStockLayoutTurnedAboutTheAxis(int slot, double centreLongitude, double height)
         {
             SiteRow s = Rows[0], r = Rows[slot];
@@ -64,6 +64,18 @@ namespace Parsek.Tests
             Assert.Equal(s.RunwayThresholdLongitude - s.CentreLongitude, r.RunwayThresholdLongitude - r.CentreLongitude, 9);
             Assert.Equal(Strip(s).Longitude - s.CentreLongitude, Strip(r).Longitude - r.CentreLongitude, 9);
             Assert.Equal(Strip(s).EndLongitude - s.CentreLongitude, Strip(r).EndLongitude - r.CentreLongitude, 9);
+        }
+
+        /// <summary>The stock KSC keeps stock's grass; the ground everywhere else is darker.</summary>
+        [Fact]
+        public void GrassTint_DarkensEverySiteButStocks()
+        {
+            foreach (SiteRow r in SiteTable.Get(RaceFormat.SiteTableKerbinEquator1))
+            {
+                Assert.Equal(r.Slot != 0, r.HasGrassTint);
+                foreach (float channel in new[] { r.GrassRed, r.GrassGreen, r.GrassBlue })
+                    Assert.InRange(channel, r.Slot == 0 ? 1f : 0.5f, r.Slot == 0 ? 1f : 0.8f);
+            }
         }
 
         [Fact]

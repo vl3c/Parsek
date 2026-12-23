@@ -185,7 +185,8 @@ namespace Parsek.Tests
     /// <summary>
     /// The placement numbers of the sites. The expected values are the ones spike S4b computed on its
     /// own and flew on 2026-12-22 (the space center stood right at all three), from the stock patch
-    /// at (157000, -3000, -570000), angle 220, offset 0.
+    /// at (157000, -3000, -570000), angle 220, offset 0. Site 3 has moved since (S1b); its values are
+    /// the same turn worked out apart from this code.
     /// </summary>
     public class SitePlacementMathTests
     {
@@ -195,7 +196,7 @@ namespace Parsek.Tests
         [InlineData(0, 157000.0, -570000.0, -140.0, 0.0)]
         [InlineData(1, -170286.672, 566172.6, 41.34, 69.0)]
         [InlineData(2, 559552.438, 190918.969, -46.56, 454.0)]
-        [InlineData(3, -563114.5, -180141.813, 132.34, 610.0)]
+        [InlineData(3, -574940.127, -137814.549, 128.08, 650.0)]
         public void ThePatchOfASite(int slot, double x, double z, double angle, double rise)
         {
             SitePlacementMath.TurnEast(157000.0, -570000.0, Site(slot).LongitudeShift, out double tx, out double tz);
@@ -211,7 +212,7 @@ namespace Parsek.Tests
         [InlineData(0, -15.0, 42.7)]
         [InlineData(1, 163.66, 111.7)]
         [InlineData(2, -108.44, 496.7)]
-        [InlineData(3, 72.66, 652.7)]
+        [InlineData(3, 76.92, 692.7)]
         public void TheSpaceCenterOfASite(int slot, double angle, double offset)
         {
             Assert.Equal(angle, SitePlacementMath.CityAngle(-15.0, Site(slot)), 6);

@@ -98,10 +98,17 @@ namespace Parsek.Tests
         // ----- the sample-point table -----
 
         [Fact]
-        public void SamplePoints_are_the_pad_and_both_runway_ends_in_that_order()
+        public void SamplePoints_are_the_pad_both_runway_ends_and_the_other_sites_pads_in_that_order()
         {
             SiteSamplePoint[] points = TestCommandSitesReadback.SamplePoints;
-            Assert.Equal(new[] { "pad", "runwayWest", "runwayEast" }, points.Select(p => p.Name).ToArray());
+            Assert.Equal(new[] { "pad", "runwayWest", "runwayEast", "siteOnePad", "siteTwoPad", "siteThreePad" },
+                points.Select(p => p.Name).ToArray());
+            for (int slot = 1; slot <= 3; slot++)
+            {
+                SiteRow site = SiteTable.Get(RaceFormat.SiteTableKerbinEquator1)[slot];
+                Assert.Equal(site.PadLatitude, points[2 + slot].Latitude);
+                Assert.Equal(site.PadLongitude, points[2 + slot].Longitude);
+            }
             Assert.Equal(-0.0972, points[0].Latitude);
             Assert.Equal(-74.5575, points[0].Longitude);
             Assert.Equal(-0.0502, points[1].Latitude);

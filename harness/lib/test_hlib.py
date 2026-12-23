@@ -8217,7 +8217,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # (multiplayer T-29). A cell or category added to it: the spec's header says what moves.
         "RACE-9-sc-batch": ("SPACECENTER", {
             "RaceMode": 6,
-            "RaceSites": 3,
+            "RaceSites": 4,
             "RaceExchange": 3,
             "SpaceRace": 1,
             "RaceLooks": 1,
@@ -11350,6 +11350,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which pins the split",
         "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined (multiplayer T-43). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). AUTHORED 2026-12-22, first flight (the window's cell alone) red on the cell's own lock count (fixed); owed: its first green flight",
+        "SITES-1-four-sites.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created and joined three times, and in each player's save the space center, the recovery point, the pad, the runway and the ground read at the player's own site before a launch, in the flight and after a full-value recovery, with one revert at site 1 (multiplayer R2-12). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0503`, PASS attempt 1, 116 s; the first flight `2026-12-23_0451` red on windows taken from another building level)",
+        "SITES-3-launch-rules.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race without the other launch sites, joined at site 1 (the RaceLaunch cells, a desert launch turned down, a rocket stock finds on the own pad), and one with them, where the desert launch goes through (multiplayer R2-14). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0453`, first flight, PASS attempt 1, 77 s)",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
         "GWF-1-ghost-plume-under-warp.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded, the new GhostWarpFx cell watching the Kerbal X ascent ghost through its burn at 1x, 50x and 100x rails warp with one picture per rate (owner ruling 2026-12-02, steady ghost FX at every warp). AUTHORED 2026-12-02, LIVE-PROVEN on its first flight `2026-12-02_2147` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
         "PVS-1-poodle-bells-after-staging.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded watched at 15 m through EnterWatchMode's framing args, proving PR #2876 in game (the Poodle's TwoBell resolves to DoubleBell, the Shroud1 skirt leaves with the decoupled stage) with pictures before and after staging. AUTHORED 2026-11-29, LIVE-PROVEN on its first flight `2026-11-29_1129` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
@@ -33331,7 +33333,8 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
 
     # The committed race lanes on a race folder of their own (`[fixture.race]`).
     RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml",
-                         "RACE-19-setup-screens.toml"}
+                         "RACE-19-setup-screens.toml",
+                         "SITES-1-four-sites.toml", "SITES-3-launch-rules.toml"}
 
     def test_only_the_race_lanes_declare_the_block_or_name_the_token(self):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
@@ -33584,7 +33587,8 @@ class SnapshotSavesSpecTests(unittest.TestCase):
 
     # The committed specs that name second saves, with how many.
     SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2,
-                            "RACE-19-setup-screens.toml": 2}
+                            "RACE-19-setup-screens.toml": 2,
+                            "SITES-1-four-sites.toml": 4, "SITES-3-launch-rules.toml": 3}
 
     def test_the_committed_specs_that_declare_snapshot_saves(self):
         found = {}
@@ -33816,6 +33820,9 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
                           "PAIR-1b-shared-folder-handshake.toml"}
     # The committed specs that spoil a race save of their own (`raceSave`).
     RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml"}
+    # The single lanes that change their own folder between two steps: SITES-3 (multiplayer R2-14)
+    # takes its first race out of it before it creates the second.
+    OWN_FOLDER_STEP_SPECS = {"SITES-3-launch-rules.toml"}
 
     def test_no_committed_spec_uses_a_harness_step(self):
         users = set()
@@ -33824,7 +33831,8 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
             steps = (spec.get("driver") or {}).get("steps") or []
             if any(hlib.is_harness_step(s) for s in steps):
                 users.add(name)
-        self.assertEqual(self.HARNESS_STEP_SPECS | self.RACE_SAVE_STEP_SPECS, users)
+        self.assertEqual(self.HARNESS_STEP_SPECS | self.RACE_SAVE_STEP_SPECS | self.OWN_FOLDER_STEP_SPECS,
+                         users)
 
 
 class RaceParseRowSpecTests(unittest.TestCase):
@@ -33844,7 +33852,9 @@ class RaceParseRowSpecTests(unittest.TestCase):
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
     # race section on purpose, so the row has no own player to scan that save for.
-    RACEPARSE_REPORT_ONLY_SPECS = {"RACE-19-setup-screens.toml"}
+    # The SITES lanes (R2-12, R2-14) hold no rival data, so there is nothing to scan for either.
+    RACEPARSE_REPORT_ONLY_SPECS = {"RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
+                                   "SITES-3-launch-rules.toml"}
 
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {
@@ -33981,7 +33991,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
                     self.assertIsNotNone(hlib.spec_race_fixture(spec))
                 else:
                     self.assertIsNone(hlib.spec_race_fixture(spec))
-                self.assertFalse(raceparse.race_block_declared(spec.get("expectations")))
+                if name not in self.RACEPARSE_ARMED_SPECS:
+                    self.assertFalse(raceparse.race_block_declared(spec.get("expectations")))
 
 
 class RelaunchStepTests(unittest.TestCase):
