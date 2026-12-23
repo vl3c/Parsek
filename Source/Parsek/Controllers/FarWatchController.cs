@@ -25,7 +25,8 @@ namespace Parsek
         internal const string InputLockId = "ParsekFarWatch";
         internal const ControlTypes InputLockMask =
             ControlTypes.QUICKSAVE | ControlTypes.QUICKLOAD | ControlTypes.STAGING
-            | ControlTypes.THROTTLE | ControlTypes.EVA_INPUT | ControlTypes.VESSEL_SWITCHING;
+            | ControlTypes.THROTTLE | ControlTypes.THROTTLE_CUT_MAX | ControlTypes.WHEEL_THROTTLE
+            | ControlTypes.WHEEL_STEER | ControlTypes.EVA_INPUT | ControlTypes.VESSEL_SWITCHING;
 
         internal const int SpawnLoadMaxFrames = 30;
         internal const int DroneLoadedSettleFrames = 2;

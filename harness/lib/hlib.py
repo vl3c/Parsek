@@ -536,6 +536,16 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # TSS-3-two-deliveries-same-spot-ts.
                                         "spawn-stack",
+                                        # spawn-missing-part: ONE committed
+                                        # single-recording tree, "Missing Part
+                                        # Lander", Landed on spawn-stack's
+                                        # grass point from 20 to 32 s after
+                                        # the save's clock, whose end snapshot
+                                        # holds one part no install has.
+                                        # `--filter InjectSpawnMissingPart`. No
+                                        # RP. Consumer:
+                                        # CI-13-found-rover-destroyed-base-missing-part.
+                                        "spawn-missing-part",
                                         # future-recording-map: ONE committed,
                                         # NON-looped single-recording tree
                                         # opening 600 s after the save's

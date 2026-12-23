@@ -444,10 +444,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The countdown to put on the summary line (T1.2): the "Next launch" cell text when it
-        /// IS a countdown, otherwise nothing. The state words ("not aligned" / "continuous") stay
-        /// on the row cell, where their tooltip explains them; repeating them in the header would
-        /// read as a mission outcome. Pure.
+        /// The next-launch text when it IS a countdown (T1.2), otherwise nothing. The state words
+        /// ("not aligned" / "continuous") are never printed on the summary line, where they would
+        /// read as a mission outcome: its tooltip explains them. Pure.
         /// </summary>
         internal static string SummaryNextLaunchText(string nextLaunchCellText)
         {
@@ -457,6 +456,14 @@ namespace Parsek
                 ? nextLaunchCellText
                 : null;
         }
+
+        /// <summary>
+        /// Whether the countdown carries the "(!)" marker: there is a warning, or the loop repeats
+        /// without lining up ("not aligned", which the tooltip explains). Pure.
+        /// </summary>
+        internal static bool IsCountdownWarned(string countdown, string nextLaunchCellText, string warning) =>
+            countdown != null && (warning != null
+                || string.Equals(nextLaunchCellText, NextLaunchTextNotAligned, System.StringComparison.Ordinal));
 
         // ===================== T2.1 - the narrative summary line =====================
 

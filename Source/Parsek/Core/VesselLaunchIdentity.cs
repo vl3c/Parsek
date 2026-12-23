@@ -457,6 +457,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Is the live vessel the ship <paramref name="rec"/> recorded, under whatever pid: a
+        /// genuine spawn of it, or a launch guid that is the recorded one or is joined to it
+        /// through the link rows (a ship Parsek put back has a fresh pid and guid, and a rewind
+        /// clears the spawn pid that would name it). For the loss of a recorded ship.
+        /// </summary>
+        internal static bool LiveVesselIsShipOfRecording(Recording rec, uint livePid, string liveGuid)
+            => rec != null && livePid != 0
+                && (IsGenuineSpawnPidMatch(rec, livePid)
+                    || GuidsPositivelySameIdentity(liveGuid, rec.RecordedVesselGuid));
+
+        /// <summary>
         /// True when a candidate vessel is the SAME launch as a recording — its recorded SOURCE
         /// vessel (when <paramref name="matchSource"/>, via <see cref="LiveVesselIsRecordedLaunch"/>)
         /// and/or its spawn/adoption endpoint (when <paramref name="matchSpawn"/>, via

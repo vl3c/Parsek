@@ -30,9 +30,12 @@ namespace Parsek.Tests
             StartupNotices.ResetForTesting();
         }
 
-        private bool Accept(string notice)
+        private readonly List<float> postedSeconds = new List<float>();
+
+        private bool Accept(string notice, float seconds)
         {
             posted.Add(notice);
+            postedSeconds.Add(seconds);
             return true;
         }
 
@@ -106,7 +109,7 @@ namespace Parsek.Tests
             StartupNotices.Enqueue("broken");
             var poster = new StartupNoticePoster();
             bool loading = true;
-            Func<string, bool> stock = n => { if (loading) return false; posted.Add(n); return true; };
+            Func<string, float, bool> stock = (n, seconds) => { if (loading) return false; posted.Add(n); return true; };
 
             poster.Tick(GameScenes.SPACECENTER, true, 0f, stock);
             Assert.False(poster.Tick(GameScenes.SPACECENTER, true, 3f, stock));
@@ -131,6 +134,76 @@ namespace Parsek.Tests
             poster.Tick(GameScenes.MAINMENU, true, 0f, Accept);
             Assert.True(poster.Tick(GameScenes.MAINMENU, true, 3f, Accept));
             Assert.Equal(new[] { "first", "second" }, posted);
+        }
+
+        // catches: an after-load line standing on screen as long as a startup problem does, or
+        // its owner never told that the player got it.
+        [Fact]
+        public void Poster_AMessageThatWaitedForTheLoadStaysSixSecondsAndReportsItWasShown()
+        {
+            int shown = 0;
+            StartupNotices.Enqueue("startup");
+            SettledSceneNotices.Post("after load", 5f, shown: () => shown++);
+            Assert.Equal(0, shown);
+            var poster = new StartupNoticePoster();
+
+            poster.Tick(GameScenes.SPACECENTER, true, 0f, Accept);
+            Assert.True(poster.Tick(GameScenes.SPACECENTER, true, 3f, Accept));
+
+            Assert.Equal(new[] { "startup", "after load" }, posted);
+            Assert.Equal(new[] { 15f, 6f }, postedSeconds);
+            Assert.Equal(1, shown);
+        }
+
+        // catches: a line that no longer applies posted anyway, or left in the queue for ever.
+        [Fact]
+        public void Poster_AMessageNoLongerWantedIsLetGo()
+        {
+            int shown = 0;
+            GameScenes asked = GameScenes.LOADING;
+            SettledSceneNotices.Post("stale", 5f, scene => { asked = scene; return false; }, () => shown++);
+            var poster = new StartupNoticePoster();
+
+            poster.Tick(GameScenes.MAINMENU, true, 0f, Accept);
+            Assert.True(poster.Tick(GameScenes.MAINMENU, true, 3f, Accept));
+
+            Assert.Empty(posted);
+            Assert.Equal(0, shown);
+            Assert.Equal(GameScenes.MAINMENU, asked);
+            Assert.Contains(logLines, l => l.Contains("no longer wanted in MAINMENU: stale"));
+        }
+
+        // catches: a message with no load running or following made to wait.
+        [Fact]
+        public void Post_WithNoSceneLoad_ShowsAtOnceForItsOwnTime()
+        {
+            var seconds = new List<float>();
+            int shown = 0;
+            ParsekLog.ScreenMessageSinkForTesting = (m, d) => { posted.Add(m); seconds.Add(d); };
+
+            SettledSceneNotices.Post("now", 3f, scene => false, () => shown++);
+
+            Assert.Equal(new[] { "now" }, posted);
+            Assert.Equal(new[] { 3f }, seconds);
+            Assert.Equal(1, shown);
+            Assert.Equal(0, SettledSceneNotices.PendingCount);
+        }
+
+        // catches: the "a scene load follows" mark outliving the merge it was set around, so
+        // every later message waits for a scene change that is not coming.
+        [Fact]
+        public void SceneChangeFollows_HoldsPostsOnlyInsideItsScope()
+        {
+            ParsekLog.ScreenMessageSinkForTesting = (m, d) => posted.Add(m);
+            using (SettledSceneNotices.SceneChangeFollows())
+            {
+                using (SettledSceneNotices.SceneChangeFollows(false))
+                    SettledSceneNotices.Post("leaving", 3f);
+                Assert.Empty(posted);
+            }
+            SettledSceneNotices.Post("staying", 3f);
+            Assert.Equal(new[] { "staying" }, posted);
+            Assert.Equal(1, SettledSceneNotices.PendingCount);
         }
 
         // ---- patch sweep ----
@@ -187,9 +260,8 @@ namespace Parsek.Tests
 
             var poster = new StartupNoticePoster();
             poster.Tick(GameScenes.MAINMENU, true, 0f,
-                n => ParsekLog.TryScreenMessage(n, StartupNotices.NoticeDurationSeconds));
-            Assert.True(poster.Tick(GameScenes.MAINMENU, true, 3f,
-                n => ParsekLog.TryScreenMessage(n, StartupNotices.NoticeDurationSeconds)));
+                ParsekLog.TryScreenMessage);
+            Assert.True(poster.Tick(GameScenes.MAINMENU, true, 3f, ParsekLog.TryScreenMessage));
 
             Assert.Equal(new[]
             {
