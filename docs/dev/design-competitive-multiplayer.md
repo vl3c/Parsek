@@ -2170,13 +2170,14 @@ Rival ghosts play at the game dates they were recorded, against the local player
   stock lets a player switch to, recover and target, and whose stock states re-enable taking it
   down. A replica has none of those problems by construction: nothing to strip at save, nothing in
   the vessel list, nothing a contract or a stock action can find, and no collider to trip over. The
-  model is a ghost clone of the stock `flag` part (stock's own `FlagSite.CreateFlag` instantiates
-  that part's prefab; decompiled, KSP 1.12.5), painted by the code that already paints flag
-  textures on ghosts. The stock plaque dialog's entry `FlagPlaqueDialog.Spawn(string, string,
-  Callback)` is public and shows exactly the text it is given, so it is expected to serve; spike S7
-  confirms both by eye and sets the click range. If the dialog cannot, a rival's plaque is read in
-  one small stock-styled Parsek popup opened by the same click: the fourth new-window exception the
-  owner allows, and only in that case (owner, 2026-11-15; section 0).
+  model is a copy of the stock `flag` part's own, posed as stock's planting animation leaves it (spike
+  S7; as built, R3W-24).
+  - It is drawn within 2.5 km of the player's vessel. A left or right click on it from up to 50 m opens the
+    stock plaque dialog, with the rival's name for the place, the text without formatting tags, and a last
+    line that says which kerbal of which player planted it. The controls answer again when it is closed.
+  - The Parsek popup that was allowed in case the stock dialog could not show the text is not needed.
+  - It stands at the height it was planted at, so with other terrain detail settings than the rival's it can be a
+    little too high or too low.
 - **Launch areas stay clear** (owner ruling 2026-11-14). Whatever a rival left inside a launch
   area (section 7.3) is not shown to other players: no leftover, no map icon, no orbit or
   surface marker, no flag. The rule is: a rival leftover whose position is inside a launch

@@ -26,6 +26,7 @@ namespace Parsek
         private readonly GhostPlaybackEngine engine;
         private readonly RivalPlaybackPolicy policy;
         private readonly RivalMapPresence map;
+        private readonly RivalFlags plaques;
 
         // One entry per flight, reused from frame to frame.
         private readonly TrajectoryPlaybackFlags[] flags;
@@ -115,6 +116,7 @@ namespace Parsek
                     leftover: store.Flights[slot].IsLeftoverAt(now));
                 policy = new RivalPlaybackPolicy(engine);
                 map = new RivalMapPresence(store.Flights, styles, isShown);
+                plaques = new RivalFlags(store.Flags, isShown);
                 ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
                     + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
                     + " sharedSpawnBudget=" + (spawnBudget != null));
@@ -141,6 +143,9 @@ namespace Parsek
 
         /// <summary>Null when the lane could not be built.</summary>
         internal RivalMapPresence Map => map;
+
+        /// <summary>Null when the lane could not be built.</summary>
+        internal RivalFlags Plaques => plaques;
 
         /// <summary>
         /// Before stock focuses another vessel by its place in the live list and reloads: the save it
@@ -195,6 +200,7 @@ namespace Parsek
                     activeReFlyMarker = null,
                 });
                 map.Tick(ut, Time.realtimeSinceStartup);
+                TickPlaques(ut);
                 if (room.Refused > 0)
                     ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "ghost-room", string.Format(CultureInfo.InvariantCulture,
                         "no room for more ghosts: refused={0} own={1} rivals={2} max={3}", room.Refused, own, rivals,
@@ -216,6 +222,12 @@ namespace Parsek
         {
             Vessel active = FlightGlobals.ActiveVessel;
             return active != null ? RivalMapPresence.LeftoverDistance(flight, ut, active.GetWorldPos3D()) : double.NaN;
+        }
+
+        private void TickPlaques(double ut)
+        {
+            Vessel active = FlightGlobals.ActiveVessel;
+            plaques.Tick(ut, Time.realtimeSinceStartup, active != null ? active.GetWorldPos3D() : (Vector3d?)null);
         }
 
         private void CountCost(double ms, double realSeconds)
@@ -369,6 +381,7 @@ namespace Parsek
             {
                 // Each is null when the lane could not be built. The map vessels first: they are stock's.
                 map?.Dispose();
+                plaques?.Dispose();
                 policy?.Dispose();
                 engine?.Dispose();
                 positioner?.ClearOrbitPlaybackCaches();

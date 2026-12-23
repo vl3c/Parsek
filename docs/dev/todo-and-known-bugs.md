@@ -2093,6 +2093,24 @@ Known limits, each minor:
   a parked ghost by its track section, and a leftover is past its last one).
 - At most 300 leftovers of one rival are shown (`notLeft[too-many]`).
 
+## MP-RIVAL-FLAGS: a rival's flags stand in the player's game and can be read [BUILT 2026-12-23, branch `mp/r3w-23-rival-flags`; multiplayer R3W-23 to R3W-25, design 7.7]
+
+What: a flag of a rival's shared file is drawn within 2.5 km of the active vessel, from the date it was planted until the
+date it was taken away. It is a copy of the stock flag's model with no vessel, no collider and nothing in the save. A left
+or right click within 50 m opens stock's own plaque dialog. `RivalFlag` reads it and cleans its texts, `RivalStore.Flags`
+holds it, `RivalFlags` draws it and reads the pointer.
+
+Log: `[RivalStore] built ... flags=N notPlanted[no-body|no-place|launch-area|too-many]=N`, `[RivalFlight] flag up` and
+`plaque opened`. Gates: `RivalFlagRecordTests`, `RivalStoreBuildTests`. In-game cells `RaceRivalLane.RivalFlagRecordsFromStanding`,
+`RivalFlagIsNotAVessel` and `RivalPlaqueOpensStockDialog`, not flown yet.
+
+Known limits, each minor:
+
+- A flag stands at the height it was recorded at. Where the two players' terrain detail settings differ, it can stand a little too
+  high or too low.
+- A rival's own flag picture shows only where this install has a picture at the same path; else it is stock's default flag.
+- At most 40 flags are drawn at once, and 300 of one rival are kept.
+
 ## GHOST-ROW-MET-FROM-BUILD: a ghost's Tracking Station row counts its mission time from the moment its icon was built [OPEN, minor; seen on a rival's row, 2026-12-23; read in the code to hold for the player's own ghosts too]
 
 The row of a flight minutes old says `MET: 3s`. The node of a ghost map vessel (`GhostMapVessels.BuildGhostProtoVesselNode`)

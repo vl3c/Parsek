@@ -26,6 +26,8 @@ Not released yet.
   one from them, also after you were away. (MP-RACE-MESSAGES)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
   in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
+- **Your rivals' flags stand where they were planted, and a click opens the plaque.**
+  (MP-RIVAL-FLAGS)
 
 ## 1.0.6
 

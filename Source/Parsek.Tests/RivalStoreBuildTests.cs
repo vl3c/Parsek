@@ -195,7 +195,7 @@ namespace Parsek.Tests
             Assert.All(store.Flights, f => Assert.True(f.Playable, f.UnplayableReason));
             Assert.Equal(VesselType.Lander, store.Flights[0].Header.LeftoverType);
             Assert.DoesNotContain(folder.Reads, p => p.EndsWith(".prec") || p.EndsWith(".craft"));
-            Assert.EndsWith(" leftovers=2 notLeft[ending]=1 notLeft[launch-area]=1", BuiltLine());
+            Assert.EndsWith(" leftovers=2 flags=0 notLeft[ending]=1 notLeft[launch-area]=1", BuiltLine());
         }
 
         [Fact]
@@ -213,7 +213,35 @@ namespace Parsek.Tests
             new RivalCacheBuilder(cy).WriteTo(folder);
 
             Assert.Equal(count, Build().Flights.Count);
-            Assert.EndsWith(" leftovers=300 notLeft[too-many]=2", BuiltLine());
+            Assert.EndsWith(" leftovers=300 flags=0 notLeft[too-many]=2", BuiltLine());
+        }
+
+        [Fact]
+        public void TheFlagsOfARival_AreThere_WithTheirFlightOrWithout()
+        {
+            RacePlayerBuilder cy = race.Player("Cy").Fly(RaceFolderBuilder.Flight("walk", 10, 20)).Share("2026-12-22T19:20:00Z").Says(s =>
+            {
+                s.Flags.Clear();
+                foreach (string id in new[] { "other", "walk", "walk" })
+                    s.Flags.Add(new StandingFlag
+                    {
+                        RecordingId = id, SiteName = "Hill", PlacedBy = "Jeb", Plaque = "Hi", FlagUrl = "", BodyName = "Mun",
+                        Latitude = 1.0 + s.Flags.Count, Longitude = 2.0, Altitude = 3.0, Rotation = new[] { 0.0, 0.0, 0.0, 1.0 }, UT = 15.0 + s.Flags.Count,
+                    });
+                s.Flags.Add(new StandingFlag
+                {
+                    RecordingId = "walk", SiteName = "", PlacedBy = "", Plaque = "", FlagUrl = "", BodyName = "Kerbin",
+                    Latitude = -0.0972, Longitude = -74.5575, Altitude = 3.0, Rotation = new[] { 0.0, 0.0, 0.0, 1.0 }, UT = 19.0,
+                });
+            });
+            new RivalCacheBuilder(cy).WriteTo(folder);
+
+            RivalStore store = Build();
+
+            Assert.Equal(new[] { "other", "walk", "walk" }, store.Flags.Select(f => f.RecordingId));
+            Assert.All(store.Flags, f => Assert.Equal(cy.Id, f.PlayerId));
+            Assert.Equal("Hi\n\nPlanted by Jeb (Cy)", store.Flags[0].PlaqueText);
+            Assert.EndsWith(" flags=3 notPlanted[launch-area]=1", BuiltLine());
         }
 
         [Fact]

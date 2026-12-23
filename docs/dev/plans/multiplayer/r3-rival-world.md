@@ -1344,6 +1344,11 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Size:** S. **Depends on:** R3W-05, R3W-12, R3E-14 (`FLAGS`). **PC:** yes (one run of the
   cell).
 - **Risk:** low; the block and its pick-up UT are R3E-14's (9.1).
+- **As built** (branch `mp/r3w-23-rival-flags`, one pull request with R3W-11, R3W-12, R3W-24 and R3W-25):
+  `RaceWorld/RivalFlag.cs`, read in `RivalStore.Add` into `RivalStore.Flags`. Also dropped: a body this install lacks and an
+  impossible latitude, each counted in the `built` line. 300 a rival. The texts are cleaned by `RaceText.Clean` at stock's own
+  lengths (name 64, plaque 1000), and the plaque ends with `Planted by <kerbal> (<player>)`: stock's dialog has no
+  place for the planter. The picture is looked up when the flag is drawn, not here.
 
 ### R3W-24 Plaque replicas in flight
 
@@ -1368,6 +1373,8 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Registers:** `design-gui-inventory.md` (world object, not a window); CHANGELOG entry.
 - **Size:** M. **Depends on:** R3W-23, spike S7. **PC:** yes.
 - **Risk:** low to medium; a clone of a stock prefab, stripped of its modules like every ghost.
+- **As built:** `RaceWorld/RivalFlags.cs`, driven by `ParsekFlightRivalLane.TickPlaques`. Drawn from 2.5 km, dropped at 2.7 km,
+  one built per tick, at most 40 at once. The planets outlive the scene, so `Dispose` takes their children away.
 
 ### R3W-25 Reading a rival plaque
 
@@ -1391,6 +1398,9 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
   `AGENTS.md`.
 - **Size:** S (S to M with the popup). **Depends on:** R3W-24, spike S7. **PC:** yes.
 - **Risk:** medium; S7 decides which of the two is built.
+- **As built:** a left or a right click (stock's own plaque is behind a right click), released within 5 pixels of
+  where it was pressed, with nothing solid before the flag, no window under the pointer, and not on the map or in
+  the pause menu. The dialog and its lock end with the lane.
 
 ### R3W-26 Watching a live rival ghost (optional)
 

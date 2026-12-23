@@ -41,17 +41,22 @@ namespace Parsek
         private readonly Dictionary<string, StandingLook> looks = new Dictionary<string, StandingLook>(StringComparer.Ordinal);
         private readonly SortedDictionary<string, int> keptOut = new SortedDictionary<string, int>(StringComparer.Ordinal);
         private readonly SortedDictionary<string, int> notLeft = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        private readonly List<RivalFlag> flags = new List<RivalFlag>();
+        private readonly SortedDictionary<string, int> notPlanted = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
         private RivalStore()
         {
         }
 
         /// <summary>For the in-game cells: one rival's flights made there, their payloads attached already.</summary>
-        internal static RivalStore ForTesting(string playerId, StandingLook look, IEnumerable<RivalFlight> made)
+        internal static RivalStore ForTesting(string playerId, StandingLook look, IEnumerable<RivalFlight> made,
+            IEnumerable<RivalFlag> planted = null)
         {
             var store = new RivalStore();
             store.looks[playerId] = look;
             store.flights.AddRange(made);
+            if (planted != null)
+                store.flags.AddRange(planted);
             return store;
         }
 
@@ -61,6 +66,9 @@ namespace Parsek
         /// its reason.
         /// </summary>
         internal IReadOnlyList<RivalFlight> Flights => flights;
+
+        /// <summary>The flags the rivals planted, whether or not the flight they were planted on is here.</summary>
+        internal IReadOnlyList<RivalFlag> Flags => flags;
 
         /// <summary>The name and look of every rival with a standing in effect, by player id.</summary>
         internal IReadOnlyDictionary<string, StandingLook> Looks => looks;
@@ -97,10 +105,12 @@ namespace Parsek
                 if (flight.Header.LeftoverUntilUT.HasValue)
                     leftovers++;
             }
-            var line = string.Format(CultureInfo.InvariantCulture, "built rivals={0} flights={1} unplayable={2} ms={3:F1} leftovers={4}",
-                verdicts.Count, store.flights.Count, unplayable, clock.Elapsed.TotalMilliseconds, leftovers);
+            var line = string.Format(CultureInfo.InvariantCulture, "built rivals={0} flights={1} unplayable={2} ms={3:F1} leftovers={4} flags={5}",
+                verdicts.Count, store.flights.Count, unplayable, clock.Elapsed.TotalMilliseconds, leftovers, store.flags.Count);
             foreach (KeyValuePair<string, int> reason in store.notLeft)
                 line += string.Format(CultureInfo.InvariantCulture, " notLeft[{0}]={1}", reason.Key, reason.Value);
+            foreach (KeyValuePair<string, int> reason in store.notPlanted)
+                line += string.Format(CultureInfo.InvariantCulture, " notPlanted[{0}]={1}", reason.Key, reason.Value);
             foreach (KeyValuePair<string, int> reason in store.keptOut)
                 line += string.Format(CultureInfo.InvariantCulture, " keptOut[{0}]={1}", reason.Key, reason.Value);
             ParsekLog.Info(RivalFlightLoader.StoreLogTag, line);
@@ -111,6 +121,8 @@ namespace Parsek
         {
             Standing standing = verdict.Shared;
             looks[verdict.PlayerId] = standing.Look;
+            flags.AddRange(RivalFlag.Read(verdict.PlayerId, standing.Look.DisplayName, standing.Flags, bodies,
+                reason => Count(notPlanted, reason, 1)));
             RivalPayloadFiles here = RivalPayloadFiles.List(folder, verdict.CacheDir);
             var waiting = new Dictionary<string, Dictionary<string, StandingRecording>>(StringComparer.Ordinal);
             foreach (StandingRecording row in standing.Recordings)
