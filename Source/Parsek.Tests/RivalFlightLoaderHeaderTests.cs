@@ -65,7 +65,8 @@ namespace Parsek.Tests
             var tree = new RecordingTree { Id = "t1", TreeName = "Mission", RootRecordingId = recs[0].RecordingId };
             foreach (Recording rec in recs)
                 tree.AddOrReplaceRecording(rec);
-            return RaceTreeProjection.Build(tree, recs.ToList(), new RacePublicNames(recs));
+            return RaceTreeProjection.Build(tree, recs.ToList(),
+                new RacePublicNames(new[] { tree }, (tag, args) => tag));
         }
 
         private static ConfigNode NodeOf(ConfigNode file, string id)
