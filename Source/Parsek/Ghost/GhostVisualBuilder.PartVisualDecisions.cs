@@ -34,7 +34,8 @@ namespace Parsek
         /// <summary>
         /// Every transform name whose renderers a stock module deactivates on its flight start,
         /// so the ghost leaves them out: the FlagDecalBackground meshes other than the selected
-        /// one, and a ModuleRoboticServoHinge's piston arm. One Verbose line per source.
+        /// one, a ModuleRoboticServoHinge's piston arm, and the models a Planetary Base Systems part
+        /// was not built with. One Verbose line per source.
         /// </summary>
         internal static HashSet<string> ResolveStockHiddenTransformNames(
             Part prefab, ConfigNode partConfig, ConfigNode partNode, string selectedVariantName,
@@ -61,6 +62,15 @@ namespace Parsek
                 ParsekLog.VerboseRateLimited("GhostVisual", $"hinge-pistons-{partName}",
                     $"  Part '{partName}' pid={persistentId}: ModuleRoboticServoHinge hides " +
                     $"piston transform(s) [{string.Join(", ", pistons)}]", 60.0);
+            }
+
+            HashSet<string> unchosenModels = GhostAttachedMeshes.ResolveUnchosenModelNames(partConfig, partNode);
+            if (unchosenModels != null)
+            {
+                names.UnionWith(unchosenModels);
+                ParsekLog.VerboseRateLimited("GhostVisual", $"unchosen-models-{partName}",
+                    $"  Part '{partName}' pid={persistentId}: the saved model choice leaves out " +
+                    $"[{string.Join(", ", unchosenModels)}]", 60.0);
             }
 
             return names;

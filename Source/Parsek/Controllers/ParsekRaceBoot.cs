@@ -157,12 +157,10 @@ namespace Parsek
         // Not named OnLevelWasLoaded: Unity looks that name up as its own message and logs an error.
         private void HandleLevelLoaded(GameScenes scene)
         {
+            if (scene == GameScenes.SPACECENTER)
+                StartCoroutine(LowerCamera(requestSerial));
             if (scene != GameScenes.MAINMENU)
-            {
                 StartCoroutine(DecideWhenLoaded(scene, requestSerial));
-                if (scene == GameScenes.SPACECENTER)
-                    StartCoroutine(LowerCamera(requestSerial));
-            }
             else
                 // A visit that ends at the main menu ended in RewatchRecoveryAddon.Awake, before this.
                 RaceFreeze.WritesAllowed(out _);
@@ -181,7 +179,9 @@ namespace Parsek
             {
                 ApplyAfterLoad(DecideFor(game), scene.ToString());
                 RaceSites.CheckLoadedGame(WantedSites(), scene.ToString());
-                ReconcileSession(false);
+                RaceSession session = ReconcileSession(false);
+                if (session != null)
+                    session.Sync.OnSessionStart(new RaceExportSource(), session.PublicLook);
             }
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();
@@ -208,9 +208,15 @@ namespace Parsek
         /// (<paramref name="fresh"/>). The host asks again after the load, because the gate can
         /// still change then: Parsek may turn itself off, or on, after the race module loaded.
         /// Outside an active race it reads no file. Returns the attached session, or null.
+        ///
+        /// <para>The race-only facts (<see cref="FactCapture"/>) follow the same answer, on every way
+        /// out, a session that stays included: a Cold load's reset in <c>ParsekScenario.OnLoad</c>
+        /// disarms them, and it can run after the race module's own load, because stock loads the
+        /// modules in the save's node order. The pass after the load then arms them again.</para>
         /// </summary>
         internal static RaceSession ReconcileSession(bool fresh)
         {
+            FactCapture.ArmForLoadedSave(RaceGate.IsRaceActive, RaceGate.CurrentReason);
             RaceSession current = RaceSession.Current;
             if (!RaceGate.IsRaceActive)
             {
@@ -239,9 +245,50 @@ namespace Parsek
         /// </summary>
         internal static SitesState WantedSites()
         {
-            return RaceGate.HasRaceMark
-                ? new SitesState(RaceGate.CurrentLink.SiteTableId, RaceGate.CurrentLink.SiteSlot)
-                : SitesState.Stock;
+            return RaceGate.HasRaceMark ? SitesOf(RaceGate.CurrentLink) : SitesState.Stock;
+        }
+
+        private static SitesState SitesOf(RaceLink link) => new SitesState(link.SiteTableId, link.SiteSlot);
+
+        /// <summary>
+        /// Whether stock may start this game, asked before it does (<c>Patches.RaceLoadGatePatch</c>).
+        /// A race save that cannot have its sites is turned back with one message: no scene of it is
+        /// built, so nothing is written to it. From the main menu the player stays there; from inside a
+        /// game they go there, because the scene they are in belongs to a game that is gone. A game
+        /// without a race mark passes without a log line.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool AllowsStart(Game game)
+        {
+            string reason = RefuseStart(ReadFacts(game), game.startScene.ToString());
+            if (reason == null)
+                return true;
+            GameScenes from = HighLogic.LoadedScene;
+            ParsekLog.Warn(Tag, "Race load refused: reason=" + reason + " path=" + from + "->" + game.startScene
+                + " save=" + HighLogic.SaveFolder);
+            ParsekLog.ScreenMessage(RaceLoadRefusal.MessageFor(reason), RaceLoadRefusal.MessageSeconds);
+            if (from == GameScenes.MAINMENU)
+                HighLogic.CurrentGame = null;
+            else
+                HighLogic.LoadScene(GameScenes.MAINMENU);
+            return false;
+        }
+
+        /// <summary>
+        /// Why <paramref name="game"/> must not start, or null. Sets up its sites already, so that a
+        /// step that fails is known before the first scene; the scene request then finds nothing left
+        /// to do. A mark that does not read (a newer build's, a damaged one) is refused as well: where
+        /// its home site is nobody can tell.
+        /// </summary>
+        internal static string RefuseStart(GameFacts game, string scene)
+        {
+            if (game.RaceNode == null || !game.ActiveGameMode)
+                return null;
+            RaceGateDecision gate = DecideFor(game);
+            if (gate.Link == null)
+                return gate.Reason;
+            SitesDecision sites = RaceSites.Reconcile(SitesOf(gate.Link), "start-" + scene);
+            return sites.Action == SitesAction.Refuse ? sites.Reason : null;
         }
 
         private void DecideGateAtRequest(GameScenes scene, GameFacts game)
@@ -251,8 +298,9 @@ namespace Parsek
             if (scene == GameScenes.MAINMENU || !game.HasGame)
             {
                 transition = RaceGate.Clear(out previous);
-                // The scene's race scenario detaches its own; this drops one it never owned.
-                RaceSession.Current?.Detach();
+                // The scene's race scenario detaches its own; this drops one it never owned, and
+                // disarms the race-only facts, which no scenario load does at the main menu.
+                ReconcileSession(false);
                 if (scene == GameScenes.MAINMENU)
                 {
                     loggedNotRace.Clear();

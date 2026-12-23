@@ -267,10 +267,64 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Refuses a spawn whose crew passes left an EVA kerbal vessel with no kerbal
+        /// (<see cref="VesselSnapshotOps.IsCrewlessEvaSnapshot"/>: he is dead, or already
+        /// aboard another live vessel), because stock cannot load one. Run by both
+        /// materializers after the last crew pass, so it covers every caller. The recording,
+        /// when the spawn is one's (<paramref name="rec"/>), is settled as abandoned like
+        /// <see cref="TryAbandonEvaSpawnForGapDeadKerbal"/>; a later load clears that settle.
+        /// True: load nothing.
+        /// </summary>
+        internal static bool TryRefuseCrewlessEvaSpawn(ConfigNode spawnNode, Recording rec, string context)
+        {
+            if (!VesselSnapshotOps.IsCrewlessEvaSnapshot(spawnNode))
+                return false;
+            if (rec != null)
+            {
+                rec.VesselSpawned = true;
+                rec.SpawnAbandoned = true;
+                SpawnWarpOutcomeWatch.NoteAbandonReason(rec, SpawnWarpOutcomeWatch.ReasonEvaKerbalUnavailable);
+            }
+            ParsekLog.Warn("Spawner",
+                $"Spawn ABANDONED ({context ?? "(none)"}) for EVA rec={rec?.RecordingId ?? "(none)"} " +
+                $"vessel={rec?.VesselName ?? spawnNode.GetValue("name") ?? "(unknown)"}: " +
+                "no kerbal left in the snapshot (dead or aboard another vessel); an EVA with nobody in it is not loaded");
+            return true;
+        }
+
+        /// <summary>
+        /// Who sits in a ship brought back at a recording's end, in any scene: the kerbals who
+        /// flew it. A kerbal held by this flight takes his own seat, whoever stands in for him
+        /// today (being aboard is where the flight left him; the recovery ends his hold). A seat a
+        /// stand-in flew is recorded under its owner's name and goes back to that stand-in: the
+        /// owner was not aboard and his own flight may still be ahead. Only for a spawn COPY of a
+        /// recorded snapshot, never the stored one, and never inside the spawn primitives, which
+        /// also put back live ships. The primitives then check every name alike: a dead kerbal and
+        /// one already aboard another ship leave their seat empty, and one missing from the roster
+        /// is made again.
+        /// </summary>
+        internal static void SeatRecordedCrew(ConfigNode spawnCopy, string logTag, string shipLabel)
+        {
+            int standIns = KerbalsModule.SeatStandInsWhoFlew(spawnCopy, "spawn of " + shipLabel);
+            List<string> seated = CrewInventorySnapshot.CollectSeatedCrew(spawnCopy);
+            if (seated.Count > 0)
+                ParsekLog.Info(logTag,
+                    $"Crew seats for {shipLabel}: the crew who flew it: " +
+                    $"{string.Join(", ", seated.ToArray())} (standIns={standIns})");
+        }
+
         internal static bool ShouldBlockSpawnForDeadCrewInSnapshot(
             ConfigNode snapshot,
             out List<string> snapshotCrew)
         {
+            // Judge the kerbals who would come back: a stored snapshot names the slot owner in a
+            // seat his stand-in flew.
+            if (snapshot?.GetNode(KerbalsModule.SeatedStandInNodeName) != null)
+            {
+                snapshot = snapshot.CreateCopy();
+                KerbalsModule.SeatStandInsWhoFlew(snapshot, "dead-crew guard");
+            }
             snapshotCrew = VesselSnapshotOps.ExtractCrewNamesFromSnapshot(snapshot);
             if (IsSpawnRefusedForGapDeadCrew(snapshotCrew, "snapshot"))
                 return true;
@@ -709,6 +763,37 @@ namespace Parsek
 
             if (removedCount > 0)
                 ParsekLog.Info("Spawner", $"Spawn prep: removed {removedCount} dead/missing crew from snapshot");
+        }
+
+        /// <summary>
+        /// Marks the Available crew of a ship that just loaded Assigned. Stock does it where a
+        /// ship is crewed (Part.AddCrewmember; RecoverAsset for a ship it creates unloaded), a
+        /// ProtoVessel load does not, and the crew dialog offers every Available kerbal for the
+        /// next launch. Stock's next save would do the same (KerbalRoster.ValidateAssignments),
+        /// so every path that empties or removes a ship already meets this status. Returns the
+        /// number changed.
+        /// </summary>
+        internal static int AssignSpawnedCrew(ConfigNode spawnNode, string context)
+        {
+            KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            if (roster == null || spawnNode == null)
+                return 0;
+            var assigned = new List<string>();
+            using (SuppressionGuard.Crew())
+            {
+                foreach (string name in CrewReservationManager.ExtractCrewFromSnapshot(spawnNode))
+                {
+                    ProtoCrewMember pcm = roster[name];
+                    if (pcm == null || pcm.rosterStatus != ProtoCrewMember.RosterStatus.Available)
+                        continue;
+                    pcm.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
+                    assigned.Add(name);
+                }
+            }
+            if (assigned.Count > 0)
+                ParsekLog.Info("Spawner",
+                    $"Spawned crew Available -> Assigned ({context}): {string.Join(", ", assigned.ToArray())}");
+            return assigned.Count;
         }
 
         /// <summary>

@@ -3,7 +3,7 @@
 # of RecordingStore, GameStateStore, MilestoneStore, GameStateRecorder, LedgerOrchestrator,
 # KspStatePatcher, ParsekScenario, InertRecordingTrees, RewindContext, RewindInvokeContext,
 # RouteRunPrompt, FacilityStatePatcher, RecordingGroupStore, RecordingSidecarStore, RecordingFileJanitor,
-# SceneEntryVesselScope, CommittedTreeRestoreAttempt, PendingTreeSlot, TreeDiscardService, RewindCarry, RewindLauncher, SidecarVerifiedStamps and ClaimedPlayerVesselLeave must be reset by that helper; SaveScopedSessionResetTests
+# SceneEntryVesselScope, CommittedTreeRestoreAttempt, PendingTreeSlot, TreeDiscardService, RewindCarry, RewindLauncher, SidecarVerifiedStamps, ClaimedPlayerVesselLeave and FactCapture must be reset by that helper; SaveScopedSessionResetTests
 # proves each one (set, reset, read) and fails on a field that is on neither side.
 # Format: one `Type.field reason` per line; auto-property backing fields use the property name.
 RecordingStore.ApplicationIsPlayingForTesting test seam
@@ -74,6 +74,7 @@ KspStatePatcher.stockContractsLoadedHandler process-lifetime GameEvents subscrip
 KspStatePatcher.rescueDeferralDrainHandler process-lifetime GameEvents subscription; the RescueAcceptDeferrals list it drains is reset by the Cold load step
 KspStatePatcher.DeferredContractPatchState readonly holder; ResetForSaveLoad cancels its pending patch (ContractPatchDeferralTests)
 KspStatePatcher.PartPurchaseLiveUtProviderForTesting test seam
+KspStatePatcher.partTestTargetPartField process-lifetime reflection cache of a stock field
 KspStatePatcher.PatchStepFaultForTesting test seam
 KspStatePatcher.protoTechNodesReflectionWarnEmitted once-per-process latch of a reflection-failure Warn
 KspStatePatcher.ResourceScanLiveUtProviderForTesting test seam

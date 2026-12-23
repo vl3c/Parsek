@@ -687,9 +687,23 @@ namespace Parsek.Tests
 
             Assert.False(RewindInvoker.CanInvoke(rp, slot, out reason));
             Assert.Equal("recordingAction:FundsEarning:act_after_draw", reason);
+            // The Fly hover reads in plain words; the log line keeps the token.
+            logLines.Clear();
+            Assert.False(RecordingsTableUI.CanInvokeRewindPointSlot(rp, 0, out string hover));
+            Assert.Equal(UnfinishedFlightClassifier.EarnedAfterSeparationText, hover);
+            Assert.Contains(logLines, l => l.Contains("CanInvokeSlot:")
+                && l.Contains("recordingAction:FundsEarning:act_after_draw"));
             // The rewind-point-only overload names no slot and skips the check.
             Assert.True(RewindInvoker.CanInvoke(rp, out reason), reason);
         }
+
+        [Theory]
+        [InlineData("recordingAction:ScienceEarning:act_1", UnfinishedFlightClassifier.EarnedAfterSeparationText)]
+        [InlineData("Another Re-Fly is starting.", "Another Re-Fly is starting.")]
+        [InlineData("", "")]
+        [InlineData(null, null)]
+        public void PlayerReason_ReplacesOnlyTheRecordingActionToken(string reason, string shown)
+            => Assert.Equal(shown, UnfinishedFlightClassifier.PlayerReason(reason));
 
         [Fact]
         public void CanInvoke_LossRowsOnly_StaysInvokable()

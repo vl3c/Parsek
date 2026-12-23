@@ -1026,6 +1026,7 @@ namespace Parsek.Tests
             public double Longitude => -74.5;
             public double Altitude => 770.0;
             public double HeightFromTerrain => 700.0;
+            public double GroundAltitude => 70.0;
             public bool IsEva => false;
             public Quaternion SurfaceRelativeRotation => Quaternion.identity;
             public Vessel RawVessel => null;

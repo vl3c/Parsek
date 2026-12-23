@@ -1138,7 +1138,9 @@ allowedAnomalies = []
 # a bigger finding than the count window it passed through. Do not widen either the
 # window or the pins to absorb it.
 # => { min = 1, max = 4 }, a DERIVED RANGE matching B30's own window and NOT a pin.
-count = { min = 1, max = 4 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 4}: the last archived PASS
+# `2026-11-24_0635` read 1; this window holds on its last 6 PASS runs.
+count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 # SEVEN TOKENS. The ones a reader will notice missing are missing on purpose (header

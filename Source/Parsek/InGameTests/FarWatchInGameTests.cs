@@ -439,7 +439,12 @@ namespace Parsek.InGameTests
             {
                 yield return fx.Start(idx, follow: true);
                 yield return fx.WaitFollowing();
+                // A ghost not drawn yet keeps the camera on the bridge anchor beside it
+                // (WatchModeController.HiddenGhostCamera): wait until the ghost is shown.
                 int under;
+                float shownBy = Time.realtimeSinceStartup + 10f;
+                while (!(fx.CameraUnderAnyGhost(out under) && under == idx) && Time.realtimeSinceStartup < shownBy)
+                    yield return null;
                 InGameAssert.IsTrue(fx.CameraUnderAnyGhost(out under) && under == idx,
                     "the follow watch's camera must sit on the watched ghost #" + idx + " (under=" + under + ")");
                 Vessel drone = FarWatchInGameFixture.FindDrone();

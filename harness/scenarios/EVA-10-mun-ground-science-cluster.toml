@@ -204,9 +204,9 @@ steps = [
   { cmd = "LaunchFromEditor",                                                expect = "OK", budget = 180 },
   # 1x flight time past every member's end and the kerbal's (~180 s: 15 s of rewind lead +
   # ~35 s of walks, placements and the pick-up + ~53 s of idle + margin).
-  # 1x FLIGHT time to UT 23430: past every member's trimmed end (all <= the idle end 23340) with the margin `_2323` had (640 inert steps before 2026-10-07: since PR #2017 one costs a
+  # 1x FLIGHT time to UT 23350: 10 s past every member's end (none can end after the idle end 23340) (640 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "23430", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "23350", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",        expect = "OK" },
   { cmd = "MissionMark", args = { label = "eva10-spawned-count-${c2.count}-a-${c2.rec11}-${c2.rec11spawned}-${c2.rec11spawnedPid}-b-${c2.rec12}-${c2.rec12spawned}-${c2.rec12spawnedPid}-c-${c2.rec13}-${c2.rec13spawned}-${c2.rec13spawnedPid}-d-${c2.rec14}-${c2.rec14spawned}-${c2.rec14spawnedPid}-e-${c2.rec15}-${c2.rec15spawned}-${c2.rec15spawnedPid}-f-${c2.rec16}-${c2.rec16spawned}-${c2.rec16spawnedPid}-g-${c2.rec17}-${c2.rec17spawned}-${c2.rec17spawnedPid}-end" }, expect = "OK" },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
@@ -316,7 +316,7 @@ forbidden = [
   # neighbours are exempted siblings: no member of the cluster is moved.
   "De-overlap for #[0-9]+ \\\"(?:Probodobodyne Experiment Control Station|Mini-NUK-PD Radioisotope Thermoelectric Generator|Grand Slam Passive Seismometer|Go-ob ED Monitor)\\\": nudged",
   # The picked-up member is Disassembled: nothing spawns it.
-  "Recording terminal: kind=Disassembled reason=ground-part-retrieved [^\\r\\n]*rec=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=eva10-spawned-count-[^\\r\\n]*-\\1-true-",
+  "Recording terminal: kind=Disassembled reason=ground-part-retrieved [^\\r\\n]*rec=([0-9a-f-]+) [\\s\\S]*MISSIONMARK label=eva10-spawned-count-[^\\r\\n]*-\\1-true-",
   # THE DEFECT's FLIGHT shape.
   "Trajectory walkback EXHAUSTED",
   # REWIND-KEPT-VESSEL-RESPAWNED-BY-STANDALONE-SEGMENT (fixed by PR #1932): the boot's stale stop

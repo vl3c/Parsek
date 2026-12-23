@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 
@@ -38,19 +39,173 @@ namespace Parsek
             return new RaceFolder(root);
         }
 
+        /// <summary>The race directory inside a save folder. Touches no file.</summary>
+        internal static RaceFolder ForSave(string saveDirectory)
+        {
+            return new RaceFolder(Path.Combine(Path.Combine(saveDirectory, "Parsek"), DirectoryName));
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static string ReadRootCore()
         {
             string save = HighLogic.SaveFolder;
             if (string.IsNullOrEmpty(save))
                 return null;
-            return Path.Combine(Path.Combine(Path.Combine(Path.Combine(
-                KSPUtil.ApplicationRootPath, "saves"), save), "Parsek"), DirectoryName);
+            return ForSave(Path.Combine(Path.Combine(KSPUtil.ApplicationRootPath, "saves"), save)).root;
         }
 
         public bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason)
         {
             return TryReadFile(root, relativePath, maxBytes, out bytes, out reason);
+        }
+
+        public bool SafeWriteNew(string relativePath, byte[] bytes, out string reason)
+        {
+            string path;
+            return TryResolve(root, relativePath, out path, out reason)
+                && TryWriteNewFile(path, bytes, null, out reason);
+        }
+
+        public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)
+        {
+            return TryListNames(root, relativeDirectory, maxEntries, out names, out reason);
+        }
+
+        public bool Exists(string relativePath)
+        {
+            string path;
+            return TryResolve(root, relativePath, out path, out _) && File.Exists(path);
+        }
+
+        public bool Move(string fromPath, string toPath, out string reason)
+        {
+            string from, to;
+            if (!TryResolve(root, fromPath, out from, out reason) || !TryResolve(root, toPath, out to, out reason)
+                || !MayWrite(out reason))
+                return false;
+            try
+            {
+                if (File.Exists(to) || Directory.Exists(to))
+                {
+                    reason = RaceReadReasons.AlreadyExists;
+                    return false;
+                }
+                if (!File.Exists(from))
+                {
+                    reason = RaceReadReasons.NotFound;
+                    return false;
+                }
+                MakeDirectories(Path.GetDirectoryName(to), null);
+                File.Move(from, to);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = ReasonOf(ex);
+                return false;
+            }
+        }
+
+        public bool Delete(string relativePath, out string reason)
+        {
+            string path;
+            if (!TryResolve(root, relativePath, out path, out reason) || !MayWrite(out reason))
+                return false;
+            if (!RaceWriteTrail.TryDeleteFile(path))
+                reason = RaceReadReasons.CannotDelete;
+            return reason == null;
+        }
+
+        private static bool MayWrite(out string reason)
+        {
+            string frozen;
+            reason = RaceFreeze.WritesAllowed(out frozen) ? null : RaceReadReasons.FrozenPrefix + frozen;
+            return reason == null;
+        }
+
+        /// <summary>The names in one folder under <paramref name="root"/>, for both race folders.</summary>
+        internal static bool TryListNames(string root, string relativeDirectory, int maxEntries, out string[] names, out string reason)
+        {
+            names = null;
+            string path;
+            if (!TryResolve(root, relativeDirectory, out path, out reason))
+                return false;
+            try
+            {
+                var found = new List<string>();
+                foreach (string entry in Directory.EnumerateFileSystemEntries(path))
+                {
+                    if (found.Count == maxEntries)
+                    {
+                        reason = RaceReadReasons.TooManyEntries;
+                        return false;
+                    }
+                    found.Add(Path.GetFileName(entry));
+                }
+                found.Sort(StringComparer.Ordinal);
+                names = found.ToArray();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = ReasonOf(ex);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Writes a file that must not exist yet, for both race folders: a temporary file beside it,
+        /// flushed to the disk, then a rename, which the file system refuses when the name is taken
+        /// meanwhile. In a shared folder <paramref name="trail"/> does the rename and notes what was made;
+        /// null: the save's own folder.
+        /// </summary>
+        internal static bool TryWriteNewFile(string path, byte[] bytes, RaceWriteTrail trail, out string reason)
+        {
+            if (!MayWrite(out reason))
+                return false;
+            // RacePaths.TemporarySuffixLength counts what is added here.
+            string temporary = path + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + FileIOUtils.SafeWriteTempSuffix;
+            try
+            {
+                if (File.Exists(path) || Directory.Exists(path))
+                {
+                    reason = RaceReadReasons.AlreadyExists;
+                    return false;
+                }
+                MakeDirectories(Path.GetDirectoryName(path), trail?.Directories);
+                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+                if (trail != null)
+                    trail.Rename(temporary, path, bytes);
+                else
+                    File.Move(temporary, path);
+                reason = null;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                trail?.AddTemporary(temporary);
+                RaceWriteTrail.TryDeleteFile(temporary);
+                // A network folder can report a failure for a rename that happened. The bytes hold
+                // this race's or player's own id, so the same bytes are this very write.
+                RaceFileState there = RaceWriteTrail.Compare(path, bytes);
+                reason = there == RaceFileState.Same ? null
+                    : there == RaceFileState.Other ? RaceReadReasons.AlreadyExists : ReasonOf(ex);
+                return reason == null;
+            }
+        }
+
+        private static void MakeDirectories(string directory, List<string> made)
+        {
+            if (Directory.Exists(directory))
+                return;
+            MakeDirectories(Path.GetDirectoryName(directory), made);
+            // Noted first: a folder can report a failure for a step that happened.
+            made?.Add(directory);
+            Directory.CreateDirectory(directory);
         }
 
         /// <summary>

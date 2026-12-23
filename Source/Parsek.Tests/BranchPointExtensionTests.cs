@@ -345,6 +345,18 @@ namespace Parsek.Tests
             // Should have logged a warning about unknown type
             Assert.Contains(logLines, l =>
                 l.Contains("[RecordingTree]") && l.Contains("unknown type integer 99"));
+
+            // The number a newer build wrote goes back into the save, through a tree copy too
+            // (save-format policy section 4; REC3-5).
+            var saved = new ConfigNode("BRANCH_POINT");
+            RecordingTree.SaveBranchPointInto(saved, restored);
+            Assert.Equal("99", saved.GetValue("type"));
+
+            var tree = new RecordingTree { Id = "t" };
+            tree.BranchPoints.Add(restored);
+            var copied = new ConfigNode("BRANCH_POINT");
+            RecordingTree.SaveBranchPointInto(copied, RecordingTree.DeepClone(tree).BranchPoints[0]);
+            Assert.Equal("99", copied.GetValue("type"));
         }
 
         // --- ToString includes new type names ---

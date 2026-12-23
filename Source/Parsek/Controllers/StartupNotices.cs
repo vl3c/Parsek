@@ -58,9 +58,10 @@ namespace Parsek
             (new[] { "AllowNegativeCurrencyLock" }, "career settings lock"),
             (new[] { "AutomationFocusLock", "EvaMoveInput" }, "automated testing"),
             (new[] { "CameraDrone", "FarWatch", "FlightCameraTransform" }, "far watch camera"),
-            (new[] { "Rewatch" }, "mission rewatch"),
+            (new[] { "Rewatch", "MainMenuLoadRewatch" }, "mission rewatch"),
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
+            (new[] { "Race" }, "the Space Race rules"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
         };
 

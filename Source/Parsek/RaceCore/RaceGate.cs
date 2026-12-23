@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -163,7 +164,8 @@ namespace Parsek
                 && a.Calendar == b.Calendar
                 && a.AlternateSites == b.AlternateSites
                 && a.GameMode == b.GameMode
-                && a.DifficultyDigest == b.DifficultyDigest;
+                && a.DifficultyDigest == b.DifficultyDigest
+                && a.PartSets.SequenceEqual(b.PartSets);
         }
     }
 }

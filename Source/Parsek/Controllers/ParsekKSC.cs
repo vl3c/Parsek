@@ -542,6 +542,10 @@ namespace Parsek
             passGhostChains = null;
             passGhostChainsBuilt = false;
 
+            // The cached map the flight pass and the Tracking Station read; asking per recording
+            // builds a set and a list for each (todo PER-FRAME-COSTS-2026-12-22).
+            var timelineInactiveIds = EffectiveState.ComputeTimelineInactiveRecordingIds(
+                committed, supersedes, retirements);
             var structuralPass = new KscStructuralPassCounts();
             for (int i = 0; i < committed.Count; i++)
             {
@@ -564,9 +568,9 @@ namespace Parsek
                     && PlaybackScopeTracker.IsHistoricalNeverReplayed(
                         rec.RecordingId, currentUT, kscActivationStartUT);
 
-                TimelineInactiveReason inactiveReason;
-                bool inactive = IsTimelineInactiveForKsc(rec, supersedes, retirements, out inactiveReason);
-                if (inactive)
+                TimelineInactiveReason inactiveReason = TimelineInactiveReason.None;
+                if (!string.IsNullOrEmpty(rec.RecordingId)
+                    && timelineInactiveIds.TryGetValue(rec.RecordingId, out inactiveReason))
                 {
                     if (kscGhosts.ContainsKey(i))
                     {
@@ -977,6 +981,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The Space Center half of <see cref="GhostPlaybackEngine.IsCycleEndTooOldForEffects"/>: whether
+        /// warp skipped the end of launch <paramref name="endedCycle"/> long ago. A mission loop member
+        /// has no schedule of its own: its end is at least as old as the time the new launch has flown.
+        /// </summary>
+        bool IsKscCycleEndTooOld(
+            int recIdx, Recording rec, double currentUT, double targetUT, long endedCycle, long newCycle,
+            float warpRate, string where)
+        {
+            if (rec.TerminalStateValue != TerminalState.Destroyed)
+                return false;
+            double endAge = double.NaN;
+            if (currentLoopUnits.TryGetUnitForMember(recIdx, out GhostPlaybackLogic.LoopUnit unit))
+                endAge = newCycle > endedCycle + 1
+                    ? double.PositiveInfinity
+                    : targetUT - unit.MemberStartUT(recIdx, rec.StartUT);
+            else if (TryGetLoopSchedule(rec, recIdx, autoLoopLaunchSchedules,
+                    out _, out double scheduleStartUT, out double duration, out double intervalSeconds))
+                endAge = GhostPlaybackEngine.CycleEndAgeSeconds(
+                    currentUT, scheduleStartUT, duration, intervalSeconds, endedCycle);
+            if (!GhostPlaybackEngine.IsCycleEndTooOldForEffects(endAge, warpRate))
+                return false;
+            ParsekLog.VerboseRateLimited("KSCGhost",
+                "loop-end-too-old-" + recIdx.ToString(CultureInfo.InvariantCulture),
+                "Loop end effects skipped for ghost #" + recIdx.ToString(CultureInfo.InvariantCulture)
+                    + " \"" + rec.VesselName + "\" at " + where + ": the end is at least "
+                    + endAge.ToString("F1", CultureInfo.InvariantCulture) + "s past, warp hid it");
+            return true;
+        }
+
+        /// <summary>
         /// Single-ghost playback path (positive/zero loop interval, or non-looping).
         /// </summary>
         void UpdateSingleGhostKsc(int recIdx, Recording rec,
@@ -1013,7 +1047,8 @@ namespace Parsek
                 {
                     long oldCycle = state.loopCycleIndex;
                     bool endpointPositioned = PositionGhostAtLoopEndpoint(recIdx, rec, state);
-                    if (ShouldTriggerKscExplosionAtCurrentPose(state, endpointPositioned, recIdx, rec, "cycle-change")
+                    if (!IsKscCycleEndTooOld(recIdx, rec, currentUT, targetUT, oldCycle, cycleIndex, warpRate, "cycle-change")
+                        && ShouldTriggerKscExplosionAtCurrentPose(state, endpointPositioned, recIdx, rec, "cycle-change")
                         && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
                             rec, GhostPlaybackEngine.ResolveLoopPlaybackEndpointUT(rec)))
                     {
@@ -1092,6 +1127,9 @@ namespace Parsek
                 if (inPauseWindow)
                 {
                     bool positioned = PositionGhostAtLoopEndpoint(recIdx, rec, state);
+                    if (!state.explosionFired
+                        && IsKscCycleEndTooOld(recIdx, rec, currentUT, targetUT, cycleIndex, cycleIndex, warpRate, "pause-window"))
+                        state.explosionFired = true; // spent, as an explosion out of view at warp is
                     if (ShouldTriggerKscExplosionAtCurrentPose(state, positioned, recIdx, rec, "pause-window")
                         && !state.explosionFired
                         && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
@@ -3018,6 +3056,16 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Who sits in a ship the Space Center brings back: the kerbals who flew it, by the rule
+        /// every end-of-recording spawn shares
+        /// (<see cref="VesselSpawner.SeatRecordedCrew(ConfigNode, string, string)"/>).
+        /// </summary>
+        internal static void SeatRecordedCrew(ConfigNode spawnSnapshot, Recording rec, int recIdx)
+        {
+            VesselSpawner.SeatRecordedCrew(spawnSnapshot, "KSCSpawn", $"#{recIdx} \"{rec.VesselName}\"");
+        }
+
         private static void SpawnAtKscEnd(Recording rec, int recIdx, bool replacedStaleVessel)
         {
             if (!replacedStaleVessel
@@ -3060,34 +3108,7 @@ namespace Parsek
             ChainTipRouteCargo.ApplyToSpawnCopy(
                 spawnSnapshot, rec, $"KSC spawn #{recIdx} ({rec.VesselName})");
 
-            // Bug #167: apply crew swap directly on the KSC spawn snapshot because
-            // there is no loaded vessel for SwapReservedCrewInFlight to target here.
-            // The roster-status resolver keeps a stand-in who is already
-            // Assigned aboard a live vessel out of the spawn snapshot (the
-            // seat is left empty) - writing them in would seat the same
-            // kerbal on two vessels at once when the ProtoVessel loads.
-            // Null roster (defensive, not expected at KSC): pass a null
-            // resolver to keep the legacy blind swap rather than emptying
-            // every reserved seat with a misleading "not in roster" reason.
-            var replacements = CrewReservationManager.CrewReplacements;
-            if (replacements.Count > 0)
-            {
-                var kscRoster = HighLogic.CurrentGame?.CrewRoster;
-                Func<string, ProtoCrewMember.RosterStatus?> statusResolver =
-                    kscRoster == null
-                        ? (Func<string, ProtoCrewMember.RosterStatus?>)null
-                        : name => kscRoster[name]?.rosterStatus;
-                int swapped = CrewReservationManager.SwapReservedCrewInSnapshot(
-                    spawnSnapshot, replacements, statusResolver, out int seatsCleared);
-                if (swapped > 0 || seatsCleared > 0)
-                    ParsekLog.Info("KSCSpawn",
-                        $"Crew swap applied to snapshot for #{recIdx} \"{rec.VesselName}\": " +
-                        $"{swapped} crew replaced, {seatsCleared} seat(s) left empty before spawn");
-                else
-                    ParsekLog.Verbose("KSCSpawn",
-                        $"Crew swap: {replacements.Count} reservation(s) exist but " +
-                        $"no matches in snapshot for #{recIdx} \"{rec.VesselName}\"");
-            }
+            SeatRecordedCrew(spawnSnapshot, rec, recIdx);
 
             // Correct unsafe snapshot situation before spawning (#169).
             // Same guard as SpawnOrRecoverIfTooClose - prevents on-rails pressure destruction.
@@ -3314,6 +3335,8 @@ namespace Parsek
                         surfaceRelativeRotation: surfaceRelativeRotationArg,
                         orbitOverride: orbitalSpawnOrbit,
                         nameSource: rec);
+                    if (spawnedPid == 0 && rec.VesselSpawned && rec.SpawnAbandoned)
+                        return; // refused for good (an EVA with no kerbal left)
                     if (spawnedPid == 0)
                     {
                         ParsekLog.Warn("KSCSpawn",
@@ -3375,7 +3398,7 @@ namespace Parsek
                     (isEva ? $" eva={rec.EvaCrewName}" : "") +
                     " — will appear in Tracking Station");
             }
-            else
+            else if (!(rec.VesselSpawned && rec.SpawnAbandoned))
             {
                 ParsekLog.Warn("KSCSpawn",
                     $"Spawn FAILED for #{recIdx} \"{rec.VesselName}\" — spawn path returned 0");

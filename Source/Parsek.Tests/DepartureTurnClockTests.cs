@@ -1,0 +1,900 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Parsek.Logistics;
+using Parsek.Reaim;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Step P3 of the departure turn (docs/dev/plans/plan-reaim-departure-restitch.md section 3, todo
+    /// REAIM-SOI-EDGE-DEPARTURE-JUMP): the clock. A window whose launch side turns by psiD launches
+    /// up to a day early, when the launch planet stands psiD further round, and waits its advance out at
+    /// the recorded SOI exit, so everything after the exit keeps its instants. No production unit turns yet (the switch is off and
+    /// no solve writes a turn), so every cell injects one.
+    ///
+    /// <para>The oracle is <see cref="Oracle"/>: the copies a live instant shows, worked out from the
+    /// unit's numbers and the injected turns alone. Every clock reader must agree with it, across windows 0
+    /// to 20, with turned and untouched windows side by side, on units with room for the early launch and
+    /// on units without (where the early copy is a second ghost).</para>
+    /// </summary>
+    [Collection("Sequential")]
+    public class DepartureTurnClockTests : IDisposable
+    {
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+        private const double Day = 21549.425183;
+        private const double Tol = 1e-3;
+        private const long Windows = 20;
+
+        public DepartureTurnClockTests() => Reset();
+
+        public void Dispose()
+        {
+            Reset();
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            RecordingStore.SuppressLogging = false;
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static void Reset()
+        {
+            OrbitDepartureTurn.SwitchOnForTesting = false;
+            ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
+            r.ResetForTesting();
+            r.BuilderOverrideForTesting = null;
+            r.ArrivalTurnOverrideForTesting = null;
+            r.DepartureTurnOverrideForTesting = null;
+            GhostPlaybackLogic.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            OptimizerRepeatPassSweepTests.Reset();
+        }
+
+        // ------------------------------------------------------------------ the turns
+
+        private static readonly Dictionary<string, Func<long, double>> Turns = new Dictionary<string, Func<long, double>>
+        {
+            ["every-window"] = n => 23.0 + 47.0 * n % 330.0,
+            // 0 next to a turn on both sides: declined-then-turned (0 to 1) and turned-then-declined (1 to 2).
+            ["odd-turned"] = n => n % 2 == 1 ? 200.0 + n : 0.0,
+            ["even-turned"] = n => n % 2 == 0 ? 90.0 - 11.0 * n : 0.0,
+            ["runs-of-three"] = n => n / 3 % 2 == 1 ? -75.0 : 0.0,
+            ["negative"] = n => -160.0 + 5.0 * n,
+        };
+
+        // ------------------------------------------------------------------ the synthetic units
+
+        // Span [1000, 1000 + 40 days], SOI exit 6 days in. Snapped: anchor and cadence are whole days past
+        // the span start, as PadAlignLaunch leaves them, so an unturned advance is 0. Held: neither is.
+        // Roomy: over a day of idle tail, so an early launch takes over the one output. Tight: 0.1 day, so
+        // nearly every early launch is a second ghost beside the copy still under way.
+        private const double SpanStart = 1000.0, SpanSeconds = 40.0 * Day, ExitAfter = 6.0 * Day;
+
+        private static readonly Lazy<OrbitArrivalTurnFixtureTests.LoadedUnit> Eeloo =
+            new Lazy<OrbitArrivalTurnFixtureTests.LoadedUnit>(
+                () => OrbitArrivalTurnFixtureTests.BuildUnit("eeloo-orbit-recorded"));
+
+        private static GhostPlaybackLogic.LoopUnit Synthetic(string shape, Func<long, double> psi)
+        {
+            bool snapped = shape.StartsWith("snapped", StringComparison.Ordinal);
+            bool tight = shape.EndsWith("tight", StringComparison.Ordinal);
+            double cadence = SpanSeconds + (tight ? 0.1 : 5.0) * Day;
+            double anchor = SpanStart + 100.0 * Day;
+            if (snapped)
+                cadence = tight ? 41.0 * Day : 45.0 * Day;
+            else
+                anchor += 0.37 * Day;
+            double spanEnd = SpanStart + (snapped && tight ? 40.9 * Day : SpanSeconds);
+            var source = psi == null ? null : new GhostPlaybackLogic.ArrivalTurnSource(
+                "xfer", null, new ReaimMemberKey("xfer", true, 1UL), null,
+                launchTurnDegreesForWindow: psi, unturnedLaunchIsAligned: snapped);
+            OrbitArrivalTurnFixtureTests.LoadedUnit eeloo = Eeloo.Value; // only its plan, so the unit reads as re-aimed
+            return new GhostPlaybackLogic.LoopUnit(
+                0, new[] { 0 }, SpanStart, spanEnd, cadence, anchor, cadence, null, null, eeloo.Plan, eeloo.Schedule,
+                launchBodyRotationPeriodSeconds: Day, launchHoldEngaged: true,
+                recordedSoiExitUT: SpanStart + ExitAfter, arrivalTurnSource: source);
+        }
+
+        public static IEnumerable<object[]> Shapes()
+        {
+            foreach (string shape in new[] { "held-roomy", "held-tight", "snapped-roomy", "snapped-tight" })
+                foreach (string turns in Turns.Keys)
+                    yield return new object[] { shape, turns };
+        }
+
+        // ------------------------------------------------------------------ the oracle
+
+        private static double Mod(double v, double m) => (v % m + m) % m;
+
+        private struct Copy
+        {
+            internal long Cycle;
+            internal double LoopUT;
+            internal bool Parked; // past the recorded end, waiting for the next launch
+            public override string ToString()
+                => Cycle.ToString(IC) + "@" + LoopUT.ToString("R", IC) + (Parked ? " parked" : "");
+        }
+
+        private sealed class Oracle
+        {
+            private readonly GhostPlaybackLogic.LoopUnit u;
+            private readonly Func<long, double> psi;
+            private readonly bool snapped;
+            private readonly double day;
+
+            internal Oracle(GhostPlaybackLogic.LoopUnit unit, Func<long, double> turns, bool snapped)
+            {
+                u = unit;
+                psi = turns;
+                this.snapped = snapped;
+                day = unit.LaunchBodyRotationPeriodSeconds;
+            }
+
+            internal double Span => u.SpanEndUT - u.SpanStartUT;
+            internal double Nominal(long n) => u.PhaseAnchorUT + n * u.CadenceSeconds;
+
+            internal double Advance(long n)
+            {
+                double raw = snapped ? 0.0 : Mod(Nominal(n) - u.SpanStartUT, day);
+                double turn = psi(n);
+                return turn == 0.0 ? raw : Mod(raw - turn / 360.0 * day, day);
+            }
+
+            internal double Launch(long n) => Nominal(n) - Advance(n);
+
+            internal Copy At(long n, double ut)
+            {
+                double t = ut - Launch(n), exit = u.RecordedSoiExitUT - u.SpanStartUT, wait = Advance(n);
+                double phase = t <= exit ? t : t <= exit + wait ? exit : t - wait;
+                return new Copy
+                {
+                    Cycle = n,
+                    LoopUT = u.SpanStartUT + Math.Min(phase, Span),
+                    Parked = phase >= Span,
+                };
+            }
+
+            // The newest copy that has launched, and the one before it while that one is still under way.
+            internal List<Copy> Copies(double ut)
+            {
+                long n = -1;
+                while (Launch(n + 1) <= ut)
+                    n++;
+                var list = new List<Copy>();
+                if (n < 0)
+                    return list;
+                bool secondGhost = n > 0 && ut < Nominal(n) && Advance(n) > u.CadenceSeconds - Span;
+                if (secondGhost)
+                    list.Add(At(n - 1, ut)); // the primary stays on the flight under way until the nominal start
+                list.Add(At(n, ut));
+                return list;
+            }
+        }
+
+        // ------------------------------------------------------------------ the readers
+
+        private static GhostPlaybackLogic.LoopUnitSet SetOf(GhostPlaybackLogic.LoopUnit unit)
+            => new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+
+        // What a reader says it shows: cycle -1 when the reader does not name it.
+        private delegate List<Copy> Reader(GhostPlaybackLogic.LoopUnit u, double ut);
+
+        private static List<Copy> List(params Copy?[] copies) => copies.Where(c => c.HasValue).Select(c => c.Value).ToList();
+
+        private static Copy C(long cycle, double loopUT, bool parked = false)
+            => new Copy { Cycle = cycle, LoopUT = loopUT, Parked = parked };
+
+        // Readers that see both copies of a borrow window.
+        private static readonly Dictionary<string, Reader> SceneReaders = new Dictionary<string, Reader>
+        {
+            ["render manifest"] = (u, ut) =>
+            {
+                var f = Parsek.MapRender.RenderCompositionRecorder.ComputeUnitClockFrame(in u, ut);
+                return List(
+                    f.Resolved ? C(f.CycleIndex, f.LoopUT, f.IsInInterCycleTail) : (Copy?)null,
+                    f.HasSecondary ? C(f.SecondaryCycleIndex, f.SecondaryLoopUT) : (Copy?)null);
+            },
+            // The primary decision the flight engine and the Space Center both draw from, and the flight
+            // engine's own second ghost.
+            ["flight and Space Center ghosts"] = (u, ut) =>
+            {
+                var d = GhostPlaybackLogic.DecideUnitMemberRender(
+                    ut, u.PhaseAnchorUT, u.SpanStartUT, u.SpanEndUT, u.CadenceSeconds, u.SpanStartUT, u.SpanEndUT,
+                    out double loopUT, out long cycle, out bool tail, u.RelaunchSchedule, u.LoiterCuts,
+                    u.ArrivalHoldSeconds, u.ArrivalHoldAtUT, u.ArrivalAlignPeriodSeconds,
+                    u.LaunchBodyRotationPeriodSeconds, u.LaunchHoldEngaged, u.RecordedSoiExitUT,
+                    u.ArrivalJointSecondaryPeriodSeconds, u.ArrivalJointSecondaryToleranceSeconds,
+                    u.ArrivalJointMaxWholeHoldPeriods, u.ArrivalTurnSource);
+                var s = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
+                    u, new FrameContext { currentUT = ut }, u.SpanStartUT, u.SpanEndUT, false,
+                    out double secondUT, out long secondCycle);
+                return List(
+                    d != GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved ? C(cycle, loopUT, tail) : (Copy?)null,
+                    s == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render ? C(secondCycle, secondUT) : (Copy?)null);
+            },
+            ["map and Tracking Station"] = (u, ut) =>
+            {
+                double sample = GhostPlaybackLogic.ResolveTrackingStationSampleFrame(
+                    0, u.SpanStartUT, u.SpanEndUT, ut, SetOf(u), out bool hidden,
+                    out bool second, out double secondUT, out long secondCycle);
+                return List(hidden ? (Copy?)null : C(-1, sample), second ? C(secondCycle, secondUT) : (Copy?)null);
+            },
+        };
+
+        // Readers of the primary copy only.
+        private static readonly Dictionary<string, Reader> PrimaryReaders = new Dictionary<string, Reader>
+        {
+            ["span clock"] = (u, ut) =>
+                List(GhostPlaybackLogic.TryComputeUnitLoopUT(u, ut, out double l, out long c) ? C(c, l) : (Copy?)null),
+            ["flight watch"] = (u, ut) =>
+            {
+                var engine = new GhostPlaybackEngine(positioner: null);
+                engine.SetLoopUnits(SetOf(u));
+                return List(engine.TryResolveUnitMemberPlaybackUT(0, ut, u.SpanStartUT, u.SpanEndUT, out double l, out bool b)
+                    ? C(-1, l, b) : (Copy?)null);
+            },
+            ["route clock"] = (u, ut) =>
+                List(RouteLoopClock.TryGetRouteLoopState(u, ut, out double l, out long c, out bool tail) ? C(c, l, tail) : (Copy?)null),
+        };
+
+        private static void AssertSame(string tag, IList<Copy> expected, IList<Copy> actual, bool parkedIsHidden)
+        {
+            if (parkedIsHidden && expected.Count > 0 && expected[0].Parked)
+                expected = expected.Skip(1).ToList();
+            string text = tag + "\n expected " + string.Join(" | ", expected) + "\n actual   " + string.Join(" | ", actual);
+            Assert.True(expected.Count == actual.Count, text);
+            for (int i = 0; i < expected.Count; i++)
+            {
+                Assert.True(actual[i].Cycle == -1 || actual[i].Cycle == expected[i].Cycle, text);
+                Assert.True(Math.Abs(actual[i].LoopUT - expected[i].LoopUT) < Tol, text);
+            }
+        }
+
+        // Instants round each copy: just before and after its launch, through the climb, either side of the
+        // nominal start, of the wait at the SOI exit and of the recorded end.
+        private static IEnumerable<double> Instants(Oracle o, GhostPlaybackLogic.LoopUnit u, long n)
+        {
+            double launch = o.Launch(n), nominal = o.Nominal(n), wait = o.Advance(n);
+            double exit = launch + u.RecordedSoiExitUT - u.SpanStartUT;
+            foreach (double d in new[] { -5.0, -0.5, 0.5, 5.0, 600.0, 0.5 * wait, wait - 1.0, wait + 1.0 })
+                yield return launch + d;
+            foreach (double d in new[] { -1.0, 0.5, 0.5 * wait, wait - 0.5, wait + 1.0, wait + 50000.0 })
+                yield return exit + d;
+            yield return nominal + o.Span - 1.0;
+            yield return nominal + o.Span + 1.0;
+        }
+
+        // Every launch-instant reader against the oracle, for windows 0 to 20.
+        private static int CheckEveryReader(string tag, GhostPlaybackLogic.LoopUnit unit, Oracle o)
+        {
+            int second = 0;
+            for (long n = 0; n <= Windows; n++)
+            {
+                foreach (double ut in Instants(o, unit, n))
+                {
+                    if (Math.Abs(ut - o.Nominal(n)) < 0.1)
+                        continue; // the clock's one-frame wrap rule at an unturned start, pinned elsewhere
+                    string at = tag + " window " + n.ToString(IC) + " ut=launch" + (ut - o.Launch(n)).ToString("+0.###;-0.###", IC);
+                    List<Copy> copies = o.Copies(ut);
+                    if (copies.Count > 1)
+                        second++;
+                    foreach (var r in SceneReaders)
+                        AssertSame(at + ": " + r.Key, copies, r.Value(unit, ut), r.Key.StartsWith("map", StringComparison.Ordinal));
+                    foreach (var r in PrimaryReaders)
+                        AssertSame(at + ": " + r.Key, copies.Take(1).ToList(), r.Value(unit, ut), false);
+
+                    // The window a reader draws the copies from.
+                    Assert.True(GhostPlaybackLogic.ResolveReaimWindow(unit, ut) == (copies.Count > 0 ? copies[0].Cycle : -1), at);
+                    // The Missions countdown names the next launch the ghost makes.
+                    long next = 0;
+                    while (o.Launch(next) < ut)
+                        next++;
+                    double named = MissionsWindowUI.ComputeNextRelaunchUT(unit, ut);
+                    Assert.True(Math.Abs(named - o.Launch(next)) < Tol,
+                        at + ": Missions countdown names " + named.ToString("R", IC) + ", the ghost launches at " + o.Launch(next).ToString("R", IC));
+                }
+                // The end of the recorded flight does not move with the turn.
+                Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(unit, n, out double end));
+                Assert.Equal(o.Nominal(n) + o.Span, end, 3);
+            }
+            Assert.Equal(o.Launch(0), GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(unit), 3);
+            Assert.Equal(o.Launch(0) + 1.0 > unit.PhaseAnchorUT, GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(unit) > unit.PhaseAnchorUT - 1.0);
+            return second;
+        }
+
+        // catches: a reader left on another launch instant (traps 2 and 5: an untouched window next to a
+        // turned one, whose early launch the clock used to skip while the countdown named it).
+        [Theory]
+        [MemberData(nameof(Shapes))]
+        public void EveryReader_GivesTheSameLaunch_Windows0To20(string shape, string turns)
+        {
+            GhostPlaybackLogic.LoopUnit unit = Synthetic(shape, Turns[turns]);
+            var o = new Oracle(unit, Turns[turns], shape.StartsWith("snapped", StringComparison.Ordinal));
+            int second = CheckEveryReader(shape + " " + turns, unit, o);
+            if (shape.EndsWith("tight", StringComparison.Ordinal))
+                Assert.True(second > 0, "no second ghost: the tight unit proves nothing about the early copy");
+            else
+                Assert.Equal(0, second);
+        }
+
+        // catches: the oracle passing a clock that ignores the launch turn.
+        [Fact]
+        public void TheOracle_RedsAClockWithoutTheTurn()
+        {
+            GhostPlaybackLogic.LoopUnit plain = Synthetic("held-roomy", null);
+            var o = new Oracle(plain, Turns["every-window"], false);
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => CheckEveryReader("plain", plain, o));
+        }
+
+        // catches: a launch turn leaking into the arrival hold (an orbit arrival waits for no turn) or an
+        // arrival turn into the launch.
+        [Fact]
+        public void TheTwoAnswers_AreIndependent()
+        {
+            var key = new ReaimMemberKey("xfer", true, 1UL);
+            var launchOnly = new GhostPlaybackLogic.ArrivalTurnSource("xfer", null, key, null,
+                launchTurnDegreesForWindow: n => 90.0);
+            var arrivalOnly = new GhostPlaybackLogic.ArrivalTurnSource("xfer", null, key, n => 90.0);
+            Assert.Equal(0.0, launchOnly.TurnDegrees(3));
+            Assert.Equal(90.0, launchOnly.LaunchTurnDegrees(3));
+            Assert.Equal(123.25, GhostPlaybackLogic.ApplyArrivalTurnToHold(123.25, launchOnly, 3, 700.0));
+            Assert.Equal(0.0, arrivalOnly.LaunchTurnDegrees(3));
+            double plain = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(777.5, 3.25, 5, 123456.75, Day);
+            Assert.Equal(plain, GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(777.5, 3.25, 5, 123456.75, Day, arrivalOnly));
+            Assert.NotEqual(plain, GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(777.5, 3.25, 5, 123456.75, Day, launchOnly));
+            foreach (var none in new Func<long, double>[]
+                { null, n => 0.0, n => double.NaN, n => double.PositiveInfinity, n => throw new InvalidOperationException() })
+            {
+                var s = new GhostPlaybackLogic.ArrivalTurnSource("xfer", null, key, null, launchTurnDegreesForWindow: none);
+                Assert.Equal(plain, GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(777.5, 3.25, 5, 123456.75, Day, s));
+            }
+            Assert.Equal(0.0, launchOnly.LaunchTurnDegrees(-1));
+        }
+
+        // catches: a route that delivers at another instant, stalls or delivers a run twice because its ship
+        // now leaves earlier inside the same cadence.
+        [Theory]
+        [MemberData(nameof(Shapes))]
+        public void ARoutesDeliveries_KeepTheirInstantsAndCursors(string shape, string turns)
+        {
+            GhostPlaybackLogic.LoopUnit turned = Synthetic(shape, Turns[turns]);
+            double dock = turned.RecordedSoiExitUT + 20.0 * Day;
+            double Instant(long n) => turned.PhaseAnchorUT + n * turned.CadenceSeconds + dock - SpanStart;
+            long cursor = -1;
+            var fired = new List<long>();
+            for (double ut = turned.PhaseAnchorUT - 2.0 * Day; ut < Instant(Windows) + 10.0; ut += 0.31 * Day)
+            {
+                if (!RouteLoopClock.TryGetRouteLoopState(turned, ut, out double loopUT, out long cycle, out _))
+                    continue;
+                if (!RouteLoopClock.IsDockCrossing(turned, loopUT, cycle, dock, cursor, out long docked))
+                    continue;
+                Assert.True(ut >= Instant(docked) - Tol && ut < Instant(docked) + 0.31 * Day,
+                    "run " + docked.ToString(IC) + " fired at " + ut.ToString("R", IC));
+                fired.Add(docked);
+                cursor = docked;
+            }
+            Assert.Equal(Enumerable.Range(0, (int)Windows).Select(i => (long)i), fired.Take((int)Windows));
+            for (long n = 0; n <= Windows; n++)
+            {
+                Assert.True(RouteLoopClock.TryGetDockInstant(turned, dock, n, Instant(n) - Day, Instant(n) + Day,
+                    out double at, out _, out _));
+                Assert.InRange(at, Instant(n) - 2.0 * Tol, Instant(n) + 2.0 * Tol);
+                Assert.True(RouteLoopClock.TryComputeSecondsToNextDockCrossing(turned, Instant(n) - 500.0, dock, n - 1, out double seconds));
+                Assert.InRange(seconds, 500.0 - 2.0 * Tol, 500.0 + 2.0 * Tol);
+            }
+        }
+
+        // ------------------------------------------------------------------ the first copy (trap 4)
+
+        // catches: a full turn under an early launch the first real flight's end cut short.
+        [Fact]
+        public void TheFirstCopy_KeepsTodaysDeparture_WithUnderADayBeforeIt()
+        {
+            Assert.True(OrbitDepartureTurn.FirstCopyHasRoom(1000.0 + Day, 1000.0, Day));
+            Assert.True(OrbitDepartureTurn.FirstCopyHasRoom(1000.0 + Day, 1000.0, -Day)); // a retrograde planet
+            Assert.False(OrbitDepartureTurn.FirstCopyHasRoom(999.0 + Day, 1000.0, Day));
+            Assert.False(OrbitDepartureTurn.FirstCopyHasRoom(500.0, 1000.0, Day));
+            Assert.False(OrbitDepartureTurn.FirstCopyHasRoom(double.NaN, 1000.0, Day));
+
+            var plan = new ReaimMissionPlan { DepartureTurnEligible = true };
+            Assert.Null(OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, 0));
+            plan.DepartureTurnNoRoomBeforeFirst = true;
+            Assert.Equal(OrbitDepartureTurn.ReasonNoRoomBeforeFirst, OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, 0));
+            Assert.Null(OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, 1));
+            plan.DepartureTurnEligible = false;
+            plan.DepartureTurnDecline = "launch-moon";
+            Assert.Equal("launch-moon", OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, 1));
+
+            var sched = new ReaimWindowPlanner.ReaimWindowSchedule { Valid = true };
+            var room = new ReaimMissionPlan { DepartureTurnEligible = true };
+            ulong with = ReaimWindowDigest.Compute(null, room, sched);
+            room.DepartureTurnNoRoomBeforeFirst = true;
+            Assert.NotEqual(with, ReaimWindowDigest.Compute(null, room, sched));
+
+            // Unshortened: with a day of room the first copy's advance is the turned one, whole.
+            foreach (string turns in Turns.Keys)
+            {
+                GhostPlaybackLogic.LoopUnit unit = Synthetic("snapped-roomy", Turns[turns]);
+                double room0 = unit.PhaseAnchorUT - unit.SpanEndUT;
+                Assert.True(room0 >= Day);
+            }
+        }
+
+        // Trap 3, why OrbitDepartureTurn declines a fall past the span: switching the hold on ends a unit's
+        // uniform cycles, and with them the separate falling copy each launch leaves.
+        [Fact]
+        public void TheHold_EndsTheSeparateFallingCopies_SoAFallPastTheSpanDeclines()
+        {
+            GhostPlaybackLogic.LoopUnit u = Synthetic("snapped-roomy", null);
+            double fallEnd = u.SpanEndUT + 100.0;
+            GhostPlaybackLogic.LoopUnit WithHold(bool hold) => new GhostPlaybackLogic.LoopUnit(
+                0, new[] { 0 }, u.SpanStartUT, u.SpanEndUT, u.CadenceSeconds, u.PhaseAnchorUT,
+                u.CadenceSeconds, null, null, u.ReaimPlan, u.ReaimSchedule,
+                launchBodyRotationPeriodSeconds: Day, launchHoldEngaged: hold, recordedSoiExitUT: u.RecordedSoiExitUT,
+                renderSpanEndUT: fallEnd);
+            Assert.True(GhostPlaybackLogic.MemberFallUsesOverlapSchedule(WithHold(false), fallEnd));
+            Assert.False(GhostPlaybackLogic.MemberFallUsesOverlapSchedule(WithHold(true), fallEnd));
+        }
+
+        // ------------------------------------------------------------------ the committed units
+
+        private sealed class Built
+        {
+            internal string Name;
+            internal GhostPlaybackLogic.LoopUnit Unit;
+            internal List<Recording> Committed;
+        }
+
+        // Every loop unit the committed fixtures build, or only the re-aimed ones; the dropped stages
+        // linked as the game's optimizer pass links them.
+        private static IEnumerable<Built> CommittedUnits(string fixture, bool reaimedOnly, Action<List<Recording>> mutate = null,
+            Action<Mission, RecordingTree> prepare = null)
+        {
+            OptimizerRepeatPassSweepTests.Reset();
+            OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
+            CommittedListOptimizer.PopulateLoopSyncParentIndices(RecordingStore.CommittedRecordings);
+            List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
+            List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
+            mutate?.Invoke(committed);
+            foreach (RecordingTree tree in trees)
+            {
+                var mission = new Mission("m-" + tree.Id, tree.Id, fixture)
+                { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
+                prepare?.Invoke(mission, tree);
+                if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
+                        new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
+                        false, out GhostPlaybackLogic.LoopUnit unit))
+                    continue;
+                if (unit.IsReaim || !reaimedOnly)
+                    yield return new Built { Name = fixture + " " + tree.Id.Substring(0, 8), Unit = unit, Committed = committed };
+            }
+        }
+
+        private static void FakeWindows(Func<long, double> departureTurn)
+        {
+            ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
+            r.ResetForTesting();
+            r.BuilderOverrideForTesting =
+                (string id, IReadOnlyList<OrbitSegment> segs, ReaimMissionPlan plan,
+                    ReaimWindowPlanner.ReaimWindowSchedule schedule, long window, out double shift) =>
+                {
+                    shift = 0.0;
+                    return new List<OrbitSegment> { new OrbitSegment { bodyName = "Sun" } };
+                };
+            r.ArrivalTurnOverrideForTesting = (id, w) => 31.0 * (w + 1);
+            r.DepartureTurnOverrideForTesting = (id, w) => departureTurn(w);
+        }
+
+        // Every clock reading of a unit round window k, as bits.
+        private static IEnumerable<double> Readings(Built b)
+        {
+            GhostPlaybackLogic.LoopUnit u = b.Unit;
+            GhostPlaybackLogic.LoopUnitSet set = SetOf(u);
+            yield return GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(u);
+            for (long k = -1; k <= Windows; k++)
+            {
+                GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(u, Math.Max(0, k), out double end);
+                yield return end;
+                foreach (double frac in new[] { 0.0, 0.13, 0.37, 0.61, 0.89, 0.99, 0.9999 })
+                {
+                    double ut = u.PhaseAnchorUT + (k + frac) * Math.Max(1.0, u.CadenceSeconds);
+                    foreach (Reader r in new[]
+                    {
+                        SceneReaders["render manifest"], PrimaryReaders["span clock"], PrimaryReaders["route clock"],
+                    })
+                    {
+                        List<Copy> copies = r(u, ut);
+                        yield return copies.Count;
+                        foreach (Copy c in copies)
+                        {
+                            yield return c.Cycle;
+                            yield return c.LoopUT;
+                            yield return c.Parked ? 1.0 : 0.0;
+                        }
+                    }
+                    yield return MissionsWindowUI.ComputeNextRelaunchUT(u, ut);
+                    yield return u.IsReaim ? GhostPlaybackLogic.ResolveDrawnReaimWindow(u, ut) : -1;
+                    foreach (int i in u.MemberIndices)
+                    {
+                        if (i < 0 || i >= b.Committed.Count)
+                            continue;
+                        yield return GhostPlaybackLogic.ResolveTrackingStationSampleFrame(
+                            i, b.Committed[i].StartUT, b.Committed[i].EndUT, ut, set, out bool hidden,
+                            out bool second, out double secondUT, out long secondCycle);
+                        yield return hidden ? 1.0 : 0.0;
+                        yield return second ? secondUT + secondCycle : 0.0;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Trap 2 over the committed saves. With the switch on and no window turned, every clock reading of
+        /// every looped unit is bit for bit today's, though the pad-snapped units now carry the launch hold;
+        /// and nothing else of a unit moves, so no hold-room check read that hold (each unit's cadence,
+        /// anchor, cuts and arrival hold are the same bits). With the switch off, no unit has either.
+        /// </summary>
+        [Fact]
+        public void SwitchedOnWithNoTurn_EveryCommittedUnit_IsBitIdentical()
+        {
+            int units = 0, snapped = 0, held = 0, uniform = 0;
+            double worstRemainder = 0.0;
+            foreach (string fx in FixtureCorpus.FixturesWithTrees())
+            {
+                FakeWindows(w => 0.0);
+                OrbitDepartureTurn.SwitchOnForTesting = false;
+                List<Built> off = CommittedUnits(fx, false).ToList();
+                List<double[]> offReadings = off.Select(b => Readings(b).ToArray()).ToList();
+                foreach (Built b in off)
+                    Assert.True(b.Unit.ArrivalTurnSource == null
+                        || ReaimPlaybackResolver.ShouldSolveLandingTurn(b.Unit.ReaimPlan.Value), b.Name);
+                OrbitDepartureTurn.SwitchOnForTesting = true;
+                List<Built> on = CommittedUnits(fx, false).ToList();
+                Assert.Equal(off.Count, on.Count);
+                for (int i = 0; i < off.Count; i++)
+                {
+                    GhostPlaybackLogic.LoopUnit a = off[i].Unit, c = on[i].Unit;
+                    units++;
+                    double[] now = Readings(on[i]).ToArray();
+                    Assert.True(offReadings[i].SequenceEqual(now), on[i].Name + ": a clock reading moved with no turn");
+                    Assert.Equal(new[] { a.CadenceSeconds, a.PhaseAnchorUT, a.SpanStartUT, a.SpanEndUT, a.ArrivalHoldSeconds, a.ArrivalHoldAtUT, a.ArrivalAlignPeriodSeconds },
+                        new[] { c.CadenceSeconds, c.PhaseAnchorUT, c.SpanStartUT, c.SpanEndUT, c.ArrivalHoldSeconds, c.ArrivalHoldAtUT, c.ArrivalAlignPeriodSeconds });
+                    Assert.Equal(a.HasDescentTrigger, c.HasDescentTrigger);
+                    bool eligible = c.IsReaim && c.ReaimPlan.Value.DepartureTurnEligible;
+                    if (!eligible)
+                    {
+                        Assert.Equal(a.LaunchHoldEngaged, c.LaunchHoldEngaged);
+                        continue;
+                    }
+                    Assert.True(c.LaunchHoldEngaged && c.ArrivalTurnSource != null, on[i].Name);
+                    Assert.Equal(!a.LaunchHoldEngaged, c.ArrivalTurnSource.UnturnedLaunchIsAligned);
+                    if (a.LaunchHoldEngaged)
+                    {
+                        held++;
+                        continue;
+                    }
+                    snapped++;
+                    Assert.Equal(c.ReaimPlan.Value.RecordedSoiExitUT, c.RecordedSoiExitUT);
+                    if (GhostPlaybackLogic.UnitHasUniformCycles(a))
+                        uniform++;
+                    // Trap 3: no unit that takes the hold draws a separate copy of a fall per launch today.
+                    foreach (int m in c.MemberIndices)
+                        Assert.False(GhostPlaybackLogic.MemberFallUsesOverlapSchedule(
+                            a, a.MemberEndUT(m, off[i].Committed[m].EndUT)), on[i].Name);
+                    for (long n = 0; n <= Windows; n++)
+                    {
+                        Assert.Equal(0.0, GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(
+                            c.PhaseAnchorUT, c.SpanStartUT, n, c.CadenceSeconds, c.LaunchBodyRotationPeriodSeconds, c.ArrivalTurnSource));
+                        // What the formula says without the snapped rule: a whole number of days, read off
+                        // either side of the day's end.
+                        double formula = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(
+                            c.PhaseAnchorUT, c.SpanStartUT, n, c.CadenceSeconds, c.LaunchBodyRotationPeriodSeconds);
+                        Assert.True(Math.Min(formula, Day - formula) < 0.01, on[i].Name + " is not pad-snapped: " + formula.ToString("R", IC));
+                        worstRemainder = Math.Max(worstRemainder, formula);
+                    }
+                }
+            }
+            // The count moves with the committed fixture saves; the property above holds for each.
+            // 137 since the three flights that start at a moon (minmus-duna, minmus-kpark-duna, mun-duna), a
+            // unit each, none of which may turn: the pad-snapped and the held units are as they were.
+            Assert.Equal("137 units, 10 pad-snapped (uniform 2), 10 held",
+                string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
+            Assert.True(worstRemainder > Day - 0.01, "no unit reads as nearly a whole day; the rule is untested");
+        }
+
+        /// <summary>
+        /// The committed units through the resolver's own window answer: with fake turns each reader launches
+        /// each window where the oracle says, the timeline from the SOI exit on is today's, and a unit that
+        /// may not turn never asks.
+        /// </summary>
+        [Theory]
+        [InlineData("odd-turned")]
+        [InlineData("every-window")]
+        public void WithTurns_EveryCommittedReaimUnit_LaunchesEarlier_AndArrivesAsToday(string turns)
+        {
+            var rows = new List<string>();
+            foreach (string fx in FixtureCorpus.FixturesWithTrees())
+            {
+                FakeWindows(Turns[turns]);
+                OrbitDepartureTurn.SwitchOnForTesting = false;
+                List<Built> off = CommittedUnits(fx, true).ToList();
+                OrbitDepartureTurn.SwitchOnForTesting = true;
+                List<Built> on = CommittedUnits(fx, true).ToList();
+                for (int i = 0; i < on.Count; i++)
+                {
+                    GhostPlaybackLogic.LoopUnit u = on[i].Unit, today = off[i].Unit;
+                    if (!u.ReaimPlan.Value.DepartureTurnEligible)
+                    {
+                        Assert.True(Readings(off[i]).SequenceEqual(Readings(on[i])), on[i].Name);
+                        continue;
+                    }
+                    Assert.False(u.ReaimPlan.Value.DepartureTurnNoRoomBeforeFirst);
+                    var o = new Oracle(u, Turns[turns], u.ArrivalTurnSource.UnturnedLaunchIsAligned);
+                    int compared = 0;
+                    double worst = 0.0, exit = GhostPlaybackLogic.CompressSpanUT(u.RecordedSoiExitUT, u.LoiterCuts);
+                    for (long n = 0; n <= Windows; n++)
+                    {
+                        string at = on[i].Name + " window " + n.ToString(IC);
+                        double launch = o.Launch(n);
+                        if (n > 0 || o.Advance(n) > 0.0)
+                            Assert.False(Shows(u, launch - 1.0, n), at + " flies before its launch");
+                        foreach (double t in new[] { 1.0, 0.5 * Math.Max(4.0, o.Advance(n)) })
+                        {
+                            Copy c = Shown(u, launch + t, n, at);
+                            // Measured with the skipped parking revolutions taken out, as the clock runs.
+                            Assert.True(Math.Abs(GhostPlaybackLogic.CompressSpanUT(c.LoopUT, u.LoiterCuts)
+                                - Math.Min(exit, u.SpanStartUT + t)) < 0.01,
+                                at + " t=" + t.ToString("R", IC) + " " + c);
+                        }
+                        Assert.Equal(launch, MissionsWindowUI.ComputeNextRelaunchUT(u, launch - 100.0), 2);
+                        // From the exit (with the longest wait behind it) to the end: today's instants.
+                        double past = o.Nominal(n) + exit - u.SpanStartUT;
+                        double last = o.Nominal(n + 1) - o.Advance(n + 1);
+                        for (int f = 0; f <= 40; f++)
+                        {
+                            double ut = past + 1.0 + (last - past - 2.0) * f / 40.0;
+                            // Today's own next early launch may already be up; compare the same copy.
+                            if (!Shows(today, ut, n))
+                                continue;
+                            double d = Math.Abs(Shown(u, ut, n, at).LoopUT - Shown(today, ut, n, at).LoopUT);
+                            worst = Math.Max(worst, d);
+                            compared++;
+                        }
+                    }
+                    Assert.True(compared > 38 * Windows, on[i].Name + ": only " + compared.ToString(IC) + " instants compared");
+                    Assert.True(worst < Tol, on[i].Name + ": past the SOI exit the clock moved " + worst.ToString("R", IC) + " s");
+                    rows.Add(on[i].Name);
+                }
+            }
+            Assert.Equal(20, rows.Count);
+        }
+
+        private static bool Shows(GhostPlaybackLogic.LoopUnit u, double ut, long cycle)
+            => SceneReaders["render manifest"](u, ut).Any(c => c.Cycle == cycle);
+
+        private static Copy Shown(GhostPlaybackLogic.LoopUnit u, double ut, long cycle, string at)
+        {
+            foreach (Copy c in SceneReaders["render manifest"](u, ut))
+                if (c.Cycle == cycle)
+                    return c;
+            throw new Xunit.Sdk.XunitException(at + ": copy not shown at " + ut.ToString("R", IC));
+        }
+
+        // catches: the builder not stamping the room, or stamping it before the anchor has settled. The
+        // committed Moho flight has the least room of the units that turn; its last orbit runs on here until
+        // the loop's first copy starts a few hours after the flight ends (the pad snap moves the anchor a little).
+        [Fact]
+        public void TheBuilder_StampsAFirstCopyWithoutRoom()
+        {
+            OrbitDepartureTurn.SwitchOnForTesting = true;
+            FakeWindows(w => 90.0);
+            GhostPlaybackLogic.LoopUnit before = CommittedUnits("moho-orbit-recorded", true).Single().Unit;
+            double room = before.PhaseAnchorUT - before.SpanEndUT;
+            Assert.InRange(room, 434000.0, 435000.0);
+            Assert.False(before.ReaimPlan.Value.DepartureTurnNoRoomBeforeFirst);
+            Assert.True(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(before) < before.PhaseAnchorUT - 1000.0);
+
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            GhostPlaybackLogic.LoopUnit Stretched() => CommittedUnits("moho-orbit-recorded", true, recs =>
+            {
+                Recording last = recs.OrderBy(x => x.EndUT).Last();
+                double end = last.EndUT + room - 10000.0;
+                OrbitSegment seg = last.OrbitSegments[last.OrbitSegments.Count - 1];
+                seg.endUT = end;
+                last.OrbitSegments[last.OrbitSegments.Count - 1] = seg;
+                last.ExplicitEndUT = end;
+            }).Single().Unit;
+            GhostPlaybackLogic.LoopUnit after = Stretched();
+            Assert.InRange(after.PhaseAnchorUT - after.SpanEndUT, 1.0, 20000.0);
+            Assert.True(after.ReaimPlan.Value.DepartureTurnEligible);
+            Assert.True(after.ReaimPlan.Value.DepartureTurnNoRoomBeforeFirst);
+            Assert.Contains(lines, l => l.Contains("departure turn ELIGIBLE (Kerbin->Moho), window 0 keeps today's departure reason=no-room-before-first"));
+            // Window 0 launches when it does today: this unit's cadence is not one synodic period any more, so
+            // it runs the launch hold, and its first launch is the one the first flight's end cuts short.
+            // Window 1 turns.
+            double first = GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(after);
+            double second = MissionsWindowUI.ComputeNextRelaunchUT(after, after.PhaseAnchorUT + 1.0);
+            OrbitDepartureTurn.SwitchOnForTesting = false;
+            GhostPlaybackLogic.LoopUnit today = Stretched();
+            Assert.True(today.LaunchHoldEngaged);
+            Assert.Null(today.ArrivalTurnSource);
+            Assert.Equal(today.SpanEndUT, GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(today));
+            Assert.Equal(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(today), first);
+            var o = new Oracle(after, w => w == 0 ? 0.0 : 90.0, false);
+            Assert.Equal(o.Launch(1), second, 2);
+            Assert.NotEqual(o.Launch(1), MissionsWindowUI.ComputeNextRelaunchUT(today, today.PhaseAnchorUT + 1.0), 0);
+        }
+
+        // catches: the window 0 decline not reaching the clock (it is taken where the window is built, so the
+        // drawing and the clock read one answer).
+        [Fact]
+        public void NoRoomBeforeTheFirstCopy_TheResolverRefusesWindowZeroOnly()
+        {
+            FakeWindows(w => 90.0);
+            var plan = Eeloo.Value.Plan;
+            plan.DepartureTurnEligible = true;
+            plan.DepartureTurnNoRoomBeforeFirst = true;
+            var key = new ReaimMemberKey("xfer", true, 7UL);
+            double Turn(long w)
+            {
+                Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+                    key, null, plan, Eeloo.Value.Schedule, w, out ReaimPlaybackResolver.WindowDecision d));
+                return d.DepartureTurnDeg;
+            }
+            Assert.Equal(0.0, Turn(0));
+            Assert.Equal(90.0, Turn(1));
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            plan.DepartureTurnNoRoomBeforeFirst = false;
+            Assert.Equal(90.0, Turn(0));
+        }
+
+        // ------------------------------------------------------------------ what the builder hands the unit decision
+
+        private const string DunaDirect = "duna-direct-recorded";
+
+        // The committed Kerbin to Duna flight, pad-snapped with uniform cycles, built with the switch on;
+        // the one departure turn line of the build comes back with it.
+        private static GhostPlaybackLogic.LoopUnit BuildDunaDirect(out string line,
+            Action<List<Recording>> mutate = null, Action<Mission, RecordingTree> prepare = null)
+        {
+            OrbitDepartureTurn.SwitchOnForTesting = true;
+            FakeWindows(w => 90.0);
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            GhostPlaybackLogic.LoopUnit unit = CommittedUnits(DunaDirect, true, mutate, prepare).Single().Unit;
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            line = lines.Single(l => l.Contains(" departure turn "));
+            return unit;
+        }
+
+        private static void AssertKeepsTodaysDeparture(GhostPlaybackLogic.LoopUnit unit, string line, string reason, string at)
+        {
+            Assert.Equal(reason, unit.ReaimPlan.Value.DepartureTurnDecline);
+            Assert.False(unit.ReaimPlan.Value.DepartureTurnEligible);
+            Assert.False(unit.LaunchHoldEngaged, "a declined pad-snapped unit took the launch hold");
+            Assert.Contains("not eligible reason=" + reason + at + " (Kerbin->Duna)", line);
+        }
+
+        // Trap 3 on the builder. catches: the fall not handed to the decision (FallsPastSpan false, or the
+        // dropped stages not read), which switches the hold on and drops the separate falling copies.
+        [Theory]
+        [InlineData("ship")]
+        [InlineData("stage")]
+        public void TheBuilder_AFallPastTheSpan_KeepsTheHoldOff_AndAFallingCopyPerLaunch(string falling)
+        {
+            const double Fall = 5000.0;
+            GhostPlaybackLogic.LoopUnit plain = BuildDunaDirect(out string line);
+            Assert.Contains("departure turn ELIGIBLE (Kerbin->Duna)", line);
+            Assert.True(plain.LaunchHoldEngaged && plain.ArrivalTurnSource.UnturnedLaunchIsAligned);
+
+            int stage = -1;
+            Recording fallen = null;
+            GhostPlaybackLogic.LoopUnit unit = BuildDunaDirect(out line, recs =>
+            {
+                Recording ship = recs.Single(r => !r.IsDebris);
+                double end = ship.EndUT;
+                fallen = ship;
+                if (falling == "stage")
+                {
+                    fallen = new Recording
+                    {
+                        RecordingId = "duna-stage", TreeId = ship.TreeId, IsDebris = true,
+                        LoopSyncParentIdx = recs.IndexOf(ship),
+                    };
+                    OrbitSegment coast = ship.OrbitSegments[ship.OrbitSegments.Count - 1];
+                    coast.startUT = end - 100.0;
+                    coast.endUT = end;
+                    fallen.OrbitSegments.Add(coast);
+                    stage = recs.Count;
+                    recs.Add(fallen);
+                }
+                OrbitSegment tail = fallen.OrbitSegments[fallen.OrbitSegments.Count - 1];
+                Assert.Equal("Duna", tail.bodyName);
+                tail.startUT = end;
+                tail.endUT = end + Fall;
+                tail.isPredicted = true;
+                fallen.OrbitSegments.Add(tail);
+                fallen.ExplicitEndUT = end + Fall;
+                fallen.TerminalStateValue = TerminalState.Destroyed;
+            });
+            Assert.Equal(plain.SpanEndUT, unit.SpanEndUT);
+            AssertKeepsTodaysDeparture(unit, line, OrbitDepartureTurn.ReasonFallPastSpan, "");
+            Assert.Null(unit.ArrivalTurnSource);
+            // One falling copy per launch, as today: the ship through its own drawn window, the stage
+            // because its unit's cycles stay uniform.
+            Assert.True(GhostPlaybackLogic.UnitHasUniformCycles(unit));
+            if (falling == "ship")
+                Assert.True(GhostPlaybackLogic.MemberFallUsesOverlapSchedule(
+                    unit, unit.MemberEndUT(unit.MemberIndices[0], fallen.EndUT)));
+            else
+            {
+                Assert.DoesNotContain(stage, unit.MemberIndices);
+                Assert.True(GhostPlaybackLogic.DebrisHasLoopFall(unit, fallen));
+            }
+        }
+
+        // catches: HasLaunchStation not read from the mission (a supply route that starts docked at a station).
+        [Fact]
+        public void TheBuilder_ARouteStartingAtAStation_DeclinesLaunchStation()
+        {
+            GhostPlaybackLogic.LoopUnit unit = BuildDunaDirect(out string line, prepare: (mission, tree) =>
+            {
+                mission.Id += StationLoopCancel.RouteBackingIdSuffix;
+                mission.RouteOriginStationPid = 77u;
+                mission.RouteOriginUndockUT = 4653600.0;
+            });
+            AssertKeepsTodaysDeparture(unit, line, OrbitDepartureTurn.ReasonLaunchStation, "");
+        }
+
+        // catches: the tree's branch points not handed over (a dock in Kerbin orbit).
+        [Fact]
+        public void TheBuilder_ADockAtTheLaunchPlanet_DeclinesLaunchStation()
+        {
+            string ship = null;
+            double dockUT = double.NaN;
+            GhostPlaybackLogic.LoopUnit unit = BuildDunaDirect(out string line,
+                recs =>
+                {
+                    Recording r = recs.Single(x => !x.IsDebris);
+                    OrbitSegment park = r.OrbitSegments.First(s => s.bodyName == "Kerbin");
+                    ship = r.RecordingId;
+                    dockUT = 0.5 * (park.startUT + park.endUT);
+                },
+                (mission, tree) => tree.BranchPoints.Add(new BranchPoint
+                {
+                    Id = "dock", Type = BranchPointType.Dock, UT = dockUT, ParentRecordingIds = new List<string> { ship },
+                }));
+            AssertKeepsTodaysDeparture(unit, line, OrbitDepartureTurn.ReasonLaunchStation, " at=Dock@dock");
+        }
+
+        // catches: the plan's own launch body (the transfer row's, Kerbin) handed over as the mission's. The
+        // recorded pass data declines a moon start too, so the line's detail tells the two rows apart.
+        [Fact]
+        public void TheBuilder_AMissionStartingAtAMoon_DeclinesByItsStartBody()
+        {
+            GhostPlaybackLogic.LoopUnit unit = BuildDunaDirect(out string line, recs =>
+            {
+                Recording ship = recs.Single(r => !r.IsDebris);
+                TrackSection first = ship.TrackSections[0];
+                for (int i = 0; i < first.frames.Count; i++)
+                {
+                    TrajectoryPoint p = first.frames[i];
+                    p.bodyName = "Mun";
+                    first.frames[i] = p;
+                }
+            });
+            Assert.Equal("Kerbin", unit.ReaimPlan.Value.LaunchBody);
+            AssertKeepsTodaysDeparture(unit, line, OrbitDepartureTurn.ReasonLaunchMoon, " at=start=Mun");
+        }
+    }
+}

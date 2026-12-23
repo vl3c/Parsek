@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using HarmonyLib;
 using UnityEngine;
 using Xunit;
 
@@ -224,6 +226,25 @@ namespace Parsek.Tests
             Assert.Contains("walkPt = walkPoints[validIdx];", chainWalk);
         }
 
+        [Fact]
+        public void Wiring_BothWalkbacks_TestEachSpotAtTheAltitudeTheySpawnAt()
+        {
+            string eor = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs")));
+            string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
+            string eorWalk = ExtractMethodBody(eor, "internal static bool TryWalkbackForEndOfRecordingSpawn(");
+            string chainWalk = ExtractMethodBody(ghoster, "private uint TryWalkbackSpawn(");
+            foreach (string walk in new[] { eorWalk, chainWalk })
+            {
+                Assert.Contains("BuildWalkbackAltitudeRule(", walk);
+                Assert.Contains("spot.LogChosen(", walk);
+                Assert.Matches(new Regex(@"\(lat, lon, alt, candidateRotation\) =>\s*\(spot = spotAt\(lat, lon, alt, "), walk);
+            }
+            // Nothing moves the ship after its spot was tested.
+            Assert.Single(Regex.Matches(eorWalk, @"walkAlt = walkResult\.point\.altitude;"));
+            Assert.Equal(2, Regex.Matches(eorWalk, @"walkAlt = ").Count);
+            Assert.Contains("walkedBack: true);", chainWalk);
+        }
+
         // ---- Splashed spawns keep their recorded depth (owner ruling 2026-11-17), on every path ----
 
         [Fact]
@@ -271,8 +292,10 @@ namespace Parsek.Tests
             string walk = ExtractMethodBody(eor, "internal static bool TryWalkbackForEndOfRecordingSpawn(");
             string endpoint = ExtractMethodBody(eor, "internal static void ResolveSpawnPosition(");
             string refloor = ExtractMethodBody(eor, "internal static double ReFloorNudgedSurfaceSpawnAltitude(");
-            Assert.Contains("ResolveSplashedSpawnAltitude(walkAlt,\n                        body.TerrainAltitude(walkLat, walkLon, true)",
-                walk.Replace("\r", ""));
+            string rule = ExtractMethodBody(eor, "WalkbackSpot> BuildWalkbackAltitudeRule(");
+            Assert.Contains("double seaFloor = body.TerrainAltitude(lat, lon, true);", rule);
+            Assert.Contains("ResolveSplashedSpawnAltitude(alt, seaFloor,", rule);
+            Assert.Contains("BuildWalkbackAltitudeRule(", walk);
             Assert.DoesNotContain("walkAlt > 0", walk);
             Assert.Contains("TryReadSeaFloorAltitude(endpointBodyName, lat, lon)", endpoint);
             Assert.Contains("ResolveSplashedSpawnAltitude(alt, seaFloor,", endpoint);
@@ -315,9 +338,8 @@ namespace Parsek.Tests
         [Fact]
         public void ChainTipSplashed_TerrainCorrectionNeverLiftsTheRecordedDepth()
         {
-            // The chain tip's underground correction reads TerrainAltitude(lat, lon), which
-            // clamps a sea floor to 0: it must never run for a Splashed tip, or a submarine
-            // tip resolved to -50 m is rewritten to +2 m before RespawnVessel.
+            // The chain tip's underground correction must never run for a Splashed tip: its
+            // depth already went through the Splashed rule (owner ruling 2026-11-17).
             Assert.False(TerrainCorrector.ShouldCorrectTerrain(TerminalState.Splashed, -50.0));
             Assert.True(TerrainCorrector.ShouldCorrectTerrain(TerminalState.Landed, 65.0));
 
@@ -328,6 +350,110 @@ namespace Parsek.Tests
             Assert.True(gate >= 0 && apply > gate,
                 "the chain tip's terrain correction must stay behind ShouldCorrectTerrain");
             Assert.Equal(1, Regex.Matches(ghoster, @"ApplyTerrainCorrection\(").Count - 1);
+        }
+
+        // ---- a chain tip that walked back keeps the height its spot was tested at ----
+
+        private static ConfigNode respawned;
+
+        // ApplyTerrainCorrection reads FlightGlobals, which cannot load headless: its floor over the
+        // recorded end is written by this stand-in, and everything around it is the real spawn.
+        public static void TerrainFloorPrefix(Recording rec, ConfigNode vesselSnapshot)
+        {
+            vesselSnapshot.SetValue("alt", (rec.TerrainHeightAtEnd + VesselSpawner.UndergroundSafetyFloorMeters)
+                .ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        public static IEnumerable<CodeInstruction> EmptyBody(IEnumerable<CodeInstruction> instructions)
+        {
+            yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Ret);
+        }
+
+        public static bool RespawnVesselPrefix(ConfigNode vesselNode, ref uint __result)
+        {
+            respawned = vesselNode;
+            __result = 77u;
+            return false;
+        }
+
+        /// <summary>Runs the real chain-tip spawn of a landed rover up to stock's vessel load and
+        /// returns the altitude it would load at. The ground under the recorded end is
+        /// <paramref name="endGround"/> and the rover's root ended 0.6 m over it.</summary>
+        private static double SpawnChainTipRover(double endGround, double spawnLat, double spawnAlt, bool walkedBack)
+        {
+            const string owner = "parsek.tests.chaintipheight";
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("sit", "LANDED");
+            snapshot.AddNode("PART").AddValue("name", "roverBody");
+            var tip = new Recording
+            {
+                RecordingId = "tip-rover", VesselName = "Rover", VesselSnapshot = snapshot,
+                TerminalStateValue = TerminalState.Landed, TerrainHeightAtEnd = endGround,
+                TerminalPosition = new SurfacePosition
+                {
+                    body = "Mun", latitude = 1.0, longitude = 2.0, altitude = endGround + 0.6,
+                },
+            };
+            var harmony = new Harmony(owner);
+            harmony.Patch(AccessTools.Method(typeof(VesselGhoster), "ApplyTerrainCorrection"),
+                prefix: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(TerrainFloorPrefix)),
+                transpiler: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(EmptyBody)));
+            harmony.Patch(AccessTools.Method(typeof(VesselSpawner), nameof(VesselSpawner.RespawnVessel)),
+                prefix: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(RespawnVesselPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(VesselSpawner), nameof(VesselSpawner.BuildValidatedRespawnSnapshot),
+                    new[] { typeof(ConfigNode), typeof(Recording), typeof(double), typeof(string), typeof(string).MakeByRefType() }),
+                prefix: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(ValidatePrefix)));
+            respawned = null;
+            try
+            {
+                return WithGround(endGround, mun =>
+                {
+                    MethodInfo spawn = AccessTools.Method(typeof(VesselGhoster), "SpawnChainTipWithResolvedState");
+                    ParameterInfo[] wanted = spawn.GetParameters();
+                    var args = new object[wanted.Length];
+                    for (int i = 0; i < wanted.Length; i++)
+                        args[i] = wanted[i].Name == "tipRecording" ? tip
+                            : wanted[i].Name == "vesselSnapshot" ? snapshot
+                            : wanted[i].Name == "logContext" ? "test"
+                            : wanted[i].Name == "spawnUT" ? 1000.0
+                            : wanted[i].Name == "spawnLat" ? spawnLat
+                            : wanted[i].Name == "spawnLon" ? 2.0
+                            : wanted[i].Name == "spawnAlt" ? spawnAlt
+                            : wanted[i].Name == "spawnVelocity" ? Vector3d.zero
+                            : wanted[i].Name == "body" ? mun
+                            : wanted[i].Name == "walkedBack" ? walkedBack
+                            : (object)null;
+                    Assert.Equal(77u, spawn.Invoke(new VesselGhoster(), args));
+                    return double.Parse(respawned.GetValue("alt"), System.Globalization.CultureInfo.InvariantCulture);
+                });
+            }
+            finally
+            {
+                harmony.UnpatchAll(owner);
+            }
+        }
+
+        public static bool ValidatePrefix(ConfigNode sourceSnapshot, ref ConfigNode __result)
+        {
+            __result = sourceSnapshot;
+            return false;
+        }
+
+        // catches: the 2 m floor over the ground at the RECORDED end written at the spot the rover
+        // walked back to, which stands 10 m lower (dropped) or 10 m higher (buried).
+        [Theory]
+        [InlineData(100.0)]
+        [InlineData(80.0)]
+        public void ChainTipThatWalkedBack_SpawnsAtTheHeightItsSpotWasTestedAt(double endGround)
+        {
+            Assert.Equal(90.6, SpawnChainTipRover(endGround, 1.001, 90.6, walkedBack: true), 6);
+        }
+
+        // Mirror: a tip that did not move keeps its floor over the ground it ended on.
+        [Fact]
+        public void ChainTipAtItsRecordedEnd_IsStillFlooredOverTheGroundThere()
+        {
+            Assert.Equal(102.0, SpawnChainTipRover(100.0, 1.0, 100.6, walkedBack: false), 6);
         }
 
         // ---- S2: a sea spawn is seen as over water and written SPLASHED ----
@@ -607,7 +733,119 @@ namespace Parsek.Tests
             Assert.DoesNotContain("includeLoadedVessels", ksc);
         }
 
+        // ---- ground below the sea-level datum (todo SPAWN-BELOW-ZERO-ALTITUDE) ----
+
+        private static double rawGround;
+
+        // Stock CelestialBody.TerrainAltitude's own contract: no PQS headless, so the ground is
+        // the test's, and the default form clamps it at the datum.
+        public static bool TerrainAltitudePrefix(bool allowNegative, ref double __result)
+        {
+            __result = allowNegative ? rawGround : Math.Max(0.0, rawGround);
+            return false;
+        }
+
+        private static T WithGround<T>(double ground, Func<CelestialBody, T> read)
+        {
+            const string owner = "parsek.tests.groundbelowdatum";
+            var harmony = new Harmony(owner);
+            harmony.Patch(
+                AccessTools.Method(typeof(CelestialBody), nameof(CelestialBody.TerrainAltitude),
+                    new[] { typeof(double), typeof(double), typeof(bool) }),
+                prefix: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(TerrainAltitudePrefix)));
+            rawGround = ground;
+            try
+            {
+                CelestialBody mun = BackgroundRecorderCharacterizationSupport.Alive<CelestialBody>();
+                mun.bodyName = "Mun";
+                mun.Radius = 200000.0;
+                return read(mun);
+            }
+            finally
+            {
+                harmony.UnpatchAll(owner);
+            }
+        }
+
+        // catches: a lander that ended in a basin below the datum put 2 m above the datum, up to
+        // 250 m over its own ground on the Mun (CRW-1).
+        [Theory]
+        [InlineData(-200.0, -197.5, -197.5)]  // Mun basin: the recorded height stands
+        [InlineData(-200.0, -203.0, -198.0)]  // underground there: lifted to that ground, not to the datum
+        [InlineData(1500.0, 1502.5, 1502.5)]  // mirror: ground above the datum reads as before
+        [InlineData(1500.0, 1490.0, 1502.0)]
+        public void NudgedLandedSpawn_IsFlooredOnTheRealGround(double ground, double recorded, double expected)
+        {
+            var rec = new Recording
+            {
+                RecordingId = "basin", VesselName = "Lander", TerminalStateValue = TerminalState.Landed
+            };
+            double alt = WithGround(ground, mun =>
+                VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(rec, 0, mun, 35.3, -76.6, recorded, "test"));
+            Assert.Equal(expected, alt, 6);
+        }
+
+        // catches: a fall over a basin ended at the datum instead of its ground (CRW-3).
+        [Theory]
+        [InlineData(-200.0)]
+        [InlineData(1500.0)]
+        public void LiveGroundAltitude_IsNotClampedAtTheDatum(double ground)
+        {
+            Assert.Equal(ground, WithGround(ground, mun => LiveGround.ReadAltitude(mun, 35.3, -76.6)));
+        }
+
+        // catches: a new clamped read (stock's two-argument form answers 0 for ground below the
+        // datum). The two exemptions ask whether a spot is sea, where the clamp is the question.
+        [Fact]
+        public void Wiring_NoClampedTerrainRead_OutsideTheTwoSeaTests()
+        {
+            string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek"));
+            var exempt = new HashSet<string> { "GhostPlaybackLogic.Splash.cs", "GhostPlaybackEngine.LaunchDust.cs" };
+            int files = 0;
+            var found = new List<string>();
+            foreach (string path in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                string relative = path.Substring(root.Length + 1).Replace('\\', '/');
+                if (relative.StartsWith("InGameTests/", StringComparison.Ordinal)
+                    || relative.StartsWith("TestCommands/", StringComparison.Ordinal)
+                    || relative.StartsWith("bin/", StringComparison.Ordinal)
+                    || relative.StartsWith("obj/", StringComparison.Ordinal))
+                    continue;
+                files++;
+                string code = StripLineComments(SourceTextCache.ReadAllText(path));
+                bool hit = HasClampedTerrainRead(code);
+                if (exempt.Contains(Path.GetFileName(path)))
+                    Assert.True(hit, relative + " no longer needs its exemption");
+                else if (hit)
+                    found.Add(relative);
+            }
+            Assert.True(files > 100, "source not found under " + root);
+            Assert.True(found.Count == 0,
+                "read LiveGround.ReadAltitude instead: " + string.Join("; ", found.ToArray()));
+        }
+
         // ---- source helpers ----
+
+        /// <summary>A <c>.TerrainAltitude(</c> call with exactly two arguments.</summary>
+        private static bool HasClampedTerrainRead(string code)
+        {
+            const string call = ".TerrainAltitude(";
+            for (int at = code.IndexOf(call, StringComparison.Ordinal); at >= 0;
+                at = code.IndexOf(call, at + 1, StringComparison.Ordinal))
+            {
+                int depth = 1, commas = 0;
+                for (int i = at + call.Length; i < code.Length && depth > 0; i++)
+                {
+                    if (code[i] == '(') depth++;
+                    else if (code[i] == ')') depth--;
+                    else if (code[i] == ',' && depth == 1) commas++;
+                }
+                if (commas == 1)
+                    return true;
+            }
+            return false;
+        }
 
         private static string ParsekSource(string folder, string file)
         {

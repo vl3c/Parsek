@@ -111,6 +111,8 @@ namespace Parsek.Logistics
                     return "The route must end after it starts.";
                 case "end-stop-delivers-nothing":
                     return "A route must end at a stop that receives cargo.";
+                case "untracked-gain-in-flight":
+                    return "The ship gained cargo with no recorded source on this flight.";
                 case "origin-span-mismatch":
                 case "harvest-span-mismatch":
                 case "start-trim-unresolved":

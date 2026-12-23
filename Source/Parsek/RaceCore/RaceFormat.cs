@@ -42,6 +42,12 @@ namespace Parsek
         /// <summary>The exchange format (<c>raceFormat</c>) this build writes.</summary>
         internal const int Current = 1;
 
+        /// <summary>
+        /// The one layout of trajectory files that <see cref="Current"/> shares, whatever layout a
+        /// save's own have (design 6.3): a later one would hide flights from an older Parsek.
+        /// </summary>
+        internal const int RecordingLayout = 2;
+
         /// <summary>The race mark's scenario module and node name; equals <c>nameof(ParsekRaceScenario)</c>.</summary>
         internal const string ScenarioModuleName = "ParsekRaceScenario";
 

@@ -38,8 +38,8 @@ namespace Parsek
         Restore,
         /// <summary>Another race's sites: stock first, so apply always starts from stock.</summary>
         RestoreThenApply,
-        /// <summary>The wanted sites cannot be set up. Nothing on Kerbin changes; the load itself
-        /// is what has to be refused.</summary>
+        /// <summary>The wanted sites cannot be set up. Kerbin stays as it is, or is stock again after a
+        /// step that failed; the load itself is what has to be refused.</summary>
         Refuse,
     }
 
@@ -64,6 +64,10 @@ namespace Parsek
     internal static class RaceSitesPlan
     {
         internal const string ReasonUnknownTable = "unknown-site-table";
+        /// <summary>Followed by the difference (<see cref="KerbinFingerprint.FindDifference"/>).</summary>
+        internal const string ReasonKerbinChanged = RaceSetupReasons.KerbinChanged;
+        /// <summary>Followed by the step that failed and why.</summary>
+        internal const string ReasonSetupFailed = "site-setup-failed";
 
         internal static SitesDecision Decide(SitesState applied, SitesState wanted)
         {

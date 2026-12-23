@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -335,12 +336,13 @@ namespace Parsek.Tests
         {
             // This is the mirror-direction property in its purest form: the SAME selector
             // that raised the warp lowers it, purely as a function of the shrinking span.
-            // Each span is exactly `rate * MinRealSecondsAtRate` for one rung (the bottom
-            // rung's 2.5 is `5 * BottomRungMinRealSeconds`), so the walk steps down the whole
-            // ladder one rung at a time and lands on 1x.
-            int[] observed = new[] { 300000.0, 30000.0, 2500.0, 250.0, 125.0, 25.0, 2.5, 2.4, 0.0 }
-                .Select(rem => TestCommandWarpToUT.SelectRateIndex(
-                    rem, StockRates, TopIndex, TestCommandWarpToUT.UncappedMaxRate))
+            // From 100000x, each span is exactly `rate * HoldMinRealSeconds` for one rung (the
+            // bottom rung's 2.5 is `5 * BottomRungMinRealSeconds`), so the walk steps down the
+            // whole ladder one rung at a time and lands on 1x.
+            int current = 0;
+            int[] observed = new[] { 300000.0, 5000.0, 500.0, 50.0, 25.0, 5.0, 2.5, 2.4, 0.0 }
+                .Select(rem => current = TestCommandWarpToUT.SelectRateIndex(
+                    rem, StockRates, TopIndex, TestCommandWarpToUT.UncappedMaxRate, current))
                 .ToArray();
 
             Assert.Equal(new[] { 7, 6, 5, 4, 3, 2, 1, 0, 0 }, observed);
@@ -369,23 +371,26 @@ namespace Parsek.Tests
         {
             Assert.Equal(0.5, TestCommandWarpToUT.BottomRungMinRealSeconds);
             Assert.Equal(TestCommandWarpToUT.BottomRungMinRealSeconds,
-                TestCommandWarpToUT.MinRealSecondsForRung(1, 1));
+                TestCommandWarpToUT.MinRealSecondsForRung(1, 1, 0));
             Assert.Equal(TestCommandWarpToUT.MinRealSecondsAtRate,
-                TestCommandWarpToUT.MinRealSecondsForRung(2, 1));
+                TestCommandWarpToUT.MinRealSecondsForRung(2, 1, 0));
             Assert.Equal(TestCommandWarpToUT.MinRealSecondsAtRate,
-                TestCommandWarpToUT.MinRealSecondsForRung(7, 1));
+                TestCommandWarpToUT.MinRealSecondsForRung(7, 1, 6));
+            // The bottom rung's margin is the same from every rung.
+            Assert.Equal(TestCommandWarpToUT.BottomRungMinRealSeconds,
+                TestCommandWarpToUT.MinRealSecondsForRung(1, 1, 7));
             // Rung 0 and a ladder with no bottom rung never take the short floor.
             Assert.Equal(TestCommandWarpToUT.MinRealSecondsAtRate,
-                TestCommandWarpToUT.MinRealSecondsForRung(0, 0));
+                TestCommandWarpToUT.MinRealSecondsForRung(0, 0, 0));
             Assert.Equal(TestCommandWarpToUT.MinRealSecondsAtRate,
-                TestCommandWarpToUT.MinRealSecondsForRung(1, -1));
+                TestCommandWarpToUT.MinRealSecondsForRung(1, -1, 0));
         }
 
         [Fact]
         public void SelectRateIndex_RailsTail_BottomRungRunsToTwoPointFiveGameSeconds()
         {
             // Rails 5x now runs until 5 * 0.5 = 2.5 game-seconds remain (was 12.5), so the
-            // 1x tail is 2.5 game-seconds. 10x still needs its full 10 * 2.5 = 25.
+            // 1x tail is 2.5 game-seconds. 10x is entered at 10 * 2.5 = 25.
             Assert.Equal(2, TestCommandWarpToUT.SelectRateIndex(25.0, StockRates, TopIndex, 0.0));
             Assert.Equal(1, TestCommandWarpToUT.SelectRateIndex(24.9, StockRates, TopIndex, 0.0));
             Assert.Equal(1, TestCommandWarpToUT.SelectRateIndex(12.4, StockRates, TopIndex, 0.0));
@@ -395,9 +400,98 @@ namespace Parsek.Tests
             // The same under the caps the lanes pass: 10x and 50x.
             Assert.Equal(1, TestCommandWarpToUT.SelectRateIndex(2.5, StockRates, TopIndex, 10.0));
             Assert.Equal(0, TestCommandWarpToUT.SelectRateIndex(2.49, StockRates, TopIndex, 50.0));
-            // Higher rungs keep 2.5 s: 50x needs 125, not 25.
+            // Higher rungs are entered at 2.5 s: 50x needs 125, not 25.
             Assert.Equal(2, TestCommandWarpToUT.SelectRateIndex(124.9, StockRates, TopIndex, 50.0));
             Assert.Equal(3, TestCommandWarpToUT.SelectRateIndex(125.0, StockRates, TopIndex, 50.0));
+        }
+
+        [Fact]
+        public void MinRealSecondsForRung_HoldsShorterThanItEnters()
+        {
+            Assert.Equal(0.5, TestCommandWarpToUT.HoldMinRealSeconds);
+            Assert.Equal(2.5, TestCommandWarpToUT.MinRealSecondsAtRate);
+            // Staying on the rung, or stepping down to a lower one.
+            Assert.Equal(0.5, TestCommandWarpToUT.MinRealSecondsForRung(4, 1, 4));
+            Assert.Equal(0.5, TestCommandWarpToUT.MinRealSecondsForRung(3, 1, 4));
+            // Climbing one rung or more.
+            Assert.Equal(2.5, TestCommandWarpToUT.MinRealSecondsForRung(5, 1, 4));
+            Assert.Equal(2.5, TestCommandWarpToUT.MinRealSecondsForRung(2, 1, 0));
+        }
+
+        [Theory]
+        // On 100x: stays to 50 game-seconds, then 50x to 25, 10x to 5, 5x to 2.5, 1x.
+        [InlineData(249.9, 4, 4)]
+        [InlineData(50.0, 4, 4)]
+        [InlineData(49.9, 4, 3)]
+        [InlineData(25.0, 3, 3)]
+        [InlineData(24.9, 3, 2)]
+        [InlineData(5.0, 2, 2)]
+        [InlineData(4.9, 2, 1)]
+        [InlineData(2.4, 1, 0)]
+        // The same spans before the warp climbed: the entry margin picks the lower rung.
+        [InlineData(249.9, 0, 3)]
+        [InlineData(50.0, 0, 2)]
+        [InlineData(24.9, 0, 1)]
+        // On 10x (stock clamped the warp and let go): 50x needs its 125 again.
+        [InlineData(124.9, 2, 2)]
+        [InlineData(125.0, 2, 3)]
+        public void SelectRateIndex_StaysOnARungLongerThanItWouldEnterIt(
+            double remaining, int currentIndex, int expected)
+        {
+            Assert.Equal(expected, TestCommandWarpToUT.SelectRateIndex(
+                remaining, StockRates, TopIndex, 0.0, currentIndex));
+        }
+
+        [Fact]
+        public void SelectRateIndex_WholeWarp_NeverReachesTheTargetAboveOneX_AndKeepsThePeak()
+        {
+            // Drives the whole ladder the way the applier does (select, then one frame at the
+            // selected rate) for every stock ladder, for spans around each rung's entry point and
+            // for frames of one fixed step, two (the default frame cap) and six (0.12 s, twice
+            // the longest advance ever read in an archived flight log).
+            float[] physics = { 1f, 2f, 3f, 4f };
+            foreach (float[] ladder in new[] { StockRates, physics })
+            foreach (double frame in new[] { 0.02, 0.04, 0.12 })
+            foreach (float entry in ladder)
+            foreach (double factor in new[] { 0.6, 1.0, 2.49, 2.5, 2.7, 9.0 })
+            {
+                double span = entry * factor;
+                int top = ladder.Length - 1;
+                int first = TestCommandWarpToUT.SelectRateIndex(span, ladder, top, 0.0);
+                int index = 0, peak = 0;
+                double remaining = span, atOneX = 0.0;
+                string where = "rate=" + entry.ToString(CultureInfo.InvariantCulture)
+                    + " span=" + span.ToString(CultureInfo.InvariantCulture)
+                    + " frame=" + frame.ToString(CultureInfo.InvariantCulture);
+                while (!TestCommandWarpToUT.HasReached(-remaining, 0.0, TestCommandWarpToUT.UtToleranceSeconds))
+                {
+                    int next = TestCommandWarpToUT.SelectRateIndex(remaining, ladder, top, 0.0, index);
+                    Assert.True(peak == 0 || next <= index, where + ": the warp rose again on approach");
+                    index = next;
+                    peak = Math.Max(peak, index);
+                    remaining -= ladder[index] * frame;
+                    if (index == 0) atOneX += frame;
+                    Assert.True(index == 0 || remaining > TestCommandWarpToUT.UtToleranceSeconds,
+                        where + ": reached the target at rung " + index.ToString(CultureInfo.InvariantCulture));
+                }
+                // The warp never lands past the target by more than one 1x frame.
+                Assert.True(remaining > TestCommandWarpToUT.UtToleranceSeconds - frame - 1e-6, where);
+                // The peak is the rung the entry margin picks: the hold margin raises nothing.
+                Assert.Equal(first, peak);
+                if (peak > 0) Assert.True(atOneX > 0.0, where + ": no 1x approach");
+            }
+        }
+
+        [Fact]
+        public void SelectRateIndex_TheApplierPassesTheRungStockIsOn()
+        {
+            // Without the live index every step down falls back to the entry margin, silently.
+            string addon = FarWatchSource.Strip(
+                FarWatchSource.Read("TestCommands", "ParsekTestCommandAddon.WarpToUT.cs"));
+            int call = addon.IndexOf("TestCommandWarpToUT.SelectRateIndex(", StringComparison.Ordinal);
+            Assert.True(call >= 0);
+            string args = addon.Substring(call, addon.IndexOf(';', call) - call);
+            Assert.EndsWith("SafeCurrentWarpRateIndex())", args);
         }
 
         [Fact]

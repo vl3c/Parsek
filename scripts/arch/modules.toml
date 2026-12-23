@@ -128,6 +128,10 @@ name = "RaceCore"
 folder = "RaceCore"
 
 [[module]]
+name = "RaceExport"
+folder = "RaceExport"
+
+[[module]]
 name = "RaceWorld"
 folder = "RaceWorld"
 
@@ -173,7 +177,7 @@ order = ["floor", "model", "features", "presentation", "entry"]
 [layers.modules]
 floor = ["LogIO", "Config", "Core", "Trajectory"]
 model = ["Recording", "GameActions", "Crew", "RaceCore"]
-features = ["Ghost", "Rewind", "Missions", "Logistics", "MapRender", "SwitchIntent", "Reaim", "Rendering", "Display", "RaceWorld"]
+features = ["Ghost", "Rewind", "Missions", "Logistics", "MapRender", "SwitchIntent", "Reaim", "Rendering", "Display", "RaceExport", "RaceWorld"]
 presentation = ["UI", "Timeline"]
 entry = ["Controllers", "Patches"]
 
@@ -193,7 +197,7 @@ Trajectory = "pure math over orbits and samples and the trajectory data vocabula
 Missions = "the Missions tab model: composition trees, structure, periodicity, per-vessel rows; the stock Mission Control annotation and the live vessel-name writers placed here are its leaks"
 Timeline = "builds the timeline's entries from ledger and recording events; no method names a game type itself, but its display text calls live formatters and name lookups in other modules (the time format, facility and strategy names), which the leak list names"
 Reaim = "re-aiming a recorded mission: descent triggers, loiter compression and arrival hold planning, rules over recorded data; its live reads of bodies and orbits are its leaks"
-RaceCore = "the race's vocabulary and rules (design 15.2): the race mark and its codec, the race files' read codecs, ids and stamps, the seat rules, the folder ports, the race formats and their classifier, the race scenario's child dispatch, the look table; plain data over ConfigNode, with no game type, no store and nothing above the floor"
+RaceCore = "the race's vocabulary and rules (design 15.2): the race mark and its codec, the race files' codecs, ids and stamps, the seat rules, the checks and the plan of a new race, the folder ports, the race formats and their classifier, the race scenario's child dispatch, the look table; plain data over ConfigNode, with no game type, no store and nothing above the floor"
 
 # --- dependency policy -----------------------------------------------------
 # Both lists use the edge form "From -> To", meaning "code in From references
@@ -228,8 +232,7 @@ runtimeCoupled = ["Controllers", "Display", "Ghost", "MapRender", "Patches", "Ra
 edges = [
   "Missions -> Logistics",
   "Ghost -> GameActions",
-  # Multiplayer design 15.4, the edges whose two ends exist (RaceExport adds its own when it
-  # registers). Nothing below the entry layer and the UI may name the race:
+  # Multiplayer design 15.4. Nothing below the entry layer and the UI may name the race:
   "Recording -> RaceCore",
   "GameActions -> RaceCore",
   "Crew -> RaceCore",
@@ -244,7 +247,20 @@ edges = [
   "Display -> RaceCore",
   "Rendering -> RaceCore",
   # The rules module names nothing above the floor:
-  "RaceCore -> Recording | GameActions | Crew | Ghost | Rewind | Missions | Logistics | MapRender | SwitchIntent | Reaim | Rendering | Display | UI | Timeline | Controllers | Patches | RaceWorld",
+  "RaceCore -> Recording | GameActions | Crew | Ghost | Rewind | Missions | Logistics | MapRender | SwitchIntent | Reaim | Rendering | Display | UI | Timeline | Controllers | Patches | RaceExport | RaceWorld",
+  "Recording -> RaceExport",
+  "GameActions -> RaceExport",
+  "Crew -> RaceExport",
+  "Rewind -> RaceExport",
+  "Missions -> RaceExport",
+  "Logistics -> RaceExport",
+  "SwitchIntent -> RaceExport",
+  "Reaim -> RaceExport",
+  "Timeline -> RaceExport",
+  "Ghost -> RaceExport",
+  "MapRender -> RaceExport",
+  "Display -> RaceExport",
+  "Rendering -> RaceExport",
   "Recording -> RaceWorld",
   "GameActions -> RaceWorld",
   "Crew -> RaceWorld",
@@ -259,7 +275,9 @@ edges = [
   "Display -> RaceWorld",
   "Rendering -> RaceWorld",
   # and the half that draws rivals cannot reach the player's own model:
-  "RaceWorld -> GameActions | Crew | Rewind | Missions | Logistics | SwitchIntent | Reaim | Timeline",
+  "RaceWorld -> GameActions | Crew | Rewind | Missions | Logistics | SwitchIntent | Reaim | Timeline | RaceExport",
+  # The half that reads that model to share it never draws or plays anything:
+  "RaceExport -> Ghost | MapRender | Display | Rendering | RaceWorld",
 ]
 
 [allowed]

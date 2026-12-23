@@ -293,7 +293,7 @@ Files (all new unless stated):
 | `RaceWorld/RaceSitePatch.cs` | RaceWorld | such a copy: stock's patch, answering for its own side of Kerbin only |
 | `RaceWorld/RaceSitesWorld.Move.cs` | RaceWorld | move / restore the "KSC" city, refresh the stock caches at the request and again at scene ready, lower the Space Center camera |
 | `RaceWorld/RaceScenery.cs` | RaceWorld | build / destroy one KSC copy |
-| `RaceWorld/KerbinProbe.cs` | RaceWorld | the live reads behind the fingerprint |
+| `RaceWorld/RaceSitesWorld.Kerbin.cs` | RaceWorld | the live reads behind the fingerprint |
 | `ParsekRaceBoot.cs` (R1-04's, edited) | Controllers | R1-04's one process-lifetime addon; its handler `OnSceneRequest(GameScenes)` runs on every `onGameSceneLoadRequested` request (the main menu included); R2-01 adds a call inside it: the wanted state from the gate decision the handler just applied, then `RaceSites.Reconcile` (OV-51; no second addon, no empty hook); it also hosts R2-04's scene-ready step |
 | `Patches/RaceLaunchGuardPatch.cs` | Patches | prefix on `FlightDriver.StartWithNewLaunch`, postfix on `EditorDriver.OtherLaunchSitesValid` |
 | `Patches/RaceLoadGatePatch.cs` | Patches | prefix on `Game.Start()`: the refused load and the first apply of a race save, before its first scene (R2-02) |
@@ -409,7 +409,7 @@ Logging (tag `RaceSites`, design section 10):
     scene before: a game loaded from another folder, or one in which Parsek went inert, is judged as
     what it is at that moment.
   - The line reads `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`, and nothing at all
-    while Kerbin is stock and stays so. An unknown table logs `action=Refuse`; the turn-back is R2-02's.
+    while Kerbin is stock and stays so. An unknown table logs `action=Refuse`; the turn-back is R2-02's (built since).
   - After each load `CheckLoadedGame` warns `Loaded game wants other sites` when a scene was built for
     the wrong game. No known way in causes it.
   - Provisional until S1b: the places of sites 1 to 3. The runway's half width stays 35 m, the paved
@@ -501,6 +501,23 @@ Logging (tag `RaceSites`, design section 10):
   rulings of 2026-11-15).
 - **Risk:** medium; a too-tight tolerance refuses honest installs, which the two-process
   sample settles (S5: no difference at all; a second machine cross-checks it).
+- **As built** (todo id `MP-RACE-SITES`):
+  - **No `KerbinProbe.cs`.** The reads are a partial of the live world, `RaceWorld/RaceSitesWorld.Kerbin.cs`,
+    behind `IRaceSitesWorld.ReadKerbin`, because the test world of `RaceSitesTests` answers there.
+    `KerbinFingerprint.FindDifference` answers null or the first difference in words.
+  - **The KSC's ground patch is checked by the ground it makes**, the height at the stock pad, not by its
+    own numbers: what a race needs is the ground.
+  - **Heights at the main menu.** A terrain that was never started answers height queries without its
+    height map's coordinates (decompiled `PQS.StartSphere`, `SetupBuildDelegates`), so the reads set it up
+    first through stock's own `SetupExternalRender`.
+  - **Kerbin is read only while stock stands.** A moved space center is what a race made of a Kerbin that
+    passed; planets are built once per process, so the answer still holds.
+  - **A failed setup is a `Refuse` too**, with `site-setup-failed <step>: <why>`; `RaceSites.Reconcile`
+    returns it, and `ParsekRaceBoot.AllowsStart` turns the load back.
+  - **The start of a game just created or joined** can be turned back as well: `start-failed`, and the race
+    and its save stay.
+  - The seam's `LoadGame` answers `ERROR load-refused` for a load turned back at the main menu. Its flight
+    route calls `StartAndFocusVessel` itself and never asks.
 
 #### R2-03 The three terrain patches in every race save
 
@@ -867,6 +884,8 @@ Logging (tag `RaceSites`, design section 10):
   `RaceSitesInGameTests.Home.cs`; no fix was needed so far. The recovery distance is read for the launch pads of
   all four sites, not for the craft, so the order of the tests does not matter. The Space Center's camera and
   the longitude of the morning warp are read by R2-04's `HomeSiteMoved`, in every Space Center visit.
+  The camera's opening view must hang 459 m (within 20 m) over the space center, as flown at the stock KSC
+  and at sites 1 to 3 on 2026-12-23 (458.1 to 459.2 m).
 - **Registers:** the pinned tallies of RACE-9, RACE-10 and RACE-11, if their specs (T-29,
   T-35, T-36) are committed by then; the lane catalog (`python harness/tools/lane_catalog.py`) for a
   category's first test.

@@ -79,8 +79,7 @@ namespace Parsek.Tests.Logistics
         [InlineData((int)RouteStatus.DestinationFull)]
         public void SendArmed_CountdownPhase_IsALiveCancel(int status)
         {
-            Assert.Equal(LogisticsRoutePresentation.ArmedLine1.Cancel,
-                LogisticsRoutePresentation.ResolveArmedLine1(true, false, (RouteStatus)status));
+            Assert.Equal(LogisticsRoutePresentation.ArmedLine1.Cancel, Line1(true, false, (RouteStatus)status, 0, 0));
             Assert.Equal("Cancel", LogisticsRoutePresentation.CancelButtonLabel);
             Assert.Equal("Cancels the run before launch; nothing is spent.",
                 LogisticsRoutePresentation.CancelButtonTooltip);
@@ -90,12 +89,35 @@ namespace Parsek.Tests.Logistics
         public void SendArmed_InFlight_IsAGreyedDeliveringWithNoCancel()
         {
             Assert.Equal(LogisticsRoutePresentation.ArmedLine1.Delivering,
-                LogisticsRoutePresentation.ResolveArmedLine1(true, false, RouteStatus.InTransit));
+                Line1(true, false, RouteStatus.InTransit));
             Assert.Equal("Delivering...", LogisticsRoutePresentation.DeliveringButtonLabel);
             Assert.Equal(LogisticsRoutePresentation.ArmedLine1.Pausing,
-                LogisticsRoutePresentation.ResolveArmedLine1(false, true, RouteStatus.InTransit));
+                Line1(false, true, RouteStatus.InTransit));
             Assert.Equal(LogisticsRoutePresentation.ArmedLine1.None,
-                LogisticsRoutePresentation.ResolveArmedLine1(false, false, RouteStatus.Active));
+                Line1(false, false, RouteStatus.Active));
+        }
+
+        // catches: Cancel offered between two stops of a loop run, whose status stays Active. A
+        // run stopped by a lost stop flies nothing, so its arm can still be taken back.
+        [Fact]
+        public void SendArmed_BetweenTwoStops_IsDelivering_UnlessTheRouteIsBroken()
+        {
+            Assert.Equal(LogisticsRoutePresentation.ArmedLine1.Delivering,
+                Line1(true, false, RouteStatus.Active, 3, 2));
+            Assert.Equal(LogisticsRoutePresentation.ArmedLine1.Cancel,
+                Line1(true, false, RouteStatus.Active, 3, 3));
+            Assert.Equal(LogisticsRoutePresentation.ArmedLine1.Cancel,
+                Line1(true, false, RouteStatus.EndpointLost, 3, 2));
+        }
+
+        private static LogisticsRoutePresentation.ArmedLine1 Line1(
+            bool sendingOnce, bool pausingAfterRun, RouteStatus status, params long[] stopsFired)
+        {
+            var route = new Route { Id = "line1", Status = status };
+            foreach (long fired in stopsFired)
+                route.Stops.Add(new RouteStop { LastFiredCycleIndex = fired });
+            return LogisticsRoutePresentation.ResolveArmedLine1(
+                sendingOnce, pausingAfterRun, RouteOrchestrator.IsSendRunLaunched(route));
         }
 
         [Fact]

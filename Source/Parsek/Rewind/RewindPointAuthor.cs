@@ -803,13 +803,12 @@ namespace Parsek
                 {
                     if (scenario.RewindPoints[i] == rp)
                     {
-                        scenario.RewindPoints.RemoveAt(i);
+                        RewindPointReaper.RemoveRewindPointAt(scenario.RewindPoints, i);
                         removed++;
                     }
                 }
                 if (removed > 0)
                 {
-                    RecordingsTableUI.ClearRewindSlotCanInvokeLogState(rp.RewindPointId);
                     ParsekLog.Info("Rewind",
                         $"RewindPoint rolled back: rp={rp.RewindPointId} removals={removed}");
                 }

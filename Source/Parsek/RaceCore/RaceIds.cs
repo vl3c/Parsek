@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Parsek
 {
@@ -6,13 +7,28 @@ namespace Parsek
     /// The shape of the race's two ids (design 6.1): a fixed prefix and the 32 lower-case hex digits
     /// of a <c>Guid.ToString("N")</c>. A player id names a folder every player's PC reads, so an id
     /// passes <see cref="SafeFileId"/> first and then has exactly this shape: upper case is refused
-    /// because one Windows folder would then answer to two ids. Making ids lands with R1-10.
+    /// because one Windows folder would then answer to two ids.
     /// </summary>
     internal static class RaceIds
     {
         internal const string RacePrefix = "race_";
         internal const string PlayerPrefix = "p_";
         private const int HexDigits = 32;
+        internal const int PlayerIdLength = 34;
+
+        /// <summary>The characters of a short id, and of each lengthening.</summary>
+        internal const int ShortLength = 8;
+        internal const int ShortStep = 4;
+
+        internal static string NewRaceId()
+        {
+            return RacePrefix + Guid.NewGuid().ToString("N");
+        }
+
+        internal static string NewPlayerId()
+        {
+            return PlayerPrefix + Guid.NewGuid().ToString("N");
+        }
 
         internal static bool IsRaceId(string id)
         {
@@ -22,6 +38,23 @@ namespace Parsek
         internal static bool IsPlayerId(string id)
         {
             return IsId(id, PlayerPrefix);
+        }
+
+        /// <summary>
+        /// The start of a player id, long enough to be none of <paramref name="taken"/>: a rival's
+        /// folder name in the local cache, where a whole id would make paths too long for Windows.
+        /// Two ids that share their first characters are told apart by lengthening the later one, so
+        /// the answer depends on what was given out before and has to be kept.
+        /// </summary>
+        internal static string ShortId(string playerId, ICollection<string> taken)
+        {
+            for (int length = ShortLength; length < playerId.Length; length += ShortStep)
+            {
+                string shortId = playerId.Substring(0, length);
+                if (!taken.Contains(shortId))
+                    return shortId;
+            }
+            return playerId;
         }
 
         private static bool IsId(string id, string prefix)

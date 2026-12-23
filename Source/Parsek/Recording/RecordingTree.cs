@@ -117,6 +117,7 @@ namespace Parsek
                 Id = source.Id,
                 UT = source.UT,
                 Type = source.Type,
+                UnknownTypeNumber = source.UnknownTypeNumber,
                 ParentRecordingIds = source.ParentRecordingIds != null
                     ? new List<string>(source.ParentRecordingIds)
                     : new List<string>(),
@@ -887,11 +888,18 @@ namespace Parsek
 
         internal static void SaveBranchPointInto(ConfigNode bpNode, BranchPoint bp)
         {
+            WriteBranchPoint(bpNode, bp);
+            LogBranchPointSaved(bp);
+        }
+
+        /// <summary>The node alone, with no log line: the race export writes every branch point again and again.</summary>
+        internal static void WriteBranchPoint(ConfigNode bpNode, BranchPoint bp)
+        {
             var ic = CultureInfo.InvariantCulture;
 
             bpNode.AddValue("id", bp.Id ?? "");
             bpNode.AddValue("ut", bp.UT.ToString("R", ic));
-            bpNode.AddValue("type", ((int)bp.Type).ToString(ic));
+            bpNode.AddValue("type", (bp.UnknownTypeNumber ?? (int)bp.Type).ToString(ic));
 
             for (int i = 0; i < bp.ParentRecordingIds.Count; i++)
                 bpNode.AddValue("parentId", bp.ParentRecordingIds[i] ?? "");
@@ -932,7 +940,11 @@ namespace Parsek
             // Rewind-to-Staging (design section 5.4)
             if (!string.IsNullOrEmpty(bp.RewindPointId))
                 bpNode.AddValue("rewindPointId", bp.RewindPointId);
+        }
 
+        private static void LogBranchPointSaved(BranchPoint bp)
+        {
+            var ic = CultureInfo.InvariantCulture;
             ParsekLog.Verbose("RecordingTree",
                 $"SaveBranchPoint: id={bp.Id} type={bp.Type} ut={bp.UT.ToString("F1", ic)}" +
                 (bp.SplitCause != null ? $" splitCause={bp.SplitCause}" : "") +
@@ -967,8 +979,10 @@ namespace Parsek
                 else
                 {
                     ParsekLog.Warn("RecordingTree",
-                        $"LoadBranchPoint: unknown type integer {typeInt} for id={bp.Id}, defaulting to Undock(0)");
+                        $"LoadBranchPoint: unknown type integer {typeInt} for id={bp.Id}, " +
+                        "read as Undock(0) and written back unchanged");
                     bp.Type = BranchPointType.Undock;
+                    bp.UnknownTypeNumber = typeInt;
                 }
             }
 

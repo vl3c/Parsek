@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Parsek.Tests
 {
-    /// <summary>The two folder adapters over real files (multiplayer R1-08, R1-09): they read, and only read.</summary>
+    /// <summary>The two folder adapters over real files, reading (multiplayer R1-08, R1-09): a read changes nothing.</summary>
     public class RaceFolderTests : IDisposable
     {
         private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race-" + Guid.NewGuid().ToString("N"));
@@ -110,6 +110,289 @@ namespace Parsek.Tests
             string reason;
             RaceSharedFolder.Open(root).TryList("players", 9, out names, out reason);
             Assert.Equal(before, state());
+        }
+    }
+
+    /// <summary>The two adapters' writes over real files (multiplayer R1-10): whole, new, and only their own taken back.</summary>
+    [Collection("Sequential")]
+    public class RaceFolderWriteTests : IDisposable
+    {
+        private static readonly byte[] Bytes = { 1, 2, 3 };
+
+        private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race-" + Guid.NewGuid().ToString("N"));
+        private bool rewatching;
+
+        public RaceFolderWriteTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => { };
+            RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
+            RaceFreeze.Install(() => rewatching);
+            Directory.CreateDirectory(root);
+        }
+
+        public void Dispose()
+        {
+            RaceFreeze.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
+
+        private string[] Entries()
+        {
+            return Directory.GetFileSystemEntries(root, "*", SearchOption.AllDirectories)
+                .Select(p => p.Substring(root.Length + 1).Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal).ToArray();
+        }
+
+        [Fact]
+        public void ALocalWrite_MakesItsFolders_AndLeavesNoTemporaryFile()
+        {
+            RaceFolder folder = RaceFolder.ForSave(Path.Combine(root, "save"));
+            string reason;
+            Assert.True(folder.SafeWriteNew("own/player.cfg", Bytes, out reason), reason);
+            Assert.Null(reason);
+            Assert.Equal(new[] { "save", "save/Parsek", "save/Parsek/Race", "save/Parsek/Race/own",
+                "save/Parsek/Race/own/player.cfg" }, Entries());
+            byte[] back;
+            Assert.True(folder.TryRead("own/player.cfg", 10, out back, out reason), reason);
+            Assert.Equal(Bytes, back);
+        }
+
+        [Fact]
+        public void AFileThatIsThere_IsNeverReplaced()
+        {
+            File.WriteAllText(Path.Combine(root, "race.cfg"), "theirs");
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.False(shared.SafeWriteNew("race.cfg", Bytes, out reason));
+            Assert.Equal("already-exists", reason);
+            Directory.CreateDirectory(Path.Combine(root, "local.cfg"));
+            Assert.False(new RaceFolder(root).SafeWriteNew("local.cfg", Bytes, out reason));
+            Assert.Equal("already-exists", reason);
+            Assert.True(shared.UndoWrites());
+            Assert.Equal("theirs", File.ReadAllText(Path.Combine(root, "race.cfg")));
+            Assert.Equal(new[] { "local.cfg", "race.cfg" }, Entries());
+        }
+
+        [Fact]
+        public void NothingIsWritten_WhileFrozen_OrOutsideTheFolder()
+        {
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.False(shared.SafeWriteNew("../race.cfg", Bytes, out reason));
+            Assert.Equal("unsafe-path", reason);
+            rewatching = true;
+            Assert.False(shared.SafeWriteNew("race.cfg", Bytes, out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.False(new RaceFolder(root).SafeWriteNew("race.cfg", Bytes, out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.False(shared.CanWrite(out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void ASharedFolderThatIsNotThere_IsNotMade()
+        {
+            string gone = Path.Combine(root, "gone");
+            RaceSharedFolder shared = RaceSharedFolder.Open(gone);
+            string reason;
+            Assert.False(shared.CanWrite(out reason));
+            Assert.Equal("not-found", reason);
+            Assert.False(shared.SafeWriteNew("race.cfg", Bytes, out reason));
+            Assert.Equal("not-found", reason);
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void CanWrite_LeavesNothing()
+        {
+            string reason;
+            Assert.True(RaceSharedFolder.Open(root).CanWrite(out reason), reason);
+            Assert.Null(reason);
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void Undo_TakesBackItsOwnOnly()
+        {
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.True(shared.SafeWriteNew("players/p_1/player.cfg", Bytes, out reason), reason);
+            Assert.True(shared.SafeWriteNew("race.cfg", Bytes, out reason), reason);
+            Directory.CreateDirectory(Path.Combine(root, "players", "p_2"));
+            File.WriteAllText(Path.Combine(root, "players", "p_2", "player.cfg"), "x");
+            rewatching = true;
+            Assert.False(shared.UndoWrites());
+            Assert.True(File.Exists(Path.Combine(root, "race.cfg")));
+            rewatching = false;
+            Assert.True(shared.UndoWrites());
+            Assert.Equal(new[] { "players", "players/p_2", "players/p_2/player.cfg" }, Entries());
+        }
+
+        [Fact]
+        public void TheLocalFolder_ListsMovesAndRemoves()
+        {
+            var folder = new RaceFolder(root);
+            string reason;
+            string[] names;
+            Assert.False(folder.TryList("own", 5, out names, out reason));
+            Assert.Equal("not-found", reason);
+            Assert.True(folder.SafeWriteNew("own/a", Bytes, out reason), reason);
+            Assert.True(folder.SafeWriteNew("own/b", Bytes, out reason), reason);
+            Assert.True(folder.TryList("own", 5, out names, out reason), reason);
+            Assert.Equal(new[] { "a", "b" }, names);
+
+            Assert.False(folder.Move("own/a", "own/b", out reason));
+            Assert.Equal("already-exists", reason);
+            Assert.False(folder.Move("own/c", "own/d", out reason));
+            Assert.Equal("not-found", reason);
+            Assert.False(folder.Move("own/a", "../d", out reason));
+            Assert.Equal("unsafe-path", reason);
+            Assert.False(folder.Exists("../" + Path.GetFileName(root) + "/own/a"));
+            Assert.False(folder.Exists("own"));
+            Assert.True(folder.Move("own/a", "held/x/a", out reason), reason);
+            Assert.Null(reason);
+            Assert.True(folder.Exists("held/x/a"));
+            Assert.False(folder.Exists("own/a"));
+
+            Assert.True(folder.Delete("held/x/a", out reason), reason);
+            Assert.True(folder.Delete("held/x/a", out reason), reason);
+            Assert.True(folder.Delete("nowhere/a", out reason), reason);
+            Assert.False(folder.Delete("../a", out reason));
+            Assert.Equal("unsafe-path", reason);
+
+            rewatching = true;
+            Assert.False(folder.Move("own/b", "own/c", out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.False(folder.Delete("own/b", out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.Equal(new[] { "held", "held/x", "own", "own/b" }, Entries());
+        }
+
+        [Fact]
+        public void Undo_WhileTheFolderIsOutOfReach_IsNotClean_AndCanBeFinished()
+        {
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.True(shared.SafeWriteNew("players/p_1/player.cfg", Bytes, out reason), reason);
+            string away = root + "-away";
+            Directory.Move(root, away);
+            try
+            {
+                Assert.False(shared.UndoWrites());
+            }
+            finally
+            {
+                Directory.Move(away, root);
+            }
+            Assert.Equal(new[] { "players", "players/p_1", "players/p_1/player.cfg" }, Entries());
+            Assert.True(shared.UndoWrites());
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void Undo_WhenAFolderInItIsGone_IsClean()
+        {
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.True(shared.SafeWriteNew("players/p_1/player.cfg", Bytes, out reason), reason);
+            Directory.Delete(Path.Combine(root, "players"), true);
+            Assert.True(shared.UndoWrites());
+        }
+
+        private bool Write(RaceWriteTrail trail, out string reason)
+        {
+            return RaceFolder.TryWriteNewFile(Path.Combine(root, "race.cfg"), Bytes, trail, out reason);
+        }
+
+        [Fact]
+        public void ARenameThatHappened_AndReportsAFailure_IsTakenBack()
+        {
+            string reason;
+            var trail = new RaceWriteTrail(root, (from, to) => { File.Move(from, to); throw new IOException(); }, ms => { });
+            Assert.True(Write(trail, out reason), reason);
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+
+            // The file cannot even be read at that moment, so the write counts as failed.
+            FileStream held = null;
+            trail = new RaceWriteTrail(root, (from, to) =>
+            {
+                File.Move(from, to);
+                held = new FileStream(to, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                throw new IOException();
+            }, ms => { });
+            Assert.False(Write(trail, out reason));
+            Assert.Equal("io:IOException", reason);
+            Assert.False(trail.Undo());
+            Assert.Equal(new[] { "race.cfg" }, Entries());
+            held.Dispose();
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void AnotherPlayersFileUnderTheName_IsKept()
+        {
+            string reason;
+            var trail = new RaceWriteTrail(root, (from, to) => { File.WriteAllText(to, "theirs"); File.Move(from, to); }, ms => { });
+            Assert.False(Write(trail, out reason));
+            Assert.Equal("already-exists", reason);
+            Assert.True(trail.Undo());
+            Assert.Equal("theirs", File.ReadAllText(Path.Combine(root, "race.cfg")));
+            Assert.Equal(new[] { "race.cfg" }, Entries());
+        }
+
+        [Fact]
+        public void ABriefLock_IsWaitedOut_AndALongOneIsNot()
+        {
+            string reason;
+            int locked = 2, waited = 0;
+            var trail = new RaceWriteTrail(root, (from, to) =>
+            {
+                if (locked-- > 0)
+                    throw new IOException();
+                File.Move(from, to);
+            }, ms => waited += ms);
+            Assert.True(Write(trail, out reason), reason);
+            Assert.Equal(30, waited);
+            Assert.True(trail.Undo());
+            Assert.Equal(30, waited);
+
+            waited = 0;
+            trail = new RaceWriteTrail(root, (from, to) => { throw new UnauthorizedAccessException(); }, ms => waited += ms);
+            Assert.False(Write(trail, out reason));
+            Assert.Equal("io:UnauthorizedAccessException", reason);
+            Assert.InRange(waited, 100, RaceWriteTrail.MaxWaitMs);
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void AnUndo_ThatALongLockStops_CanBeFinished_FoldersToo()
+        {
+            var trail = new RaceWriteTrail(root, null, ms => { });
+            string path = Path.Combine(root, "players", "p_1", "player.cfg"), reason;
+            Assert.True(RaceFolder.TryWriteNewFile(path, Bytes, trail, out reason), reason);
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.False(trail.Undo());
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void AnUndo_WaitsForABriefLock()
+        {
+            FileStream held = null;
+            var trail = new RaceWriteTrail(root, null, ms => held.Dispose());
+            string reason;
+            Assert.True(Write(trail, out reason), reason);
+            held = new FileStream(Path.Combine(root, "race.cfg"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
         }
     }
 }

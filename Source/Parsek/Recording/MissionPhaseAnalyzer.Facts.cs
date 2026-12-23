@@ -475,7 +475,10 @@ namespace Parsek
                         events.Add(r.PartEvents[i]);
                 }
             }
-            events.Sort((a, b) => a.ut.CompareTo(b.ut));
+            // Stable: at a recording seam the stop's EngineShutdown and the next piece's seed
+            // EngineIgnited share one UT, and the pair must stay in piece order (GAP3-1). Split
+            // rule 4's own copy (SplitRuleV4.Facts EngineFirings) keeps its frozen sort.
+            events = FlightRecorder.StableSortByUT(events, e => e.ut);
             var on = new Dictionary<ulong, string>();
             EngineFiring open = null;
             for (int i = 0; i < events.Count; i++)

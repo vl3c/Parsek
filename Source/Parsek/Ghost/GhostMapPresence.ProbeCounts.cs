@@ -21,6 +21,8 @@ namespace Parsek
             n += vesselsByRecordingIndex.Count;
             n += vesselPidToRecordingIndex.Count;
             n += overlapInstanceVessels.Count;
+            n += overlapCopyByPid.Count;
+            n += overlapReseedDeclinedByPid.Count;
             n += boundaryOverlapSecondaryPids.Count;
             n += trackingStationStateVectorOrbitTrajectories.Count;
             n += trackingStationStateVectorCachedIndices.Count;

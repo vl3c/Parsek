@@ -302,7 +302,7 @@ forbidden = [
   "Spawn FAILED",
   "uidCollisions=[1-9]",
   # THE PRODUCT DEFECT: the end spawn refused as unsafe from a wrong tail-derived orbit.
-  "Terminal spawn safety decision: rec=[0-9a-f]{32} idx=[0-9]+ vessel=\"LABX Orbital Lab\" [^\\r\\n]*decision=CannotSpawnSafely",
+  "Terminal spawn safety decision: rec=[0-9a-f-]{32,36} idx=[0-9]+ vessel=\"LABX Orbital Lab\" [^\\r\\n]*decision=CannotSpawnSafely",
   # No crew is stripped from the lab's spawns.
   "Crew dedup: removed [1-9]",
   "Removed dead/missing crew",

@@ -120,6 +120,8 @@ namespace Parsek.InGameTests
         // kilometres apart, so a turn that is a quarter of a degree wrong shows.
         private const double LaunchPointBesideMeters = 10.0;
 
+        private const double CameraAboveSpaceCenterMeters = 459.0;
+
         /// <summary>
         /// The working space center stands at <paramref name="site"/>: its two launch points, 2 km apart,
         /// their height, and the places stock remembers of the space center and its ground stations. What it
@@ -150,10 +152,14 @@ namespace Parsek.InGameTests
 
             SpaceCenterCamera2 camera = UnityEngine.Object.FindObjectOfType<SpaceCenterCamera2>();
             InGameAssert.IsTrue(camera != null, "the Space Center's camera");
-            // The same at every site when the camera hangs where stock hangs it.
-            ParsekLog.Info(Tag, "CheckHome: slot=" + site.Slot + " cameraAboveSpaceCenter="
-                + F(world.GetAltitude(camera.GetCameraTransform().position) - world.GetAltitude(city.transform.position))
+            // The same at every site when the camera hangs where stock hangs it: 458 to 460 m in a scene's
+            // opening view, over the stock KSC and over all three race sites (flown 2026-12-23). Zoom or
+            // turn the view first and this fails.
+            double above = world.GetAltitude(camera.GetCameraTransform().position) - world.GetAltitude(city.transform.position);
+            ParsekLog.Info(Tag, "CheckHome: slot=" + site.Slot + " cameraAboveSpaceCenter=" + F(above)
                 + " altitudeInitial=" + F(camera.altitudeInitial));
+            InGameAssert.IsTrue(Math.Abs(above - CameraAboveSpaceCenterMeters) < 20.0,
+                "the opening view of the Space Center hangs " + F(above) + " m over it");
         }
 
         private static double StationField(CommNet.CommNetHome station, string name)
@@ -316,8 +322,9 @@ namespace Parsek.InGameTests
             // Stock adds the height of its own ground to the one it is given. Eased down at a tenth of the
             // weight: a small rocket dropped from a metre tips over and loses a fin (spike S5).
             double ground = Height(Terrain(), world.GetRelSurfaceNVector(latitude, longitude));
+            // An inclination of 0 lays a rocket on its side: 90 stands it on its tail.
             FlightGlobals.fetch.SetVesselPosition(world.flightGlobalsIndex, latitude, longitude,
-                Math.Max(0.1, altitude + 0.3 - ground), 0.0, 90.0, true, true);
+                Math.Max(0.1, altitude + 0.3 - ground), 90.0, 90.0, true, true);
             // The craft is packed at first, and still lands from its last pose for a few frames.
             yield return new WaitForSecondsRealtime(3f);
             float deadline = Time.realtimeSinceStartup + 60f;
@@ -442,6 +449,22 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(nearWith != nearWithout, patch.name + " must be what shapes its own site");
             InGameAssert.IsTrue(farWith == farWithout, patch.name + " also answers on the far side of Kerbin: "
                 + F(farWith) + " m against " + F(farWithout) + " m");
+        }
+
+        [InGameTest(Category = "RaceSitesStock", Scene = GameScenes.SPACECENTER,
+            Description = "This Kerbin is the stock one a race needs: its size, turn and gravity, the place of the "
+                + "space center, and the ground heights at the launch pad and at eight points far from every site.")]
+        public void KerbinIsStock()
+        {
+            if (RaceGate.HasRaceMark)
+            {
+                InGameAssert.Skip("requires a single-player save");
+                return;
+            }
+            KerbinReading kerbin = new RaceSitesWorld().ReadKerbin();
+            ParsekLog.Info(Tag, "KerbinIsStock: " + KerbinFingerprint.Describe(kerbin));
+            InGameAssert.IsTrue(KerbinFingerprint.FindDifference(kerbin) == null,
+                "a race would refuse this Kerbin: " + KerbinFingerprint.FindDifference(kerbin));
         }
 
         [InGameTest(Category = "RaceSitesStock", Scene = GameScenes.SPACECENTER,

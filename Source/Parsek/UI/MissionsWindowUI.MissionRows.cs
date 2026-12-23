@@ -329,7 +329,7 @@ namespace Parsek
 
                 GUI.SetNextControlName("MissionRename");
                 renamingMissionText = GUILayout.TextField(renamingMissionText, GUILayout.ExpandWidth(true));
-                activeMissionRenameRect = GUILayoutUtility.GetLastRect();
+                EditFieldClickAway.CaptureLastControl(ref activeMissionRenameRect);
                 if (!renamingMissionFocused)
                 {
                     GUI.FocusControl("MissionRename");

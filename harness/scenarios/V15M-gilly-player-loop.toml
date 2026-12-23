@@ -864,24 +864,13 @@ count = { min = 1, max = 1 }
 #       NOT used: the zero is already guarded from the other side by the forbid below,
 #       and a required-plus-forbidden pair on the same counter is one obligation too
 #       many.
-#   "seam-endpoint summary evaluated=[1-9]\d* outsideSoi=0"  (1) - THE HEADLINE PIN,
-#       and the one place this lane deliberately arms a VALUE rather than a presence.
-#       It says: at least one seam-endpoint evaluation actually MEASURED (rather than
-#       skipped), and every endpoint it measured was still INSIDE Gilly's SOI at the
-#       re-anchored epoch. That is the phase-lock claim in its falsifiable form at the
-#       tightest tolerance in the stock system (200.2 s), and it is a GS-3-style
-#       regression floor: a change that starts putting the replayed SOI-entry point
-#       outside the moon reds THIS LANE and forces a re-read, which is exactly what
-#       arming is for. MEASURED at cycle 1 (line 10831). CAREFUL - the same run also
-#       emits a benign `seam-endpoint summary evaluated=0 outsideSoi=0
-#       skip.body-mismatch=1` at an Eve-framed epoch (line 11016); the regex matches
-#       the MEASURING line and ignores the skip-only one, and the skip-only form is
-#       deliberately NOT forbidden.
-#       READ THE CENSUS LIMITATION IN HEADER SECTION 2 BEFORE STRENGTHENING THIS.
-#       The cycle-1-vs-cycle-2 comparison this lane was designed around is NOT
-#       readable from one run at this step pacing - the shared rate-limiter swallows
-#       the cycle-2 summary - so this token is a floor on the cycle-1 reading and must
-#       not be mistaken for a two-cycle result.
+#   "seam-crossing census crossings=2 measured=2 jumps=0 phaseLocked=0 clean=2 unmeasured=0" -
+#       THE HEADLINE PIN, a VALUE rather than a presence: both cycles' Eve -> Gilly changes were
+#       measured and neither jumped. That is the phase-lock claim in its falsifiable form at the
+#       tightest tolerance in the stock system (200.2 s). It replaced
+#       `seam-endpoint summary evaluated=[1-9]\d* outsideSoi=0` on 2026-12-22: that lens now skips
+#       the frame right after a clock jump (`skip.seed-not-at-clock`, #3427), the only frame it
+#       measured here, and it never saw cycle 2 (header section 2).
 required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
@@ -890,14 +879,17 @@ required  = [
   "Orbital\\(Gilly\\) same-parent",
   "support=Supported",
   "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
-  "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Gilly",
   # `seamSkipped=0` pinned (known-gate 17): a producer seam short-circuiting this
   # boundary would mean the coast was not kept by the exo-coast rule; every archived
   # green log reads 0. The graze counters stay inside `.*` (a later pass).
-  "Split summary: rec=\\w+ .*seamSkipped=0 exoCoastBodyChangeKept=1",
+  "Split summary: rec=[\\w-]+ .*seamSkipped=0 exoCoastBodyChangeKept=1",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
-  "seam-endpoint summary evaluated=[1-9]\\d* outsideSoi=0",
+  # Re-pinned 2026-12-22 after `2026-12-22_2108`: since #3427 the endpoint lens skips a jump's
+  # first frame (`skip.seed-not-at-clock`), which is this lane's only measuring pass, so the
+  # seam-crossing census is what measures both cycles' Eve -> Gilly change now.
+  "seam-crossing census crossings=2 measured=2 jumps=0 phaseLocked=0 clean=2 unmeasured=0",
 ]
 # V14M'S FULL SIX, armed 2026-08-19. Every one measured ZERO on the reading run.
 forbidden = [

@@ -143,6 +143,13 @@ namespace Parsek.Tests.Race
                 }
             },
             {
+                "RaceLoadGatePatch.Prefix", new Entry
+                {
+                    Ungated = "runs before the gate's decision for the game it may turn back; a game without a mark starts after one look",
+                    Invoke = v => { if (v.Mark == null) Assert.Null(ParsekRaceBoot.RefuseStart(v.Facts(), "SPACECENTER")); },
+                }
+            },
+            {
                 "ParsekRaceScenario.OnAwake", new Entry
                 {
                     Ungated = "stock builds this module only from a race mark's proto; makes an empty list",
@@ -191,6 +198,29 @@ namespace Parsek.Tests.Race
                             TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark, RaceGate.IsRaceActive,
                                 RaceGate.CurrentReason, RaceGate.CurrentLink, null, null)));
                     },
+                }
+            },
+            {
+                "ParsekTestCommandAddon.RaceSetupImpl", new Entry
+                {
+                    Ungated = "makes a race from whatever save is loaded, a single-player one too, and in a new save only",
+                    // Its checks; everything it writes comes after the way to the main menu.
+                    Invoke = v => Assert.Equal(1, RaceCreatePlanTests.Plan().Link.RaceLinkFormat),
+                }
+            },
+            {
+                "ParsekTestCommandAddon.PrepareRaceCreate", new Entry
+                {
+                    Ungated = "RaceSetupImpl's create half, reached through it only",
+                    Invoke = v => Assert.Equal("Create", RaceCreatePlanTests.Plan().Action),
+                }
+            },
+            {
+                "ParsekTestCommandAddon.PrepareRaceJoin", new Entry
+                {
+                    Ungated = "RaceSetupImpl's join half, reached through it only",
+                    Invoke = v => Assert.Equal("Join",
+                        RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), RaceJoinPlanTests.Shared()).Action),
                 }
             },
         };

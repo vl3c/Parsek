@@ -120,6 +120,17 @@ namespace Parsek.Logistics
             RouteAnalysisResult analysis = candidate.Analysis;
             double builderInterval = intervalSeconds;
             bool trimmed = !RouteTrimChoice.IsDefaultChoice(trim);
+            if (!trimmed && candidate.OfferedTrim != null)
+            {
+                ParsekLog.Warn(Tag, "CreatePausedFromCandidate rejected tree=" + RouteIds.Short(candidate.Tree.Id) +
+                    " reason=" + RouteTrimRefusals.NotEligible + ": only a part of this flight can be a route and no part was named");
+                return new RouteCreateOutcome
+                {
+                    RejectReason = RouteTrimRefusals.NotEligible,
+                    TrimRefusalDetail = RouteTrimRefusals.NotEligible,
+                    IntervalSeconds = intervalSeconds
+                };
+            }
             if (trimmed)
             {
                 analysis = RouteAnalysisEngine.AnalyzeTree(candidate.Tree, RouteAnalysisLogMode.Diagnostic, trim);
@@ -232,8 +243,8 @@ namespace Parsek.Logistics
             RouteAnalysisResult defaultAnalysis, RouteAnalysisResult trimmedAnalysis,
             RecordingTree tree, double intervalSeconds)
         {
-            double defaultSpan = RouteBuilder.ResolveRunSpanSeconds(defaultAnalysis, tree);
-            double trimmedSpan = RouteBuilder.ResolveRunSpanSeconds(trimmedAnalysis, tree);
+            double defaultSpan = RouteAnalysisEngine.ResolveRunSpanSeconds(defaultAnalysis, tree);
+            double trimmedSpan = RouteAnalysisEngine.ResolveRunSpanSeconds(trimmedAnalysis, tree);
             if (!(defaultSpan > 0.0) || !(trimmedSpan > 0.0) || !(intervalSeconds > 0.0)
                 || double.IsInfinity(defaultSpan) || double.IsInfinity(trimmedSpan))
                 return intervalSeconds;

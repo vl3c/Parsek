@@ -427,6 +427,11 @@ unit applies each window's own shift (`GhostPlaybackLogic.
 ResolveDescentCaptureShiftSeconds`, 0 on a window that falls back faithful),
 so the plan unit's one `captureShiftSeconds` is the fallback for a manifest
 or unit that carries no per-window value, never the input on such a unit.
+The S4 site-align offset is read the same way, from `detailF` (absent = 0):
+a window whose arrival chain was turned by theta fires its trigger
+theta / 360 of a target day later and still lands on the recorded site, so
+the congruence and the event's own residual (`detailC`, measured with the
+offset by `DescentTrigger.SiteRotationResidualDeg`) both count it.
 
 **RC-CYCLE (FAIL)** - cycles compared WITHIN the same warp bucket have
 isomorphic dwell/transition structure, with segment identity by ROLE
@@ -761,7 +766,9 @@ Two further facts a reader of this design needs about what shipped:
   tolerated: re-aim launch/destination body names on `PLAN.UNIT`, `detailD` on
   `CLOCK_EVENT` (today only the `descent-phase` head UT), `detailE` on
   `CLOCK_EVENT` (today only the `descent-phase` capture shift its trigger and
-  entry were timed off; added 2026-12-20, not in the debounce key), `ownerIndex` and the
+  entry were timed off; added 2026-12-20, not in the debounce key), `detailF` on
+  `CLOCK_EVENT` (today only the `descent-phase` S4 site-align offset in its trigger;
+  added 2026-12-22, not in the debounce key), `ownerIndex` and the
   recorded-clock stamps `openLoopUT` / `closeLoopUT` on `DWELL`, and the
   observation-derived `hold-engage` / `hold-release` clock-event kinds. No
   version bump, because absence was already a defined state. The 2026-11-12
@@ -799,9 +806,11 @@ Two further facts a reader of this design needs about what shipped:
    manifest carried planUnits 1, dwells 0, cycles 0 and no findings, with three
    defined-unevaluable reasons: the verifier stayed quiet, as this risk requires.
    The KSC subjects that can carry a composition reading are Kerbin-ROOTED (V22K).
-4. **Map renders one instance of an overlapping mission.** Per-instance
-   composition is flight-mesh territory; the manifest's overlap coverage is
-   the primary/secondary boundary machinery only, stated in RC-CYCLE.
+4. **An overlapping mission has one map ghost per live copy.** Dwells, chains
+   and transitions are per pid, so each copy reads on its own; a dwell's
+   `openLoopUT` / `closeLoopUT` stay the unit's span clock, not the copy's own
+   instant (`headUT` is). The manifest's overlap RULES cover the
+   primary/secondary boundary machinery only, stated in RC-CYCLE.
 5. **Plan capture on units rebuilt mid-dwell** (route status change, window
    advance): the plan section is per builder signature, so a rebuild appends
    a new plan record; the verifier treats a mid-cycle plan change as a cycle

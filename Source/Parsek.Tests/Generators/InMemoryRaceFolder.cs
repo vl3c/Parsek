@@ -65,6 +65,79 @@ namespace Parsek.Tests.Generators
             return reason == null;
         }
 
+        // ----- writes
+
+        /// <summary>Every path a write was asked for, in order.</summary>
+        internal readonly List<string> Writes = new List<string>();
+
+        /// <summary>The write to this path is refused with <see cref="FailWriteWith"/>.</summary>
+        internal string FailWriteTo;
+        internal string FailWriteWith = "io:IOException";
+
+        /// <summary>What <see cref="CanWrite"/> answers; null: yes.</summary>
+        internal string CannotWrite;
+
+        /// <summary>What <see cref="UndoWrites"/> answers.</summary>
+        internal bool UndoSucceeds = true;
+        internal bool Undone;
+
+        private readonly List<string> written = new List<string>();
+
+        public bool SafeWriteNew(string relativePath, byte[] bytes, out string reason)
+        {
+            Writes.Add(relativePath);
+            reason = !RacePathRules.CheckRelative(relativePath) ? RaceReadReasons.UnsafePath
+                : relativePath == FailWriteTo ? FailWriteWith
+                : Files.ContainsKey(relativePath) ? RaceReadReasons.AlreadyExists : null;
+            if (reason != null)
+                return false;
+            Files[relativePath] = (byte[])bytes.Clone();
+            written.Add(relativePath);
+            return true;
+        }
+
+        public bool Exists(string relativePath)
+        {
+            return RacePathRules.CheckRelative(relativePath) && Files.ContainsKey(relativePath);
+        }
+
+        public bool Move(string fromPath, string toPath, out string reason)
+        {
+            Writes.Add(toPath);
+            reason = !RacePathRules.CheckRelative(fromPath) || !RacePathRules.CheckRelative(toPath) ? RaceReadReasons.UnsafePath
+                : toPath == FailWriteTo ? FailWriteWith
+                : Files.ContainsKey(toPath) ? RaceReadReasons.AlreadyExists
+                : !Files.ContainsKey(fromPath) ? RaceReadReasons.NotFound : null;
+            if (reason != null)
+                return false;
+            Files[toPath] = Files[fromPath];
+            Files.Remove(fromPath);
+            return true;
+        }
+
+        public bool Delete(string relativePath, out string reason)
+        {
+            reason = RacePathRules.CheckRelative(relativePath) ? null : RaceReadReasons.UnsafePath;
+            if (reason == null)
+                Files.Remove(relativePath);
+            return reason == null;
+        }
+
+        public bool CanWrite(out string reason)
+        {
+            reason = CannotWrite;
+            return reason == null;
+        }
+
+        public bool UndoWrites()
+        {
+            Undone = true;
+            foreach (string path in written)
+                Files.Remove(path);
+            written.Clear();
+            return UndoSucceeds;
+        }
+
         /// <summary>The text <c>ConfigNode.Save</c> writes: the node's contents without its name.</summary>
         internal static string CfgText(ConfigNode node)
         {
@@ -103,14 +176,17 @@ namespace Parsek.Tests.Generators
             node.AddValue("noRetakes", "False");
             node.AddValue("siteTableId", RaceFormat.SiteTableKerbinEquator1);
             node.AddNode("DIFFICULTY").AddValue("preset", "Normal");
+            node.AddNode("PART_SETS");
             return node;
         }
 
         internal static ConfigNode PlayerCfg(string playerId = LocalPlayerId, string name = "Vera", int look = 1,
-            int slot = 2, string joined = "2026-12-22T18:31:00Z")
+            int slot = 2, string joined = "2026-12-22T18:31:00Z", string raceId = null)
         {
             var node = new ConfigNode();
             node.AddValue("raceFormat", "1");
+            if (raceId != null)
+                node.AddValue("raceId", raceId);
             node.AddValue("playerId", playerId);
             node.AddValue("displayName", name);
             node.AddValue("look", look);

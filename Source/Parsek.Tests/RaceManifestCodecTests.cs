@@ -123,6 +123,10 @@ namespace Parsek.Tests
             string reason;
             Assert.False(Read(node, out reason));
             Assert.Equal("missing:DIFFICULTY", reason);
+            node = InMemoryRaceFolder.RaceCfg();
+            node.RemoveNode("PART_SETS");
+            Assert.False(Read(node, out reason));
+            Assert.Equal("missing:PART_SETS", reason);
         }
 
         [Theory]
@@ -183,6 +187,7 @@ namespace Parsek.Tests
                 PlayerManifest p;
                 string reason;
                 Assert.True(RaceManifestCodec.TryReadPlayer(node, out p, out reason), reason);
+                Assert.Null(p.RaceId);
                 Assert.Equal(InMemoryRaceFolder.LocalPlayerId, p.PlayerId);
                 Assert.Equal("Vera, the 2nd", p.DisplayName);
                 Assert.Equal(1, p.Look);
@@ -204,6 +209,9 @@ namespace Parsek.Tests
         [InlineData("kind", "HUMAN", null)]
         [InlineData("kind", "", null)]
         [InlineData("kind", "COMPUTER", "kind-unsupported")]
+        [InlineData("raceId", "race_0123456789abcdef0123456789abcdef", null)]
+        [InlineData("raceId", "", null)]
+        [InlineData("raceId", "race_1", "bad-value:raceId")]
         [InlineData("playerId", "p_FEDCBA9876543210FEDCBA9876543210", "bad-value:playerId")]
         [InlineData("look", "3", null)]
         [InlineData("look", "4", "bad-value:look")]

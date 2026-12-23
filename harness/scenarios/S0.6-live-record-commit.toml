@@ -81,7 +81,9 @@ allowedAnomalies = []
 # in that same run. THIS SPEC has still not re-flown since the bump; what is
 # measured is the shared corpus it pins, not this spec's own flight.
 # Either outcome keeps the corpus intact, which is the point.
-count = { min = 274, max = 275 }
+# RE-PINNED 2026-12-22 (lane review) from {274, 275}: the last archived PASS
+# `2026-11-24_1730` read 275; this window holds on its last 6 PASS runs.
+count = { min = 275, max = 275 }
 
 [expectations.logContracts]
 # REC markers UNSUPPRESSED (paired start + stop). committree committed=true

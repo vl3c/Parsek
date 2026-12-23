@@ -544,6 +544,44 @@ namespace Parsek
         /// loop-accept here so the predicate's truth value matches downstream
         /// behaviour.
         /// </summary>
+        internal static bool IsTerminalOrbitSynthesisSafeForLoopMember(
+            int committedIndex, IPlaybackTrajectory traj, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            if (IsSwitchedOnLaterPiece(committedIndex, traj, loopUnits))
+            {
+                ParsekLog.VerboseRateLimited(Tag, "terminal-orbit-safe-" + (traj?.RecordingId ?? "(null)"),
+                    string.Format(ic,
+                        "IsTerminalOrbitSynthesisSafeForLoopMember: rec={0} result=false reason=turned-later-piece",
+                        traj?.RecordingId ?? "(null)"),
+                    10.0);
+                return false;
+            }
+            return IsTerminalOrbitSynthesisSafeForLoopMember(traj);
+        }
+
+        /// <summary>
+        /// True when <paramref name="traj"/> is a later piece whose loop unit turns it this window
+        /// (todo REAIM-LATER-PIECE-TURN): the turned wrapper itself, or a committed recording its
+        /// unit's switched-on later-piece set substitutes. The terminal-orbit synthesis reads a
+        /// recording's own terminal elements, which are the RECORDED (unturned) orbit, so it is
+        /// refused for such a piece (fail closed: the map keeps the turned segments, the Placed
+        /// source or no vessel, never an unturned conic). A null <paramref name="loopUnits"/>
+        /// checks the wrapper only. Pure.
+        /// </summary>
+        internal static bool IsSwitchedOnLaterPiece(
+            int committedIndex, IPlaybackTrajectory traj, GhostPlaybackLogic.LoopUnitSet loopUnits)
+        {
+            if (traj is Parsek.Reaim.ReaimedPieceTrajectory)
+                return true;
+            if (traj == null || string.IsNullOrEmpty(traj.RecordingId) || loopUnits == null)
+                return false;
+            if (!loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                || !unit.IsReaim || !unit.ReaimPlan.HasValue)
+                return false;
+            Parsek.Reaim.LaterPieceSet pieces = unit.ReaimPlan.Value.LaterPieces;
+            return pieces != null && pieces.SwitchOn && pieces.TryGetSubstitutedPiece(traj.RecordingId, out _);
+        }
+
         internal static bool IsTerminalOrbitSynthesisSafeForLoopMember(IPlaybackTrajectory traj)
         {
             // This is a PURE per-frame predicate called from the flight pending-create and
@@ -2102,6 +2140,12 @@ namespace Parsek
                 successor = other;
             }
             return successor != null;
+        }
+
+        /// <summary><see cref="TryResolveStructuralSuccessor"/> over the committed list.</summary>
+        internal static bool TryResolveNextRecordingOfVessel(Recording rec, out Recording next)
+        {
+            return TryResolveStructuralSuccessor(rec, RecordingStore.CommittedRecordings, out next, out double _);
         }
 
         /// <summary>

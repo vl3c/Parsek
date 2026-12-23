@@ -1165,7 +1165,7 @@ so it is flown last, and only in such a window (2026-12-22).
     and `race-save-slot1`, with their shared folder under `harness/fixtures/race/`; the
     committed-set cell (`test_fixture_set_is_exactly_the_committed_set`) grows by two.
   - Lane `RACE-16-refused-load-modded-kerbin` on `modded-compat` (it loads Kopernicus): load
-    the slot 1 save; R2-02's refusal (`kerbin-modified`) is logged, the race scenario stays
+    the slot 1 save; R2-02's refusal (`kerbin-changed mod:Kopernicus`) is logged, the race scenario stays
     inert and the save is not changed (design edge 24).
   - Lane `RACE-17-unscored-off-at-load` on `stock-minimal`: load a race save whose creator
     turned "allow play without scoring" off; the load is refused with R1-20's reason (edge
@@ -1301,6 +1301,11 @@ so it is flown last, and only in such a window (2026-12-22).
   **PC:** no (rides T-53).
 - **Risk:** medium; it is a new patch class beside `savepatch`'s FLIGHTSTATE-only one, so
   its boundary (only the race node and `Parsek/Race/`) is argued and pinned by a cell.
+- **As built, first half (2026-12-23):** the block, its validator and the staging step
+  (`harness/lib/raceoverlay.py`, `run.stage_race_overlay`; `harness/README.md` "The race
+  overlay"). One folder per race, one `slot<N>/` per seat, each with `race-scenario.cfg` and
+  `Race/`. The writer, its currency test and the first committed overlay are the second half
+  and wait for R1-12 and R1-23 (todo RACE-OVERLAY-WRITER).
 
 ### T-49 Campaign chain runner
 
