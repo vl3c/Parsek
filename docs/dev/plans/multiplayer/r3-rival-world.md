@@ -553,6 +553,8 @@ cells and stay their own pull requests; the one member that waits for a later ta
     every limit costs about a third of a second at the worst. R3W-10 spreads the work.
   - **One work budget per load** (`RivalWorkBudget`, 3 million units): a file that would need more is
     refused before the work is done. The first build could be frozen for half a minute by a 340 KB file.
+    Four steps of a search count as one unit (R3E-26), so a flight of an hour and a half at 20 samples
+    a second beside a station loads.
   - **Orbits stock cannot solve** are refused as `bad-number` (`StockOrbitLimits`): a negative
     eccentricity or one next to 1, an axis of the wrong sign or under 1 m, an endless mean anomaly.
   - For others: R3W-03 fills `ParentAnchored`; the exporter (R3E-03) must write a `_ghost.craft` for

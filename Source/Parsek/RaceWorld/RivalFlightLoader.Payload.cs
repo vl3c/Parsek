@@ -408,7 +408,8 @@ namespace Parsek
                     ? run + 1 : 1;
                 sharing = Math.Max(sharing, run);
             }
-            return SearchSteps(Count(frames)) + SearchSteps(Count(section.bodyFixedFrames)) + sharing;
+            return (SearchSteps(Count(frames)) + SearchSteps(Count(section.bodyFixedFrames))) / RacePayloadLimits.SearchStepsPerUnit
+                + 1 + sharing;
         }
 
         private static int SearchSteps(int count)
