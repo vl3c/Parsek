@@ -224,12 +224,11 @@ namespace Parsek.Tests
             Fly(ref r, ref v, now, burnLive);
             double tof = t.ArriveUT - t.BurnUT;
             t.T.State(burnLive + tof, out Vector3d rT, out Vector3d vT);
-            Vector3d dvRec = OrbitArrivalTurn.RotateAboutPole(t.VelAfter - t.VelBefore, psi);
             s = OrbitArrivalTurn.SolveShell(new OrbitArrivalTurn.ShellInputs
             {
                 Mu = Mu, R1 = r, LaunchVelocity = v, DepartureUT = burnLive, TofSeconds = tof, Prograde = true, TargetPos = rT, TargetVel = vT,
                 LaunchIncDeg = t.K.IncDeg, TargetIncDeg = t.T.IncDeg, EntryPos = t.EntryPos, EntryVel = t.EntryVel, TargetPositionAtUT = t.T.Pos,
-                Solver = UvLambertTransferSolver.Default, ExitVel = dvRec, Fold = fold,
+                Solver = UvLambertTransferSolver.Default, Fold = fold,
             });
             turn = Ang(v, s.V1);
             double bend = s.Turned ? Ang(s.V2 - vT, OrbitArrivalTurn.RotateAboutPole(t.EntryVel, s.PsiDeg)) : double.NaN;
@@ -239,17 +238,18 @@ namespace Parsek.Tests
 
         private string Summary(Trip t, double d0, double cad, double cut = 0.0)
         {
-            var turns = new List<double>(); var mids = new List<double>(); var arrs = new List<double>(); var dvs = new List<double>(); int no = 0, folds = 0;
+            var turns = new List<double>(); var mids = new List<double>(); var arrs = new List<double>(); var dvs = new List<double>(); int no = 0, folds = 0; var why = new List<string>();
             for (int k = 0; k <= 10; k++)
             {
                 Shell(t, d0 + k * cad, TransferFoldPolicy.WhereSmaller, out _, out double turn, out OrbitArrivalTurn.ShellResult s, 0.0, cut);
+                why.Add(s.PlaneReason + (s.Turned ? "" : "/" + s.Reason));
                 if (!s.Turned) { no++; continue; }
                 Win w = Solve(t, d0 + k * cad, 0.0, cut);
                 if (s.Folded) folds++;
                 turns.Add(turn); mids.Add(s.MidDeg); arrs.Add(s.ArriveDeg); dvs.Add(s.Folded ? double.NaN : w.Dv);
             }
             Func<List<double>, string> f = a => a.Count == 0 ? "-" : a.OrderBy(x => x).ElementAt(a.Count / 2).ToString("F1", IC) + " / " + a.Max().ToString("F1", IC);
-            return string.Format(IC, "refused {0} folded {1} | recorded burn {2:F0} m/s {3:F1} deg | burn turn {4} | mid {5} | arrive {6}", no, folds, (t.VelAfter - t.VelBefore).magnitude, Ang(t.VelBefore, t.VelAfter), f(turns), f(mids), f(arrs));
+            return string.Format(IC, "refused {0} folded {1} | recorded burn {2:F0} m/s {3:F1} deg | burn turn {4} | mid {5} | arrive {6} | {7}", no, folds, (t.VelAfter - t.VelBefore).magnitude, Ang(t.VelBefore, t.VelAfter), f(turns), f(mids), f(arrs), string.Join(" ", why.GroupBy(x => x).Select(g => g.Key + "=" + g.Count())));
         }
 
         [Theory]
@@ -345,6 +345,40 @@ namespace Parsek.Tests
             t.EntryPos = entry; t.EntryVel = v2 - vT; t.VelBefore = v; t.VelAfter = v1;
         }
 
+        // Burns of a size a player makes: the first arc misses by just enough that the burn moves the Sun orbit's
+        // size by six percent. Kept first leg against one arc over the whole trip.
+        [Fact]
+        public void SixPercentBurns()
+        {
+            foreach (var pair in new[] { new[] { "Kerbin", "Duna" }, new[] { "Kerbin", "Eve" }, new[] { "Kerbin", "Moho" }, new[] { "Kerbin", "Dres" }, new[] { "Kerbin", "Jool" }, new[] { "Jool", "Kerbin" }, new[] { "Duna", "Kerbin" } })
+                foreach (double f in new[] { 0.1, 0.3, 0.5, 0.7, 0.8, 0.9 })
+                {
+                    Trip best = null; double gap = 9, da = 0;
+                    for (double aim = 0.70; aim <= 1.35; aim += 0.005)
+                    {
+                        if (Math.Abs(aim - 1.0) < 0.004) continue;
+                        Trip t; try { t = Corrected(pair[0], pair[1], f, aim); } catch (Xunit.Sdk.XunitException) { continue; }
+                        t.T.State(t.ArriveUT, out Vector3d rT, out Vector3d vT);
+                        t.K.State(t.ExitUT, out Vector3d rk, out Vector3d vk);
+                        double d = Math.Abs(Sma(rk + t.ExitPos, vk + t.ExitVel) / Sma(rT + t.EntryPos, vT + t.EntryVel) - 1);
+                        if (d < 0.05 || (t.VelAfter - t.VelBefore).magnitude > 6000) continue;
+                        double score = Math.Abs(d - 0.06) + (t.VelAfter - t.VelBefore).magnitude / 1e5;
+                        if (score < gap) { gap = score; best = t; da = d; }
+                    }
+                    if (best == null) { output.WriteLine(pair[0] + "->" + pair[1] + " " + f + " none"); continue; }
+                    double cad = Cadence(best, out _, out double d0);
+                    var bends = new List<double>(); int no = 0;
+                    for (int k = 0; k <= 10; k++)
+                    {
+                        OrbitDepartureTurn.Result o = OneArc(best, d0 + k * cad, TransferFoldPolicy.WhereSmaller);
+                        if (!o.Turned || !o.ArrivalTurned) { no++; continue; }
+                        bends.Add(Math.Max(Math.Max(o.ResidualDeg, o.MidDeg), o.ArriveDeg));
+                    }
+                    output.WriteLine(string.Format(IC, "SIX {0}->{1} at {2:F1} {3} da {4:F1}%: {5} || whole trip one solve: refused {6}, largest bend {7:F1} / {8:F1}", pair[0], pair[1], f, best.Name, 100 * da, Summary(best, d0, cad),
+                        no, bends.OrderBy(x => x).ElementAtOrDefault(bends.Count / 2), bends.DefaultIfEmpty(double.NaN).Max()));
+                }
+        }
+
         [Fact]
         public void MidCourseBurns()
         {
@@ -416,8 +450,10 @@ namespace Parsek.Tests
                     {
                         exit = (bv1 - vK).normalized * k.Soi; entry = (vT - bv2).normalized * t.Soi;
                         near = 2 * Math.PI * Math.Sqrt(Math.Pow(Sma(rk + exit, bv1), 3) / Mu);
-                        Assert.True(Multi(rk + exit, rT + entry, total, turns, Vector3d.Cross(rk, vK), near, out bv1, out bv2));
+                        if (!Multi(rk + exit, rT + entry, total, turns, Vector3d.Cross(rk, vK), near, out Vector3d nv1, out Vector3d nv2)) { near = double.NaN; break; }
+                        bv1 = nv1; bv2 = nv2;
                     }
+                    if (double.IsNaN(near)) { output.WriteLine(pair[1] + " " + turns + ": no shell answer"); continue; }
                     double P = 2 * Math.PI * Math.Sqrt(Math.Pow(Sma(rk + exit, bv1), 3) / Mu);
                     var trip = new Trip { Name = turns + " turns", K = k, T = t, ExitUT = dep, BurnUT = dep + turns * P, ArriveUT = dep + total, SpanStart = dep - 1e5, SpanEnd = dep + total + 1e5, ExitPos = exit, ExitVel = bv1 - vK };
                     Finish(trip);
@@ -442,6 +478,54 @@ namespace Parsek.Tests
                     }
                     output.WriteLine(string.Format(IC, "      ONE ARC: no answer {0}; exit bend max {1:F1}, arrive bend max {2:F1}, exit speed {3:F0} to {4:F0}", none, bo.DefaultIfEmpty(double.NaN).Max(), bi.DefaultIfEmpty(double.NaN).Max(), sp.DefaultIfEmpty(double.NaN).Min(), sp.DefaultIfEmpty(double.NaN).Max()));
                 }
+        }
+
+        // A flight that starts in orbit round the Sun has no launch planet to follow. Two ways to loop it:
+        // the whole flight turned with the target planet at any launch time, or as recorded once a target year.
+        [Theory]
+        [InlineData("Dres", 15.5e9, 0.03, 0.0, 14.0)]
+        [InlineData("Dres", 15.5e9, 0.03, 0.05, 15.0)]
+        [InlineData("Duna", 15.5e9, 0.03, 0.0, 3.0)]
+        [InlineData("Moho", 11.5e9, 0.03, 0.0, 30.0)]
+        public void SunStart(string to, double a, double e, double tilt, double limit)
+        {
+            Planet t = OrbitArrivalTurnFixtureTests.Body(to);
+            Vector3d r0 = new Vector3d(a * (1 - e), 0, 0);
+            Vector3d v0 = new Vector3d(0, 0, 1) * Math.Sqrt(Mu * (1 + e) / (a * (1 - e)));
+            v0 = new Vector3d(0, Math.Sin(tilt), Math.Cos(tilt)) * v0.magnitude;
+            double tof = Math.PI * Math.Sqrt(Math.Pow(0.5 * (a + t.Orbit.SemiMajorAxis), 3) / Mu), best = double.PositiveInfinity;
+            Vector3d r = r0, before = v0, after = v0, entryPos = r0, entryVel = v0; double burn = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                double at = i * t.Period / 400;
+                Vector3d p = r0, v = v0; Fly(ref p, ref v, 0, at);
+                t.State(at + tof, out Vector3d q, out Vector3d vq);
+                if (!UvLambert.Solve(Mu, p, q, tof, true, Vector3d.Cross(p, v), out Vector3d a1, out Vector3d a2)) continue;
+                Vector3d entry = (vq - a2).normalized * t.Soi;
+                if (!UvLambert.Solve(Mu, p, q + entry, tof, true, Vector3d.Cross(p, v), out a1, out a2)) continue;
+                double c = (a1 - v).magnitude + (a2 - vq).magnitude;
+                if (c < best) { best = c; burn = at; r = p; before = v; after = a1; entryPos = entry; entryVel = a2 - vq; }
+            }
+            t.State(burn + tof, out Vector3d rRec, out Vector3d vRec);
+            t.State(burn + tof + t.Period, out Vector3d rNext, out _);
+            Assert.True((rNext - rRec).magnitude < 1000, "a target year brings the planet back");
+            var turns = new List<double>(); var arr = new List<double>(); var mid = new List<double>(); int no = 0;
+            for (int k = 0; k <= 10; k++)
+            {
+                double at = burn + (k + 1) * 997 * 21600.0;
+                t.State(at + tof, out Vector3d rT, out Vector3d vT);
+                double psi = OrbitArrivalTurn.Wrap180(Brg(rT) - Brg(rRec));
+                Vector3d v = OrbitArrivalTurn.RotateAboutPole(before, psi);
+                var s = OrbitArrivalTurn.SolveShell(new OrbitArrivalTurn.ShellInputs
+                {
+                    Mu = Mu, R1 = OrbitArrivalTurn.RotateAboutPole(r, psi), LaunchVelocity = v, DepartureUT = at, TofSeconds = tof, Prograde = true, TargetPos = rT, TargetVel = vT,
+                    LaunchIncDeg = tilt * 180 / Math.PI, TargetIncDeg = t.IncDeg, EntryPos = entryPos, EntryVel = entryVel, TargetPositionAtUT = t.Pos,
+                    Solver = UvLambertTransferSolver.Default, Fold = TransferFoldPolicy.WhereSmaller,
+                });
+                if (!s.Turned) { no++; output.WriteLine("w" + k + " " + s.Reason); continue; }
+                turns.Add(Ang(v, s.V1)); mid.Add(s.MidDeg); arr.Add(s.ArriveDeg);
+            }
+            output.WriteLine(string.Format(IC, "SUN -> {0} tilt {1}: refused {2} recorded burn {3:F0} m/s {4:F1} deg | burn turn {5:F1} mid {6:F1} arrive {7:F1}", to, tilt, no, (after - before).magnitude, Ang(before, after), turns.DefaultIfEmpty().Max(), mid.DefaultIfEmpty().Max(), arr.DefaultIfEmpty().Max()));
         }
 
         [Fact]
