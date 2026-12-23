@@ -1819,6 +1819,10 @@ namespace Parsek.Tests
                 "the other half of the same reason; alone it would also freeze the main menu, where a race is created"),
             new RaceGateReader("Source/Parsek/UI/SettingsWindowUI.cs", "IsRaceActive",
                 "the Multiplayer section is there while the race is active; an inert save has nothing to set"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceLaunchHold.cs", "HasRaceMark",
+                "the held launch site option: the race fixed it, so it stays while Parsek is inert"),
+            new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",
+                "the launch rules, for the same reason"),
         };
 
         private const string RaceGateFile = "Source/Parsek/RaceCore/RaceGate.cs";

@@ -256,7 +256,7 @@ went.
 | R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | 3 |
 | R2-06 | One scenery copy of the KSC, built inert | M | R2-04 | - | - | - | in-game | - | 3 (in review, #3479) |
 | R2-07 | Copies at every other site, as part of apply | M | R2-06 | - | - | - | in-game | - | 4 (in review, #3482) |
-| R2-08 | Launch rules: the own site and, when the ra... | M | R2-01, R1-03, R1-10 | - | - | r2 Q2 (answered: greyed) | in-game | - | 1 (in review, #3489) |
+| R2-08 | Launch rules: the own site and, when the ra... | M | R2-01, R1-03, R1-10 | - | - | r2 Q2 (answered: greyed) | in-game | - | merged #3489 |
 | R2-09 | Science parity: the KSC mini-biomes at home... | S | R2-04, R2-07 | S2 | - | - | in-game | - | 5 |
 | R2-10 | (conditional on S2) Biome override around t... | S-M | R2-09 | S2 | - | S2 result | in-game | - | 6 |
 | R2-11 | Every stock "home" surface at the home site | S-M | R2-04 | - | - | - | in-game | - | 3 |
@@ -710,7 +710,7 @@ One agent per track, tasks in order.
 | Rival lane | - | - | no | `RaceWorld/` |
 | Engine and lane | - | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
 | Board | R4-01 with R4-02 (in review) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
-| Sites | R2-03, R2-04, R2-06, R2-07, R2-08 (in review) | R2-02 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
+| Sites | R2-03, R2-04, R2-06, R2-07 (in review) | R2-02 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
 | Harness | - | T-46; T-48 (its writer), T-29 when T-13 is in | T-44's lane RACE-20 is owed | the race specs, `test_hlib.py` |
 | Looks | R5-10 with R5-11 (in review) | R5-14 | - | `RaceCore/`, `GhostVisualBuilder.cs` |
 | Spikes | - | S2, S9, S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
@@ -1248,7 +1248,7 @@ R2-12 and T-50 lands second adds. S3 flies with or after T-53 (wave 8).
 |---|---|---|
 | R2-02 | Kerbin fingerprint and the modified-Kerbin... | 1 |
 | R2-03 | The three terrain patches in every race save | 1 |
-| R2-08 | Launch rules: the own site and, when the ra... | 1 |
+| R2-08 | Launch rules: the own site and, when the ra... | merged #3489 |
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | 1 |
 | R1-20 | The tree and part-value check at create,... | 2 |
 | R2-04 | Move the working space center to the home site | 2 |

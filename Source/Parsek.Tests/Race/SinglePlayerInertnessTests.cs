@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using Parsek.Patches;
 using Parsek.TestCommands;
 using Parsek.Tests.Generators;
 using Xunit;
@@ -34,6 +36,7 @@ namespace Parsek.Tests.Race
             SaveWriterDriver.ResetAllStores();
             // Another class's race can have left its space center in place, and the way back is a line of the log.
             RaceSites.Reconcile(SitesState.Stock, "test");
+            FactCapture.ArmForLoadedSave(false, "test");
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekGameModeGate.ResetForTesting();
@@ -148,6 +151,21 @@ namespace Parsek.Tests.Race
                     Invoke = v => v.Loaded(GameScenes.SPACECENTER),
                 }
             },
+            { "ParsekRaceBoot.HandleDifficultyShown", new Entry { Invoke = v => HoldsTheOptionByTheMark() } },
+            { "ParsekRaceBoot.HandleDifficultyClosed", new Entry { Invoke = v => HoldsTheOptionByTheMark() } },
+            {
+                "RaceLaunchGuardPatch.Prefix", new Entry
+                {
+                    Invoke = v => Assert.Equal(!RaceGate.HasRaceMark, RunPatch(typeof(RaceLaunchGuardPatch), "Prefix", "KKSite")),
+                }
+            },
+            {
+                "RaceLaunchSiteListPatch.Postfix", new Entry
+                {
+                    // Past the gate it reads stock's live list, which only the game has.
+                    Invoke = v => { if (!RaceGate.HasRaceMark) RunPatch(typeof(RaceLaunchSiteListPatch), "Postfix"); },
+                }
+            },
             {
                 "ParsekRaceMenu.Start", new Entry
                 {
@@ -240,6 +258,20 @@ namespace Parsek.Tests.Race
             { "RaceLooks.OnKerbalAdded", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
             { "RaceLooks.OnKerbalTypeChange", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
         };
+
+        // The held option goes by the mark, so a race save keeps it off while Parsek is off.
+        private static void HoldsTheOptionByTheMark()
+        {
+            var difficulty = new GameParameters.DifficultyParams { AllowOtherLaunchSites = true };
+            bool held = RaceGate.HasRaceMark && !RaceGate.CurrentLink.AlternateSites;
+            Assert.Equal(held, ParsekRaceLaunchHold.Hold(difficulty, "test"));
+            Assert.Equal(!held, difficulty.AllowOtherLaunchSites);
+        }
+
+        private static object RunPatch(Type patch, string method, params object[] arguments)
+        {
+            return patch.GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, arguments);
+        }
 
         private static void InvokeAll(Visit visit)
         {
