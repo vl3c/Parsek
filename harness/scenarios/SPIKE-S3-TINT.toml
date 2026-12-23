@@ -22,6 +22,8 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Kerbal X" }, expect = "OK", budget = 180 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 240 },
+  # The pictures are of the screen: the ship must stand on the pad and the loading screen be gone.
+  { cmd = "WarpToUT", args = { ut = "20", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "RunTests", args = { category = "SpikeS3Ghost" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
