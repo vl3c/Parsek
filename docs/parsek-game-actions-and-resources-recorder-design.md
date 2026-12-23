@@ -1758,7 +1758,7 @@ OFFERED → ACCEPTED → COMPLETED
 
 Each transition has resource effects:
 
-- **Accept**: advance payment (funds earning), contract slot consumed.
+- **Accept**: advance payment (funds earning), contract slot consumed. A contract pack may charge for the accept instead (a negative advance): a cost the player chose, reserved ahead of its date like a purchase.
 - **Complete**: reward (funds + reputation + sometimes science earning).
 - **Fail**: penalty (funds + reputation loss).
 - **Cancel**: partial penalty (funds + reputation loss). Stock scales it with time: with `t` the share of the accept-to-deadline span that had passed at the cancel, the funds penalty runs from the advance (`t = 0`) to the fail penalty (`t = 1`) and the reputation penalty from the career's decline loss to the fail loss (`Contract.PenalizeCancellation`, KSP 1.12.5). A contract with no deadline is charged at `t = 0`. The ledger records exactly that amount, never the full fail penalty.

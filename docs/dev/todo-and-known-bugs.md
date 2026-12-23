@@ -863,6 +863,12 @@ Accepted: the money stays on the timeline when a Re-Fly replaces the flight that
 
 ---
 
+## ~~MOD-CONTRACT-ACCEPT-FEE-GIVEN-BACK: a contract that charges for accepting it gave the money back~~ [DONE 2026-12-23, found by the code reading for RESEARCHBODIES-SUPPORT; career, mods, small]
+
+Contract packs charge for an accept with a negative advance (Contract Configurator's `advanceFunds`; ResearchBodies' research contracts take 50,000 or 100,000 funds), and stock's `Contract.AwardAdvance` takes it from the pool. The accept row carried the amount, but `FundsModule` skipped any advance that was not positive, so the next recalculation set the pool back to what it was before the accept. Now the walk charges it as a cost the player chose: kept back ahead of its date like a purchase. A career saved with such an accept is charged for it once it is loaded with this version, because the row was right all along. xUnit `FundsModuleTests`. Read from the code and stock's decompiled `AwardAdvance`, not flown. Left as it is: Mission Control does not refuse an accept whose fee would dip into funds kept back for a later purchase.
+
+---
+
 ## KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND: opening a Kerbal Konstructs launch site is paid again after a rewind to before the purchase [FILED 2026-12-22 from the code reading for LAUNCH-SITE-MOD-SUPPORT-PRIORITY, not flown; career, mods, small]
 
 Kerbal Konstructs charges a site's opening cost with `Funding.AddFunds(-OpenCost, TransactionReasons.Cheating)` (`src/UI/BaseManager.cs`, `BaseBossFlight.cs`). Parsek files every change under that reason as a Cheat row (`LiveOnlyIncome`, owner ruling 2026-12-07) and keeps it across a rewind, while the mod's own record of the open site is in its scenario node and rolls back. So after a rewind to before the purchase the money leaves again when the clock reaches it, the site is closed, and opening it again is a second payment. It also shows on the Timeline as a cheat. Only careers, and only sites with a cost.
