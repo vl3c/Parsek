@@ -110,17 +110,21 @@ namespace Parsek
             return ap;
         }
 
-        /// <summary>
-        /// Without the expansions stock still lists the four Vintage and Future kerbals, found by name
-        /// and with a prefab, but never sets them up: they have no PART config, so
-        /// <c>PartLoader.CompileParts</c> never runs <c>Part.Awake</c> on them (decompiled, KSP 1.12.5).
-        /// Their module lists are null and every module search on them throws, so they count as absent.
-        /// </summary>
         private static AvailablePart FindSetUpPart(string partName)
         {
             AvailablePart ap = FindAvailablePart(partName);
-            return ap != null && ap.partPrefab != null && ap.partPrefab.Modules == null ? null : ap;
+            return ap != null && ap.partPrefab != null && !IsSetUp(ap.partPrefab) ? null : ap;
         }
+
+        /// <summary>
+        /// Without the expansions stock still lists the four Vintage and Future kerbals, found by name
+        /// and with a prefab, but never sets them up: they have no PART config, so
+        /// <c>PartLoader.CompileParts</c> never runs <c>Part.Awake</c> on them (decompiled, KSP 1.12.5)
+        /// and <c>Part.FindModulesImplementing</c> throws. They count as absent.
+        /// <c>PartAttributes</c> is written by <c>Awake</c> alone; <c>Modules</c> tells nothing, Unity
+        /// fills that serialized field on a prefab that never awoke.
+        /// </summary>
+        internal static bool IsSetUp(Part prefab) => prefab.PartAttributes != null;
 
         private static AvailablePart FindAvailablePart(string partName)
         {

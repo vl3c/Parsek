@@ -53,7 +53,7 @@ namespace Parsek.InGameTests
             foreach (AvailablePart info in PartLoader.LoadedPartsList)
             {
                 // Stock lists the kerbals of a missing expansion too, never set up.
-                if (info?.partPrefab == null || info.partPrefab.Modules == null) continue;
+                if (info?.partPrefab == null || !GhostVisualBuilder.IsSetUp(info.partPrefab)) continue;
                 bool isKerbal = info.partPrefab.FindModuleImplementing<KerbalEVA>() != null;
                 InGameAssert.AreEqual(isKerbal, RaceLookTable.IsKerbalEvaPartName(info.name),
                     $"part '{info.name}': has a KerbalEVA module is {isKerbal}, the name rule disagrees");

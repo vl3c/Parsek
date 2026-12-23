@@ -163,9 +163,9 @@ Not built here:
   upside down against the prefab's own, and a missing normal map path makes it use the default
   normal map at that flipped scale: always give both.
 - Without the expansions stock still lists the four Vintage and Future kerbals and finds them by
-  name with a prefab, but never sets them up (no PART config, so no `Part.Awake`): their module lists
-  are null and a module search on them throws (S3, 2026-12-23). `GhostVisualBuilder.IsPartInstalled`
-  counts such a part as absent.
+  name with a prefab, but never sets them up (no PART config, so no `Part.Awake`):
+  `Part.FindModulesImplementing` throws on them (S3, 2026-12-23). `GhostVisualBuilder.IsPartInstalled`
+  counts such a part as absent (`PartAttributes` is null; `Modules` is not).
 - `SetDefaultTextures` (no path set) puts on the `SuitCombos.StockCombos` entry whose `name` is the
   kerbal's `ComboId`: main texture and `_BumpMap` of the helmet, body and neck ring, at scale
   (1, 1), whatever its suit type. Stock lists 26 of them, with or without the expansions. The base
