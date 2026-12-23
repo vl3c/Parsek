@@ -5235,6 +5235,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PP-29-part-parity-kpbs-states ENTERED on 2026-12-22 (todo KPBS-BASE-MODULES: the
     # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
+    # RACE-20-single-player-hosts ENTERED on 2026-12-23 (multiplayer R3E-08: the new RaceFacts
+    # category, `total=2` literal with the split regexed, 1 / 1 predicted on a sandbox save).
+    # R3E-13 made it `total=4` (3 / 1 predicted) and added a second batch,
+    # RaceFactsTrackingStation, pinned in the same pattern.
+    # Not an H-series id; CommittedBatchTallySourceSyncTests gates its `total=`.
     # PP-31 / PP-33 / PP-35 ENTERED on 2026-12-23 (todo PART-PACK-SUPPORT: the PartPacks
     # category, `total=8` literal with the split regexed; a cell skips when no installed pack
     # carries its modules). Not H-series ids. All three LEFT the same day (`_0655`, `_0401`, `_0817`),
@@ -5252,6 +5257,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
+        "RACE-20-single-player-hosts",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -11373,7 +11379,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SCI-1-science-reearned-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: science re-earned after a Rewind-to-Launch in the stock Science game cs-science-new (CS-1's VAB hop with one pad Goo committed, rewound, a fresh CS Flea's three Goo units re-read unrecorded on the pad, then the LedgerGroundTruth batch); authored 2026-10-25 on career-science-pad, whose first flight was INVALID (ProbesBeforeCrew locked the Flea's parts in the VAB), re-cut 2026-10-26; its reading run red the pre-ruling pins as predicted, and it was RE-PINNED 2026-10-27 to the owner ruling (earliest recovery wins: the re-run paid in full, the committed flight capped, nothing taken back; todo SCIENCE-REEARN-AFTER-REWIND-TAKES-FULL-CREDIT closed by design). LIVE-PROVEN 2026-10-27 (`2026-10-27_1710`) after one premise-pin re-cut; owed: the ordinary promotion call (stock-tree is not in the nightly set)",
         "CTW-1-contract-goal-twin-withdrawn.toml": "tier=operator by MECHANISM, NOT debt: its host `career-new-goal-twin` derives from `cs-career-new`, which needs the stock-tree instance (not in the nightly instance set). Seam-only: a committed pad launch, the original 'reach space' offer accepted at the Space Center, Rewind-to-Launch, the Offered copy withdrawn by its goal key and its Accept refused (todo CONTRACT-TWIN-GUID-SEEDED-TYPES). AUTHORED 2026-11-06, NEVER FLOWN; owed: its first flight",
         "RACE-0-stock-sites-baseline.toml": "tier=operator by MECHANISM, NOT debt: a race lane (multiplayer plan test-and-harness section 4: every race lane is operator-tier and flies with `--tag race`), seam-only on `fresh-career`: `ListHandles kind=sites` reads the stock site baseline SITES-2 compares against (T-07). AUTHORED 2026-11-16; LIVE-PROVEN 2026-11-17 (`2026-11-17_0035`, first flight, PASS attempt 1, 46 s) and its measured values re-pinned from that flight's KSP.log; the confirming flight `2026-11-17_0317` red on a one-flight altitude pin, the windows were re-sized from both flights and `2026-11-17_0340` read PASS attempt 1 (52 s; flight_efficiency.py total 45 s)",
-        "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44). LIVE-PROVEN 2026-12-23 (`2026-12-23_0649`, PASS, 50 s)",
+        "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44), and on the pad the RaceFacts batch keeps no tool mark on a single-player recording (R3E-08) and no row for a destroyed leftover (R3E-13), and the RaceFactsTrackingStation batch reads one VesselTerminated row for a deleted one. LIVE-PROVEN 2026-12-23 without the batches (`2026-12-23_0649`, PASS, 50 s); owed: a flight with them",
         "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. AUTHORED 2026-12-22, NEVER FLOWN; owed: those three flights",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
         "RACE-6-two-saves-in-turn.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the creator's short pad flight goes through the folder into the save of a second player, and out of the race again after the creator loads her save from before it and plays on (multiplayer T-39, the first form of T-28's lane). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
@@ -33536,6 +33542,15 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
     def _race_errors(self, spec, race_fixtures=None):
         return [e for e in self._errors(spec, race_fixtures)
                 if "race" in e.lower() or hlib.RACE_SHARED_TOKEN in e]
+
+    def test_the_readme_lists_the_committed_folders(self):
+        root = os.path.join(HARNESS_ROOT, "fixtures", "race")
+        there = sorted(n for n in os.listdir(root) if os.path.isdir(os.path.join(root, n)))
+        with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+            listed = re.findall(r"^\| `([^`]+)` \|", f.read(), re.M)
+        self.assertEqual(there, listed)
+        for name in there:
+            self.assertTrue(hlib.is_race_fixture_path(hlib.RACE_FIXTURE_PREFIX + name), name)
 
     def test_the_two_accepted_forms_validate(self):
         base = self._errors(self._spec())

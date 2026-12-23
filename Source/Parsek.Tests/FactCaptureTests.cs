@@ -24,6 +24,7 @@ namespace Parsek.Tests
             ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
             RaceGate.Clear(out _);
             FactCapture.ArmForLoadedSave(false, "test");
+            FactCapture.ResetForTesting();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
         }
 
@@ -31,6 +32,7 @@ namespace Parsek.Tests
         {
             RaceGate.Clear(out _);
             ParsekRaceBoot.ReconcileSession(false);
+            FactCapture.ResetForTesting();
             ParsekGameModeGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
@@ -181,6 +183,85 @@ namespace Parsek.Tests
                 "[FactCapture] Disarmed: reason=inert",
                 "[FactCapture] Armed: reason=race",
             }, Lines());
+        }
+
+        // ------------------------------------------------------------------ the test-tooling mark
+
+        [Fact]
+        public void TestTooling_MarksARaceSaveOnce_AndNothingElse()
+        {
+            FactCapture.NoteTestTooling("autorun");
+            Assert.False(FactCapture.TestToolingUsed);
+            Assert.Empty(Lines());
+
+            FactCapture.ArmForLoadedSave(true, "race");
+            Assert.False(FactCapture.TestToolingUsed);
+            FactCapture.NoteTestTooling("autorun");
+            FactCapture.NoteTestTooling("in-game-tests");
+            Assert.True(FactCapture.TestToolingUsed);
+            Assert.Equal(new[]
+            {
+                "[FactCapture] Armed: reason=race",
+                "[FactCapture] Test tooling ran in this save: first=autorun",
+            }, Lines());
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheSeamArmedBeforeTheSaveLoads_StillMarksIt_WhicheverModuleTheSaveNamesFirst(bool raceModuleFirst)
+        {
+            FactCapture.NoteCommandSeamArmed();
+            Assert.False(FactCapture.TestToolingUsed);
+            if (raceModuleFirst)
+                LoadRaceModule();
+            ParsekScenario.ResetSaveScopedSessionState("boot");
+            if (!raceModuleFirst)
+                LoadRaceModule();
+            AfterLoad(Facts(race: true));
+            Assert.True(FactCapture.Armed);
+            Assert.True(FactCapture.TestToolingUsed);
+            Assert.Equal("[FactCapture] Test tooling ran in this save: first=command-seam", Lines().Last());
+
+            // The next race save of the same game process is marked the same way.
+            ParsekScenario.ResetSaveScopedSessionState("save-file");
+            Assert.False(FactCapture.TestToolingUsed);
+            AfterLoad(Facts(race: true));
+            Assert.True(FactCapture.TestToolingUsed);
+        }
+
+        [Fact]
+        public void TheSeamArmed_MarksNoSinglePlayerSave()
+        {
+            FactCapture.NoteCommandSeamArmed();
+            ParsekScenario.ResetSaveScopedSessionState("boot");
+            AfterLoad(Facts(race: false));
+            Assert.False(FactCapture.TestToolingUsed);
+            Assert.Empty(Lines());
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ABatchThatLoadsARaceSave_MarksIt_AndOneThatEndedBeforeDoesNot(bool running)
+        {
+            FactCapture.NoteTestBatchStarted(FactCapture.TestRunnerTool, () => running);
+            ParsekScenario.ResetSaveScopedSessionState("save-file");
+            LoadRaceModule();
+            AfterLoad(Facts(race: true));
+            Assert.Equal(running, FactCapture.TestToolingUsed);
+            Assert.Equal(running ? new List<string> { "in-game-tests" } : null, FactCapture.LiveTestTooling());
+        }
+
+        [Fact]
+        public void TheMark_OutlivesAMomentWithParsekOff_InTheSameSave()
+        {
+            LoadRaceModule();
+            AfterLoad(Facts(race: true));
+            FactCapture.NoteTestTooling("in-game-tests");
+            AfterLoad(Facts(race: true, inert: true));
+            AfterLoad(Facts(race: true));
+            Assert.True(FactCapture.TestToolingUsed);
         }
 
         // ------------------------------------------------------------------ the order in the source

@@ -2223,6 +2223,21 @@ namespace Parsek.InGameTests
             return filtered;
         }
 
+        /// <summary>
+        /// The test-tools mark of a race save and of the flight being recorded (multiplayer design
+        /// 7.12). Every batch starts in <see cref="RunBatch"/>, so this is the one place. A host the
+        /// scene destroyed took its batch with it, though <c>isRunning</c> stays set.
+        /// </summary>
+        private void NoteTestToolingUse()
+        {
+            string tool = wasAutorunBatch ? FactCapture.AutorunTool : FactCapture.TestRunnerTool;
+            FactCapture.NoteTestBatchStarted(tool, () => isRunning && coroutineHost != null);
+            // A batch can start in the main menu, where there is no clock to read.
+            if (Patches.PhysicsFramePatch.ActiveRecorder != null)
+                FlightRecorder.NoteToolUseOnActiveRecording(
+                    ToolKind.TestTooling, tool, Planetarium.GetUniversalTime());
+        }
+
         private IEnumerator RunBatch(List<InGameTestInfo> tests)
         {
             isRunning = true;
@@ -2233,6 +2248,7 @@ namespace Parsek.InGameTests
             autorunExitArmedThisBatch = pendingAutorunExit;
             pendingAutorunBatch = false;
             pendingAutorunExit = false;
+            NoteTestToolingUse();
             BeginBatchExceptionMonitor();
             spaceCenterBounceAttempted = false; // once-per-batch recovery guard
             ParsekLog.Info(Tag, $"Starting test run: {tests.Count} tests");

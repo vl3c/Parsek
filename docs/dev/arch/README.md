@@ -745,7 +745,7 @@ lower layers.
 | --- | --- | --- |
 | floor | LogIO, Config, Core, Trajectory | the vocabulary every module leans on: logging and file I/O, settings, the Core kernel files, the trajectory math and data |
 | model | Recording, GameActions, Crew, RaceCore | the persistent model: recordings and their store, the ledger, the kerbal state the ledger books (`KerbalsModule`), the race mark and its formats (`RaceLink`) |
-| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceWorld | what the mod does with the model |
+| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceExport, RaceWorld | what the mod does with the model |
 | presentation | UI, Timeline | the windows and the timeline rows they show |
 | entry | Controllers, Patches | what KSP calls: the scene controllers (the composition roots that build the windows) and the Harmony patches |
 
@@ -859,29 +859,29 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 681 | 0% | 0% | 0% | 36,719 | 1% | 0% | 0 |
+| RaceCore * | 734 | 0% | 0% | 0% | 40,133 | 1% | 0% | 0 |
 | Core * | 318 | 5% | 2% | 3% | 15,945 | 6% | 2% | 14 |
 | LogIO | 331 | 8% | 5% | 3% | 13,060 | 12% | 8% |  |
-| RaceExport | 110 | 7% | 1% | 6% | 6,716 | 15% | 0% |  |
+| RaceExport | 113 | 7% | 1% | 6% | 6,831 | 15% | 0% |  |
 | Trajectory * | 377 | 17% | 13% | 3% | 27,298 | 19% | 8% | 80 |
 | Missions * | 1,443 | 10% | 4% | 6% | 131,205 | 21% | 4% | 180 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,623 | 25% | 0% | 5 |
 | Reaim * | 478 | 10% | 5% | 5% | 34,154 | 30% | 15% | 60 |
-| GameActions | 2,923 | 20% | 9% | 10% | 205,597 | 31% | 16% |  |
+| GameActions | 2,933 | 19% | 9% | 10% | 206,162 | 30% | 16% |  |
 | SwitchIntent | 95 | 25% | 5% | 20% | 9,174 | 32% | 1% |  |
 | Logistics | 1,611 | 18% | 6% | 12% | 145,631 | 32% | 10% |  |
-| Recording | 4,685 | 22% | 14% | 8% | 366,758 | 33% | 19% |  |
+| Recording | 4,694 | 22% | 14% | 8% | 367,328 | 33% | 19% |  |
 | MapRender | 846 | 15% | 7% | 9% | 35,540 | 34% | 19% |  |
-| Rewind | 1,422 | 20% | 8% | 12% | 123,693 | 34% | 12% |  |
-| RaceWorld | 498 | 27% | 18% | 9% | 24,376 | 36% | 22% |  |
+| Rewind | 1,423 | 20% | 8% | 12% | 123,703 | 34% | 12% |  |
+| RaceWorld | 499 | 27% | 18% | 9% | 24,473 | 36% | 22% |  |
 | Crew | 408 | 25% | 18% | 7% | 32,721 | 38% | 22% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 386 | 23% | 18% | 5% | 34,442 | 48% | 42% |  |
 | Ghost | 4,691 | 34% | 25% | 9% | 362,230 | 56% | 45% |  |
-| UI | 2,695 | 37% | 25% | 12% | 148,641 | 58% | 43% |  |
-| Controllers | 5,509 | 42% | 29% | 14% | 402,475 | 64% | 47% |  |
-| Config | 126 | 36% | 16% | 20% | 4,050 | 65% | 13% |  |
-| Patches | 1,313 | 66% | 49% | 17% | 58,950 | 79% | 65% |  |
+| UI | 2,709 | 37% | 25% | 12% | 150,049 | 58% | 43% |  |
+| Config | 134 | 34% | 15% | 19% | 4,187 | 63% | 12% |  |
+| Controllers | 5,519 | 42% | 29% | 14% | 403,477 | 64% | 47% |  |
+| Patches | 1,316 | 66% | 49% | 17% | 59,023 | 79% | 65% |  |
 At the pin: 339 leaks in 155 methods, 52 seam calls.
 The live things leaked to most: `CelestialBody` 61, `UnityEngine.Object` 53, `Orbit` 52, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
@@ -914,8 +914,9 @@ rules is headless however long its leak list.
   leaks.
 - **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
   the codecs of the mark and of the race files over ConfigNode, the race
-  format constants, the seat rules, the folder ports, the checks and the plan
-  of a new race, the child handler contract, the race gate's decision, the
+  format constants, the seat rules, the folder ports, the exchange's file
+  names, hashes, standings and public state, the scan of the player's own standings, the
+  checks and the plan of a new race, the child handler contract, the race gate's decision, the
   race freeze and the look table. It names no game type and has no leaks. Only
   the floor, the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).

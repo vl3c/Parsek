@@ -740,7 +740,7 @@ namespace Parsek
         {
             string spec = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "harness", "scenarios", "RACE-20-single-player-hosts.toml"));
-            string[] required = Patterns(spec, "required").Where(p => p.Contains("Race")).ToArray();
+            string[] required = Patterns(spec, "required").Where(p => p.Contains("[Race")).ToArray();
             string[] forbidden = Patterns(spec, "forbidden");
             Assert.Equal(4, required.Length);
 

@@ -148,7 +148,7 @@ namespace Parsek.Tests
             transport = new FakeRaceTransport(store, Pc, folder) { Missing = transport != null && transport.Missing };
         }
 
-        private RaceSyncDriver Begin()
+        private RaceSyncDriver Begin(bool inFlight = false)
         {
             ConfigNode node;
             RaceLocal local;
@@ -160,6 +160,7 @@ namespace Parsek.Tests
                 PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory,
                 Look = new StandingLook { DisplayName = look.DisplayName, Look = local.Look, SiteSlot = look.SiteSlot },
                 LastStandingDigest = local.LastStandingDigest, FirstImportDone = local.FirstImportDone, EndRealTime = race.Manifest.EndRealTime,
+                Race = race.Manifest, InFlight = inFlight,
             });
             return driver;
         }
@@ -819,6 +820,156 @@ namespace Parsek.Tests
             Assert.Equal("size=80color=redAna bFirst/b joined the race", said);
         }
 
+        // ------------------------------------------------------------------ what holds it, and the board after it
+
+        private int Applied()
+        {
+            return logLines.Count(l => l.Contains("rival's standing applied"));
+        }
+
+        /// <summary>
+        /// A flight that is done while the import runs was flown before what is still to come could be seen
+        /// (design 7.5), so nothing more is taken in until it is out. Wherever that falls.
+        /// </summary>
+        [Fact]
+        public void AFlightThatEndsInTheMiddle_HoldsTheRestBack_UntilItIsOut()
+        {
+            Joined(true);
+            WriteShared();
+            int stoppedShort = 0;
+            for (int frames = 1; frames < 30; frames += 2)
+            {
+                foreach (string path in folder.Files.Keys.Where(p => p.StartsWith("rivals/") || p.StartsWith("own/standings/")).ToArray())
+                    folder.Files.Remove(path);
+                foreach (SyncedFileInfo file in store.List(Pc, "players/" + Me).Where(f => !f.Path.EndsWith("player.cfg")).ToArray())
+                    store.Delete(Pc, file.Path);
+                source = null;
+                StartGame();
+                transport.PerStep = 1;
+                RaceSyncDriver driver = Begin();
+                for (int i = 0; i < frames; i++)
+                    driver.Step();
+                int mark = logLines.Count;
+                source.Pending = true;
+                source.Flights.Add(new FakePublicState.Flight { Id = "v" + frames });
+                clock.AdvanceReal(TimeSpan.FromSeconds(1));
+                driver.Step();
+                int applied = Applied(), cached = Cached(AnaCache).Length;
+                for (int i = 0; i < 30; i++)
+                    driver.Step();
+                Assert.Equal(applied, Applied());
+                Assert.Equal(cached, Cached(AnaCache).Length);
+                stoppedShort += cached < 13 ? 1 : 0;
+
+                source.Pending = false;
+                clock.AdvanceReal(TimeSpan.FromSeconds(1));
+                for (int i = 0; driver.Step(); i++)
+                    Assert.True(i < 5000);
+                last = ResultOf(driver);
+                driver.Stop();
+                int isOut = logLines.FindIndex(mark, l => l.Contains("exported seq="));
+                int at = logLines.FindIndex(mark, l => l.Contains("rival's standing applied"));
+                Assert.True(isOut >= 0 && (at < 0 || at > isOut), frames + " frames: " + isOut + " " + at);
+                Assert.Equal("Applied 3 11/11", Said(Ana));
+                Assert.Equal("Applied 2 6/6", Said(Bo));
+                logLines.Clear();
+            }
+            Assert.InRange(stoppedShort, 8, 15);
+        }
+
+        /// <summary>
+        /// A scene that ends while rivals' files are on their way leaves nothing behind that the next one waits
+        /// for: with the shared folder away, that one would be at work for ever and never ask again.
+        /// </summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(5)]
+        [InlineData(int.MaxValue)]
+        public void ASceneThatEndsInTheMiddle_DoesNotKeepTheNextOneFromAskingAgain(int perStep)
+        {
+            WriteShared();
+            for (int frames = 1; frames < 30; frames += 2)
+            {
+                foreach (string path in folder.Files.Keys.Where(p => p.StartsWith("rivals/")).ToArray())
+                    folder.Files.Remove(path);
+                StartGame();
+                transport.PerStep = perStep;
+                RaceSyncDriver driver = Begin();
+                for (int i = 0; i < frames; i++)
+                    driver.Step();
+                driver.Stop();
+
+                // Each scene has its own.
+                transport = new FakeRaceTransport(store, Pc, folder) { Missing = true };
+                driver = Begin();
+                for (int i = 0; driver.Step(); i++)
+                    Assert.True(i < 1000, "at work for ever after " + frames + " frames");
+                transport.Missing = false;
+                int polls = transport.Polls;
+                clock.AdvanceReal(TimeSpan.FromSeconds(61));
+                for (int i = 0; driver.Step(); i++)
+                    Assert.True(i < 1000);
+                Assert.Equal(polls + 1, transport.Polls);
+                last = ResultOf(driver);
+                driver.Stop();
+                Assert.Equal("Applied 3 11/11", Said(Ana));
+            }
+        }
+
+        [Fact]
+        public void InAFlight_NothingOfARivalComesIn_AndTheBoardHasWhatIsHere()
+        {
+            WriteShared();
+            Poll();
+            race.Players[0].Fly(RaceFolderBuilder.Flight("a5", 500, 600)).Share("2026-12-22T19:45:00Z");
+            WriteShared();
+            StartGame();
+            int polls = transport.Polls;
+            RaceSyncDriver driver = Begin(inFlight: true);
+            for (int i = 0; i < 200; i++)
+            {
+                clock.AdvanceReal(TimeSpan.FromSeconds(1));
+                driver.Step();
+            }
+            Assert.Equal(polls, transport.Polls);
+            Assert.Equal(new[] { Ana, Bo, Me }.OrderBy(p => p, StringComparer.Ordinal),
+                driver.Board.Players.Select(p => p.PlayerId).OrderBy(p => p, StringComparer.Ordinal));
+            driver.Stop();
+            Poll();
+            Assert.Equal("Applied 4 14/14", Said(Ana));
+        }
+
+        /// <summary>A board from before the import can call a first new that a rival had taken by then.</summary>
+        [Fact]
+        public void TheNews_ComeOnlyAfterTheImportIsThrough()
+        {
+            WriteShared();
+            transport.PerStep = 1;
+            RaceSyncDriver driver = Begin();
+            for (int i = 0; Applied() < 2; i++)
+            {
+                Assert.True(i < 200);
+                Assert.Null(memory.Told);
+                driver.Step();
+            }
+            for (int i = 0; driver.Step(); i++)
+                Assert.True(i < 5000);
+            Assert.NotNull(memory.Told);
+            Assert.Equal(3, driver.Board.Players.Count);
+            driver.Stop();
+
+            // Away: the board stands on the cache, and nobody seems to have lost a first.
+            StartGame();
+            transport.Missing = true;
+            driver = Begin();
+            for (int i = 0; driver.Step(); i++)
+                Assert.True(i < 100);
+            Assert.Equal(3, driver.Board.Players.Count);
+            Assert.Null(memory.Told);
+        }
+
         // ------------------------------------------------------------------ when the folder cannot be read
 
         [Fact]
@@ -867,7 +1018,7 @@ namespace Parsek.Tests
             WriteShared();
             Poll();
             byte[] index = folder.Files["rivals/index.cfg"];
-            int began = 0, cutOff = 0;
+            int cutOff = 0;
             for (int frames = 0; frames < 45; frames++)
             {
                 transport.Missing = false;
@@ -883,14 +1034,9 @@ namespace Parsek.Tests
                 last = ResultOf(driver);
                 driver.Stop();
                 Assert.Equal(index, folder.Files["rivals/index.cfg"]);
-                // None at all while the import has not begun.
-                if (last.Verdicts.Count == 0)
-                    continue;
-                began++;
                 Assert.Equal("Applied 3 11/11", Said(Ana));
                 Assert.Equal("Applied 2 6/6", Said(Bo));
             }
-            Assert.InRange(began, 30, 44);
             Assert.InRange(cutOff, 25, 44);
         }
 

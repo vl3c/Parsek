@@ -409,6 +409,7 @@ namespace Parsek.Tests.Race.Sim
                     if (!m.Flies || looks)
                         return null;
                     m.Flies = false;
+                    m.Discards++;
                     return "";
                 case SimAct.ReFly:
                     m.InReFly = !m.InReFly;
@@ -532,6 +533,7 @@ namespace Parsek.Tests.Race.Sim
             if (m.IsLoaded && m.Flies && OneIn(2))
             {
                 m.Flies = false;
+                m.Discards++;
                 what = "and discards";
             }
             else if (m.IsLoaded && !m.Flies && OneIn(2))

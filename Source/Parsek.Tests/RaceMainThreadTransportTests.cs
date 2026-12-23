@@ -240,6 +240,16 @@ namespace Parsek.Tests
             port.Step();
             Assert.Equal("p:too-many-entries", Said(port.Drain()));
 
+            port.RequestListing("p", 5);
+            foreach (RaceCopyDirection direction in new[] { RaceCopyDirection.ToLocal, RaceCopyDirection.ToShared })
+                port.RequestCopy(new RaceCopyRequest { Direction = direction, SharedPath = "p/same", LocalPath = direction == RaceCopyDirection.ToLocal ? "in/same" : "own/same", MaxBytes = 300 });
+            foreach (string name in new[] { "p", "p/same", "never-asked" })
+                port.Forget(name);
+            port.Step();
+            Assert.Equal("p/same:ok", Said(port.Drain()));
+            Assert.Null(readLocal("in/same"));
+            Assert.False(port.HasWork);
+
             if (asFake != null)
                 asFake.Missing = true;
             else
@@ -419,6 +429,24 @@ namespace Parsek.Tests
                 Assert.Equal(big, File.ReadAllBytes(Path.Combine(shared, "p", "big")));
                 File.Delete(Path.Combine(shared, "p", "big"));
             }
+        }
+
+        [Fact]
+        public void ACopyThatIsForgottenInTheMiddle_LeavesNothing_AndCanBeAskedForAgain()
+        {
+            byte[] big = Bytes(3 * RaceMainThreadTransport.ChunkBytes);
+            Put(shared, "big", big);
+            oneOperation = true;
+            In("big");
+            transport.Step();
+            transport.Step();
+            Assert.Equal(new[] { "in/big.parsek-part" }, FilesIn(local));
+            transport.Forget("big");
+            Assert.False(transport.HasWork);
+            Assert.Empty(FilesIn(local));
+            In("big");
+            Assert.Equal("big:ok", Said(Run()));
+            Assert.Equal(big, File.ReadAllBytes(Path.Combine(local, "in", "big")));
         }
 
         private static byte[] Read(string path)

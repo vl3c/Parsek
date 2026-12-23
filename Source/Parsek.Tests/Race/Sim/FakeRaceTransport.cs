@@ -85,6 +85,13 @@ namespace Parsek.Tests.Race.Sim
             MostOpen = Math.Max(MostOpen, open.Count(o => o.Key.StartsWith("in ")));
         }
 
+        public void Forget(string sharedPath)
+        {
+            open.RemoveAll(o => o.Key == "in " + sharedPath || o.Key == "list " + sharedPath);
+            unlooked.Remove("in " + sharedPath);
+            kept.Remove(sharedPath);
+        }
+
         private void Add(string kind, string path, Action answer)
         {
             if (!open.Any(o => o.Key == kind + path))

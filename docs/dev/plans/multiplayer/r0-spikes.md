@@ -942,6 +942,24 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
 - **Registers:** report folder only.
 - **Size:** S. **Depends on:** S0, S4b (the last step only). **PC:** yes.
 - **Risk:** low; the dialog's entry point is public (3.3) and the model is a stock prefab.
+- **Result (2026-12-23, branch `mp/spike-s7`, never merged): passed, with the part's model and not with a
+  ghost of the part.** A planted flag on the pad, with copies beside it:
+  - **The ordinary ghost clone fails:** the prefab is folded up, stock opens it with the planting animation,
+    and the ghost builder does not play that, so the flag lies on the ground as a bundle.
+  - **The copy that works:** the children of `partPrefab` under an inactive object, so that nothing of them
+    starts; `FlagSite.flagDeployAnimation.SampleAnimation(...)` at its length on the copy of
+    `FlagSite.animationRoot`; every component but transforms, mesh filters and renderers removed; the flag
+    picture on `FlagDecal.textureQuadName`. All 8 meshes stand within 0.1 mm of the planted flag's, and in the pictures it
+    looks the same. No collider, no vessel, nothing in the save.
+  - **The dialog** shows the given name and text and gives the controls back with stock's own lock (id
+    `FlagPlaqueDialog`). It reads text tags (`<b>`) as formatting, so a rival's text needs its tags taken out.
+  - **Clicks:** 512 px wide at 2 m, 83 at 10 m, 16 at 50 m, 8 at 100 m (1280x720). Recommended: up to 50 m, with
+    a target of at least 24 px, by the pointer's ray against the flag's box. That needs no collider, so
+    nothing can touch the flag.
+  - **Place:** as a child of the planet it stays within 3 cm of its latitude and longitude, also after the
+    origin was moved by 400 m, 2 km and 10 km.
+  - **Not done:** a rover driven through it (there is nothing to touch), a real 10 km trip (the origin was
+    moved by the test instead), and a flag at a moved site; R3W-24's own game run has the last.
 
 ### S8a File access cost on sync clients (no game)
 

@@ -824,9 +824,12 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               text, from when (ut) and until when (pickupUT, empty
                               while it stands; 7.7)
   NAMES { }                                  - mission and vessel names
-  DISCLOSURE { modDigest, MOD ..., difficultyDigest, DIFFICULTY { }, testTooling,
+  DISCLOSURE { MOD_LIST { MOD id version ... }, DIFFICULTY { }, testTooling,
                DEBUG_COMPLETION ..., SAVE_MARK ..., contentDiffers }
-                            - DIFFICULTY: the save's current values of the same
+                            - MOD_LIST and DIFFICULTY are written as in race.cfg and
+                              compared with it value by value, so neither needs a
+                              digest here (2026-12-23); DIFFICULTY: the save's
+                              current values of the same
                               ordered list of stock settings, so the window can name
                               which settings differ from the manifest's (7.12);
                               testTooling: Parsek's test tooling ran in this save
@@ -928,10 +931,14 @@ from its creation (principle 9), so a single-player save stays byte-identical:
   (7.7; addition A2). Today nothing records that end. It is kept in the ledger as a new
   action type, `VesselEnded` (the recording, the vessel name, deleted or destroyed), so it
   follows the effective ledger, tombstones and deduplication like a recovery row and moves
-  no pool. After a rewind to before it, it behaves as single player's recovery row does
-  there (to verify in the code). A destroy event also fires when a scene unloads and when
-  the game quits, so the destroyed end is taken from stock `Vessel.Die` (to verify by
-  decompile), and a vessel a recorder is recording is left to the recorder.
+  no pool. After a rewind to before it, it stays, as single player's recovery row does
+  there; a revert, a quickload and every other load of a state from before it take it back.
+  A destroy event also fires when a scene unloads and when the game quits, so the destroyed
+  end is taken from stock `Vessel.Die`, which runs for neither, and a vessel a recorder is
+  recording is left to the recorder. A loss that Parsek itself makes good (after a rewind it
+  spawns a lost vessel again, a few times) is not an end, and neither is one a committed
+  later flight of the vessel makes void. A deleted vessel needs no new row: single player
+  already keeps one (`VesselTerminated`).
 
 The race mark is NOT a child of the PARSEK node. It is the node of a second, tiny scenario
 module (`ParsekRaceScenario`), for two reasons the reviews found:
@@ -1946,8 +1953,9 @@ flight that was merged and is not superseded, retired or discarded. So:
   and are not those of the newest standing: one is missing or ends sooner, or one is back that the player
   took back since. So whoever plays on from an older save, and then looks into the one he left, brings
   nothing back with that. A mission that is in the air in the loaded save is
-  nothing new until it is merged or discarded; discarding it counts, although it leaves the save as it was
-  loaded. One that is begun there and discarded changes nothing. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
+  nothing new until the player merges or discards it; discarding it counts, although it leaves the save as it was
+  loaded, and so does a revert. When Parsek drops it without asking, because nothing had changed (a visit to a vessel, a craft left on
+  the pad), that is still only a look. One that is begun there and discarded changes nothing. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
   Station and back is nothing new, although the game loads its data again each time. Looking into an
   old save and going back to the newest one leaves the race untouched. A save with a flight that was never
   shared is always shared: the player had played on in it, and the game ended before it could be. A date that comes back that
@@ -2218,10 +2226,12 @@ is shown as "unverified" and scores nothing. Notes from the review:
   fall inside the flight.
 - A few Kerbin firsts are rows the ledger holds without naming a flight. For those the
   exporter names the flight whose range covers the date; if there is none the entry stays
-  unverified (edge case 12).
+  unverified (edge case 12). Once shared with one flight, such a date keeps that flight whatever is
+  flown later, so that it never reads as a new date under "no retakes" (7.11).
 - A milestone reached while the save was played without Parsek is taken over into the ledger
   when Parsek is back, but nobody recorded the flight. It stays unverified, 0 points, also when
-  some other flight happens to cover the date (edge case 12).
+  some other flight happens to cover the date (edge case 12). So does one reached in a flight that
+  was then discarded: KSP paid it and the ledger keeps it, but the flight that could show it is gone.
 - A Re-Fly never replaces the flight whose date the ledger credits (7.5). One that replaces
   a flight holding only a later repeat removes that repeat, and the earlier date stays: a
   Re-Fly tombstones only eligible rows of the superseded subtree, and never a row that
@@ -2288,7 +2298,7 @@ sees every date before flying anything; that is the ruling's intent, and the hou
 
 **Messages.** When a sync changes the holder of a milestone the local player held or now
 holds, one on-screen message says so ("Bogdan took Mun Landing: day 30 beats your day 42",
-"Mun Landing is yours again"). A sync that brings many changes sends one summary message; the
+"Mun Landing is yours now: day 42"). A sync that brings many changes sends one summary message; the
 window has the detail. These are events that changed something, which is what a screen message
 is for. Messages name a player in words; names are unique within a race (7.2), so a name
 cannot be confused with another player's. When both dates fall on one game day, the message
@@ -2443,13 +2453,13 @@ for good (6.3), so the rule is computed from the local copy even when the folder
 Each standing carries facts that are shown next to the player's name in the Space Race window
 when they differ from the race's:
 
-- **Mods:** a digest of the mod list, with the list.
+- **Mods:** the list of loaded plugins with their versions.
 - **Difficulty:** a player may change their own difficulty settings mid-game, and nothing is
   blocked (owner, 2026-11-15), apart from the options a race holds: stock's "allow other launch
-  sites" (7.3) and the progression settings below. The standing carries a digest of the save's
-  difficulty settings and the settings themselves (`DIFFICULTY` in `DISCLOSURE`, 6.1); the digest
-  differs from the manifest's when the player changed them in game, and the mark next to the
-  player's name names which settings changed. "The difficulty settings" are an explicit, ordered
+  sites" (7.3) and the progression settings below. The standing carries the save's difficulty
+  settings (`DIFFICULTY` in `DISCLOSURE`, 6.1). A `!` stands before the player's name in the window
+  when a value is not the manifest's or a mod is not in its list in that version, and the name's
+  hover names the settings and the mods; what does not fit is a count. "The difficulty settings" are an explicit, ordered
   list of STOCK difficulty settings only, named field by field, every one a gameplay setting of the
   stock difficulty panel: the eleven fields of stock's difficulty block
   (`GameParameters.DifficultyParams`); three switches of `GameParameters.FlightParams` that the
@@ -2564,6 +2574,11 @@ when they differ from the race's:
   from day 10 the money is back, and so is the mark. A save loaded from before the cheat has
   neither. So for funds, science and reputation the mark is read from the ledger row the cheat
   itself left, never from a list beside it.
+
+  Two rules of the capture. A tool first used in a stretch that is cut off a recording (a quickload
+  to before it, the uneventful end Parsek trims from a landed or orbiting flight) goes with that
+  stretch; money cheated in is still marked by its ledger row. A teleport marks a flight only when it
+  moved the vessel being recorded.
 
   Little of this is stored today. Single player keeps a cheat currency change as a ledger row and
   detects a changed gravity and a cheat teleport with log lines only (a currency change made

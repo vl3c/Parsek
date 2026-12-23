@@ -1331,8 +1331,10 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
   textures on ghosts (`GhostVisualBuilder.FlagDecals.cs`): stock's own `FlagSite.CreateFlag`
   instantiates `PartLoader.getPartInfoByName("flag").partPrefab` (decompiled, KSP 1.12.5), so the
   part does have a model. The code comment above `GhostVisualBuilder.SpawnFlagVessel` that says
-  otherwise is wrong, and OV-55's `FlagDecalBackground` build is dropped with it. S7 looks at the
-  clone and sets the click range.
+  otherwise is wrong, and OV-55's `FlagDecalBackground` build is dropped with it.
+  **Changed by S7 (2026-12-23):** the ghost clone lies folded on the ground. The model is the part's own
+  children, posed by the end of stock's planting animation (r0-spikes S7 has the steps), and it carries no
+  collider: the click is the pointer's ray against its box, within 50 m, at least 24 px wide.
 - **Proof:** in-game `RaceRivalLane.RivalFlagIsNotAVessel`: vessel count unchanged, no
   `FlagSite` part, saved game has no flag vessel, a kerbal walks through it. The
   `SetSpawnFlagOverrideForTesting` counter stays 0 across the whole category.
@@ -1344,6 +1346,7 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 
 - **Change:** a click on the replica's trigger (within the click range S7 decides) opens the stock
   plaque dialog with the rival's site name, placer and text, through the entry point S7 finds.
+  **S7 passed (2026-12-23): no popup.** The dialog reads text tags, so the rival's text goes in without them.
   Expected from the decompile: `FlagPlaqueDialog.Spawn(siteName, plaqueText, onDismiss)` shows
   exactly the strings it is given, and stock's own caller sets a control lock before it and clears
   it on dismiss, so the rival's click does the same. The popup below is then not needed; S7

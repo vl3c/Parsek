@@ -505,7 +505,7 @@ Lands in R4-05's pull request (2026-12-22).
   `previous` is null (nothing was ever shown on this PC); a row is considered
   only when the local player is a holder before or after AND a rival is a holder before or after;
   kinds `Taken` ("Bogdan took Mun Landing: day 30 beats your day 42"), `Regained` ("Mun Landing is
-  yours again: day 42"), `Won` ("Mun Landing is yours: day 31 beats Bogdan's day 40"), `Shared`
+  yours now: day 42"), `Won` ("Mun Landing is yours: day 31 beats Bogdan's day 40"), `Shared`
   ("Bogdan matched your day 42 on Mun Landing: you share its points"), `LostShare`; at most 2
   messages, more becomes one `Summary` ("Space Race: 5 firsts changed hands - see the Space Race
   window"). Day text is `"day " + DayNumber` (invariant); when the two dates a message compares fall
@@ -529,6 +529,19 @@ Lands in R4-05's pull request (2026-12-22).
   and says nothing (a newcomer, an own history that was rebuilt). It posts nothing
   itself: the driver shows `SyncResult.Messages` with `ParsekLog.ScreenMessage`, the one producer
   site R3E-22 lands and R3E-18 / R3E-20 also use.
+  **As built (2026-12-23):**
+  - `RaceMessages.Since(told, board, ...)` compares with `RaceTold`, the `TOLD` rows, and never with an
+    earlier board. In a visit of the save `SyncMemory.Told` is the newest; `RaceSession` keeps nothing.
+  - A message compares the dates the two players have NOW, so it is true whatever happened in
+    between. Without a date of the other's to compare it says who holds the first: "Mun Landing is
+    yours now: day 42" (M2; it may never have been theirs before, so not "again"), "Bogdan now
+    holds Mun Landing: day 50" (the own date is gone, by a rewind).
+  - Only a run that could take the rivals' results in tells anything (`SyncResult.ImportHold` null).
+    A first whose holder has no standing on the board now is left as it was told: a folder that cannot be
+    read is no withdrawal.
+  - The one posting site (`RaceSyncDriver.Post`) lands here and not with R3E-22: this is the first task
+    with a message. R3E-22 appends to the list.
+  - A flight takes nothing of a rival in, so it posts none of these; the next Space Center does.
 - **Rule:** messages only when a rival is involved (question Q2, owner, 2026-11-15); a first
   no rival had reached shows only on the board.
 - **Proof:** `RaceMessagesTests`, rows M1 to M12 of section 6 (a session closed before the
@@ -661,8 +674,9 @@ date scores or not. Parsek's other windows keep the plain skin.
     as a change of their own.
   - A race without a board says why in one line: its ladder or file cannot be read, or no scene has
     worked one out yet.
-  - A flight runs no exchange, so its session shows the board of the scene before it: `SyncMemory.Board`,
-    kept by the host for as long as the game stays in the save (`ParsekRaceBoot.StartSync`).
+  - The board is `SyncMemory.Board`, kept by the host for as long as the game stays in the save
+    (`ParsekRaceBoot.StartSync`): a flight shows the one of the scene before it, and works out a new one
+    when its own flight is committed (R3E-17).
 
 ### R4-10 The row model and the drawn board
 
@@ -751,7 +765,7 @@ date scores or not. Parsek's other windows keep the plain skin.
   - Now, later and before are read from the flight's own start and end in the shared standing, not
     from a live ghost: the board needs no rival flight loaded. The day named is the day the flight
     starts, because that is where a rewind has to go.
-  - The hover strip holds 208 characters. The date, the points and the marks are always said; the way
+  - The hover strip holds 248 characters. The date, the points and the marks are always said; the way
     to see the flight, the other dates and the length of a race day follow in that order as far as
     they fit. So the length of the day is now the last sentence, "A race day is 6 hours."
   - The words are made anew once a second while the window is open. The cells are in
@@ -850,6 +864,16 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   read through R1-08's manifest codec). **PC:** no. **Spikes:** S9.
   **Risk:** low.
 
+- **As built** (2026-12-23, branch `mp/r6-01-tool-marks`, with R3E-10; todo id `MP-TOOL-MARKS`):
+  - `RaceCore/FlightTools.cs` keeps two first uses per mission, the test tools' and any other tool's,
+    and `RaceBoard.CheckClaims` asks it; there is no `ClaimChecks.cs`. Two, because in a test game the
+    test tools must never hide a cheat used beside them.
+  - The date's `BoardEntry.Tool` is the use that marks it, for the hover and `ListHandles kind=board`.
+    In a test game a date flown with the test tools alone carries it without `ToolMarked`.
+  - `RaceBoard.Compute` takes the race's `RaceManifest` in place of the ladder id.
+  - **Owed with R3E-09:** the debug completions. No fact, no `DEBUG_COMPLETION` row and no
+    `Standing.DebugCompletions` exists yet, so `DebugCompletionTests` and the drop go with it.
+
 ### R6-02 No retakes
 
 - **Change:** `RaceCore/HouseRules.cs`: `NoRetakes.Apply(board, players)` when
@@ -945,6 +969,14 @@ Carries R6-06 (2026-12-22).
   (`GKerbalLimits`: a mark naming it).
 - **Registers:** called by `RaceBoardPresentation.Build` (the call lands in this pull
   request).
+- **As built, mods and settings (2026-12-23, with R3E-15's first half):** `RaceDisclosure.Of(standing,
+  race)` compares the standing's `MOD_LIST` and `DIFFICULTY` with the manifest's, value by value; what
+  one of them does not say is no difference. The player's block carries it, the header shows `! ` before
+  the name (before, because a long name is cut at its end), and the hover of the name adds `Other
+  settings: reentry heat, CommNet.` and `Other mods: MechJeb2 added, FAR missing, Parsek other
+  version.` within the strip's 248 characters, the rest as a count. The names of the settings are
+  `UI/RaceSettingNames.cs`. Test tooling, the debug completions and R6-06 are open: they wait for
+  R3E-08, R3E-09 and R3E-18.
 - **Size:** S. **Depends on:** R4-10, R6-01, R3E-15 (the `DISCLOSURE` block). **PC:** no.
   **Risk:** low.
 
@@ -1180,7 +1212,7 @@ Messages (local player A):
 | Row | Before | After | Message |
 |-----|--------|-------|---------|
 | M1 | A holds `Mun/Landing` day 42 | B holds day 30 | "Bogdan took Mun Landing: day 30 beats your day 42" |
-| M2 | B holds day 30, A has day 42 | B's date left; A holds 42 | "Mun Landing is yours again: day 42" |
+| M2 | B holds day 30, A has day 42 | B's date left; A holds 42 | "Mun Landing is yours now: day 42" |
 | M3 | A holds day 42 | A and B hold day 42 (the same second) | "Bogdan matched your day 42 on Mun Landing: you share its points" |
 | M4 | B holds day 40 | A holds day 31 (own export) | "Mun Landing is yours: day 31 beats Bogdan's day 40" |
 | M5 | B holds | C holds, A never involved | none |

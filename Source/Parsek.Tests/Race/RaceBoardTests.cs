@@ -203,7 +203,7 @@ namespace Parsek.Tests.Race
             }, "c", new StandingLook { DisplayName = "Me" }, null);
             Assert.Equal("a Ann False False|b Bo True True|c Me False False|d Dan True False|e  False False", string.Join("|",
                 players.Select(p => p.PlayerId + " " + p.DisplayName + " " + (p.Applied != null) + " " + p.CheckedHere)));
-            Assert.Equal("", Held(RaceBoard.Compute(RaceFormat.LadderStandard1, players, null)));
+            Assert.Equal("", Held(RaceBoard.Compute(new RaceManifest { LadderId = RaceFormat.LadderStandard1 }, players, null)));
         }
 
         // --- points ---

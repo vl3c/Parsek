@@ -45,7 +45,7 @@ namespace Parsek.InGameTests
                 return;
             }
 
-            int baseline = GravityHackDetector.CheckBodyGravity("ingame-baseline");
+            int baseline = GravityHackDetector.CheckBodyGravity("ingame-baseline", out _);
             InGameAssert.AreEqual(0, baseline,
                 "Stock gravity must read clean against the planetary system prefab (a mod changed it?)");
 
@@ -59,7 +59,7 @@ namespace Parsek.InGameTests
             {
                 ParsekLog.TestObserverForTesting = line => { lines.Add(line); prior?.Invoke(line); };
                 home.GeeASL = original * factor;
-                found = GravityHackDetector.CheckBodyGravity("ingame-changed");
+                found = GravityHackDetector.CheckBodyGravity("ingame-changed", out _);
             }
             finally
             {
@@ -70,7 +70,7 @@ namespace Parsek.InGameTests
             bool warned = lines.Exists(l => l.Contains("[WARN][GravityHack]")
                 && l.Contains("Gravity differs from the stock planetary system at ingame-changed")
                 && l.Contains(home.bodyName + " x0."));
-            int after = GravityHackDetector.CheckBodyGravity("ingame-restored");
+            int after = GravityHackDetector.CheckBodyGravity("ingame-restored", out _);
             ParsekLog.Info(Tag, "Gravity check: body=" + home.bodyName
                 + " factor=" + factor.ToString("R", IC)
                 + " baseline=" + baseline.ToString(IC)

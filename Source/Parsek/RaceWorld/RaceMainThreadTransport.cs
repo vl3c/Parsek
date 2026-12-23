@@ -124,9 +124,24 @@ namespace Parsek
                 jobs.Add(job);
         }
 
+        public void Forget(string sharedPath)
+        {
+            foreach (Job job in jobs.FindAll(j => j.Path == sharedPath && !IsToShared(j)))
+            {
+                Close(job);
+                jobs.Remove(job);
+                open.Remove(KeyOf(job));
+            }
+        }
+
+        private static bool IsToShared(Job job)
+        {
+            return !job.IsListing && job.Copy.Direction == RaceCopyDirection.ToShared;
+        }
+
         private static string KeyOf(Job job)
         {
-            return (job.IsListing ? "list " : job.Copy.Direction == RaceCopyDirection.ToShared ? "out " : "in ") + job.Path;
+            return (job.IsListing ? "list " : IsToShared(job) ? "out " : "in ") + job.Path;
         }
 
         public List<RaceArrival> Drain()

@@ -11,6 +11,15 @@ namespace Parsek
         internal int SiteSlot;
     }
 
+    /// <summary>What a player's game runs with, as the race's own file says it of the creator's.</summary>
+    internal struct StandingGame
+    {
+        /// <summary>A <c>MOD_LIST</c>; null when it is not said.</summary>
+        internal ConfigNode Mods;
+        /// <summary>A <c>DIFFICULTY</c> with the <see cref="RaceDifficulty.Keys"/>; null when it is not said.</summary>
+        internal ConfigNode Difficulty;
+    }
+
     /// <summary>
     /// A player's whole public state at one share, as read from a <c>.pstd</c> file (design 6.1).
     /// Nothing changes one after <see cref="StandingCodec"/> has read it. A block this build does not
@@ -39,12 +48,14 @@ namespace Parsek
         internal StandingLook Look;
         internal readonly List<StandingRecording> Recordings = new List<StandingRecording>();
         internal readonly List<StandingTree> Trees = new List<StandingTree>();
-        /// <summary>Every once-ever milestone, also those outside the race's ladder. Empty until R3E-11 writes them.</summary>
+        /// <summary>Every once-ever milestone, also those outside the race's ladder.</summary>
         internal readonly List<StandingMilestone> Milestones = new List<StandingMilestone>();
         /// <summary>The name a vessel is shown with, by recording id.</summary>
         internal readonly Dictionary<string, string> VesselNames = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>A mission's name, by tree id.</summary>
         internal readonly Dictionary<string, string> MissionNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>The mods and the difficulty settings (in <c>DISCLOSURE</c>).</summary>
+        internal StandingGame Game;
         /// <summary>Dated marks on the whole save (<c>SAVE_MARK</c> in <c>DISCLOSURE</c>).</summary>
         internal readonly List<StandingMark> SaveMarks = new List<StandingMark>();
         /// <summary>Reserved (design 7.15, step A); null in this format.</summary>

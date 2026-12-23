@@ -40,6 +40,8 @@ namespace Parsek
         private readonly Dictionary<string, Action<RaceArrival>> open = new Dictionary<string, Action<RaceArrival>>(StringComparer.Ordinal);
         private SyncPorts ports;
         private ImportingPlayer self;
+        /// <summary>What the transport brought and <see cref="Step"/> has not looked at.</summary>
+        private readonly List<RaceArrival> arrivals = new List<RaceArrival>();
         private readonly HashSet<string> said = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>The players' folder was not listed yet in this poll.</summary>
@@ -72,27 +74,66 @@ namespace Parsek
             // The cache would change under a Mission Rewatch, which puts the save's folder back at its end.
             if (!RaceFreeze.WritesAllowed(out _))
                 return;
-            ports = syncPorts;
-            self = player;
+            LetGo();
             Poll = poll;
-            open.Clear();
-            openFiles = openChecks = 0;
             offline = playersSettled = isConcluded = false;
             waitsForPlayers = true;
+            ReadKnown(syncPorts, player);
+            foreach (RivalState rival in rivals.Values)
+                rival.BeginPoll();
+            List(RacePlayerFolders.DirectoryName, RacePlayerFolders.MaxEntries, TakePlayers);
+        }
+
+        /// <summary>
+        /// Everything that is asked for is let go: nothing of a rival may be taken in now. The next
+        /// <see cref="Begin"/> asks anew, and what is in the cache by then is not copied twice.
+        /// </summary>
+        internal void Pause()
+        {
+            // The transport would bring into the cache what nobody waits for any more.
+            foreach (string asked in open.Keys)
+                ports.Transport.Forget(asked);
+            LetGo();
+        }
+
+        private void LetGo()
+        {
+            Poll = null;
+            open.Clear();
+            arrivals.Clear();
+            openFiles = openChecks = 0;
+            foreach (RivalState rival in rivals.Values)
+                rival.StopAsking();
+        }
+
+        /// <summary>What the cache says holds without the shared folder, which can be away or go away at any time.</summary>
+        private void ReadKnown(SyncPorts syncPorts, ImportingPlayer player)
+        {
+            ports = syncPorts;
+            self = player;
             ReadIndex(ports.Local);
             foreach (KeyValuePair<string, string> known in folders)
                 StateOf(known.Key);
-            // Before anything is asked: the folder can go away at any time, and what the cache says holds without it.
             foreach (RivalState rival in rivals.Values)
-            {
-                rival.BeginPoll();
                 ReadCache(rival);
-            }
-            List(RacePlayerFolders.DirectoryName, RacePlayerFolders.MaxEntries, TakePlayers);
         }
 
         /// <summary>An answer of the transport to one of the import's requests; any other is passed over.</summary>
         internal void Take(RaceArrival arrival)
+        {
+            if (open.ContainsKey(arrival.SharedPath))
+                arrivals.Add(arrival);
+        }
+
+        private void TakeArrivals()
+        {
+            // One can ask for more, and the last of them can be that the folder went away.
+            foreach (RaceArrival arrival in arrivals.ToArray())
+                TakeArrival(arrival);
+            arrivals.Clear();
+        }
+
+        private void TakeArrival(RaceArrival arrival)
         {
             Action<RaceArrival> take;
             if (!open.TryGetValue(arrival.SharedPath, out take))

@@ -276,6 +276,8 @@ namespace Parsek
                 action, v.vesselName, v.persistentId, oldBody?.name, newBody?.name, ut, cause));
 
             WriteCrossBodyTeleportMarkerIfAny(action, bodyChanged, ut, oldBody?.name, newBody?.name, cause);
+            if (ToolUseDecision.TeleportMovedRecordedVessel(action))
+                NoteToolUse(ToolKind.CheatTeleport, null, ut, cause);
 
             if (action == CheatTeleportAction.NoLiveRecording
                 || action == CheatTeleportAction.OtherVessel

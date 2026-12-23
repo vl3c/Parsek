@@ -3,6 +3,10 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, a first changed hands (owner ruling 2026-11-15, multiplayer plan R4-07, todo
+MP-RACE-MESSAGES): one screen message producer joins (3.14, **118** producers, was 117), in a running
+multiplayer game only. No window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-23, a rival's ghost on the map (multiplayer R3W-19, todo MP-RIVALS-IN-FLIGHT): two
 screen messages join (3.14, **117** producers, was 115): `<rival> - <vessel> is a rival's ghost and cannot be
 flown.` on a switch to one in flight, and the same with `renamed` when stock's rename dialog is accepted on
@@ -1854,7 +1858,7 @@ gone, and on a scene change. Rewatch: every tick and confirm refuses through the
 
 `UI/SpaceRaceWindowUI.cs`, one instance owned by `ParsekUI` (`ISpaceRaceWindow`), on
 `TableWindowChrome` (position log `SpaceRace`, input lock `Parsek_SpaceRaceWindow`; first opens 40 px
-right of and below the main window's edge, 760 x 420, floor 480 x 200), drawn by both scene hosts after the
+right of and below the main window's edge, 900 x 420, floor 480 x 200), drawn by both scene hosts after the
 log-table windows, closed by Esc (row `space-race`), remembered by the window layout like the others.
 It is there while `RaceGate.IsRaceActive` holds and a race session is open, and closes itself when
 not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design
@@ -1862,7 +1866,10 @@ not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design
 
 **The look.** The window and everything in it are drawn with `UI/StockSkin.cs`: a skin that wears the
 pictures, fonts and text colors of stock's own dialogs (`HighLogic.UISkin`), with the on/off switch
-put together from the box and the check mark of stock's toggle prefab. It is made at the window's
+put together from the box and the check mark of stock's toggle prefab, and the window's picture made
+solid, as on every Parsek window. Headers and rows stand on a darker panel (60 percent black), like
+the lists of stock's dialogs: on the window's own grey the green and blue players cannot be read
+(second look in the game, 2026-12-23). The look is made at the window's
 first draw in a scene and freed with the scene. If a piece is missing the whole window wears
 `HighLogic.Skin`, stock's older skin.
 
@@ -1870,29 +1877,40 @@ Top to bottom:
 
 | part | what it shows |
 |---|---|
-| title line | the game's name, `<name> - Test game` for a test game |
-| first column of the header | `By milestone` / `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
-| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held); `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
+| title line | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text |
+| first column of the header | `By milestone` above `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
+| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with; `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
 | by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |
 | by date | every date of every player in the order of game time: date, player, milestone, points; `No milestone reached yet.` when there is none |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
 
 In flight the window shows the board as the last visit to the Space Center (or the Tracking Station or an
-editor) worked it out, because a flight shares and receives nothing. Before the first one it says `There
+editor) worked it out, with this player's own flight once it is committed: nothing of a rival comes in
+during a flight. Before the first one it says `There
 is no board yet: it is worked out when you come to the Space Center.`, and when the race's own file does
 not read, `The rules of this game could not be read, so there is no board.`
 
 A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another player's date in the row
 is on the same day, and `+2` when the player has two more dates there. The date that holds the first
-stands on the player's color, paler when the first is shared. A date that does not count is grey. Marks:
-`?` nothing shared proves it, `~` written by a newer Parsek and not checked here, `*` cannot be watched here
-because this game lacks the body.
+stands in black on the player's color, and in white on a pale one when the first is shared. A date that does not count is grey. Marks:
+`?` nothing shared proves it, `!` flown with a cheat, debug or test tool, `~` written by a newer Parsek and
+not checked here, `*` cannot be watched here because this game lacks the body. (SURFACE CHANGE 2026-12-23:
+`!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01.)
 
-The hover says all of it in words, with the time of day to the second and why a date counts or not. For
+The hover of a player's name says when they shared last and names what differs (SURFACE CHANGE
+2026-12-23, multiplayer R6-05): `Other settings: reentry heat, CommNet. Other mods: MechJeb2 added, FAR
+missing, Parsek other version.`, and a count for what does not fit.
+
+The hover of a date says all of it in words, with the time of day to the second and why a date counts or not. For
 a rival's date it adds how to see that flight: `It flies on day 30.`, `Flying now: look for it on the
 map.` (`Flying now: in a flight, look for it on the map.` at the Space Center), or `Rewind, or rewatch
 one of your flights from day 30, to see it.`; nothing while that rival's flights are hidden. A cell is
-not a button. What does not fit the strip's 208 characters is left out, the least useful first.
+not a button. What does not fit the strip's 248 characters is left out, the least useful first.
+
+A name too long for its column ends in dots. (SURFACE CHANGE 2026-12-23, after the first pictures: 900
+instead of 760 wide, the table's columns under their headers, black on the holder's color, a solid
+background, a title in stock's own color.) `RACE-9` checks on the five sample boards that no text is cut
+and no column is off its header.
 
 The words are `UI/SpaceRaceText.cs`, the numbers `RaceCore/RaceBoardPresentation.cs`, the show or hide
 choice `RaceCore/RaceShow.cs` (kept in this PC's `local.cfg`). Only rows in view are drawn: a rival's
@@ -2284,9 +2302,9 @@ inside another game, `Your KSP is not like the stock one, so your flights would 
 a race save only; R1-22's `This flight will not score: <up to three part titles> and <n> more`
 (`RaceWorld/UncountedPartsWarning.cs`), once per part in a flight scene, as the vessel leaves the launch site
 or takes the part on, or as the player's engineer attaches it to any ship, in a running race with a parts table only; and R1-20's own warning as a message
-(`ParsekRaceContentGate.Say`), only where its dialog cannot be shown. One has joined (118,
-2026-12-23, multiplayer R3E-22): the messages of a race's exchange (`RaceSyncDriver.PostMessages`), the
-one site for all of them, in a race save only and never in flight (what a flight's run has to say comes in the next scene).
+(`ParsekRaceContentGate.Say`), only where its dialog cannot be shown. One has joined (118, 2026-12-23,
+multiplayer R4-07): the one place a running multiplayer game speaks from (`RaceSyncDriver.Post`), one per
+message; its texts are in the table.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2304,12 +2322,12 @@ one site for all of them, in a race save only and never in flight (what a flight
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Multiplayer, a first changed hands | 1 (`RaceWorld/RaceSyncDriver.cs`) | only for a first that is or was the player's and a rival's (owner, 2026-11-15): `Bogdan took Mun Landing: day 30 beats your day 42`, `Mun Landing is yours: day 31 beats Bogdan's day 40`, `Mun Landing is yours now: day 42`, `Bogdan now holds Mun Landing: day 50`, `Bogdan matched your day 42 on Mun Landing: you share its points`, `You share Mun Landing with Bogdan: day 42`, `Bogdan no longer shares Mun Landing with you`; at most two at once, else `Space Race: 5 firsts changed hands - see the Space Race window` (`While you were away 5 firsts ...` after a load). The time of day joins when both dates are on one day. Never in flight |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Refused race load | 2 (`ParsekRaceBoot.AllowsStart`, `ParsekRaceContentGate.Show`) | a race save that cannot have its space centers here, or whose game this tech tree and these parts keep out; the player stays at, or goes to, the main menu; the second says that flights will not score, when the dialog for it cannot be built |
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |
 | Race progression settings | 1 (`ParsekRaceDifficultyHold`) | set back when the difficulty window closes with one changed; its controls are grey, so it takes another mod or a control that was not found |
 | Flight that will not score | 1 (`RaceWorld/UncountedPartsWarning.cs`) | multiplayer design 7.12: parts outside the game's counted sets, or with other values, on the vessel the player flies; what was aboard when a flight goes on from a save is not named |
-| Race exchange | 1 (`RaceSyncDriver.PostMessages`, 8 s each, `[RaceSync] Message posted: <text>`) | `<n> shared flights left the race` (`1 shared flight ...`), `<name> joined the race`, `<name> already has your look. Yours changes at the next load.`, `<name> has the same space center as you. You both keep it.`, `This game already has four players.`; each once per event, the last two once per race |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |

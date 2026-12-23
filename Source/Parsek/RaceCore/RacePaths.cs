@@ -77,12 +77,12 @@ namespace Parsek
 
         internal static string SharedPayload(string playerId)
         {
-            return SharedPlayer(playerId) + "/payload";
+            return SharedPlayer(playerId) + PayloadFolder;
         }
 
         internal static string SharedTrees(string playerId)
         {
-            return SharedPayload(playerId) + "/trees";
+            return SharedPlayer(playerId) + TreesFolder;
         }
 
         /// <summary>

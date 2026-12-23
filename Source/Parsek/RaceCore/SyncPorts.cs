@@ -35,10 +35,11 @@ namespace Parsek
         /// <summary>When each difference to the newest own standing was first seen, by the PC's clock.</summary>
         internal Dictionary<string, DateTime> FirstSeenUtc = new Dictionary<string, DateTime>(StringComparer.Ordinal);
         /// <summary>
-        /// As the last run worked it out: a flight runs no exchange and shows this one. Null before the
-        /// first run, and when the race's rules are not known.
+        /// As the last run worked it out, in this scene or an earlier one. Null before the first run, and when the race's rules are not known.
         /// </summary>
         internal RaceBoard Board;
+        /// <summary>What the player was told in this visit of the save; null before the first time.</summary>
+        internal RaceTold Told;
         /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick but one after a commit does once.</summary>
         internal SharedOwnFiles Shared;
         /// <summary>What was warned of in this visit of the save, each once.</summary>
@@ -54,13 +55,13 @@ namespace Parsek
         /// </summary>
         internal ulong? LoadedContent;
         /// <summary>
-        /// The save was loaded with a mission that is flown or waits for its merge. Once it is discarded the
-        /// content is the same again, and yet the player has done something.
+        /// The save was loaded with a mission that is flown or waits for its merge, and it has not ended yet. When
+        /// the player discards it the content is the same again, and yet he has done something.
         /// </summary>
         internal bool LoadedPending;
+        /// <summary><see cref="IPublicStateSource.DiscardsByPlayer"/> as the save was loaded.</summary>
+        internal int LoadedDiscards;
         internal readonly RivalImport Rivals = new RivalImport();
-        /// <summary>The race's messages of a flight: they are put on the screen in the next scene (design 7.5).</summary>
-        internal readonly List<string> Unposted = new List<string>();
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -84,11 +85,14 @@ namespace Parsek
         /// <summary>The names of the bodies of the running game; null when they could not be read.</summary>
         internal ICollection<string> KnownBodies;
         internal StandingLook Look;
+        internal StandingGame Game;
         /// <summary>
         /// The digest of the last standing this PC wrote. Asked only when that one is not in the own mirror
         /// or does not read: otherwise it says for itself what was shared.
         /// </summary>
         internal string LastStandingDigest;
+        /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>
+        internal RaceTold Told;
         /// <summary>False: this game joined and does not know yet what its rivals shared. Null for a race's creator.</summary>
         internal bool? FirstImportDone;
         /// <summary>Null: the race has no end date.</summary>
@@ -146,8 +150,8 @@ namespace Parsek
         /// </summary>
         internal string ImportHold;
         /// <summary>
-        /// One per rival with a seat, as the import has them now; none while the shared folder is not to be
-        /// read. Their names are as the files have them: whoever shows one cleans it (<see cref="RaceText"/>).
+        /// One per rival with a seat, as this PC has them now, also while the shared folder is away. Their
+        /// names are as the files have them: whoever shows one cleans it (<see cref="RaceText"/>).
         /// </summary>
         internal readonly List<RivalStandingVerdict> Verdicts = new List<RivalStandingVerdict>();
         /// <summary>Of the rivals' files: how many are here, and how many there are with those still to come ("receiving n of m").</summary>
@@ -159,5 +163,7 @@ namespace Parsek
         internal RaceBoard Board;
         /// <summary>The race's screen messages, for one poster to say.</summary>
         internal readonly List<string> Messages = new List<string>();
+        /// <summary>What the player knows once <see cref="Messages"/> are said; null when this run could not tell.</summary>
+        internal RaceTold Told;
     }
 }

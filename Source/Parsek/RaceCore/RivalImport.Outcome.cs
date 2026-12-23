@@ -33,19 +33,36 @@ namespace Parsek
         private bool isConcluded;
         /// <summary>The verdicts of the last result are no longer true.</summary>
         private bool isChanged;
-        private SyncResult filled;
         private bool isIndexDue;
         private bool wasReceiving;
         private readonly Dictionary<string, string> loggedVerdicts = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>Whether a step can come by something before the next poll, apart from what the transport does.</summary>
-        internal bool HasWork => Poll != null && !offline && (mayAsk || IsSettled && !isConcluded);
+        internal bool HasWork => Poll != null && !offline && (arrivals.Count > 0 || mayAsk || IsSettled && !isConcluded);
+
+        /// <summary>The rivals' results are in as of this look at the shared folder.</summary>
+        internal bool IsConcludedAt(SharedOwnFiles poll)
+        {
+            return poll != null && Poll == poll && isConcluded;
+        }
+
+        /// <summary>
+        /// Says in the result of a new run where the rivals stand: from the first one on, by what the cache of
+        /// this PC says.
+        /// </summary>
+        internal void Report(SyncPorts syncPorts, ImportingPlayer player, SyncResult result)
+        {
+            if (ports == null)
+                ReadKnown(syncPorts, player);
+            Fill(result);
+        }
 
         /// <summary>Goes on as far as it goes without waiting, and says in <paramref name="result"/> where it stands.</summary>
         internal void Step(SyncResult result)
         {
             if (Poll == null)
                 return;
+            TakeArrivals();
             AskForFiles();
             if (!isConcluded && IsSettled)
             {
@@ -54,7 +71,7 @@ namespace Parsek
             }
             if (isIndexDue && (isConcluded || !HasWork && !ports.Transport.HasWork))
                 WriteIndex();
-            if (isChanged || result != filled)
+            if (isChanged)
                 Fill(result);
         }
 
@@ -236,7 +253,6 @@ namespace Parsek
         private void Fill(SyncResult result)
         {
             isChanged = false;
-            filled = result;
             result.Verdicts.Clear();
             result.FilesDone = 0;
             int left = openFiles - openChecks;

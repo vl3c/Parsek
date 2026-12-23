@@ -17,7 +17,7 @@ namespace Parsek.Tests
     /// rival's game has, and each fault does the damage it is named after and no other.
     /// </summary>
     [Collection("Sequential")]
-    public class RaceFolderBuilderTests : IDisposable
+    public partial class RaceFolderBuilderTests : IDisposable
     {
         private readonly string temp = Path.Combine(Path.GetTempPath(), "parsek-race-builder-" + Guid.NewGuid().ToString("N"));
 

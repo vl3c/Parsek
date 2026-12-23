@@ -53,8 +53,9 @@ namespace Parsek.Tests
             var acts = new HashSet<SimAct>();
             var controls = new HashSet<SimEventKind>();
             int taken = 0, exported = 0;
-            // And two in which an own standing that does not read once took a flight from the rivals.
-            foreach (int seed in Enumerable.Range(1, Runs).Concat(shape == SimShape.Meddled ? new[] { 615, 1280 } : new int[0]))
+            // And two in which an own standing that does not read once took a flight from the rivals, and one in
+            // which no rival had seen the flight of such a standing.
+            foreach (int seed in Enumerable.Range(1, Runs).Concat(shape == SimShape.Meddled ? new[] { 615, 1280, 5423 } : new int[0]))
             {
                 RaceSim sim = RaceSim.Run(shape, seed);
                 acts.UnionWith(sim.Acts.Keys);

@@ -71,6 +71,17 @@ namespace Parsek.Tests.Race.Sim
             return folder.Delete(relativePath, out reason);
         }
 
+        public void RepairReplace(string relativePath)
+        {
+            Alive();
+            folder.RepairReplace(relativePath);
+        }
+
+        public string PathOf(string relativePath)
+        {
+            return folder.PathOf(relativePath);
+        }
+
         public bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason)
         {
             Alive();
@@ -87,17 +98,6 @@ namespace Parsek.Tests.Race.Sim
         {
             Alive();
             return folder.Exists(relativePath);
-        }
-
-        public string PathOf(string relativePath)
-        {
-            return folder.PathOf(relativePath);
-        }
-
-        public void RepairReplace(string relativePath)
-        {
-            Alive();
-            folder.RepairReplace(relativePath);
         }
     }
 
@@ -128,6 +128,11 @@ namespace Parsek.Tests.Race.Sim
             return own.HasPendingFlight();
         }
 
+        public int DiscardsByPlayer()
+        {
+            return own.DiscardsByPlayer();
+        }
+
         public bool Prepare()
         {
             return own.Prepare();
@@ -137,7 +142,8 @@ namespace Parsek.Tests.Race.Sim
         {
             PublicStateResult result = own.Snapshot(sharedFlights);
             if (LeavesHeldOut && result.Shared != null)
-                result.Shared = new PublicState(result.Shared.Recordings.ToList(), result.Shared.Trees.ToList(), new List<PublicTreeNotReady>());
+                result.Shared = new PublicState(result.Shared.Recordings.ToList(), result.Shared.Trees.ToList(), new List<PublicTreeNotReady>(),
+                    result.Shared.Milestones.ToList());
             return result;
         }
 
@@ -195,6 +201,8 @@ namespace Parsek.Tests.Race.Sim
         /// one exception (design 7.5).
         /// </summary>
         internal bool LookIsNews;
+        /// <summary>How many missions the player threw away.</summary>
+        internal int Discards;
         /// <summary>What the player did beside flying.</summary>
         internal int Booked;
 
@@ -299,6 +307,7 @@ namespace Parsek.Tests.Race.Sim
             own.Flights.Clear();
             own.Flights.AddRange(Flights);
             own.Pending = Flies;
+            own.Discards = Discards;
             // Planted: a scene change counts as something the player did.
             own.Booked = Booked + (Plant == SimPlant.LookTakenForPlayingOn && IsLoaded ? 1 : 0);
         }
@@ -359,6 +368,11 @@ namespace Parsek.Tests.Race.Sim
                     lies.Add(new RaceArrival { SharedPath = request.SharedPath, Proof = request.Proof });
                 else
                     real.RequestCopy(request);
+            }
+
+            public void Forget(string sharedPath)
+            {
+                real.Forget(sharedPath);
             }
 
             public List<RaceArrival> Drain()

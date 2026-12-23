@@ -75,6 +75,7 @@ namespace Parsek
                 CountOf(existing.FlagEvents) != CountOf(incoming.FlagEvents) ||
                 CountOf(existing.SegmentEvents) != CountOf(incoming.SegmentEvents) ||
                 CountOf(existing.TrackSections) != CountOf(incoming.TrackSections) ||
+                CountOf(existing.ToolUses) != CountOf(incoming.ToolUses) ||
                 !SameDouble(existing.StartUT, incoming.StartUT) ||
                 !SameDouble(existing.EndUT, incoming.EndUT) ||
                 existing.VesselPersistentId != incoming.VesselPersistentId ||

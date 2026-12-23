@@ -33,6 +33,7 @@ namespace Parsek.Tests
         private readonly FakePublicState source;
         private string pilot = "Vera";
         private bool rewatching;
+        private RaceManifest race;
 
         public RaceSyncTickTests()
         {
@@ -66,7 +67,7 @@ namespace Parsek.Tests
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, transport, new SyncInputs
             {
-                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, InFlight = inFlight, LoadedSave = loadedSave,
+                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = race, Memory = memory, InFlight = inFlight, LoadedSave = loadedSave,
                 Look = new StandingLook { DisplayName = pilot, Look = 1, SiteSlot = 2 },
             });
             return driver;
@@ -451,6 +452,64 @@ namespace Parsek.Tests
             Assert.Equal(RaceTimestamp.Format(Eight.AddSeconds(60)), Noted("lastSyncRealTime"));
         }
 
+        // ------------------------------------------------------------------ what the player is told
+
+        private ConfigNode Local()
+        {
+            ConfigNode node;
+            Assert.True(RaceCfgText.TryParse(folder.Files["local.cfg"], out node, out _));
+            return node;
+        }
+
+        // R4-07: what the player was told is the one thing the next game can compare with.
+        [Fact]
+        public void WhatThePlayerWasTold_IsNoted_ByARunThatCouldSeeTheRivals()
+        {
+            Assert.True(RaceManifestCodec.TryReadRace(InMemoryRaceFolder.RaceCfg(), out race, out _));
+            source.Pending = true;
+            Scene();
+            Assert.Null(Local().GetNode("TOLD"));
+            source.Pending = false;
+            Scene(inFlight: true);
+            Assert.Null(Local().GetNode("TOLD"));
+            var screen = new List<string>();
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => screen.Add(text);
+            Scene();
+            Assert.NotNull(Local().GetNode("TOLD"));
+            Assert.Equal("Vera", Noted("displayName"));
+            Assert.NotNull(memory.Told);
+            Assert.Empty(screen);
+        }
+
+        [Fact]
+        public void EveryMessage_IsPostedOnce_AndThenNoted()
+        {
+            var screen = new List<string>();
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => screen.Add(text);
+            RaceSyncDriver driver = Begin();
+            Finish(driver);
+            var told = new RaceTold();
+            told.Rows["Mun/Landing"] = new RaceToldRow { UT = 3600.5, Holders = new[] { Me } };
+            var result = new SyncResult { Told = told };
+            result.Messages.AddRange(new[] { "One thing", "Another thing" });
+            driver.Post(result);
+            Assert.Equal(new[] { "One thing", "Another thing" }, screen);
+            Assert.True(Said("Message posted: One thing"));
+            Assert.True(Said("Message posted: Another thing"));
+            RaceToldRow noted = RaceTold.Read(Local().GetNode("TOLD")).Of("Mun/Landing");
+            Assert.Equal(3600.5, noted.UT);
+            Assert.Equal(new[] { Me }, noted.Holders);
+
+            // A later run with nothing new writes nothing; another one leaves no old row behind.
+            folder.Writes.Clear();
+            driver.Post(new SyncResult { Told = told });
+            Assert.Empty(folder.Writes);
+            driver.Post(new SyncResult { Told = new RaceTold() });
+            Assert.Single(Local().GetNodes("TOLD"));
+            Assert.Empty(Local().GetNode("TOLD").GetNodes("ROW"));
+            Assert.Equal(2, screen.Count);
+        }
+
         // ------------------------------------------------------------------ a look at an older save
 
         [Fact]
@@ -535,10 +594,52 @@ namespace Parsek.Tests
             After(driver, 60);
             Assert.Equal("1: a b", Newest());
             // Discarded: the content is what was loaded.
+            source.Discards++;
             source.Pending = false;
             After(driver, 1);
             Assert.Equal("2: a", Newest());
             Assert.Equal(2, Shared());
+        }
+
+        /// <summary>
+        /// The quicksave was made beside a station, and Parsek drops the unchanged visit when the player goes on to
+        /// the space center. He decided nothing, so that is still a look, also when he flies and discards then.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AMissionThatTheSaveWasLoadedWith_AndThatParsekDropsItself_IsNoDoing(bool endsInTheScene)
+        {
+            source.Discards = 3;
+            source.Flights.Add(b);
+            Scene();
+            source.Flights.Remove(b);
+            source.Pending = true;
+            RaceSyncDriver driver = Begin(inFlight: true, loadedSave: true);
+            Finish(driver);
+            if (endsInTheScene)
+            {
+                source.Pending = false;
+                After(driver, 1);
+            }
+            driver.Stop();
+            source.Pending = false;
+            Scene();
+            Assert.True(Said("not shared: reason=withdrawal"));
+            Assert.Equal("1: a b", Newest());
+
+            source.Pending = true;
+            Scene(inFlight: true);
+            source.Discards++;
+            source.Pending = false;
+            Scene();
+            Assert.True(Said("not shared: reason=withdrawal"));
+            Assert.Equal("1: a b", Newest());
+            Assert.Equal(1, Shared());
+
+            source.Flights.Add(c);
+            Scene();
+            Assert.Equal("2: a c", Newest());
         }
 
         /// <summary>It leaves the older save as it was, so that is still a look.</summary>
@@ -551,6 +652,7 @@ namespace Parsek.Tests
             Scene(loadedSave: true);
             source.Pending = true;
             Scene(inFlight: true);
+            source.Discards++;
             source.Pending = false;
             Scene();
             Assert.True(Said("not shared: reason=withdrawal"));
@@ -791,7 +893,7 @@ namespace Parsek.Tests
             session.Attach();
             try
             {
-                session.StartSync(source, transport, memory, null, true, false);
+                session.StartSync(source, transport, memory, null, new StandingGame(), true, false);
                 Finish(session.Sync);
                 source.Flights.Add(b);
                 var scenario = (ParsekRaceScenario)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(ParsekRaceScenario));

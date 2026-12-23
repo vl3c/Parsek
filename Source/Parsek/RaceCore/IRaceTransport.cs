@@ -67,6 +67,12 @@ namespace Parsek
         void RequestCopy(RaceCopyRequest request);
 
         /// <summary>
+        /// Lets go of what is open for this path, a listing or a copy to this PC: it is not answered,
+        /// unless it was by now. A copy to the shared folder goes on.
+        /// </summary>
+        void Forget(string sharedPath);
+
+        /// <summary>
         /// Whether <see cref="Drain"/> has an answer or <see cref="Step"/> can come by one before the next
         /// <see cref="BeginPoll"/>.
         /// </summary>

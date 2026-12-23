@@ -2122,9 +2122,10 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   the session's last run of the exchange worked it out (`RaceRuntime.Board`); the read computes
   nothing. Players are in player id order, this PC's own among them; `seq` is the share whose dates
   they are listed with. A row is a ladder milestone that some player has a date for, in ladder order;
-  `held` counts the rows that have a holder. The marks today: `bad-date` and `unverified:<why>`
-  (`no-flight`, `flight-not-listed`, `not-covered`), which take the score from that date, and
-  `not-checked-here` and `cannot-watch-here`, which do not; T-40 adds the rest. Outside a race, before
+  `held` counts the rows that have a holder. The marks today: `bad-date`, `unverified:<why>`
+  (`no-flight`, `flight-not-listed`, `not-covered`) and `tool:<kind>` (a `ToolKind` name; R6-01), which
+  take the score from that date, and `test-tools` (the test tools in a test game), `not-checked-here`
+  and `cannot-watch-here`, which do not; T-40 adds the rest. Outside a race, before
   the first run and for an unknown ladder the answer is `ladder=none` with no players and no rows.
   Any scene, no defer. The summary line gains ` ladder=.. testGame=.. players=.. held=..`, and the
   read writes one Info line per player, `listhandles board player index=<i> id=.. name='..' seq=..

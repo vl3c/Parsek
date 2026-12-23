@@ -256,13 +256,7 @@ namespace Parsek
                 transport = session.OpenTransport();
                 transportKey = key;
             }
-            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), inFlight, loadedSave);
-        }
-
-        /// <summary>The mission that is being flown, or null.</summary>
-        internal static RecordingTree FlownTree()
-        {
-            return ParsekFlight.Instance?.ActiveTreeForSerialization;
+            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(), inFlight, loadedSave);
         }
 
         /// <summary>As the ledger writes them in a milestone's id; null with no game's bodies.</summary>
@@ -278,6 +272,12 @@ namespace Parsek
                 // No live game (a headless host).
                 return null;
             }
+        }
+
+        /// <summary>The mission that is being flown, or null.</summary>
+        internal static RecordingTree FlownTree()
+        {
+            return ParsekFlight.Instance?.ActiveTreeForSerialization;
         }
 
         /// <summary>Of a body of the loaded game; 0 for a name it does not have.</summary>

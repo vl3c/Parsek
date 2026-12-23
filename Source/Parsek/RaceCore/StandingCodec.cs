@@ -35,6 +35,8 @@ namespace Parsek
         internal const string NodeUncounted = "UNCOUNTED";
         internal const string NodeTrees = "TREES";
         internal const string NodeTree = "TREE";
+        internal const string NodeMilestones = "MILESTONES";
+        internal const string NodeMilestone = "M";
         internal const string NodeNames = "NAMES";
         internal const string NodeVesselName = "VESSEL";
         internal const string NodeMissionName = "MISSION";
@@ -55,6 +57,8 @@ namespace Parsek
         internal const string KeyWhy = "why";
         internal const string KeyName = "name";
         internal const string KeyUT = "ut";
+        internal const string KeyRecordingId = "recordingId";
+        internal const string KeySince = "since";
 
         /// <summary>The file does not prove itself: it is half there, or somebody changed it.</summary>
         internal const string ReasonArriving = "still-arriving";
@@ -90,6 +94,7 @@ namespace Parsek
                 || !TryReadLook(node, read, out reason)
                 || !TryReadTrees(node, read, out reason)
                 || !TryReadRecordings(node, read, out reason)
+                || !TryReadMilestones(node, read, out reason)
                 || !TryReadNames(node, NodeVesselName, read.VesselNames, out reason)
                 || !TryReadNames(node, NodeMissionName, read.MissionNames, out reason)
                 || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason))
@@ -99,6 +104,9 @@ namespace Parsek
                     reason = RaceLinkCodec.ReasonFormatNewer;
                 return false;
             }
+            ConfigNode disclosure = node.GetNode(NodeDisclosure);
+            read.Game.Mods = disclosure?.GetNode(RaceManifestCodec.NodeModList);
+            read.Game.Difficulty = disclosure?.GetNode(RaceManifestCodec.NodeDifficulty);
             standing = read;
             return true;
         }
@@ -197,6 +205,28 @@ namespace Parsek
                 if (!ids.Add(rec.Id))
                     return Refuse(DuplicatePrefix + NodeRecording, out reason);
                 s.Recordings.Add(rec);
+            }
+            return true;
+        }
+
+        private static bool TryReadMilestones(ConfigNode node, Standing s, out string reason)
+        {
+            reason = null;
+            var dates = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ConfigNode row in Rows(node.GetNode(NodeMilestones), NodeMilestone))
+            {
+                var milestone = new StandingMilestone { RecordingId = "" };
+                if (!RaceLinkCodec.TryReadString(row, KeyId, out milestone.MilestoneId, out reason)
+                    || !TryReadNumber(row, KeyUT, out milestone.UT, out reason)
+                    || !RaceLinkCodec.TryReadInt(row, KeySince, out milestone.Since, out reason)
+                    || (Optional(row, KeyRecordingId) != null
+                        && !TryReadId(row, KeyRecordingId, out milestone.RecordingId, out reason)))
+                    return false;
+                if (milestone.Since < 1 || milestone.Since > s.Seq)
+                    return Bad(KeySince, out reason);
+                if (!dates.Add(MilestoneTable.DateOf(milestone)))
+                    return Refuse(DuplicatePrefix + NodeMilestone, out reason);
+                s.Milestones.Add(milestone);
             }
             return true;
         }

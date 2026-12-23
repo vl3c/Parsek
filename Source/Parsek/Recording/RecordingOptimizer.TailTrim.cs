@@ -987,6 +987,7 @@ namespace Parsek
             StripEventsPastUT(rec.FlagEvents, newEndUT);
             DeltaVSnapshotList.ClampPastUT(rec.DeltaVSnapshots, newEndUT);
             ScienceDataMoveList.ClampPastUT(rec.ScienceDataMoves, newEndUT);
+            ToolUseFacts.DropPastUT(rec, newEndUT, "tail-trim");
 
             // Invalidate cached stats
             rec.CachedStats = null;

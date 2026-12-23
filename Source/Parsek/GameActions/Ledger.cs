@@ -740,6 +740,7 @@ namespace Parsek
                 if (!recordingIds.Contains(action.RecordingId)) continue;
 
                 action.RecordingId = null;
+                action.NoteFlightGone();
                 cleared++;
             }
 

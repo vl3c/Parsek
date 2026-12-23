@@ -715,9 +715,9 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - The race module can load before `ParsekScenario` runs the Cold reset (stock loads the modules
     in the save's node order). The host's pass one frame after every load arms again, so the
     switch is right from there on, not earlier.
-  - R3E-08: the command seam arms when the game starts, before any save is loaded, so a
-    `NoteTestTooling` that does nothing while disarmed misses it. It has to remember the seam for
-    the process and mark the save when the switch arms.
+  - R3E-08 (settled there): the command seam arms when the game starts, before any save is loaded,
+    so a `NoteTestTooling` that does nothing while disarmed misses it. The seam is remembered for
+    the process and the save marked when the switch arms.
   - R3E-15: for the same reason as the first point, a `RACE_FACTS` child restored in the race
     module's `OnLoad` can be wiped by the Cold reset. Its restore must hold in both orders.
   - R3E-08 and R3E-13: leaving for the main menu disarms in the race host's own handler of the scene
@@ -829,6 +829,36 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Size:** M. **Depends on:** R3E-06, R3E-07. **PC:** yes (the in-game test).
 - **Risk:** medium; VERIFY with S9 that no non-cheat stock path calls `PostOrbitSet` on the
   timeline.
+- **As built** (in review; todo id `MP-TOOL-CAPTURE`). VERIFY is answered: in KSP 1.12.5
+  (decompiled) `FlightGlobals.PostOrbitSet` is called by `SetShipOrbit`, `SetShipOrbitRendezvous`
+  and `SetVesselPosition` only, and those by the debug screens, the debug console and the legacy
+  debug toolbar only. Where the code leaves the text above, and what the next tasks need:
+  - **A flight carries the test-tools mark only while a tool is live** (design 7.12: a flight
+    recorded with none running carries nothing, even in a save whose `testTooling` is set). So the
+    start of a recording reads `FactCapture.LiveTestTooling()`, not `TestToolingUsed`. For a harness
+    flight the two are the same, since the seam is live from boot to quit.
+  - **What is live belongs to the process, the mark to the save.** The seam's arming and the running
+    batch survive every load; `ArmForLoadedSave` marks the save with them. So a seam armed before
+    any save is loaded marks a race save in both module orders. A batch is asked whether it still
+    runs, since one whose host scene is unloaded never reaches its end.
+  - `TestToolingUsed` is cleared by the save-scoped reset, not by a disarm, so it outlives a stretch
+    with Parsek off in the same save.
+  - The runner marks in `RunBatch`, which every entry point goes through, the single test included.
+    The autorun hook starts its batch there too and gives the detail `autorun`.
+  - `NoteToolUse` writes straight onto the active tree recording, not into a recorder buffer, so
+    every stop, split and save carries it. A teleport of a vessel the recorder does not record marks
+    nothing.
+  - Three carries were missing. `TreeCommitService.HasRecordingPayloadDifference` compares the uses,
+    else a recommit that differs only in a mark kept the old copy; the repair of a recording whose
+    sidecar failed to load adds the loaded marks to the committed ones instead of dropping them; and
+    the two trims. The merge, the split and the Re-Fly HEAD / TIP already kept them (R3E-07).
+  - For R3E-09: a use inside a boring tail goes with the tail, as asked above. A stock switch is read
+    again at the start of the next recording, so it is marked again; a cheated currency change in the
+    tail is left to its ledger row, that is to the save mark. The debug menu's contract completion and
+    Create kerbal rows carry the reason `Cheating` too but mark no flight here: they are debug actions.
+  - For R3E-13 and R3E-15: `RaceFacts` has two cells (four since R3E-13). RACE-20 runs both (sandbox: the funds cell
+    skips), pinned `total=2`; RACE-10 is not committed yet. R3E-15 persists `TestToolingUsed`, which
+    needs a way to set it from the save that holds in both module orders.
 
 ### R3E-09 Stock cheat switches and debug actions (A3)
 
@@ -902,6 +932,13 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Registers:** none. **Size:** S. **Depends on:** R3E-04, R3E-07. **PC:** no.
 - **Risk:** low.
 
+- **As built** (2026-12-23, with R6-01 on branch `mp/r6-01-tool-marks`): `RaceExportSource` copies the
+  uses into `PublicRecording.Tools` itself, no file of its own. The kind travels as the `ToolKind`
+  member's name, one this build does not know as its number. A use noted on a flight whose files did
+  not change is a change of its own, with the time it was first seen. The derived view is
+  `FlightTools` (R6-01) over the rows; the codec stays as it was. `TestToolingUsed` goes out with
+  R3E-15, the `ContentDiffers` rule with R3E-25.
+
 ### R3E-11 Milestone reach rows (A1) and the MILESTONES block
 
 - **Change:**
@@ -935,6 +972,32 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   it on real milestone rows, not only synthetic ones.
 - **Registers:** none beyond log tags.
 - **Size:** M. **Depends on:** R3E-04 (no R4 task). **PC:** no. **Risk:** low.
+- **As built** (branch `mp/r3e-11-milestones`; todo id `MP-MILESTONE-DATES`):
+  - **No collector of its own.** `CommittedMilestoneReach.CollectRowsAtOrBefore` with no clock bound and
+    `IsOnceEverMilestoneRow` gives the rows already, so there is no `CollectReachRows` and no
+    `MilestoneReachRow`. The source hands every row to `PublicState.Milestones` as `PublicMilestone { id,
+    ut, recordingId, neverShown }`; no tree id, the state's own recordings say it.
+  - **`MilestoneTable.Build(state, firstShared, nextSeq)` does all the dropping**, because "not among the
+    shared flights" is one rule for a superseded flight and for one whose mission waits. An untagged row
+    is looked up over the waiting flights too, and then waits with them instead of turning up unverified.
+  - **A discarded flight's milestone names no flight either** (the review's find): the discard clears the
+    row's recording id and keeps the row, because KSP paid it. `GameAction.FlightGone` (key `flightGone`)
+    marks such a row, also of a retired Re-Fly attempt, while `FactCapture` is armed; the table treats it
+    like a takeover row.
+  - **Which flight an untagged date takes:** the one it was first shared with, then one that covers it
+    before one that ends within a second of it, then a shared one before one that waits, then the
+    earliest start, then the id. The first rule is
+    new: without it a flight flown later that also covers the date would make the date a new one.
+  - **`since` is not in the digest.** It follows from the standings before, not from the state, so a
+    player whose own mirror was lost does not share an unchanged state again because of it.
+    `OwnMirrorState.FirstShared` holds the lowest number of every date over all kept own standings;
+    `OwnMirrorState.Add` is the one place that takes a standing in.
+  - **The stamp:** a date of a flight that is new, other or gone, or whose mission waits, is no change of
+    its own, so files that took a minute do not make it late; any other date that differs is.
+  - An id that no race file can hold (a planet pack's own) is left out, or it would keep the whole
+    standing from being shared. The reader refuses a `since` above the standing's own number and a date
+    that is there twice.
+  - One date in two flights keeps the one shared first, then the lowest recording id.
 
 ### R3E-12 The vessel-ended ledger row type (A2 data)
 
@@ -1017,6 +1080,70 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   unobservable.
 - **Size:** M. **Depends on:** R3E-06, R3E-12. **PC:** yes.
 - **Risk:** high; a false row on scene unload would end a rival's leftover early.
+- **As built** (in review; todo id `MP-VESSEL-END`). VERIFY is answered from decompiled KSP 1.12.5:
+  - **`Vessel.Die` is the path of a loss, loaded or not, and of nothing that only unloads.** Callers
+    that are a loss: `Part.Die` of the vessel's root part (a crash, overheating, pressure, g-force,
+    `CollisionEnhancer`, `PartBuoyancy`; the surviving children are decoupled first and become new
+    vessels with new ids) and `Vessel.CheckKill` (from `VesselPrecalculate.MainPhysics`: on rails and
+    not landed in more than 1 kPa outside the active vessel's pack range, or unloaded below the
+    terrain), in any scene. `CheckKill` waits for `FlightGlobals.ready`.
+  - Callers that are none, told apart by the vessel's type: `KerbalEVA.proceedAndBoard` (EVA),
+    `FlagSite.PickUp` (flag), `EVAConstructionModeEditor.PickupPart` (a dropped part, or debris),
+    `ModuleGroundPart.OnRetractCompleted` (a deployed part), `ScenarioDiscoverableObjects`
+    `.ExpireDiscoveredObjects` and `CheatsComets.OnKillClick` (asteroids and comets).
+  - The rest take a vessel out for good and count as its end: `FinePrint`
+    `SystemUtilities.ExpungeVessel` (a kerbal the game drops, with his vessel) and Making History's
+    `RecoverAsset.Cleanup` and mission fire.
+  - Never through `Die`: a scene unload, a quit, a revert and every load (`Vessel.OnDestroy`, which is
+    where `onVesselDestroy` fires), `Vessel.Unload` (range, warp), a docking, a claw and a seat
+    (`Part.Couple` destroys the `Vessel` component), a recovery (`SpaceTracking.OnRecoverConfirm`,
+    `ShipConstruction.RecoverVesselFromFlight`, `VesselRetrieval.recoverVessel`,
+    `ProtoVessel.Clean`) and the Tracking Station's delete (`SpaceTracking.OnVesselDeleteConfirm`:
+    `onVesselTerminated`, then `DestroyImmediate`). So a delete and a recovery cannot give two rows.
+    The delete does not follow a recover either; the text above is older than that reading.
+  - **Not observable:** a vessel stock drops for a broken orbit (`OrbitDriver.updateFromParameters`),
+    and debris left out of a save by the persistent debris limit (`FlightState`).
+  Where the code leaves the text above, and what the next tasks need:
+  - The rules and the choice of the owners are `VesselEndCapture.OnVesselEnded` and
+    `VesselEndCaptureDecision`; the ledger has only the row writer
+    (`LedgerOrchestrator.AddVesselEndedRow`). With the choice inside `LedgerOrchestrator` the rule
+    type joins the main dependency knot and raises the semantic residue, which may only fall.
+  - The patch reads the facts in a Prefix and writes in a Postfix, only when the vessel is dead then.
+    Before the body the recorders still hold the vessel; after it a mod that recovers a vessel inside
+    `Die` (StageRecovery) has written its recovery row, and that row wins (within 1 s).
+  - **Main's row comes first.** Main files the loss of a committed ship itself since #3513
+    (`VesselDestroyed`, its `LostRecordingId` names the ship; with a flight running, an event the
+    flight's commit turns into the row). Main's handler runs inside `Die`, so the Postfix sees both and
+    writes no second row (`already-ended`, `the-running-flight-files-it`). While a piece with crew or a
+    command part stands, main calls the ship damaged, and so does this task (`a-piece-stands`). What is
+    left for `VesselEnded` is a ship that is lost right after Parsek put it back and is not put back
+    again.
+  - **A loss Parsek makes good is no end.** After a rewind to before a flight Parsek spawns its vessel
+    again when it is lost, up to three times (`ParsekPlaybackPolicy.RunSpawnDeathChecks`), so only
+    the loss that is not made good gets the row. In plain forward play, and for a vessel in orbit,
+    that is the first one. The cell above "crash an unrecorded spawned vessel -> one row" holds with
+    that limit.
+  - Two more refusals: a committed flight still ahead (after a rewind) covers the vessel, so its
+    leftover ends where that flight begins; another vessel stands for the recording.
+  - **Loads.** A revert (and a backwards flight load no stock path announced) keeps the ledger in
+    memory, and its prune reaches rows with no recording only, so the row of a loss it undoes is
+    taken back by its own pass, `ParsekScenario.ReconcileVesselEndsAtLoad`
+    (`LoadStateCategory.VesselEndedRows`). A quickload and the pause-menu Load read the save's own
+    ledger. A rewind and a Re-Fly keep the row.
+  - The lines go under `[FactCapture]`, which RACE-20 forbids: `Vessel end recorded`, `Vessel end not
+    recorded ... reason=`, `Vessel end taken back`.
+  - Cells: `RaceFacts` has two more (stock destroys a leftover in the air; its object is destroyed as
+    a scene unload does it), `RaceFactsTrackingStation` its first (stock's own delete confirm).
+    RACE-20 runs both, pinned `total=4` and `total=1`. A cell cannot leave its own flight, so "leave
+    and re-enter flight -> zero rows" is for RACE-10's own steps: forbid `Vessel end recorded` over
+    them. RACE-10 and RACE-11 are not committed yet.
+  - For R3E-14: read `VesselDestroyed` by `LostRecordingId` too, its `RecordingId` is the flight that
+    destroyed the ship. Take the EARLIEST of the owner's rows. After a rewind to before the end the row stays
+    (design 6.2), so the vessel stands on in the owner's own world past a date at which its leftover
+    ends for the rivals. No row is ever written for an EVA kerbal, a flag or a deployed part, so the
+    query must list none of them. Two ends have no row: a loss while a Re-Fly runs, though the
+    Re-Fly is merged later, and that of a ship docked, outside any recording, to a vessel that is
+    then lost.
 
 ### R3E-14 The stand query (A2) and the LEFTOVERS block
 
@@ -1056,18 +1183,19 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 
 ### R3E-15 Disclosure facts
 
-- **Change:** `RaceExportSource.Disclosure.cs`: the loaded assemblies' names and versions, sorted,
-  and their digest; the digest of the save's difficulty settings and a copy of them, both over
-  R1-10's race difficulty list (`RaceDifficulty.Keys`: an explicit, ordered list of stock
-  difficulty settings only, named field by field, forty-three keys from `DifficultyParams`,
-  `CareerParams`, three of `FlightParams` and the two stock custom nodes `AdvancedParams` and
-  `CommNetParams`; never the whole `GameParameters` node, and a `CustomParameterNode` only when it
-  is one of those two stock types, never Parsek's own or another mod's), with the same digest R1-10
-  writes as `race.cfg`'s `difficultyDigest`, so a rival can be told which settings changed (owner,
-  2026-11-15: a player may change their own difficulty mid-game; nothing is blocked and a mark
-  names the changed settings, R6-05; apart from the progression settings, which are locked, R1-21 /
-  design 7.12); `testTooling` from `FactCapture.TestToolingUsed` (key `testTooling`, member
-  `TestToolingUsed`, OV-28 / OV-32; R4 adds nothing to the wire). Persistence: a race facts child
+- **Change, first half (built 2026-12-23 with R6-05's mods and settings):** the standing's
+  `DISCLOSURE` gets the loaded plugins (`MOD_LIST { MOD { id version } }`, sorted) and the save's
+  difficulty settings (`DIFFICULTY`, the forty-three keys of `RaceDifficulty.Keys` in order), both
+  exactly as `race.cfg` writes the creator's. There is no digest of either: the window compares the
+  values, so a digest would say the same twice. `RaceInstallFacts.ReadRunning` reads them once per
+  exchange session and hands them in as `SyncInputs.Game`, as the look is; `RaceExportSource` reads
+  only the recorded model. A change of either is a change of its own, with the time it was first
+  seen. Both nodes are optional: a standing without them says nothing. (Owner, 2026-11-15: a player
+  may change their own difficulty mid-game; nothing is blocked and a mark names the changed settings,
+  R6-05; apart from the progression settings, which are locked, R1-21 / design 7.12.)
+- **Change, second half (open, waits for R3E-08):** `testTooling` from
+  `FactCapture.TestToolingUsed` (key `testTooling`, member `TestToolingUsed`, OV-28 / OV-32; R4 adds
+  nothing to the wire). Persistence: a race facts child
   (`RACE_FACTS { testTooling }`, later R3E-09's `DEBUG_COMPLETION` rows), an `IRaceScenarioChild`
   (R1-03's child Save / Load hook, A4) registered on the race scenario node, whose `Load` restores
   `FactCapture` through a restore member added here (its first caller) and whose `Save` writes it,
@@ -1077,16 +1205,10 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   quickload take the loaded save's own copy (section 9 item 8). This is the first
   `IRaceScenarioChild` handler, so it first closes R1-03's open point: `ParsekRaceScenario.OnLoad`
   clears `held` before the handlers run, and a handler that throws would let the next save overwrite
-  its child with half-loaded facts. Codec `DISCLOSURE { modDigest difficultyDigest testTooling MOD {
-  name version } DIFFICULTY { <the keys of RaceDifficulty.Keys, in order, and their values> } }`;
-  the `DIFFICULTY` child is additive (an older standing without it reads as digest only). Showing it
-  is R6.
-- **Proof:** digest stability tests; changing a `ParsekSettings` value (a
-  `CustomParameterNode` of the same `GameParameters`) leaves the copy and the digest
-  unchanged, and so does a mod's custom node; changing an `AdvancedParams` value changes
-  both; export block test, the `DIFFICULTY` child
-  included, exactly the keys of `RaceDifficulty.Keys` in order, and read back key for key;
-  a standing without the child reads; the facts child round trips
+  its child with half-loaded facts.
+- **Proof:** first half: `RaceSyncExportTests` (both lists shared and read back, a change of either
+  shared once with its own time), `StandingCodecTests` (a standing without them), `RaceDifficultyTests`
+  (the keys and their order), `RaceDisclosureTests`. Second half: the facts child round trips
   through the hooks; a handler that throws in `Load` leaves the child as it was in the next save;
   `LoadReconcilePolicyTests` cover the new row (union for the three in-session
   loads, the save's own copy for the other two).
@@ -1179,7 +1301,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     answered later and copy from file to file cannot do that, and the worker would have to carry the
     setup's members for nothing. The two share `RaceFolder`'s path checks and listing.
   - **The port:** `BeginPoll()`, `RequestListing(directory, maxEntries)`,
-    `RequestCopy(RaceCopyRequest)`, `HasWork`, `Step()`, `Drain()`, `Stop()`. A request carries the most
+    `RequestCopy(RaceCopyRequest)`, `Forget(path)` (R3E-18), `HasWork`, `Step()`, `Drain()`, `Stop()`. A request carries the most
     bytes it takes and the proof the file must have, or, where that is not known, the 64-bit hash in its
     name (`Name64`); it is checked before the file gets its name, so a file under its name is whole and
     right. The second is for a flight's file of an older standing after `own/index.cfg` was lost: the
@@ -1342,9 +1464,37 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `OnSessionStart` after a load of kind `Cold` or `QuickloadFlight` (`ParsekScenario.LoadedAs`), before the
     folder is asked, so what the player does until it answers is a doing. It is dropped when the token
     differs and no mission is flown or waits for its merge: those take their flights out of ERS, which is no doing yet.
-    A mission that the save was loaded WITH (`LoadedPending`: a quicksave in flight) drops it too when it is no longer pending,
-    because a discard gives the token of the load again; the driver's look sees that end as well as the token. A
-    mission begun after the load and discarded drops nothing. While an open Re-Fly holds everything the base is left alone.
+    A mission that the save was loaded WITH (`LoadedPending`: a quicksave in flight) drops it too when the player discards
+    it, although a discard gives the token of the load again; the driver's look sees the end of a mission as well as the
+    token. A mission begun after the load and discarded drops nothing. While an open Re-Fly holds everything the base is left alone.
+  - **Which end of a mission is a doing** (review finding: a quicksave beside a station, loaded to look, and Parsek's own
+    drop of the unchanged visit withdrew every later flight). `PendingTreeSlot.DiscardsByPlayer` is a count, raised where the
+    player's choice runs and nowhere else, never reset and never logged; `IPublicStateSource.DiscardsByPlayer()` hands it out,
+    and the base falls only when it moved since the load while `LoadedPending` stands. The end of that mission clears `LoadedPending`
+    whatever ended it. Counted (5 calls, pinned by `RaceExportSourceTests.ThePlayersDiscards_AreCountedWhereHeChooses_AndNowhereElse`):
+    - the merge dialog's Discard, before and after a scene change (`MergeDiscardRanToCompletion`): the whole mission, or the segment
+      since a switch;
+    - the end of a Re-Fly without a merge (`EndDiscardedReFlySession`): that Discard, the Esc menu's Discard Re-Fly, a rewind out of it;
+    - a stock revert (`UnstashPendingTreeOnRevert`), also with an empty slot, as the scene exit can have dropped the mission before;
+    - the Discard button of the dialog beside a switch (`ShowPreSwitchDecisionDialog`), in the button and not in its action.
+
+    Not counted, because Parsek decides or nothing ends:
+    - the scene exit's three (`SceneExitInterceptor`: an unchanged segment after Fly or Switch-To, on its own or in a copy of a
+      committed mission; an unchanged visit to a mission; idle on the pad), and the switch in flight that runs the
+      dialog's actions without asking (`TryAutoResolvePreSwitch`);
+    - idle on the pad found by `OnLoad` (after a scene exit, and on a cold load outside a flight), and the pad failure or idle craft
+      that `ShowPostDestructionTreeMergeDialog` drops;
+    - the copy of a committed mission that a fresh rollout refuses (`DisposeFreshRolloutRefusedPendingTree`); a recorder that
+      does not start; `ResetFlightReadyState`; `DiscardActiveTreeForSuppressedSceneExit`, which clears up after a Re-Fly that
+      was counted at its end or a rewind;
+    - what a load does (`DiscardStashedOnQuickload`, `DiscardStalePendingState`, the declined discarded trees, quit without
+      saving, `ResetSaveScopedStateForLoad`): the load takes the base anew;
+    - the hand-overs from the slot to a flight and back, and every commit, which moves the token;
+    - the start of a Re-Fly and its Retry, as the end of the Re-Fly decides; the test command `DiscardTree`: a lane presses the dialog.
+
+    Left open: an unchanged visit that a switch in flight drops, with the next mission begun before the game looks again (a
+    second), is not seen to end; if the player then discards that next mission, it counts as the loaded one. After the
+    dialog's Discard of a segment, an empty rest of its mission stays in the slot until the next load commits it, so the base falls then.
   - **What is held while the base stands** (`withdrawal`): any difference to the newest standing in the flights or
     their ends, when every flight of the next one was already out. So not only a standing that says less: after
     playing on from an older save, a look at the save that was left does not put its flights back. A new name or a clock
@@ -1498,11 +1648,18 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   **PC:** no. **Risk:** medium.
 - **As built** (branch `mp/r3e-18-import`; todo id `MP-IMPORT`), where the text above is wrong or the
   next tasks need to know more:
-  - **Files:** `RaceSync.Import.cs` is the driver's side: `IsImportDue`, `BeginImport` (one call per poll)
-    and `ImportSome` (one work step). `RivalImport` does the work (`RivalImport.cs` which standing is in
+  - **Files:** `RaceSync.Import.cs` is the driver's side: `HasImportWork` and `ImportSome` (one work step,
+    which also begins the import of a poll). `RivalImport` does the work (`RivalImport.cs` which standing is in
     effect, `.Files.cs` the files, `.Outcome.cs` seats, messages, index and verdicts) with one
     `RivalState` per rival; it lives in `SyncMemory`, for a visit of the save. `RivalStandingCheck.Judge`
     is the pure verdict over a standing's bytes, `RivalFile` the list of what a standing names.
+  - **With R3E-17's holds:** no step runs while `SyncResult.ImportHold` says no, and a run that sets it drops
+    what was asked for (`RivalImport.Pause`), in the transport too (`IRaceTransport.Forget`): nothing more
+    reaches the cache. The next step after the hold asks anew and copies only what is not here. The end of
+    a scene drops it the same way, or the next scene would wait for answers of a transport that is gone. `first-import` and `no-seat` do not hold
+    the import: they end by it.
+  - **The board and R4-07's news** are worked out again when the import of a poll is through
+    (`IsConcludedAt`); before that a run's board stands on the cache, and nothing is told.
   - **Who is a rival:** every `players/<id>/` that is listed, and whoever is in the cache. One without a
     readable join record is not imported, since nothing says whose race he is in, and holds nobody up.
     Nothing is imported from a folder that is not known to be this race's: its `race.cfg` names this
@@ -1702,7 +1859,8 @@ Lands in R3E-18's pull request.
   is gone is `1 shared flight left the race`. A mission that is not ready is not counted, also when none of
   its last shared flights is left to carry: it was flown again and waits for its files. If it is deleted
   before they are ready, nothing is said. The driver posts
-  after the export and after each part of the import (`PostMessages`), 8 s each.
+  after the export and after each part of the import (`RaceSyncDriver.Post`), 10 s each. R4-07's news of
+  the firsts goes out there too, only after an import that is through.
 
 ### R3E-23 The copy worker (only with the owner's yes)
 
