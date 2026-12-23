@@ -169,7 +169,7 @@ namespace Parsek
         {
             return record.AsNow(Session.DisplayName ?? record.DisplayName,
                 Session.Look >= 0 ? Session.Look : record.Look,
-                Session.Link.SiteSlot, record.HasShared);
+                Session.Link.SiteSlot, record.HasShared, record.HasFlown);
         }
 
         /// <summary>What <see cref="RaceStatus.Folder"/> says of a folder that has a usable location.</summary>

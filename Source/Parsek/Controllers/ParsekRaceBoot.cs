@@ -162,10 +162,11 @@ namespace Parsek
         /// same game. By the request every one of them has set the save folder too, so the folder
         /// and Parsek's inertness are read here.</para>
         /// </summary>
-        internal static GameFacts Entered(GameScenes target, AnnouncedGame announced, bool inThisFrame, GameFacts read)
+        internal static GameFacts Entered(GameScenes target, AnnouncedGame announced, bool inThisFrame, GameFacts read,
+            IRaceFolder ownFolder = null)
         {
             return target != GameScenes.FLIGHT && inThisFrame && announced.HasGame
-                ? FactsOf(announced.RaceNode, announced.Mode)
+                ? FactsOf(announced.RaceNode, announced.Mode, ownFolder)
                 : read;
         }
 
@@ -246,7 +247,7 @@ namespace Parsek
             if (key != syncKey)
             {
                 syncMemory = new SyncMemory();
-                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree);
+                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree, HasOwnVessel);
                 syncKey = key;
             }
             // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
@@ -278,6 +279,24 @@ namespace Parsek
         internal static RecordingTree FlownTree()
         {
             return ParsekFlight.Instance?.ActiveTreeForSerialization;
+        }
+
+        /// <summary>
+        /// A craft of the player is in the loaded game's world. An asteroid or comet is nobody's, and a ghost
+        /// is a recording. The editor has no live vessels, so there the game itself is asked.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool HasOwnVessel()
+        {
+            if (FlightGlobals.fetch != null)
+                return FlightGlobals.Vessels.Exists(v => v != null && IsOwnCraft(v.vesselType, v.persistentId));
+            FlightState world = HighLogic.CurrentGame?.flightState;
+            return world != null && world.protoVessels.Exists(p => IsOwnCraft(p.vesselType, p.persistentId));
+        }
+
+        private static bool IsOwnCraft(VesselType type, uint persistentId)
+        {
+            return type != VesselType.SpaceObject && type != VesselType.Unknown && !GhostMapPresence.IsGhostMapVessel(persistentId);
         }
 
         /// <summary>Of a body of the loaded game; 0 for a name it does not have.</summary>
@@ -533,14 +552,16 @@ namespace Parsek
 
         /// <summary>
         /// The facts of a game with this mark and mode in the save folder of this moment, so only at
-        /// or after the scene request that enters it.
+        /// or after the scene request that enters it. The mark is the one that counts now
+        /// (<see cref="RaceSession.MarkNow"/>); a game without one reads no file.
         /// </summary>
-        internal static GameFacts FactsOf(ConfigNode raceNode, Game.Modes mode)
+        /// <param name="ownFolder">The save's race directory; null: that of the save of this moment.</param>
+        internal static GameFacts FactsOf(ConfigNode raceNode, Game.Modes mode, IRaceFolder ownFolder = null)
         {
             return new GameFacts
             {
                 HasGame = true,
-                RaceNode = raceNode,
+                RaceNode = raceNode == null ? null : RaceSession.MarkNow(raceNode, ownFolder ?? RaceFolder.ForCurrentSave()),
                 ActiveGameMode = ParsekGameModeGate.IsActiveMode(mode),
                 ParsekInert = ParsekGameModeGate.IsInertInMode(mode),
                 SaveFolder = ParsekGameModeGate.ReadSaveFolder(),

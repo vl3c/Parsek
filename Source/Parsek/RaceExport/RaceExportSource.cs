@@ -41,15 +41,19 @@ namespace Parsek
         private readonly OwnMirrorIndex files;
         private readonly Func<string, double> gravParameterOf;
         private readonly Func<RecordingTree> flownTree;
+        private readonly Func<bool> hasOwnVessel;
 
         /// <param name="files">The shared files there are. This only asks; who keeps a file adds it.</param>
         /// <param name="gravParameterOf">Of a body by its name; 0 for one this install does not have.</param>
         /// <param name="flownTree">The mission that is being flown, or null.</param>
-        internal RaceExportSource(OwnMirrorIndex files, Func<string, double> gravParameterOf, Func<RecordingTree> flownTree)
+        /// <param name="hasOwnVessel"><see cref="HasVessel"/>.</param>
+        internal RaceExportSource(OwnMirrorIndex files, Func<string, double> gravParameterOf, Func<RecordingTree> flownTree,
+            Func<bool> hasOwnVessel)
         {
             this.files = files;
             this.gravParameterOf = gravParameterOf;
             this.flownTree = flownTree;
+            this.hasOwnVessel = hasOwnVessel;
         }
 
         /// <summary>Stock's text of a tag; the tag itself where stock has no texts, as in a test, which sets its own.</summary>
@@ -174,6 +178,11 @@ namespace Parsek
         public bool HasPendingFlight()
         {
             return EffectiveState.TreesAwaitingMerge(flownTree()).Count > 0;
+        }
+
+        public bool HasVessel()
+        {
+            return hasOwnVessel();
         }
 
         public int DiscardsByPlayer()

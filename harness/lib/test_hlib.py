@@ -8234,7 +8234,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         "RACE-9-sc-batch": ("SPACECENTER", {
             "RaceMode": 9,
             "RaceSites": 4,
-            "RaceExchange": 3,
+            "RaceExchange": 4,
             "SpaceRace": 2,
             "RaceLooks": 2,
         }),
@@ -8271,7 +8271,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
     # RACE-9 ENTERED 2026-12-23 (multiplayer T-29): every constituent. It flew green that day with
-    # fourteen cells, and four categories have grown since; it leaves on a green flight with all twenty.
+    # fourteen cells, and four categories have grown since; it leaves on a green flight with all twenty-one.
     INTERIM_PIN_IDS: set = {"RACE-9-sc-batch"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
@@ -11382,7 +11382,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44), and on the pad the RaceFacts batch keeps no tool mark on a single-player recording (R3E-08) and no row for a destroyed leftover (R3E-13), and the RaceFactsTrackingStation batch reads one VesselTerminated row for a deleted one. LIVE-PROVEN 2026-12-23 without the batches (`2026-12-23_0649`, PASS, 50 s); owed: a flight with them",
         "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. AUTHORED 2026-12-22, NEVER FLOWN; owed: those three flights",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
-        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with its first fourteen cells; owed: a flight with all twenty, which pins the split",
+        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with its first fourteen cells; owed: a flight with all twenty-one, which pins the split",
         "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_0802`, first flight, before the pictures)",
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). LIVE-PROVEN 2026-12-23 (`2026-12-23_0648`, 3 of 3 cells, 67 s; the first flight red on the cell's own lock count)",
         "SITES-1-four-sites.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created and joined three times, and in each player's save the space center, the recovery point, the pad, the runway and the ground read at the player's own site before a launch, in the flight and after a full-value recovery, with one revert at site 1 (multiplayer R2-12). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0503`, PASS attempt 1, 116 s; the first flight `2026-12-23_0451` red on windows taken from another building level)",

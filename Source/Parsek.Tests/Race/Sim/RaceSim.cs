@@ -203,9 +203,10 @@ namespace Parsek.Tests.Race.Sim
             byte[] race;
             if (m.Joined || !store.TryOpen(m.Name, RaceFile, out race, out _) || !RaceCfgText.TryParse(race, out _, out _))
                 return false;
-            store.Write(m.Name, RacePaths.SharedPlayer(m.PlayerId) + "/" + RaceManifestCodec.PlayerFileName,
-                Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.PlayerCfg(m.PlayerId, m.Name))));
-            m.Joined = true;
+            // The first has the creator's site. All others join on one site, and all wear one look, which they
+            // settle in the runs that are about nothing else.
+            bool settles = shape == SimShape.Race;
+            m.Join(settles, settles && m == machines[0] ? RaceSlots.CreatorSlot : 2);
             return true;
         }
 
@@ -611,6 +612,7 @@ namespace Parsek.Tests.Race.Sim
             b.Flies = a.Today != null ? a.TodayFlies : a.Flies;
             b.TakenBack.UnionWith(a.TakenBack);
             b.Joined = true;
+            b.Mark = a.Mark;
             // The folder's files come to the new PC.
             store.SetOnline(b.Name, false);
             store.SetOnline(b.Name, true);

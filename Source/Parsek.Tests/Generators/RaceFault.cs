@@ -259,7 +259,7 @@ namespace Parsek.Tests.Generators
                     });
                     PlayerManifest joined = ReadJoinRecord();
                     Files[RaceManifestCodec.PlayerFileName] = RaceFolderBuilder.Cfg(RaceManifestCodec.WritePlayer(
-                        joined.AsNow(tagged, joined.Look, joined.SiteSlot, joined.HasShared)));
+                        joined.AsNow(tagged, joined.Look, joined.SiteSlot, joined.HasShared, joined.HasFlown)));
                     break;
                 case RaceFault.NameWithLineFeed:
                     // The writer makes a blank of a line feed, so this is a file that no Parsek wrote.

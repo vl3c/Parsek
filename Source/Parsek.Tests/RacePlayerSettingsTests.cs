@@ -184,6 +184,7 @@ namespace Parsek.Tests
             local.AddNode("SHOW").AddValue("flags", "True");
             ConfigNode told = local.AddNode("TOLD");
             told.AddNode("ROW").AddValue("id", "Mun/Landing");
+            local.AddNode("MOVED").AddValue("siteSlot", "3");
             own.With("local.cfg", local);
             // The exchange notes this after the session has read the file.
             local.AddValue("lastStandingDigest", "abc");
@@ -203,7 +204,8 @@ namespace Parsek.Tests
             Assert.Equal("7", back.GetValue("somethingNew"));
             Assert.Equal("Mun/Landing", back.GetNode("TOLD").GetNode("ROW").GetValue("id"));
             Assert.Equal(6, back.values.Count);
-            Assert.Equal(2, back.nodes.Count);
+            Assert.Equal("3", back.GetNode("MOVED").GetValue("siteSlot"));
+            Assert.Equal(3, back.nodes.Count);
         }
 
         [Fact]

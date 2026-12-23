@@ -2824,9 +2824,9 @@ Decided in it:
   fails counts as shared. All of it lies in the shared folder, so every PC seats the same four, and a
   late record with an early join time never pushes out a player who has shared.
 - **Of two on one site the later one moves before his first launch** (owner, 2026-12-22). The rule
-  is `RaceSlots.Settle`: join time, then player id; whoever has shared stays. A launch that is not
+  is `RaceSlots.Settle`: join time, then player id; whoever has flown stays. A launch that is not
   shared yet is known to the player's own PC only: it ends his own move and changes no seat.
-  `moveToSlot` of `RaceCommand action=status` tells it.
+  `moveToSlot` of `RaceCommand action=status` tells it. The move is MP-LATER-JOINER-MOVES.
 - **A join never ends as the second player at a site.** Somebody who was there first, or who has
   shared from it, keeps it: the joiner is undone (`seat-taken`) and tries the next free site, and
   with none left he is refused (`race-full`).
@@ -2843,11 +2843,51 @@ Decided in it:
 - **Install differences are told by name** and refuse nothing, except Making History when the race
   uses the other launch sites.
 
-Owed: R1-27 moves a seated player's own mark to `moveToSlot`; once standings carry a look block, starting over must take the name, look and
-site from the newest standing, not from `player.cfg`; the in-game proof, lane RACE-1 (T-13).
+- **A player in the shared folder is who his newest standing says** (since MP-LATER-JOINER-MOVES): the name,
+  look and site of a seat come from it (`RacePlayerFolders.Read`), from `player.cfg` where none reads.
+
+Owed: the in-game proof, lane RACE-1 (T-13).
 
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
 `RaceDifficultyTests`, `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`.
+
+## MP-LATER-JOINER-MOVES: of two who joined at the same moment on one site, the later one moves [BUILT 2026-12-23, branch `mp/r1-27-later-joiner-moves`; multiplayer R1-27, design 7.3; in-game cell never flown]
+
+What: two friends who join before either's file has reached the other can get the same space center. At the
+first look at the shared folder that shows it, the later one (join time, then player id) gets the first free
+one and is told so: `Ana joined at the same moment and has space center 3. Yours is now space center 2, from the
+next scene on.` The numbers are those of the join page. Once he has launched both stay, and each is told once.
+
+How it is made:
+
+- **Flown decides, not shared.** Everybody writes an empty standing right after the join, before he can know of
+  the other, so "has shared" would have pinned both. For another player it is a flight in his newest standing
+  (`PlayerManifest.HasFlown`). For the player himself it is that, a committed or held-back flight, or a craft of
+  his in the world (`ParsekRaceBoot.HasOwnVessel`). While a mission is flown or waits for its merge the import
+  does not conclude, and in a rewatch nothing is written, so nothing moves then.
+- **The move is one note, `MOVED { playerId siteSlot }` in `local.cfg`**, written by the driver
+  (`RaceSyncDriver.Move`) before the message and the standing. When it cannot be written nothing has happened
+  and the next poll finds the clash again.
+- **One place puts it into a mark: `RaceSession.MarkNow`.** Whoever takes a mark from a game asks it:
+  the gate at each scene request, at a game's start and after the load, and the race scenario, which saves the
+  mark with the new site from then on. The scene that stands stays as it was built.
+- **A quickload to before the move opens at the new site**, without a second message and without another
+  standing: no load takes `local.cfg` back, and everybody else has been told the new site. The mark in
+  the old save is not used for the site again. A note of another player id (a file copied by hand) is ignored.
+- **Not while the shared folder has more of him than this save** (he started over): the save cannot tell
+  then whether he has launched.
+- A same look is settled in the same pass, and one standing says both.
+
+When the files arrive one by one, who gets which free site can depend on the order; nobody ends on a taken one.
+From the same files every PC gives the same answer. Left as it is: a rocket launched and recovered with recording
+off leaves nothing behind, so its player still moves, and the others do not know of a craft without a flight.
+
+Gates: `RaceSlotsTests`, `RaceSessionTests`, `RaceSitesTests.AfterAMove_EveryWayIn_LeadsToTheNewSite`,
+`RaceSyncImportTests`, `RaceSyncSimulatorTests` (five told cases, and the drawn runs of `SimShape.Race`, whose
+players join on one site in one look), `RaceJoinPlanTests.WhoeverMoved_CountsWhereHeIsNow`. In-game cell
+`RaceExchange.AMoveCountsFromTheNextScene` on RACE-9.
+
+Owed: RACE-9 with it; two real PCs that join at once.
 
 ## MP-RACE-FORMATS: the race formats are registered and frozen in a golden folder [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-12; no player-visible change]
 
@@ -3170,8 +3210,7 @@ Decided in it:
 
 Owed: R3E-19 (`witness.cfg` and the marks; a withdrawal outlives the visit of
 the save; a standing that is changed or gone after it was seen, which nothing notices today, a newer-format one
-included); R3E-21 (nothing is pruned from `rivals/`, `incoming/` and part files included); R1-27 (the later joiner's
-move and its message); R4-09 (a reader of the driver's last `SyncResult`, "receiving n of m"); R6-06 (the
+included); R3E-21 (nothing is pruned from `rivals/`, `incoming/` and part files included); R4-09 (a reader of the driver's last `SyncResult`, "receiving n of m"); R6-06 (the
 milestones of a newer-format standing); with MP-RIVAL-STORE, whoever shows a verdict cleans its names or
 takes `RivalCache.ReadVerdicts`.
 
@@ -3231,8 +3270,8 @@ Whether it may write number 1 then depends on whether the sync program has broug
 R3E-29's to decide.
 
 Owed: R3E-18 (answers in `RaceSim.Rival` with its verdict, in the place of `PlainRivalReader`); R3E-20 and R3E-29
-(end what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs, a lost race directory); R3E-19 and R1-27
-(their cases).
+(end what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs, a lost race directory); R3E-19
+(its cases).
 
 Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
 `RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.

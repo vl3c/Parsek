@@ -241,6 +241,42 @@ namespace Parsek.Tests
             Assert.StartsWith("player-unreadable " + id + ":", Refused(startOver, shared));
         }
 
+        /// <summary>His join record is written once. Where he plays now, and as whom, is in his newest standing.</summary>
+        [Fact]
+        public void WhoeverMoved_CountsWhereHeIsNow()
+        {
+            var race = new RaceFolderBuilder();
+            race.Player("Ana").Share("2026-12-22T19:00:00Z");
+            RacePlayerBuilder bo = race.Player("Bo", site: 3).Share("2026-12-22T19:00:00Z");
+            bo.Look.SiteSlot = 1;
+            bo.Look.DisplayName = "Bob";
+            bo.Share("2026-12-22T19:10:00Z");
+            var shared = new InMemoryRaceFolder();
+            foreach (KeyValuePair<string, byte[]> file in race.Files())
+                shared.Files[file.Key] = file.Value;
+            Func<PlayerManifest> read = () => RacePlayerFolders.Read(shared, InMemoryRaceFolder.RaceId).Players.Single(p => p.PlayerId == bo.Id);
+            Assert.Equal(1, read().SiteSlot);
+            Assert.Equal("Bob", read().DisplayName);
+            Assert.True(read().HasShared);
+            Assert.False(read().HasFlown);
+            Assert.Equal(2, RaceSlots.FirstFreeSlot(RacePlayerFolders.Read(shared, InMemoryRaceFolder.RaceId).Players));
+
+            bo.Fly(RaceFolderBuilder.Flight("b1", 100, 150)).Share("2026-12-22T19:20:00Z");
+            foreach (KeyValuePair<string, byte[]> file in race.Files())
+                shared.Files[file.Key] = file.Value;
+            Assert.True(read().HasFlown);
+            // The newest has not arrived whole: the one before it.
+            string newest = RacePaths.SharedStandings(bo.Id) + "/" + RaceFileNames.Standing(3);
+            shared.Files[newest] = shared.Files[newest].Take(20).ToArray();
+            Assert.Equal(1, read().SiteSlot);
+            Assert.False(read().HasFlown);
+            // None of them: he is where he joined, and may have flown there.
+            foreach (string path in shared.Files.Keys.Where(k => k.StartsWith(RacePaths.SharedStandings(bo.Id))).ToArray())
+                shared.Files[path] = new byte[] { 1 };
+            Assert.Equal(3, read().SiteSlot);
+            Assert.True(read().HasFlown);
+        }
+
         [Fact]
         public void ACreatorWhoseRecordIsNotThereYet_KeepsTheFirstSite()
         {
