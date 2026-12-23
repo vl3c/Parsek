@@ -57,6 +57,9 @@ namespace Parsek
         internal const string LadderUnknown = "ladder-unknown";
         internal const string SiteTableUnknown = "site-table-unknown";
 
+        /// <summary>A mod changes Kerbin in this install. Followed by what is different.</summary>
+        internal const string KerbinChanged = "kerbin-changed";
+
         /// <summary>What this install has could not be read.</summary>
         internal const string InstallUnreadable = "install-unreadable";
 
@@ -94,7 +97,7 @@ namespace Parsek
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,
             FolderHasRace, FolderHasPlayers, FolderNoRace, RaceUnreadable, RaceFormatNewer, DifficultyUnreadable,
             PlayersArriving, RaceFull, DisplayNameTaken, LookTaken, PlayerUnknown, PlayerUnreadable,
-            LadderUnknown, SiteTableUnknown, InstallUnreadable,
+            LadderUnknown, SiteTableUnknown, KerbinChanged, InstallUnreadable,
             SavePathTooLong, SaveNameUnusable, SaveExists, Frozen,
             SaveNotCreated, SaveNotWritten, FolderNotWritten, SeatTaken, StartFailed,
         };

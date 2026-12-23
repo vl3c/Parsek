@@ -164,6 +164,13 @@ namespace Parsek.Tests.Race
                 }
             },
             {
+                "RaceLoadGatePatch.Prefix", new Entry
+                {
+                    Ungated = "runs before the gate's decision for the game it may turn back; a game without a mark starts after one look",
+                    Invoke = v => { if (v.Mark == null) Assert.Null(ParsekRaceBoot.RefuseStart(v.Facts(), "SPACECENTER")); },
+                }
+            },
+            {
                 "ParsekRaceScenario.OnAwake", new Entry
                 {
                     Ungated = "stock builds this module only from a race mark's proto; makes an empty list",
