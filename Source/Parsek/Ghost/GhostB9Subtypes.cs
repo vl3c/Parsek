@@ -83,6 +83,10 @@ namespace Parsek
         /// <summary>False when the shown subtype also carries rules the ghost does not model
         /// (<c>MODULE</c>, a <c>COLOR</c> of a <c>MATERIAL</c>).</summary>
         internal bool Modelled;
+        /// <summary>The shown subtype carries MODULE rules (data B9 loads into another module).</summary>
+        internal bool SwitchesModules;
+        /// <summary>The shown SUBTYPE node of the part config, for those rules.</summary>
+        internal ConfigNode Shown;
         internal readonly List<B9MaterialRule> MaterialRules = new List<B9MaterialRule>();
         internal readonly List<B9TransformModifier> TransformModifiers = new List<B9TransformModifier>();
         /// <summary>The <c>transform</c> names the shown subtype enables.</summary>
@@ -219,6 +223,8 @@ namespace Parsek
                 ConfigNode current = subtypes[shown];
                 sel.Subtype = Trimmed(current.GetValue("name"));
                 sel.Modelled = !HasUnmodelledRules(current);
+                sel.Shown = current;
+                sel.SwitchesModules = current.HasNode("MODULE");
                 foreach (ConfigNode t in current.GetNodes("TRANSFORM"))
                 {
                     B9TransformModifier mod = ParseTransformModifier(t);
@@ -395,10 +401,42 @@ namespace Parsek
 
         private static bool HasUnmodelledRules(ConfigNode subtype)
         {
-            if (subtype.HasNode("MODULE")) return true;
+            // A plume switched with the subtype is modelled (WaterfallPlumePlan); any other module's
+            // data is not.
+            foreach (ConfigNode rule in subtype.GetNodes("MODULE"))
+                if (rule.GetNode("IDENTIFIER")?.GetValue("name") != WaterfallLightFxPlan.ModuleName) return true;
             foreach (ConfigNode m in subtype.GetNodes("MATERIAL"))
                 if (m.HasNode("COLOR")) return true;
             return false;
+        }
+
+        /// <summary>
+        /// The DATA node the shown subtypes load into one module of the part config: B9PartSwitch
+        /// finds the module by its IDENTIFIER values (<c>name</c>, and any other key such as
+        /// <c>moduleID</c>) and calls its <c>Load</c> with DATA. The last one wins; null for none.
+        /// <paramref name="active"/> is false when a rule switches the module off.
+        /// </summary>
+        internal static ConfigNode FindModuleData(
+            List<B9ModuleSelection> selections, ConfigNode module, out bool active)
+        {
+            active = true;
+            ConfigNode data = null;
+            for (int i = 0; selections != null && i < selections.Count; i++)
+            {
+                if (!selections[i].SwitchesModules) continue;
+                foreach (ConfigNode rule in selections[i].Shown.GetNodes("MODULE"))
+                {
+                    ConfigNode id = rule.GetNode("IDENTIFIER");
+                    if (id == null || !id.HasValue("name")) continue;
+                    bool match = true;
+                    for (int v = 0; v < id.values.Count && match; v++)
+                        match = Trimmed(module.GetValue(id.values[v].name)) == Trimmed(id.values[v].value);
+                    if (!match) continue;
+                    if (bool.TryParse(rule.GetValue("moduleActive") ?? "true", out bool on) && !on) active = false;
+                    data = rule.GetNode("DATA") ?? data;
+                }
+            }
+            return data;
         }
 
         /// <summary>The subtype's material changes in B9's order: its TEXTURE nodes, then each

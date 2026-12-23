@@ -647,7 +647,7 @@ namespace Parsek.TestCommands
                 {
                     PartParityFxOption o = PlumeOption(engine, StateBurnFull, BurnFullThrottle, ContextGround,
                         HasPropellant(engine, AirPropellant), PartParityStateRules.ParseBool(engine.Value(KeyThrottleLocked), false),
-                        multiMode, false);
+                        multiMode);
                     o.Family = FamilyDust;
                     o.State = DustSlotStates[s];
                     o.Module = m.Name;

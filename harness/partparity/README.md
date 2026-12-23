@@ -56,10 +56,9 @@ Why some lanes stay report-only (2026-12-11):
   `pp10`) have no baseline. Two flights of the same build differ by thousands of colour
   pixels on the sparse flames and smoke, so no band would hold; their verdicts are read,
   not gated.
-- On a Waterfall install (modded-compat) the real engines draw Waterfall plumes, while a
-  ghost engine keeps the stock or ReStock particle plume (Waterfall is not used for ghost
-  plumes). Those cases read `reference` and are never judged. Ghost lamps are the one
-  exception: since 2026-12-08 a ghost light builds its Waterfall flare and beam.
+- On a Waterfall install (modded-compat) a ghost engine or thruster draws the Waterfall plume
+  the real one does, since 2026-12-23, so those cases are judged like any other. In a sweep
+  from before that they read `reference` (the ghost drew particles) and are never judged.
 - `pp5mo` / `pp6mo` (motion in the air) stay report-only by design; PP-14 / PP-15 gate motion.
 
 ## Commands (from `harness/`)

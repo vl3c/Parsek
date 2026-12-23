@@ -341,6 +341,27 @@ class ModdedSitesProfileTests(unittest.TestCase):
         self.assertEqual("pinned", d({"name": "A", "pin": "a", "repoFolder": "gamedata/A"}, True))
 
 
+class ModdedDiscoveryProfileTests(unittest.TestCase):
+    """modded-discovery (todo RESEARCHBODIES-SUPPORT, lane RBD-1) is stock-minimal plus EXACTLY
+    ResearchBodies and the Contract Configurator it needs."""
+
+    def test_it_adds_exactly_the_mod_and_its_dependency_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-discovery.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, md = loaded
+        self.assertEqual([("ContractConfigurator", "contractconfigurator"),
+                          ("ResearchBodies", "researchbodies")],
+                         [(o["name"], o.get("pin")) for o in md["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in md["optionalMods"]))
+        self.assertEqual("modded-discovery", md["name"])
+        self.assertEqual("automation/modded-discovery", md["instanceDir"])
+        for key in set(sm) | set(md):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), md.get(key), key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus

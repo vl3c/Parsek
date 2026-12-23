@@ -713,7 +713,8 @@ differs. Per-mod contracts and status: [`docs/dev/mod-compatibility-notes.md`](d
 
 Done:
 
-- **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects), ReStock and
+- **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
+  replayed engines draw the Waterfall plume itself), ReStock and
   ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
@@ -730,13 +731,15 @@ Done:
 - **Career** - rewards a mod pays are kept once across a rewind.
 - **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
   date it was scanned (1.0.6). The shared part serves any mod that keeps its own progress.
+- **ResearchBodies** - after a rewind a found planet is hidden again until the date it was found,
+  replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, and `steam-mirror`, a copy of the owner's own modded game.
+  `modded-planets`, `modded-sites`, `modded-discovery`, and `steam-mirror`, a copy of
+  the owner's own modded game.
 
 Next (owner's go, 2026-12-22): KAS, Station Science, Infernal Robotics, Waterfall engine plumes on
-replays, more part packs, B9PartSwitch textures, Firespitter and Interstellar Fuel Switch looks,
-SCANsat, ResearchBodies.
+replays, more part packs, B9PartSwitch textures, Firespitter and Interstellar Fuel Switch looks.
 
 Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs
 and star systems, Textures Unlimited, procedural parts, interstellar engines.

@@ -17,6 +17,14 @@ namespace Parsek
         /// <summary>The object name Waterfall gives an effect instance: <c>Waterfall_FX_{name}_{i}</c>.</summary>
         internal const string WaterfallFxObjectPrefix = "Waterfall_FX_";
 
+        // Waterfall's shared template nodes by templateName and its effect models by path. The game's
+        // own lookups walk every config and every model, once an effect of every part of every ghost
+        // built. The node itself is kept, so a parent another part rewrites in it is still read.
+        private static readonly Dictionary<string, ConfigNode> waterfallTemplateCache =
+            new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, GameObject> waterfallModelCache =
+            new Dictionary<string, GameObject>(StringComparer.Ordinal);
+
         // The light effect plan of each part, parsed once per part name (prefab config never
         // changes after the game loads). Cleared with ClearAnimateHeatCache.
         private static readonly Dictionary<string, WaterfallLightFxPartPlan> waterfallLightFxPlanCache =
@@ -28,6 +36,13 @@ namespace Parsek
         /// <summary>Pure: the name of an object a Waterfall effect instance roots.</summary>
         internal static string WaterfallFxObjectName(string effectName, int index)
             => WaterfallFxObjectPrefix + (effectName ?? "") + "_" + index.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Pure: the name of an effect's model object. Waterfall leaves the one Unity gives a copy
+        /// (<c>WaterfallModel.Initialize</c>), and the configs name the model's root by it: a material,
+        /// a size, a position or a brightness of <c>Waterfall/FX/fx-cylinder(Clone)</c>.
+        /// </summary>
+        internal static string WaterfallModelInstanceName(string prefabName) => prefabName + "(Clone)";
 
         /// <summary>Pure: whether an object name is a Waterfall effect instance root.</summary>
         internal static bool IsWaterfallFxObjectName(string name)
@@ -110,12 +125,26 @@ namespace Parsek
 
         private static ConfigNode FindWaterfallTemplate(string templateName)
         {
-            if (GameDatabase.Instance == null) return null;
+            if (GameDatabase.Instance == null || string.IsNullOrEmpty(templateName)) return null;
+            if (waterfallTemplateCache.TryGetValue(templateName, out ConfigNode known)) return known;
             ConfigNode[] nodes = GameDatabase.Instance.GetConfigNodes(WaterfallLightFxPlan.TemplateLibraryNodeName);
             if (nodes == null) return null;
             for (int i = 0; i < nodes.Length; i++)
-                if (nodes[i] != null && nodes[i].GetValue("templateName") == templateName) return nodes[i];
+                if (nodes[i] != null && nodes[i].GetValue("templateName") == templateName)
+                {
+                    waterfallTemplateCache[templateName] = nodes[i];
+                    return nodes[i];
+                }
             return null;
+        }
+
+        private static GameObject FindWaterfallModel(string modelPath)
+        {
+            if (GameDatabase.Instance == null || string.IsNullOrEmpty(modelPath)) return null;
+            if (waterfallModelCache.TryGetValue(modelPath, out GameObject known) && known != null) return known;
+            GameObject model = GameDatabase.Instance.GetModelPrefab(modelPath);
+            if (model != null) waterfallModelCache[modelPath] = model;
+            return model;
         }
 
         /// <summary>
@@ -186,8 +215,7 @@ namespace Parsek
             for (int e = 0; e < plan.effects.Count; e++)
             {
                 WaterfallEffectPlan effect = plan.effects[e];
-                GameObject modelPrefab = GameDatabase.Instance != null
-                    ? GameDatabase.Instance.GetModelPrefab(effect.modelPath) : null;
+                GameObject modelPrefab = FindWaterfallModel(effect.modelPath);
                 if (modelPrefab == null)
                 {
                     missingModels++;
@@ -303,6 +331,23 @@ namespace Parsek
             LightGhostInfo info, uint persistentId, bool hdr, HashSet<Material> materialSeen, GhostPartScaleResult partSize,
             ref int colorWrites, ref int missingShaders)
         {
+            GameObject effectGo = InstantiateWaterfallEffect(effect, index, ghostParent, modelNodeTransform,
+                modelPrefab, persistentId, hdr, set.materials, materialSeen, partSize, ref missingShaders,
+                out Transform modelTransform);
+            AddWaterfallFloatDrives(set, effect, modelTransform);
+            colorWrites += ApplyWaterfallColorFromLight(effect, modelTransform, info, index);
+            set.roots.Add(effectGo);
+            return true;
+        }
+
+        /// <summary>One effect's object, model and materials under one ghost parent, for a lamp and
+        /// for an engine plume.</summary>
+        private static GameObject InstantiateWaterfallEffect(
+            WaterfallEffectPlan effect, int index, Transform ghostParent, Transform modelNodeTransform,
+            GameObject modelPrefab, uint persistentId, bool hdr, List<Material> materials,
+            HashSet<Material> materialSeen, GhostPartScaleResult partSize, ref int missingShaders,
+            out Transform modelTransform)
+        {
             var effectGo = new GameObject(WaterfallFxObjectName(effect.name, index));
             Transform effectTransform = effectGo.transform;
             effectTransform.SetParent(ghostParent, false);
@@ -314,10 +359,10 @@ namespace Parsek
             baseScale *= GhostPartScaleFields.WaterfallScale(partSize.Fork, partSize.Factor);
 
             GameObject inst = UnityEngine.Object.Instantiate(modelPrefab);
-            inst.name = modelPrefab.name;
+            inst.name = WaterfallModelInstanceName(modelPrefab.name);
             SetLayerRecursively(inst.transform, 1);
             inst.SetActive(true);
-            Transform modelTransform = inst.transform;
+            modelTransform = inst.transform;
             modelTransform.SetParent(effectTransform, false);
             modelTransform.localPosition = effect.modelPosition;
             modelTransform.localScale = effect.modelScale;
@@ -325,18 +370,14 @@ namespace Parsek
             else modelTransform.localEulerAngles = effect.modelRotation;
 
             for (int m = 0; m < effect.materials.Count; m++)
-                if (!ApplyWaterfallMaterial(set, effect.materials[m], modelTransform, persistentId, index,
+                if (!ApplyWaterfallMaterial(materials, effect.materials[m], modelTransform, persistentId, index,
                     hdr, materialSeen))
                     missingShaders++;
 
             effectTransform.localPosition = effect.templatePosition;
             effectTransform.localEulerAngles = effect.templateRotation;
             effectTransform.localScale = Vector3.Scale(baseScale, effect.templateScale);
-
-            AddWaterfallFloatDrives(set, effect, modelTransform);
-            colorWrites += ApplyWaterfallColorFromLight(effect, modelTransform, info, index);
-            set.roots.Add(effectGo);
-            return true;
+            return effectGo;
         }
 
         // The scale the live part's parent carries in the world: the product of local scales
@@ -379,7 +420,7 @@ namespace Parsek
         // a seed; plus SetHDR when the flight camera draws HDR. False when the shader is missing
         // (the model keeps its own material).
         private static bool ApplyWaterfallMaterial(
-            WaterfallLightFxSet set, WaterfallMaterialPlan plan, Transform modelTransform,
+            List<Material> materials, WaterfallMaterialPlan plan, Transform modelTransform,
             uint persistentId, int index, bool hdr, HashSet<Material> materialSeen)
         {
             if (string.IsNullOrEmpty(plan.shaderName)) return true;
@@ -395,7 +436,7 @@ namespace Parsek
                 Renderer r = target != null ? target.GetComponent<Renderer>() : null;
                 if (r != null) targets.Add(r);
             }
-            Shader shader = ResolveWaterfallShader(plan.shaderName);
+            Shader shader = ResolveWaterfallShader(plan);
             if (shader == null)
             {
                 ParsekLog.VerboseRateLimited("GhostWaterfallLight", "no-shader-" + plan.shaderName,
@@ -411,9 +452,10 @@ namespace Parsek
                 {
                     WaterfallTexturePlan tex = plan.textures[t];
                     if (string.IsNullOrEmpty(tex.slotName)) continue;
-                    Texture2D loaded = string.IsNullOrEmpty(tex.texturePath) || GameDatabase.Instance == null
-                        ? null : GameDatabase.Instance.GetTexture(tex.texturePath, false);
-                    mat.SetTexture(tex.slotName, loaded);
+                    // The game database finds a texture by walking its whole list, so the plan keeps it.
+                    if (tex.loaded == null && !string.IsNullOrEmpty(tex.texturePath) && GameDatabase.Instance != null)
+                        tex.loaded = GameDatabase.Instance.GetTexture(tex.texturePath, false);
+                    mat.SetTexture(tex.slotName, tex.loaded);
                     mat.SetTextureScale(tex.slotName, tex.scale);
                     mat.SetTextureOffset(tex.slotName, tex.offset);
                 }
@@ -422,14 +464,25 @@ namespace Parsek
                 for (int f = 0; f < plan.floats.Count; f++)
                     if (!string.IsNullOrEmpty(plan.floats[f].Key)) mat.SetFloat(plan.floats[f].Key, plan.floats[f].Value);
                 if (mat.HasProperty("_Seed")) mat.SetFloat("_Seed", WaterfallSeed(persistentId, index));
-                if (hdr && mat.HasProperty("_DestMode"))
-                {
-                    mat.SetFloat("_DestMode", 1f);
-                    mat.SetFloat("_ClipBrightness", 50f);
-                }
-                if (materialSeen.Add(mat)) set.materials.Add(mat);
+                if (hdr) SetWaterfallHdr(mat, true);
+                if (materialSeen.Add(mat)) materials.Add(mat);
             }
             return true;
+        }
+
+        /// <summary>Waterfall <c>WaterfallEffect.SetHDR</c> with its default blend mode.</summary>
+        internal static void SetWaterfallHdr(Material mat, bool hdr)
+        {
+            if (mat == null || !mat.HasProperty("_DestMode")) return;
+            mat.SetFloat("_DestMode", 1f);
+            mat.SetFloat("_ClipBrightness", hdr ? 50f : 1f);
+        }
+
+        // The shader of a material plan, looked up once and kept on it.
+        private static Shader ResolveWaterfallShader(WaterfallMaterialPlan plan)
+        {
+            if (plan.shader == null) plan.shader = ResolveWaterfallShader(plan.shaderName);
+            return plan.shader;
         }
 
         // Waterfall's float integrators: one per (transform, float), starting from the
