@@ -632,9 +632,10 @@ namespace Parsek.Tests
                 Assert.DoesNotContain(logLines, l => l.Contains("carried"));
 
                 File.WriteAllBytes(prec, new byte[good.Length]);
-                Standing third = StartAndShare(Saved(ta, tc), race);
+                Assert.Equal(2, StartAndShare(Saved(ta, tc), race).Seq); // a standing that only takes back waits (HoldWithdrawal)
+                Standing third = StartAndShare(Saved(ta, tc, AddTree("t-d", SavedFlight(folder, "d"))), race);
                 Assert.Equal(3, third.Seq);
-                Assert.Equal(new[] { "a", "c" }, third.Recordings.Select(r => r.Id));
+                Assert.Equal(new[] { "a", "c", "d" }, third.Recordings.Select(r => r.Id));
             }
             finally
             {
