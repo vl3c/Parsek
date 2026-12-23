@@ -79,6 +79,12 @@ namespace Parsek
         /// ghost with no conic for this phase), never its path: the stock line is never shown
         /// and the frame is not Conic.</summary>
         Carrier = 4,
+
+        /// <summary>The low point is under the ground and the arc clip would draw only the recorded
+        /// window, but the zoom fade has taken the line's opacity to 0, so stock draws no line this
+        /// frame. Held like <see cref="HeldUnderground"/> (the icon takes a pose and fades with the
+        /// planet); the ghost is still on this conic, which the seam-crossing measure reads.</summary>
+        HeldFadedOut = 5,
     }
 
     /// <summary>
@@ -365,10 +371,14 @@ namespace Parsek
         /// PURE: <see cref="ResolveLineRule(bool, bool, bool)"/> for a ghost whose map vessel may
         /// carry a carrier orbit (map icons step 8). A conic branch over a carrier orbit is
         /// <see cref="GhostStockLineRule.Carrier"/>, whatever the shape of the carrier: it is never
-        /// the path, so its line never shows.
+        /// the path, so its line never shows. <paramref name="lineFadedOut"/>: the zoom fade has the
+        /// line at opacity 0, where stock's <c>DrawOrbit</c> returns before it recomputes the spline,
+        /// so a clip that would run on a drawn line does not run
+        /// (<see cref="GhostStockLineRule.HeldFadedOut"/>).
         /// </summary>
         internal static GhostStockLineRule ResolveLineRule(
-            bool conicBranch, bool lowPointAboveSurface, bool clipThisFrame, bool carrierOrbit)
+            bool conicBranch, bool lowPointAboveSurface, bool clipThisFrame, bool carrierOrbit,
+            bool lineFadedOut = false)
         {
             if (!conicBranch)
                 return GhostStockLineRule.NotAsked;
@@ -376,7 +386,9 @@ namespace Parsek
                 return GhostStockLineRule.Carrier;
             if (lowPointAboveSurface)
                 return GhostStockLineRule.AboveSurface;
-            return clipThisFrame ? GhostStockLineRule.Clipped : GhostStockLineRule.HeldUnderground;
+            if (!clipThisFrame)
+                return GhostStockLineRule.HeldUnderground;
+            return lineFadedOut ? GhostStockLineRule.HeldFadedOut : GhostStockLineRule.Clipped;
         }
 
         /// <summary>
@@ -388,6 +400,7 @@ namespace Parsek
         {
             return conicBranch
                 && rule != GhostStockLineRule.HeldUnderground
+                && rule != GhostStockLineRule.HeldFadedOut
                 && rule != GhostStockLineRule.Carrier;
         }
 
@@ -422,6 +435,7 @@ namespace Parsek
                 case GhostStockLineRule.Clipped: return "clipped";
                 case GhostStockLineRule.HeldUnderground: return "held-underground";
                 case GhostStockLineRule.Carrier: return "carrier";
+                case GhostStockLineRule.HeldFadedOut: return "held-faded-out";
                 default: return "-";
             }
         }

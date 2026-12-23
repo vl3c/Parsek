@@ -4062,6 +4062,35 @@ namespace Parsek.Tests
                 Fw23RecordedCheckpointConic(), KerbinSurface));
         }
 
+        /// <summary>
+        /// The rule that no later orbit is drawn ahead of a looped ship holds for the hyperbola the map draws
+        /// as an orbit too: the line stops where it begins, unless the ship is on it.
+        /// </summary>
+        [Fact]
+        public void RecordedHyperbolaAimedUnderground_AheadOfTheShip_StopsTheLine()
+        {
+            var escape = new OrbitSegment
+            {
+                startUT = 2000.0, endUT = 52174.9, bodyName = "Duna", semiMajorAxis = -545725.0,
+                eccentricity = 1.4998, epoch = 2000.0,
+                meanAnomalyAtEpoch = -Math.Sqrt(DunaMu / Math.Pow(545725.0, 3)) * 60000.0,
+            };
+            var segs = new List<OrbitSegment> { escape };
+            foreach (double head in new[] { 100.0, 1500.0, 1999.0 })
+            {
+                double stop = GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(segs, head, 60000.0, DunaSurface);
+                Assert.Equal(2000.0, stop);
+                Assert.Empty(GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                    segs, 0.0, stop, head, DunaSurface));
+            }
+            Assert.Equal(60000.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(segs, 3000.0, 60000.0, DunaSurface));
+
+            // One flown on past the ground is a descent, drawn as a leg, and stops nothing.
+            escape.endUT = 62000.0;
+            Assert.Equal(70000.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                new List<OrbitSegment> { escape }, 100.0, 70000.0, DunaSurface));
+        }
+
         private const double DunaMu = 301363211975.09772;
 
         private static bool DunaSurface(string name, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info)

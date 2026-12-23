@@ -36,8 +36,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Was: from Duna's edge to the capture burn (50,000 s, and the loop's wait before it) neither the ship nor its line showed; for a frame or two after a time jump the icon stood on the old orbit round the Sun, billions of metres off.
 - Why: an orbit whose low point is under the ground is left to the recorded samples beside it. On an approach from the planet's edge there are none on that side, so the map had a hole there: the Director held the last orbit (the Sun's), and for a looped trip that one is then hidden (`shadow frame ... skipReaim=1`).
 - Fix: a recorded hyperbola that stays above the ground for the whole time it was flown is drawn as an orbit, like the predicted tail (`GhostTrajectoryPolylineRenderer.IsRecordedHyperbolaAboveSurface`; `docs/dev/design-map-ts-render-architecture.md`). The stock line shows only the flown part (`lineRule=clipped`). The same holds for a steep escape out to a planet's edge.
-- Tests: `ReaimKeptFirstLegLaneSpecTests.V3S_TheWaitBesideDuna_HasItsOrbitOnTheMap` (the recorded flight, through the Director), `GhostTrajectoryPolylineBuildTests.RecordedApproachAimedUnderground_IsDrawnByItsOrbit_WhileItsSpanStaysAbove`.
+- Such an orbit still ahead of the ship ends the map line like any other later orbit (`ResolveDrawStopUT`), so nothing is drawn ahead.
+- Tests: `ReaimKeptFirstLegLaneSpecTests.V3S_TheWaitBesideDuna_HasItsOrbitOnTheMap` (the recorded flight, through the Director), `GhostTrajectoryPolylineBuildTests.RecordedApproachAimedUnderground_IsDrawnByItsOrbit_WhileItsSpanStaysAbove` and `RecordedHyperbolaAimedUnderground_AheadOfTheShip_StopsTheLine`.
 - Left: the same hole on a closed orbit, a fall from the Mun or Minmus straight at Kerbin's ground. No recorded flight shows it; a closed orbit under the ground usually has samples on both sides, which draw it.
+
+---
+
+## ~~SEAM-CROSSING-UNMEASURED-ON-FADED-APPROACH: the map tracer does not measure a planet's edge when the way in is aimed under the ground and the map looks at another planet~~ FIXED 2026-12-23, a flight owed (V3S) [FILED 2026-12-23 from lane V3S `2026-12-23_1641`; map render tracer, low, test tooling only]
+
+- Was: `seam-crossing` for the Sun to Duna edge said `unmeasured why=reaimed-seam-instant-unknown` on launch 0 and nothing on launch 1, while the ship waited beside Duna with its orbit on the map.
+- Why: stock fades every orbit round another planet than the one the map looks at to nothing (`OrbitRendererBase.SplineOpacityUpdate`, no recompute of the line at opacity 0). An orbit above the ground stays on its conic through that; one aimed under the ground counted as held (`lineRule=held-underground`), so the ghost read as off its orbit for the whole wait. The player sees no difference: both are invisible until the map turns to that planet.
+- Fix: a line held only by the fade is named apart (`lineRule=held-faded-out`) and the measure reads the ghost on its orbit (`MapRenderProbe.IsOnConic`).
+- Test: `GhostIconPlacementTests.FadedOutLine_IsHeldButStillOnItsConic`.
 
 ---
 
@@ -535,7 +545,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 - Flown green 2026-12-23: V20M `_1202` (both launches; `Coast attitude: ... lead=engines-ahead source=as-recorded cos=-0.99`), V20K `_1057`, OC-2 `_1058` (on the forced faithful setting). Left: V20T (`_1212` red on TS-GHOST-MISSING-FROM-ID-TABLE, fixed); the lanes are modelled in `ReaimKeptFirstLegLaneSpecTests` / `SeamCrossingTrackerTests`.
 - Built 2026-12-23, step 4, landings: `duna3-landing-stock` is aimed from its burn in launches 0 to 10. Kerbin's edge 0 m (27,000,000 km before), Duna's edge one sphere of Duna, 47,920 km (4,800,000 to 41,400,000 km before), since its arrival may not turn (`arrival=moon-pass` on the loop's line; the same flight without Ike reads 0 m), the landing over the recorded ground, one ship every 2 windows instead of 20 at once, the nose on the push through the burn. Tests: `ReaimKeptFirstLegLandingTests`, `ReaimKeptFirstLegReaderTests`.
 - Built 2026-12-23, step 4, long stays: `moho2-landing-stock` waits 5.4 turns round the Sun, flown whole (no loiter cut in the stay), and is aimed in launches 0 to 10, one every 18 windows. Kerbin's edge 0 m (27,100,000 km before), Moho's edge one sphere, 9645 km (238,000 to 10,500,000 km before, `arrival=debris-leaves-target`), the landing over the recorded ground. Its dropped stage's own minute round the Sun after leaving Moho is drawn where it was recorded.
-- Flown once: lane V3S `2026-12-23_1551` (loops `duna3-landing-stock`), PARSEK-FAIL. The trip itself held on both launches (Kerbin's edge 8 and 7 m, the burn joined at 0 m); it failed on FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING, MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN and TRACER-JUMP-FRAME-TURN-FALSE-TELEPORT, all fixed 2026-12-23.
+- Flown twice: lane V3S (loops `duna3-landing-stock`), PARSEK-FAIL both times. `2026-12-23_1641`: everything held but the measure of Duna's edge (SEAM-CROSSING-UNMEASURED-ON-FADED-APPROACH, fixed). `2026-12-23_1551`: The trip itself held on both launches (Kerbin's edge 8 and 7 m, the burn joined at 0 m); it failed on FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING, MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN and TRACER-JUMP-FRAME-TURN-FALSE-TELEPORT, all fixed 2026-12-23.
 - Left: V3S on the fixed build; the owner's answer on moving the `duna-park` shape here (plan section 10, question 2; measured better at Kerbin, the same at Duna); steps 5 to 8.
 
 ---

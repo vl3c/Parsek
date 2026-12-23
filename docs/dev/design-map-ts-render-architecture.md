@@ -1160,10 +1160,13 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   `GhostOrbitArcPatch.PredictClipThisFrame`, which runs the arc Prefix's own plan
   (`PlanArcClip`: visible bounds, not parabolic, plan `Sample`) and anomaly resolve
   (`OrbitArcSampler.TryResolveArcAnomalies`), and requires the draw mode stock will read
-  (`REDRAW_AND_RECALCULATE`) and a line opacity above 0 (`StockLineOpacity`, a field ref to the
-  protected `lineOpacity`): stock's `DrawOrbit` runs `UpdateSpline` only then.
+  (`REDRAW_AND_RECALCULATE`). Stock's `DrawOrbit` runs `UpdateSpline` only with a line opacity above
+  0 too (`StockLineOpacity`, a field ref to the protected `lineOpacity`): a conic whose clip would
+  run but for that fade is `HeldFadedOut`, held like `HeldUnderground` (a map looking at another
+  planet fades every orbit there). The seam-crossing measure still reads such a ghost on its conic
+  (`MapRenderProbe.IsOnConic`), as it does a faded orbit above the ground.
 - The record carries the rule (`LineRule`: `NotAsked`, `AboveSurface`, `Clipped`,
-  `HeldUnderground`, and `Carrier` from step 8). A conic branch with `HeldUnderground` is not a conic for the mode rule
+  `HeldUnderground`, `HeldFadedOut`, and `Carrier` from step 8). A conic branch with a held rule is not a conic for the mode rule
   (`IsConicAfterLineRule`), so the frame takes the pose rule of any frame off the conic
   (`ResolveMode`): `Placed` on a recorded or tail pose (the stock icon at that pose), `Hidden`
   before the recording or outside a loop window, else `Fallback` (no stock icon; the plain
