@@ -62,9 +62,9 @@ namespace Parsek
             (new[] { "Rewatch", "MainMenuLoadRewatch" }, "mission rewatch"),
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
+            (new[] { "RaceSuitPicker" }, "the multiplayer suit lock"),
             (new[] { "Race" }, "the Space Race rules"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
-            (new[] { "RaceSuitPicker" }, "the multiplayer suit lock"),
         };
 
         /// <summary>

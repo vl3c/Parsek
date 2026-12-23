@@ -2090,8 +2090,18 @@ Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `gh
 `stopped for this scene: ...` (error), `opening player=P rec=R`, `Payload loaded: ... steps=N longestStepMs=X`,
 `no more flights are opened in this scene` (warning). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
 `ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
-`RaceRivalLane.RivalFlightPlaysAsGhost` and `LazyOpenAtWindow` (R3W-10), not flown. Owed: suits and colors on the
-ghosts (R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+`RaceRivalLane.RivalFlightPlaysAsGhost` passed on the PC on 2026-12-23 on two saves (once with a mesh, 40 km away, in
+its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) not flown. Owed: a
+flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
+(R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+
+## MP-RIVAL-TAIL-LIFT: a rival's landed ghost is not lifted onto this PC's ground [OPEN, minor; found in R3W-09's first flight, 2026-12-23]
+
+An own recording that ended landed is raised over its last seconds when the ground here is higher or lower than
+where it was recorded (`ResolveTailLiftPlan`, for another terrain detail). The plan looks the recording up in the
+own list, so a rival's flight logs `TailLift inactive: ... reason=recording-missing` and is drawn at its recorded
+height: a rival with another terrain detail setting can stand a little in or over the ground. Fix: build the plan from
+the trajectory (`TerminalStateValue`, `TerrainHeightAtEnd`, the last point), not from a `Recording`.
 
 ## MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat [OPEN, minor; found building multiplayer R3W-07, R3W-09]
 

@@ -14,7 +14,7 @@ namespace Parsek
         // The craft stands inside the codec's wrapper, so its own nodes, the parts, open at this depth.
         private const int CraftDepth = 2;
 
-        private enum Line { Blank, Open, Close, Name, Other, SharedBrace }
+        private enum TextLine { Blank, Open, Close, Name, Other, SharedBrace }
 
         /// <summary>
         /// The craft without its nodes, then the nodes in their order, as many to a piece as reach
@@ -38,15 +38,15 @@ namespace Parsek
                 while (end < text.Length && text[end] != (byte)'\n' && text[end] != (byte)'\r')
                     end++;
                 next = end < text.Length ? end + 1 : end;
-                Line line = Read(text, at, end);
-                if (line == Line.Blank)
+                TextLine line = Read(text, at, end);
+                if (line == TextLine.Blank)
                     continue;
-                bool named = nameFrom >= 0 && line == Line.Open;
+                bool named = nameFrom >= 0 && line == TextLine.Open;
                 // Between the craft's nodes there is nothing but the next node's name.
-                if (line == Line.SharedBrace || line == Line.Open && !named
-                    || depth == CraftDepth && nodesFrom >= 0 && (line == Line.Other || nameFrom >= 0 && !named))
+                if (line == TextLine.SharedBrace || line == TextLine.Open && !named
+                    || depth == CraftDepth && nodesFrom >= 0 && (line == TextLine.Other || nameFrom >= 0 && !named))
                     return whole;
-                if (line == Line.Open)
+                if (line == TextLine.Open)
                 {
                     if (depth < CraftDepth && opened++ != depth)
                         return whole;
@@ -56,7 +56,7 @@ namespace Parsek
                         nodesFrom = pieceFrom;
                     depth++;
                 }
-                else if (line == Line.Close)
+                else if (line == TextLine.Close)
                 {
                     if (--depth < 0)
                         return whole;
@@ -70,7 +70,7 @@ namespace Parsek
                         }
                     }
                 }
-                nameFrom = line == Line.Name ? at : -1;
+                nameFrom = line == TextLine.Name ? at : -1;
             }
             if (depth != 0 || nodesTo < 0)
                 return whole;
@@ -81,23 +81,23 @@ namespace Parsek
             return nodes;
         }
 
-        private static Line Read(byte[] text, int from, int to)
+        private static TextLine Read(byte[] text, int from, int to)
         {
             while (from < to && IsSpace(text[from]))
                 from++;
             while (from < to && IsSpace(text[to - 1]))
                 to--;
             if (from == to)
-                return Line.Blank;
-            var line = Line.Name;
+                return TextLine.Blank;
+            var line = TextLine.Name;
             for (int i = from; i < to; i++)
             {
                 byte c = text[i];
                 if (c == (byte)'{' || c == (byte)'}')
-                    return to - from > 1 ? Line.SharedBrace : c == (byte)'{' ? Line.Open : Line.Close;
+                    return to - from > 1 ? TextLine.SharedBrace : c == (byte)'{' ? TextLine.Open : TextLine.Close;
                 // A value, a comment, or a character the parser may trim or drop.
                 if (c == (byte)'=' || c == (byte)'/' || c >= 0x7F || c < (byte)' ' && c != (byte)'\t')
-                    line = Line.Other;
+                    line = TextLine.Other;
             }
             return line;
         }
