@@ -4,8 +4,8 @@ namespace Parsek
 {
     /// <summary>
     /// The circling orbit one ladder launch flies on its way to the destination (rung 3,
-    /// docs/dev/plans/plan-route-catch-up-hop.md): the recorded clock waits at <see cref="AtUT"/>
-    /// while the ship flies <see cref="Laps"/> laps of <see cref="Orbit"/>. Never changed once made.
+    /// docs/dev/plans/plan-route-catch-up-hop.md), or after its docked wait there on the way back or on:
+    /// the recorded clock waits at <see cref="AtUT"/> while the ship flies <see cref="Laps"/> laps of <see cref="Orbit"/>. Never changed once made.
     /// </summary>
     internal sealed class LadderCircling
     {
@@ -32,6 +32,12 @@ namespace Parsek
         }
 
         public double Seconds => Laps * LapSeconds;
+
+        /// <summary>The wait it puts on the launch's clock.</summary>
+        internal LoopInsert ToInsert() => new LoopInsert
+        {
+            AtUT = AtUT, Seconds = Seconds, LapSeconds = LapSeconds, Holds = true, Circling = true, Orbit = Orbit,
+        };
 
         /// <summary>True for numbers a launch can have.</summary>
         internal static bool IsValid(double atUT, long laps, double lapSeconds)

@@ -6,9 +6,12 @@ tier = "nightly"
 # there (todo ROUTE-LOOP-TRIM, plan `docs/dev/plans/plan-route-loop-start-choice.md`
 # Step E, owner ruling R2: "we deliver what we got from each route start point").
 #
-# NEVER FLOWN (authored 2026-12-13 on branch `claude/route-trim-lanes`). Every log pattern
-# below was dry-checked against a line built from its C# format string with the values
-# derived here (`re.search` on the sample); none is a measured line yet.
+# RE-PINNED 2026-12-23 to the owner ruling of that day (a run fills each stop up to its room,
+# and an origin vessel pays at each stop's arrival only what lands there). A has 200 of fuel
+# room and three free slots, so everything still fits and no amount moves; what moved is the
+# line that names the payment: `OriginPayment:` at stop 0 instead of `DispatchDebit:`, which
+# is the run's start and names no amount. FLOWN GREEN `2026-12-23_1352`; live-proven before it on
+# `2026-12-13_1402`.
 #
 # THE HOST is RVR-7's `rover-relay-c-recorded` (RVR-7's header is the authority for the
 # fixture): relay tree 88c012a6, rover C launches from the Runway, docks at B (cargo
@@ -48,10 +51,11 @@ tier = "nightly"
 #                    requested=154.39..`, NOT RVR-7's 200) and three stored units, the
 #                    science kit `units=1/1` (RVR-7 stores 2); `Delivery: ...
 #                    inventoryUnits=3/3`. B + A LiquidFuel stays 400 (conservation).
-#   KSC            = nothing: the trimmed route is a vessel-origin route, so the dispatch
-#                    debit names B's pid (`DispatchDebit: ... originPid=90564594`) and the
-#                    space-center line is forbidden. SANDBOX has no funds to move; the
-#                    career twin RVR-25 gates the funds side.
+#   KSC            = nothing: the trimmed route is a vessel-origin route, so B pays when the
+#                    run arrives at A (`OriginPayment: ... stop=0 ... originPid=90564594
+#                    debitedResources=1 debitedParts=3`) and the space-center line is
+#                    forbidden. SANDBOX has no funds to move; the career twin RVR-25 gates
+#                    the funds side.
 #
 # WHAT IT GATES (required): the Trim window's rows offer the flight from B as a start
 # (`canStart=true`); the trim verdict line (origin window, span start, one stop, the clamp
@@ -85,7 +89,7 @@ tier = "nightly"
 # the trim to depot B leaves no docked stay inside the run, so `transit=61.64` and every other
 # pin here stays. New lines to expect: `Route run length: ... site=create` before the trim.
 # =====================================================================================
-description = "RVR-24 (todo ROUTE-LOOP-TRIM, plan Step E): on rover-relay-c-recorded create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center. NEVER FLOWN."
+description = "RVR-24 (todo ROUTE-LOOP-TRIM, plan Step E): on rover-relay-c-recorded create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center. RE-PINNED 2026-12-23 (owner ruling: an origin vessel pays at each stop only what lands there): no amount moves, the payment is read from the OriginPayment line. FLOWN GREEN `2026-12-23_1352`; live-proven before it on 2026-12-13_1402."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery",
         "recorded-fixture", "RVR-24"]
@@ -149,7 +153,8 @@ required  = [
   "Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.399999999995[0-9]* debited=154\\.399999999995[0-9]* tankBefore=200 tankAfter=45\\.(?:6|59999)[0-9]* path=(?:loaded|unloaded) ",
   "OriginDebit inventory: route=[0-9a-f]{8} requested=3 removed=3 short=0 path=(?:loaded|unloaded)",
   "Inventory remove \\((?:loaded|unloaded)\\): source=B pid=90564594 [^\\r\\n]*removed=1",
-  "DispatchDebit: route [0-9a-f]{8} cycle=cycle-0 ut=[0-9.E+-]+ originPid=90564594 debitedResources=1 short=0 unresolved=0",
+  "DispatchDebit: route [0-9a-f]{8} cycle=cycle-0 ut=[0-9.E+-]+ dispatch row only \\(the origin pays at each stop\\)",
+  "OriginPayment: route [0-9a-f]{8} cycle=cycle-0 stop=0 ut=[0-9.E+-]+ originPid=90564594 debitedResources=1 debitedParts=3 short=0 unresolved=0",
   # A gets the same clamped amount, not the untrimmed 200 / 4 units.
   "Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=154\\.399999999995[0-9]* written=154\\.399999999995[0-9]* tankBefore=200 tankAfter=354\\.399999999995[0-9]* capacity=400 path=(?:loaded|unloaded) ",
   "Inventory store: route=\\S+ dest=A pid=4280917262 part=evaScienceKit slot=[^\\r\\n]* units=1/1 path=(?:loaded|unloaded)",

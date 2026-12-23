@@ -156,7 +156,7 @@ namespace Parsek
         /// then 0: the member is drawn where it was recorded and carried from there.</summary>
         public LoopCircling Circling;
         /// <summary>True once the launch has begun to circle away from its start station
-        /// (GhostPlaybackLogic.HasCircledAwayFromStart): a Relative section is placed from its
+        /// (GhostPlaybackLogic.HasCircledAwayFromStation): a Relative section is placed from its
         /// body-fixed shadow, turned like an Absolute one.</summary>
         public bool ShadowSections;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a

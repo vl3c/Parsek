@@ -34,10 +34,10 @@ id = "IR-5-mun-route-dispatch-delivery"
 # THE STATION PATCH (`partResources`, added on this lane's branch). As harvested the
 # Depot holds LiquidFuel 939.02/1080 and Oxidizer 1147.69/1320 over two tanks
 # (Rockomax16.BW 720/720 + 880/880, Rockomax8BW 219.02/360 + 267.69/440): less room than
-# the manifest, so the all-or-nothing destination gate would block the cycle
-# `DestinationFull`. The patch leaves each tank alone with room for the whole delivery
-# (Rockomax16.BW 300 / 366, Rockomax8BW 0 / 0), so the gate passes whichever own-part
-# scope it reads. Both block tokens are FORBIDDEN, so a regression reds by name.
+# the manifest, so the delivery would be a partial one (a stop is filled up to its room).
+# The patch leaves each tank alone with room for the whole delivery (Rockomax16.BW
+# 300 / 366, Rockomax8BW 0 / 0), so it is full whichever own-part scope the planner reads.
+# Both block tokens are FORBIDDEN, so a regression reds by name.
 #
 # THE OTHER ROUTE. KSC -> Duna (71a983a1) is Active with pauseAfterCurrentCycle. V26T and
 # B32 read it unfired over the same boot, for a reason not yet measured, so this lane

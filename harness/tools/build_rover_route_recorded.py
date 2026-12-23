@@ -178,9 +178,9 @@ WHAT IS DELIBERATELY *NOT* REVERTED, and it is the one asymmetry in this repair:
 the LiquidFuel. The same delivery moved the endpoint from 200 to 297.6, so the
 pinned `ENDPOINT_VESSEL_LIQUIDFUEL = 297.6 / 400` is post-delivery too. It is
 KEPT, because 102.4 of headroom against a 97.6 manifest is what makes RVR-2's
-two-cycle chain (cycle 1 fits, cycle 2 short by 92.8) derivable in TWO driven
-cycles; reverting to 200 would need a three-cycle driver to reach the same
-refusal and would buy nothing. The repair is therefore scoped to the half that
+chain (run 1 fits, run 2 tops up the 4.8 left, run 3 finds no room and is held)
+derivable in THREE driven runs; reverting to 200 would need a fourth to reach the
+same refusal and would buy nothing. The repair is therefore scoped to the half that
 BLOCKED the lane, and this paragraph exists so the asymmetry is a decision on
 the record rather than an oversight a later reader has to re-derive.
 
@@ -193,16 +193,16 @@ cycle-1 probe reads
         modulesScanned=2 slotsOccupied=5 slotsConsumed=1
 
 i.e. 5 occupied + 1 consumed by that cycle's evaChute = 6 slots across 2 modules.
-So, with 3 occupied after the repair (part7 slot 0; part8 slots 0 and 1):
-  cycle 1: 3 free slots >= 2 manifest items, and 97.6 <= 102.4 of LF headroom
-           -> DELIVERS. Endpoint goes to 395.2 / 400 with 5 slots occupied.
-  cycle 2: 1 free slot < 2 items, AND 97.6 > 4.8 of remaining LF headroom
-           -> BLOCKED kind=DestinationFull.
-`RouteDestinationCapacityCheck.FirstShortToken` names the first SHORT RESOURCE
-line before any inventory line, so cycle 2's `reason=` is expected to read
-`LiquidFuel` rather than the `stored-part:evaScienceKit` flight 1 measured. That
-ordering is the evaluator's, not the fixture's, so RVR-2 pins `BLOCKED
-kind=DestinationFull` and leaves the detail to a regex until a flight settles it.
+So, with 3 occupied after the repair (part7 slot 0; part8 slots 0 and 1), and the
+rule of 2026-12-23 (each stop is filled up to its room, a run is held only when
+nothing fits):
+  run 1: 3 free slots for 3 manifest items, and 97.6 <= 102.4 of LF headroom
+         -> DELIVERS in full. Endpoint goes to 395.2 / 400 with 6 slots occupied.
+  run 2: no free slot, 4.8 of LF headroom left
+         -> DELIVERS 4.8 (partial). Endpoint goes to 400 / 400.
+  run 3: nothing fits -> BLOCKED kind=DestinationFull.
+The hold names the first delivering stop's first cargo, resources before stored
+parts, so run 3's `reason=` reads `LiquidFuel`.
 
 THE LEDGER IS NOT A SECOND COPY OF THIS STATE. The save's `Parsek/GameState`
 ledger carries the operator's legacy `RouteDispatched` row for `fd6ee2ff`; since
@@ -357,8 +357,8 @@ ENDPOINT_AT_DOCK_PINS = {
 # THAT MATTERS TO RVR-2 IS 97.6: the endpoint gained it and the transport lost
 # it, so the delivery manifest a created route carries is 97.6 LiquidFuel plus
 # three inventory items. Against the endpoint vessel's committed 297.6 / 400
-# (102.4 free) that makes cycle 1 fit and cycle 2 short by 92.8 - which is the
-# whole causal chain RVR-2 drives, derived from these bytes rather than guessed.
+# (102.4 free) that makes run 1 fit, run 2 take the 4.8 left and run 3 find no
+# room - the whole causal chain RVR-2 drives, derived from these bytes.
 ROUTE_WINDOW_RESOURCE_ROWS = {
     "DOCK_TRANSPORT_RESOURCES": ("LiquidFuel", "200", "400"),
     "UNDOCK_TRANSPORT_RESOURCES": ("LiquidFuel", "102.39999999999861", "400"),
@@ -446,9 +446,9 @@ EXPECTED_VESSEL_COUNT = 11
 EXPECTED_REAL_VESSEL_COUNT = 3
 
 # The endpoint vessel's committed LiquidFuel, which is what makes RVR-2's
-# two-cycle chain derivable from the fixture instead of guessed. 400 - 297.6 =
-# 102.4 free >= the 97.6 manifest (cycle 1 fits), leaving 4.8 free < 97.6
-# (cycle 2 is short by 92.8 and blocks DestinationFull).
+# three-run chain derivable from the fixture instead of guessed. 400 - 297.6 =
+# 102.4 free >= the 97.6 manifest (run 1 fits), leaving 4.8 free (run 2 delivers
+# just that) and then nothing (run 3 blocks DestinationFull).
 #
 # THIS NUMBER IS ITSELF POST-DELIVERY (the operator's hand-driven Send Once moved
 # it 200 -> 297.6) AND IS KEPT ON PURPOSE - see "THE ENDPOINT INVENTORY REPAIR"
@@ -513,9 +513,8 @@ ENDPOINT_INVENTORY_SLOTS_PER_MODULE = 3
 # census counts) and the operator's own hand-flown cycle emitted two `Inventory
 # store:` lines - but that cycle ran against an endpoint that had already been
 # delivered to and was SLOT-LIMITED, which is the same pollution step 3 repairs.
-# RVR-2's header prose about "1 free slot < 2 items" on its cycle 2 is superseded
-# by this: with three items its cycle 1 filled all six slots, and its cycle-2
-# `reason=LiquidFuel` token is unaffected because resources are checked first.
+# With three items RVR-2's run 1 fills all six slots, so its run 2 delivers fuel
+# alone.
 ROUTE_MANIFEST_INVENTORY_ITEMS = 3
 
 # Harvest exhaust and derived data no fixture may carry. `Saves` and `analysis`
@@ -946,8 +945,8 @@ def verify_endpoint_inventory(lines: List[str]) -> List[str]:
                     problems.append(
                         "part%d/mod%d/slot%s still holds the route-delivered %s - "
                         "the endpoint is polluted by the operator's hand-driven "
-                        "Send Once and RVR-2's cycle 1 will block instead of "
-                        "delivering" % (part_index, module_index, slot, name))
+                        "Send Once and RVR-2's cycle 1 will leave parts behind "
+                        "instead of delivering in full" % (part_index, module_index, slot, name))
 
     # (d) THE ARITHMETIC.
     capacity = len(modules) * ENDPOINT_INVENTORY_SLOTS_PER_MODULE
@@ -955,13 +954,13 @@ def verify_endpoint_inventory(lines: List[str]) -> List[str]:
     if free < ROUTE_MANIFEST_INVENTORY_ITEMS:
         problems.append(
             "the endpoint has %d free inventory slot(s) of %d against a %d-item "
-            "manifest - cycle 1 would BLOCK kind=DestinationFull instead of "
-            "delivering, which is the exact failure this repair exists to undo"
+            "manifest - cycle 1 would leave parts behind instead of delivering in "
+            "full, which is what this repair exists to undo"
             % (free, capacity, ROUTE_MANIFEST_INVENTORY_ITEMS))
     if free - ROUTE_MANIFEST_INVENTORY_ITEMS >= ROUTE_MANIFEST_INVENTORY_ITEMS:
         problems.append(
             "the endpoint has %d free inventory slot(s), enough for TWO cycles - "
-            "RVR-2's cycle-2 block would then rest on the LiquidFuel half alone"
+            "RVR-2's run 2 would then store parts beside its 4.8 of fuel"
             % free)
     return problems
 
@@ -1053,7 +1052,7 @@ def _verify_active_vessel(lines: List[str]) -> List[str]:
             problems.append("vessel %s is %r, expected %r"
                             % (pid, got, (name, vtype, sit, guid)))
 
-    # THE ENDPOINT'S HEADROOM, which is what makes RVR-2's two-cycle chain a
+    # THE ENDPOINT'S HEADROOM, which is what makes RVR-2's three-run chain a
     # derivation rather than a guess.
     endpoint = by_pid.get(ROUTE_WINDOW_TARGET_PID)
     if endpoint is not None:
@@ -1063,7 +1062,7 @@ def _verify_active_vessel(lines: List[str]) -> List[str]:
                 or abs(maximum - want_m) > ENDPOINT_VESSEL_LIQUIDFUEL_EPS):
             problems.append(
                 "the route endpoint vessel (pid %s) holds LiquidFuel %r / %r, "
-                "expected %r / %r - RVR-2's cycle-1-fits / cycle-2-blocks chain "
+                "expected %r / %r - RVR-2's full / 4.8 / held chain "
                 "is derived from that headroom"
                 % (ROUTE_WINDOW_TARGET_PID, amount, maximum, want_a, want_m))
     return problems

@@ -785,9 +785,8 @@ namespace Parsek
         /// <summary>
         /// The detail-panel line for a partial delivery
         /// (<c>Route.LastPartialDeliverySummary</c>): "Last delivery on Y1, D05, 22:40 was
-        /// partial: {summary}." - the destination-capacity gate makes partials rare
-        /// (mid-transit capacity changes only), so when one DOES happen the player must
-        /// see exactly what was lost, and when. Same date contract as
+        /// partial: {summary}." - the last run brought less than its recorded cargo, because the
+        /// station had no room for the rest or its source ran short. Same date contract as
         /// <see cref="FormatHoldDetailLine"/>. Returns null when no summary is recorded.
         /// </summary>
         internal static string FormatPartialDeliveryLine(

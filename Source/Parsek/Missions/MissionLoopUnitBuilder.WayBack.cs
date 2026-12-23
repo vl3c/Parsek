@@ -37,18 +37,13 @@ namespace Parsek
             why = "return meeting unread";
             if (!returnLock.HaveMeeting || bodyInfo == null)
                 return null;
-            int carrier = FindMemberIndex(committed, memberIndices, returnLock.Candidate.Carrier);
-            List<OrbitSegment> segments = GatherSelfLineSegments(
-                committed, memberIndices, carrier, out _, out HashSet<string> shipRecordingIds);
-            List<double> dockEvents = CollectDockEventUTs(tree, shipRecordingIds);
-            double meetingUT = Math.Min(returnLock.Meeting.UT, returnLock.Candidate.UT);
-            double undockUT = double.NegativeInfinity;
-            for (int i = 0; i < dockEvents.Count; i++)
-                if (dockEvents[i] < meetingUT)
-                    undockUT = Math.Max(undockUT, dockEvents[i]);
-            why = "no undock before the way back";
-            if (!(undockUT > destinationMeeting.UT))
+            if (!TryFindLegOn(committed, memberIndices, tree, returnLock, destinationMeeting,
+                    out List<OrbitSegment> segments, out HashSet<string> _, out List<double> dockEvents,
+                    out double undockUT, out double meetingUT))
+            {
+                why = "no undock before the way back";
                 return null;
+            }
 
             string body = returnLock.Meeting.BodyName;
             BodyOrbitLimits? limits = bodyInfo is IBodyOrbitLimitsSource source
@@ -96,6 +91,25 @@ namespace Parsek
                 out DirectCoastRefusal refusal, out string detail);
             why = direct != null ? null : refusal + (detail.Length > 0 ? " (" + detail + ")" : "");
             return direct;
+        }
+
+        // The leg that ends at the dock `returnLock` read: the docking ship's own line, from its last
+        // undock before that meeting. False when there is none after the destination's meeting.
+        private static bool TryFindLegOn(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, RecordingTree tree,
+            in StationLockResult returnLock, in StationMeetingPoint destinationMeeting,
+            out List<OrbitSegment> segments, out HashSet<string> shipRecordingIds, out List<double> dockEvents,
+            out double undockUT, out double meetingUT)
+        {
+            int carrier = FindMemberIndex(committed, memberIndices, returnLock.Candidate.Carrier);
+            segments = GatherSelfLineSegments(committed, memberIndices, carrier, out _, out shipRecordingIds);
+            dockEvents = CollectDockEventUTs(tree, shipRecordingIds);
+            meetingUT = Math.Min(returnLock.Meeting.UT, returnLock.Candidate.UT);
+            undockUT = double.NegativeInfinity;
+            for (int i = 0; i < dockEvents.Count; i++)
+                if (dockEvents[i] < meetingUT)
+                    undockUT = Math.Max(undockUT, dockEvents[i]);
+            return undockUT > destinationMeeting.UT;
         }
 
         /// <summary>One lap of the orbit a recorded meeting was on, from its place and speed; NaN

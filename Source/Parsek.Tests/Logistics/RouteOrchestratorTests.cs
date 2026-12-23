@@ -508,7 +508,7 @@ namespace Parsek.Tests.Logistics
             route.IsKscOrigin = false; // non-KSC, non-loop (no BackingMissionTreeId)
             RouteStore.AddRoute(route);
             int seamCalls = 0;
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env, due) =>
             {
                 seamCalls++;
                 return new RouteOrchestrator.OriginDebitOutcome { OriginVesselPid = 999u };

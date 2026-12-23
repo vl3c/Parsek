@@ -4294,7 +4294,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
         "H22-ui-complexity-mode":    ("UiComplexityMode", 4, "FLIGHT"),
-        "H23-tracking-station":      ("TrackingStation", 13, "TRACKSTATION"),
+        "H23-tracking-station":      ("TrackingStation", 14, "TRACKSTATION"),
         "H24-ksp-api-sanity":        ("KspApiSanity", 5, "FLIGHT"),
         "H25-serialization":         ("Serialization", 4, "FLIGHT"),
         "H26-log-contracts":         ("LogContracts", 10, "FLIGHT"),
@@ -5239,6 +5239,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PP-46-part-parity-scansat-stowed ENTERED on 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS: the
     # ScanSatParts category, `total=3` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_0134`), pinned whole.
+    # H23-tracking-station RE-ENTERED on 2026-12-23 (todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN: the
+    # TrackingStation category's fourteenth cell, TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed,
+    # `total=14` literal with the split regexed). LEFT the same day (`_1431`), pinned whole 13 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
@@ -11704,7 +11707,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RDK-5-origin-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1025`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.1 on bdock-origin-redock-recorded: two docks in a row at the start station are one visit, one Send moves 75 Ore",
         "RDK-6-station-flown-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1116`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.6 on bdock-station-flown-recorded: a dock flown by the station joins that station's stop, one Send moves the net 15 Ore",
         "LSD-17-route-orbital-f9-and-cold-load.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan-routes-1-0-6 T5.10) on bdock-redock-transfer-recorded: a route between two orbiting stations loaded with F9 and through the main menu in the middle of a run, each delivery once",
-        "RVR-30-route-window-trim-goto-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-23, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 B4 and B5 (plan-routes-1-0-6 T5.4, T5.5) on rover-relay-c-recorded: the Trim window's Apply, then the route row's Go to and Watch; owed: the first flight",
+        "RVR-30-route-window-trim-goto-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-23, green the same day, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 B4 and B5 (plan-routes-1-0-6 T5.4, T5.5) on rover-relay-c-recorded: the Trim window's Apply, then the route row's Go to and Watch",
         "RVR-29-route-ended-at-earlier-stop.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B3 (plan-routes-1-0-6 T5.3) on depot-route-ground-stop-derived: a two-stop route trimmed at its end only runs twice to its first stop, nothing at the dropped one",
         "STY-1-three-station-stay-record.toml": "tier=operator by the calibration discipline (authored 2026-12-23, LIVE-PROVEN 2026-12-23 `2026-12-23_0734` PASS on its second flight, after 2026-12-23_0544 INVALID, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0b on station-trio-rcs-lko: the fixture producer for station-trio-recorded, a tug that loads at Station A, delivers at Station B, stays docked there three laps on rails, flies the one-lap return to Station C instead of Station A and delivers the rest; harvested into station-trio-recorded",
         "RDK-2-redock-bounce-route-offered.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2008` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 2) on station-pair-lko: a bounce dock at Station B with nothing moved, then the real dock and delivery, gating one folded visit, an eligible one-stop route ending at the first dock and one sent run of 75 Ore",

@@ -141,8 +141,8 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void MultiStopGatesSharePerVesselAndScope()
         {
-            AssertSharesThroughScopedCache("Logistics/LiveRouteRuntimeEnvironment.cs",
-                "public bool DestinationHasCapacity(");
+            AssertSharesThroughScopedCache("Logistics/RouteRunRoomReader.cs",
+                "private static RouteRunRoom ReadLive(");
             AssertSharesThroughScopedCache("UI/LogisticsWindowUI.Legibility.cs",
                 "private static int FindFullStopIndex(");
 

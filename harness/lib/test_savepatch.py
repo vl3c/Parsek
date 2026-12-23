@@ -912,14 +912,14 @@ class CommittedRoverRouteFixtureTests(unittest.TestCase):
         self.assertNotIn("inventory = evaChute,evaChute,DeployedCentralStation", out)
 
     def test_the_endpoint_tank_stages_to_the_exact_literal_rvr16_pins(self):
-        """RVR-16 pins `tankBefore=100` in its delivery token, which is only a
-        gate if the applier writes that exact literal."""
+        """RVR-16 rests on a tank with NO room (`LiquidFuel 0/97.6`), which holds
+        only if the applier writes the capacity's own literal."""
         out, notes = savepatch.apply_live_state(
             self.text, [{"pid": int(self.ENDPOINT_PID),
-                         "resources": {"LiquidFuel": 100}}],
+                         "resources": {"LiquidFuel": 400}}],
             "rover-route-recorded")
-        self.assertIn("LiquidFuel 297.59999999999843->100", notes[0])
-        self.assertIn("\t\t\t\t\tamount = 100", out)
+        self.assertIn("LiquidFuel 297.59999999999843->400", notes[0])
+        self.assertIn("\t\t\t\t\tamount = 400", out)
 
 
 def _stored_part(depth, slot, part_name, persistent_id):
@@ -1476,6 +1476,9 @@ class CommittedSpecUsageTests(unittest.TestCase):
     # `build_rover_route_recorded.REQUIRED_VESSELS`.
     LIVE_STATE_FIXTURE_PIDS = {
         FIXTURE_NAME: (PID_A, PID_B, PID_C),
+        # The CAREER copy (`build_route_career.py`: vessels byte-identical to the
+        # sandbox source). H75 empties rover A's tank, as RVR-8 does.
+        FIXTURE_NAME + "-career": (PID_A,),
         # IR-5 lowers the Mun station's two LF/Ox tanks with `partResources`.
         "interbody-route-recorded": (
             4277041026,   # `Depot`, the Mun station

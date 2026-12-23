@@ -128,10 +128,10 @@ namespace Parsek.Tests
         {
             ResetStores();
             RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
-            RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, env) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, env, owed) =>
                 new RouteOrchestrator.OriginDebitOutcome
                 {
-                    ActualDebited = new Dictionary<string, double>(route.CostManifest ?? new Dictionary<string, double>()),
+                    ActualDebited = new Dictionary<string, double>(owed.Resources),
                     OriginVesselPid = route.Origin.VesselPersistentId
                 };
             RouteOrchestrator.DeliveryRowEmitterForTesting = (route, ut, env, cycleId, stop, completes) =>
@@ -222,11 +222,19 @@ namespace Parsek.Tests
                 Route route = CreateAndActivate(f);
                 GhostPlaybackLogic.LoopUnit unit = Build(f, route, ActivateUT);
                 double dockB = route.Stops[0].RecordedDockUT, dockA = f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Dock).Max(b => b.UT);
-                int circled = 0;
+                int circled = 0, back = 0;
                 for (long c = 0; c < 4; c++)
                 {
                     LadderLaunch l = Launch(unit, c);
-                    string where = degrees + " cycle " + c + " " + One(l) + " [" + l.Circling + "]";
+                    string where = degrees + " cycle " + c + " " + One(l) + " [" + l.Circling + "] back [" + l.CirclingBack + "]";
+                    if (l.CirclingBack != null)
+                    {
+                        back++;
+                        Assert.InRange(l.CirclingBack.DeltaV, 0.0, 45.0);
+                        Assert.True(Math.Abs(l.ReturnErrorSeconds) <= 1e-3, where);
+                        Assert.True(unit.RelaunchSchedule.TryGetLaunchTiming(c, out var timing));
+                        Assert.Contains(timing.Inserts, i => i.Circling && i.AtUT == l.CirclingBack.AtUT && i.Seconds == l.CirclingBack.Seconds);
+                    }
                     Assert.True(l.Rung == 1 || l.Rung == 3, where);
                     circled += l.Circling != null ? 1 : 0;
                     Assert.True(Math.Abs(l.DestinationErrorSeconds) <= (l.Rung == 3 ? 1e-4 : 16.0), where);

@@ -61,7 +61,7 @@ namespace Parsek.Tests.Logistics
 
         /// <summary>The chain's environment: endpoints resolve to the two unloaded vessels;
         /// the origin gate and the destination gate run the production probes and the
-        /// production all-or-nothing capacity check over them.</summary>
+        /// production capacity check over them.</summary>
         private sealed class ChainEnv : IRouteRuntimeEnvironment
         {
             private readonly RouteTimelineFuzzerTests owner;
@@ -88,6 +88,9 @@ namespace Parsek.Tests.Logistics
                 return vessel != null;
             }
 
+            private RouteRunForecast NewRun(Route route) =>
+                RouteRunRoomReader.Forecast(route, RouteRunCargo.NewRun(route), 0, this, "test-gate");
+
             public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall)
             {
                 lackingResource = string.Empty;
@@ -97,7 +100,7 @@ namespace Parsek.Tests.Logistics
                 Vessel origin = Resolve(route.Origin);
                 var probe = new LiveOriginCargoProbe(origin, isLoaded: false);
                 bool covered = RoutePickupSourceGate.OriginCoversNetOfOtherRoutes(
-                    route.CostManifest, probe.ProbeResourceStored,
+                    NewRun(route).OriginFrom(0).Resources, probe.ProbeResourceStored,
                     name => RouteStore.OtherRoutesReservedFor(route.Id, origin.persistentId, name),
                     out string shortResource, out double resourceShortfall,
                     out bool _, out double _, out double _);
@@ -111,11 +114,7 @@ namespace Parsek.Tests.Logistics
 
             public bool DestinationHasCapacity(Route route, out string fullResource)
             {
-                bool fits = RouteDestinationCapacityCheck.HasCapacityForAllStops(
-                    route,
-                    stopIndex => new LiveDeliveryCapacityProbe(
-                        Resolve(route.Stops[stopIndex].Endpoint), isLoaded: false),
-                    out string fullToken, out int _);
+                bool fits = RouteDestinationCapacityCheck.HasRoom(NewRun(route), out string fullToken, out int _);
                 fullResource = fits ? string.Empty : fullToken;
                 return fits;
             }
@@ -255,13 +254,19 @@ namespace Parsek.Tests.Logistics
             internal List<Route> Routes;
         }
 
+        // A station takes a run's cargo up to its room (owner ruling 2026-12-23), and holds
+        // the run only when it is full.
+        private static double ChainModelTakes(double manifest, double room) =>
+            room < RouteRunCargo.SmallestDelivery ? 0.0 : Math.Min(manifest, room);
+
         // One run of A (cycle m.LastA + 1).
         private static void ChainModelRunA(ChainModel m)
         {
             m.LastA++;
-            if (m.Depot + ChainManifestA <= DepotCapacity + 1e-9)
+            double takes = ChainModelTakes(ChainManifestA, DepotCapacity - m.Depot);
+            if (takes > 0.0)
             {
-                m.Depot += ChainManifestA;
+                m.Depot += takes;
                 m.DeliveredA++;
             }
             else
@@ -274,10 +279,11 @@ namespace Parsek.Tests.Logistics
         private static void ChainModelRunB(ChainModel m)
         {
             m.LastB++;
-            if (m.Depot >= ChainManifestB - 1e-9 && m.Outpost + ChainManifestB <= OutpostCapacity + 1e-9)
+            double takes = ChainModelTakes(ChainManifestB, OutpostCapacity - m.Outpost);
+            if (takes > 0.0 && m.Depot >= takes - 1e-9)
             {
-                m.Depot -= ChainManifestB;
-                m.Outpost += ChainManifestB;
+                m.Depot -= takes;
+                m.Outpost += takes;
                 m.DeliveredB++;
             }
             else
@@ -365,8 +371,9 @@ namespace Parsek.Tests.Logistics
             double inA = deliveredA.Sum(LiquidFuelOf);
             double outB = debitedB.Sum(LiquidFuelOf);
             double inB = deliveredB.Sum(LiquidFuelOf);
-            Assert.True(Math.Abs(inA - ChainManifestA * deliveredA.Count) < 1e-6,
-                $"A delivered {inA} != {deliveredA.Count} full manifests\n{trace}");
+            Assert.True(deliveredA.All(e => LiquidFuelOf(e) <= ChainManifestA + 1e-9)
+                && deliveredB.All(e => LiquidFuelOf(e) <= ChainManifestB + 1e-9),
+                $"a run delivered more than its recorded cargo\n{trace}");
             Assert.True(Math.Abs(outB - inB) < 1e-6, $"B debited {outB} != B delivered {inB}\n{trace}");
             Assert.True(Math.Abs(depot0 + inA - outB - depotTank.amount) < 1e-6,
                 $"depot {depotTank.amount} != start {depot0} + in {inA} - out {outB}\n{trace}");
