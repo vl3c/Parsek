@@ -88,6 +88,21 @@ namespace Parsek.Tests
             Assert.True(apply > load, file + ": ApplyTo must come after LoadGame");
             Assert.True(use > apply, file + ": ApplyTo must come before " + consumer);
             Assert.Equal(1, Count(text, "GamePersistence.LoadGame("));
+            // The scenario modules of a mod installed after the save, as stock's own loads add them.
+            int wake = text.IndexOf("RewindMissingScenarios.AddTo(game,", StringComparison.Ordinal);
+            Assert.True(wake > load, file + ": the missing scenario modules must be added after LoadGame");
+            Assert.True(use > wake, file + ": the missing scenario modules must be added before " + consumer);
+        }
+
+        [Fact]
+        public void MissingScenarios_LogNamesOnlyTheAddedOnes()
+        {
+            var before = new List<string> { "ParsekScenario", null };
+            Assert.Equal("Re-Fly: scenario modules the save lacked: added=0",
+                RewindMissingScenarios.DescribeAdded("Re-Fly", before, new List<string>(before)));
+            Assert.Equal("Re-Fly: scenario modules the save lacked: added=2 [SCANcontroller, Other]",
+                RewindMissingScenarios.DescribeAdded("Re-Fly", before,
+                    new List<string> { "ParsekScenario", null, "SCANcontroller", "Other" }));
         }
 
         private static int Count(string text, string needle)

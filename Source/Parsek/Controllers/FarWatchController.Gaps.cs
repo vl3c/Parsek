@@ -863,7 +863,7 @@ namespace Parsek
             if (!resolved)
             {
                 source = "trajectory";
-                resolved = host.Positioner.TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), null, endUT, out ghost);
+                resolved = host.Positioner.TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), null, endUT, out ghost, host.LaunchCutForFarWatch(index, rec));
             }
             CelestialBody body = null;
             if (resolved)
@@ -987,7 +987,7 @@ namespace Parsek
             bool betweenLaunches = host.IsMissionBetweenLaunchesForFarWatch(root, rec, ut);
             bool flying = FarWatchGapDecisions.IsCopyFlying(loopUT, rec.StartUT, rec.EndUT, betweenLaunches);
             Vector3d world = Vector3d.zero;
-            bool resolved = flying && host.Positioner.TryResolvePlaybackWorldPosition(root, host.PlaybackTrajectoryForFarWatch(root, rec), null, loopUT, out world);
+            bool resolved = flying && host.Positioner.TryResolvePlaybackWorldPosition(root, host.PlaybackTrajectoryForFarWatch(root, rec), null, loopUT, out world, host.LaunchCutForFarWatch(root, rec));
             CelestialBody body = resolved ? FlightGlobals.getMainBody(world) : null;
             bool onShipBody = ship != null && body != null && ship.mainBody == body;
             double dist = resolved && ship != null ? (world - ship.GetWorldPos3D()).magnitude : double.NaN;

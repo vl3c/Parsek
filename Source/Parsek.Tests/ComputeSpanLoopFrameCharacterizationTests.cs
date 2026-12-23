@@ -472,7 +472,7 @@ namespace Parsek.Tests
                 900.0, 1000.0, 300.0, 100.0, null, 0.0, 1000.0, 0.0, double.NaN));
             // Span start offset and a cut before the phase: decompression adds the cut back.
             Assert.Equal(5000.0 + 200.0 + 50.0, GhostPlaybackLogic.ComputeBoundaryOverlapSecondaryLoopUT(
-                900.0, 1000.0, 300.0, 5000.0 + 900.0, Cuts(5100.0, 50.0), 5000.0, 950.0, 0.0, double.NaN));
+                900.0, 1000.0, 300.0, 850.0, Cuts(5100.0, 50.0), 5000.0, 950.0, 0.0, double.NaN));
         }
 
         [Fact]

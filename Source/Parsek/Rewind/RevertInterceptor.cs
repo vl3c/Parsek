@@ -964,6 +964,7 @@ namespace Parsek
                 }
 
                 DifficultySettingsCarry.ApplyTo(game, liveParameters, "DiscardReFly");
+                RewindMissingScenarios.AddTo(game, "DiscardReFly");
                 HighLogic.CurrentGame = game;
                 return true;
             }

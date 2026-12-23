@@ -955,7 +955,13 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     leg's own tolerance (the PhaseLock allowance on the shifted clock). One
     `seam-endpoint-outside-soi` line per ghost, seam and launch: the raise ends with
     `cycle=o<copy>|u<unit cycle>|r<restarts>` and that token is in its once-only signature, so a hold
-    does not repeat it and the next loop does.
+    does not repeat it and the next loop does. `orbit-behind-seed`: a re-aimed ghost whose drawn orbit
+    still holds the leg before its seed (the icon drive puts a new seed on the orbit on the next physics
+    tick), at most 30 drawn frames in a row; after that the orbit drawn is measured whatever it is.
+  - AT A JOIN, `seam-join pid= recId= cycle= body= verdict=clean|gap gap=<m> tol=1000m recordedUT= liveUT=`:
+    a re-aimed ghost went from one built orbit to the next of the SAME body (the mid-course fold), both
+    read at the instant they meet, so a clock jump over it measures too. It is not a crossing and moves no
+    count above.
   - AT THE CHANGE, `seam-crossing` (`SeamCrossingTracker`, pure; live half
     `MapRenderProbe.SeamCrossing.cs`): both orbits are read at the recorded instant of the change
     (`readAt=seam`) and the distance between them is taken over the smaller finite sphere of the two
@@ -983,13 +989,23 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     the ghost left first; `no-geometry`.
   - The clock an orbit is read on is told from its epoch: moved by the shift, it is read at the live
     instant; still the recorded one (a map vessel's first frame, before the icon drive), at the
-    recorded instant. The bodies always stand where they are at the live instant. An epoch that is
-    neither is never guessed.
+    recorded instant. An epoch that is neither is never guessed.
+  - ONE LIVE INSTANT for the bodies, and the `liveUT=` printed: the change's recorded instant on the clock
+    of the frame drawn around the OUTER body (the one whose sphere is not the measure). The two frames'
+    clocks differ where the loop waits between them. A looped landing waits on the first instant of its
+    planet's leg, and at 10000x the first frame there can be hundreds of seconds into the wait; read then,
+    the planet has moved on from the ship's last place around the Sun, and a clean crossing read
+    `verdict=jump ratio=0.0616` (V3L2 `2026-12-22_2233`). A ship that waits on the OUTER orbit is left
+    behind by its planet for real, and still reads the jump.
   - A flight goes on when the recorded clock has not run back and either its offset from the live clock
     is the same, whatever the launch token, or the loop's own token is (a hold moves the offset). An
     `r` token counts restarts per map vessel, so it names no launch on another one. Ghosts that left the
     map are settled before the frame's ghosts are read, so a vessel replaced within one frame keeps its
-    change.
+    change. A map vessel's offset is registered each half second, so while its clock waits the recorded
+    instant read from it runs on and falls back (25 s at 50x): on one map vessel the loop's own token
+    names the flight across a fall of up to 60 s (twice the reseed interval), as long as the live clock
+    has not run back. A longer fall is a loop restart, under the same token too: the token changes with
+    the live clock, a few frames before the offset does.
   - A RE-AIMED loop's legs do not meet at the recorded instants, so its drawn body, not its clock, says
     which leg it is on. The changes up to the first leg ahead around that body are counted when it is
     drawn, read on that frame (`readAt=frame`) against the ghost's fresh seed; a step over 600 s is
