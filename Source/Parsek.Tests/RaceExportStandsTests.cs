@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Parsek.Tests.Generators;
 using Xunit;
@@ -150,8 +151,9 @@ namespace Parsek.Tests
             a.FlagEvents.Add(Flag(15));
             AddTree("t1", a);
             StandingFlag flag = Assert.Single(Snapshot().Flags);
-            Assert.Equal("a Site Bill Kerman a\nb Squad/Flags/default Mun 1 20 100 0.25 0 -0.5 1 15 ", string.Join(" ", flag.RecordingId, flag.SiteName,
-                flag.PlacedBy, flag.Plaque, flag.FlagUrl, flag.BodyName, flag.Latitude, flag.Longitude, flag.Altitude, string.Join(" ", flag.Rotation), flag.UT, flag.PickupUT));
+            Assert.Equal("a Site Bill Kerman a\nb Squad/Flags/default Mun 1 20 100 0.25 0 -0.5 1 15 ", string.Join(" ", new object[] { flag.RecordingId, flag.SiteName,
+                flag.PlacedBy, flag.Plaque, flag.FlagUrl, flag.BodyName, flag.Latitude, flag.Longitude, flag.Altitude }.Concat(flag.Rotation.Cast<object>())
+                .Concat(new object[] { flag.UT, flag.PickupUT }).Select(v => Convert.ToString(v, CultureInfo.InvariantCulture))));
         }
 
         [Fact]

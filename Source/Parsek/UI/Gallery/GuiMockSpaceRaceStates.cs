@@ -28,7 +28,7 @@ namespace Parsek.UI.Gallery
         internal static void Append(List<GuiMockState> into)
         {
             into.Add(New("spacerace.board.empty", Milestones, "A game nobody has shared anything of yet, two players.",
-                new string[0], () => new RaceInputs().Player("p1", "Valentina", 0, 0).Player(Own, "Bill", 1, 1)));
+                new string[0], () => new RaceInputs().Player("p1", "Val", 0, 0).Player(Own, "Bill", 1, 1)));
             into.Add(New("spacerace.board.opening-tie", Milestones,
                 "Three of four players reach space in the same second and share the first.",
                 new string[0], OpeningDay));
@@ -64,8 +64,8 @@ namespace Parsek.UI.Gallery
 
         private static RaceInputs FourPlayers()
         {
-            return new RaceInputs().Player("p1", "Valentina", 0, 0).Player(Own, "Bill", 1, 1)
-                .Player("p3", "Jebediah the Third of Kerbin", 2, 2).Player("p4", "Bob", 3, 3);
+            return new RaceInputs().Player("p1", "Val", 0, 0).Player(Own, "Bill", 1, 1)
+                .Player("p3", "Jebediah", 2, 2).Player("p4", "Bob", 3, 3);
         }
 
         private static RaceInputs OpeningDay()

@@ -74,10 +74,10 @@ namespace Parsek
             plan = null;
             string raceName, displayName;
             string[] partSets;
-            string bad = RaceNames.Check(request.RaceName, out raceName);
+            string bad = RaceNames.CheckGame(request.RaceName, out raceName);
             if (bad != null)
                 return Refuse(RaceSetupReasons.RaceNamePrefix + bad, out reason);
-            bad = RaceNames.Check(request.DisplayName, out displayName);
+            bad = RaceNames.CheckPlayer(request.DisplayName, out displayName);
             if (bad != null)
                 return Refuse(RaceSetupReasons.DisplayNamePrefix + bad, out reason);
             if (request.Look < 0 || request.Look >= RaceSlots.LookCount)

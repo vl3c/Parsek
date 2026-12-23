@@ -222,7 +222,7 @@ namespace Parsek
                 reason = RaceSetupReasons.With(RaceSetupReasons.Frozen, reason);
             else
             {
-                reason = RaceNames.Check(typedName, out name);
+                reason = RaceNames.CheckPlayer(typedName, out name);
                 if (reason != null)
                     reason = RaceSetupReasons.DisplayNamePrefix + reason;
                 else if (look < 0 || look >= RaceSlots.LookCount)

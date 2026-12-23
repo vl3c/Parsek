@@ -164,7 +164,7 @@ namespace Parsek.Tests.Race
         /// <summary>The saves on disk, for the game's own search.</summary>
         private void WriteSaves(Game19 game)
         {
-            string newer = File.ReadAllText(Repo("harness", "lib", "raceoverlay.py"));
+            string newer = File.ReadAllText(Repo("harness", "lib", "raceoverlay.py")).Replace("\r\n", "\n");
             newer = Regex.Match(newer, "NEWER_RACE_NODE: Tuple\\[str, \\.\\.\\.\\] = \\((.*?)\\)\\n", RegexOptions.Singleline).Groups[1].Value
                 .Replace("\" + RACE_SCENARIO_NAME", RaceFormat.ScenarioModuleName + "\"");
             newer = string.Join("\n", Regex.Matches(newer, "\"([^\"]*)\"").Cast<Match>().Select(m => "\t" + m.Groups[1].Value.Replace("\\t", "\t")));

@@ -21,15 +21,26 @@ namespace Parsek
         private const string SaveNameSeparator = " - ";
 
         /// <summary>
-        /// Null when <paramref name="name"/> may be used, else one of the reasons above.
+        /// Null when <paramref name="name"/> may be a new name of a player, else one of the reasons above.
         /// <paramref name="trimmed"/> is the name as it is stored.
         /// </summary>
-        internal static string Check(string name, out string trimmed)
+        internal static string CheckPlayer(string name, out string trimmed)
+        {
+            return Check(name, RaceText.MaxPlayerNameLength, out trimmed);
+        }
+
+        /// <summary><see cref="CheckPlayer"/>, for the name of a multiplayer game.</summary>
+        internal static string CheckGame(string name, out string trimmed)
+        {
+            return Check(name, RaceText.MaxGameNameLength, out trimmed);
+        }
+
+        private static string Check(string name, int maxLength, out string trimmed)
         {
             trimmed = (name ?? "").Trim();
             if (trimmed.Length == 0)
                 return Empty;
-            if (trimmed.Length > RaceManifestCodec.MaxNameLength)
+            if (trimmed.Length > maxLength)
                 return TooLong;
             return !FitsCfgValue(trimmed) ? Characters : HasInvisible(trimmed) ? Invisible : null;
         }
@@ -95,6 +106,16 @@ namespace Parsek
                 name = BuildSaveName(raceName, displayName, maxLength - number.Length) + number;
             }
             return name;
+        }
+
+        /// <summary>
+        /// A typed text without the half of a two-part character at its end: a text field that is full
+        /// takes the first half and not the second.
+        /// </summary>
+        internal static string WithoutHalf(string typed)
+        {
+            return !string.IsNullOrEmpty(typed) && char.IsHighSurrogate(typed[typed.Length - 1])
+                ? typed.Substring(0, typed.Length - 1) : typed;
         }
 
         internal static string Cut(string text, int length)

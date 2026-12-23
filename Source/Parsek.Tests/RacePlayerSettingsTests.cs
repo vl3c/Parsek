@@ -421,6 +421,7 @@ namespace Parsek.Tests
             // Ana had look 0 first, so Bob is drawn in the first free one: his own Settings say so too.
             shared.WithPlayer(PlayerCfg(PlayerId('b'), "Bob", 0, 1, "2026-12-22T18:40:00Z"));
             Assert.Equal("display-name-empty", SetPlayer(" ", 1));
+            Assert.Equal("display-name-too-long", SetPlayer("Anastasia", 1));
             Assert.Equal("look-invalid", SetPlayer("Vera", 4));
             Assert.Equal("look-invalid", SetPlayer("Vera", -1));
             Assert.Equal("display-name-taken", SetPlayer("ANA", 1));

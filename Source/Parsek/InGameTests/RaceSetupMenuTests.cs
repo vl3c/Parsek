@@ -149,7 +149,7 @@ namespace Parsek.InGameTests
                 yield return Click("Create a game");
                 InGameAssert.AreEqual(RaceSetupPage.CreateGame, dialog.Page, "Create opens its first page");
                 Type(0, "Mun or <b>Bust</b>");
-                Type(1, "Jeb's Garage");
+                Type(1, "Jeb & Co");
                 Type(3, Path.Combine(shared, "missing"));
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.CreateGame, dialog.Page, "Next stays while the folder is missing");
@@ -251,15 +251,15 @@ namespace Parsek.InGameTests
                 CheckSuits(2);
                 InGameAssert.AreEqual(1, Parts(dialog.Popup).OfType<DialogGUILabel>().Count(l => l.text != null
                     && l.text.text.Contains("1 player found.")), "the players are counted once");
-                InGameAssert.IsTrue(Shows("Mun or <b>Bust</b>") && Shows("<b>Vera</b> has it"), "names stand as they were typed");
+                InGameAssert.IsTrue(Shows("Mun or <b>Bust</b>") && Shows("<b>Vera has it"), "names stand as they were typed");
                 InGameAssert.IsTrue(Live("Join"), "a seat is free");
                 CheckFits();
                 yield return Shot("r117-join-2");
 
                 // Other players' names never style our texts.
-                yield return Click("<b>Vera</b>");
+                yield return Click("<b>Vera");
                 InGameAssert.IsTrue(dialog.Popup != null && Live("Start over"), "starting over is asked first");
-                InGameAssert.IsTrue(dialog.Popup.GetComponentsInChildren<TMP_Text>().Any(t => !t.richText && t.text == "Start over as <b>Vera</b>?"),
+                InGameAssert.IsTrue(dialog.Popup.GetComponentsInChildren<TMP_Text>().Any(t => !t.richText && t.text == "Start over as <b>Vera?"),
                     "the question has the name as it was typed");
                 CheckButtons();
                 yield return Shot("r117-start-over");
@@ -591,7 +591,7 @@ namespace Parsek.InGameTests
             DeleteProbes();
             RaceCreatePlan plan;
             string reason;
-            var request = new RaceCreateRequest { RaceName = "Mun or <b>Bust</b>", DisplayName = "Jeb's Garage", SharedFolderPath = "C:\\Sync\\Race" };
+            var request = new RaceCreateRequest { RaceName = "Mun or <b>Bust</b>", DisplayName = "Jeb & Co", SharedFolderPath = "C:\\Sync\\Race" };
             GameParameters difficulty = GameParameters.GetDefaultParameters(Game.Modes.CAREER, GameParameters.Preset.Normal);
             InGameAssert.IsTrue(RaceCreatePlan.TryBuild(request, RaceInstallFacts.Read(Game.Modes.CAREER, difficulty, ParsekTimeFormat.Calendar), out plan, out reason),
                 "the probe race: " + reason);
@@ -621,7 +621,7 @@ namespace Parsek.InGameTests
             string reason;
             var request = new RaceCreateRequest
             {
-                RaceName = "Mun or <b>Bust</b>", DisplayName = "<b>Vera</b>", Look = 2, SharedFolderPath = folder,
+                RaceName = "Mun or <b>Bust</b>", DisplayName = "<b>Vera", Look = 2, SharedFolderPath = folder,
                 EndRealTime = DateTime.UtcNow.AddDays(30), NoRetakes = true,
             };
             GameParameters difficulty = GameParameters.GetDefaultParameters(Game.Modes.CAREER, GameParameters.Preset.Normal);

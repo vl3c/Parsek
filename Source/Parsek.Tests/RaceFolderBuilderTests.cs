@@ -497,14 +497,14 @@ namespace Parsek.Tests
 
         /// <summary>The raw text comes through the readers; whoever shows it cleans it (R3E-18).</summary>
         [Fact]
-        public void ATaggedName_ComesThroughWhole_AndCleansToOneLine()
+        public void ATaggedName_ComesThroughRaw_AndCleansToOneLine()
         {
             RaceFolderBuilder race;
             Standing s = Newest(RaceFault.NameWithTags, out race, out _, out _);
             string joined = RacePlayerFolders.Read(Written(race), InMemoryRaceFolder.RaceId).Players.Single(p => p.PlayerId == race.Players[0].Id).DisplayName;
             foreach (string name in new[] { s.Look.DisplayName, s.VesselNames["a4"], joined })
             {
-                Assert.Contains("<size=80>", name);
+                Assert.Contains("<b>", name);
                 Assert.Contains("\u2028", name);
                 string clean = RaceText.CleanName(name);
                 Assert.DoesNotContain("<", clean);

@@ -13,26 +13,36 @@ namespace Parsek
     {
         internal const string NoText = "(no name)";
 
-        /// <summary>The longest name of a player or race.</summary>
-        internal const int MaxNameLength = 64;
-        /// <summary>The longest name inside a sentence.</summary>
-        internal const int ShortNameLength = 24;
+        /// <summary>For a player whose name leaves nothing to show; no longer than a name may be, so it survives a second cut.</summary>
+        internal const string NoPlayerName = "no name";
+
+        /// <summary>The longest name of a player (owner ruling 2026-12-23), as the text field counts: a two-part character is two.</summary>
+        internal const int MaxPlayerNameLength = 8;
+        /// <summary>The longest name of a multiplayer game.</summary>
+        internal const int MaxGameNameLength = 64;
+        /// <summary>The longest name of a mod, a part or a tech node.</summary>
+        internal const int MaxTitleLength = 64;
         internal const string UnknownDay = "day ?";
 
         /// <summary>The longest name of a vessel or mission.</summary>
         internal const int MaxVesselNameLength = 100;
 
-        /// <summary>A player's or a race's name on one line.</summary>
+        /// <summary>A player's name on one line; the game's is <see cref="TypedGameName"/> or <see cref="CleanGameName"/>.</summary>
         internal static string CleanName(string text)
         {
-            return Clean(text, MaxNameLength, 1);
+            return PlayerName(text, false);
         }
 
-        /// <summary><see cref="CleanName"/>, or <see cref="TypedName"/>, for a sentence: a long one ends in dots.</summary>
-        internal static string ShortName(string text, bool typed = false)
+        /// <summary>The name of a multiplayer game on one line.</summary>
+        internal static string CleanGameName(string text)
         {
-            string name = typed ? TypedName(text) : CleanName(text);
-            return name.Length <= ShortNameLength ? name : name.Substring(0, ShortNameLength - 3).TrimEnd() + "...";
+            return Clean(text, MaxGameNameLength, 1);
+        }
+
+        /// <summary>The name of a mod, a part or a tech node on one line.</summary>
+        internal static string CleanTitle(string text)
+        {
+            return Clean(text, MaxTitleLength, 1);
         }
 
         /// <summary><c>Ana, Bogdan and Carol</c>.</summary>
@@ -55,23 +65,37 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The name with the <c>&lt;</c> and <c>&gt;</c> its player typed: only for a label that reads no
-        /// rich text (<c>richText = false</c>) and is not passed through KSP's <c>Localizer</c>.
+        /// A player's name with the <c>&lt;</c>, <c>&gt;</c> and backslash he typed: only for a label that
+        /// reads no rich text (<c>richText = false</c>) and is not passed through KSP's <c>Localizer</c>.
         /// </summary>
         internal static string TypedName(string text)
         {
-            return Clean(text, MaxNameLength, 1, true);
+            return PlayerName(text, true);
+        }
+
+        /// <summary>The name of a multiplayer game as it was typed, for a label like that of <see cref="TypedName"/>.</summary>
+        internal static string TypedGameName(string text)
+        {
+            return Clean(text, MaxGameNameLength, 1, true);
+        }
+
+        private static string PlayerName(string text, bool typed)
+        {
+            string name = Clean(text, MaxPlayerNameLength, 1, typed);
+            return name == NoText ? NoPlayerName : name;
         }
 
         /// <summary>
         /// The text without <c>&lt;</c> and <c>&gt;</c> (Unity's rich text and KSP's
-        /// <c>&lt;&lt;1&gt;&gt;</c> both read them), without control characters and invisible ones
+        /// <c>&lt;&lt;1&gt;&gt;</c> both read them), without a backslash (<c>Localizer.Format</c>, which every
+        /// stock screen message goes through, makes a line break of one with an n after it: decompiled
+        /// KSP 1.12.5), without control characters and invisible ones
         /// that turn or hide what follows, in at most <paramref name="maxLines"/> lines and
         /// <paramref name="maxLength"/> characters. A tab and a line break too many become a space.
-        /// <see cref="NoText"/> when nothing is left. <paramref name="keepAngles"/> leaves <c>&lt;</c>
-        /// and <c>&gt;</c> in.
+        /// <see cref="NoText"/> when nothing is left. <paramref name="asTyped"/> leaves <c>&lt;</c>,
+        /// <c>&gt;</c> and the backslash in.
         /// </summary>
-        internal static string Clean(string text, int maxLength, int maxLines, bool keepAngles = false)
+        internal static string Clean(string text, int maxLength, int maxLines, bool asTyped = false)
         {
             text = (text ?? "").Replace("\r\n", "\n").Trim();
             var clean = new StringBuilder(Math.Min(text.Length, maxLength));
@@ -89,7 +113,7 @@ namespace Parsek
                         break;
                     clean.Append(c).Append(text[++i]);
                 }
-                else if ((keepAngles || (c != '<' && c != '>')) && !char.IsControl(c) && !char.IsSurrogate(c)
+                else if ((asTyped || (c != '<' && c != '>' && c != '\\')) && !char.IsControl(c) && !char.IsSurrogate(c)
                     && char.GetUnicodeCategory(c) != UnicodeCategory.Format)
                     clean.Append(c);
             }

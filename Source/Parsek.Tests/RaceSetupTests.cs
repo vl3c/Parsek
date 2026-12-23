@@ -156,7 +156,11 @@ namespace Parsek.Tests
             Assert.Equal("race-name-empty", Refused(r => r.RaceName = " "));
             Assert.Equal("display-name-empty", Refused(r => r.DisplayName = null));
             Assert.Equal("race-name-too-long", Refused(r => r.RaceName = new string('a', 65)));
-            Assert.Null(Refused(r => r.RaceName = r.DisplayName = new string('a', 64)));
+            Assert.Null(Refused(r => r.RaceName = new string('a', 64)));
+            Assert.Equal("display-name-too-long", Refused(r => r.DisplayName = "Anastasia"));
+            Assert.Equal("display-name-too-long", Refused(r => r.DisplayName = "Raketen\ud83d\ude80"));
+            Assert.Null(Refused(r => r.DisplayName = " Anastasi "));
+            Assert.Null(Refused(r => r.DisplayName = "Rakete\ud83d\ude80"));
             Assert.Null(Refused(r => r.RaceName = "a=b / c <3"));
             foreach (string bad in new[] { "a{b", "a}b", "http://x", "a\tb", "a\nb", "a\0b", "a\ud83d" })
             {
@@ -206,13 +210,16 @@ namespace Parsek.Tests
             {
                 RaceCreateRequest request = Request();
                 request.RaceName = request.DisplayName = "\u00a0" + name + " ";
+                if (name.Length > RaceText.MaxPlayerNameLength)
+                    request.DisplayName = "Vera";
                 request.SharedFolderPath = "C:\\" + name.Replace("/", "_").Replace("\\", "_");
                 RaceCreatePlan plan;
                 string reason;
                 Assert.True(RaceCreatePlan.TryBuild(request, Install(), out plan, out reason), reason);
                 Assert.Equal(name, Parse(plan.RaceFile).GetValue("name"));
-                Assert.Equal(name, Parse(plan.PlayerFile).GetValue("displayName"));
-                Assert.Equal(name, Parse(plan.LocalFile).GetValue("displayName"));
+                string player = name.Length > RaceText.MaxPlayerNameLength ? "Vera" : name;
+                Assert.Equal(player, Parse(plan.PlayerFile).GetValue("displayName"));
+                Assert.Equal(player, Parse(plan.LocalFile).GetValue("displayName"));
                 Assert.Equal(request.SharedFolderPath, Parse(plan.LocalFile).GetValue("sharedFolderPath"));
             }
         }

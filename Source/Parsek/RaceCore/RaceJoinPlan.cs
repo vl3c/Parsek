@@ -164,7 +164,7 @@ namespace Parsek
             int budget;
             if (!TryGetSaveNameBudget(install, request.SaveName, out budget))
                 return Refuse(RaceSetupReasons.SavePathTooLong, out reason);
-            string raceName = RaceText.CleanName(race.Name);
+            string raceName = RaceText.CleanGameName(race.Name);
             string saveName = request.SaveName ?? (startsOver
                 ? RaceNames.BuildFreshSaveName(raceName, player.DisplayName, budget, isSaveTaken)
                 : RaceNames.BuildSaveName(raceName, player.DisplayName, budget));
@@ -199,7 +199,7 @@ namespace Parsek
             RacePlayerFolders folders = view.Folders;
             player = null;
             string displayName;
-            string bad = RaceNames.Check(request.DisplayName, out displayName);
+            string bad = RaceNames.CheckPlayer(request.DisplayName, out displayName);
             if (bad != null)
                 return Refuse(RaceSetupReasons.DisplayNamePrefix + bad, out reason);
             if (request.Look < 0 || request.Look >= RaceSlots.LookCount)

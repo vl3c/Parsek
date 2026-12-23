@@ -154,7 +154,7 @@ namespace Parsek.Tests
             Assert.Equal(41.5, state.FrontierUT);
             PublicRecording later = state.Recordings[0];
             Assert.Equal("t1 30 41.5 Lander " + Hash + " 2 4",
-                string.Join(" ", later.TreeId, later.StartUT, later.EndUT, later.VesselName, later.PrecHash, later.Format, later.Generation));
+                FormattableString.Invariant($"{later.TreeId} {later.StartUT} {later.EndUT} {later.VesselName} {later.PrecHash} {later.Format} {later.Generation}"));
 
             PublicTree shared = Assert.Single(state.Trees);
             Assert.Equal("Tree t1", shared.Name);

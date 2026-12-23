@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 using Upgradeables;
 
@@ -35,14 +36,24 @@ namespace Parsek
 
         internal void TintNewBuilding(UpgradeableObject building, int level)
         {
-            if (city != null && building != null && building.FacilityTransform != null
-                && building.FacilityTransform.IsChildOf(city.transform))
-            {
-                int plates = TintGrass(building.FacilityTransform.gameObject, standingAt);
-                // Every visit to the Space Center brings each building again.
-                ParsekLog.VerboseRateLimited(GrassTag, "grass-new-building", "Grass tinted on a new model: building="
-                    + building.name + " plates=" + plates, 30.0);
-            }
+            if (city != null && building != null)
+                TintIfPartOfTheCity(building);
+        }
+
+        /// <summary>
+        /// The Unity calls of <see cref="TintNewBuilding"/>, apart: a unit test runs that one, and on
+        /// Windows .NET a method that calls Unity cannot even be compiled outside the game.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void TintIfPartOfTheCity(UpgradeableObject building)
+        {
+            Transform model = building.FacilityTransform;
+            if (model == null || !model.IsChildOf(city.transform))
+                return;
+            int plates = TintGrass(model.gameObject, standingAt);
+            // Every visit to the Space Center brings each building again.
+            ParsekLog.VerboseRateLimited(GrassTag, "grass-new-building", "Grass tinted on a new model: building="
+                + building.name + " plates=" + plates, 30.0);
         }
 
         private static int TintGrass(GameObject root, SiteRow site)

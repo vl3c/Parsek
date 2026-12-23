@@ -61,11 +61,6 @@ namespace Parsek
             return RaceText.TypedName(player.DisplayName);
         }
 
-        private static string ShortName(RacePlayerBlock player)
-        {
-            return RaceText.ShortName(player.DisplayName, true);
-        }
-
         /// <summary>One character for each thing said against a date; the hover says it in words.</summary>
         internal static string Marks(ClaimStatus marks)
         {
@@ -118,7 +113,7 @@ namespace Parsek
         private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string others)
         {
             var text = new StringBuilder();
-            text.Append(ShortName(view.Players[date.Player])).Append(", ").Append(RaceText.DayAndTime(date.When)).Append('.');
+            text.Append(Name(view.Players[date.Player])).Append(", ").Append(RaceText.DayAndTime(date.When)).Append('.');
             if (date.Holds)
                 text.Append(' ').Append(HoldsSentence(view, date));
             ClaimStatus marks = date.Entry.Marks;
@@ -168,7 +163,7 @@ namespace Parsek
 
         private static string HoldsSentence(SpaceRaceView view, RaceDateView date)
         {
-            List<string> others = date.Row.Holders.FindAll(p => p != date.Player).ConvertAll(p => ShortName(view.Players[p]));
+            List<string> others = date.Row.Holders.FindAll(p => p != date.Player).ConvertAll(p => Name(view.Players[p]));
             return others.Count == 0 ? "First: " + date.Row.Share.ToDisplay() + " points."
                 : "First in the same second as " + RaceText.Listed(others) + ": " + date.Row.Share.ToDisplay() + " points each.";
         }
@@ -232,7 +227,7 @@ namespace Parsek
         {
             string shared = player.SharedAt == null ? NeverShared : "Shared " + Ago(utcNow - player.SharedAt.Value) + ".";
             string text = player.IsLocal ? "You. " + shared
-                : shared + " Tick to see " + ShortName(player) + "'s flights, from the next scene on.";
+                : shared + " Tick to see " + Name(player) + "'s flights, from the next scene on.";
             RaceDisclosure differs = player.Disclosure;
             List<string> mods = differs.Mods.Extra.Select(m => m + " added").Concat(differs.Mods.Missing.Select(m => m + " missing"))
                 .Concat(differs.Mods.OtherVersion.Select(m => m + " other version")).Take(DifferencesNamed).ToList();

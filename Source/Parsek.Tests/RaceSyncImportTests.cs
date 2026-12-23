@@ -826,9 +826,9 @@ namespace Parsek.Tests
             race.Players[0].With(RaceFault.NameWithTags);
             WriteShared();
             Poll();
-            Assert.Contains("<size=80>", VerdictOf(Ana).Shared.Look.DisplayName);
+            Assert.Contains("<b>", VerdictOf(Ana).Shared.Look.DisplayName);
             string said = Assert.Single(messages);
-            Assert.Equal("size=80color=redAna bFirst/b joined the race", said);
+            Assert.Equal("b Ana joined the race", said);
         }
 
         // ------------------------------------------------------------------ what holds it, and the board after it

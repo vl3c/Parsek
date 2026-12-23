@@ -309,6 +309,26 @@ namespace Parsek.Tests
             Assert.Null(RaceSlots.ResolveClashes(new[] { P('a', 0, 0, 0) }, InMemoryRaceFolder.PlayerId('e'), false));
         }
 
+        /// <summary>
+        /// Two players named before the limit was eight, alike in the first eight: nobody takes the name again,
+        /// and the two keep their own seats and looks, because a player is his id.
+        /// </summary>
+        [Fact]
+        public void TwoWithTheSameCutName_StayTwoPlayers()
+        {
+            var shared = new InMemoryRaceFolder()
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('a'), "Alexandra", 0, 0, "2026-12-22T18:00:00Z"))
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('b'), "Alexandru", 1, 1, "2026-12-22T18:05:00Z"));
+            List<PlayerManifest> players = RacePlayerFolders.Read(shared, InMemoryRaceFolder.RaceId).Players, ignored;
+            List<PlayerManifest> seats = RaceSlots.RacePlayers(players, out ignored);
+            Assert.Equal(new[] { "Alexandr", "Alexandr" }, seats.Select(p => p.DisplayName));
+            Assert.Equal(new[] { 0, 1 }, seats.Select(p => p.Look));
+            Assert.Empty(ignored);
+            Assert.NotNull(RaceSlots.WhoHasName(players, "Alexandr", null));
+            Assert.Same(seats[1], RaceSlots.WhoHasName(seats, "Alexandr", seats[0].PlayerId));
+            Assert.Empty(shared.Writes);
+        }
+
         [Theory]
         [InlineData("Vera", true)]
         [InlineData("  vERA ", true)]

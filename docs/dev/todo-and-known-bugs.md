@@ -2043,7 +2043,7 @@ The Tracking Station shows the same icons and lists the rivals (R3W-20, `ParsekT
 A rival's row in that list has its icon in the player's color too (owner ruling 2026-12-23, `GhostTrackingRowColorPatch`);
 own icons keep stock's grey. The white suit's player color is light purple, since white icons were close to that grey, and a
 rival's name stands in place of the word Ghost (`Ana: Kerbal X`; both owner rulings of 2026-12-23, design 7.4). A player's name
-gets a limit of 8 characters (same ruling; design 7.2), built with the setup screens.
+has at most 8 characters (same ruling; design 7.2): MP-PLAYER-NAME-LENGTH.
 
 Decided in it:
 
@@ -2343,6 +2343,46 @@ In the same change:
 Gates: `SettingsWindowHeightFitTests`, `RaceSetupDialogTests`, `SettingsWindowTextTests`,
 `TestCommandUiWindowStateTests`, `Race19LaneLogTests`; in game `RaceSetupMenu` (RACE-21) checks the
 message. Owed: RACE-19 again, for its `r19-settings-*` pictures, and RACE-21.
+
+## MP-PLAYER-NAME-LENGTH: a player's name has at most 8 characters [BUILT 2026-12-23, branch `mp/r1-player-name-8`; owner ruling 2026-12-23, design 7.2]
+
+What: `RaceText.MaxPlayerNameLength` is 8; the game's name keeps 64 (`MaxGameNameLength`). The name field of
+Create, Join and Settings stops there, the empty field and the Settings page say so, and
+`RaceNames.CheckPlayer` refuses a longer new name for the pages and the seam alike
+(`display-name-too-long`). Characters count as KSP's text field counts them, so a rocket sign is two, and
+none is ever cut in half.
+
+A longer name from before the ruling is never refused. `RaceManifestCodec.TryReadPlayerName` is the one
+reader of a player's name (`player.cfg`, `local.cfg`, a standing's LOOK) and cuts it; no file of another
+player is written. The player's own `local.cfg` and next standing get the short name when they are written
+next; his join record is written once, at the join, and keeps the long one.
+
+Two players whose names are alike in the first eight characters stay two players: seats, looks, ticks and
+points go by the player id. Both read the same, told apart by color and column, until one of them takes
+another name in Settings. Nobody new can take a name that is shown already.
+
+Which call for which text: `CleanName` / `TypedName` for a player's name, `CleanGameName` /
+`TypedGameName` for the game's, `CleanTitle` for a mod, a part or a tech node. The cleaned ones also drop
+the backslash: a stock screen message goes through `Localizer.Format`, which makes a line break of `\n`
+and a character of `\u0041` (decompiled KSP 1.12.5). A player with no printable name is "no name".
+
+Gates: `RaceTextTests`, `RaceNameLengthTests`, `PlayerManifestCodecTests.ALongName_IsCut_InEveryFile`,
+`RaceSlotsTests.TwoWithTheSameCutName_StayTwoPlayers`, `RaceCreatePlanTests`, `RacePlayerSettingsTests`; in
+game `RaceSetupMenu` (RACE-21). Owed: RACE-21 again, for the hint in the name field.
+
+## ~~MP-WINDOWS-ONLY-TEST-FAULTS~~: ten tests red on the owner's PC and green in CI [FIXED 2026-12-23, branch `mp/r1-player-name-8`; tests only, but for two Unity calls moved into helpers of their own]
+
+- a decimal comma: `RaceExportSourceTests.TheFlightsThatCount_AndNoOther` prints its numbers invariantly, and
+  so do two more that a run of the race classes under a Romanian culture found, in `StandingCodecTests` and
+  `RaceExportStandsTests`;
+- `RaceLaunchRulesTests.RaceScenarioLoad_SwitchesTheOptionOff` made a `GameParameters`, whose static
+  constructor calls Unity: `ParsekRaceLaunchHold.DifficultyOverrideForTesting` gives the settings instead;
+- `Race19LaneLogTests` reads `raceoverlay.py` with either line end;
+- `SinglePlayerInertnessTests` runs `RaceSitesWorld.TintNewBuilding`, whose Unity calls now sit in a
+  `NoInlining` helper. A scan of every method the race classes compile, on the Release build, found one more
+  race method that calls Unity itself, `RaceSetupDialog.ReadFields`: the same cure;
+- `test_dock_neighbours_fixtures.py`: Windows and Linux round sine and cosine differently, so the six orbit
+  elements are compared within 1e-9 and every other byte exactly (`same_bytes_but_rounding`).
 
 ## MP-SETTINGS-SECTION: the Multiplayer section in Settings [BUILT 2026-12-23, branch `mp/r1-18-settings-section`; multiplayer R1-18, design 7.2; in-game proof owed]
 
