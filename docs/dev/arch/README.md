@@ -745,7 +745,7 @@ lower layers.
 | --- | --- | --- |
 | floor | LogIO, Config, Core, Trajectory | the vocabulary every module leans on: logging and file I/O, settings, the Core kernel files, the trajectory math and data |
 | model | Recording, GameActions, Crew, RaceCore | the persistent model: recordings and their store, the ledger, the kerbal state the ledger books (`KerbalsModule`), the race mark and its formats (`RaceLink`) |
-| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceWorld | what the mod does with the model |
+| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceExport, RaceWorld | what the mod does with the model |
 | presentation | UI, Timeline | the windows and the timeline rows they show |
 | entry | Controllers, Patches | what KSP calls: the scene controllers (the composition roots that build the windows) and the Harmony patches |
 
@@ -859,31 +859,31 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 473 | 1% | 0% | 1% | 23,614 | 1% | 0% | 0 |
-| Core * | 316 | 5% | 2% | 3% | 15,865 | 6% | 2% | 14 |
+| RaceCore * | 364 | 1% | 0% | 1% | 17,006 | 2% | 0% | 0 |
+| Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 317 | 9% | 5% | 3% | 12,849 | 12% | 8% |  |
-| RaceExport | 103 | 8% | 1% | 7% | 6,206 | 17% | 0% |  |
+| RaceExport | 109 | 7% | 1% | 6% | 6,556 | 16% | 0% |  |
 | Trajectory * | 377 | 17% | 13% | 3% | 27,298 | 19% | 8% | 80 |
-| Missions * | 1,396 | 10% | 4% | 6% | 126,854 | 21% | 4% | 174 |
-| Timeline * | 127 | 9% | 0% | 9% | 9,617 | 25% | 0% | 5 |
-| RaceWorld | 317 | 25% | 19% | 6% | 16,542 | 30% | 22% |  |
-| Reaim * | 477 | 10% | 5% | 5% | 34,076 | 30% | 15% | 60 |
-| GameActions | 2,877 | 19% | 9% | 10% | 202,059 | 31% | 16% |  |
-| Logistics | 1,538 | 17% | 6% | 11% | 139,902 | 31% | 10% |  |
-| Recording | 4,592 | 21% | 14% | 7% | 360,963 | 31% | 19% |  |
+| Missions * | 1,385 | 10% | 4% | 6% | 125,019 | 20% | 4% | 174 |
+| Timeline * | 127 | 9% | 0% | 9% | 9,587 | 25% | 0% | 5 |
+| GameActions | 2,748 | 19% | 9% | 10% | 195,919 | 30% | 16% |  |
+| Logistics | 1,538 | 17% | 6% | 11% | 139,901 | 31% | 10% |  |
+| Recording | 4,584 | 21% | 14% | 7% | 360,688 | 31% | 19% |  |
+| RaceWorld | 328 | 24% | 16% | 8% | 16,842 | 31% | 20% |  |
+| Reaim * | 400 | 9% | 4% | 6% | 27,560 | 32% | 15% | 42 |
 | SwitchIntent | 94 | 26% | 5% | 20% | 9,073 | 32% | 1% |  |
-| MapRender | 846 | 15% | 7% | 9% | 35,478 | 34% | 19% |  |
-| Rewind | 1,394 | 20% | 8% | 12% | 121,908 | 34% | 12% |  |
+| MapRender | 840 | 15% | 7% | 8% | 34,977 | 34% | 20% |  |
+| Rewind | 1,392 | 20% | 8% | 12% | 121,718 | 34% | 11% |  |
 | Crew | 372 | 23% | 17% | 6% | 30,168 | 37% | 21% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
-| Display | 381 | 23% | 19% | 5% | 33,772 | 48% | 42% |  |
-| Ghost | 4,508 | 33% | 24% | 9% | 348,242 | 56% | 45% |  |
-| UI | 2,673 | 37% | 25% | 12% | 147,487 | 57% | 43% |  |
-| Controllers | 5,321 | 42% | 29% | 13% | 390,377 | 63% | 47% |  |
+| Display | 380 | 23% | 19% | 5% | 33,678 | 48% | 42% |  |
+| UI | 2,446 | 35% | 23% | 13% | 136,821 | 56% | 41% |  |
+| Ghost | 4,373 | 33% | 24% | 9% | 336,507 | 56% | 46% |  |
+| Controllers | 5,290 | 42% | 28% | 13% | 389,751 | 63% | 47% |  |
 | Config | 126 | 36% | 16% | 20% | 4,050 | 65% | 13% |  |
-| Patches | 1,287 | 66% | 49% | 17% | 57,350 | 80% | 65% |  |
-At the pin: 333 leaks in 151 methods, 51 seam calls.
-The live things leaked to most: `CelestialBody` 59, `UnityEngine.Object` 53, `Orbit` 51, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
+| Patches | 1,263 | 66% | 49% | 17% | 56,743 | 80% | 65% |  |
+At the pin: 315 leaks in 141 methods, 45 seam calls.
+The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
 (`atlas.toml`) first and the share second: a module whose job is the live
@@ -914,8 +914,9 @@ rules is headless however long its leak list.
   leaks.
 - **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
   the codecs of the mark and of the race files over ConfigNode, the race
-  format constants, the seat rules, the folder ports, the checks and the plan
-  of a new race, the child handler contract, the race gate's decision, the
+  format constants, the seat rules, the folder ports, the exchange's file
+  names, hashes, standings and public state, the scan of the player's own standings, the
+  checks and the plan of a new race, the child handler contract, the race gate's decision, the
   race freeze and the look table. It names no game type and has no leaks. Only
   the floor, the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).

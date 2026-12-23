@@ -236,7 +236,7 @@ namespace Parsek.Tests.Generators
             try
             {
                 missions.ForEach(mission => Commit(mission, save));
-                Export(new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf), RaceFolderBuilder.Utc(stamp));
+                Export(new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree), RaceFolderBuilder.Utc(stamp));
             }
             finally
             {

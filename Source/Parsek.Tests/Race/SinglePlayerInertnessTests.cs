@@ -220,6 +220,21 @@ namespace Parsek.Tests.Race
                 }
             },
             {
+                "ParsekRaceScenario.Start", new Entry
+                {
+                    Ungated = "adds the module's one handler; stock builds this module only from a race mark's proto",
+                    Invoke = v => v.Module.Start(),
+                }
+            },
+            {
+                "ParsekRaceScenario.EndSync", new Entry
+                {
+                    Ungated = "ends the exchange of the attached session, whatever the gate says by then; none outside an active race",
+                    Invoke = v => typeof(ParsekRaceScenario).GetMethod("EndSync", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .Invoke(v.Module, new object[] { GameScenes.MAINMENU }),
+                }
+            },
+            {
                 "ParsekRaceScenario.OnDestroy", new Entry
                 {
                     Ungated = "drops the session its own load opened, whatever the gate says by then; none outside an active race",

@@ -285,8 +285,8 @@ went.
 | R3E-13 | Record a vessel's end outside a recording (... | M | R3E-06, R3E-12 | - | - | - | in-game | - | 1 |
 | R3E-14 | The stand query (A2) and the LEFTOVERS block | M | R3E-04, R3E-12 | - | - | - | no | - | 4 |
 | R3E-15 | Disclosure facts | S | R3E-04, R3E-06, R1-03, R1-10 | - | - | - | no | - | 4 |
-| R3E-16 | The main-thread transport and the copy-out | M | R3E-04, R1-08, R1-10, T-02 | - | - | - | no | - | 4 |
-| R3E-17 | Sync ticks, and what holds an import or a withdrawal back | M | R3E-16, R3E-27, R1-25 | - | - | - | no | - | 5 |
+| R3E-16 | The main-thread transport and the copy-out | M | R3E-04, R1-08, R1-10, T-02 | - | - | - | no | - | 4 (in review, #3524) |
+| R3E-17 | Sync ticks, and what holds an import or a withdrawal back | M | R3E-16, R3E-27, R1-25 | - | - | - | no | - | 5 (in review) |
 | R3E-18 | Import: copy-in, completeness and the verdict | M | R3E-16, R3E-22, R1-08, R1-09, T-16 | - | R1-11 (writes the false; `RaceText`) | - | no | - | 5 |
 | R3E-19 | Witness log, chain, receipts and the neutra... | M | R3E-18, T-18 | - | - | - | no | - | 6 |
 | R3E-20 | Self-heal of the own subfolder | M | R3E-16, R3E-19, R3E-22, R3E-29, T-18 | - | - | r3e Q1 (answered: b) | no | - | 7 |
@@ -296,7 +296,7 @@ went.
 | R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | 8 |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | M | R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18, R3E-19, R1-20, R1-22 | - | - | - | no | - | 7 |
 | R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | 2 (in review, #3491) |
-| R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | 4 |
+| R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | 4 (in review, #3525) |
 | R3E-28 | The self-proof line of a standing | S | R3E-01 | - | - | - | no | R3E-04 | 3 (in review, #3497) |
 | R3E-29 | The own shared history comes back from the folder | S | R3E-11, R3E-16, R3E-18 | - | - | - | no | - | 6 |
 | R3E-30 | A shared file cannot unpack to more than it says | S | go | - | - | - | no | - | merged #3440 |
@@ -666,7 +666,7 @@ PRs at the same time unless the row says the edits are disjoint.
 | `RacePorts.cs`, `RaceFolder.cs`, `RaceIds.cs`, `RaceTimestamp.cs`, `RaceManifest.cs` | R1-08, R1-09, R1-10, R1-11, R1-19 (the content keys in the manifest and link codecs), then R3E-01 | r1 :846-848; r3e :957-958 |
 | `RaceCore/RaceSlots.cs` | R1-09, then R1-27 (`MoveToSlot`) | r1 R1-27 |
 | `UI/RaceSetupDialog.cs`, `ParsekRaceMenu.cs` | R1-14, then R1-15, R1-17, R1-26 (one method per page, side by side), then R1-18 (the folder-only mode) and R1-20 (the content warning, whichever lands last adds it) | r1 section 5 |
-| `RaceFolderCheck.cs`, `RaceSharedFolder.cs` | R1-10, R3E-01, R3E-16 | r3e :958-959 |
+| `RaceFolderCheck.cs`, `RaceSharedFolder.cs` | R1-10, R3E-01 | r3e :958-959 |
 | `RaceWorld/RaceRuntime.cs` | R1-08, R3W-08, R4-09, R4-10, R4-11 or R3W-26 (first to land), R6-06, R6-12 | r4 :812-814 |
 | `RaceSync.cs`, `RaceSyncDriver.cs` (and `RaceSync.Import.cs`) | R3E-01, R3E-02, R3E-04, R3E-27, R3E-16, R3E-18 (with R3E-22), R3E-17, R3E-29, R3E-20, R3E-25 (the import check), then R4-04, R4-07, R4-09, R6-10 | r3e :955-956; r4 :817-819 |
 | the standing codec (`StandingCodec.cs`, `Standing.cs`, `PublicState.cs`, `StandingRows.cs`) | R3E-01 (with R3E-02), R3E-04 (with R3E-28), R3E-27, the block tasks R3E-10, R3E-11, R3E-14, R3E-15, R3E-22 one at a time, R3E-09, R3E-25, then R6-01 (the tool view) | r3e :951-952, :957; r4 :818 |

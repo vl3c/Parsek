@@ -8,9 +8,8 @@ using UnityEngine;
 namespace Parsek
 {
     /// <summary>
-    /// The race gate's host (multiplayer plan R1-04): the one process-lifetime race addon and the
-    /// one race handler of <c>onGameSceneLoadRequested</c>. It decides <see cref="RaceGate"/> twice
-    /// per scene.
+    /// The race gate's host (multiplayer plan R1-04): the one process-lifetime race addon. It
+    /// decides <see cref="RaceGate"/> twice per scene.
     ///
     /// <para>At the request, before anything of the new scene exists, from the game being ENTERED:
     /// the flight cache for a resumed flight (<see cref="EntersFlightCache"/>), the game stock has
@@ -32,8 +31,8 @@ namespace Parsek
     /// plan R2-08).</para>
     ///
     /// <para>It starts the exchange of each scene's session and gives it a part of each frame
-    /// (<see cref="RaceSyncDriver"/>), and keeps what the exchange remembers of the save across its
-    /// scenes.</para>
+    /// (<see cref="RaceSyncDriver"/>; <see cref="ParsekRaceScenario"/> ends it with the scene),
+    /// and keeps what the exchange remembers of the save across its scenes.</para>
     ///
     /// <para>In a single-player game it adds nothing to the save and logs one line per scene.</para>
     /// </summary>
@@ -87,6 +86,8 @@ namespace Parsek
         private SyncMemory syncMemory;
         private RaceExportSource exportSource;
         private string syncKey;
+        private IRaceTransport transport;
+        private string transportKey;
 
         public void Awake()
         {
@@ -126,7 +127,7 @@ namespace Parsek
         {
             requestSerial++;
             if (scene == GameScenes.MAINMENU)
-                syncKey = null;
+                syncKey = transportKey = null;
             DecideAtRequest(scene, scene == GameScenes.MAINMENU
                 ? default(GameFacts)
                 : Entered(scene, announced, announcedFrame == Time.frameCount, ReadEnteredGame(scene)));
@@ -217,38 +218,41 @@ namespace Parsek
             RaceFreeze.WritesAllowed(out _);
             if (session == null)
                 yield break;
-            StartSync(session, scene, game.SaveFolder);
-            while (session.Sync.Step())
+            StartSync(session, game.SaveFolder, scene == GameScenes.FLIGHT, CameFromSave(ParsekScenario.Instance?.LoadedAs));
+            // For as long as the scene lasts: there is a poll every minute, and more to share after each commit.
+            while (serial == requestSerial && RaceSession.Current == session)
             {
+                session.Sync.Step();
                 yield return null;
-                if (serial != requestSerial || RaceSession.Current != session)
-                    yield break;
             }
         }
 
         /// <summary>
-        /// Not in flight: a quickload or a mission flown on takes that mission's flights out of the
-        /// committed ones until the merge, and rivals would be told that they are gone.
+        /// Whether a load of this kind can have brought an older timeline in. A scene change cannot, nor a
+        /// revert or a rewind: they keep what was committed.
         /// </summary>
-        internal static bool SharesIn(GameScenes scene)
+        internal static bool CameFromSave(LoadKind? loadedAs)
         {
-            return scene != GameScenes.FLIGHT;
+            return loadedAs == LoadKind.Cold || loadedAs == LoadKind.QuickloadFlight;
         }
 
-        /// <summary>A scene that shares nothing still has what the last one worked out.</summary>
-        internal void StartSync(RaceSession session, GameScenes scene, string saveFolder)
+        internal void StartSync(RaceSession session, string saveFolder, bool inFlight, bool loadedSave)
         {
             string key = saveFolder + "|" + session.Link.RaceId + "|" + session.Link.PlayerId;
             if (key != syncKey)
             {
                 syncMemory = new SyncMemory();
-                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf);
+                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree);
                 syncKey = key;
             }
-            if (SharesIn(scene))
-                session.StartSync(exportSource, syncMemory, LiveBodyNames());
-            else
-                session.Sync.Recall(syncMemory);
+            // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
+            key += "|" + session.Local?.SharedFolderPath;
+            if (key != transportKey)
+            {
+                transport = session.OpenTransport();
+                transportKey = key;
+            }
+            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), inFlight, loadedSave);
         }
 
         /// <summary>As the ledger writes them in a milestone's id; null with no game's bodies.</summary>
@@ -264,6 +268,12 @@ namespace Parsek
                 // No live game (a headless host).
                 return null;
             }
+        }
+
+        /// <summary>The mission that is being flown, or null.</summary>
+        internal static RecordingTree FlownTree()
+        {
+            return ParsekFlight.Instance?.ActiveTreeForSerialization;
         }
 
         /// <summary>Of a body of the loaded game; 0 for a name it does not have.</summary>

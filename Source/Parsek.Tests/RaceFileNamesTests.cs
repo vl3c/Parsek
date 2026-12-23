@@ -70,6 +70,7 @@ namespace Parsek.Tests
         [InlineData("000005.sync-conflict-20261222-101010-ABCDEFG.pstd", "conflict-copy")]
         [InlineData("000005.pstd.0a1b2c3d.tmp", "temp")]
         [InlineData("000005.pstd.bak.1", "temp")]
+        [InlineData("000005.pstd.parsek-part", "temp")]
         [InlineData("~syncthing~000005.pstd.tmp", "temp")]
         [InlineData("5.pstd", "unknown")]
         [InlineData("0000005.pstd", "unknown")]
@@ -126,6 +127,8 @@ namespace Parsek.Tests
             Assert.Equal(("/Parsek/Race/rivals/p_0123456789/incoming/" + file).Length, RacePaths.LongestLocalPath);
             Assert.Equal(".12345678".Length + FileIOUtils.SafeWriteTempSuffix.Length, RacePaths.TemporarySuffixLength);
             Assert.Equal("own/standings/000007.pstd", RacePaths.OwnStanding(7));
+            string tree = RaceFileNames.Payload(new string('x', 40), Hash, ".cfg") + RaceFileNames.PartSuffix;
+            Assert.InRange(("/" + RacePaths.SharedTrees(RaceIds.NewPlayerId()) + "/" + tree).Length, 0, RacePaths.LongestSharedPath);
         }
 
         [Fact]

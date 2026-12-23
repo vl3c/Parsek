@@ -138,8 +138,9 @@ A:classification
 C:LoadClassificationFacts
 C:ctx.Classify
 C:RewatchSession.OnScenarioLoad
-C:LogLoadClassification
+A:LoadedAs
 C:LoadReconcilePolicy.ToLoadKind
+C:LogLoadClassification
 A:initialLoadDone
 C:InSessionStagedStateHandoff.Drop
 C:ParsekLog.Verbose
@@ -317,6 +318,7 @@ S:$"hasOrphanedLimboTree={hasOrphanedLimboTree}"
 A:refinedLoadKind
 C:LoadReconcilePolicy.ClassifyRefined
 A:ctx.RefinedLoadKind
+A:LoadedAs
 C:LogLoadClassification
 C:CheckLoadedSaveStamp
 A:loadedWorldUT
