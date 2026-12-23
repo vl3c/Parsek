@@ -7,7 +7,7 @@ tier = "operator"
 #
 # WHAT IT DOES. At the main menu the one cell of the category RaceDev writes
 # race-content-dump.cfg into the KSP folder of the flown copy: the tech tree, every part's
-# gameplay values as numbers and hashes, upgrades, experiments, bodies. It is flown three
+# gameplay values as numbers and hashes, upgrades, experiments, bodies, resources. It is flown three
 # times when a race content table is made: the profile as provisioned, the same with ReStock
 # in GameData, the same with ReStock and ReStock+. The steps, and what to do with the three
 # files: docs/dev/plans/multiplayer/r1-mode-and-setup.md, R1-19, "Making the table".

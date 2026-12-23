@@ -17,7 +17,7 @@ namespace Parsek.InGameTests
         internal const string DumpFileName = "race-content-dump.cfg";
 
         [InGameTest(Category = "RaceDev", Scene = GameScenes.MAINMENU,
-            Description = "Writes race-content-dump.cfg (the tech tree, every part's gameplay values as numbers and "
+            Description = "Writes race-content-dump.cfg (the tech tree, the resources, every part's gameplay values as numbers and "
                 + "hashes) into the KSP folder, and says how this install stands against the newest race content table.")]
         public void DumpRaceContent()
         {
@@ -43,10 +43,19 @@ namespace Parsek.InGameTests
                     s.InSpaceLowDataValue, s.InSpaceHighDataValue, s.RecoveryValue);
             }
 
+            // As the game holds them: of two definitions of one name stock keeps the first (PartResourceDefinitionList.Add).
+            var resources = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (PartResourceDefinition r in PartResourceLibrary.Instance.resourceDefinitions)
+                resources[GameplayFingerprint.Clean(r.name)] = RaceContentTable.ResourceValues(r.density, r.unitCost, r.specificHeatCapacity,
+                    r.resourceFlowMode.ToString(), r.resourceTransferMode.ToString());
+            foreach (KeyValuePair<string, string> r in resources.OrderBy(r => r.Key, StringComparer.Ordinal))
+                dump.AddResource(r.Key, r.Value);
+
             RaceContentTable table = null;
             string id = RaceContentTables.CurrentId;
             if (id != null)
                 RaceContentTables.TryGet(id, out table);
+            HashSet<string> changedResources = table?.ChangedResources(resources);
             var stock = new Dictionary<string, bool>(StringComparer.Ordinal);
             var changed = new List<string>();
             int parts = 0, unlisted = 0;
@@ -59,7 +68,7 @@ namespace Parsek.InGameTests
                 RaceContentPart known = null;
                 if (table != null && !table.Parts.TryGetValue(part.name, out known))
                     unlisted++;
-                RacePartMatch match = known?.Match(values, part.TechRequired ?? "", part.entryCost);
+                RacePartMatch match = known?.Match(values, part.TechRequired ?? "", part.entryCost, changedResources);
                 if (match != null && match.Changes.Count + match.ChangedVariants.Count > 0)
                     changed.Add(part.name + "(" + string.Join(",", match.Changes.Concat(match.ChangedVariants)) + ")");
             }

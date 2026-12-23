@@ -40,6 +40,12 @@ namespace Parsek
         internal readonly List<ValueGroup> Modules = new List<ValueGroup>();
         /// <summary>Only the variants that change a value.</summary>
         internal readonly List<ValueGroup> Variants = new List<ValueGroup>();
+        /// <summary>
+        /// The resources it holds, burns, makes or takes, by name. They are in no hash: what a
+        /// resource itself is (its density, say) stands in the table's own lines
+        /// (<see cref="RaceContentTable.ChangedResources"/>).
+        /// </summary>
+        internal readonly HashSet<string> Resources = new HashSet<string>(StringComparer.Ordinal);
 
         internal string Hash => ValueGroup.HashOf(Part);
     }
@@ -52,11 +58,22 @@ namespace Parsek
     /// </summary>
     internal static class GameplayFingerprint
     {
-        // Angular drag, the drag model and the size a drag cube is measured at, beside the two limits.
+        // Each is a field of stock's Part under that name (decompiled PartLoader.ApplyPartValue), but
+        // dragModelType, a second key for dragModel.
         private static readonly string[] PartKeys =
         {
             "mass", "CrewCapacity", "maxTemp", "skinMaxTemp", "crashTolerance",
-            "dragModelType", "maximum_drag", "minimum_drag", "angularDrag", "rescaleFactor",
+            // Drag and lift: beside the two limits the size a drag cube is measured at, and whether the
+            // part has a body of its own at all (without one it has no drag).
+            "dragModelType", "dragModel", "maximum_drag", "minimum_drag", "angularDrag", "rescaleFactor",
+            "PhysicsSignificance", "bodyLiftMultiplier", "bodyLiftOnlyUnattachedLift", "buoyancy",
+            "CoMOffset", "CoPOffset", "CoLOffset",
+            // How much heat gets in, is held and is given off: with these a heat limit is never reached.
+            "thermalMassModifier", "skinThermalMassModifier", "skinMassPerArea", "heatConductivity",
+            "heatConvectiveConstant", "emissiveConstant", "absorptiveConstant", "skinInternalConductionMult",
+            "skinSkinConductionMult", "radiatorMax", "radiatorHeadroom",
+            // What breaks it, and whether fuel flows through.
+            "breakingForce", "breakingTorque", "gTolerance", "maxPressure", "fuelCrossFeed", "NoCrossFeedNodeKey",
         };
 
         private sealed class ModuleKeys
@@ -73,13 +90,26 @@ namespace Parsek
             {
                 return new ModuleKeys { Values = from.Values.Concat(values).ToArray(), Curves = from.Curves, Resources = from.Resources };
             }
+
+            /// <summary>The values and the rates of what it uses.</summary>
+            internal static ModuleKeys Using(params string[] values)
+            {
+                return new ModuleKeys { Values = values, Resources = RateNodes };
+            }
+
+            internal static ModuleKeys Of(params string[] values)
+            {
+                return new ModuleKeys { Values = values };
+            }
         }
 
-        private static readonly string[] RateNodes = { "INPUT_RESOURCE", "OUTPUT_RESOURCE", "REQUIRED_RESOURCE", "RESOURCE" };
+        private static readonly string[] RateNodes = { "INPUT_RESOURCE", "OUTPUT_RESOURCE", "REQUIRED_RESOURCE", "RESOURCE", "RESOURCE_PROCESS" };
         private static readonly string[] PropellantNodes = { "PROPELLANT" };
-        // Whether a propellant weighs in the Isp or the thrust curve, and which tanks it is drawn from
-        // (decompiled Propellant.Load). None of them is a key of a rate.
-        private static readonly string[] PropellantKeys = { "ignoreForIsp", "ignoreForThrustCurve", "resourceFlowMode" };
+        // Whether a propellant weighs in the Isp or the thrust curve, and which tanks a propellant or a
+        // rate is drawn from (decompiled Propellant.Load, ModuleResource.Load, ResourceRatio.Load).
+        private static readonly string[] ResourceNodeKeys = { "ignoreForIsp", "ignoreForThrustCurve", "resourceFlowMode", "FlowMode" };
+        // The values above and below that are a resource's name.
+        private static readonly string[] ResourceNameKeys = { "ablativeResource", "outputResource", "resourceName", "ResourceName", "propellantResourceName" };
 
         // What a PartStats node may set of the part's own list (decompiled PartStatsUpgradeModule.OnLoad).
         private static readonly string[] PartStatKeys = PartKeys.Concat(new[] { "cost", "massAdd", "costAdd" }).ToArray();
@@ -95,7 +125,9 @@ namespace Parsek
             {
                 "minThrust", "maxThrust", "useAtmCurve", "useVelCurve", "useAtmCurveIsp", "useVelCurveIsp",
                 "useThrustCurve", "useThrottleIspCurve", "atmChangeFlow", "flowMultCap", "flowMultCapSharpness",
-                "multFlow", "multIsp", "heatProduction",
+                "multFlow", "multIsp", "heatProduction", "CLAMP", "flameoutBar", "disableUnderwater",
+                // Whether a solid booster can be throttled, put out and lit again.
+                "throttleLocked", "allowShutdown", "allowRestart",
             },
             Curves = new[]
             {
@@ -139,24 +171,58 @@ namespace Parsek
             },
         };
 
-        private static readonly ModuleKeys Decoupler = new ModuleKeys { Values = new[] { "ejectionForce" } };
+        private static readonly ModuleKeys Decoupler = ModuleKeys.Of("ejectionForce");
+        private static readonly ModuleKeys Rates = ModuleKeys.Using();
 
-        private static readonly ModuleKeys Rates = new ModuleKeys { Resources = RateNodes };
-        private static readonly ModuleKeys Drill = new ModuleKeys { Values = new[] { "Efficiency", "PowerConsumption" }, Resources = RateNodes };
+        // What stock's BaseConverter multiplies the rates with; a drill is one too.
+        private static readonly ModuleKeys Converter = new ModuleKeys
+        {
+            Values = new[]
+            {
+                "ConvertByMass", "EfficiencyBonus", "UseSpecialistBonus", "SpecialistBonusBase", "SpecialistEfficiencyFactor",
+                "FillAmount", "TakeAmount", "GeneratesHeat",
+            },
+            Curves = new[] { "ThermalEfficiency", "TemperatureModifier" },
+            Resources = RateNodes,
+        };
+
+        private static readonly ModuleKeys Drill = ModuleKeys.Derived(Converter, "Efficiency", "PowerConsumption", "ResourceName",
+            "HarvesterType", "HarvestThreshold");
+
+        private static readonly ModuleKeys Servo = ModuleKeys.Using("maxMotorOutput", "efficiency", "baseResourceConsumptionRate",
+            "servoMass", "motorizedMassPerKN", "traverseVelocityLimits");
+
+        private static readonly ModuleKeys Wheel = new ModuleKeys
+        {
+            Values = new[] { "wheelSpeedMax", "driveResponse", "idleDrain" },
+            Curves = new[] { "torqueCurve" },
+            Resources = RateNodes,
+        };
+
+        /// <summary>
+        /// Stock's effects-driven subclass of a module is that module: it overrides only how the flame and
+        /// the sound are played (decompiled <c>ModuleEnginesFX</c>, <c>ModuleRCSFX</c>), and a visual
+        /// mod may rename the one to the other, because only the second plays an <c>EFFECTS</c> flame.
+        /// </summary>
+        private static string KindOf(string module)
+        {
+            return module == "ModuleEnginesFX" ? "ModuleEngines" : module == "ModuleRCSFX" ? "ModuleRCS" : module;
+        }
 
         // Stock's own modules; a mod's subclass has another name and reads as another module.
         private static readonly Dictionary<string, ModuleKeys> ByModule = new Dictionary<string, ModuleKeys>(StringComparer.Ordinal)
         {
             { "ModuleEngines", Engine },
-            { "ModuleEnginesFX", Engine },
             { "ModuleRCS", Thruster },
-            { "ModuleRCSFX", Thruster },
             { "ModuleGimbal", new ModuleKeys { Values = new[]
                 {
                     "gimbalRange", "gimbalRangeXP", "gimbalRangeXN", "gimbalRangeYP", "gimbalRangeYN", "useGimbalResponseSpeed",
                     "gimbalResponseSpeed",
                 } } },
-            { "ModuleReactionWheel", new ModuleKeys { Values = new[] { "PitchTorque", "YawTorque", "RollTorque" } } },
+            { "ModuleReactionWheel", ModuleKeys.Using("PitchTorque", "YawTorque", "RollTorque") },
+            { "ModuleCommand", ModuleKeys.Using("minimumCrew", "requiresPilot", "remoteControl", "requiresTelemetry") },
+            { "ModuleProbeControlPoint", ModuleKeys.Of("minimumCrew", "multiHop") },
+            { "ModuleSAS", ModuleKeys.Of("SASServiceLevel", "standalone") },
             {
                 "ModuleDataTransmitter", new ModuleKeys
                 {
@@ -184,8 +250,51 @@ namespace Parsek
             { "PartStatsUpgradeModule", new ModuleKeys { PartStats = new[] { "PartStats" } } },
             { "ModuleGenerator", Rates },
             { "ModuleAlternator", Rates },
-            { "ModuleDeployableSolarPanel", new ModuleKeys { Values = new[] { "chargeRate", "efficiencyMult" }, Curves = new[] { "powerCurve" }, Resources = RateNodes } },
-            { "ModuleResourceConverter", Rates },
+            {
+                "ModuleDeployableSolarPanel", new ModuleKeys
+                {
+                    // "type" is a second key for panelType (its OnLoad).
+                    Values = new[]
+                    {
+                        "chargeRate", "efficiencyMult", "resourceName", "useCurve", "type", "panelType", "isTracking", "isBreakable",
+                        "windResistance",
+                    },
+                    Curves = new[] { "powerCurve", "temperatureEfficCurve", "timeEfficCurve" },
+                    Resources = RateNodes,
+                }
+            },
+            {
+                "ModuleResourceIntake", new ModuleKeys
+                {
+                    Values = new[]
+                    {
+                        "resourceName", "area", "intakeSpeed", "unitScalar", "kPaThreshold", "checkForOxygen", "disableUnderwater",
+                        "underwaterOnly",
+                    },
+                    Curves = new[] { "machCurve" },
+                }
+            },
+            { "ModuleActiveRadiator", ModuleKeys.Using("maxEnergyTransfer", "overcoolFactor", "energyTransferScale", "isCoreRadiator", "parentCoolingOnly") },
+            { "ModuleDragModifier", ModuleKeys.Of("dragCubeName", "dragModifier") },
+            { "ModuleDragAreaModifier", ModuleKeys.Of("dragCubeName", "areaModifier") },
+            { "ModuleProceduralFairing", ModuleKeys.Of("UnitAreaMass", "UnitAreaCost", "baseRadius", "maxRadius") },
+            // A shroud that takes its mass off the part when it goes.
+            { "ModuleJettison", ModuleKeys.Of("modifyJettisonedMass", "useCalculatedMass", "jettisonedObjectMass") },
+            { "ModuleInventoryPart", ModuleKeys.Of("InventorySlots", "packedVolumeLimit", "massLimit") },
+            { "ModuleCargoPart", ModuleKeys.Of("packedVolume", "stackableQuantity") },
+            {
+                "ModuleRoboticServoRotor", ModuleKeys.Derived(Servo, "maxTorque", "brakeTorque", "rotorSpoolTime", "LFPerkN", "OxidizerPerkN")
+            },
+            { "ModuleRoboticServoHinge", Servo },
+            { "ModuleRoboticServoPiston", Servo },
+            { "ModuleRoboticRotationServo", Servo },
+            { "ModuleWheelMotor", Wheel },
+            { "ModuleWheelMotorSteering", Wheel },
+            { "KerbalEVA", ModuleKeys.Of("linPower", "rotPower", "PropellantConsumption", "propellantResourceName", "propellantResourceDefaultAmount", "massMultiplier") },
+            // How much of its science a transmitter gets home, and how often it can be run.
+            { "ModuleScienceExperiment", ModuleKeys.Of("experimentID", "xmitDataScalar", "rerunnable", "dataIsCollectable") },
+            { "ModuleScienceLab", ModuleKeys.Using("crewsRequired", "SurfaceBonus", "ContextBonus", "homeworldMultiplier", "dataStorage") },
+            { "ModuleResourceConverter", Converter },
             { "ModuleResourceHarvester", Drill },
             { "ModuleAsteroidDrill", Drill },
             { "ModuleCometDrill", Drill },
@@ -225,7 +334,11 @@ namespace Parsek
             values.Part.Add("cost=" + ((double)cost).ToString("R", CultureInfo.InvariantCulture));
             AddValues(values.Part, partConfig, PartKeys, "");
             foreach (ConfigNode resource in partConfig.GetNodes("RESOURCE").OrderBy(r => r.GetValue("name") ?? "", StringComparer.Ordinal))
-                values.Part.Add("RESOURCE." + Clean(resource.GetValue("name")) + "=" + Normalize(resource.GetValue("maxAmount") ?? ""));
+            {
+                string name = Clean(resource.GetValue("name"));
+                values.Part.Add("RESOURCE." + name + "=" + Normalize(resource.GetValue("maxAmount") ?? ""));
+                values.Resources.Add(name);
+            }
             foreach (ConfigNode cube in partConfig.GetNodes("DRAG_CUBE"))
             {
                 foreach (ConfigNode.Value value in cube.values)
@@ -234,33 +347,41 @@ namespace Parsek
 
             foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
             {
-                string name = Clean(module.GetValue("name"));
+                string name = KindOf(Clean(module.GetValue("name")));
                 if (name == "ModulePartVariants")
+                {
+                    // The part as it comes is a variant too, unless baseVariant names another; stock gives
+                    // it a translated name when it has none (decompiled ModulePartVariants.OnLoad).
+                    if (!module.HasValue("baseVariant"))
+                        AddVariant(values.Variants, Clean(module.GetValue("baseName") ?? "base"), module, "baseMass", "baseCost");
                     AddVariants(values.Variants, module.GetNodes("VARIANT"), "", "mass", "cost");
+                }
                 else if (name == "ModuleB9PartSwitch")
                     AddVariants(values.Variants, module.GetNodes("SUBTYPE"), Clean(module.GetValue("moduleID")) + ":",
-                        "addedMass", "addedCost", "tankType", "volumeMultiplier", "volumeAdded");
+                        "addedMass", "addedCost", "tankType", "volumeMultiplier", "volumeAdded", "maxTemp", "skinMaxTemp", "crashTolerance");
                 if (name.Length > 0 && Array.IndexOf(NotCounted, name) < 0)
-                    values.Modules.Add(ReadModule(name, module));
+                    values.Modules.Add(ReadModule(name, module, values.Resources));
             }
             return values;
         }
 
-        private static GameplayValues.ValueGroup ReadModule(string name, ConfigNode module)
+        private static GameplayValues.ValueGroup ReadModule(string name, ConfigNode module, HashSet<string> resources)
         {
             var group = new GameplayValues.ValueGroup(name);
             ModuleKeys keys;
             if (!ByModule.TryGetValue(name, out keys))
                 return group;
-            AddModuleValues(group.Lines, "", module, keys);
-            AddUpgrades(group.Lines, module, keys);
+            AddModuleValues(group.Lines, "", module, keys, resources);
+            AddUpgrades(group.Lines, module, keys, resources);
             return group;
         }
 
         /// <param name="prefix">Of an upgrade's lines, its name; empty for the module's own.</param>
-        private static void AddModuleValues(List<string> lines, string prefix, ConfigNode node, ModuleKeys keys)
+        private static void AddModuleValues(List<string> lines, string prefix, ConfigNode node, ModuleKeys keys, HashSet<string> resources)
         {
             AddValues(lines, node, keys.Values, prefix);
+            foreach (string key in keys.Values.Where(k => Array.IndexOf(ResourceNameKeys, k) >= 0 && node.HasValue(k)))
+                resources.Add(Clean(node.GetValues(key).Last()));
             foreach (string curve in keys.Curves)
             {
                 // Each node of the name replaces the curve (decompiled FloatCurve.Load), so the last one holds.
@@ -270,6 +391,7 @@ namespace Parsek
             }
             foreach (string kind in keys.Resources)
             {
+                resources.UnionWith(node.GetNodes(kind).Select(NameOfResource));
                 lines.AddRange(node.GetNodes(kind).SelectMany(r => ReadResource(kind, r)).Select(l => prefix + l)
                     .OrderBy(l => l, StringComparer.Ordinal));
             }
@@ -284,14 +406,17 @@ namespace Parsek
             }
         }
 
+        private static string NameOfResource(ConfigNode resource)
+        {
+            return Clean(resource.GetValue("name") ?? resource.GetValue("ResourceName"));
+        }
+
         private static IEnumerable<string> ReadResource(string kind, ConfigNode resource)
         {
-            string name = kind + "." + Clean(resource.GetValue("name") ?? resource.GetValue("ResourceName"));
+            string name = kind + "." + NameOfResource(resource);
             yield return name + "=" + Normalize(resource.GetValue("rate") ?? resource.GetValue("Ratio") ?? resource.GetValue("ratio")
                 ?? resource.GetValue("amount") ?? "");
-            if (kind != PropellantNodes[0])
-                yield break;
-            foreach (string key in PropellantKeys)
+            foreach (string key in ResourceNodeKeys)
             {
                 string value = resource.GetValue(key);
                 if (value != null)
@@ -305,7 +430,7 @@ namespace Parsek
         /// children of the first <c>UPGRADES</c> count whatever they are called
         /// (<c>PartModule.LoadUpgrades</c>), and in their order.
         /// </summary>
-        private static void AddUpgrades(List<string> lines, ConfigNode module, ModuleKeys keys)
+        private static void AddUpgrades(List<string> lines, ConfigNode module, ModuleKeys keys, HashSet<string> resources)
         {
             ConfigNode upgrades = module.GetNode("UPGRADES");
             if (upgrades == null)
@@ -316,25 +441,28 @@ namespace Parsek
                 string name = "UPGRADE." + Clean(upgrade.GetValue("name__"));
                 lines.Add(name);
                 AddValues(lines, upgrade, UpgradeKeys, name + ".");
-                AddModuleValues(lines, name + ".", upgrade, keys);
+                AddModuleValues(lines, name + ".", upgrade, keys, resources);
             }
         }
 
-        // Each value is a change to the part's own, so a zero says nothing.
         private static void AddVariants(List<GameplayValues.ValueGroup> into, ConfigNode[] variants, string prefix, params string[] keys)
         {
             foreach (ConfigNode variant in variants)
+                AddVariant(into, prefix + Clean(variant.GetValue("name")), variant, keys);
+        }
+
+        // Each value is a change to the part's own, so a zero says nothing.
+        private static void AddVariant(List<GameplayValues.ValueGroup> into, string name, ConfigNode variant, params string[] keys)
+        {
+            var group = new GameplayValues.ValueGroup(name);
+            foreach (string key in keys)
             {
-                var group = new GameplayValues.ValueGroup(prefix + Clean(variant.GetValue("name")));
-                foreach (string key in keys)
-                {
-                    string value = Normalize(variant.GetValue(key) ?? "0");
-                    if (value != "0")
-                        group.Lines.Add(key + "=" + value);
-                }
-                if (group.Lines.Count > 0)
-                    into.Add(group);
+                string value = Normalize(variant.GetValue(key) ?? "0");
+                if (value != "0")
+                    group.Lines.Add(key + "=" + value);
             }
+            if (group.Lines.Count > 0)
+                into.Add(group);
         }
 
         private static void AddValues(List<string> lines, ConfigNode node, string[] keys, string prefix)

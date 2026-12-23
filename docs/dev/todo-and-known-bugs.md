@@ -2327,8 +2327,12 @@ Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run
 the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). From
 then on the list of values is frozen with the table. Before that these joined it: an engine's
 propellants and a gimbal's range (2026-12-22), and the flow, lift, parachute, heat shield, decoupler and
-antenna values and the upgrade blocks (2026-12-23). What stays unread, with the reasons, is in the plan.
-One gap there touches no part: the densities of `RESOURCE_DEFINITION`. The comparison at Create, Join
+antenna values and the upgrade blocks (2026-12-23), then, on `mp/r1-19b-value-list` after a review, how a
+part holds heat, breaks, floats and passes fuel, intakes, radiators, motors, command modules, what a part
+uses, experiments, the base variant, and the stock resources. A changed resource makes every part that
+holds or uses it changed. `ModuleEnginesFX` counts as `ModuleEngines` (so for RCS), or a visual mod that
+renames the one to the other would cost its player every engine. What stays unread, with the reasons, is
+in the plan; `Physics.cfg` and the bodies' size and air are the two that touch no part. The comparison at Create, Join
 and load is R1-20.
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.

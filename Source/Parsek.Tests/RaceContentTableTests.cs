@@ -28,6 +28,8 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
+        private static readonly string[] NoChange = new string[0];
+
         private static RaceContentTable Synthetic()
         {
             return Parse(File.ReadAllText(Path.Combine(SyntheticRaceContent.Folder, "synthetic", "table.cfg")));
@@ -43,7 +45,7 @@ namespace Parsek.Tests
 
         private static RacePartMatch Match(RaceContentTable table, SyntheticRaceContent.Part part)
         {
-            return table.Parts[part.Name].Match(part.Values, part.Node, part.EntryCost);
+            return table.Parts[part.Name].Match(part.Values, part.Node, part.EntryCost, NoChange);
         }
 
         private static SyntheticRaceContent.Part Part(string source, string name)
@@ -56,7 +58,7 @@ namespace Parsek.Tests
         {
             SyntheticRaceContent.Part part = Part(source, name);
             change(part.Config);
-            return Synthetic().Parts[name].Match(GameplayFingerprint.Read(part.Config, part.Cost), node, null);
+            return Synthetic().Parts[name].Match(GameplayFingerprint.Read(part.Config, part.Cost), node, null, NoChange);
         }
 
         [Fact]
@@ -147,20 +149,66 @@ namespace Parsek.Tests
         [Fact]
         public void OtherValuesAreAChange()
         {
-            Assert.Equal(new[] { "changed:ModuleEnginesFX" }, MatchChanged("restock", "Clydesdale",
+            Assert.Equal(new[] { "changed:ModuleEngines" }, MatchChanged("restock", "Clydesdale",
                 p => p.GetNode("MODULE").SetValue("maxThrust", "9999")).Changes);
             Assert.Equal(new[] { "values" }, MatchChanged("stock", "rtg", p => p.SetValue("mass", "0.01")).Changes);
-            Assert.Equal(new[] { "changed:ModuleEnginesFX" }, MatchChanged("restock-plus", "liquidEngineT91",
+            Assert.Equal(new[] { "changed:ModuleEngines" }, MatchChanged("restock-plus", "liquidEngineT91",
                 p => p.GetNode("MODULE").GetNodes("PROPELLANT")[1].SetValue("name", "MonoPropellant")).Changes);
             Assert.Equal(new[] { "changed:ModuleGimbal" }, MatchChanged("restock", "Clydesdale",
                 p => p.GetNodes("MODULE")[1].SetValue("gimbalRange", "15")).Changes);
-            Assert.Equal(new[] { "changed:ModuleEnginesFX" }, MatchChanged("stock", "liquidEngineT91",
+            Assert.Equal(new[] { "changed:ModuleEngines" }, MatchChanged("stock", "liquidEngineT91",
                 p => p.GetNode("MODULE").GetNode("UPGRADES").GetNode("UPGRADE").SetValue("maxThrust", "900")).Changes);
             Assert.Equal(new[] { "changed:ModuleParachute", "changed:ModuleAblator" }, MatchChanged("stock", "chutePod", p =>
             {
                 p.GetNodes("MODULE")[0].SetValue("fullyDeployedDrag", "5000");
                 p.GetNodes("MODULE")[1].SetValue("lossConst", "0");
             }).Changes.OrderByDescending(c => c, StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void AnotherResourceChangesThePartsThatHoldOrUseIt()
+        {
+            RaceContentTable table = Synthetic();
+            Dictionary<string, string> here = SyntheticRaceContent.Resources();
+            Assert.Empty(table.ChangedResources(here));
+            // One more is a mod's own: no part of the table uses it.
+            here["Karbonite"] = RaceContentTable.ResourceValues(1, 1, 1, "ALL_VESSEL", "PUMP");
+            Assert.Empty(table.ChangedResources(here));
+
+            here["LiquidFuel"] = RaceContentTable.ResourceValues(0.001f, 0.7f, 2000, "STAGE_STACK_FLOW", "PUMP");
+            here.Remove("Ablator");
+            HashSet<string> changed = table.ChangedResources(here);
+            Assert.Equal(new[] { "Ablator", "LiquidFuel" }, changed.OrderBy(r => r, StringComparer.Ordinal));
+            Func<string, IEnumerable<string>> changesOf = name =>
+            {
+                SyntheticRaceContent.Part part = Part("stock", name);
+                return table.Parts[name].Match(part.Values, part.Node, part.EntryCost, changed).Changes;
+            };
+            Assert.Equal(new[] { "resource:LiquidFuel" }, changesOf("miniFuelTank"));
+            Assert.Equal(new[] { "resource:LiquidFuel" }, changesOf("LaunchEscapeSystem"));
+            Assert.Equal(new[] { "resource:Ablator" }, changesOf("chutePod"));
+            Assert.Empty(changesOf("rtg"));
+            Assert.Empty(changesOf("adapter"));
+        }
+
+        [Theory]
+        [InlineData(0.005f, 0.7f, 2000f, "STAGE_STACK_FLOW", "PUMP")]
+        [InlineData(0.004f, 0.8f, 2000f, "STAGE_STACK_FLOW", "PUMP")]
+        [InlineData(0.004f, 0.7f, 2001f, "STAGE_STACK_FLOW", "PUMP")]
+        [InlineData(0.004f, 0.7f, 2000f, "ALL_VESSEL", "PUMP")]
+        [InlineData(0.004f, 0.7f, 2000f, "STAGE_STACK_FLOW", "NONE")]
+        public void EachValueOfAResourceCounts(float density, float unitCost, float specificHeat, string flow, string transfer)
+        {
+            Dictionary<string, string> here = SyntheticRaceContent.Resources();
+            here["LiquidFuel"] = RaceContentTable.ResourceValues(density, unitCost, specificHeat, flow, transfer);
+            Assert.Equal(new[] { "LiquidFuel" }, Synthetic().ChangedResources(here));
+        }
+
+        // Only the renamed module plays an EFFECTS flame, so a visual mod may do this to an older engine.
+        [Fact]
+        public void AVisualModsEngineModuleIsTheSameEngine()
+        {
+            Assert.Empty(MatchChanged("stock", "LaunchEscapeSystem", p => p.GetNode("MODULE").SetValue("name", "ModuleEnginesFX")).Changes);
         }
 
         // Values of one version with modules of another are nobody's part.
@@ -184,9 +232,9 @@ namespace Parsek.Tests
         {
             RaceContentPart part = Synthetic().Parts["rtg"];
             GameplayValues values = Part("stock", "rtg").Values;
-            Assert.Equal(new[] { "node" }, part.Match(values, "start", null).Changes);
-            Assert.Equal(new[] { "entry-cost" }, part.Match(values, "heavy", 1).Changes);
-            Assert.Empty(part.Match(values, null, null).Changes);
+            Assert.Equal(new[] { "node" }, part.Match(values, "start", null, NoChange).Changes);
+            Assert.Equal(new[] { "entry-cost" }, part.Match(values, "heavy", 1, NoChange).Changes);
+            Assert.Empty(part.Match(values, null, null, NoChange).Changes);
         }
 
         [Fact]
@@ -216,6 +264,7 @@ namespace Parsek.Tests
             Assert.Equal("heavy|500", table.Upgrades["moreThrust"]);
             Assert.Equal("3|6|1", table.Experiments["look"]);
             Assert.StartsWith("0.30000001192092896|", table.Bodies["Kerbin"]);
+            Assert.Equal("0|0|0|STAGE_PRIORITY_FLOW|PUMP", table.Resources["ElectricCharge"]);
             Assert.Equal("base", table.Parts["kerbalEVAVintage"].Set);
             Assert.Equal("restock-plus", table.Parts["restock.tank"].Set);
 
@@ -236,6 +285,8 @@ namespace Parsek.Tests
         [InlineData("part = a|base\nvariant = b|c\n", "bad:variant=b|c")]
         [InlineData("part = a|base\nvalues = stock|s|x|ab|\n", "bad:values=stock|s|x|ab|")]
         [InlineData("id = a\nnode = s|0|False|False|\npart = a|base\n", "incomplete")]
+        [InlineData("id = a\nnode = s|0|False|False|\npart = a|base\nvalues = stock|s|0|ab|\n", "incomplete")]
+        [InlineData("resource = a|1\nresource = a|1\n", "bad:resource=a|1")]
         [InlineData("what = a\n", "bad:what=a")]
         [InlineData("id = a", "truncated")]
         public void ADamagedTableIsRefused(string text, string reason)
@@ -313,7 +364,7 @@ namespace Parsek.Tests
                     RaceContentPart part;
                     if (!table.Parts.TryGetValue(cells[0], out part))
                         continue;
-                    RacePartMatch match = part.Match(values, cells[2], int.Parse(cells[3]));
+                    RacePartMatch match = part.Match(values, cells[2], int.Parse(cells[3]), NoChange);
                     Assert.True(match.Changes.Count + match.ChangedVariants.Count + match.ExtraModules.Count == 0, folder + " " + source + " " + cells[0]);
                     known++;
                 }

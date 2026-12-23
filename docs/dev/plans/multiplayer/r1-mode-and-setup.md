@@ -1490,14 +1490,20 @@ three dumps need the owner's PC ("Making the table" below).
   list from a part's config as ModuleManager left it, as `key=value` lines in invariant numbers, and
   makes a hash of them (the first 16 hex digits of a SHA-256).
   - Of the part: cost, mass, crew capacity, each `RESOURCE`'s `maxAmount`, `maxTemp` and
-    `skinMaxTemp`, `crashTolerance`, and the drag fields. The cost is `AvailablePart.cost`: stock
+    `skinMaxTemp`, `crashTolerance`, the drag, lift, buoyancy and center of mass fields
+    (`PhysicsSignificance` too: a part without a body of its own has no drag), how heat is let in, held
+    and given off, `breakingForce`, `breakingTorque`, `gTolerance`, `maxPressure` and whether fuel flows
+    through (`fuelCrossFeed`, `NoCrossFeedNodeKey`). The cost is `AvailablePart.cost`: stock
     takes the key out of the config it keeps (decompiled `PartLoader.ParsePart`).
   - Of a module (field names from the decompiled stock modules of KSP 1.12.5):
     - engines, each mode a module of its own: thrust, every Isp, velocity, thrust and throttle curve,
       `atmChangeFlow`, `flowMultCap` and `flowMultCapSharpness`, `multFlow` and `multIsp` (they
-      multiply the flow and the exhaust speed past the thrust and the Isp curve), `heatProduction`;
+      multiply the flow and the exhaust speed past the thrust and the Isp curve), `heatProduction`, `CLAMP`,
+      `flameoutBar`, `disableUnderwater`, and `throttleLocked`, `allowShutdown` and `allowRestart`
+      (a solid booster that throttles and lights again);
     - RCS: `thrusterPower`, its curves, `requiresFuel` (without it there is thrust from nothing);
-    - propellants of both: ratio, `ignoreForIsp`, `ignoreForThrustCurve`, `resourceFlowMode`;
+    - propellants of both: ratio, `ignoreForIsp`, `ignoreForThrustCurve`, `resourceFlowMode` (every
+      rate below has its flow mode as well);
     - gimbals: the five range keys, `useGimbalResponseSpeed` and `gimbalResponseSpeed`;
     - wings, control surfaces and airbrakes: `deflectionLiftCoeff`, the lift and drag curves and which
       are used, the lift flags, `ctrlSurfaceRange`, `ctrlSurfaceArea`, `actuatorSpeed`, the airbrake's
@@ -1507,9 +1513,16 @@ three dumps need the owner's PC ("Making the table" below).
     - heat shields: which resource burns off, the loss, heat and conductivity values, what it leaves;
     - decouplers: `ejectionForce`;
     - antennas: type, power, `antennaCombinable`, `antennaCombinableExponent`, range and science curves;
-    - reaction wheel torques, and the rates of generators, alternators, converters, drills, solar
-      panels and the science lab.
-    Any other module is its name alone. Modules that only draw, only work in the editor or only serve
+    - reaction wheel torques; the rates of generators, alternators, converters, drills, solar panels,
+      reaction wheels, command modules, radiators, wheels, robot parts and the science lab, with what a
+      converter or a panel multiplies them by;
+    - air intakes, radiators, `ModuleDragModifier` and `ModuleDragAreaModifier`, a fairing's mass and
+      size, a shroud's mass, room for cargo, robot motors, wheel motors, the kerbal's jetpack;
+    - what a command module, a control point and an SAS unit can do; an experiment's
+      `xmitDataScalar`, `rerunnable`, `dataIsCollectable` and `experimentID`.
+    `ModuleEnginesFX` is written as `ModuleEngines` and `ModuleRCSFX` as `ModuleRCS`: the two differ
+    only in how the flame is played, and a visual mod that renames the one to the other would otherwise
+    read as a missing engine. Any other module is its name alone. Modules that only draw, only work in the editor or only serve
     contracts are not read at all (`NotCounted`): a visual mod such as Waterfall removes them.
   - Of a module's `UPGRADES` block: per upgrade its name, how it joins the ones before it, the node
     that unlocks it when no `PARTUPGRADE` does, and every value above it sets. It counts because an
@@ -1517,24 +1530,32 @@ three dumps need the owner's PC ("Making the table" below).
     `ApplyUpgrades`, `ApplyUpgradeNode`), so an edited block changes any listed value in play.
     `PartStatsUpgradeModule` is read for the same reason: it sets mass, cost and the part's limits.
   - Of a variant: only one that changes a value is listed, by name (`ModulePartVariants` mass and
-    cost; the subtypes of `ModuleB9PartSwitch`).
+    cost, its `baseMass` and `baseCost` under `baseName`, or `base` without one; the subtypes of
+    `ModuleB9PartSwitch`).
   - A key written twice (a patch without its `@`) counts as stock reads it: the last line of a part's
     or module's own key and the last node of a curve, the first line inside a resource or a variant.
   - **NOT read, and why.** A value can still join before the first table is made, never after.
     - Attach points: the owner's answer.
     - What a player sets on the part himself and his craft file holds: thrust limit, gimbal limit,
       ejection force percent, control authority.
-    - How an engine starts, spools up, shuts down and restarts, its throttle lock and what its exhaust
-      damages; a robot part's, a wheel's, an intake's, a radiator's, a dock's and a fairing's own
-      numbers; `minimumCrew` of a command module; the electricity a wheel, a light or a probe core
-      uses. They change how a part is handled more than how far it flies. The name alone counts.
+    - How fast an engine starts and spools up and what its exhaust damages; a wheel's grip and springs,
+      a dock's and a claw's reach, a converter's core heat, a light's electricity. They change how a
+      part is handled more than how far it flies. The name alone counts.
     - Directions and shapes: which way a gimbal or a surface turns, the split of the thrust between
       nozzles (stock makes the shares add up to one), the side a decoupler pushes to.
     - Parachute safety colors, spread angle and EVA steering, ablator charring, antenna packet sizes:
       looks, hints and sending speed.
     - Fields stock declares and never uses: `ctrlRangeFactor`, `actuatorSpeedNormScale`.
-    - The `RESOURCE_DEFINITION` nodes (density, how a resource flows by default) are of no part, so
-      neither the values nor the table hold them: a mod that makes a fuel lighter is not found.
+    - What belongs to no part, resources apart (below): `Physics.cfg` (drag, lift and heat multipliers
+      for every part at once) and the size, mass and air of the bodies.
+- **The resources.** The table has a `resource` line for every resource of the stock game: density, unit
+  cost, specific heat, flow mode and transfer mode, as `PartResourceLibrary` holds them after loading
+  (of two definitions of one name stock keeps the first). They are no part's values, so they are in no
+  part's hash. **The rule: a resource that has another value in this install, or is not there, makes
+  every part that holds it, burns it, makes it or takes it "changed"** (`resource:<name>`), in whichever
+  version the part is. `RaceContentTable.ChangedResources` compares, `GameplayValues.Resources` says what
+  a part holds and uses, `RaceContentPart.Match` puts the two together. A lighter fuel changes each tank
+  and each engine that burns it, and nothing else. A resource only this install has is no difference.
 - **One part, several versions.** A part of the table has one version for each of the three installs
   (stock, with ReStock, with ReStock and ReStock+) that differs, tagged with the installs it was found
   in. `RaceContentPart.Match(values, node, entryCost)` finds the closest one. The rule:
@@ -1559,7 +1580,7 @@ three dumps need the owner's PC ("Making the table" below).
 - **The table is a file inside the DLL,** `RaceCore/ContentTables/<id>.cfg`, embedded by a wildcard in
   `Parsek.csproj`; not generated C#, as planned first. `RaceContentTable` reads it: the stock nodes
   (id, cost, `anyToUnlock`, `hideEmpty`, parents), `PARTUPGRADE` nodes, experiments, the bodies'
-  science multipliers, and the parts of the base set, `making-history`, `breaking-ground` and
+  science multipliers, the resources, and the parts of the base set, `making-history`, `breaking-ground` and
   `restock-plus` (name in dot form, set, and per version the node, entry cost, hashes and module
   names). The base set also has the kerbal EVA parts in every suit, `flag` and the asteroid and comet
   parts. `RaceContentTables` answers `IsKnown(id)`, `TryGet(id)` and `CurrentId`, the highest number.
@@ -1569,7 +1590,7 @@ three dumps need the owner's PC ("Making the table" below).
   lands, new games name it, with no code change. A race made before keeps loading.
 - **The dump:** in-game test `RaceDevTests.DumpRaceContent` (category `RaceDev`, MAINMENU) writes
   `<KSP root>/race-content-dump.cfg` through `RaceContentDump`: the `GameData` folders, the database
-  `TechTree` nodes and the stock tree file read raw, upgrades, experiments, bodies, and of every loaded
+  `TechTree` nodes and the stock tree file read raw, upgrades, experiments, bodies, resources, and of every loaded
   part its name, `partUrl`, node, entry cost, listed values and hashes. No config text of the game is
   in it, because dumps are committed and the repository is public. It also logs how the install stands
   against the newest table in the build. Lane RACE-22-content-dump runs it, so nobody has to click.
@@ -1578,7 +1599,8 @@ three dumps need the owner's PC ("Making the table" below).
   the three dumps (`Source/Parsek.Tests/Fixtures/RaceContent/<id>/`). It computes no value. It writes
   nothing and names every cause for: a tree mod, a `GameData` folder it does not know, a dump given as
   another install's, more than one tree, a tree that is not the raw stock file's, three dumps that
-  disagree about the tree, upgrades, experiments or bodies, a part of no set, a set with no part, names
+  disagree about the tree, upgrades, experiments, bodies or resources, a kind of line that is missing or
+  that the dump tool does not write, a dump of an older format, a part of no set, a set with no part, names
   twice or with an underscore, and an id whose table exists.
 - **The keys** `contentTableId` and `allowUnscoredPlay` (design 6.1) in `race.cfg` and the race mark,
   both optional: absent reads as null and as allowed, so games made before load as they did.
@@ -1618,7 +1640,8 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
 6. Delete `ReStock` and `ReStockPlus` from `<copy>\GameData`, then
    `python tools\ksp_lease.py release` in `harness`.
 7. `python scripts\race\build_content_table.py --id race-content-1 --stock <stock.cfg> --restock
-   <restock.cfg> --restock-plus <restock-plus.cfg>`. Read its summary and the table: 63 nodes; two or
+   <restock.cfg> --restock-plus <restock-plus.cfg>`. Read its summary and the table: 63 nodes; about
+   20 resources, LiquidFuel among them; two or
    more `values` lines for `InflatableAirlock`, `Clydesdale`, `miniFuelTank`, `LaunchEscapeSystem` and
    `LiquidEngineLV-T91`; parts without a node only among the EVA, flag, asteroid, comet and test
    parts. A long list of ReStock versions that S6 did not measure means the value list reads something
@@ -1637,7 +1660,10 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
   - `RaceCore/RaceContentCheck.cs` (pure): `Compare(table, observed, mode, bypassOff,
     partSets) -> RaceContentDiff`: node ids, costs, parents, `anyToUnlock`, `hideEmpty`;
     each counted part through R1-19's `RaceContentPart.Match` (the node left out in Sandbox, the entry
-    cost outside Career or with the race's entry purchase bypass on), whose `ExtraModules` are never a
+    cost outside Career or with the race's entry purchase bypass on; the last argument is
+    `RaceContentTable.ChangedResources` of the game's resources, so a changed resource makes the
+    counted parts that hold or use it changed, and is a difference by itself in no other way:
+    `Describe` names the resource once and not each part), whose `ExtraModules` are never a
     difference; upgrades; experiments; body multipliers. A race that names no table is not compared. Not a difference (design 7.2): an extra node holding no counted part and no
     upgrade of one that no table node needs; a counted part not installed. Sandbox compares
     parts only. `Describe(diff)`: the first three differences and a count, invariant.
@@ -1646,7 +1672,8 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
     (mods do not change without a restart): the database `TechTree` nodes, else the file at
     `KSPUtil.ApplicationRootPath` + `TechTreeUrl` (stock's order in
     `RDTechTree.LoadTechTree`, mirrored rather than called, since stock writes a static),
-    the loaded parts through R1-19's fingerprint, the `PARTUPGRADE` and
+    the loaded parts through R1-19's fingerprint, `PartResourceLibrary`'s definitions through
+    `RaceContentTable.ResourceValues` (as `RaceDevTests` reads them), the `PARTUPGRADE` and
     `EXPERIMENT_DEFINITION` nodes and `FlightGlobals.Bodies`' `scienceValues`.
   - Create and Join core (`ParsekRaceSetup.Create` / `Join`, R1-10's and R1-11's files, after
     `RaceInstallCheck`): `Refuse` is the refusal `content-differs` with `Describe`'s text and
@@ -1681,7 +1708,8 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
     (owner, 2026-11-15).
   - **Decided by S6** (2026-12-22): the check runs at the main menu, before a save is written. There it
     found both planted changes (a node's cost, an engine's thrust) and nothing else.
-- **Proof:** xUnit `RaceContentCheckTests`: each difference kind found and named; an extra branch, a
+- **Proof:** xUnit `RaceContentCheckTests`: each difference kind found and named; a changed resource
+  named once, with its parts changed and every other part untouched; an extra branch, a
   missing counted part and a cosmetic change are not differences; entry cost compared in Career with
   the bypass off, not in Science or with it on; Sandbox compares parts only; `Describe` gives three
   and a count under `de-DE`; `Decide` for both states. `RaceCreatePlanTests` and `RaceJoinPlanTests`
