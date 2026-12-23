@@ -248,6 +248,32 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(cut, RouteTrimService.TimedRunTakesCuts(route, route.StayCutPlan));
         }
 
+        // catches: a switched route whose station can no longer be read, whose clock then runs
+        // without a pause, counting the short run for ever.
+        [Fact]
+        public void SwitchedRoute_WhoseStationIsUnread_CountsTheRecordedRunAgain()
+        {
+            route.Status = RouteStatus.Paused;
+            RouteStaySwitch.AfterTick(new[] { route }, fixture.SaveUT);
+            AssertSwitched();
+            route.Status = RouteStatus.Active;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = new RouteStaySwitchTests.Bodies { MunOfKerbin = true };
+            LoopUnit flat = Unit(fixture.SaveUT);
+            Assert.Null(flat.RelaunchSchedule);
+            Assert.False(GhostPlaybackLogic.CarriesStaticCuts(flat));
+            // Seen in one run, it goes back at the start of the next.
+            foreach (double ut in new[] { flat.PhaseAnchorUT + 500.0, flat.PhaseAnchorUT + flat.CadenceSeconds + 10.0 })
+            {
+                RouteLoopClock.TryGetRouteLoopState(Unit(ut), ut, out _, out long cycle, out _);
+                foreach (RouteStop stop in route.Stops)
+                    stop.LastFiredCycleIndex = cycle;
+                route.LastObservedLoopCycleIndex = cycle;
+                RouteStaySwitch.AfterTick(new[] { route }, ut);
+            }
+            Assert.False(route.HasCutRun);
+            Assert.Equal(route.TransitDuration, route.DispatchInterval, 6);
+        }
+
         // catches: the cuts given up between two loads, or a route whose wait is not left out any
         // more still counting the short run.
         [Fact]
