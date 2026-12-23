@@ -1270,7 +1270,7 @@ R2-12 and T-50 lands second adds. S3 flies with or after T-53 (wave 8).
 | R2-12 | Harness lane SITES-1: a launch, a recovery... | 6 (in review) |
 | R2-15 | Fold the findings into the design and the p... | 6 |
 | R2-13 | Harness lane SITES-2: back to stock Kerbin,... | 7 |
-| R2-14 | Harness lane SITES-3: launch rules and the... | 7 |
+| R2-14 | Harness lane SITES-3: launch rules and the... | 7 (in review) |
 
 ### F.7 MS-3 Edit evidence and self-heal (7 tasks, 0 merged; left: waves 6 to 8)
 
