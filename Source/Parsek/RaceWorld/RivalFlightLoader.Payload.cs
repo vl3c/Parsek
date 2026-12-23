@@ -634,6 +634,15 @@ namespace Parsek
         private static void DropBadShapes(ConfigNode node)
         {
             DropBadNumbers(node, ShapeKeys);
+            // A mod's own code builds a mesh from every value this module holds.
+            if (node.name == "MODULE" && RacePayloadLimits.IsProceduralShapeModule(node.GetValue("name")))
+            {
+                for (int i = node.values.Count - 1; i >= 0; i--)
+                {
+                    if (node.values[i].name != "name" && RacePayloadLimits.HoldsBadNumber(node.values[i].value))
+                        node.values.Remove(node.values[i]);
+                }
+            }
             foreach (ConfigNode child in node.nodes)
                 DropBadShapes(child);
         }
