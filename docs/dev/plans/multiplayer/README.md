@@ -27,7 +27,7 @@ code. Every task below is one pull request with its own tests, docs and one clea
 | `README.md` | this file: the rules, the decisions, what starts first, the owner's questions | first |
 | `task-index.md` | every task once, with its dependencies, its wave or the pull request that merged it, its milestone (section F), the shared files, the PC use, what to start now (C.2) | picking the next task |
 | `design-corrections.md` | 138 corrections to the design found while planning, folded into design v3 on 2026-11-15 (kept as the record; its design line numbers are v2's), and 27 questions for the owner with their answers | to see why the design changed, or which questions are still open |
-| `r0-spikes.md` | 17 spikes on the owner's PC that settle the open feasibility questions; no spike holds R1-03, R1-04 or P1-03 any more (2026-12-22) | S0, S4a, S4b, S5 and S6 are flown (2026-12-22); S2 and S9 next; S1b before R2-12 |
+| `r0-spikes.md` | 17 spikes on the owner's PC that settle the open feasibility questions; no spike holds R1-03, R1-04 or P1-03 any more (2026-12-22) | S0, S4a, S4b, S5 and S6 are flown (2026-12-22), S9 too (2026-12-23); S2 next; S1b before R2-12 |
 | `r0b-prep-small.md` | prerefactors P12, P11, P7, P1, P10; all merged | for the record |
 | `r0b-prep-playback.md` | prerefactors P2c, P2a, P2b (the second playback lane); P2b-02 to P2b-08 are merged, P2b-09 with P2b-10 is in review | for the record, and for the lanes still owed |
 | `r0b-prep-map-watch-codec.md` | prerefactors P3 and P6 (merged), P3b (deferred; rewrite it before building it) | when watching a rival is scheduled |
@@ -392,7 +392,7 @@ ones that change the design are in `design-corrections.md`.
   before the final merge, and each R1 task a player can see writes its CHANGELOG entry under the
   branch's `1.1.0` heading (rule 10).
 - A milestone completed from the debug menu does not score, by the owner's decision D3. R3E-09
-  records what spike S9 shows a mod can see; R6-01 drops those rows and marks the player.
+  records each one (spike S9 saw them all); R6-01 drops those rows and marks the player.
 - Test games (owner, 2026-11-15, replacing "races flown by the harness never score"): only the
   test tools make a test game (`testGame = True` in its manifest, R1-23), and two can: the
   command seam's create step in a running game, and T-48's fixture writer, which stages a race
@@ -506,7 +506,7 @@ table with the files and the PC use:
 | Sites | R2-01 | R2-03, then R2-04, R2-02, R2-08 | the move is proven; nothing in front of it but R2-01 |
 | Harness | - | T-46; T-12, T-13, T-48, T-29 | the lanes that prove MS-1b |
 | Looks | R5-04 with R5-05 | R5-08, R5-12 | both need S3 |
-| Spikes | - | S2, S9, then S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC; S2 holds the science at the sites |
+| Spikes | - | S2, then S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC; S2 holds the science at the sites |
 
 Merge one pull request at a time and regenerate the pin files after each; two tracks that edit the
 same file do not run side by side (C.2 names them). At most 6 agents build at once.

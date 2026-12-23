@@ -78,7 +78,7 @@ Explicitly not built here:
 | R3W-05 (the verdict consumer) | R3E-18 hands verdicts to it; until it lands the driver only logs them | none (soft) |
 | R3W-03 (the tree loader) | agrees the tree key list in R3E-02's pull request (OV-35) | none (soft) |
 | Spikes S8a, S8b (stall of a first open on sync clients; they run last, after T-28) and the owner's yes on the worker | the copy worker | R3E-23 (runs last) |
-| Spike S9 (which stock debug actions a mod can observe) | the debug-action list of A3 and the debug-completion fact | R3E-09 |
+| Spike S9 (which stock debug actions a mod can observe; done 2026-12-23) | the debug-action list of A3 and the debug-completion fact | none any more; its answers are in R3E-09 |
 
 No other spike gates this plan. No task needs a flight before R3E-08.
 
@@ -862,14 +862,55 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 
 ### R3E-09 Stock cheat switches and debug actions (A3)
 
-- **Change:** `FlightRecorder.CheatOptions.cs`: reads the stock `CheatOptions` switches of
-  the 7.12 list (exact field names from a decompile) at record start and once per second of
-  real time while recording; notes the first "on" of each as `CheatOption` with the field
-  name as detail. A tool marks everything its flight reaches after it was first used, also
-  after it is switched off (owner, 2026-11-15), so only the first "on" is kept and a later
-  "off" is not recorded. The debug actions S9 finds observable become `DebugAction` sites; the
-  ones it finds unobservable are named in the design's 7.12 out-of-reach list in the same
-    change.
+S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its answers.
+
+- **Change:** `FlightRecorder.CheatOptions.cs`: reads the stock `CheatOptions` switches of the table
+  below at record start and once per second of real time while recording; notes the first "on" of each
+  as `CheatOption` with the field name as detail. A tool marks everything its flight reaches after it
+  was first used, also after it is switched off (owner, 2026-11-15), so only the first "on" is kept and
+  a later "off" is not recorded. The debug actions become `DebugAction` sites, each a hook on the
+  CONTROL's own handler, by the table.
+  - **Key on the debug button, never on what it calls or on an event** (S9). The Mission Builder calls
+    `ResearchAndDevelopment.CheatTechnology` too; Max Tech and Max XP fire no event of their own; the
+    debug menu's contract accept and complete fire the normal ones.
+  - **The tools and the rule of each.** Page classes are those of stock's debug toolbar. "Mark" is a
+    `DebugAction` on the recording that runs, with the detail given.
+
+    | Tool | Entry point | Rule |
+    | --- | --- | --- |
+    | Infinite propellant and electricity, no crash damage, unbreakable joints, ignore max temperature, ignore EVA construction mass, ignore kerbal inventory, middle click set position | the `CheatOptions` field, in the look once a second | `CheatOption`, detail = the field |
+    | Ignore agency mindset (Difficulty page) | `CheatOptions.IgnoreAgencyMindsetOnContracts`, the same look; the page has no entry point | `CheatOption`, detail = the field |
+    | Part clipping, non-strict attachment, biomes visible | - | no mark (design 7.12) |
+    | Pause on unpack | - | no mark (proposed: it only pauses the game; 7.12 does not name it) |
+    | Difficulty page: stock vessels, crews respawn, revert to launch, revert to editor, quicksave, quickload | the six game parameters, in the same look; no entry point | mark `difficulty-<setting>`, see below |
+    | Object thrower | `CheatsObjectThrower.OnArmedToggle` | mark `object-thrower` when armed, and from the start of a recording that starts while it is armed; the throw itself is not seen |
+    | Heat generation | `ScreenResources.OnHeatGenerationToggle` | mark `heat-generation` when a press switches it off, and from the start of a recording that starts while a press left it off |
+    | Hack gravity: switch, slider, reset | `HackGravity.OnToggleChanged`, `OnSliderChanged`, `OnResetClick` | no mark: Parsek refuses the first two (R3E-08) |
+    | Set orbit, set position, rendezvous, console `rendezvous` | `SetOrbit.OnSetOrbitClick`, `SetPosition.OnSetPositionClick`, `SetOrbit.OnRendezvousClick`, `ConsoleCommands.OnRendezvousCommand` | no mark: they lead into the teleport test mode. A teleport no button started passes `FlightGlobals.PostOrbitSet` once: R3E-08's `CheatTeleport` |
+    | Repair | `CheatsCareer.FixRepairableParts` | mark `repair` |
+    | Funds, science, reputation: 12 buttons, console `funds`, `science`, `reputation` | none needed: the ledger row with the reason `Cheating` | R3E-08's `CheatCurrency`; the save mark comes from the row |
+    | Max Tech | `CheatsCareer.OnMaxTechClick` | mark `max-tech`; outside a recording a save mark |
+    | Max Facilities, Max XP | `CheatsCareer.OnMaxFacilityClick`, `OnMaxXPClick` | mark `max-facilities`, `max-xp`; outside a recording a save mark (proposed, see below) |
+    | Max Progression, right and left click | `MaxProgression.OnPointerClick`, then `ProgressNode.CheatComplete` per milestone | the debug-completion fact; mark `max-progression`; outside a recording a save mark |
+    | Console `b4d455` | `ConsoleCommands.OnBadassCommand` | all of it in one command: the currency rows, technology, facilities, experience and four milestones; one mark `console-b4d455` |
+    | Contracts: accept, complete, cancel, decline, remove | `ScreenContractExistingItem.OnLeftButtonClicked` (accept or complete, by the row's state), `OnRightButtonClicked` (the other three) | mark `contract-<what>`; what it pays is a ledger row with the reason `Cheating` |
+    | Contracts: generate; reset weights, regenerate, clear current, clear finished | `ScreenContractNewItem.GenerateContract`; the four handlers of `ScreenContractTools` | mark `contract-<what>` |
+    | Create kerbal | `ScreenKerbalCreate.OnSubmitClicked` | mark `create-kerbal` |
+    | Physics page | `ScreenPhysics.OnLoadClicked`; the sliders by value | mark `physics-load`; the 43 numbers of `RaceWorldValues.Settings` are read again at the start and the end of a recording. Save only writes a file: no mark |
+    | Comets: ten spawn buttons, kill | the handlers of `CheatsComets` (`OnRandomClick` and the like, `OnKillClick`) | mark `comet-<what>`, NOT MEASURED, see below |
+
+  - **Comet tools.** S9's copy had no comet page, so no press was seen; its hooks did fit the handlers.
+    They get the same rule and the same hooks on the decompile's word. Their in-game cell skips, with that
+    reason, where the page is missing. Until one has been pressed in a game they count as not proven,
+    not as out of reach.
+  - **The Difficulty page is seen only once a second, and that counts as observed** (the lead,
+    2026-12-23). Five of its six game parameters (all but quicksave) are also in stock's own settings
+    window (decompiled, `DifficultyOptionsMenu`), where a player may change them freely: that is a
+    difficulty difference (7.12), no tool. So a change is a mark only when it happens while that window is
+    closed: take the values again at `GameEvents.OnDifficultySettingsShown` and
+    `OnDifficultySettingsDismiss` (`ParsekRaceBoot` listens to both).
+  - **Labels:** stock books a transmission at full value as `VesselRecovery`, so no rule here may tell a
+    transmission from a recovery by the reason of its science row.
   - The switches are plain static fields that no load resets (decompiled, KSP 1.12.5: every
     writer of `CheatOptions` is a toggle of the debug menu), so a switch turned on inside the
     teleport test mode would still be on after the return and mark an honest flight. The task
@@ -878,20 +919,28 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `GravityHackDetector.RestoreActiveHack` in `ParsekScenario.OffTimeline.cs`, with one Info
     line when a value changed. A switch used on the timeline still marks from its date.
   - The save-level debug-completion fact (OV-34; owner decision D3, design 13.A: a debug
-    tool means no score). For every milestone completion S9 shows a mod can observe
-    (`MaxProgression`, the console, the legacy cheat window reaching
-    `ProgressNode.CheatComplete`), in or out of a flight, `FactCapture.NoteDebugCompletion(
-    milestoneId, ut, action)` records `{ milestoneId, ut }` while armed, with one Info line
-    each naming the action. The list is persisted in R3E-15's race facts child (R1-03's
+    tool means no score). The hook is `ProgressNode.CheatComplete`: S9 saw every completion made
+    outside a flight there, from Max Progression (either click) and from the console's `b4d455`, and
+    nothing in ordinary play. In or out of a flight, `FactCapture.NoteDebugCompletion(milestoneId, ut,
+    action)` records `{ milestoneId, ut }` while armed; the action is the button or command that is
+    running. Two rules:
+    - Only a node that was not complete yet: stock calls `CheatComplete` for a finished one too and
+      returns (decompiled), and that one may have been reached honestly.
+    - Not by the events: a right click and `b4d455` fire no `OnProgressAchieved`, a left click fires
+      thousands.
+
+    The id is the ledger's (`GameStateRecorder.QualifyMilestoneId`). One Info line per press with the
+    action, the count and the first ids, not one per milestone: a left click completes 392. The list is
+    persisted in R3E-15's race facts child (R1-03's
     `IRaceScenarioChild` hook). The standing carries it (A4): wire form `DISCLOSURE` rows
     `DEBUG_COMPLETION { id ut }` (the milestone id and its UT), written by
     `RaceExportSource.Disclosure.cs` and read by the codec into the codec member
     `Standing.DebugCompletions` (a list of `{ MilestoneId, UT }`, R4's input shape). R6-01
     drops the milestone rows that match one by id and UT from the board and gives the player
-    the mark `DebugCompleted`. A completion S9 cannot observe is listed as out of reach in
-    design 7.12. Every member here is reached from a capture site or the export (A1).
-  - The save marks (design 7.12, owner, 2026-11-15). Each debug action S9 shows a mod can
-    observe that adds science, funds or reputation or unlocks technology, used while no
+    the mark `DebugCompleted`. No completion is out of reach. Every member here is reached from a
+    capture site or the export (A1).
+  - The save marks (design 7.12, owner, 2026-11-15). Each debug action that adds science, funds or
+    reputation or unlocks technology, used while no
     flight is being recorded (Space Center, Tracking Station, editor), calls
     `FactCapture.NoteSaveMark(kind, detail, ut)` with kind `debug-progression` and the
     action as detail; one Info line each. The list is kept in the same race facts child and
@@ -903,17 +952,23 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     day 10 the money is back, and so is the mark. The kept list holds only what has no such row
     (technology unlocked, progress completed). R3E-25 adds the second kind,
     `research-under-other-tree`. A use during a recording stays a `DebugAction` tool use on
-    that recording (R3E-08's sites).
+    that recording (R3E-08's sites). **Open:** the design's save mark names technology and currency only,
+    while Max Facilities and Max XP are pressed in the Space Center, where no flight runs. The table
+    proposes a save mark for both, since a debug tool means no score (D3).
 - **Proof:** a pure `CheatOptionsWatch.Diff(previous, current)` test; codec round trip of
   `DEBUG_COMPLETION` and `SAVE_MARK` rows into `Standing.DebugCompletions` and
   `Standing.SaveMarks`; a debug action outside a recording writes a save mark and one inside writes
-  a tool use; the list survives a save and a load through the race facts child; a cheat row before
+  a tool use; the technology unlocked without the button (the Mission Builder's way) writes nothing; a
+  difficulty setting changed in stock's window marks nothing, one changed while it is closed does; a
+  milestone already complete adds no fact; the list survives a save and a load through the race facts
+  child; a cheat row before
   and after a rewind gives the mark with the row's UT, and a save loaded from before the cheat has
   neither; the switch values of before the test mode are back after the return; a disarmed save
   records none; in-game test in `RaceFacts` that switches one option on during a recording, and one
-  that completes a milestone through an observable debug action and reads the fact.
-- **Registers:** design doc 7.12 wording (the out-of-reach list); log tags.
-- **Size:** S-M. **Depends on:** R3E-08, R3E-15, S9. **PC:** yes. **Risk:** low.
+  that completes milestones with a RIGHT click on Max Progression and reads the fact. Never the left
+  click in a lane: its 392 milestones made Parsek queue 1176 full recalculations of 4 to 5 s each (S9).
+- **Registers:** log tags. The design's 7.12 already has the out-of-reach list (S9's report).
+- **Size:** S-M. **Depends on:** R3E-08, R3E-15 (S9 is done). **PC:** yes. **Risk:** low.
 
 ### R3E-10 Tools in the standing
 
@@ -2194,7 +2249,7 @@ so a small file that declares little can unpack to gigabytes and take the game d
 |-------|-------|-------|
 | Any time | R3E-30 | one Recording file, no race code |
 | Core export | R3E-01 with 02 (after R1-10) -> 03 and 26 side by side -> 04 with 28 -> 27 | they share `RaceSync.cs`, `PublicState.cs`, `RaceExportSource.cs`; R3E-04's golden `v5` may follow as its second pull request |
-| Base facts | R3E-07 and R3E-12 at once (no dependency); R3E-06 when R1-04 and R1-08 land; then R3E-08 (needs 06, 07), R3E-13 (needs 06, 12), R3E-09 (needs 08, 15, S9) | run beside the core track from day one; 07 and 12 are merged |
+| Base facts | R3E-07 and R3E-12 at once (no dependency); R3E-06 when R1-04 and R1-08 land; then R3E-08 (needs 06, 07), R3E-13 (needs 06, 12), R3E-09 (needs 08, 15) | run beside the core track from day one; 07 and 12 are merged |
 | Blocks | after 04: R3E-10, 11, 14, 15, 22 together | each adds a `RaceExportSource.<Block>.cs` partial and one codec block (R3E-14 two: `LEFTOVERS` and `FLAGS`); they touch `PublicState.cs`, `Standing.cs` and `StandingCodec.cs` with small additive edits, so merge them one at a time |
 | Exchange | after 04 (with T-02 and R1-10): R3E-16 -> 17 (also after 27 and R1-25); 16 -> 18 with 22 (with T-16, after 27) -> 19 (with T-18) and 29 -> 20; 21 after 11 and 18; 23 after 16; 24 after 20 | R3E-17 and R3E-18 can run together |
 | Counted parts | R3E-25 after 09, 10, 15, 19 and R1-20, R1-22 | edits `FactCapture.cs`, `FlightRecorder.ToolUse.cs`, `GameStateRecorder.Handlers.cs`, the standing codec, `RaceExportSource.Disclosure.cs` and `RaceSync.Import.cs`; lands after the block tasks and R3E-19 |

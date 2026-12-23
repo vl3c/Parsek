@@ -2,7 +2,8 @@
 
 Status line: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main). **S4a, S4b, S5
 and S6 flew on 2026-12-22: the space center can move, at a scene change, and the Start New window
-works.** Their answers are in "As flown" under each spike. S0 is done with them. S10a's half over the
+works. S9 flew on 2026-12-23: every debug tool it could press is seen.** Their answers are in "As flown"
+under each spike. S0 is done with them. S10a's half over the
 committed saves is done. S2 is next. Design sections covered: 12 (feasibility table and
 "still to prove"), 15.11 (S8 to S10), 7.3 (sites), 7.4 (looks), 7.7 (flag replica, launch areas), 7.12
 (observable debug actions), 15.9 (file access on sync clients), 15.5 (flattened relative stretches),
@@ -44,7 +45,7 @@ The spikes and what waits on them:
 | S6 (done 2026-12-22) | (Does an unknown scenario node survive: yes, by decompile, 3.3); the Start New window in place of stock's new game dialog; create a save from code; where the loaded tech tree and the part values are readable | 6.2 race mark, 7.2 menu and setup, 7.2 race content table: YES on every step; ReStock changes more than looks (Q-27, answered: both versions count) | nothing any more; it fed R1-14, R1-15, R1-17, R1-19, R1-20, R1-26 and R4-09 |
 | S7 | Flag replica cloned from the stock `flag` part, with the stock plaque dialog and supplied text; click range | 7.7 readable rival flags | R3W-24, R3W-25 |
 | S8 (runs last) | What a sync client costs a file open; is a copy worker thread needed | 15.9 worker thread (owner yes or no) | R6-10, R3E-23 (both run last too); R3E-16 and T-02 proceed without it |
-| S9 | Which debug actions a mod can observe, with no false positives, including milestones completed outside a flight | 7.12 tool list and disclosure | R3E-09, R6-01 |
+| S9 (done 2026-12-23) | Which debug actions a mod can observe, with no false positives, including milestones completed outside a flight | 7.12 tool list and disclosure: YES for all it could press; the comet tools are not measured | nothing any more; it fed R3E-09 and R6-01 |
 | S10 | How many relative stretches have a usable body-fixed copy; how far a flattened stretch drifts | 15.5 flatten rule | soft: R3W-04 (built without it) |
 | S11 (new) | What one ghost costs per frame at race scale | 15.13 per-frame budget | the cap of R3W-14 (A5 budget) |
 | S12 (new, optional) | Do SHA-256 and the signing classes work and how fast inside KSP's Mono | 12 last row, 7.15 signed standings | R7 only |
@@ -75,7 +76,7 @@ Tasks in other slices that depend on this one (final ids, `task-index.md` sectio
 - S8a, S8b: R3E-23, R6-10, which run last with them. R3E-16 and T-02 were soft on S8; they
   now proceed without it (main-thread form, the design's default poll numbers, the fake
   store's own cases).
-- S9: R3E-09, R6-01.
+- S9: done 2026-12-23; nothing waits on it. What it decided is in R3E-09 and R6-01.
 - S10a, S10b: soft for R3W-04, which is built (2026-12-22).
 - S11: R3W-14 (the cap of the A5 budget).
 - S12: R7 only (no plan yet).
@@ -233,7 +234,8 @@ what the spike still proves in game.
   `PauseOnVesselUnpack`, `SetOrbit`, `SetPosition`, `UnbreakableJoints`. No type that fills
   resources was found.
 - Entry points behind those widgets: `CheatsCareer` max tech -> `ResearchAndDevelopment.
-  CheatTechnology()`; science buttons -> `ResearchAndDevelopment.CheatAddScience(float)`;
+  CheatTechnology()` (the Mission Builder calls it too, so it is no proof of a cheat, S9);
+  science buttons -> `ResearchAndDevelopment.CheatAddScience(float)`;
   max facilities -> `ScenarioUpgradeableFacilities.CheatFacilities()`; max XP ->
   `KerbalRoster.CheatExperience()`; repair -> `ModuleDeployablePart.CheatRepair()`;
   `MaxProgression` -> `ProgressTracking.CheatEarlyProgression()` / `CheatProgression()` ->
@@ -1089,6 +1091,59 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
 - **Registers:** report folder only.
 - **Size:** M. **Depends on:** S0. **PC:** yes.
 - **Risk:** low; patches only log, and the callers were checked in the decompile.
+- **As flown (2026-12-23, branch `mp/spike-s9` 29ab19aa07, never merged): answered.** KSP 1.12.5, seven
+  unattended lanes on a leased `stock-tree` copy, no hook missing. `ANSWERS.md`, the CSV files, pictures
+  and logs: `logs\spikes\S9\2026-12-23` on the PC. Nobody sat at the screen: the clicks were sent by code.
+
+  | Lane (run id) | Verdict | Why red |
+  | --- | --- | --- |
+  | `2026-12-23_1219_SPIKE-S9-KSC` | PASS | |
+  | `_1221_SPIKE-S9-FLIGHT` | red | the comet page is not in this copy |
+  | `_1222_SPIKE-S9-MS-RIGHT` | PASS | |
+  | `_1223_SPIKE-S9-MS-LEFT` | stopped by its time limit | the slowdown below |
+  | `_1235_SPIKE-S9-MS-CONSOLE` | PASS | |
+  | `_1236_SPIKE-S9-CONTROL-A` | PASS | |
+  | `_1240_SPIKE-S9-CONTROL-B` | red | the test expected the wrong science label |
+
+  - **Seen at the control's own entry point, once per press: 54 tools.** The cheat switches, the object
+    thrower's arming switch, heat generation, hack gravity (switch, slider, reset), repair, the
+    teleports, the career buttons, the contract screens, Max Tech, Max Facilities, Max XP, create
+    kerbal, the physics Load and the console commands. R3E-09 has the list with each entry point.
+  - **Seen only by looking once a second: 7,** the switches of the Difficulty page, about 0.9 s
+    late and 1.02 s at most. The lead decided on 2026-12-23 that this counts as observed. The
+    `CheatOptions` switches show in the same look too, 0.3 to 1 s late.
+  - **No false alarm.** Two ordinary career sessions (launch, milestone, contract accepted and completed,
+    facility, technology, recovery, quickload) left 0 debug lines.
+  - **Milestones completed outside a flight:** every one had its own debug line, so none is out of reach.
+
+    | Way | Milestones | Events |
+    | --- | --- | --- |
+    | Max Progression, right click | 4: `FirstLaunch`, `ReachedSpace`, `Kerbin/Orbit`, `Kerbin/Science` | Reached and Complete, NO Achieved |
+    | console `b4d455` | the same 4 | Reached and Complete, NO Achieved |
+    | Max Progression, left click | 392 (counted from the log) | 392 Reached, 392 Complete, 3614 Achieved |
+    | for comparison: reached in a real flight | - | Reached, Achieved and Complete |
+
+    The missing Achieved cannot serve as the test, because a left click brings Achieved events too. The
+    test is the call of `ProgressNode.CheatComplete`.
+  - **Not measured:** all comet tools (no page in this copy; their handlers took the hooks), a
+    rendezvous with a target (the presses were seen, there was no comet to aim at), repair of a broken
+    part (the button was seen, `CheatRepair` did not run), the physics Save and the console's `targetv`
+    (hooked, not pressed).
+  - **Out of reach:** a thrown object (its arming switch is seen) and a mod that moves a vessel without
+    stock's teleport methods. The old cheat window is gone in 1.12.5; only its class is left in the DLL.
+  - **What the text above had wrong.**
+    - `CheatTechnology` is not a debug entry point: the Mission Builder calls it too
+      (`Expansions.Missions.Mission.OnEditorStarted`, decompiled). The debug button is
+      (`CheatsCareer.OnMaxTechClick`), and the console's `b4d455`.
+    - The Difficulty page has no apply: each switch writes its setting at once.
+    - A cheat fires fewer events than the real thing: Max Tech no `OnTechnologyResearched`, Max XP no
+      `onKerbalLevelUp`. Max Facilities does fire `OnKSCFacilityUpgraded`, and the debug menu's contract
+      accept and complete fire the normal `Contract.onAccepted` and `onCompleted`.
+    - A science transmission at full value is booked as `VesselRecovery`: stock's `SubmitScienceData`
+      uses `ScienceTransmission` only when the transmit value is not 1. The label does not tell a
+      transmission from a recovery.
+  - **A slowdown of Parsek itself:** after the left click Parsek queued 1176 full career recalculations of
+    4 to 5 s each. Main has the same code; a thread on main has it.
 
 ### S10a Count the relative stretches and their body-fixed copies (no game)
 
@@ -1242,7 +1297,7 @@ Sessions (one KSP process each, on the spike instance unless named):
 | A | S10a (fixtures), S1b tooling PR, KSCSwitcher source read | none | agent work |
 | B | S1b scan | spike-r0, kRPC | needs one kRPC port pair (spike-r0's 50140 / 50141: `--rpc-port 50140 --stream-port 50141`) |
 | C1 | S4a, S4b, S5 (done 2026-12-22); S2 | a leased `stock-tree` copy | Space Center and flight |
-| C2 | S6 (done 2026-12-22); S9, S7 | second copy (spike-r0-nodlc is fine; S6 lane can use any, except step (f), which runs on spike-r0-content, a `stock-tree` copy) | no kRPC needed; seam only |
+| C2 | S6 (done 2026-12-22), S9 (done 2026-12-23); S7 | second copy (spike-r0-nodlc is fine; S6 lane can use any, except step (f), which runs on spike-r0-content, a `stock-tree` copy) | no kRPC needed; seam only |
 | C3 | S3 | spike-r0 then spike-r0-nodlc | needs both instances |
 | C4 | S10b with S12, S11 | spike-r0 | frame-cost sessions run with nothing else open |
 | D (last) | S8a, then S8b | none for S8a (the owner's PC and its sync clients); spike-r0 for S8b | after the end-to-end race on a plain folder; S8b is a frame-cost session |
@@ -1268,7 +1323,7 @@ registers its patches through one list there, so S0 lands first and each spike a
 Order that unblocks the most downstream planning:
 
 1. Done 2026-12-22: S0, S4a, S4b, S5, S6, unattended, in about an hour of flights.
-2. Next: S2 with its step 4, then S9.
+2. S2 with its step 4. S9 is done (2026-12-23).
 3. Then S1b (before R2-12 pins the site numbers), S7, S3.
 4. Then S10b with S12, S11 and the owner-saves half of S10a.
 5. Then S13.
@@ -1287,8 +1342,8 @@ R3E-23 (the copy worker, also gated on question Q-18) and R6-10 (poll tuning). S
 
 S4a, S4b and S5 came first (full review, 2026-12-22), because moving the space center was the one
 part of the race with no agreed second choice. It works. S6 followed the same day and works too, so
-R1's screens wait for no spike. S9 stays early because the A3 capture
-(R3E-09) lands in R3 and cannot be rebuilt later. S7 runs after S4b, which its last step needs.
+R1's screens wait for no spike. S9 is done, so the A3 capture (R3E-09)
+waits for no spike either. S7 runs after S4b, which its last step needs.
 
 ## 6. Tests and proof
 
@@ -1410,14 +1465,15 @@ KSP 1.12.5, DLCs <yes/no>, mods <list from the instance manifest>
    decision D3 (design 13.A) means no score; R3E-09 records a save-level debug-completion
    fact for each completion S9 shows observable, the standing carries it (`DISCLOSURE`
    rows `DEBUG_COMPLETION`, `Standing.DebugCompletions`), R6-01 drops those rows and marks
-   the player `DebugCompleted`, and the rest go to 7.12 as out of reach (OV-34).
+   the player `DebugCompleted`, and the rest go to 7.12 as out of reach (OV-34). Answered 2026-12-23:
+   every such completion is seen, at `ProgressNode.CheatComplete`, and there is no rest.
 3. **No stock "fill resources" debug action was found** among the 1.12.5 cheat types (3.3),
-   though 7.12 lists one. S9 confirms in game; the plan assumes it does not exist.
+   though 7.12 lists one. The plan assumes it does not exist; S9 pressed no such tool.
 4. **7.12 misses tools.** `IgnoreEVAConstructionMassLimit`, `IgnoreKerbalInventoryLimits`,
    `IgnoreAgencyMindsetOnContracts`, `MiddleMouseClickSetPosition`, max tech, max
    facilities, max XP, repair, the console's direct `funds` / `science` / `reputation`
    sets, the Physics, Difficulty, Kerbal and contract-tool screens, comets and the object
-   thrower (3.3). S9 covers all of them.
+   thrower (3.3). S9 saw all of them but the comets, whose page its copy lacked.
 5. **The survey cannot give the site table.** No fine grid covers 106.7E's surroundings
    fully or any point near -162.3, the fine step is about 262 m, and no row is the KSC
    latitude (3.1). S1b scans at about 40 m on the KSC row (agrees with `r2-sites.md`
@@ -1479,7 +1535,7 @@ KSP 1.12.5, DLCs <yes/no>, mods <list from the instance manifest>
    player as having used debug tools, (b) only mark the player, or (c) ignore it?
    Recommendation: (a); otherwise a debug click can take every world-first at once.
    Settled by owner decision D3 (design 13.A, a debug tool means no score): (a). What remains
-   is S9's finding of which completions a mod can observe (OV-34).
+   was S9's finding of which completions a mod can observe (OV-34): all of them (2026-12-23).
 4. **Keep the spike branch?** Options: (a) push `spike/mp-r0` to GitHub as a record, never
    merged and never opened as a pull request; (b) keep it local only. Recommendation: (a);
    the reports cite its commits. Answered 2026-11-16 by the owner: (a), the branch is pushed

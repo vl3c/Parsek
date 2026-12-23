@@ -145,7 +145,7 @@ went.
 | S7 | Flag replica with the stock plaque dialog | S | - | S0, S4b | - | - | spike | - | done 2026-12-23 |
 | S8a | File access cost on sync clients (no game) | S | T-28 (runs last, after the end-to-end race on a plain folder) | S0 | - | r0 Q1 (asked at the end, before S8) | spike (no KSP) | - | 9 |
 | S8b | A blocking read in KSP versus a worker thread | S | - | S8a | - | - | spike | - | 10 |
-| S9 | Which debug actions a mod can observe | M | - | S0 | - | - | spike | - | 0 |
+| S9 | Which debug actions a mod can observe | M | - | S0 | - | - | spike | - | done 2026-12-23 |
 | S10a | Count the relative stretches and their body... | S | - | S0 | - | - | spike (owner saves only) | - | 0 |
 | S10b | How far a flattened stretch drifts from its... | S | - | S10a | - | - | spike | - | 1 |
 | S11 | Ghost cost per frame at race scale (new) | S | - | S0 | - | - | spike | - | done 2026-12-23 |
@@ -713,11 +713,11 @@ One agent per track, tasks in order.
 | Sites | R2-03, R2-04, R2-06, R2-07 (in review) | R2-02 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
 | Harness | - | T-46; T-48 (its writer), T-29 when T-13 is in | T-44's lane RACE-20 is flown green | the race specs, `test_hlib.py` |
 | Looks | R5-14 (in review) | R5-09 (after R3W-20) | - | `RaceCore/`, `GhostVisualBuilder.cs` |
-| Spikes | - | S2, S9, S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
+| Spikes | - | S2, S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
 
 What still waits for a spike, beside its other needs: R2-12 for S1b; R2-09, R2-10 and R2-15 for S2;
-R3E-09 and R6-01 for S9; R3W-24 and R3W-25 for S7; R3W-14 for S11.
-Nothing waits for S6 any more.
+R3W-24 and R3W-25 for S7; R3W-14 for S11.
+Nothing waits for S6 or S9 any more.
 
 Not side by side (same file):
 
@@ -748,7 +748,7 @@ sessions (S8b, S11) need an otherwise idle PC.
 | Order | Spikes | Hours on the PC |
 |---|---|---|
 | done 2026-12-22 | S0, S4a, S4b, S5, S6 (unattended lanes, about an hour of flights) | 0 left |
-| 1 | S2 2 h, S9 2 h | about 4 |
+| 1 | S2 2 h (S9 done 2026-12-23) | about 2 |
 | 2 | S1b 1 h, S7 1 h, S3 3 h | about 5 |
 | 3 | S10a 0.5 h, S10b 1 h with S12 10 min, S11 1 h | about 2.7 |
 | any | S13 needs no PC | 0 |
@@ -1059,7 +1059,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | S2 | KSC science at a moved site, and none from... | 0 |
 | S3 | The four looks, replacement sets, a missing... | done 2026-12-23 |
 | S7 | Flag replica with the stock plaque dialog | done 2026-12-23 |
-| S9 | Which debug actions a mod can observe | 0 |
+| S9 | Which debug actions a mod can observe | done 2026-12-23 |
 | S10a | Count the relative stretches and their body... | 0 |
 | S11 | Ghost cost per frame at race scale (new) | done 2026-12-23 |
 | S12 | Hashing and signing inside KSP's Mono (new,... | 0 |
