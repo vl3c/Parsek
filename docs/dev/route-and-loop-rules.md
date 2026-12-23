@@ -51,8 +51,8 @@ It never stands still at the edge of a planet's space: a real ship cannot do tha
 **As flown (loops)**, the first one that is possible:
 
 1. Turn the whole path (decided for two stations, 12-23 19:15; open for the other situations).
-2. Add or trim laps in an orbit that the recording has at that end (proposal; that waiting may be added or trimmed
-   is decided, 12-23 19:23).
+2. Add or trim laps in an orbit that the recording has at that end (decided, 12-23 20:21). They are whole laps of the
+   orbit as it was flown, so a rest shorter than one lap is still waited at the edge (how it works out, not a ruling).
 3. Wait at the edge of the planet's space, as today (decided, 12-23 20:21). It is the only place left when the
    recording went off directly from the launch or landed directly on arrival. Leaving, at most 6 hours
    (decided, 12-22 18:03).
@@ -63,11 +63,11 @@ Edge cases, by what the recording shows at each end:
 
 | The recording | As flown (loops) | Optimized (routes) |
 |---|---|---|
-| Leaves the ground, circles, then goes to another planet | Laps in that orbit (proposal), else the edge. | Launches with its ground back in place, then laps in that orbit. Decided (examples 7 and 8). |
+| Leaves the ground, circles, then goes to another planet | Laps in that orbit, the rest at the edge. Decided. | Launches with its ground back in place, then laps in that orbit. Decided (examples 7 and 8). |
 | Leaves the ground and goes directly to another planet | The edge of the launch planet's space. Decided. | Open: add a low orbit to circle in, or wait at the edge after all. |
 | Leaves a station for another planet | Open: today the station is not timed. | Circles beside the station. Decided. |
 | Leaves a moon for another planet | The moon has to be back in its place first. From Minmus decided, 12-22 18:03. | Open. The simulator takes the cheapest path of each window that has the moon in place. |
-| Arrives in orbit, then docks | Laps in that orbit (proposal), else the edge of the target's space. | Laps until the station comes round. Decided. |
+| Arrives in orbit, then docks | Laps in that orbit, the rest at the edge of the target's space. Decided. | Laps until the station comes round. Decided. |
 | Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided (example 8). |
 | Arrives and lands directly, with no orbit | The edge of the target's space. Decided. | Open: the landing has to stay exact, so there is no place to circle. Add an orbit before it, or wait at the edge after all. |
 | Lands on a body that always shows its planet the same side (Mun, Minmus, Ike) | Nothing to wait for on arrival from that planet. | The same. |
