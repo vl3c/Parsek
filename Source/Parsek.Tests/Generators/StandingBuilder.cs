@@ -44,6 +44,9 @@ namespace Parsek.Tests.Generators
             tree.AddValue("id", TreeId);
             tree.AddValue("hash", Name);
             tree.AddValue("proof", Proof);
+            ConfigNode milestones = s.AddNode("MILESTONES");
+            AddMilestone(milestones, "Mun/Landing", "99.5", 1).AddValue("recordingId", RecId(1));
+            AddMilestone(milestones, "ReachedSpace", "0.30000000000000004", seq);
             ConfigNode names = s.AddNode("NAMES");
             ConfigNode vessel = names.AddNode("VESSEL");
             vessel.AddValue("id", RecId(1));
@@ -66,6 +69,15 @@ namespace Parsek.Tests.Generators
             rec.AddValue("recordingFormatVersion", "2");
             rec.AddValue("recordingSchemaGeneration", "1");
             return rec;
+        }
+
+        internal static ConfigNode AddMilestone(ConfigNode milestones, string id, string ut, int since)
+        {
+            ConfigNode row = milestones.AddNode("M");
+            row.AddValue("id", id);
+            row.AddValue("ut", ut);
+            row.AddValue("since", since.ToString(CultureInfo.InvariantCulture));
+            return row;
         }
 
         private static void Mark(ConfigNode row, string kindKey, string kind, string detailKey, string detail)

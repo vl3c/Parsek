@@ -701,8 +701,8 @@ Dropped: replaced by R1-06 (OV-11).
   - **A line feed in a name** cannot be written (stock's `AddValue` makes a blank of it), so that fault
     is a file no Parsek wrote, and today's reader refuses it; the line break that does come through is
     U+2028, in `NameWithTags`.
-  - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field. Dates
-    with `since` (R3E-11), receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
+  - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field.
+    Receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
     yet; the export brings each when its task lands, and `Says(...)` puts a mark into a standing until then.
     `EditedNewest`, `TwoMachines`, `DeletedLatest`, `FutureStamp`, `Placeholder` and `NameWithTags`
     read as sound today and wait for R3E-16, R3E-18 and R3E-19; `InfinityInTree` waits for R3W-03's

@@ -280,7 +280,7 @@ went.
 | R3E-08 | Capture the tools Parsek already detects (A3) | M | R3E-06, R3E-07 | - | - | - | in-game | - | 1 |
 | R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | 5 |
 | R3E-10 | Tools in the standing | S | R3E-04, R3E-07 | - | - | - | no | - | 4 |
-| R3E-11 | Milestone reach rows (A1) and the MILESTONE... | M | R3E-04 | - | - | - | no | - | 4 |
+| R3E-11 | Milestone reach rows (A1) and the MILESTONE... | M | R3E-04 | - | - | - | no | - | 4 (built, branch `mp/r3e-11-milestones`) |
 | R3E-12 | The vessel-ended ledger row type (A2 data) | M | go | - | - | - | no | - | merged #2671 |
 | R3E-13 | Record a vessel's end outside a recording (... | M | R3E-06, R3E-12 | - | - | - | in-game | - | 1 |
 | R3E-14 | The stand query (A2) and the LEFTOVERS block | M | R3E-04, R3E-12 | - | - | - | no | - | 4 |
@@ -1128,7 +1128,7 @@ T-52's real-ledger cells; R3E-22's driver tests; R3E-26's, R3E-27's and R3E-28's
 | R3E-26 | The derived public trajectory | 2 |
 | R3E-04 | Write a standing to the own mirror; golden v5 | 3 (in review, #3497) |
 | R3E-28 | The self-proof line of a standing | 3 |
-| R3E-11 | Milestone reach rows (A1) and the MILESTONE... | 4 |
+| R3E-11 | Milestone reach rows (A1) and the MILESTONE... | 4 (built, branch `mp/r3e-11-milestones`) |
 | R3E-16 | The main-thread transport and the copy-out | 4 |
 | R3E-27 | A flight that cannot be read stays as it was last shared | 4 |
 | T-16 | Generator `RaceFolderBuilder` | 4 |

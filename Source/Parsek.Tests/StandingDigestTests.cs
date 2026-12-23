@@ -22,7 +22,7 @@ namespace Parsek.Tests
         private static PublicState State(PublicRecording[] recs, string treeName = "Trip", params PublicTreeNotReady[] held)
         {
             var trees = new List<PublicTree> { new PublicTree("t2", "Other", new byte[] { 2 }), new PublicTree("t1", treeName, new byte[] { 1 }) };
-            return new PublicState(recs.ToList(), trees, held.ToList());
+            return new PublicState(recs.ToList(), trees, held.ToList(), new List<PublicMilestone>());
         }
 
         private static string Digest(PublicState state, StandingLook look)
@@ -93,7 +93,15 @@ namespace Parsek.Tests
             s.SaveMarks.Add(new StandingMark { MarkKind = "unwatched", UT = 1 });
             string marked = StandingCodec.Digest(s);
             s.Recordings[0].Tools.Add(new StandingMark { MarkKind = "cheat", UT = 1 });
-            Assert.Equal(3, new[] { digest, marked, StandingCodec.Digest(s) }.Distinct().Count());
+            string withTool = StandingCodec.Digest(s);
+            var landing = new StandingMilestone { MilestoneId = "Mun/Landing", UT = -50, RecordingId = "a", Since = 1 };
+            s.Milestones.Add(landing);
+            string landed = StandingCodec.Digest(s);
+            Assert.Equal(4, new[] { digest, marked, withTool, landed }.Distinct().Count());
+            // Since when a date is shared follows from the standings before, not from the state.
+            landing.Since = 9;
+            s.Milestones[0] = landing;
+            Assert.Equal(landed, StandingCodec.Digest(s));
         }
 
         [Fact]
@@ -112,8 +120,9 @@ namespace Parsek.Tests
         {
             Func<Type, string> fields = type => string.Join(" ", type
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => f.Name));
-            Assert.Equal("Recordings Trees NotReadyTrees FrontierUT", fields(typeof(PublicState)));
+            Assert.Equal("Recordings Trees NotReadyTrees Milestones FrontierUT", fields(typeof(PublicState)));
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation", fields(typeof(PublicRecording)));
+            Assert.Equal("MilestoneId UT RecordingId WithoutParsek", fields(typeof(PublicMilestone)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
             Assert.Equal("TreeId Reason Recordings", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));

@@ -40,6 +40,7 @@ namespace Parsek.Tests.Generators
         private readonly OwnMirrorIndex files;
         private readonly HashSet<string> refused = new HashSet<string>();
         internal readonly List<Flight> Flights;
+        internal readonly List<PublicMilestone> Milestones = new List<PublicMilestone>();
         internal string NotReady;
         /// <summary>Why a mission cannot be shared now, by its id.</summary>
         internal readonly Dictionary<string, string> Held = new Dictionary<string, string>();
@@ -83,7 +84,7 @@ namespace Parsek.Tests.Generators
                 trees.Add(new PublicTree(mission.Key, "Trip " + mission.Key, Encoding.ASCII.GetBytes(text.ToString())));
                 recs.AddRange(rows);
             }
-            return new PublicStateResult { Shared = new PublicState(recs, trees, held) };
+            return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList()) };
         }
 
         private string NameOf(Flight f, string kind, out string proof)

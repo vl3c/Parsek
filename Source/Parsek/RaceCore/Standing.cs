@@ -39,7 +39,7 @@ namespace Parsek
         internal StandingLook Look;
         internal readonly List<StandingRecording> Recordings = new List<StandingRecording>();
         internal readonly List<StandingTree> Trees = new List<StandingTree>();
-        /// <summary>Every once-ever milestone, also those outside the race's ladder. Empty until R3E-11 writes them.</summary>
+        /// <summary>Every once-ever milestone, also those outside the race's ladder.</summary>
         internal readonly List<StandingMilestone> Milestones = new List<StandingMilestone>();
         /// <summary>The name a vessel is shown with, by recording id.</summary>
         internal readonly Dictionary<string, string> VesselNames = new Dictionary<string, string>(StringComparer.Ordinal);

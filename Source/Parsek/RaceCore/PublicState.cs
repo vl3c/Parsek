@@ -88,16 +88,20 @@ namespace Parsek
         /// <summary>Sorted by id.</summary>
         internal readonly IReadOnlyList<PublicTree> Trees;
         internal readonly IReadOnlyList<PublicTreeNotReady> NotReadyTrees;
+        /// <summary>As the ledger has them, of every flight (<see cref="MilestoneTable"/> picks).</summary>
+        internal readonly IReadOnlyList<PublicMilestone> Milestones;
         /// <summary>The last moment any shared flight covers; 0 with none.</summary>
         internal readonly double FrontierUT;
 
-        internal PublicState(List<PublicRecording> recordings, List<PublicTree> trees, List<PublicTreeNotReady> notReadyTrees)
+        internal PublicState(List<PublicRecording> recordings, List<PublicTree> trees, List<PublicTreeNotReady> notReadyTrees,
+            List<PublicMilestone> milestones)
         {
             recordings.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
             trees.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
             Recordings = recordings.AsReadOnly();
             Trees = trees.AsReadOnly();
             NotReadyTrees = notReadyTrees.AsReadOnly();
+            Milestones = milestones.AsReadOnly();
             foreach (PublicRecording rec in recordings)
             {
                 if (rec.EndUT > FrontierUT)

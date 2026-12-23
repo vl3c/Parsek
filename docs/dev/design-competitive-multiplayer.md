@@ -2189,7 +2189,8 @@ is shown as "unverified" and scores nothing. Notes from the review:
   fall inside the flight.
 - A few Kerbin firsts are rows the ledger holds without naming a flight. For those the
   exporter names the flight whose range covers the date; if there is none the entry stays
-  unverified (edge case 12).
+  unverified (edge case 12). Once shared with one flight, such a date keeps that flight whatever is
+  flown later, so that it never reads as a new date under "no retakes" (7.11).
 - A milestone reached while the save was played without Parsek is taken over into the ledger
   when Parsek is back, but nobody recorded the flight. It stays unverified, 0 points, also when
   some other flight happens to cover the date (edge case 12).

@@ -160,6 +160,25 @@ namespace Parsek.Tests
             Assert.Equal("new", read.RootRecordingId);
         }
 
+        /// <summary>Both dates of a milestone reached again by an earlier flight after a rewind, and no row that is out of effect.</summary>
+        [Fact]
+        public void TheDates_AreTheOnceEverMilestonesInEffect()
+        {
+            AddTree("t1", Rec("a"));
+            Func<string, double, string, GameAction> reach = (id, ut, flight) => new GameAction
+                { Type = GameActionType.MilestoneAchievement, ActionId = id + ut, MilestoneId = id, UT = ut, RecordingId = flight };
+            GameAction later = reach("Mun/Landing", 900, "a"), withoutParsek = reach("Mun/Flyby", 15, null), gone = reach("Mun/Orbit", 700, "a");
+            later.Effective = false;
+            withoutParsek.TakeoverId = "takeover";
+            Ledger.AddActions(new[] { later, reach("Mun/Landing", 300, "b"), withoutParsek, gone, reach("RecordsSpeed", 11, "a"),
+                new GameAction { Type = GameActionType.FundsEarning, ActionId = "f", UT = 12, RecordingId = "a" } });
+            ParsekScenario scenario = Scenario(null);
+            scenario.LedgerTombstones.Add(new LedgerTombstone { TombstoneId = "x", ActionId = gone.ActionId });
+            scenario.BumpTombstoneStateVersion();
+            Assert.Equal(new[] { "Mun/Flyby 15  True", "Mun/Landing 300 b False", "Mun/Landing 900 a False" },
+                Snapshot().Milestones.Select(m => m.MilestoneId + " " + m.UT + " " + m.RecordingId + " " + m.WithoutParsek).OrderBy(x => x, StringComparer.Ordinal));
+        }
+
         [Fact]
         public void AnOpenReFly_HoldsEverything()
         {

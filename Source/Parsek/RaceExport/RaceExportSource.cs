@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Parsek
 {
     /// <summary>
-    /// Reads what this player shares from the own model (design 7.5): the flights that count now and
-    /// their missions. It changes nothing in the model and writes no file.
+    /// Reads what this player shares from the own model (design 7.5): the flights that count now,
+    /// their missions and the dates they reached milestones at. It changes nothing in the model and writes no file.
     ///
     /// <para>Only an open Re-Fly holds everything back. Any other flight that is not settled holds
     /// back its own mission alone, whole, because half a mission would show rivals a flight that
@@ -15,7 +15,7 @@ namespace Parsek
     /// (<see cref="PublicPayloadPass"/>). A snapshot after such a pass says the names of the files that
     /// were kept, and holds back a mission with a flight whose files could not be made or kept.</para>
     /// </summary>
-    internal sealed class RaceExportSource : IPublicStateSource
+    internal sealed partial class RaceExportSource : IPublicStateSource
     {
         internal const string ReasonReFly = "re-fly";
         /// <summary>This build could not read the mission at load and holds it as it is.</summary>
@@ -104,7 +104,7 @@ namespace Parsek
             string pending = EffectiveState.TreeAwaitingMerge();
             if (pending != null && !trees.Exists(t => t.Id == pending) && !notReady.Exists(t => t.TreeId == pending))
                 notReady.Add(new PublicTreeNotReady { TreeId = pending, Reason = ReasonNotMerged });
-            return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady) };
+            return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady, Milestones()) };
         }
 
         public Func<bool> Derive(PublicState state, Func<PublicFile, string> keep)

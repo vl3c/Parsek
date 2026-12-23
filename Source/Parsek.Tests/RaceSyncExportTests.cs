@@ -592,6 +592,73 @@ namespace Parsek.Tests
             Assert.Equal(Encoding.UTF8.GetString(folder.Files["own/standings/000001.pstd"]), Encoding.UTF8.GetString(odd));
         }
 
+        // ------------------------------------------------------------------ the dates
+
+        private void Reach(string id, double ut, string flight = "")
+        {
+            source.Milestones.Add(new PublicMilestone { MilestoneId = id, UT = ut, RecordingId = flight });
+        }
+
+        private string Dates()
+        {
+            return string.Join(" ", Newest().Milestones.Select(m => m.MilestoneId + "@" + m.UT + ":" + m.RecordingId + "/" + m.Since));
+        }
+
+        [Fact]
+        public void ADate_IsSharedOnce_AndKeepsItsNumberWhileAnOlderSaveIsOpen()
+        {
+            Session();
+            Reach("Mun/Landing", 50, "a");
+            Session();
+            Assert.Equal("Mun/Landing@50:a/2", Dates());
+            Assert.Contains(logLines, l => l.Contains(" milestones=1 withoutFlight=0 leftOut=0"));
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+
+            // A save of before the landing, then of before the flight.
+            PublicMilestone[] all = source.Milestones.ToArray();
+            source.Milestones.Clear();
+            Session();
+            Assert.Equal("", Dates());
+            source.Flights.Remove(a);
+            Session();
+            Assert.Equal(4, Newest().Seq);
+            StartGame();
+            source.Flights.Add(a);
+            source.Milestones.AddRange(all);
+            Reach("Mun/Orbit", 40, "a");
+            Session();
+            Assert.Equal("Mun/Landing@50:a/2 Mun/Orbit@40:a/5", Dates());
+        }
+
+        [Fact]
+        public void ADateThatComesWithItsFlight_IsAsOldAsTheFlight()
+        {
+            SessionAt(At(19, 0));
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            Reach("Mun/Landing", 50, "b");
+            SessionAt(At(19, 58));
+            source.Held.Clear();
+            Assert.Equal(At(19, 58), SessionAt(At(20, 3)).ExportedRealTime);
+            Assert.Equal("Mun/Landing@50:b/2", Dates());
+
+            // And one of a flight that was there has the time it was seen.
+            Reach("Mun/Orbit", 40, "b");
+            Assert.Equal(At(20, 30), SessionAt(At(20, 30)).ExportedRealTime);
+        }
+
+        [Fact]
+        public void TheBoard_HasThePlayersOwnDates()
+        {
+            race = new RaceManifest { LadderId = RaceFormat.LadderStandard1 };
+            Reach("Mun/Landing", 50, "a");
+            Reach("Mun/Flyby", 500);
+            RaceSyncDriver driver = Begin();
+            while (driver.Step()) { }
+            Assert.Equal(1, driver.Board.HeldCounts[0]);
+        }
+
         // --- the board ---
 
         [Fact]

@@ -56,7 +56,8 @@ namespace Parsek
 
             DateTime now = ports.Clock.UtcNow;
             Standing latest = inputs.Mirror.Latest;
-            List<string> changes = NoteChanges(state, latest, inputs.Look, inputs.Memory, now);
+            MilestoneTable milestones = MilestoneTable.Build(state, inputs.Mirror.FirstShared, inputs.Mirror.HighestSeq + 1);
+            List<string> changes = NoteChanges(state, milestones, latest, inputs.Look, inputs.Memory, now);
             foreach (PublicRecording rec in state.Recordings)
             {
                 if (rec.PrecName != null && rec.GhostName != null)
@@ -72,6 +73,7 @@ namespace Parsek
             }
 
             Standing next = Compose(state, inputs.Look);
+            next.Milestones.AddRange(milestones.Rows);
             next.Seq = inputs.Mirror.HighestSeq + 1;
             next.PlayerId = inputs.PlayerId;
             next.ExportedRealTime = Stamp(changes, latest, inputs.Memory, now);
@@ -109,17 +111,17 @@ namespace Parsek
             // Never over a file that is there: a number is given out once.
             if (!ports.Local.SafeWriteNew(RacePaths.OwnStanding(next.Seq), bytes, out reason))
                 return WritePrefix + reason;
-            inputs.Mirror.Standings[next.Seq] = RaceHash.Proof256(bytes);
-            inputs.Mirror.Latest = back;
+            inputs.Mirror.Add(back, RaceHash.Proof256(bytes));
             inputs.Mirror.HighestSeq = next.Seq;
             // They are in the standing now: the same kind of change later is a new one, with its own time.
             foreach (string change in changes)
                 inputs.Memory.FirstSeenUtc.Remove(change);
             result.Outcome = SyncOutcome.Exported;
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
-                "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6}",
+                "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6} milestones={7} withoutFlight={8} leftOut={9}",
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,
-                RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none"));
+                RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none",
+                next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut));
             return null;
         }
 
@@ -193,7 +195,8 @@ namespace Parsek
         /// other or gone and one for all the rest, and notes when each was first seen. A flight of a mission
         /// that cannot be shared yet is noted too, for the day it can, and is not in the list.
         /// </summary>
-        private static List<string> NoteChanges(PublicState state, Standing latest, StandingLook look, SyncMemory memory, DateTime now)
+        private static List<string> NoteChanges(PublicState state, MilestoneTable milestones, Standing latest, StandingLook look,
+            SyncMemory memory, DateTime now)
         {
             var changes = new List<string>();
             var before = new Dictionary<string, StandingRecording>(StringComparer.Ordinal);
@@ -231,7 +234,7 @@ namespace Parsek
             foreach (PublicTree tree in state.Trees)
                 other |= latest != null && !changedTrees.Contains(tree.Id)
                     && (NameOf(latest.MissionNames, tree.Id) != tree.Name || !latest.Trees.Exists(t => t.Proof == tree.Proof));
-            if (other)
+            if (other || (latest != null && !SameMilestones(state, milestones, latest, changedTrees)))
                 changes.Add("other");
 
             var seen = new Dictionary<string, DateTime>(StringComparer.Ordinal);
@@ -250,6 +253,31 @@ namespace Parsek
         private static string ChangeOf(PublicRecording rec)
         {
             return string.Format(CultureInfo.InvariantCulture, "flight {0} {1:R} {2:R}", rec.Id, rec.StartUT, rec.EndUT);
+        }
+
+        /// <summary>
+        /// Whether the dates are the ones of the newest standing. One that comes or goes with its flight is no
+        /// change of its own: it is as old as the flight, whose files may have taken a minute.
+        /// </summary>
+        private static bool SameMilestones(PublicState state, MilestoneTable milestones, Standing latest, HashSet<string> changedTrees)
+        {
+            var treeOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            latest.Recordings.ForEach(r => treeOf[r.Id] = r.TreeId);
+            foreach (PublicRecording rec in state.Recordings)
+                treeOf[rec.Id] = rec.TreeId;
+            var differ = new HashSet<string>(StringComparer.Ordinal);
+            foreach (List<StandingMilestone> rows in new[] { milestones.Rows, latest.Milestones })
+            {
+                var some = new HashSet<string>(StringComparer.Ordinal);
+                foreach (StandingMilestone row in rows)
+                {
+                    string tree;
+                    if (!treeOf.TryGetValue(row.RecordingId, out tree) || !changedTrees.Contains(tree))
+                        some.Add(MilestoneTable.KeyOf(row));
+                }
+                differ.SymmetricExceptWith(some);
+            }
+            return differ.Count == 0;
         }
 
         private static bool SameLook(StandingLook a, StandingLook b)

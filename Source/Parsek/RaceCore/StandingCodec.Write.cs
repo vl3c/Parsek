@@ -34,14 +34,15 @@ namespace Parsek
             }
             AddIfSet(node, KeyNote, s.ShareNote);
             AddIfSet(node, KeySignature, s.Signature);
-            AddPublicState(node, s);
+            AddPublicState(node, s, true);
             return WithProof(Encoding.UTF8.GetBytes(RaceCfgText.Text(file, "\n")));
         }
 
         /// <summary>
         /// One SHA-256 over what a standing says of its player, so that an unchanged state is not shared
         /// again (design 7.5). Not in it is what differs between two standings of one state: the number,
-        /// the stamp, the chain and the note, and once it is written what was seen of the others.
+        /// the stamp, the chain, the note and since when a date is shared, and once it is written what was
+        /// seen of the others.
         ///
         /// <para>Taken of standings that were read, never of one still to be written: reading trims
         /// a name, and a state that reads back otherwise than it was made would be shared anew each time.</para>
@@ -49,7 +50,7 @@ namespace Parsek
         internal static string Digest(Standing s)
         {
             var node = new ConfigNode();
-            AddPublicState(node, s);
+            AddPublicState(node, s, false);
             return RaceHash.Proof256(Encoding.UTF8.GetBytes(RaceCfgText.Text(node, "\n")));
         }
 
@@ -89,7 +90,7 @@ namespace Parsek
         }
 
         /// <summary>Everything a standing says of its player. A block a later task adds goes here.</summary>
-        private static void AddPublicState(ConfigNode node, Standing s)
+        private static void AddPublicState(ConfigNode node, Standing s, bool withSince)
         {
             node.AddValue(KeyFrontierUT, Number(s.FrontierUT));
             ConfigNode look = node.AddNode(NodeLook);
@@ -118,6 +119,19 @@ namespace Parsek
                 row.AddValue(KeyId, tree.Id);
                 row.AddValue(KeyHash, tree.Hash);
                 row.AddValue(KeyProof, tree.Proof);
+            }
+            if (s.Milestones.Count > 0)
+            {
+                ConfigNode milestones = node.AddNode(NodeMilestones);
+                foreach (StandingMilestone milestone in s.Milestones)
+                {
+                    ConfigNode row = milestones.AddNode(NodeMilestone);
+                    row.AddValue(KeyId, milestone.MilestoneId);
+                    row.AddValue(KeyUT, Number(milestone.UT));
+                    AddIfSet(row, KeyRecordingId, string.IsNullOrEmpty(milestone.RecordingId) ? null : milestone.RecordingId);
+                    if (withSince)
+                        row.AddValue(KeySince, Number(milestone.Since));
+                }
             }
             ConfigNode names = node.AddNode(NodeNames);
             AddNames(names, NodeVesselName, s.VesselNames);
