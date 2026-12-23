@@ -51,29 +51,29 @@ namespace Parsek
             ConfigNode module = FindModule(partConfig);
             if (module == null) return null;
             var plan = new AdjustableFairingPlan();
-            Load(plan, module);
+            ReadFields(plan, module);
             foreach (B9ModuleRule rule in GhostB9Subtypes.ModuleRulesFor(
                 subtypes, ModPartModuleTable.AdjustableFairingModuleName, module.GetValue))
-                if (rule.Data != null) Load(plan, rule.Data);
+                if (rule.Data != null) ReadFields(plan, rule.Data);
             ConfigNode saved = FindModule(snapshotPart);
             if (saved != null && TryFloat(saved.GetValue("numSegments"), out float segments)) plan.Segments = (int)segments;
             return plan.Cone != null && plan.Cone.IsUsable ? plan : null;
         }
 
-        private static void Load(AdjustableFairingPlan plan, ConfigNode node)
+        private static void ReadFields(AdjustableFairingPlan plan, ConfigNode node)
         {
             if (TryFloat(node.GetValue("segmentLength"), out float length)) plan.SegmentLength = length;
             if (TryFloat(node.GetValue("scale"), out float scale)) plan.Scale = scale;
             if (TryFloat(node.GetValue("numSlices"), out float slices)) plan.Slices = (int)slices;
             if (TryFloat(node.GetValue("numSegments"), out float segments)) plan.Segments = (int)segments;
             plan.Axis = GhostB9Subtypes.ParseVector(node.GetValue("axis")) ?? plan.Axis;
-            LoadPiece(ref plan.WallBase, node.GetNode("WALL_BASE"));
-            LoadPiece(ref plan.Wall, node.GetNode("WALL"));
-            LoadPiece(ref plan.Cone, node.GetNode("CONE"));
-            LoadPiece(ref plan.Cap, node.GetNode("CAP"));
+            ReadPiece(ref plan.WallBase, node.GetNode("WALL_BASE"));
+            ReadPiece(ref plan.Wall, node.GetNode("WALL"));
+            ReadPiece(ref plan.Cone, node.GetNode("CONE"));
+            ReadPiece(ref plan.Cap, node.GetNode("CAP"));
         }
 
-        private static void LoadPiece(ref AdjustableFairingPiece piece, ConfigNode node)
+        private static void ReadPiece(ref AdjustableFairingPiece piece, ConfigNode node)
         {
             if (node == null) return;
             if (piece == null) piece = new AdjustableFairingPiece();
