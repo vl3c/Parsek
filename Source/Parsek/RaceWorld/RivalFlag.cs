@@ -95,7 +95,8 @@ namespace Parsek
 
         private static string Cleaned(string text, int maxLength, int maxLines)
         {
-            string clean = RaceText.Clean(text, maxLength, maxLines);
+            // Stock's dialog makes a line break of a typed \n.
+            string clean = RaceText.Clean((text ?? "").Replace('\\', '/'), maxLength, maxLines);
             return clean == RaceText.NoText ? null : clean;
         }
 

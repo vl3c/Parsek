@@ -379,9 +379,17 @@ namespace Parsek
         {
             try
             {
+                // First and on its own: an open plaque holds the player's controls.
+                plaques?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error(RivalFlight.LogTag, "teardown of the flags threw " + ParsekLog.DescribeException(ex));
+            }
+            try
+            {
                 // Each is null when the lane could not be built. The map vessels first: they are stock's.
                 map?.Dispose();
-                plaques?.Dispose();
                 policy?.Dispose();
                 engine?.Dispose();
                 positioner?.ClearOrbitPlaybackCaches();

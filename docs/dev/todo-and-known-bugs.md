@@ -2109,7 +2109,7 @@ Known limits, each minor:
 - A flag stands at the height it was recorded at. Where the two players' terrain detail settings differ, it can stand a little too
   high or too low.
 - A rival's own flag picture shows only where this install has a picture at the same path; else it is stock's default flag.
-- At most 40 flags are drawn at once, and 300 of one rival are kept.
+- At most 40 flags are drawn at once, the nearest ones, and 300 of one rival are kept.
 
 ## GHOST-ROW-MET-FROM-BUILD: a ghost's Tracking Station row counts its mission time from the moment its icon was built [OPEN, minor; seen on a rival's row, 2026-12-23; read in the code to hold for the player's own ghosts too]
 

@@ -64,6 +64,7 @@ namespace Parsek.Tests
         [InlineData("", "Jebediah Kerman", "Planted by Jebediah Kerman (Ana)")]
         [InlineData("<size=90>Big</size>\r\nTwo", "<b>Jeb", "size=90Big/size\nTwo\n\nPlanted by bJeb (Ana)")]
         [InlineData("Hello", "", "Hello\n\nPlanted by Ana")]
+        [InlineData("One\\nline", "", "One/nline\n\nPlanted by Ana")]
         public void ThePlaque_SaysWhatWasWritten_WithoutTags_AndWhoPlantedIt(string plaque, string by, string expected)
         {
             Assert.Equal(expected, Read(Row(plaque: plaque, by: by)).Single().PlaqueText);
@@ -95,6 +96,14 @@ namespace Parsek.Tests
             Assert.True(RivalFlags.IsNear(2700.0, true));
             Assert.False(RivalFlags.IsNear(2701.0, true));
             Assert.False(RivalFlags.IsNear(double.NaN, true));
+        }
+
+        [Fact]
+        public void OneDrawnGivesWayToAMuchNearerOneOnly()
+        {
+            Assert.True(RivalFlags.GivesWay(100.0, 49.0));
+            Assert.False(RivalFlags.GivesWay(100.0, 51.0));
+            Assert.False(RivalFlags.GivesWay(100.0, 200.0));
         }
     }
 }

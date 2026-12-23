@@ -3595,15 +3595,15 @@
   "RivalLane": {
    "levels": {
     "ERROR": 4,
-    "INFO": 10,
-    "VERBOSE": 13,
-    "WARN": 4
+    "INFO": 11,
+    "VERBOSE": 15,
+    "WARN": 5
    },
    "modules": {
     "Controllers": 10,
-    "RaceWorld": 21
+    "RaceWorld": 25
    },
-   "sites": 31
+   "sites": 35
   },
   "RivalStore": {
    "levels": {
@@ -4247,16 +4247,16 @@
    "helperSites": 10,
    "levels": {
     "ERROR": 12,
-    "INFO": 517,
+    "INFO": 520,
     "VERBOSE": 237,
     "WARN": 196,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 965,
+    "InGameTests": 968,
     "TestCommands": 1
    },
-   "sites": 966
+   "sites": 969
   },
   "TestSub": {
    "levels": {
@@ -4562,7 +4562,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13271,
+  "sites": 13278,
   "tags": 389
  }
 }

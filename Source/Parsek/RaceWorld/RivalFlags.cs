@@ -30,21 +30,23 @@ namespace Parsek
         internal const string LockId = "FlagPlaqueDialog";
         internal const string DefaultFlagUrl = "Squad/Flags/default";
 
-        private sealed class Drawn
+        private sealed class Replica
         {
             internal GameObject Object;
+            internal double Meters;
             internal readonly List<Renderer> Renderers = new List<Renderer>();
             internal readonly List<Material> Materials = new List<Material>();
         }
 
         private readonly IReadOnlyList<RivalFlag> flags;
         private readonly Func<string, bool> isShown;
-        private readonly Dictionary<RivalFlag, Drawn> standing = new Dictionary<RivalFlag, Drawn>();
+        private readonly Dictionary<RivalFlag, Replica> standing = new Dictionary<RivalFlag, Replica>();
         private float nextTick = float.NegativeInfinity;
         private GameObject model;
         private bool noModel;
         private Vector3 pressedAt;
         private FlagPlaqueDialog dialog;
+        private bool holdsControls;
 
         /// <param name="isShown">False for a rival the player hides, by player id.</param>
         internal RivalFlags(IReadOnlyList<RivalFlag> flags, Func<string, bool> isShown)
@@ -57,7 +59,7 @@ namespace Parsek
         internal int Count => standing.Count;
 
         /// <summary>Null when it is not drawn.</summary>
-        internal GameObject ObjectOf(RivalFlag flag) => standing.TryGetValue(flag, out Drawn one) ? one.Object : null;
+        internal GameObject ObjectOf(RivalFlag flag) => standing.TryGetValue(flag, out Replica one) ? one.Object : null;
 
         internal FlagPlaqueDialog Dialog => dialog;
 
@@ -79,6 +81,9 @@ namespace Parsek
                 nextTick = realSeconds + TickSeconds;
                 Place(ut, player);
             }
+            // A dialog that went without its button.
+            if (holdsControls && dialog == null)
+                GiveControlsBack();
             if (standing.Count > 0)
                 ReadPointer();
         }
@@ -86,26 +91,57 @@ namespace Parsek
         private void Place(double ut, Vector3d? player)
         {
             int before = standing.Count;
-            bool built = false;
+            // One is built at a time, so that a field of flags costs no frame much, and the nearest first.
+            RivalFlag next = null;
+            CelestialBody nextBody = null;
+            Vector3d nextPlace = Vector3d.zero;
+            double nextMeters = double.PositiveInfinity;
             foreach (RivalFlag flag in flags)
             {
-                bool drawn = standing.TryGetValue(flag, out Drawn one);
+                bool drawn = standing.TryGetValue(flag, out Replica one);
                 CelestialBody body = flag.StandsAt(ut) && player.HasValue && isShown(flag.PlayerId)
                     ? FlightGlobals.GetBodyByName(flag.BodyName) : null;
                 Vector3d place = body != null ? body.GetWorldSurfacePosition(flag.Latitude, flag.Longitude, flag.Altitude) : Vector3d.zero;
-                bool near = body != null && IsNear((place - player.Value).magnitude, drawn);
+                double meters = body != null ? (place - player.Value).magnitude : double.PositiveInfinity;
+                bool near = IsNear(meters, drawn);
                 if (drawn && !near)
                     Remove(flag, one);
-                else if (!drawn && near && !built && standing.Count < MaxStanding)
-                    // One at a time, so that a field of flags costs no frame much.
-                    built = Add(flag, body, place);
+                else if (drawn)
+                    one.Meters = meters;
+                else if (near && meters < nextMeters)
+                {
+                    next = flag;
+                    nextBody = body;
+                    nextPlace = place;
+                    nextMeters = meters;
+                }
             }
+            if (next != null && MakeRoom(nextMeters))
+                Add(next, nextBody, nextPlace, nextMeters);
             if (standing.Count != before)
                 ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "flags", string.Format(CultureInfo.InvariantCulture,
                     "flags drawn={0} of={1}", standing.Count, flags.Count));
         }
 
-        private bool Add(RivalFlag flag, CelestialBody body, Vector3d place)
+        // The farthest one goes for one that is nearer.
+        private bool MakeRoom(double meters)
+        {
+            if (standing.Count < MaxStanding)
+                return true;
+            KeyValuePair<RivalFlag, Replica> farthest = default(KeyValuePair<RivalFlag, Replica>);
+            foreach (KeyValuePair<RivalFlag, Replica> pair in standing)
+                if (farthest.Key == null || pair.Value.Meters > farthest.Value.Meters)
+                    farthest = pair;
+            if (!GivesWay(farthest.Value.Meters, meters))
+                return false;
+            Remove(farthest.Key, farthest.Value);
+            return true;
+        }
+
+        /// <summary>Whether a drawn flag goes for another: one a little nearer only would have the two take turns.</summary>
+        internal static bool GivesWay(double drawnMeters, double nearerMeters) => nearerMeters + 50.0 < drawnMeters;
+
+        private void Add(RivalFlag flag, CelestialBody body, Vector3d place, double meters)
         {
             if (model == null && !noModel)
             {
@@ -115,8 +151,8 @@ namespace Parsek
                     ParsekLog.Warn(RivalFlight.LogTag, "no rival flag is drawn: the stock flag part has no model here");
             }
             if (noModel)
-                return false;
-            var one = new Drawn { Object = UnityEngine.Object.Instantiate(model) };
+                return;
+            var one = new Replica { Object = UnityEngine.Object.Instantiate(model), Meters = meters };
             one.Object.name = "ParsekRivalFlag";
             Texture2D picture = string.IsNullOrEmpty(flag.FlagUrl) ? null : GameDatabase.Instance.GetTexture(flag.FlagUrl, false);
             bool own = picture != null;
@@ -142,10 +178,9 @@ namespace Parsek
             ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "flag up player={0} rec={1} body={2} lat={3:F4} lon={4:F4} alt={5:F1} ownPicture={6}", flag.PlayerId, flag.RecordingId,
                 flag.BodyName, flag.Latitude, flag.Longitude, flag.Altitude, own));
-            return true;
         }
 
-        private void Remove(RivalFlag flag, Drawn one)
+        private void Remove(RivalFlag flag, Replica one)
         {
             standing.Remove(flag);
             foreach (Material material in one.Materials)
@@ -206,7 +241,8 @@ namespace Parsek
                 return;
             Camera camera = FlightCamera.fetch != null ? FlightCamera.fetch.mainCamera : null;
             // A Parsek window under the pointer holds the camera's controls.
-            if (camera == null || dialog != null || MapView.MapIsEnabled || FlightDriver.Pause
+            if (camera == null || dialog != null || MapView.MapIsEnabled || FlightDriver.Pause || CameraManager.Instance == null
+                || CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.Flight
                 || (Input.mousePosition - pressedAt).magnitude > ClickMovePixels
                 || InputLockManager.IsLocked(ControlTypes.CAMERACONTROLS)
                 || EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
@@ -223,7 +259,7 @@ namespace Parsek
             float metersPerPixel = 2f * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) / camera.pixelHeight;
             RivalFlag found = null;
             float nearest = ClickMeters;
-            foreach (KeyValuePair<RivalFlag, Drawn> pair in standing)
+            foreach (KeyValuePair<RivalFlag, Replica> pair in standing)
             {
                 List<Renderer> shown = pair.Value.Renderers;
                 if (shown.Count == 0)
@@ -245,25 +281,27 @@ namespace Parsek
         /// <summary>As stock's own flag does (<c>FlagSite.ReadPlaque</c>).</summary>
         internal void OpenPlaque(RivalFlag flag)
         {
+            holdsControls = true;
             InputLockManager.SetControlLock(~(ControlTypes.UI | ControlTypes.CAMERACONTROLS), LockId);
-            dialog = FlagPlaqueDialog.Spawn(flag.SiteName, flag.PlaqueText, () =>
-            {
-                dialog = null;
-                InputLockManager.RemoveControlLock(LockId);
-            });
+            dialog = FlagPlaqueDialog.Spawn(flag.SiteName, flag.PlaqueText, GiveControlsBack);
             ParsekLog.Info(RivalFlight.LogTag, "plaque opened player=" + flag.PlayerId + " rec=" + flag.RecordingId + " site='" + flag.SiteName + "'");
+        }
+
+        private void GiveControlsBack()
+        {
+            dialog = null;
+            if (holdsControls)
+                InputLockManager.RemoveControlLock(LockId);
+            holdsControls = false;
         }
 
         internal void Dispose()
         {
             if (dialog != null)
-            {
                 dialog.Terminate();
-                dialog = null;
-                InputLockManager.RemoveControlLock(LockId);
-            }
+            GiveControlsBack();
             // The planets outlive the scene, and so would their children.
-            foreach (KeyValuePair<RivalFlag, Drawn> pair in new List<KeyValuePair<RivalFlag, Drawn>>(standing))
+            foreach (KeyValuePair<RivalFlag, Replica> pair in new List<KeyValuePair<RivalFlag, Replica>>(standing))
                 Remove(pair.Key, pair.Value);
             if (model != null)
                 UnityEngine.Object.Destroy(model);
