@@ -631,8 +631,8 @@ light color stay the player's (owner, 2026-11-15).
 
 - **As built (2026-12-23):** `Source/Parsek/Patches/RaceSuitPickerPatches.cs`, four patches on stock's
   `HelmetSuitPickerWindow`, all asking `RaceLooks.SuitChoiceBlocked` (the race mark, so the lock holds
-  while Parsek is off in the save). Its one opener is the suit button of a crew list row, which the
-  Astronaut Complex and the VAB and SPH crew dialog share, so the four cover every place.
+  while Parsek is off in the save). The Astronaut Complex and the VAB and SPH crew dialog open and
+  fill that one window, so the four cover every place.
   - `SetupSuitTypeButtons`, after stock: every suit, color and arrow button is greyed. These buttons
     carry no tooltip, so the reason "Race suits are locked to your race look" goes on the window's own
     suit label (`UpdateDisplayName`), which stock rewrites after each helmet or light click.

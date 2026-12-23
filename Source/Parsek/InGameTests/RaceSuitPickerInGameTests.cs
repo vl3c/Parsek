@@ -10,8 +10,8 @@ namespace Parsek.InGameTests
 {
     /// <summary>
     /// The race's block on stock's suit window (multiplayer R5-14), driven in the Astronaut Complex. The
-    /// cell gives the race gate each answer itself, only while it drives the window, within one frame,
-    /// so it proves both halves in any save.
+    /// cell gives the race gate each answer itself, only within the frames that drive the window, so it
+    /// proves both halves in any save.
     /// </summary>
     public partial class FlightIntegrationTests
     {
@@ -41,24 +41,33 @@ namespace Parsek.InGameTests
                 string reason;
                 InGameAssert.IsTrue(RaceLinkCodec.TryRead(RaceModeTests.BuildProbeNode(), out link, out reason),
                     "the made-up race mark must read: " + reason);
-                RaceGateDecision before;
-                RaceGate.Clear(out before);
-                try
+                // The window and its buttons listen to clicks from their Start, a frame after each opening.
+                ForOneFrame(null, () => Open(window, row, kerbal));
+                yield return null;
+                yield return null;
+                ForOneFrame(null, () =>
                 {
-                    Open(window, row, kerbal);
                     InGameAssert.IsTrue(SuitChoices(window).All(b => b.interactable), "single player: every suit button is live");
                     InGameAssert.IsFalse(Label(window).Contains(RaceSuitPicker.Reason), "single player: stock's own suit label");
                     string free = Other(window, kerbal.ComboId);
                     Choose(window, free);
                     InGameAssert.AreEqual(free, kerbal.ComboId, "single player: a choice is taken");
+                });
 
-                    RaceGate.Apply(new RaceGateDecision(link, false, RaceGate.ReasonRace), out _);
+                string race = null;
+                ForOneFrame(link, () =>
+                {
                     new RaceLooks(1).DressCrew(new[] { kerbal });
-                    string race = kerbal.ComboId;
+                    race = kerbal.ComboId;
                     // As before his first walk outside, when stock puts him in the first suit by itself.
                     kerbal.completedFirstEVA = false;
                     Open(window, row, kerbal);
                     AssertStillRaceSuit(kerbal, race, "after opening the window");
+                });
+                yield return null;
+                yield return null;
+                ForOneFrame(link, () =>
+                {
                     List<Button> choices = SuitChoices(window);
                     InGameAssert.IsTrue(choices.Count > window.suitButtons.Count && choices.All(b => !b.interactable),
                         "race: every suit button is grey");
@@ -69,18 +78,13 @@ namespace Parsek.InGameTests
                     SuitButton worn = window.suitButtons.First(s => s.KerbalSuit == kerbal.suit);
                     InGameAssert.IsTrue(worn.HelmetNeckRingButton.interactable, "race: the helmet button is live");
                     bool helmet = kerbal.hasHelmetOn;
-                    GameEvents.onClickHelmetNeckringButton.Fire(worn);
-                    Choose(window, race);
+                    worn.HelmetNeckRingButton.onClick.Invoke();
                     InGameAssert.AreEqual(!helmet, kerbal.hasHelmetOn, "race: the helmet is the player's");
                     AssertStillRaceSuit(kerbal, race, "after the helmet button");
                     InGameAssert.IsTrue(Label(window).Contains(RaceSuitPicker.Reason), "race: the reason stays after the helmet button");
                     InGameAssert.AreEqual(1, window.suitButtons[0].ComboName.text.Split('\n').Length - 1,
                         "race: the reason is written once");
-                }
-                finally
-                {
-                    RaceGate.Apply(before, out _);
-                }
+                });
                 yield return null;
                 yield return null;
                 var label = window.suitButtons[0].ComboName;
@@ -90,11 +94,32 @@ namespace Parsek.InGameTests
             }
             finally
             {
+                if (window != null)
+                    window.gameObject.SetActive(false);
                 using (SuppressionGuard.Crew())
                     roster.Remove(kerbal);
                 CloseAstronautForOverlayTest();
             }
             yield return WaitForAstronautComplexClosed(8f);
+        }
+
+        // Drives the window with the gate's answer for this mark (null: a single-player save), then puts
+        // the save's own answer back before the frame ends.
+        private static void ForOneFrame(RaceLink link, System.Action drive)
+        {
+            RaceGateDecision before;
+            if (link == null)
+                RaceGate.Clear(out before);
+            else
+                RaceGate.Apply(new RaceGateDecision(link, false, RaceGate.ReasonRace), out before);
+            try
+            {
+                drive();
+            }
+            finally
+            {
+                RaceGate.Apply(before, out _);
+            }
         }
 
         // What CrewListItem's own suit button does.
