@@ -18,7 +18,8 @@ namespace Parsek.Reaim
     /// every clock the turn does not move would land off the spot, so the gate admits only a unit
     /// whose arrival is wholly carried by the transfer member's conics and body-fixed data:
     /// a direct transfer about the system root; the vessel line ending Landed or Splashed on the
-    /// target; a single-period rotation hold at the SOI edge (the only hold the turn moves); no
+    /// target, or in orbit there after an air pass (<c>OrbitArrivalTurn.AirPass.cs</c>); a
+    /// single-period rotation hold at the SOI edge (the only hold the turn moves); no
     /// descent trigger; room in the cadence for a whole extra target day; no moon pass; later
     /// pieces of the line body-fixed only; no other member at the target after the arrival, and
     /// every dropped stage there either body-fixed or one the planet turn carries
@@ -151,9 +152,11 @@ namespace Parsek.Reaim
         /// Null when the looped landing may be turned, else the FIRST failing reason in this fixed
         /// order: no transfer member; a transfer not about the system root; a solar parking
         /// departure (the parking path keeps today's look); the vessel line (the transfer member
-        /// and its later pieces of the same vessel) not ending Landed or Splashed on the target; a
+        /// and its later pieces of the same vessel) not ending Landed or Splashed on the target nor in
+        /// orbit there after an air pass (<see cref="LineEndsInOrbitAfterAirPass"/>); a
         /// destination station; Drop mode; a loop anchor on any member; no plain single-period
-        /// rotation hold of the target's day at the recorded SOI entry; the descent trigger;
+        /// rotation hold of the target's day at the recorded SOI entry; the descent trigger; for the
+        /// line that ends in orbit, a loiter cut that ends after its first air pass;
         /// no room for a whole extra target day (<c>compressedSpan + T_rot (+ T_launch) &gt;
         /// cadence</c>); a moon pass (a constrained moon, or line data on a moon of the target after
         /// the arrival); line data after the arrival off the destination system; a later piece of
@@ -201,7 +204,9 @@ namespace Parsek.Reaim
             string target = i.TargetBody;
             double arr = i.RecordedArrivalUT;
             List<Recording> pieces = LaterLinePieces(tm, i.Members, arr);
-            if (!LineEndsOnTargetSurface(tm, pieces, target))
+            double firstTouchUT = double.NaN;
+            bool endsOnTheGround = LineEndsOnTargetSurface(tm, pieces, target);
+            if (!endsOnTheGround && !LineEndsInOrbitAfterAirPass(tm, pieces, target, arr, out firstTouchUT))
                 return ReasonNotLanding;
             if (i.HasStation)
                 return ReasonStation;
@@ -219,6 +224,8 @@ namespace Parsek.Reaim
                 return ReasonNoRotationHold;
             if (i.DescentTriggerEngaged)
                 return ReasonDescentTrigger;
+            if (!endsOnTheGround && AnyCutEndsAfter(i.LoiterCutEndUTs, firstTouchUT))
+                return ReasonCutAfterAirPass;
             if (!HasRoomForATargetDay(i))
                 return ReasonNoRoom;
 
@@ -547,6 +554,15 @@ namespace Parsek.Reaim
         /// <paramref name="target"/>. Pure.</summary>
         internal static bool LineEndsOnTargetSurface(Recording tm, IReadOnlyList<Recording> pieces, string target)
         {
+            Recording last = LastOfLine(tm, pieces);
+            if (last.TerminalStateValue != TerminalState.Landed && last.TerminalStateValue != TerminalState.Splashed)
+                return false;
+            return string.Equals(EndBodyOf(last), target, StringComparison.Ordinal);
+        }
+
+        // The line's last piece: the latest data.
+        private static Recording LastOfLine(Recording tm, IReadOnlyList<Recording> pieces)
+        {
             Recording last = tm;
             double lastUT = LastDataUT(tm);
             if (pieces != null)
@@ -561,9 +577,7 @@ namespace Parsek.Reaim
                     }
                 }
             }
-            if (last.TerminalStateValue != TerminalState.Landed && last.TerminalStateValue != TerminalState.Splashed)
-                return false;
-            return string.Equals(EndBodyOf(last), target, StringComparison.Ordinal);
+            return last;
         }
 
         private static string EndBodyOf(Recording rec)

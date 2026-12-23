@@ -38,6 +38,16 @@ namespace Parsek.Tests.Generators
             internal double MoonParkRevs = 3.4;
             internal Arrival ArriveBy = Arrival.Orbit;
             internal double SearchFromUT = 5.0e6;
+            /// <summary>Aerocapture: how often the ship flies through the air before it stays out of it.</summary>
+            internal int AirPasses = 1;
+            /// <summary>Aerocapture: above zero, the periapsis is raised out of the air at the first apoapsis
+            /// after the last pass, and the ship goes round this many times on that orbit.</summary>
+            internal double RaisedParkRevs;
+            /// <summary>Aerocapture with a raised orbit: come down from it in the end and land.</summary>
+            internal bool LandInTheEnd;
+            /// <summary>Stock's rotation angle of the target at UT 0, which puts the air samples over the
+            /// ground they were flown over.</summary>
+            internal double TargetGroundAtZeroDeg = 90.0;
         }
 
         internal sealed class Chain
@@ -49,8 +59,20 @@ namespace Parsek.Tests.Generators
             internal double MoonParkPeriod, KerbinParkPeriod;
             /// <summary>Set: the recording also holds a minute on the moon's ground from here.</summary>
             internal double GroundPartAtUT = double.NaN;
+            /// <summary>Aerocapture: every conic flown at the target, end to end, the air passes included.</summary>
+            internal List<Arc> TargetArcs;
+            /// <summary>The start and end of each stretch in the target's air.</summary>
+            internal List<double> AirStartUTs = new List<double>(), AirEndUTs = new List<double>();
+            /// <summary>The body the recording starts at; the launch moon unless a test cut the start off.</summary>
+            internal string StartBody;
             /// <summary>Kerbin-relative hyperbolic excess velocity of the recorded departure (m/s).</summary>
             internal Vector3d DepartureVinf;
+        }
+
+        internal struct Arc
+        {
+            internal BallisticExtrapolator.TwoBodyOrbit Orbit;
+            internal double FromUT;
         }
 
         // ------------------------------------------------------------------ bodies
@@ -259,7 +281,7 @@ namespace Parsek.Tests.Generators
 
         internal static Chain BuildChain(Options opt)
         {
-            var c = new Chain { Opt = opt };
+            var c = new Chain { Opt = opt, StartBody = opt.Moon };
             string moon = opt.Moon, target = opt.Target;
             SplitRuleV4.Body mb = SplitRuleV4.BodyOf(moon), kb = SplitRuleV4.BodyOf("Kerbin"), tb = SplitRuleV4.BodyOf(target);
             double muK = kb.GravParameter, muM = mb.GravParameter, muT = tb.GravParameter;
@@ -387,19 +409,78 @@ namespace Parsek.Tests.Generators
                 c.Segments.Add(Seg(arrival, target, arr, arrPeriUT - topSpan));
                 c.EndUT = arrPeriUT + 600.0;
                 if (opt.ArriveBy == Arrival.Aerocapture)
-                {
-                    // Out of the air into an ellipse (apoapsis 2 Mm, periapsis in the air until raised).
-                    double ra = 2.0e6, a = 0.5 * (ra + targetPe);
-                    Vector3d pr = arrival.GetPositionAtUT(arrPeriUT);
-                    Vector3d pv = Unit(StateVel(arrival, arrPeriUT)) * Math.Sqrt(muT * (2.0 / targetPe - 1.0 / a));
-                    var captured = Conic(pr, pv, muT, arrPeriUT);
-                    double up = OutboundUT(captured, arrPeriUT, topR);
-                    double per = 2.0 * Math.PI * Math.Sqrt(a * a * a / muT);
-                    c.EndUT = arrPeriUT + 0.45 * per;
-                    c.Segments.Add(Seg(captured, target, up, c.EndUT));
-                }
+                    AddAerocapture(c, arrival, arrPeriUT, arrPeriUT - topSpan, targetPe, topR, muT);
             }
             return c;
+        }
+
+        // Out of the air into an ellipse (apoapsis 2 Mm, periapsis in the air until raised), each further pass
+        // taking the apoapsis down by a quarter.
+        private static void AddAerocapture(Chain c, BallisticExtrapolator.TwoBodyOrbit arrival, double periUT,
+            double airUT, double rp, double topR, double mu)
+        {
+            string target = c.Opt.Target;
+            c.TargetArcs = new List<Arc> { new Arc { Orbit = arrival, FromUT = c.ArrivalUT } };
+            c.AirStartUTs.Add(airUT);
+            Vector3d pr = arrival.GetPositionAtUT(periUT), along = Unit(StateVel(arrival, periUT));
+            double ra = 2.0e6;
+            for (int pass = 0; ; pass++)
+            {
+                double a = 0.5 * (ra + rp), per = 2.0 * Math.PI * Math.Sqrt(a * a * a / mu);
+                var captured = Conic(pr, along * Math.Sqrt(mu * (2.0 / rp - 1.0 / a)), mu, periUT);
+                c.TargetArcs.Add(new Arc { Orbit = captured, FromUT = periUT });
+                double up = OutboundUT(captured, periUT, topR);
+                c.AirEndUTs.Add(up);
+                if (pass + 1 < c.Opt.AirPasses)
+                {
+                    double down = periUT + per - (up - periUT);
+                    c.Segments.Add(Seg(captured, target, up, down));
+                    c.AirStartUTs.Add(down);
+                    periUT += per;
+                    ra *= 0.75;
+                    continue;
+                }
+                if (c.Opt.RaisedParkRevs <= 0.0)
+                {
+                    c.EndUT = periUT + 0.45 * per;
+                    c.Segments.Add(Seg(captured, target, up, c.EndUT));
+                    return;
+                }
+                double apoUT = periUT + 0.5 * per;
+                c.Segments.Add(Seg(captured, target, up, apoUT));
+                captured.GetStateAtUT(apoUT, out Vector3d high, out Vector3d slow);
+                double raisedPe = topR + 50000.0, aRaised = 0.5 * (ra + raisedPe);
+                var raised = Conic(high, Unit(slow) * Math.Sqrt(mu * (2.0 / ra - 1.0 / aRaised)), mu, apoUT);
+                double leave = apoUT + c.Opt.RaisedParkRevs * 2.0 * Math.PI * Math.Sqrt(aRaised * aRaised * aRaised / mu);
+                c.TargetArcs.Add(new Arc { Orbit = raised, FromUT = apoUT });
+                c.Segments.Add(Seg(raised, target, apoUT, leave));
+                c.EndUT = leave;
+                if (!c.Opt.LandInTheEnd)
+                    return;
+                raised.GetStateAtUT(leave, out Vector3d dr, out Vector3d dv);
+                double r0 = Len(dr), low = topR - SplitRuleV4.BodyOf(target).AtmosphereDepth - 20000.0;
+                var fall = Conic(dr, Unit(dv) * Math.Sqrt(mu * (2.0 / r0 - 2.0 / (r0 + low))), mu, leave);
+                double halfFall = Math.PI * Math.Sqrt(Math.Pow(0.5 * (r0 + low), 3) / mu);
+                double air = leave + InboundOffset(fall, leave, halfFall, topR);
+                c.TargetArcs.Add(new Arc { Orbit = fall, FromUT = leave });
+                c.Segments.Add(Seg(fall, target, leave, air));
+                c.AirStartUTs.Add(air);
+                c.AirEndUTs.Add(leave + InboundOffset(fall, leave, halfFall, low + 20000.0));
+                c.EndUT = c.AirEndUTs[c.AirEndUTs.Count - 1] + 30.0;
+                return;
+            }
+        }
+
+        // Seconds after fromUT at which the falling conic is down at radius, before its low point.
+        private static double InboundOffset(BallisticExtrapolator.TwoBodyOrbit o, double fromUT, double toLowPoint, double radius)
+        {
+            double lo = 0.0, hi = toLowPoint;
+            for (int i = 0; i < 80; i++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (Len(o.GetPositionAtUT(fromUT + mid)) > radius) lo = mid; else hi = mid;
+            }
+            return 0.5 * (lo + hi);
         }
 
         private static Vector3d StateVel(BallisticExtrapolator.TwoBodyOrbit o, double ut)
@@ -432,8 +513,8 @@ namespace Parsek.Tests.Generators
             string moon = c.Opt.Moon, target = c.Opt.Target;
             var b = new RecordingBuilder("Moon Launch " + moon + " " + target)
                 .WithRecordingId(id)
-                .WithSegmentBodyName(moon)
-                .WithTerminalState((int)(c.Opt.ArriveBy == Arrival.DirectEntry
+                .WithSegmentBodyName(c.StartBody)
+                .WithTerminalState((int)(c.Opt.ArriveBy == Arrival.DirectEntry || c.Opt.LandInTheEnd
                     ? TerminalState.Landed : TerminalState.Orbiting));
             if (c.Opt.StartFrom == Start.Surface)
             {
@@ -445,13 +526,19 @@ namespace Parsek.Tests.Generators
                 OrbitSegment s = c.Segments[i];
                 if (i > 0 && s.bodyName == moon && s.startUT - c.Segments[i - 1].endUT > 1.0)
                     Fixed(b, SegmentEnvironment.ExoBallistic, moon, c.Segments[i - 1].endUT, s.startUT, 100000.0);
+                else if (i > 0 && c.TargetArcs != null && s.startUT - c.Segments[i - 1].endUT > 1.0)
+                    Flown(b, SegmentEnvironment.Atmospheric, c, c.Segments[i - 1].endUT, s.startUT, 5.0);
                 else if (i > 0 && s.startUT - c.Segments[i - 1].endUT > 1.0)
                     Fixed(b, SegmentEnvironment.Atmospheric, target, c.Segments[i - 1].endUT, s.startUT, 20000.0);
                 // Two conics at one body meet at a burn: a short flown stretch between the coasts.
                 if (BurnBetween(c, i - 1))
                 {
-                    Fixed(b, SegmentEnvironment.ExoPropulsive, s.bodyName, s.startUT - BurnHalfSeconds,
-                        s.startUT + BurnHalfSeconds, 100000.0);
+                    if (c.TargetArcs != null && s.bodyName == target)
+                        Flown(b, SegmentEnvironment.ExoPropulsive, c, s.startUT - BurnHalfSeconds,
+                            s.startUT + BurnHalfSeconds, 5.0);
+                    else
+                        Fixed(b, SegmentEnvironment.ExoPropulsive, s.bodyName, s.startUT - BurnHalfSeconds,
+                            s.startUT + BurnHalfSeconds, 100000.0);
                     s.startUT += BurnHalfSeconds;
                 }
                 if (BurnBetween(c, i)) s.endUT -= BurnHalfSeconds;
@@ -465,9 +552,17 @@ namespace Parsek.Tests.Generators
                 Fixed(b, SegmentEnvironment.Atmospheric, target, lastEnd, c.EndUT - 30.0, 20000.0);
                 Fixed(b, SegmentEnvironment.SurfaceStationary, target, c.EndUT - 30.0, c.EndUT, 10.0);
             }
+            if (c.Opt.LandInTheEnd)
+            {
+                Flown(b, SegmentEnvironment.Atmospheric, c, lastEnd, c.EndUT - 30.0, 5.0);
+                TrajectoryPoint down = OverTheGround(c, c.EndUT - 30.0), still = down;
+                still.ut = c.EndUT;
+                b.AddTrackSection(SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute, TrackSectionSource.Active,
+                    down.ut, still.ut, new List<TrajectoryPoint> { down, still }, sampleRateHz: 10f);
+            }
             if (!double.IsNaN(c.GroundPartAtUT))
                 Fixed(b, SegmentEnvironment.SurfaceStationary, moon, c.GroundPartAtUT, c.GroundPartAtUT + 60.0, 10.0);
-            b.AddPoint(c.LaunchUT, 0.0, 0.0, 10.0, moon);
+            b.AddPoint(c.LaunchUT, 0.0, 0.0, 10.0, c.StartBody);
             b.AddPoint(c.EndUT, 0.0, 0.0, 100.0, target);
             var rec = new Recording();
             RecordingTreeRecordCodec.LoadRecordingFrom(b.BuildV3Metadata(), rec);
@@ -478,6 +573,33 @@ namespace Parsek.Tests.Generators
         private static bool BurnBetween(Chain c, int i)
             => i >= 0 && i + 1 < c.Segments.Count && c.Segments[i].bodyName == c.Segments[i + 1].bodyName
                && c.Segments[i + 1].startUT == c.Segments[i].endUT;
+
+        /// <summary>Where the flight at the target was at <paramref name="ut"/>, over the ground it was over.</summary>
+        internal static TrajectoryPoint OverTheGround(Chain c, double ut)
+        {
+            Arc arc = c.TargetArcs[0];
+            foreach (Arc a in c.TargetArcs)
+                if (a.FromUT <= ut) arc = a;
+            Vector3d r = arc.Orbit.GetPositionAtUT(ut);
+            SplitRuleV4.Body t = SplitRuleV4.BodyOf(c.Opt.Target);
+            double radius = Len(r), ground = c.Opt.TargetGroundAtZeroDeg + 360.0 * (ut / t.RotationPeriod % 1.0);
+            double lon = Math.Atan2(r.y, r.x) * 180.0 / Math.PI - ground;
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = Math.Asin(r.z / radius) * 180.0 / Math.PI,
+                longitude = lon - 360.0 * Math.Round(lon / 360.0), altitude = radius - t.Radius,
+                bodyName = c.Opt.Target, rotation = UnityEngine.Quaternion.identity,
+            };
+        }
+
+        private static void Flown(RecordingBuilder b, SegmentEnvironment env, Chain c, double start, double end, double step)
+        {
+            var frames = new List<TrajectoryPoint>();
+            int n = Math.Max(1, (int)Math.Ceiling((end - start) / step));
+            for (int i = 0; i <= n; i++)
+                frames.Add(OverTheGround(c, i == n ? end : start + i * (end - start) / n));
+            b.AddTrackSection(env, ReferenceFrame.Absolute, TrackSectionSource.Active, start, end, frames, sampleRateHz: 10f);
+        }
 
         private static void Fixed(RecordingBuilder b, SegmentEnvironment env, string body, double start, double end, double alt)
         {
