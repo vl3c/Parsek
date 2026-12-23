@@ -192,6 +192,63 @@ namespace Parsek.Tests
             Assert.Empty(logLines);
         }
 
+        [Fact]
+        public void SyncNow_LooksAtTheFolderAtOnce_AndOnceForEveryPress()
+        {
+            RaceSyncDriver driver = Begin();
+            driver.RequestSyncNow();
+            driver.RequestSyncNow();
+            // The first look is under way: it ends before the one that was asked for begins.
+            Finish(driver);
+            Assert.Equal(1, transport.Polls);
+            Finish(driver);
+            Assert.Equal(2, transport.Polls);
+            Finish(driver);
+            Assert.Equal(2, transport.Polls);
+            transport.Missing = true;
+            driver.RequestSyncNow();
+            Assert.True(Said("Sync now requested"));
+            Finish(driver);
+            Assert.Equal(3, transport.Polls);
+            Assert.Equal(ShareState.Offline, driver.Report.Share);
+            transport.Missing = false;
+            driver.RequestSyncNow();
+            Finish(driver);
+            Assert.Equal(ShareState.UpToDate, driver.Report.Share);
+            // The minute counts from it.
+            After(driver, 59);
+            Assert.Equal(4, transport.Polls);
+            After(driver, 1);
+            Assert.Equal(5, transport.Polls);
+        }
+
+        [Fact]
+        public void SyncNow_InAFlight_LeavesTheFolderAlone()
+        {
+            Scene();
+            int polls = transport.Polls;
+            RaceSyncDriver driver = Begin(inFlight: true);
+            Finish(driver);
+            driver.RequestSyncNow();
+            Finish(driver);
+            Assert.Equal(polls, transport.Polls);
+            Assert.True(driver.Report.InFlight);
+            Assert.False(driver.Step());
+        }
+
+        [Fact]
+        public void TheReport_SaysNothingBeforeTheFirstLook_AndThatItIsPaused()
+        {
+            Assert.Null(new RaceSyncDriver(folder).Report.LookedAt);
+            RaceSyncDriver driver = Begin();
+            Assert.Equal(SyncOutcome.Asking, driver.Report.Outcome);
+            Finish(driver);
+            Assert.Equal(Eight, driver.Report.LookedAt);
+            Assert.Null(driver.Report.Freeze);
+            rewatching = true;
+            Assert.Equal(RaceFreeze.ReasonRewatch, driver.Report.Freeze);
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]

@@ -17,7 +17,7 @@ namespace Parsek
     /// </summary>
     internal sealed partial class RaceExportSource : IPublicStateSource
     {
-        internal const string ReasonReFly = "re-fly";
+        internal const string ReasonReFly = RaceSync.ReasonReFly;
         /// <summary>This build could not read the mission at load and holds it as it is.</summary>
         internal const string ReasonInert = "inert";
         internal const string ReasonUnsafeId = "unsafe-id";

@@ -286,10 +286,12 @@ namespace Parsek
 
         private RivalStandingVerdict VerdictOf(RivalState rival)
         {
+            Standing beforeEnd = LastBeforeEnd(rival);
             var verdict = new RivalStandingVerdict
             {
                 PlayerId = rival.PlayerId, CacheDir = rival.CacheDir, AppliedSeq = rival.AppliedSeq, Shared = rival.Shared,
-                BeforeEnd = LastBeforeEnd(rival), Kept = seq => KeptOf(rival, seq), Manifest = rival.Record, Marks = rival.Witness.Marks(), Disagreements = new List<string>(rival.Disagreements),
+                BeforeEnd = beforeEnd, Kept = seq => KeptOf(rival, seq), Manifest = rival.Record, Marks = rival.Witness.Marks(),
+                SeenFrom = seq => rival.Witness.FirstSeen(seq, beforeEnd?.Seq ?? 0), Disagreements = new List<string>(rival.Disagreements),
             };
             if (rival.NewerSeq > rival.AppliedSeq)
                 verdict.Outcome = RivalStandingOutcome.NewerFormat;

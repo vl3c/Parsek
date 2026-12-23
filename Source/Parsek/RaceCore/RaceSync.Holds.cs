@@ -32,6 +32,8 @@ namespace Parsek
         /// </summary>
         internal static readonly TimeSpan HistoryArrivesIn = TimeSpan.FromDays(3);
 
+        /// <summary>A Re-Fly is under way: its attempt is not decided yet, so what the save holds is no state to share.</summary>
+        internal const string ReasonReFly = "re-fly";
         internal const string HoldInFlight = "in-flight";
         internal const string HoldLeaving = "leaving";
         internal const string HoldAsking = "asking";

@@ -1,12 +1,13 @@
+using System;
 using UnityEngine;
 
 namespace Parsek
 {
-    internal enum SettingsRaceButton { Check, ChangeFolder, ChangePlayer }
+    internal enum SettingsRaceButton { Check, ChangeFolder, ChangePlayer, SyncNow }
 
     /// <summary>
     /// The Multiplayer section of the Settings window (multiplayer plan R1-18; design 7.2): where the
-    /// shared folder is and what the last look at it found, and the player's name and look. It is there
+    /// shared folder is and what the last look at it found, how far the exchange is, and the player's name and look. It is there
     /// in a running race only, in both interface modes.
     ///
     /// <para>The window is too narrow for a path or for pictures, so both are changed in the race setup
@@ -19,7 +20,7 @@ namespace Parsek
         private const int PathShown = 36;
         /// <summary>The Settings window's two-line hover strip.</summary>
         internal const int HoverMost = 71;
-        private const float ButtonWidth = 58f, SwatchSize = 14f;
+        private const float ButtonWidth = 58f, SyncButtonWidth = 78f, SwatchSize = 14f;
 
         private string lastShown;
 
@@ -27,6 +28,8 @@ namespace Parsek
         internal bool FolderShown { get; private set; }
         internal string StatusShown { get; private set; }
         internal string PlayerShown { get; private set; }
+        /// <summary>The line on the exchange; empty without a folder.</summary>
+        internal string SyncShown { get; private set; }
 
         /// <summary>Whether what the section says has changed since the last pass, and with it perhaps its height.</summary>
         internal bool Draw(GUIStyle header)
@@ -49,6 +52,12 @@ namespace Parsek
                 : new GUIContent(RaceSetupText.EndOfPath(path, PathShown), RaceSetupText.EndOfPath(path, HoverMost)));
             GUILayout.Label(status);
 
+            string sync = session.HasFolder ? RaceSettingsText.Sync(session.Sync.Report, DateTime.UtcNow) : "";
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(sync);
+            Button(session, SettingsRaceButton.SyncNow, "Sync now", RaceSettingsText.SyncHover, ref pressed, SyncButtonWidth);
+            GUILayout.EndHorizontal();
+
             GUILayout.BeginHorizontal();
             TypedLabel(name);
             Button(session, SettingsRaceButton.ChangePlayer, "Change", RaceSettingsText.ChangePlayerHover, ref pressed);
@@ -63,7 +72,8 @@ namespace Parsek
             FolderShown = path != null;
             StatusShown = status;
             PlayerShown = name;
-            string shown = path + "|" + status + "|" + name;
+            SyncShown = sync;
+            string shown = path + "|" + status + "|" + sync + "|" + name;
             bool changed = shown != lastShown;
             lastShown = shown;
             return changed;
@@ -82,6 +92,8 @@ namespace Parsek
         {
             if (button == SettingsRaceButton.Check)
                 RacePlayerSettings.CheckOwnFolder(session, RaceSharedFolder.Open);
+            else if (button == SettingsRaceButton.SyncNow)
+                session.Sync.RequestSyncNow();
             else if (button == SettingsRaceButton.ChangeFolder)
                 RaceSetupDialog.InGame(session).ChangeFolder();
             else
@@ -115,12 +127,12 @@ namespace Parsek
         }
 
         private static void Button(RaceSession session, SettingsRaceButton button, string text, string hover,
-            ref SettingsRaceButton? pressed)
+            ref SettingsRaceButton? pressed, float width = ButtonWidth)
         {
             string blocked = WhyGreyed(session, button);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && blocked == null;
-            bool clicked = GUILayout.Button(new GUIContent(text, blocked ?? hover), GUILayout.Width(ButtonWidth));
+            bool clicked = GUILayout.Button(new GUIContent(text, blocked ?? hover), GUILayout.Width(width));
             DisabledHoverEcho.CarryLastControl(blocked == null, blocked);
             GUI.enabled = enabled;
             if (clicked && blocked == null)

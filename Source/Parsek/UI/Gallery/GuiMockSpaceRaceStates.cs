@@ -40,8 +40,8 @@ namespace Parsek.UI.Gallery
             into.Add(New("spacerace.dates.mid-race", Dates, "The same race by date.",
                 new[] { "ClaimStatus.Unverified" }, MidRace));
             into.Add(New("spacerace.board.after-the-end", Milestones,
-                "A race with no retakes after its end: a retake, one that cannot be checked, and a date first shared after the end.",
-                new[] { "ClaimStatus.SeenFirst", "ClaimStatus.HistoryIncomplete", "ClaimStatus.AfterTheEnd" }, AfterTheEnd));
+                "A race with no retakes after its end: a retake, one that cannot be checked, dates that came late, and one first shared after the end.",
+                new[] { "ClaimStatus.SeenFirst", "ClaimStatus.HistoryIncomplete", "ClaimStatus.AfterTheEnd", "ClaimStatus.ArrivedLate" }, AfterTheEnd));
             into.Add(New("spacerace.board.final", Milestones, "The final board of a race with two winners.",
                 new string[0], FinalBoard));
             into.Add(New("spacerace.board.joint-lead", Milestones, "Two players with the same points.",
@@ -99,7 +99,7 @@ namespace Parsek.UI.Gallery
             return FourPlayers().At("p1", 61.4).At(Own, 34.2).At("p3", 48).At("p4", 20.5)
                 .Reached("p1", "Mun/Landing", 40, 9000).Reached("p3", "Mun/Orbit", 12, 700)
                 .NextShare().OwnKnows("p1").Reached(Own, "Mun/Landing", 31, 8000).Reached("p4", "Mun/Flyby", 14, 2000)
-                .Reached("p3", "Mun/Flyby", 13, 600).Ends()
+                .Reached("p3", "Mun/Flyby", 13, 600).Ends().CameLate("p3")
                 .NextShare().Reached("p1", "Kerbin/Orbit", 2, 900);
         }
 
@@ -123,6 +123,7 @@ namespace Parsek.UI.Gallery
             private Standing ownOlder;
             private DateTime? end;
             private bool showFinal;
+            private string late;
             private string[] bodies;
             private int flights;
 
@@ -211,7 +212,7 @@ namespace Parsek.UI.Gallery
             internal RaceInputs Ends(bool show = false)
             {
                 showFinal = show;
-                end = DateTime.UtcNow.AddHours(-1);
+                end = DateTime.UtcNow.AddHours(-3);
                 foreach (Standing s in standings)
                 {
                     var then = new Standing
@@ -223,6 +224,13 @@ namespace Parsek.UI.Gallery
                     then.Milestones.AddRange(s.Milestones);
                     beforeEnd[s.PlayerId] = then;
                 }
+                return this;
+            }
+
+            /// <summary>The rival's standing that counts got here only after the end.</summary>
+            internal RaceInputs CameLate(string player)
+            {
+                late = player;
                 return this;
             }
 
@@ -239,7 +247,11 @@ namespace Parsek.UI.Gallery
                 foreach (Standing s in standings)
                 {
                     if (s.PlayerId != Own)
-                        rivals.Add(new RivalStandingVerdict { PlayerId = s.PlayerId, Shared = s, BeforeEnd = AtTheEnd(s.PlayerId), Kept = _ => null });
+                        rivals.Add(new RivalStandingVerdict
+                        {
+                            PlayerId = s.PlayerId, Shared = s, BeforeEnd = AtTheEnd(s.PlayerId), Kept = _ => null,
+                            SeenFrom = seq => s.PlayerId == late && seq == AtTheEnd(late).Seq ? end + new TimeSpan(2, 0, 0) : null,
+                        });
                 }
                 Standing own = Of(Own);
                 var race = new RaceManifest
@@ -256,7 +268,7 @@ namespace Parsek.UI.Gallery
                 RaceBoard board = RaceBoard.Compute(race, players, bodies);
                 RaceFinal final = RaceFinal.Compute(race, players, bodies, DateTime.UtcNow);
                 if (final != null)
-                    RaceFinal.NoteAfterTheEnd(board);
+                    RaceFinal.NoteShares(board, end);
                 return RaceBoardPresentation.Build(board, race, Own, player => player != "p4", final, showFinal);
             }
 

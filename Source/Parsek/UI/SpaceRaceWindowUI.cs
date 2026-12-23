@@ -260,6 +260,9 @@ namespace Parsek
                     textsSince = Time.realtimeSinceStartup;
                     texts.Clear();
                     timeLeft = null;
+                    if (race != null && view != null)
+                        foreach (RacePlayerBlock player in view.Players)
+                            player.Notes.MissingParts = race.MissingPartsOf(player.PlayerId);
                 }
                 if (timeLeft == null)
                     timeLeft = view?.End == null ? GUIContent.none

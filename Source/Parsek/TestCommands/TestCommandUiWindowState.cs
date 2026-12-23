@@ -93,6 +93,7 @@ namespace Parsek.TestCommands
         internal const string RaceFolderKey = "raceFolder";
         internal const string RaceStatusKey = "raceStatus";
         internal const string RacePlayerKey = "racePlayer";
+        internal const string RaceSyncKey = "raceSync";
 
         /// <summary><see cref="RaceFolderKey"/>'s two values. The path itself is never repeated.</summary>
         internal const string FolderSetToken = "set", FolderNoneToken = "none";
@@ -178,6 +179,7 @@ namespace Parsek.TestCommands
             NewKey(RaceFolderKey, UiStateKeyKind.Value),
             NewKey(RaceStatusKey, UiStateKeyKind.Value),
             NewKey(RacePlayerKey, UiStateKeyKind.Value),
+            NewKey(RaceSyncKey, UiStateKeyKind.Value),
 
             // The offset of the sections, which scroll only when the window is taller than the
             // screen; on a screen it fits, the read-back is 0.
@@ -185,7 +187,7 @@ namespace Parsek.TestCommands
         };
 
         internal static bool IsReadOnlyKey(string key)
-            => key == RaceFolderKey || key == RaceStatusKey || key == RacePlayerKey;
+            => key == RaceFolderKey || key == RaceStatusKey || key == RacePlayerKey || key == RaceSyncKey;
 
         private static UiStateKeySpec NewKey(string key, UiStateKeyKind kind)
             => new UiStateKeySpec { Key = key, Kind = kind };
