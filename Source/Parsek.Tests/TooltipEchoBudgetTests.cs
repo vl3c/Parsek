@@ -262,7 +262,8 @@ namespace Parsek.Tests
             Assert.Equal(budget, SpaceRaceText.HoverMost);
             RaceDate late = RaceDate.Of(123456789, view.Calendar);
             foreach (ClaimStatus marks in new[] { ClaimStatus.None, ClaimStatus.BadDate, ClaimStatus.Unverified,
-                         ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere, ClaimStatus.Unverified | ClaimStatus.CannotWatchHere })
+                         ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere, ClaimStatus.Unverified | ClaimStatus.CannotWatchHere,
+                         ClaimStatus.ToolMarked, ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere })
             {
                 foreach (string why in new[] { FlightCover.NoFlight, FlightCover.NotCovered, FlightCover.FlightNotListed })
                 {
@@ -277,7 +278,12 @@ namespace Parsek.Tests
                             Date = new RaceDateView
                             {
                                 Player = 0, Row = row, When = late, FlightDay = late, Holds = holds,
-                                Entry = new BoardEntry(new StandingMilestone()) { Marks = marks, Unproved = why },
+                                Entry = new BoardEntry(new StandingMilestone())
+                                {
+                                    Marks = marks, Unproved = why,
+                                    Tool = (marks & ClaimStatus.ToolMarked) != 0 || marks == ClaimStatus.None
+                                        ? new StandingMark { MarkKind = marks == ClaimStatus.None ? FlightTools.TestTooling : nameof(ToolKind.CheatCurrency) } : (StandingMark?)null,
+                                },
                             },
                         };
                         for (int i = 0; i < 12; i++)

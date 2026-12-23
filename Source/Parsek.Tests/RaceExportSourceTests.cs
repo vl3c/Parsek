@@ -212,6 +212,18 @@ namespace Parsek.Tests
             Assert.Equal(race ? "" : "x", date.RecordingId);
         }
 
+        /// <summary>A kind of a newer Parsek is kept by its number, so it marks the flight there and here.</summary>
+        [Fact]
+        public void TheToolsOfAFlight_AreSharedByTheirNames()
+        {
+            Recording flown = Rec("a");
+            flown.ToolUses = new List<ToolUse> { new ToolUse { Kind = ToolKind.CheatOption, Detail = "InfinitePropellant", FirstUT = 12.5 },
+                new ToolUse { Kind = (ToolKind)77, Detail = "", FirstUT = 13 } };
+            AddTree("t1", flown, Rec("b"));
+            Assert.Equal(new[] { "a: CheatOption InfinitePropellant 12.5, 77 - 13", "b: " }, Snapshot().Recordings.Select(
+                r => r.Id + ": " + string.Join(", ", r.Tools.Select(t => t.MarkKind + " " + (t.Detail ?? "-") + " " + t.UT.ToString(CultureInfo.InvariantCulture)))));
+        }
+
         [Fact]
         public void AnOpenReFly_HoldsEverything()
         {

@@ -1849,8 +1849,9 @@ not read, `The rules of this game could not be read, so there is no board.`
 A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another player's date in the row
 is on the same day, and `+2` when the player has two more dates there. The date that holds the first
 stands on the player's color, paler when the first is shared. A date that does not count is grey. Marks:
-`?` nothing shared proves it, `~` written by a newer Parsek and not checked here, `*` cannot be watched here
-because this game lacks the body.
+`?` nothing shared proves it, `!` flown with a cheat, debug or test tool, `~` written by a newer Parsek and
+not checked here, `*` cannot be watched here because this game lacks the body. (SURFACE CHANGE 2026-12-23:
+`!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01.)
 
 The hover says all of it in words, with the time of day to the second and why a date counts or not. For
 a rival's date it adds how to see that flight: `It flies on day 30.`, `Flying now: look for it on the

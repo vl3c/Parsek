@@ -82,6 +82,7 @@ namespace Parsek
         internal static string Marks(ClaimStatus marks)
         {
             return ((marks & (ClaimStatus.Unverified | ClaimStatus.BadDate)) != 0 ? "?" : "")
+                + ((marks & ClaimStatus.ToolMarked) != 0 ? "!" : "")
                 + ((marks & ClaimStatus.NotCheckedHere) != 0 ? "~" : "")
                 + ((marks & ClaimStatus.CannotWatchHere) != 0 ? "*" : "");
         }
@@ -137,12 +138,16 @@ namespace Parsek
                 text.Append(" 0 points: no game has this date.");
             if ((marks & ClaimStatus.Unverified) != 0)
                 text.Append(' ').Append(UnprovedSentence(date.Entry.Unproved));
+            string tool = date.Entry.Tool != null ? ToolWords(date.Entry.Tool.Value.MarkKind) : null;
+            if ((marks & ClaimStatus.ToolMarked) != 0)
+                text.Append(" 0 points: flown with ").Append(tool).Append('.');
             if ((marks & ClaimStatus.NotCheckedHere) != 0)
                 text.Append(" Not checked here: a newer Parsek wrote it.");
             if ((marks & ClaimStatus.CannotWatchHere) != 0)
                 text.Append(" Cannot be watched here: your game does not have this body.");
             string dayLength = date.When.IsKnown ? "A race day is " + DayLength(view.Calendar) + "." : null;
-            foreach (string extra in new[] { SightSentence(sight, date.FlightDay), others, dayLength })
+            string allowedTool = tool != null && (marks & ClaimStatus.ToolMarked) == 0 ? "Flown with " + tool + "." : null;
+            foreach (string extra in new[] { allowedTool, SightSentence(sight, date.FlightDay), others, dayLength })
             {
                 if (!string.IsNullOrEmpty(extra) && text.Length + 1 + extra.Length <= HoverMost)
                     text.Append(' ').Append(extra);
@@ -186,6 +191,19 @@ namespace Parsek
             return why == FlightCover.NoFlight ? "0 points: no flight was recorded then."
                 : why == FlightCover.NotCovered ? "0 points: the shared flight does not show that moment."
                 : "0 points: the flight is not shared.";
+        }
+
+        /// <param name="kind">The name of a <see cref="ToolKind"/>, or what a newer Parsek calls its own.</param>
+        private static string ToolWords(string kind)
+        {
+            switch (kind)
+            {
+                case nameof(ToolKind.GravityHack): return "changed gravity";
+                case nameof(ToolKind.CheatTeleport): return "a cheat teleport";
+                case nameof(ToolKind.CheatCurrency): return "cheated funds, science or reputation";
+                case nameof(ToolKind.TestTooling): return "Parsek's test tools";
+                default: return "a cheat or debug tool";
+            }
         }
 
         private static string Listed(List<string> names)

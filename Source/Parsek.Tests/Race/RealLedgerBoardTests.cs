@@ -94,7 +94,7 @@ namespace Parsek.Tests.Race
 
         private static RaceBoard Board(Standing own, params Standing[] rivals)
         {
-            return RaceBoard.Compute(RaceFormat.LadderStandard1, RacePlayerRecords.Build(
+            return RaceBoard.Compute(new RaceManifest { LadderId = RaceFormat.LadderStandard1 }, RacePlayerRecords.Build(
                 rivals.Select(s => new RivalStandingVerdict { PlayerId = s.PlayerId, Shared = s }), own.PlayerId, own.Look, own), null);
         }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -175,11 +176,13 @@ namespace Parsek
             var s = new Standing { FrontierUT = state.FrontierUT, Look = look };
             foreach (PublicRecording rec in state.Recordings)
             {
-                s.Recordings.Add(new StandingRecording
+                var row = new StandingRecording
                 {
                     Id = rec.Id, TreeId = rec.TreeId, StartUT = rec.StartUT, EndUT = rec.EndUT,
                     Prec = rec.PrecName, Ghost = rec.GhostName, FormatVersion = rec.Format, SchemaGeneration = rec.Generation,
-                });
+                };
+                row.Tools.AddRange(rec.Tools);
+                s.Recordings.Add(row);
                 s.VesselNames[rec.Id] = rec.VesselName;
             }
             foreach (PublicTree tree in state.Trees)
@@ -209,7 +212,7 @@ namespace Parsek
                 StandingRecording was;
                 if (before.TryGetValue(rec.Id, out was) && was.TreeId == rec.TreeId && was.Prec == rec.PrecName && was.Ghost == rec.GhostName
                     && was.StartUT == rec.StartUT && was.EndUT == rec.EndUT)
-                    other |= NameOf(latest.VesselNames, rec.Id) != rec.VesselName;
+                    other |= NameOf(latest.VesselNames, rec.Id) != rec.VesselName || !was.Tools.SequenceEqual(rec.Tools);
                 else
                 {
                     changes.Add(ChangeOf(rec));

@@ -17,7 +17,7 @@ namespace Parsek.Tests
 
         private static PublicRecording Flight(string id, double start, double end, string tree = "t")
         {
-            return new PublicRecording(id, tree, start, end, "Ship", false, "", "p", "", false, "g", 2, 4);
+            return new PublicRecording(id, tree, start, end, "Ship", false, "", "p", "", false, "g", 2, 4, new StandingMark[0]);
         }
 
         private static PublicState State(PublicMilestone[] rows, PublicRecording[] flights, params PublicTreeNotReady[] held)

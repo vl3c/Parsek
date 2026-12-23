@@ -850,6 +850,16 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   read through R1-08's manifest codec). **PC:** no. **Spikes:** S9.
   **Risk:** low.
 
+- **As built** (2026-12-23, branch `mp/r6-01-tool-marks`, with R3E-10; todo id `MP-TOOL-MARKS`):
+  - `RaceCore/FlightTools.cs` keeps two first uses per mission, the test tools' and any other tool's,
+    and `RaceBoard.CheckClaims` asks it; there is no `ClaimChecks.cs`. Two, because in a test game the
+    test tools must never hide a cheat used beside them.
+  - The date's `BoardEntry.Tool` is the use that marks it, for the hover and `ListHandles kind=board`.
+    In a test game a date flown with the test tools alone carries it without `ToolMarked`.
+  - `RaceBoard.Compute` takes the race's `RaceManifest` in place of the ladder id.
+  - **Owed with R3E-09:** the debug completions. No fact, no `DEBUG_COMPLETION` row and no
+    `Standing.DebugCompletions` exists yet, so `DebugCompletionTests` and the drop go with it.
+
 ### R6-02 No retakes
 
 - **Change:** `RaceCore/HouseRules.cs`: `NoRetakes.Apply(board, players)` when

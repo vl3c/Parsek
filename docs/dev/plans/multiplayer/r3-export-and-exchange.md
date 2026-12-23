@@ -903,6 +903,13 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Registers:** none. **Size:** S. **Depends on:** R3E-04, R3E-07. **PC:** no.
 - **Risk:** low.
 
+- **As built** (2026-12-23, with R6-01 on branch `mp/r6-01-tool-marks`): `RaceExportSource` copies the
+  uses into `PublicRecording.Tools` itself, no file of its own. The kind travels as the `ToolKind`
+  member's name, one this build does not know as its number. A use noted on a flight whose files did
+  not change is a change of its own, with the time it was first seen. The derived view is
+  `FlightTools` (R6-01) over the rows; the codec stays as it was. `TestToolingUsed` goes out with
+  R3E-15, the `ContentDiffers` rule with R3E-25.
+
 ### R3E-11 Milestone reach rows (A1) and the MILESTONES block
 
 - **Change:**

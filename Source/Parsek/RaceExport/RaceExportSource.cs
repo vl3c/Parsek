@@ -161,7 +161,17 @@ namespace Parsek
             return new PublicRecording(rec.RecordingId, tree.Id, rec.StartUT, rec.EndUT,
                 names.OfVessel(rec, rec.VesselName), rec.ParentAnchorRecordingId != null,
                 rec.PrecHash, precName, ghostHash, ghostFromVessel, ghostName,
-                RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration);
+                RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration, Tools(rec));
+        }
+
+        /// <summary>
+        /// By the name of the kind. One this build does not know goes by its number: it marks the flight
+        /// all the same.
+        /// </summary>
+        private static StandingMark[] Tools(Recording rec)
+        {
+            return rec.ToolUses == null ? new StandingMark[0] : rec.ToolUses.ConvertAll(use => new StandingMark
+                { MarkKind = use.Kind.ToString(), Detail = string.IsNullOrEmpty(use.Detail) ? null : use.Detail, UT = use.FirstUT }).ToArray();
         }
 
         /// <summary>

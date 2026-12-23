@@ -243,9 +243,10 @@ namespace Parsek.Tests.Race
         [Fact]
         public void NothingSharedYet()
         {
-            RaceBoard board = RaceBoard.Compute(RaceFormat.LadderStandard1, RacePlayerRecords.Build(new RivalStandingVerdict[0], Ana,
+            var race = new RaceManifest { LadderId = RaceFormat.LadderStandard1, Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
+                SiteTableId = RaceFormat.SiteTableKerbinEquator1 };
+            RaceBoard board = RaceBoard.Compute(race, RacePlayerRecords.Build(new RivalStandingVerdict[0], Ana,
                 new StandingLook { DisplayName = "Ana", SiteSlot = 1 }, null), null);
-            var race = new RaceManifest { Calendar = RaceCalendar.Write(GameCalendar.StockKerbin), SiteTableId = RaceFormat.SiteTableKerbinEquator1 };
             SpaceRaceView view = RaceBoardPresentation.Build(board, race, Ana, _ => true);
             Assert.Empty(view.Dates);
             Assert.Equal("", SpaceRaceText.Frontier(view.Players[0]));

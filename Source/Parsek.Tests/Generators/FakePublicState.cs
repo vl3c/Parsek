@@ -20,6 +20,7 @@ namespace Parsek.Tests.Generators
             internal string Tree = "t1";
             internal double EndUT = 100;
             internal string Name = "Ship";
+            internal StandingMark[] Tools = new StandingMark[0];
             /// <summary>Another number: other bytes, as after the flight was flown on.</summary>
             internal int Version = 1;
 
@@ -64,7 +65,7 @@ namespace Parsek.Tests.Generators
             foreach (IGrouping<string, Flight> mission in Flights.GroupBy(f => f.Tree))
             {
                 List<PublicRecording> rows = mission.Select(f => new PublicRecording(f.Id, f.Tree, 1, f.EndUT, f.Name, false,
-                    f.From("Prec").Substring(5), NameOf(f, "Prec", out _), f.From("Ghost").Substring(6), false, NameOf(f, "Ghost", out _), 2, 4)).ToList();
+                    f.From("Prec").Substring(5), NameOf(f, "Prec", out _), f.From("Ghost").Substring(6), false, NameOf(f, "Ghost", out _), 2, 4, f.Tools)).ToList();
                 string reason;
                 if (!Held.TryGetValue(mission.Key, out reason) && mission.Any(f => Kinds.Any(k => refused.Contains(f.Id + f.From(k)))))
                     reason = "refused";

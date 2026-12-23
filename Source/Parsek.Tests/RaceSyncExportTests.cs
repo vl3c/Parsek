@@ -681,6 +681,24 @@ namespace Parsek.Tests
             Assert.Equal(1, driver.Board.HeldCounts[0]);
         }
 
+        // --- the tools ---
+
+        [Fact]
+        public void ATool_IsSharedWithItsFlight_AndOneNotedLaterIsAChangeOfItsOwn()
+        {
+            Reach("Mun/Orbit", 40, "a");
+            SessionAt(At(18, 0));
+            a.Tools = new[] { new StandingMark { MarkKind = "CheatOption", Detail = "InfinitePropellant", UT = 30.25 } };
+            source.Held["t1"] = "files-dirty";
+            Session();
+            source.Held.Clear();
+            Standing shared = SessionAt(At(19, 0));
+            Assert.Equal(At(19, 0), shared.ExportedRealTime);
+            Assert.Equal(a.Tools, shared.Recordings.Single(r => r.Id == a.Id).Tools);
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+        }
+
         // --- the board ---
 
         [Fact]

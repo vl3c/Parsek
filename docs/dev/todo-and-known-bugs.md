@@ -2663,6 +2663,22 @@ dates until then (MP-MILESTONE-DATES); the messages (R4-07) wait for the same.
 Gates: `RaceBoardTests`, `TestCommandBoardReadbackTests`, `RaceSyncExportTests`, harness
 `ListHandlesSourceSyncTests`.
 
+## MP-TOOL-MARKS: a flight flown with a cheat, debug or test tool scores nothing [BUILT 2026-12-23, branch `mp/r6-01-tool-marks`; multiplayer R6-01 with R3E-10, design 7.12; nothing notes a tool yet]
+
+The player's rules it builds:
+
+- From the moment a tool was first used, every milestone the mission reaches is on the board with a `!`
+  and worth nothing, also after the tool is switched off. What the mission had reached before still counts.
+- Such a date does not hold the first either: the next player with a clean date gets it.
+- In a test game the test tools alone take nothing away. Any other tool does there too.
+- A tool only a newer Parsek knows counts as a tool.
+
+Owed: noting the tools as they are used (R3E-08, R3E-09), so until then no flight carries one, and the
+milestones completed from the debug menu (with R3E-09).
+
+Gates: `FlightToolsTests`, `RaceExportSourceTests`, `RaceSyncExportTests`, `TestCommandBoardReadbackTests`,
+`TooltipEchoBudgetTests`, harness `ListHandlesSourceSyncTests`.
+
 ## MP-MILESTONE-DATES: what a player shares says when each milestone was reached [BUILT 2026-12-23, branch `mp/r3e-11-milestones`; multiplayer R3E-11, design 6.1, 7.8, 7.11; the Space Race window shows the player's own dates by it]
 
 What: a standing holds one row per date a once-ever stock milestone was reached at

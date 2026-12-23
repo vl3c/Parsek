@@ -29,6 +29,10 @@ namespace Parsek.TestCommands
         internal const string UnverifiedMark = "unverified";
         internal const string NotCheckedMark = "not-checked-here";
         internal const string CannotWatchMark = "cannot-watch-here";
+        /// <summary>Followed by a colon and the tool's kind.</summary>
+        internal const string ToolMark = "tool";
+        /// <summary>The test tools in a test game, where the date may score.</summary>
+        internal const string TestToolsMark = "test-tools";
 
         /// <summary>The keys of a player line after <c>index=</c>, in the order the line writes them
         /// (each is <c>player&lt;i&gt;</c> + key in the payload).</summary>
@@ -104,6 +108,8 @@ namespace Parsek.TestCommands
                         marks.Add(date + BadDateMark);
                     if ((entry.Marks & ClaimStatus.Unverified) != 0)
                         marks.Add(date + UnverifiedMark + ":" + entry.Unproved);
+                    if (entry.Tool != null)
+                        marks.Add(date + ((entry.Marks & ClaimStatus.ToolMarked) != 0 ? ToolMark + ":" + entry.Tool.Value.MarkKind : TestToolsMark));
                     if ((entry.Marks & ClaimStatus.NotCheckedHere) != 0)
                         marks.Add(date + NotCheckedMark);
                     if ((entry.Marks & ClaimStatus.CannotWatchHere) != 0)

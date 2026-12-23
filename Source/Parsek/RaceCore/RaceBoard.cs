@@ -18,18 +18,25 @@ namespace Parsek
         NotCheckedHere = 4,
         /// <summary>It was reached at a body this game does not have. It counts, but cannot be watched.</summary>
         CannotWatchHere = 8,
+        /// <summary>Flown with a cheat, debug or test tool; <see cref="BoardEntry.Tool"/> says which. Scores nothing.</summary>
+        ToolMarked = 16,
     }
 
     /// <summary>One date of one player.</summary>
     internal sealed class BoardEntry
     {
         /// <summary>A date with any of these is shown and scores nothing.</summary>
-        private const ClaimStatus NotScoring = ClaimStatus.BadDate | ClaimStatus.Unverified;
+        private const ClaimStatus NotScoring = ClaimStatus.BadDate | ClaimStatus.Unverified | ClaimStatus.ToolMarked;
 
         internal readonly StandingMilestone Claim;
         internal ClaimStatus Marks;
         /// <summary>One of <see cref="FlightCover"/>'s reasons; null unless <see cref="ClaimStatus.Unverified"/>.</summary>
         internal string Unproved;
+        /// <summary>
+        /// The tool that had been used on its mission by then; null with none. Without
+        /// <see cref="ClaimStatus.ToolMarked"/> it is the test tools in a test game, where they may score.
+        /// </summary>
+        internal StandingMark? Tool;
 
         internal BoardEntry(StandingMilestone claim)
         {
@@ -92,21 +99,22 @@ namespace Parsek
             HeldCounts = new int[players.Count];
         }
 
+        /// <param name="race">The race's own rules.</param>
         /// <param name="players">In the order of <see cref="RacePlayerRecords.Build"/>.</param>
         /// <param name="knownBodies">Of the running game; null when they could not be read.</param>
         /// <returns>Null for a ladder this build does not have.</returns>
-        internal static RaceBoard Compute(string ladderId, IReadOnlyList<RacePlayerRecord> players, ICollection<string> knownBodies)
+        internal static RaceBoard Compute(RaceManifest race, IReadOnlyList<RacePlayerRecord> players, ICollection<string> knownBodies)
         {
             RaceLadder ladder;
-            if (!RaceLadder.TryGet(ladderId, out ladder))
+            if (!RaceLadder.TryGet(race.LadderId, out ladder))
                 return null;
-            var board = new RaceBoard(ladderId, players, ladder.Rows.Count);
+            var board = new RaceBoard(race.LadderId, players, ladder.Rows.Count);
             for (int row = 0; row < board.Rows.Length; row++)
                 board.Rows[row] = new BoardRow(ladder.Rows[row], players.Count);
             for (int player = 0; player < players.Count; player++)
             {
                 List<BoardEntry> entries = board.Enter(player, ladder);
-                CheckClaims(players[player], entries);
+                CheckClaims(players[player], entries, race.TestGame);
                 NoteBodies(entries, knownBodies);
             }
             foreach (BoardRow row in board.Rows)
@@ -143,11 +151,13 @@ namespace Parsek
             return all;
         }
 
-        private static void CheckClaims(RacePlayerRecord player, List<BoardEntry> entries)
+        private static void CheckClaims(RacePlayerRecord player, List<BoardEntry> entries, bool testGame)
         {
             if (entries.Count == 0)
                 return;
             FlightCover cover = player.CheckedHere ? new FlightCover(player.Applied.Recordings) : null;
+            // Of a newer Parsek's too: a use it wrote down counts as it is stated, like its dates.
+            var tools = new FlightTools(player.Applied.Recordings);
             foreach (BoardEntry entry in entries)
             {
                 if (!RaceCalendar.IsValidDate(entry.Claim.UT))
@@ -156,6 +166,9 @@ namespace Parsek
                     entry.Marks |= ClaimStatus.NotCheckedHere;
                 else if ((entry.Unproved = cover.WhyNotProved(entry.Claim)) != null)
                     entry.Marks |= ClaimStatus.Unverified;
+                entry.Tool = tools.UsedBy(entry.Claim);
+                if (entry.Tool != null && !(testGame && entry.Tool.Value.MarkKind == FlightTools.TestTooling))
+                    entry.Marks |= ClaimStatus.ToolMarked;
             }
         }
 

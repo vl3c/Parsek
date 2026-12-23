@@ -34,7 +34,8 @@ namespace Parsek.UI.Gallery
                 new string[0], OpeningDay));
             into.Add(New("spacerace.board.mid-race", Milestones,
                 "A race under way: held, late and further dates, two on one day, and every mark.",
-                new[] { "ClaimStatus.Unverified", "ClaimStatus.BadDate", "ClaimStatus.NotCheckedHere", "ClaimStatus.CannotWatchHere" },
+                new[] { "ClaimStatus.Unverified", "ClaimStatus.BadDate", "ClaimStatus.NotCheckedHere", "ClaimStatus.CannotWatchHere",
+                    "ClaimStatus.ToolMarked" },
                 MidRace));
             into.Add(New("spacerace.dates.mid-race", Dates, "The same race by date.",
                 new[] { "ClaimStatus.Unverified" }, MidRace));
@@ -84,7 +85,8 @@ namespace Parsek.UI.Gallery
                 .Reached("p1", "Mun/Orbit", 11, 9000).Reached("p1", "Mun/Orbit", 30, 9000).Reached("p1", "Mun/Orbit", 44, 9000)
                 .Reached("p3", "Mun/Landing", 31, 8045).Claimed("p1", "Mun/Landing", 28, 100)
                 .Reached("p3", "Mun/FlagPlant", 31, 9100).Claimed("p4", "Kerbin/Orbit", 99999999999, 0)
-                .Newer("p4").HereWithout("Minmus").Reached("p1", "Minmus/Flyby", 52, 1200).Reached("p1", "Minmus/Orbit", 53, 1200);
+                .Newer("p4").HereWithout("Minmus").Reached("p1", "Minmus/Flyby", 52, 1200).Reached("p1", "Minmus/Orbit", 53, 1200)
+                .Reached("p3", "Kerbin/Orbit", 1, 7000).Cheated("p3");
         }
 
         private static RaceInputs JointLead()
@@ -128,6 +130,14 @@ namespace Parsek.UI.Gallery
                 return Add(player, milestone, ut, id);
             }
 
+            /// <summary>The player's last flight was flown with a cheat.</summary>
+            internal RaceInputs Cheated(string player)
+            {
+                StandingRecording last = Of(player).Recordings[Of(player).Recordings.Count - 1];
+                last.Tools.Add(new StandingMark { MarkKind = nameof(ToolKind.CheatOption), UT = last.StartUT });
+                return this;
+            }
+
             /// <summary>A date without a flight.</summary>
             internal RaceInputs Claimed(string player, string milestone, double day, double secondOfDay)
             {
@@ -159,11 +169,12 @@ namespace Parsek.UI.Gallery
                 Standing own = Of(Own);
                 var race = new RaceManifest
                 {
+                    LadderId = RaceFormat.LadderStandard1,
                     Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
                     SiteTableId = RaceFormat.SiteTableKerbinEquator1,
                 };
                 return RaceBoardPresentation.Build(
-                    RaceBoard.Compute(RaceFormat.LadderStandard1, RacePlayerRecords.Build(rivals, Own, own.Look, own), bodies),
+                    RaceBoard.Compute(race, RacePlayerRecords.Build(rivals, Own, own.Look, own), bodies),
                     race, Own, player => player != "p4");
             }
 

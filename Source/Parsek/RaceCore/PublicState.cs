@@ -27,9 +27,12 @@ namespace Parsek
         /// <summary>The layout of the SHARED trajectory file, whatever layout the save's own has.</summary>
         internal readonly int Format;
         internal readonly int Generation;
+        /// <summary>The cheat, debug and test tools used while it was flown, each with its first date.</summary>
+        internal readonly IReadOnlyList<StandingMark> Tools;
 
         internal PublicRecording(string id, string treeId, double startUT, double endUT, string vesselName, bool parentAnchored,
-            string precHash, string precName, string ghostHash, bool ghostFromVessel, string ghostName, int format, int generation)
+            string precHash, string precName, string ghostHash, bool ghostFromVessel, string ghostName, int format, int generation,
+            IReadOnlyList<StandingMark> tools)
         {
             Id = id;
             TreeId = treeId;
@@ -44,6 +47,7 @@ namespace Parsek
             GhostName = ghostName;
             Format = format;
             Generation = generation;
+            Tools = tools;
         }
     }
 
