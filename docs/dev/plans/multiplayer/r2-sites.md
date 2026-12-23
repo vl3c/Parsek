@@ -207,8 +207,8 @@ Launch sites and their rules:
   `EditorDriver.OtherLaunchSitesValid()` (EditorDriver.cs:1402) reads (:1528) to offer the
   other sites; `EditorDriver.ValidLaunchSite(string)` (:1148) checks a name.
 - Every new launch passes `FlightDriver.StartWithNewLaunch(fullFilePath, missionFlagURL,
-  launchSiteName, manifest)` (FlightDriver.cs:1093). S4b launched from the editor; that
-  the Space Center's own launch window reaches it too is R2-08's first check.
+  launchSiteName, manifest)` (FlightDriver.cs:1093), the editor's and the Space Center launch
+  window's (R2-08, decompiled).
 
 Scene events:
 
@@ -750,6 +750,32 @@ Logging (tag `RaceSites`, design section 10):
 - **Later edit:** R1-21 widens the hold and the greying from this one key to the nine
   progression settings of design 7.12 plus this key (owner, 2026-11-15).
 - **Risk:** low; there is no stock path to a copy's pad, so the guard is a backstop.
+
+- **As built (2026-12-23, branch `mp/r2-08-launch-rules`):**
+  - The first check is answered by the decompile: the Space Center launch window ends in
+    `LaunchSiteFacility.launchVessel`, which calls `FlightDriver.StartWithNewLaunch` as the editor's
+    `EditorLogic.goForLaunch` does. These are its only two stock callers, so one prefix is enough.
+  - Correction to the eight names above: only the four of Making History's own bundle are the race's
+    alternate sites (Desert_Launch_Site, Desert_Airfield, Woomerang_Launch_Site, Island_Airfield). The
+    other four (Cove, Crater, GlacierLake, MahiMahi) are the ones stock offers after a visit, which
+    design 7.3 leaves out of every race because they favor whoever lives nearest.
+  - `AllowOtherLaunchSites` does not cover those four: `EditorDriver.setupValidLaunchSites` adds a visited
+    one whatever the option says, and in a sandbox game even an unvisited one. So the postfix sits on
+    `setupValidLaunchSites`, not on `OtherLaunchSitesValid`, and takes every site off the list that the
+    launch rule refuses. That method also fills the Space Center launch window's list
+    (`VSDSceneSpawner.onVSDSpawn`).
+  - The greyed switch shipped, not the snap-back message. No patch on the window is needed: stock
+    fires `OnDifficultySettingsShown` once the window is built and `OnDifficultySettingsDismiss`
+    after its callback. `Controllers/ParsekRaceLaunchHold.cs` finds the switch by its label key and
+    sets stock's own `OptionInteractableCondition` and `tooltipText`.
+  - The value is held when the race scenario loads (before `CommNetScenario.Start` reads it for the
+    ground stations) and when the window closes, applied or not. The second is a backstop behind the grey switch.
+  - In a race that does use the other sites the option stays the player's own; turning it off costs
+    only them.
+  - The in-game cells are one category of their own, `RaceLaunch` (two at the Space Center, one in
+    the editor), so SITES-3 drives it once per scene.
+  - Proof: xUnit `RaceLaunchRulesTests`. Owed on the PC: `RaceLaunch` in a race save, and a look at the
+    tooltip of the grey switch.
 
 #### R2-09 Science parity: the KSC mini-biomes at home, none at a copy
 

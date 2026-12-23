@@ -613,6 +613,21 @@ cells and stay their own pull requests; the one member that waits for a later ta
   `RivalStore.Build` over the scratch cache through the rival read half of `IRacePayload`
   (both added here), one flight, zero `.prec` / `.craft` opens during the build.
 - **Risk:** medium; the verdict's fields are R3E-04's, so a change there moves this build.
+- **As built** (branch `mp/r3w-05-rival-store`; todo MP-RIVAL-STORE), where the text above is wrong or silent:
+  - **There is no `IRacePayload`** (R3E-04 as built made none). `IRaceFolder.PathOf` gives the place of a file
+    on the disk, `RivalStore.PathsOf(flight)` the two files `TryLoadPayload` asks for, and
+    `RivalPayloadFiles` says by one listing which files are here. `Build(verdicts, folder, bodies)`.
+  - **`rivals/index.cfg`** is `indexVersion = 1` and one `RIVAL { playerId folder }` per rival; `folder` is the
+    start of the player id (`RaceIds.ShortId`), checked on every read. R3E-18 writes it.
+  - **`witness.cfg`**: of a `REFUSED` row only `seq`, `proof` and `reason` are read; the reason is the mark.
+    One that names a number above the standing in effect is restored also when its file is not here.
+  - **A verdict without a standing** is `Refused` when a refusal is why, else `KeptPrevious`: nothing has
+    arrived whole yet. `NewerFormat` keeps the newest older standing this build reads in effect.
+  - **Names are cleaned in `ReadVerdicts`** (display name, vessels, missions), so R3E-18, which reads its
+    applied verdicts back through it, must not clean them again. Marks' details and the share note are not.
+  - The log line also carries `ms` and `keptOut[<reason>]`: `no-tree`, `tree-on-its-way`, `files-on-their-way`,
+    `too-much` (over 32 MiB of mission files of one rival), `tree:<why the file did not open>`.
+  - No accessor in `RaceTestContext` (T-29 has not landed) and no `PlayerOf` (R3W-15 adds it).
 
 ### R3W-06 `RivalPlaybackPolicy`
 

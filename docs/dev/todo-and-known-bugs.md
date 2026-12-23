@@ -1657,6 +1657,20 @@ in FLIGHT and TRACKSTATION; lanes H44 and S1.6 (both passed on 2026-12-22), GC-4
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
+## MP-LAUNCH-RULES: a race launches from the player's own space center, and from the other sites only when it was made with them [BUILT 2026-12-23, PR #3489; multiplayer R2-08, design 7.3; proven in game the same day]
+
+In a race created without Making History's four launch sites, stock's "Allow Other Launch Sites" option
+is held off: at every load, and when the difficulty window closes. Its switch in that window is grey
+with the reason as tooltip. In every race the launch lists of the editor and the Space Center show only
+the sites the race uses, and a launch from any other is refused with one message and a `[Race] Launch
+rules: launch refused site=.. reason=..` line. Refused in every race: the four sites stock offers after a
+visit (they favor whoever lives nearest, design 7.3) and a site another mod adds (the other players may
+not have it). The rule goes by the race mark, so it holds while Parsek is off in the save.
+`RaceCore/RaceLaunchRules.cs` decides, `Controllers/ParsekRaceLaunchHold.cs` holds the option,
+`Patches/RaceLaunchGuardPatch.cs` guards the launch and the lists. Proof: xUnit `RaceLaunchRulesTests`.
+The in-game category `RaceLaunch` (two Space Center cells, one editor cell) passed by hand on the PC on
+2026-12-23; lane SITES-3 (R2-14) will host it.
+
 ## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, branch `mp/r2-01-site-table`; multiplayer R2-01, design 7.3; decision and log line only, nothing on Kerbin moves until R2-03 and R2-04; open for the two items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
@@ -1734,7 +1748,30 @@ cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22
 recording had no orbit segments in either, so a coast bridge on a rival's flight is still unproven in
 the game; multiplayer T-47 brings a flown flight with one.
 
-## MP-RIVAL-HEADER-LOADER: a rival's flights are read from the shared tree file alone [BUILT 2026-12-22, branch `mp/r3w-03-rival-header`; multiplayer R3W-03, design 7.7; no player-visible change, nothing calls it in play until R3W-05]
+## MP-RIVAL-STORE: every rival's flights from this PC's own files, `RivalCache` and `RivalStore` [BUILT 2026-12-23, branch `mp/r3w-05-rival-store`; multiplayer R3W-05, design 6.3, 7.7, 15.5; no player-visible change, nothing builds one in play until R3W-08]
+
+What: `RivalCache.ReadVerdicts` (`RaceCore/RivalCache.cs`) says from `Parsek/Race/rivals/` alone which
+standing of each rival is in effect; `RivalStore.Build` (`RaceWorld/RivalStore.cs`) makes the list of their
+flights from it. Neither writes, opens a trajectory or a ghost, or touches a store of the save.
+
+Decided in it:
+
+- **The newest standing that was not refused counts.** A refusal holds for the bytes it was made for (the
+  number and the proof), so the same number with other bytes is judged anew; one older than the standing
+  in effect leaves no mark.
+- **A file damaged on this PC is passed over without a mark**: a mark accuses the other player.
+- **A flight is left out while one of its files is on its way**, and appears at a later scene load. One that
+  this install cannot play is in the list with its reason and needs no files.
+- **The order is player id, start, recording id**, so an index means one flight for as long as a store lives.
+- **Names are made safe to show in the reader** (`RaceText.Clean`), once, for every user of a verdict.
+- **At most 32 MiB of one rival's mission files are read at a scene load** (`too-much` past that).
+
+Log: `[RivalStore] built rivals=N flights=M unplayable=K ms=T keptOut[<reason>]=J`. Gates:
+`RivalStoreBuildTests`, `RivalCacheBuilderTests`. In-game cell
+`RaceRivalLane.RivalStoreBuildsFromScratchCache`, not flown. Owed: the import (R3E-18) writes
+`rivals/index.cfg`, R3E-19 the `REFUSED` rows.
+
+## MP-RIVAL-HEADER-LOADER: a rival's flights are read from the shared tree file alone [MERGED 2026-12-23 (PR 3503); multiplayer R3W-03, design 7.7; no player-visible change, `RivalStore` calls it (MP-RIVAL-STORE)]
 
 What: `RivalFlightLoader.TryReadHeaders` (`RaceWorld/RivalFlightLoader.cs`) takes the bytes of one tree
 file and the standing that names it, and gives one `RivalFlightHeader` for every flight the standing
