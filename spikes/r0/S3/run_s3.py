@@ -5,6 +5,7 @@ Spike branch only (mp/spike-s3, never merged). Run sheet: spikes/r0/S3/PC-RUN.md
 
   run_s3.py              both lanes, in order
   run_s3.py --textures   only SPIKE-S3-TEXTURES: the suit textures as PNG files
+  run_s3.py --tint       only SPIKE-S3-TINT: the blue suit candidates side by side
   run_s3.py --restore    only put the copy back as it was (safe to run at any time)
   run_s3.py --selftest
 
@@ -194,6 +195,7 @@ def main(argv):
     ap.add_argument("--restore", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--textures", action="store_true")
+    ap.add_argument("--tint", action="store_true")
     ap.add_argument("--umbrella-root", default=os.path.dirname(WORKTREE))
     a = ap.parse_args(argv)
     if a.selftest:
@@ -220,6 +222,14 @@ def main(argv):
     os.makedirs(dest)
     if a.textures:
         code, _ = fly("SPIKE-S3-TEXTURES", instance, dest, day, a.umbrella_root)
+        print("results: %s" % dest)
+        return code
+    if a.tint:
+        try:
+            sets_in(instance)
+            code, _ = fly("SPIKE-S3-TINT", instance, dest, day, a.umbrella_root)
+        finally:
+            sets_out(instance, dest)
         print("results: %s" % dest)
         return code
     codes = []

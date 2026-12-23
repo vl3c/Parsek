@@ -258,11 +258,13 @@ namespace Parsek.InGameTests.Spikes.S3
         }
 
         // The close row: stock's own base-suit variants next to the expansion suits they may
-        // stand in for. "part|combo"; without a combo the part keeps its prefab texture.
+        // stand in for. "part|combo|tint"; without a combo the part keeps its prefab texture. The
+        // tints are the candidates for the blue player's suit without the expansion.
         private static readonly string[] CloseRow =
         {
-            "kerbalEVA|default_male_2", "kerbalEVA|default_male_1", "kerbalEVA|default_male_3", "kerbalEVAVintage|",
-            "kerbalEVA|default_male_0", "kerbalEVAFuture|", "kerbalEVASlimSuit|"
+            "kerbalEVA|default_male_2|", "kerbalEVA|default_male_3|", "kerbalEVA|default_male_3|8CC8FF",
+            "kerbalEVA|default_male_3|3FA9F5", "kerbalEVA|default_male_2|3FA9F5",
+            "kerbalEVAfemale|default_female_3|3FA9F5", "kerbalEVAVintage||"
         };
 
         private static void BuildClose(Run run)
@@ -270,7 +272,8 @@ namespace Parsek.InGameTests.Spikes.S3
             SuitCombos combos = SpikeS3Looks.FindCombos();
             foreach (string entry in CloseRow)
             {
-                string part = entry.Split('|')[0], combo = entry.Split('|')[1];
+                string part = entry.Split('|')[0], combo = entry.Split('|')[1], tint = entry.Split('|')[2];
+                string shader = "-";
                 GameObject g = null;
                 bool ok = true;
                 try
@@ -284,11 +287,12 @@ namespace Parsek.InGameTests.Spikes.S3
                         // KerbalEVA.SetDefaultTextures; only a GameDatabase texture is flipped.
                         ok = c != null && Swap(g, RolesOf(ap.partPrefab), c.defaultSuitTexture,
                             c.defaultNormalTexture, run.Owned, 1f).TextureOk;
+                        if (tint.Length > 0) ok &= Tint(g, RolesOf(ap.partPrefab), tint, run.Owned, out shader);
                     }
                 }
                 catch (Exception ex) { LogThrow("close", part, ex); }
                 if (g != null) run.Close.Add(g);
-                ParsekLog.Info(Tag, SpikeS3Format.Line("ghost close", "part", part, "combo", combo,
+                ParsekLog.Info(Tag, SpikeS3Format.Line("ghost close", "part", part, "combo", combo, "tint", tint, "shader", shader,
                     "shown", SpikeS3Format.B(g != null), "textureOk", SpikeS3Format.B(ok)));
             }
         }
@@ -440,6 +444,28 @@ namespace Parsek.InGameTests.Spikes.S3
                 }
             }
             return s;
+        }
+
+        /// <summary>Multiplies the suit's three swapped materials by a color; false when a shader has none.</summary>
+        private static bool Tint(GameObject root, Roles roles, string rgb, List<Material> owned, out string shader)
+        {
+            shader = "-";
+            Color color;
+            if (!ColorUtility.TryParseHtmlString("#" + rgb, out color)) return false;
+            int tinted = 0;
+            foreach (SkinnedMeshRenderer smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (roles.RoleOf(smr.sharedMesh) == null) continue;
+                foreach (Material c in smr.materials)
+                {
+                    if (!owned.Contains(c)) owned.Add(c);
+                    shader = c.shader.name + "/" + (c.HasProperty("_Color") ? c.color.ToString() : "no-color");
+                    if (!c.HasProperty("_Color")) return false;
+                    c.color *= color;
+                    tinted++;
+                }
+            }
+            return tinted > 0;
         }
 
         /// <summary>The suit and normal textures of a test set for a gender; the path, or "missing".</summary>
