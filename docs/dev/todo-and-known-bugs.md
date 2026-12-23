@@ -471,10 +471,9 @@ Open items, none answered from code yet: whether either mod changes `Part.scaleF
 
 ---
 
-## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: a recorded flight with a real canopy, and two stale status rows]
+## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: a recorded flight with a real canopy]
 
 - FLIGHT: `RealChuteLiveRead` has never read a real canopy in a recorded flight; PP-16, PP-17 and `RealChuteGhostVisual` only build ghosts. Left: a craft and a lane on `modded-realchute` (no C#): a two-canopy cone plus a stack chute, drop, deploy, cut, repack; require the per-canopy parachute events in the save and `RealChute canopy deploy:` on the replay. It also gives ABANDONED-STAGE-REALCHUTE-LOADED its owed in-game check.
-- DOCS: PP-16 passed (`2026-12-21_0057`) and PP-17 ran with every packed case matching, but `docs/dev/autotest-status.md` (3918, 3919 and the "Not green" lines) and `docs/dev/flight-profiles.md` (2080-2081) still say never flown. Left: move both rows to live-proven and recount, pin PP-16 to `total=7 passed=6 failed=0 skipped=1`, take it off `INTERIM_PIN_IDS`, regenerate the lane catalogue. PP-17's run id is in the results archive on the PC.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
