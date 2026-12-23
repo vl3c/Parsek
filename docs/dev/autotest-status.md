@@ -1,10 +1,8 @@
-<<<<<<< HEAD
 Also 2026-12-23 (**LOOPS SWITCHED ON NOW FLY THE TRUE TRANSFER WINDOWS: V3L, V3L2 AND V11 RE-PINNED, RE-FLIGHTS OWED (counts unchanged)**, todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): these three switch a whole-day loop on by `MissionConfig`. Each requires `flies the TRUE WINDOWS: every` with its period (Eve 14687035.4, Duna 19645697.2, Moho 2918346.38; V11 read 2909172.4 before). Window 1 of V3L and V3L2 leaves 9,672.5 and 7,378.5 s nearer the true window (psiD 146.299 and 135.045, advance 3119.5 and 6087.2; arrival psi 124.404 and 112.988); window 0 and every warp step are unchanged. Numbers from the committed flights offline (`DepartureTurnLaneSyncTests`), not flown. Every other lane on such a flight sees window 0 only, or a loop an older save holds.
 
 Also 2026-12-23 (**V8 READS ITS SHIP'S WAIT BESIDE KERBIN, RE-FLIGHT OWED (counts unchanged)**, todo REAIM-UNTURNED-WAIT-LEAVES-PLANET): one required line added, the one jump at the departure of a flight that may not turn; replayed headless on the lane's own steps (`DepartureHoldSeamTests.TheLanesSteps_ReadTheLinesTheSpecRequires`), red with the old wait. V8T and V32T (Eve) and V25M and LH-1 (duna-park) fly the same units but take no step inside a wait, so nothing they read moves.
-=======
+
 Also 2026-12-22 (**QL-21 AUTHORED AND LIVE-PROVEN: ANOTHER PROGRAM HOLDS THE REWIND POINT'S SAVE WHILE THE PLAYER DISCARDS A RE-FLY (913 -> 914 scenarios, live-proven up by one)**, branch `claude/review-discard-retry`, todo REWIND-FAILURE-LEFTOVERS). `QL-21-discard-refly-while-its-save-is-held` (nightly) on QL-5's host with QL-20's step key `holdFile` on the first `ReFlyRevert choice=discard`: the Re-Fly must go on unchanged and the second Discard must land. Green on 752b90320 with QL-5, QL-5c and IR-3. Red on the code before the fix (ab5a25e09): no `stopped before any change` line, `End reason=discardReFly ... dispatched=false`, and the second step REJECTED `reflyrevert-no-session`.
->>>>>>> origin/main
 
 Also 2026-12-23 (**LH-2 LIVE-PROVEN; V3L2, V10, V13A, LH-1, V3R AND M2 GREEN WITH THE TURN AND THE FOLD; V3L RED ON UNMEASURED CROSSINGS, GREEN AFTER THE CHECK WAS FIXED (919 scenarios, 740 -> 741 live-proven, 4 not yet green)**, todos REAIM-SOI-EDGE-DEPARTURE-JUMP, REAIM-TRANSFER-PLANE-KINK). All on build 091d3bfa7c, merged with main after them; run ids in each row.
 
