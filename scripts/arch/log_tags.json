@@ -4311,16 +4311,16 @@
   "UI": {
    "levels": {
     "INFO": 137,
-    "VERBOSE": 185,
+    "VERBOSE": 186,
     "WARN": 33
    },
    "modules": {
     "Config": 1,
     "Controllers": 10,
     "Missions": 1,
-    "UI": 343
+    "UI": 344
    },
-   "sites": 355
+   "sites": 356
   },
   "UIScale": {
    "levels": {
@@ -4495,7 +4495,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 13074,
+  "sites": 13075,
   "tags": 384
  }
 }
