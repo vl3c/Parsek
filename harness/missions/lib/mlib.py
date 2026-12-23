@@ -494,6 +494,22 @@ B5_DESCENT = "DESCENT"
 B5_LANDED_SETTLE = "LANDED-SETTLE"
 B5_SURFACE_COMMIT = "SURFACE-COMMIT"
 B5_SURFACE_COMMITTED = "SURFACE-COMMITTED"
+# --- AEROCAPTURE (lane B17A; reachable ONLY when ``aerocaptureEnabled`` is set,
+# which requires captureEnabled and refuses landingEnabled, so with the flag off
+# the machine is byte-identical). The four phases replace PLAN-CAPTURE /
+# CAPTURE-BURN between TARGET-FLYBY and PARK; every burn of theirs is planned by
+# the pure node planners below and flown by CORRECTION-BURN, which returns to the
+# phase named in ``B5State.aero_after``.
+#   AERO-APPROACH  brake at the SOI edge and put the periapsis in the air
+#   AERO-PASS      engine off, engine first, 1x through the air
+#   AERO-TRIM      climbing out unbound or too high: one short retrograde burn
+#   AERO-LIFT      raise the periapsis above the air at apoapsis
+B5_AERO_APPROACH = "AERO-APPROACH"
+B5_AERO_PASS = "AERO-PASS"
+B5_AERO_TRIM = "AERO-TRIM"
+B5_AERO_LIFT = "AERO-LIFT"
+_B5_AERO_PHASES: Tuple[str, ...] = (
+    B5_AERO_APPROACH, B5_AERO_PASS, B5_AERO_TRIM, B5_AERO_LIFT)
 B5_PHASES: Tuple[str, ...] = (B5_PRELAUNCH, B5_PAD_ALIGN, B5_MJ_ASCENT, B5_CIRCULARIZE, B5_ORBIT,
                               B5_JETTISON, B5_ESCAPE,
                               B5_PLAN_TRANSFER, B5_TRANSFER_BURN, B5_PLAN_CORRECTION,
@@ -501,7 +517,9 @@ B5_PHASES: Tuple[str, ...] = (B5_PRELAUNCH, B5_PAD_ALIGN, B5_MJ_ASCENT, B5_CIRCU
                               B5_RETURN, B5_PLAN_CAPTURE, B5_CAPTURE_BURN, B5_PARK,
                               B5_ORBIT_COMMIT, B5_ORBIT_COMMITTED,
                               B5_DESCENT, B5_LANDED_SETTLE, B5_SURFACE_COMMIT,
-                              B5_SURFACE_COMMITTED)
+                              B5_SURFACE_COMMITTED,
+                              B5_AERO_APPROACH, B5_AERO_PASS, B5_AERO_TRIM,
+                              B5_AERO_LIFT)
 
 # Phases in which the machine is INSIDE the target SOI, so the min-altitude
 # (closest-approach) evidence must keep tracking. For a flyby this is only
@@ -4790,6 +4808,13 @@ class Action:
     # ``translation`` precedent so pinned action digests do not move.
     correction_search: Optional[Tuple[str, float, float, float]] = field(
         default=None, repr=False)
+    # ACTION_ADD_MANEUVER_NODE, aerocapture nodes only: the RADIAL-OUT dv (m/s;
+    # ``value`` stays the prograde dv) and the periapsis altitude (m) the planned
+    # orbit must read back, which the runner uses to settle the radial sign. None
+    # = the prograde-only node every other lane adds. Out of repr on the
+    # ``translation`` precedent so pinned action digests do not move.
+    node_radial: Optional[float] = field(default=None, repr=False)
+    node_expect_pe: Optional[float] = field(default=None, repr=False)
 
 
 def seam_command_id(reserved_id: str, tag: str) -> str:
@@ -6056,6 +6081,27 @@ class B5Params:
                                            # (m, above the air); 0 leaves that
                                            # coast to MechJeb's physics warp.
                                            # Spec key descentAirRailsFloorMeters.
+    # AEROCAPTURE (lane B17A). All out of repr so pinned digests do not move.
+    # Spec keys: aerocaptureEnabled, aerocapturePeriapsisMeters, ...Min/Max...,
+    # aerocapturePeriapsisToleranceMeters, aerocaptureApproachSpeedMps (0 = no
+    # braking), aerocaptureTrimAltitudesMeters (falling), aerocaptureAirTopMeters,
+    # aerocapturePassStartMeters, aerocaptureTrimApoapsisMeters,
+    # aerocaptureMaxApoapsisMeters, aerocaptureRaisePeriapsisMeters,
+    # aerocaptureApproachTimeoutSeconds, aerocapturePassTimeoutSeconds.
+    aero_enabled: bool = field(default=False, repr=False)
+    aero_periapsis: float = field(default=0.0, repr=False)
+    aero_min_periapsis: float = field(default=0.0, repr=False)
+    aero_max_periapsis: float = field(default=0.0, repr=False)
+    aero_periapsis_tolerance: float = field(default=300.0, repr=False)
+    aero_approach_speed: float = field(default=0.0, repr=False)
+    aero_trim_altitudes: Tuple[float, ...] = field(default=(), repr=False)
+    aero_air_top: float = field(default=0.0, repr=False)
+    aero_pass_start: float = field(default=0.0, repr=False)
+    aero_trim_apoapsis: float = field(default=0.0, repr=False)
+    aero_max_apoapsis: float = field(default=0.0, repr=False)
+    aero_raise_periapsis: float = field(default=0.0, repr=False)
+    aero_approach_timeout: float = field(default=400000.0, repr=False)
+    aero_pass_timeout: float = field(default=6000.0, repr=False)
     park_rails_dwell: bool = False         # True: the PARK dwell is one RAILS warp,
                                            # as a player waits an orbit out; the park
                                            # is then recorded as on-rails
@@ -6355,6 +6401,63 @@ def _correction_node_search_params(params: Dict
     return True, (lo, hi), float(lead_s)
 
 
+def _b5_aero_params_from_dict(params: Dict) -> Dict:
+    """The aerocapture fields of ``B5Params`` (the two budgets alone, which nothing
+    reads, with the flag off).
+
+    Raises ``ValueError`` on a spec that cannot fly: without captureEnabled the
+    machine never brakes or parks, with landingEnabled the park would end in a
+    descent, and a periapsis window that is not ordered below the air top (or a
+    trim list that does not fall towards the pass) has no pass to fly."""
+    num = lambda key, default: float(params.get(key, default))  # noqa: E731
+    out = dict(
+        aero_approach_timeout=num("aerocaptureApproachTimeoutSeconds", 400000.0),
+        aero_pass_timeout=num("aerocapturePassTimeoutSeconds", 6000.0))
+    if not bool(params.get("aerocaptureEnabled", False)):
+        return out
+    if not bool(params.get("captureEnabled", False)):
+        raise ValueError("aerocaptureEnabled requires captureEnabled: the pass "
+                         "ends in the capture lane's PARK")
+    if bool(params.get("landingEnabled", False)):
+        raise ValueError("aerocaptureEnabled excludes landingEnabled: the lane "
+                         "commits in orbit")
+    _body_gravity(str(params.get("targetBodyName", "")))
+    out.update(
+        aero_enabled=True,
+        aero_periapsis=num("aerocapturePeriapsisMeters", 0.0),
+        aero_min_periapsis=num("aerocaptureMinPeriapsisMeters", 0.0),
+        aero_max_periapsis=num("aerocaptureMaxPeriapsisMeters", 0.0),
+        aero_periapsis_tolerance=num("aerocapturePeriapsisToleranceMeters", 300.0),
+        aero_approach_speed=num("aerocaptureApproachSpeedMps", 0.0),
+        aero_trim_altitudes=tuple(
+            float(a) for a in params.get("aerocaptureTrimAltitudesMeters", ())),
+        aero_air_top=num("aerocaptureAirTopMeters", 0.0),
+        aero_pass_start=num("aerocapturePassStartMeters", 0.0),
+        aero_trim_apoapsis=num("aerocaptureTrimApoapsisMeters", 0.0),
+        aero_max_apoapsis=num("aerocaptureMaxApoapsisMeters", 0.0),
+        aero_raise_periapsis=num("aerocaptureRaisePeriapsisMeters", 0.0))
+    trims = out["aero_trim_altitudes"]
+    if not (0.0 < out["aero_min_periapsis"] < out["aero_periapsis"]
+            < out["aero_max_periapsis"] < out["aero_air_top"]
+            < out["aero_raise_periapsis"] < out["aero_pass_start"]):
+        raise ValueError(
+            "aerocapture altitudes must rise: min periapsis < periapsis < max "
+            "periapsis < air top < raised periapsis < pass start")
+    if not trims or list(trims) != sorted(set(trims), reverse=True) \
+            or trims[-1] <= out["aero_pass_start"]:
+        raise ValueError("aerocaptureTrimAltitudesMeters must be a falling list "
+                         "above aerocapturePassStartMeters")
+    if not (out["aero_raise_periapsis"] < out["aero_trim_apoapsis"]
+            <= out["aero_max_apoapsis"]
+            <= float(params.get("parkMaxApoapsisMeters", 0.0))):
+        raise ValueError("aerocapture apoapsides must rise: raised periapsis < "
+                         "trim apoapsis <= max apoapsis <= parkMaxApoapsisMeters")
+    if float(params.get("parkMinPeriapsisMeters", 0.0)) <= out["aero_air_top"]:
+        raise ValueError("parkMinPeriapsisMeters must be above "
+                         "aerocaptureAirTopMeters")
+    return out
+
+
 def b5_params_from_dict(params: Dict) -> B5Params:
     """Build ``B5Params`` from a spec ``missionParams`` dict.
 
@@ -6380,6 +6483,7 @@ def b5_params_from_dict(params: Dict) -> B5Params:
             "DESCENT phase is the capture lane's PARK dwell, so landingEnabled "
             "alone is INERT and the mission would silently degrade to the "
             "flyby machine and its flyby assertion rows")
+    aero = _b5_aero_params_from_dict(params)
     if bool(params.get("padAlignEjection", False)) \
             and not bool(params.get("interplanetaryTransfer", False)):
         raise ValueError(
@@ -6729,6 +6833,7 @@ def b5_params_from_dict(params: Dict) -> B5Params:
         landing_rcs_adjustment=bool(params.get("landingRcsAdjustment", False)),
         descent_air_floor=float(params.get("descentAirRailsFloorMeters", 0.0)),
         park_rails_dwell=bool(params.get("parkDwellOnRails", False)),
+        **aero,
         landing_progress_window=float(
             params.get("landingProgressWindowSeconds", 900.0)),
         landing_progress_min_drop=float(
@@ -13219,6 +13324,20 @@ class B5State:
     # that is the entire lesson of B1's chute latch, which read True for a whole
     # flight on which the canopy never opened.
     landing_engaged: bool = False
+    # --- AEROCAPTURE (lane B17A); all inert with aero_enabled False.
+    # aero_after = the phase CORRECTION-BURN returns to ("" = the coast).
+    aero_after: str = field(default="", repr=False)
+    aero_round: int = field(default=0, repr=False)            # trims finished on the way in
+    aero_tries: int = field(default=0, repr=False)            # nodes asked for in this round / phase
+    aero_expect_pe: Optional[float] = field(default=None, repr=False)   # periapsis the pending node must read
+    aero_bad_streak: int = field(default=0, repr=False)
+    aero_thr_cmd: float = field(default=0.0, repr=False)
+    aero_flipped: bool = field(default=False, repr=False)
+    aero_in_air: bool = field(default=False, repr=False)
+    aero_min_altitude: Optional[float] = field(default=None, repr=False)
+    aero_max_air_throttle: float = field(default=0.0, repr=False)
+    aero_exit_apoapsis: Optional[float] = field(default=None, repr=False)   # read at the air exit (< 0 unbound)
+    aero_exit_parts: int = field(default=0, repr=False)
     # Consecutive DESCENT frames OBSERVING LandingAutopilot.Enabled == False
     # before touchdown, and the bounded re-issues of mj_land_untargeted spent.
     landing_ap_down_streak: int = 0
@@ -14067,6 +14186,10 @@ def _b5_phase_budget(params: B5Params, phase: str) -> Optional[float]:
         return params.capture_burn_timeout
     if phase == B5_PARK:
         return params.park_timeout
+    if phase == B5_AERO_APPROACH:
+        return params.aero_approach_timeout
+    if phase in _B5_AERO_PHASES:
+        return params.aero_pass_timeout
     if phase in (B5_ORBIT_COMMIT, B5_SURFACE_COMMIT):
         return params.commit_timeout
     if phase == B5_DESCENT:
@@ -16040,6 +16163,412 @@ def _b5_left_target_soi(state: B5State,
 
 
 # ---------------------------------------------------------------------------
+# AEROCAPTURE (lane B17A): pure node planners and the four AERO phases. Every one
+# is inert when ``aero_enabled`` is False.
+# ---------------------------------------------------------------------------
+
+# Game seconds between planning an aerocapture node and flying it: the flip of the
+# probe, then a hold to the node.
+AERO_NODE_LEAD_SECONDS = 240.0
+# Nodes one trim round (or the lift) may fly before its named give-up.
+AERO_MAX_TRIES = 3
+# A braking round is finished at its first burn; only the last round chases the
+# tolerance, so the earlier ones accept a miss this many times larger.
+AERO_COARSE_TOLERANCE_FACTOR = 10.0
+# The approach is not braked again for a smaller surplus than this (m/s).
+AERO_SPEED_SLACK_MPS = 25.0
+# A pending node whose predicted periapsis misses the plan by more than this
+# (first braking round / later nodes) is not flown.
+AERO_NODE_MISS_FAR_M = 30000.0
+AERO_NODE_MISS_NEAR_M = 3000.0
+# Consecutive frames before a one-frame reading may end the flight.
+AERO_DEBOUNCE_FRAMES = 3
+AERO_ATTITUDE_ERROR_DEG = 5.0
+AERO_CUT_DV = 0.12
+AERO_BURN_STALL_SECONDS = 8.0
+# The burn throttles down as exp(-t / this) towards the cut.
+AERO_BURN_TAU_SECONDS = 4.0
+AERO_MIN_THROTTLE = 0.005
+# The unbound exit's retrograde burn (B17A: about 5 m/s2), fine enough to stop
+# within about 50 km of the apoapsis asked for at a 0.5 s poll.
+AERO_TRIM_THROTTLE = 0.2
+# Height above the air top at which the climb out counts as an exit.
+AERO_EXIT_MARGIN_M = 1000.0
+
+AERO_GIVEUP_MOON = "aero-moon-in-the-way"
+AERO_GIVEUP_PAST_PE = "aero-past-periapsis"
+AERO_GIVEUP_MISAIMED = "aero-node-misaimed"
+AERO_GIVEUP_TRIM = "aero-trim-not-converging"
+AERO_GIVEUP_CORRIDOR = "aero-corridor-missed"
+AERO_GIVEUP_FELL = "aero-fell-in"
+AERO_GIVEUP_UNBOUND = "aero-trim-never-bound"
+AERO_GIVEUP_LIFT = "aero-lift-not-converging"
+WARP_THRASH_AERO = "aero-warp-thrash"
+
+
+@dataclass(frozen=True)
+class AeroNode:
+    """One planned in-plane node: UT, prograde and radial-out dv (m/s), and the
+    periapsis altitude (m) the orbit after it must read."""
+    ut: float
+    prograde: float
+    radial: float
+    expect_pe: float
+
+    @property
+    def dv(self) -> float:
+        return math.hypot(self.prograde, self.radial)
+
+
+def aero_state_at(mu: float, radius: float, ecc: float, pe_alt: float,
+                  dt_from_pe: float) -> Tuple[float, float, float]:
+    """``(r, vr, vt)`` of a Kepler orbit ``dt_from_pe`` seconds after periapsis
+    (negative = inbound). Ellipse and hyperbola; ValueError for a parabola."""
+    rp = radius + pe_alt
+    if rp <= 0.0 or ecc < 0.0 or abs(ecc - 1.0) < 1e-6:
+        raise ValueError("no two-body state for ecc=%r pe=%r" % (ecc, pe_alt))
+    a = rp / (1.0 - ecc)
+    n = math.sqrt(mu / abs(a) ** 3)
+    m = n * dt_from_pe
+    hyper = ecc > 1.0
+    if hyper:
+        x = math.asinh(m / ecc)
+        for _ in range(60):
+            step = (ecc * math.sinh(x) - x - m) / (ecc * math.cosh(x) - 1.0)
+            x -= step
+            if abs(step) < 1e-13:
+                break
+        r = a * (1.0 - ecc * math.cosh(x))
+        sin_part = ecc * math.sinh(x)
+    else:
+        m = math.remainder(m, 2.0 * math.pi)
+        lo, hi = -math.pi, math.pi
+        x = m
+        for _ in range(200):
+            f = x - ecc * math.sin(x) - m
+            if f > 0.0:
+                hi = x
+            else:
+                lo = x
+            step = f / (1.0 - ecc * math.cos(x))
+            nxt = x - step
+            x = nxt if lo <= nxt <= hi else 0.5 * (lo + hi)
+            if abs(step) < 1e-13:
+                break
+        r = a * (1.0 - ecc * math.cos(x))
+        sin_part = ecc * math.sin(x)
+    vt = math.sqrt(mu * rp * (1.0 + ecc)) / r
+    vr = math.sqrt(mu * abs(a)) * sin_part / r
+    return r, vr, vt
+
+
+def aero_seconds_to_altitude(mu: float, radius: float, ecc: float, pe_alt: float,
+                             time_to_pe: float, altitude: float) -> float:
+    """Seconds until an INBOUND hyperbola falls through ``altitude`` (0 or less
+    once below it); NaN when the orbit is not a hyperbola reaching it."""
+    rp = radius + pe_alt
+    r = radius + altitude
+    if not (_is_finite(ecc) and ecc > 1.0 and rp > 0.0 and r >= rp):
+        return float("nan")
+    a = rp / (ecc - 1.0)
+    f = math.acosh(max(1.0, (r / a + 1.0) / ecc))
+    return time_to_pe - math.sqrt(a ** 3 / mu) * (ecc * math.sinh(f) - f)
+
+
+def _aero_node(ut: float, r: float, vr: float, vt: float, new_vr: float,
+               new_vt: float, expect_pe: float) -> AeroNode:
+    v = math.hypot(vr, vt)
+    dvr, dvt = new_vr - vr, new_vt - vt
+    return AeroNode(ut, (dvr * vr + dvt * vt) / v, (dvr * vt - dvt * vr) / v,
+                    expect_pe)
+
+
+def aero_aim_node(mu: float, radius: float, ecc: float, pe_alt: float,
+                  time_to_pe: float, ut: float, node_ut: float, target_pe: float,
+                  approach_speed: float) -> AeroNode:
+    """The inbound burn that puts the periapsis at ``target_pe`` and, when the
+    speed at infinity is over ``approach_speed`` (> 0) by more than the slack,
+    brakes to it. Otherwise it keeps the speed and only turns the path."""
+    r, vr, vt = aero_state_at(mu, radius, ecc, pe_alt, node_ut - ut - time_to_pe)
+    if vr >= 0.0:
+        raise ValueError("the node is not on the way in")
+    v2 = vr * vr + vt * vt
+    surplus2 = v2 - 2.0 * mu / r
+    if (approach_speed > 0.0 and surplus2 > 0.0
+            and math.sqrt(surplus2) > approach_speed + AERO_SPEED_SLACK_MPS):
+        v2 = approach_speed ** 2 + 2.0 * mu / r
+    rp = radius + target_pe
+    new_vt = rp * math.sqrt(v2 - 2.0 * mu / r + 2.0 * mu / rp) / r
+    new_vr2 = v2 - new_vt * new_vt
+    if new_vr2 <= 0.0:
+        raise ValueError("the periapsis asked for is out of reach from there")
+    return _aero_node(node_ut, r, vr, vt, -math.sqrt(new_vr2), new_vt, target_pe)
+
+
+def aero_lift_node(mu: float, radius: float, ecc: float, pe_alt: float,
+                   time_to_pe: float, ut: float, target_pe: float,
+                   lead: float = AERO_NODE_LEAD_SECONDS) -> AeroNode:
+    """The burn that raises a bound orbit's periapsis to ``target_pe``: at the next
+    apoapsis, or ``lead`` seconds from now when that is closer than the flip
+    needs. ``target_pe`` must be under the burn point."""
+    rp = radius + pe_alt
+    if not (_is_finite(ecc) and 0.0 <= ecc < 1.0 and rp > 0.0):
+        raise ValueError("not a bound orbit")
+    period = 2.0 * math.pi * math.sqrt((rp / (1.0 - ecc)) ** 3 / mu)
+    to_ap = math.fmod(time_to_pe - 0.5 * period, period)
+    wait = max(to_ap, lead)
+    r, vr, vt = aero_state_at(mu, radius, ecc, pe_alt, wait - time_to_pe)
+    rt = radius + target_pe
+    if rt >= r:
+        raise ValueError("the raised periapsis is above the burn point")
+    new_vt = math.sqrt(2.0 * (mu / rt - mu / r + 0.5 * vr * vr)
+                       / (r * r / (rt * rt) - 1.0))
+    return _aero_node(ut + wait, r, vr, vt, vr, new_vt, target_pe)
+
+
+def aero_burn_throttle(node_dv: float, available_thrust: float,
+                       vessel_mass: float) -> float:
+    """Throttle for an aerocapture burn: full until AERO_BURN_TAU_SECONDS from the
+    end, then falling with the dv left, so the cut lands within about 0.1 m/s at a
+    0.5 s poll. A fixed low throttle on any unread input."""
+    if not (_is_finite(node_dv) and _is_finite(available_thrust)
+            and _is_finite(vessel_mass)) or available_thrust <= 0.0 \
+            or vessel_mass <= 0.0:
+        return 0.05
+    full = available_thrust / vessel_mass
+    return max(AERO_MIN_THROTTLE,
+               min(1.0, node_dv / (AERO_BURN_TAU_SECONDS * full)))
+
+
+def _b5_aero_flake(state: B5State, snapshot: TelemetrySnapshot, name: str,
+                   detail: str, peak: Optional[float]
+                   ) -> Tuple[B5State, List[Action]]:
+    stopped, actions = _b5_stop_all_warp(state, snapshot)
+    return (_b5_named_flake(
+        stopped, "phase %s: %s (%s; ut=%s alt=%s ap=%s pe=%s ecc=%s ttPe=%s "
+        "round=%d tries=%d)"
+        % (state.phase, name, detail, _obs_fmt(snapshot.ut),
+           _obs_fmt(snapshot.altitude), _obs_fmt(snapshot.apoapsis),
+           _obs_fmt(snapshot.periapsis), _obs_fmt(snapshot.eccentricity),
+           _obs_fmt(snapshot.time_to_periapsis), state.aero_round,
+           state.aero_tries), peak),
+        [Action(ACTION_CUT_THROTTLE, 0.0)] + actions)
+
+
+def _b5_aero_enter(state: B5State, phase: str, snapshot: TelemetrySnapshot,
+                   peak: Optional[float]) -> B5State:
+    return replace(_b5_enter(state, phase, snapshot.ut, peak), aero_tries=0,
+                   aero_bad_streak=0, aero_expect_pe=None)
+
+
+def _b5_aero_fly_node(state: B5State, snapshot: TelemetrySnapshot,
+                      peak: Optional[float], plan, miss: float, giveup: str
+                      ) -> Tuple[B5State, List[Action]]:
+    """Place ``plan()``'s node, check what KSP says it does, and hand it to
+    CORRECTION-BURN, which comes back to this phase."""
+    if snapshot.node_count > 0 and state.aero_expect_pe is not None:
+        if (_is_finite(snapshot.node_next_pe)
+                and abs(snapshot.node_next_pe - state.aero_expect_pe) <= miss):
+            entered, actions = _b5_plan_phase(
+                replace(state, aero_after=state.phase, aero_bad_streak=0), snapshot,
+                peak, None, B5_CORRECTION_BURN, None,
+                handoff_action=Action(ACTION_AP_POINT_NODE))
+            return entered, actions
+        bad = state.aero_bad_streak + 1
+        if bad >= AERO_DEBOUNCE_FRAMES:
+            if state.aero_tries >= AERO_MAX_TRIES:
+                return _b5_aero_flake(
+                    state, snapshot, AERO_GIVEUP_MISAIMED,
+                    "the node reads periapsis %s, planned %s"
+                    % (_obs_fmt(snapshot.node_next_pe),
+                       _obs_fmt(state.aero_expect_pe)), peak)
+            return (replace(state, aero_bad_streak=0, aero_expect_pe=None),
+                    [Action(ACTION_MJ_ABORT_AND_CLEAR_NODES)])
+        return replace(state, aero_bad_streak=bad), []
+    if snapshot.node_count > 0:
+        return state, [Action(ACTION_MJ_ABORT_AND_CLEAR_NODES)]
+    if (state.aero_expect_pe is not None
+            and snapshot.ut - state.last_plan_ut < state.params.plan_retry_seconds):
+        return state, []   # the add is on its way (or failed: asked again below)
+    if state.aero_tries >= AERO_MAX_TRIES:
+        return _b5_aero_flake(state, snapshot, giveup,
+                              "%d nodes were not enough" % state.aero_tries, peak)
+    try:
+        node = plan()
+    except ValueError as exc:
+        return _b5_aero_flake(state, snapshot, giveup, str(exc), peak)
+    return (replace(state, aero_tries=state.aero_tries + 1, aero_bad_streak=0,
+                    aero_expect_pe=node.expect_pe, last_plan_ut=float(snapshot.ut)),
+            [Action(ACTION_ADD_MANEUVER_NODE, value=node.prograde, text="Aerocapture",
+                    node_ut=node.ut, node_radial=node.radial,
+                    node_expect_pe=node.expect_pe)])
+
+
+def _b5_aero_step(state: B5State, snapshot: TelemetrySnapshot,
+                  peak: Optional[float]) -> Tuple[B5State, List[Action]]:
+    """One frame of AERO-APPROACH / AERO-PASS / AERO-TRIM / AERO-LIFT."""
+    p = state.params
+    left = _b5_left_target_soi(state, snapshot)
+    if left is not None:
+        return replace(left, peak_apoapsis=peak), [Action(ACTION_CUT_THROTTLE, 0.0)]
+    st = _b5_stay_or_flake(state, snapshot, peak)
+    if st.done:
+        stopped, actions = _b5_stop_all_warp(st, snapshot)
+        return stopped, [Action(ACTION_CUT_THROTTLE, 0.0)] + actions
+    if snapshot.body == "" or not all(_is_finite(v) for v in (
+            snapshot.ut, snapshot.altitude, snapshot.eccentricity,
+            snapshot.periapsis, snapshot.time_to_periapsis)):
+        return st, []
+    st = _b5_clear_arrived_warp(st, snapshot)
+    mu, radius, _ = _body_gravity(p.target_body)
+    ut, alt = snapshot.ut, snapshot.altitude
+    ecc, pe, tt_pe = (snapshot.eccentricity, snapshot.periapsis,
+                      snapshot.time_to_periapsis)
+
+    if st.phase == B5_AERO_APPROACH:
+        last = len(p.aero_trim_altitudes) - 1
+        # A SOI change ahead of the periapsis can only be a moon: the planet's own
+        # edge is behind the craft until it has passed.
+        moon = _is_finite(snapshot.time_to_soi) and snapshot.time_to_soi < tt_pe
+        past = tt_pe <= 0.0 or ecc <= 1.0
+        streak = st.aero_bad_streak
+        if st.aero_expect_pe is None and (past or (moon and st.aero_round > 0)):
+            streak += 1
+            if streak >= AERO_DEBOUNCE_FRAMES:
+                return _b5_aero_flake(
+                    st, snapshot, AERO_GIVEUP_PAST_PE if past else AERO_GIVEUP_MOON,
+                    "tts=%s" % _obs_fmt(snapshot.time_to_soi), peak)
+            return replace(st, aero_bad_streak=streak), []
+        if st.aero_expect_pe is None:
+            st = replace(st, aero_bad_streak=0)
+        if st.aero_round <= last:
+            if st.aero_expect_pe is None and st.aero_tries == 0:
+                wait = aero_seconds_to_altitude(
+                    mu, radius, ecc, pe, tt_pe, p.aero_trim_altitudes[st.aero_round])
+                if _is_finite(wait) and (st.warp_to_cmd is not None or wait > 60.0):
+                    return _b5_native_warp_guarded(
+                        st, snapshot,
+                        st.warp_to_cmd if st.warp_to_cmd is not None else ut + wait,
+                        peak, WARP_THRASH_AERO)
+            if snapshot.warp_mode != WARP_NONE:
+                return st, []
+            brake = p.aero_approach_speed if st.aero_round == 0 else 0.0
+            tolerance = p.aero_periapsis_tolerance * (
+                1.0 if st.aero_round == last else AERO_COARSE_TOLERANCE_FACTOR)
+            a = (radius + pe) / (ecc - 1.0) if ecc > 1.0 else float("inf")
+            fast = brake > 0.0 and math.sqrt(mu / a) > brake + AERO_SPEED_SLACK_MPS
+            settled = abs(pe - p.aero_periapsis) <= tolerance and not fast
+            if st.aero_expect_pe is None and (
+                    settled or (st.aero_tries > 0 and st.aero_round < last)):
+                return replace(st, aero_round=st.aero_round + 1, aero_tries=0,
+                               phase_warp_issues=0), []
+            if (st.aero_expect_pe is None and st.aero_round == last
+                    and p.aero_min_periapsis <= pe <= p.aero_max_periapsis
+                    and (st.aero_tries >= AERO_MAX_TRIES
+                         or tt_pe < 3.0 * AERO_NODE_LEAD_SECONDS)):
+                # Inside the corridor and out of tries or time: go with it.
+                return replace(st, aero_round=st.aero_round + 1), []
+            return _b5_aero_fly_node(
+                st, snapshot, peak,
+                lambda: aero_aim_node(mu, radius, ecc, pe, tt_pe, ut,
+                                      ut + AERO_NODE_LEAD_SECONDS,
+                                      p.aero_periapsis, brake),
+                AERO_NODE_MISS_FAR_M if st.aero_round == 0 else AERO_NODE_MISS_NEAR_M,
+                AERO_GIVEUP_TRIM)
+        if not p.aero_min_periapsis <= pe <= p.aero_max_periapsis:
+            return _b5_aero_flake(
+                st, snapshot, AERO_GIVEUP_CORRIDOR, "periapsis outside %.0f..%.0f m"
+                % (p.aero_min_periapsis, p.aero_max_periapsis), peak)
+        return (_b5_aero_enter(st, B5_AERO_PASS, snapshot, peak),
+                [Action(ACTION_CUT_THROTTLE, 0.0),
+                 Action(ACTION_MJ_ABORT_AND_CLEAR_NODES),
+                 Action(ACTION_AP_POINT_RETROGRADE)])
+
+    bound = ecc < 1.0 and _is_finite(snapshot.apoapsis) and snapshot.apoapsis > 0.0
+    if st.phase == B5_AERO_PASS:
+        low = st.aero_min_altitude
+        in_air = st.aero_in_air or alt < p.aero_air_top
+        st = replace(st, aero_in_air=in_air,
+                     aero_min_altitude=(alt if low is None else min(low, alt)))
+        if alt < p.aero_air_top and _is_finite(snapshot.throttle):
+            st = replace(st, aero_max_air_throttle=max(st.aero_max_air_throttle,
+                                                       snapshot.throttle))
+        if not in_air:
+            # Engine first before the warp down, so the swing left to do at 1x is
+            # only what the path itself turns.
+            turned = (st.aero_flipped or ut - st.phase_entry_ut >= 180.0
+                      or (_is_finite(snapshot.ap_error)
+                          and ut - st.phase_entry_ut >= 5.0
+                          and abs(snapshot.ap_error) <= AERO_ATTITUDE_ERROR_DEG))
+            st = replace(st, aero_flipped=turned)
+            wait = aero_seconds_to_altitude(mu, radius, ecc, pe, tt_pe,
+                                            p.aero_pass_start)
+            if turned and _is_finite(wait) and tt_pe > 0.0 and (
+                    st.warp_to_cmd is not None or wait > 30.0):
+                return _b5_native_warp_guarded(
+                    st, snapshot,
+                    st.warp_to_cmd if st.warp_to_cmd is not None else ut + wait,
+                    peak, WARP_THRASH_AERO)
+            if tt_pe <= 0.0 and snapshot.vertical_speed > 0.0:
+                return _b5_aero_flake(st, snapshot, AERO_GIVEUP_CORRIDOR,
+                                      "the craft climbs and never met the air", peak)
+            return st, []
+        fell = bound and snapshot.apoapsis < p.aero_air_top + AERO_EXIT_MARGIN_M
+        streak = st.aero_bad_streak + 1 if fell else 0
+        st = replace(st, aero_bad_streak=streak)
+        if streak >= AERO_DEBOUNCE_FRAMES:
+            return _b5_aero_flake(st, snapshot, AERO_GIVEUP_FELL,
+                                  "the orbit no longer leaves the air", peak)
+        if (alt < p.aero_air_top + AERO_EXIT_MARGIN_M
+                or not snapshot.vertical_speed > 0.0):
+            return st, []
+        st = replace(st, aero_exit_apoapsis=float(snapshot.apoapsis),
+                     aero_exit_parts=int(snapshot.part_count or 0))
+        if bound and snapshot.apoapsis <= p.aero_max_apoapsis:
+            return _b5_aero_enter(st, B5_AERO_LIFT, snapshot, peak), [
+                Action(ACTION_AP_DISENGAGE)]
+        return _b5_aero_enter(st, B5_AERO_TRIM, snapshot, peak), []
+
+    if st.phase == B5_AERO_TRIM:
+        if bound and snapshot.apoapsis <= p.aero_trim_apoapsis:
+            return _b5_aero_enter(st, B5_AERO_LIFT, snapshot, peak), [
+                Action(ACTION_CUT_THROTTLE, 0.0), Action(ACTION_AP_DISENGAGE)]
+        if ut - st.phase_entry_ut >= p.burn_nostart_seconds:
+            return _b5_aero_flake(st, snapshot, AERO_GIVEUP_UNBOUND,
+                                  "%.0f s of retrograde burn"
+                                  % (ut - st.phase_entry_ut), peak)
+        if (st.aero_tries == 0 and _is_finite(snapshot.ap_error)
+                and abs(snapshot.ap_error) > p.max_attitude_error_deg):
+            return st, []
+        if st.aero_tries == 0:
+            return replace(st, aero_tries=1), [
+                Action(ACTION_SET_THROTTLE, AERO_TRIM_THROTTLE)]
+        return _b5_flameout_stage(st, snapshot)
+
+    # AERO-LIFT
+    if (st.aero_expect_pe is None and bound and pe >= p.park_min_periapsis
+            and snapshot.apoapsis <= p.park_max_apoapsis):
+        parked = _b5_aero_enter(st, B5_PARK, snapshot, peak)
+        return replace(parked, warp_cmd=0, warp_to_cmd=None, park_stable_streak=0,
+                       capture_apoapsis=float(snapshot.apoapsis),
+                       capture_periapsis=float(pe),
+                       capture_eccentricity=float(ecc)), _b5_park_entry_actions()
+    if not bound or snapshot.apoapsis < p.park_min_periapsis + 5000.0:
+        streak = st.aero_bad_streak + 1
+        if streak >= AERO_DEBOUNCE_FRAMES:
+            return _b5_aero_flake(st, snapshot, AERO_GIVEUP_FELL,
+                                  "no apoapsis to lift the periapsis from", peak)
+        return replace(st, aero_bad_streak=streak), []
+    if snapshot.warp_mode != WARP_NONE:
+        return st, []
+    raised = min(p.aero_raise_periapsis, snapshot.apoapsis - 5000.0)
+    return _b5_aero_fly_node(
+        st, snapshot, peak,
+        lambda: aero_lift_node(mu, radius, ecc, pe, tt_pe, ut, raised),
+        AERO_NODE_MISS_FAR_M, AERO_GIVEUP_LIFT)
+
+
+# ---------------------------------------------------------------------------
 # LANDING-mission (descent / touchdown / commit-on-the-surface) helpers,
 # missions b13_mun_landing + b14_minmus_landing. All pure; every one of them is
 # inert when ``landing_enabled`` is False, so the ORBIT and flyby machines are
@@ -16586,7 +17115,8 @@ def _b5_policy_native_warp(state) -> bool:
     an opt-in rails park dwell is the policy's."""
     return (state.warp_to_cmd is not None
             and (state.node_wait_ut is not None
-                 or state.phase in (B5_DESCENT, B5_PARK)))
+                 or state.phase in (B5_DESCENT, B5_PARK)
+                 or state.phase in _B5_AERO_PHASES or bool(state.aero_after)))
 
 
 @_policy_warp_terminal_teardown(_b5_policy_physics_field, _b5_policy_native_warp)
@@ -17120,9 +17650,12 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # up (throttle, AP, leftover nodes); the flyby floor assertion still
         # judges the outcome.
         def _corr_exit(st: B5State, reason: str) -> Tuple[B5State, List[Action]]:
-            entered = _b5_enter(st, B5_COAST_TO_TARGET, snapshot.ut, peak)
+            entered = _b5_enter(st, st.aero_after or B5_COAST_TO_TARGET,
+                                snapshot.ut, peak)
             entered = replace(entered,
-                              correction_rounds_done=st.correction_rounds_done + 1,
+                              correction_rounds_done=(st.correction_rounds_done
+                                                      + (0 if st.aero_after else 1)),
+                              aero_after="", aero_expect_pe=None, aero_thr_cmd=0.0,
                               corr_burn_started=False, corr_coarse=False,
                               min_node_dv=None,
                               phys_warp_cmd=0, warp_to_cmd=None,
@@ -17174,6 +17707,12 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
                    _obs_fmt(snapshot.ap_error), _obs_fmt(snapshot.throttle),
                    st.corr_burn_started), peak)
 
+        if state.aero_after:
+            left = _b5_left_target_soi(state, snapshot)
+            if left is not None:
+                return replace(left, peak_apoapsis=peak), [
+                    Action(ACTION_CUT_THROTTLE, 0.0)]
+
         dv = snapshot.node_dv
         # ``improved`` = the remaining dv made real progress this frame (a
         # strict drop below the tracked minimum). While a burn is live, each
@@ -17197,10 +17736,12 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
             no_progress = (_is_finite(snapshot.ut)
                            and state.burn_static_since is not None
                            and (snapshot.ut - state.burn_static_since)
-                           >= state.params.burn_stagnant_seconds)
+                           >= (AERO_BURN_STALL_SECONDS if state.aero_after
+                               else state.params.burn_stagnant_seconds))
             if snapshot.node_count == 0:
                 return _corr_exit(state, CORR_GIVEUP_NODE_GONE)
-            if _is_finite(dv) and dv <= state.params.correction_cut_dv:
+            if _is_finite(dv) and dv <= (AERO_CUT_DV if state.aero_after
+                                         else state.params.correction_cut_dv):
                 return _corr_exit(state, CORR_GIVEUP_CUT)
             if overshoot:
                 return _corr_exit(state, CORR_GIVEUP_OVERSHOOT)
@@ -17209,6 +17750,13 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
             stayed = _corr_stay_or_flake(state)
             if stayed.done:
                 return stayed, []
+            if state.aero_after:
+                thr = aero_burn_throttle(dv, snapshot.available_thrust,
+                                         snapshot.vessel_mass)
+                if abs(thr - stayed.aero_thr_cmd) > 0.15 * stayed.aero_thr_cmd:
+                    return (replace(stayed, aero_thr_cmd=thr),
+                            [Action(ACTION_SET_THROTTLE, thr)])
+                return _b5_flameout_stage(stayed, snapshot)
             # COARSE -> FINE: the last correction_fine_dv m/s burn at the low
             # throttle, so the cut gate above sees the same per-poll dv steps
             # as a burn that ran low all the way.
@@ -17310,7 +17858,9 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # (ALIGNED_DEBOUNCE_FRAMES): a single-frame transient reading fired a
         # ~200 m/s wild burn at a true ~98 deg off-axis (fourteenth flight).
         aligned = (_is_finite(snapshot.ap_error)
-                   and abs(snapshot.ap_error) <= state.params.max_attitude_error_deg)
+                   and abs(snapshot.ap_error)
+                   <= (AERO_ATTITUDE_ERROR_DEG if state.aero_after
+                       else state.params.max_attitude_error_deg))
         # Capped at the debounce depth (delta-review C1): the gate only ever
         # tests >= ALIGNED_DEBOUNCE_FRAMES, and an uncapped streak emits a
         # gate line + 21-line window dump per aligned settle frame.
@@ -17347,6 +17897,11 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
             started = replace(stayed, corr_burn_started=True,
                               burn_static_since=(snapshot.ut if _is_finite(snapshot.ut)
                                                  else None))
+            if state.aero_after:
+                thr = aero_burn_throttle(snapshot.node_dv, snapshot.available_thrust,
+                                         snapshot.vessel_mass)
+                return (replace(started, aero_thr_cmd=thr),
+                        [Action(ACTION_SET_THROTTLE, thr)])
             coarse = (state.params.correction_coarse_throttle > 0.0
                       and _is_finite(snapshot.node_dv)
                       and snapshot.node_dv > state.params.correction_fine_dv)
@@ -17812,6 +18367,8 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
                              "(body=%r); the arrival flew past instead of "
                              "circularizing"
                              % (state.params.target_body, snapshot.body))), []
+        if state.params.aero_enabled and snapshot.body == state.params.target_body:
+            return _b5_enter(state, B5_AERO_APPROACH, snapshot.ut, peak), []
         if state.params.capture_enabled and snapshot.body == state.params.target_body:
             # CAPTURE ARMING: a debounced run of in-SOI frames with a finite
             # ABOVE-SURFACE periapsis hands off to PLAN-CAPTURE. Planning at SOI
@@ -18207,6 +18764,9 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # throttle collapse on engine death (finding 17).
         mid_burn = burned and snapshot.node_count >= max(state.planned_node_count, 1)
         return _b5_flameout_stage(stayed, snapshot, mid_burn=mid_burn)
+
+    if state.phase in _B5_AERO_PHASES:
+        return _b5_aero_step(state, snapshot, peak)
 
     if state.phase == B5_PARK:
         left = _b5_left_target_soi(state, snapshot)
@@ -25183,7 +25743,22 @@ def evaluate_b5_assertions(frames, params: B5Params,
             "treeCommitted", commit_met, (commit_result or None),
             {"required": B5_ORBIT_COMMITTED, "body": params.target_body})
 
-        return [orbit, soi, flyby, captured, parked, committed] + start_rows + relay_rows + pad_rows
+        aero_rows: List[AssertionOutcome] = []
+        if params.aero_enabled:
+            low = getattr(state, "aero_min_altitude", None)
+            thr = float(getattr(state, "aero_max_air_throttle", 0.0))
+            exit_ap = getattr(state, "aero_exit_apoapsis", None)
+            aero_rows.append(AssertionOutcome(
+                "aerocapturePass",
+                (B5_AERO_LIFT in phases and exit_ap is not None
+                 and low is not None and low < params.aero_air_top and thr <= 0.0),
+                low,
+                {"airTop": params.aero_air_top, "exitApoapsis": exit_ap,
+                 "maxThrottleInAir": thr,
+                 "partsAtExit": getattr(state, "aero_exit_parts", 0),
+                 "trimBurn": B5_AERO_TRIM in phases}))
+        return ([orbit, soi, flyby, captured, parked, committed] + aero_rows
+                + start_rows + relay_rows + pad_rows)
 
     return_body = _b5_return_body(params)
     ret_met = B5_RETURN in phases
