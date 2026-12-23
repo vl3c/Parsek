@@ -82,6 +82,7 @@ function build(stops, back, wl = waits(stops), at = null) {
       l.kind = "cross";
       l.c = c;
       if (Y.past) l.past = Y.past;
+      if (Y.tour) l.tour = TOURS[Y.tour];
       if (!c.turn) {
         let g = t + X.up;
         const e = g + c.tau;
@@ -120,6 +121,11 @@ function build(stops, back, wl = waits(stops), at = null) {
         up: X.up,
         dn: Y.dn,
       };
+      if (l.tour) {
+        const z = l.tour.rec;
+        l.s0 = l.x.s0 = z[0] - X.up - c.la[0];
+        l.e0 = l.x.e0 = z[z.length - 1] + c.lb[0] + Y.dn;
+      }
     }
     legs.push(l);
     t = l.e0 + (P[i + 1].stay || 0);
@@ -164,7 +170,7 @@ function wayTilt(l, th) {
   }
   return b;
 }
-// ---- the orbits at the two ends of a route, which the page can switch on and off
+// ---- the loiter orbits at the two ends of every trip, which the page can switch on and off at each stop
 // dep: the ship circles the body it starts from before it flies on. arr: it circles its target before it docks or lands.
 // For each end: what the rules say, and whether the other way can be flown at all. A trip from or to a moon of another
 // planet has to wait for that moon already, so its orbit stays: a path can be aimed for one moving target at each end. Only a
@@ -173,6 +179,8 @@ function ends(l) {
   const { X, Y, c } = l,
     fix = (s) => s.g && locked(s.b);
   if (l.kind == "hop") return { dep: [false, false], arr: [false, false] };
+  // the slingshots are drawn with both orbits only
+  if (l.past || l.tour) return { dep: [true, false], arr: [true, false] };
   if (l.kind == "same") {
     // a station at the very height of the low orbit: circling there never brings it nearer
     if (X.g) return { dep: [false, Math.abs(X.o.r / Y.o.r - 1) > 1e-3], arr: [false, false] };
@@ -188,17 +196,19 @@ const on = (l, k) => {
   const [v, free] = ends(l)[k];
   return free && l[k] != null ? l[k] : v;
 };
-// sets the switches of a route: null is what the rules say. via: an orbit round the planet on the way to one of its moons
-function setEnds(R, dep, arr, via) {
+// sets the switches of a route from its list of stops: dep and arr, where null or nothing is what the rules say, and via, an
+// orbit round the planet on the last trip, to one of its moons. A route back home ends at its first stop.
+function setEnds(R, S) {
   for (const q of [R, R.best])
-    if (q) {
-      const z = q.legs[q.legs.length - 1];
-      q.legs[0].dep = dep;
-      z.arr = arr;
-      z.via = via && canVia(z);
-    }
+    if (q)
+      q.legs.forEach((l, i) => {
+        const to = S[(i + 1) % S.length];
+        l.dep = S[i].dep;
+        l.arr = to.arr;
+        l.via = i == q.legs.length - 1 && !!to.via && canVia(l);
+      });
 }
-const canVia = (l) => l.kind == "cross" && l.c.anc == "Sun" && !!l.c.m2;
+const canVia = (l) => l.kind == "cross" && !l.past && !l.tour && l.c.anc == "Sun" && !!l.c.m2;
 // a ship in the low orbit of X from `a` on, first at the angle f0
 function park(b, r, a, f0) {
   const T = per(O[b].mu, r);
@@ -399,6 +409,95 @@ function bySling(l, due) {
     { L: G, G, E, dock: E + b.w, n: 0, Tp: 0, nb: b.n, Tb: b.Tp, x: 0, ok: true, l: v, due: G },
   ];
 }
+// A tour: slingshots past planets, or a pass by three moons of Jool. Its launches are searched by check/tours.js (a clean one, or the
+// best one of 10 years) and kept in tours.json. Here they become trips from body to body, without a stop. The part near a
+// planet keeps the recorded shape (near); it is turned so that what does not fit is shared by the way in and the way out.
+function byTour(l, due) {
+  const { X, Y, i, ang, tour: W } = l,
+    q = W.q,
+    n = q.length - 1;
+  if (!l.v) {
+    const V = q.slice(1, -1).map((b) => ({ b, h: O[b].lo, stay: 0, up: 0, dn: 0, sw: 0, sd: 0, o: { b, h: O[b].lo, r: O[b].R + O[b].lo * 1e3, T: 1, th: 0, no: 0 } })),
+      S = [X, ...V, Y];
+    l.v = q.slice(1).map((b, k) => ({ i, ang, X: S[k], Y: S[k + 1], kind: "cross", c: cross(S[k].b, S[k].h, S[k + 1].b, S[k + 1].h), from: k ? q[k] : null, tour: W }));
+  }
+  for (const w of W.L) {
+    const t = w.t,
+      a = fit(l.x.TA, l.c.la[0], l.c.la[1], t[0] - X.up - l.x.s0),
+      L = t[0] - X.up - a.w;
+    if (L < due - 1) continue;
+    const m = l.v.map((v, k) => arcOf(v.c, t[k], t[k + 1])),
+      o = l.v.map((v, k) => ({ L: k ? t[k] : L, G: t[k], E: t[k + 1], dock: t[k + 1], n: k ? 0 : a.n, Tp: k ? 0 : a.Tp, nb: 0, x: 0, ok: true, l: v, due, path: m[k].at }));
+    W.fly.forEach((f, k) => {
+      o[k].near = passBy(q[k + 1], f, m[k].in, m[k + 1].out);
+      o[k + 1].after = o[k].near;
+    });
+    const z = o[n - 1];
+    if (W.way) {
+      const p = O.Jool;
+      z.way = { ...W.way, w: w.w, mu: p.mu, at: z.E, T: hyp(W.way, p.mu, 1.6 * O[W.M[0]].a) };
+      z.E = t[2];
+    }
+    const b = fit(Y.o.T, l.c.lb[0], l.c.lb[1], l.x.e0 - Y.dn - z.E);
+    Object.assign(z, { dock: z.E + b.w + Y.dn, nb: b.n, Tb: b.Tp });
+    z.tilt = w.c;
+    z.speed = w.p;
+    return o;
+  }
+  return null;
+}
+// the path between two bodies from G to E: where the ship is at a moment, and which way it leaves and arrives, seen from the bodies
+function arcOf(c, G, E) {
+  const A = c.a1 + c.w1 * G,
+    B = c.a2 + c.w2 * E - A,
+    [p, q] = lamb(c.mu, c.r1, c.r2, B, E - G),
+    v1 = Math.sqrt(c.mu / c.r1),
+    v2 = Math.sqrt(c.mu / c.r2),
+    s = 1 / (2 / c.r1 - (p[0] ** 2 + p[1] ** 2) / c.mu),
+    k = Math.sqrt(Math.abs(s) ** 3 / c.mu),
+    x = 1 - c.r1 / s,
+    y = (c.r1 * p[0]) / Math.sqrt(c.mu * Math.abs(s)),
+    C = s > 0 ? Math.cos : Math.cosh,
+    S = s > 0 ? Math.sin : Math.sinh,
+    j = Math.sign(s);
+  const at = (u) => {
+    const M = Math.min(E, Math.max(G, u)) - G;
+    let h = s > 0 ? M / k : Math.asinh(M / k);
+    for (let z = 0; z < 40; z++) h -= (j * (h - x * S(h)) + y * (j * (1 - C(h))) - M / k) / (j * (1 - x * C(h)) + y * S(h));
+    const f = 1 - (s / c.r1) * (1 - C(h)),
+      g = M - k * j * (h - S(h)),
+      X = f * c.r1 + g * p[0],
+      Y = g * p[1];
+    return [X * Math.cos(A) - Y * Math.sin(A), X * Math.sin(A) + Y * Math.cos(A)];
+  };
+  return {
+    at,
+    out: [Math.hypot(p[0], p[1] - v1), Math.atan2(p[1] - v1, p[0]) + A],
+    in: [Math.hypot(q[0] + v2 * Math.sin(B), q[1] - v2 * Math.cos(B)), Math.atan2(q[1] - v2 * Math.cos(B), q[0] + v2 * Math.sin(B)) + A],
+  };
+}
+// the pass by a planet. f: the recorded speeds in and out, and by how much the planet turned the ship
+function passBy(b, f, i, o) {
+  const a = O[b].mu / ((f[0] + f[1]) / 2) ** 2,
+    e = 1 / Math.sin(Math.abs(f[2]) / 2),
+    s = Math.sign(f[2]),
+    far = Math.max(8 * a * (e - 1), ...NAMES.filter((n) => O[n].par == b && O[n].a < O[b].soi / 2 && b == "Duna").map((n) => 2.4 * O[n].a)),
+    w = { e, a, s, mu: O[b].mu, far };
+  return { ...w, w: i[1] + near(o[1] - i[1], TAU) / 2 - (s * Math.PI) / 2, T: hyp(w, w.mu, far) };
+}
+// seconds from the lowest point of a hyperbola to the distance r, and the place on it t seconds after that point
+function hyp({ e, a }, mu, r) {
+  const F = Math.acosh((r / a + 1) / e);
+  return (e * Math.sinh(F) - F) * Math.sqrt(a ** 3 / mu);
+}
+function onPass({ e, a, s, w, mu }, t) {
+  const n = Math.sqrt(mu / a ** 3) * t;
+  let F = Math.asinh(n / e);
+  for (let i = 0; i < 30; i++) F -= (e * Math.sinh(F) - F - n) / (e * Math.cosh(F) - 1);
+  const r = a * (e * Math.cosh(F) - 1),
+    q = w + s * 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(F / 2));
+  return [r * Math.cos(q), r * Math.sin(q)];
+}
 // where the ship is on that way in, s seconds before it passes the moon, seen from the planet; g: the moon's place then
 function comesIn({ e, a, t }, s, g, M) {
   const n = Math.sqrt(M / a ** 3) * s;
@@ -439,6 +538,7 @@ function fly(l, due) {
     if (!r) r = { ...ownMoon(l, due, D, true), need: "arr" };
   } else if (l.via) return byPlanet(l, due);
   else if (l.past) return bySling(l, due);
+  else if (l.tour) return byTour(l, due);
   else {
     // An end that cannot be aimed for a fair price: a landing turns the recorded way in to its place, which leaves a corner
     // at the edge of the target's space (bend, degrees; above 90 the icon jumps there). Any other end gets its orbit after all.
@@ -512,9 +612,9 @@ function phases(R, o) {
     const a = r.L + X.up;
     add("up", r.L, a, r);
     add("circ", a, r.G, r);
-    const t = l.in ? l.in.t : 0;
-    add("trip", r.G, r.E - t, r);
-    add("in", r.E - t, r.E, r);
+    const t = l.in ? l.in.t : r.way ? r.way.T + r.E - r.way.at : r.near ? r.near.T : 0;
+    add("trip", r.G + (r.after ? r.after.T : 0), r.E - t, r);
+    add(r.near ? "past" : "in", r.E - t, r.E + (r.near ? t : 0), r);
     const e = r.dock - Y.dn;
     add("circ2", r.E, e, r);
     add("down", e, r.dock, r);

@@ -29,6 +29,7 @@ def build():
         text("stations-view.js"),
         # The two views name their own things alike, so the route view gets its own scope.
         "(() => {",
+        "const TOURS = " + text("tours.json").strip() + ";",
         text("route.js"),
         text("methods.js"),
         text("routes-view.js"),

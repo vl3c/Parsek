@@ -63,14 +63,14 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
     console.log("nobuild", route);
     continue;
   }
-  // the rules as they are, then with the orbits at the two ends switched at random
+  // the rules as they are, then with the loiter orbits of every stop switched at random
   const sw = () => pick([true, false, null]);
-  for (const ends_ of [null, [sw(), sw(), Math.random() < 0.5]]) {
+  for (const ends_ of [null, st.map(() => ({ dep: sw(), arr: sw(), via: Math.random() < 0.5 }))]) {
     R.over = false;
-    setEnds(R, ...(ends_ || [null, null, false]));
+    setEnds(R, ends_ || st.map(() => ({})));
     const t0 = Date.now(),
       A = runsNew(R, 5),
-      name = route + (ends_ ? " ends " + ends_ : "");
+      name = route + (ends_ ? " ends " + JSON.stringify(ends_) : "");
     if (Date.now() - t0 > 1500) console.log("slow", Date.now() - t0, name);
     nr++;
     if (A.length < 5) console.log("few", A.length, name);

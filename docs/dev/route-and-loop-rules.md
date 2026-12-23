@@ -157,9 +157,9 @@ planets were not checked with the real orbits. Aiming handles one target clock: 
 place and a moon together. It is planned, not in the game: today the arrival is fixed on the loop clock,
 and both loops and routes still wait at the edge.
 
-The page (from PR 3594 on) has a switch for the orbit at the start of a route, one for the orbit at its end, and one for an orbit round the
-planet on the way to its moon. They say what the recorded flight did: with the switch on it had that orbit, with the switch
-off it had none. On the page, an aimed path between two planets or two moons may cost at most 100 m/s more than the path with the orbits, or the orbit
+The page (from PR 3594 on) has loiter orbit switches on every stop ("Loiter orbit" or "No loiter orbit", owner 12-23 22:33): on arrival, before leaving,
+and on the last trip round the planet on the way to its moon. They say what the recorded flight did. A grey switch cannot be changed on that route.
+On the page, an aimed path between two planets or two moons may cost at most 100 m/s more than the path with the orbits, or the orbit
 is flown after all, and a landing turns its way in; round one planet the limit is the 2%. The 100 m/s is an assumption of the page, not a ruling (open).
 
 ## 1. `ground-to-orbit`: from the ground to an orbit, no station

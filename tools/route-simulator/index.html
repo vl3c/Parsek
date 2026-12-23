@@ -583,7 +583,6 @@ th.l {
   gap: 4px;
 }
 #rst button,
-#rsw button,
 #rvw button,
 #rex button {
   font:
@@ -597,20 +596,16 @@ th.l {
   padding: 6px 10px;
   cursor: pointer;
 }
-#rsw button[aria-pressed="true"],
 #rvw button[aria-pressed="true"],
 #rex button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
 }
-#rsw {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.sf select:disabled {
+  opacity: 0.55;
 }
-#rsw button:disabled {
-  opacity: 0.5;
-  cursor: default;
+.sf label[hidden] {
+  display: none;
 }
 #rst #radd {
   background: var(--ink);
@@ -785,10 +780,6 @@ select:focus-visible {
           <fieldset>
             <legend>How the ships are timed</legend>
             <div class="seg" id="rmo"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Orbits in the recorded flight</legend>
-            <div id="rsw"></div>
           </fieldset>
         </div>
         <p class="l" id="rswn"></p>
@@ -2721,6 +2712,7 @@ t = RN[0].G + 0.45 * (RN[0].E - RN[0].G);
 frame();
 
 (() => {
+const TOURS = {"eve-duna":{"q":["Kerbin","Eve","Duna"],"rec":[644109300,648432000,654005475],"fly":[[1801.374,1801.375,1.181569]],"L":[{"t":[703075781,707262806,712754606],"c":0.1,"p":77},{"t":[761899753,766096819,771506606],"c":0.2,"p":176},{"t":[820721025,824924756,830215406],"c":0.4,"p":272},{"t":[879552000,883761806,889026469],"c":0.6,"p":380},{"t":[938385591,942599531,947856853],"c":0.8,"p":488},{"t":[997220363,1001436413,1006687322],"c":1,"p":595},{"t":[1056056147,1060272450,1065517200],"c":1.2,"p":702},{"t":[1114892944,1119107813,1124346741],"c":1.4,"p":809},{"t":[1173730838,1177942669,1183176366],"c":1.6,"p":916},{"t":[1213724925,1219792500,1225317206],"c":0,"p":984},{"t":[1272636056,1278630900,1284175688],"c":0,"p":937},{"t":[1331561700,1337476472,1343104538],"c":0,"p":882}]},"eve-duna-jool":{"q":["Kerbin","Eve","Duna","Jool"],"rec":[786274172,790948800,793512865,810745031],"fly":[[3951.917,4071.672,-0.8137065],[5912.874,5912.88,0.06182252]],"L":[{"t":[826415916,833100441,835599825,859101103],"c":0.3,"p":1069},{"t":[866889928,875242547,877690555,905847216],"c":1.7,"p":2006},{"t":[928841091,935709722,947769053,969232247],"c":6,"p":5840},{"t":[957247622,960240572,962068669,999499163],"c":40.3,"p":8252},{"t":[1041346631,1042358288,1045197900,1083399216],"c":10.2,"p":3945},{"t":[1080845438,1085049169,1087682886,1125908016],"c":2.9,"p":2879},{"t":[1139785003,1143877444,1146478954,1166421516],"c":0.1,"p":482},{"t":[1179801281,1186048913,1188569753,1214291925],"c":0.1,"p":862},{"t":[1220153456,1228152628,1230660488,1261220119],"c":0.3,"p":1895},{"t":[1279035731,1286973731,1289524033,1305978103],"c":13.6,"p":5523},{"t":[1281985059,1288538550,1300278795,1321367344],"c":5.9,"p":6039},{"t":[1310145131,1313141372,1315038657,1353831216],"c":44.3,"p":8807},{"t":[1393831125,1394841938,1397838542,1434818475],"c":15.5,"p":5644},{"t":[1434394828,1437961697,1440652602,1478852016],"c":3.5,"p":3666},{"t":[1474324284,1480181344,1482611786,1521015216],"c":6.3,"p":4579}]},"jool-moons":{"q":["Kerbin","Jool"],"M":["Tylo","Vall","Laythe"],"way":{"e":1.117357,"a":91600660,"s":1,"r":10750000},"rec":[104852507,129029407,129046422],"fly":[],"L":[{"t":[114971260,139413424,139430438],"c":35.8,"p":1080,"w":4134.753},{"t":[205765357,229904362,229921377],"c":8.7,"p":267,"w":6817.629},{"t":[215865349,240288566,240305581],"c":25.8,"p":783,"w":7125.5},{"t":[306678394,330779504,330796519],"c":18.7,"p":571,"w":9808.375},{"t":[316778387,341163709,341180723],"c":15.8,"p":482,"w":10116.25},{"t":[407591431,431654647,431671661],"c":28.7,"p":871,"w":12799.12},{"t":[417691424,442038851,442055866],"c":5.8,"p":177,"w":13106.99},{"t":[508485521,532529789,532546804],"c":38.7,"p":1165,"w":15789.87},{"t":[518582033,542702091,542719105],"c":3.9,"p":121,"w":16091.46},{"t":[528682026,553086295,553103309],"c":30.5,"p":925,"w":16399.33},{"t":[619495070,643577233,643594248],"c":13.9,"p":427,"w":19082.2},{"t":[629595063,653961437,653978452],"c":20.5,"p":626,"w":19390.08},{"t":[639691551,664133715,664150730],"c":55.4,"p":1633,"w":19691.66},{"t":[649788039,674305993,674323007],"c":90.3,"p":2490,"w":19993.25},{"t":[700218612,724319723,724336738],"c":94,"p":2569,"w":21476.06}]}};
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
 const RAD = Math.PI / 180;
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
@@ -2805,6 +2797,7 @@ function build(stops, back, wl = waits(stops), at = null) {
       l.kind = "cross";
       l.c = c;
       if (Y.past) l.past = Y.past;
+      if (Y.tour) l.tour = TOURS[Y.tour];
       if (!c.turn) {
         let g = t + X.up;
         const e = g + c.tau;
@@ -2843,6 +2836,11 @@ function build(stops, back, wl = waits(stops), at = null) {
         up: X.up,
         dn: Y.dn,
       };
+      if (l.tour) {
+        const z = l.tour.rec;
+        l.s0 = l.x.s0 = z[0] - X.up - c.la[0];
+        l.e0 = l.x.e0 = z[z.length - 1] + c.lb[0] + Y.dn;
+      }
     }
     legs.push(l);
     t = l.e0 + (P[i + 1].stay || 0);
@@ -2887,7 +2885,7 @@ function wayTilt(l, th) {
   }
   return b;
 }
-// ---- the orbits at the two ends of a route, which the page can switch on and off
+// ---- the loiter orbits at the two ends of every trip, which the page can switch on and off at each stop
 // dep: the ship circles the body it starts from before it flies on. arr: it circles its target before it docks or lands.
 // For each end: what the rules say, and whether the other way can be flown at all. A trip from or to a moon of another
 // planet has to wait for that moon already, so its orbit stays: a path can be aimed for one moving target at each end. Only a
@@ -2896,6 +2894,8 @@ function ends(l) {
   const { X, Y, c } = l,
     fix = (s) => s.g && locked(s.b);
   if (l.kind == "hop") return { dep: [false, false], arr: [false, false] };
+  // the slingshots are drawn with both orbits only
+  if (l.past || l.tour) return { dep: [true, false], arr: [true, false] };
   if (l.kind == "same") {
     // a station at the very height of the low orbit: circling there never brings it nearer
     if (X.g) return { dep: [false, Math.abs(X.o.r / Y.o.r - 1) > 1e-3], arr: [false, false] };
@@ -2911,17 +2911,19 @@ const on = (l, k) => {
   const [v, free] = ends(l)[k];
   return free && l[k] != null ? l[k] : v;
 };
-// sets the switches of a route: null is what the rules say. via: an orbit round the planet on the way to one of its moons
-function setEnds(R, dep, arr, via) {
+// sets the switches of a route from its list of stops: dep and arr, where null or nothing is what the rules say, and via, an
+// orbit round the planet on the last trip, to one of its moons. A route back home ends at its first stop.
+function setEnds(R, S) {
   for (const q of [R, R.best])
-    if (q) {
-      const z = q.legs[q.legs.length - 1];
-      q.legs[0].dep = dep;
-      z.arr = arr;
-      z.via = via && canVia(z);
-    }
+    if (q)
+      q.legs.forEach((l, i) => {
+        const to = S[(i + 1) % S.length];
+        l.dep = S[i].dep;
+        l.arr = to.arr;
+        l.via = i == q.legs.length - 1 && !!to.via && canVia(l);
+      });
 }
-const canVia = (l) => l.kind == "cross" && l.c.anc == "Sun" && !!l.c.m2;
+const canVia = (l) => l.kind == "cross" && !l.past && !l.tour && l.c.anc == "Sun" && !!l.c.m2;
 // a ship in the low orbit of X from `a` on, first at the angle f0
 function park(b, r, a, f0) {
   const T = per(O[b].mu, r);
@@ -3122,6 +3124,95 @@ function bySling(l, due) {
     { L: G, G, E, dock: E + b.w, n: 0, Tp: 0, nb: b.n, Tb: b.Tp, x: 0, ok: true, l: v, due: G },
   ];
 }
+// A tour: slingshots past planets, or a pass by three moons of Jool. Its launches are searched by check/tours.js (a clean one, or the
+// best one of 10 years) and kept in tours.json. Here they become trips from body to body, without a stop. The part near a
+// planet keeps the recorded shape (near); it is turned so that what does not fit is shared by the way in and the way out.
+function byTour(l, due) {
+  const { X, Y, i, ang, tour: W } = l,
+    q = W.q,
+    n = q.length - 1;
+  if (!l.v) {
+    const V = q.slice(1, -1).map((b) => ({ b, h: O[b].lo, stay: 0, up: 0, dn: 0, sw: 0, sd: 0, o: { b, h: O[b].lo, r: O[b].R + O[b].lo * 1e3, T: 1, th: 0, no: 0 } })),
+      S = [X, ...V, Y];
+    l.v = q.slice(1).map((b, k) => ({ i, ang, X: S[k], Y: S[k + 1], kind: "cross", c: cross(S[k].b, S[k].h, S[k + 1].b, S[k + 1].h), from: k ? q[k] : null, tour: W }));
+  }
+  for (const w of W.L) {
+    const t = w.t,
+      a = fit(l.x.TA, l.c.la[0], l.c.la[1], t[0] - X.up - l.x.s0),
+      L = t[0] - X.up - a.w;
+    if (L < due - 1) continue;
+    const m = l.v.map((v, k) => arcOf(v.c, t[k], t[k + 1])),
+      o = l.v.map((v, k) => ({ L: k ? t[k] : L, G: t[k], E: t[k + 1], dock: t[k + 1], n: k ? 0 : a.n, Tp: k ? 0 : a.Tp, nb: 0, x: 0, ok: true, l: v, due, path: m[k].at }));
+    W.fly.forEach((f, k) => {
+      o[k].near = passBy(q[k + 1], f, m[k].in, m[k + 1].out);
+      o[k + 1].after = o[k].near;
+    });
+    const z = o[n - 1];
+    if (W.way) {
+      const p = O.Jool;
+      z.way = { ...W.way, w: w.w, mu: p.mu, at: z.E, T: hyp(W.way, p.mu, 1.6 * O[W.M[0]].a) };
+      z.E = t[2];
+    }
+    const b = fit(Y.o.T, l.c.lb[0], l.c.lb[1], l.x.e0 - Y.dn - z.E);
+    Object.assign(z, { dock: z.E + b.w + Y.dn, nb: b.n, Tb: b.Tp });
+    z.tilt = w.c;
+    z.speed = w.p;
+    return o;
+  }
+  return null;
+}
+// the path between two bodies from G to E: where the ship is at a moment, and which way it leaves and arrives, seen from the bodies
+function arcOf(c, G, E) {
+  const A = c.a1 + c.w1 * G,
+    B = c.a2 + c.w2 * E - A,
+    [p, q] = lamb(c.mu, c.r1, c.r2, B, E - G),
+    v1 = Math.sqrt(c.mu / c.r1),
+    v2 = Math.sqrt(c.mu / c.r2),
+    s = 1 / (2 / c.r1 - (p[0] ** 2 + p[1] ** 2) / c.mu),
+    k = Math.sqrt(Math.abs(s) ** 3 / c.mu),
+    x = 1 - c.r1 / s,
+    y = (c.r1 * p[0]) / Math.sqrt(c.mu * Math.abs(s)),
+    C = s > 0 ? Math.cos : Math.cosh,
+    S = s > 0 ? Math.sin : Math.sinh,
+    j = Math.sign(s);
+  const at = (u) => {
+    const M = Math.min(E, Math.max(G, u)) - G;
+    let h = s > 0 ? M / k : Math.asinh(M / k);
+    for (let z = 0; z < 40; z++) h -= (j * (h - x * S(h)) + y * (j * (1 - C(h))) - M / k) / (j * (1 - x * C(h)) + y * S(h));
+    const f = 1 - (s / c.r1) * (1 - C(h)),
+      g = M - k * j * (h - S(h)),
+      X = f * c.r1 + g * p[0],
+      Y = g * p[1];
+    return [X * Math.cos(A) - Y * Math.sin(A), X * Math.sin(A) + Y * Math.cos(A)];
+  };
+  return {
+    at,
+    out: [Math.hypot(p[0], p[1] - v1), Math.atan2(p[1] - v1, p[0]) + A],
+    in: [Math.hypot(q[0] + v2 * Math.sin(B), q[1] - v2 * Math.cos(B)), Math.atan2(q[1] - v2 * Math.cos(B), q[0] + v2 * Math.sin(B)) + A],
+  };
+}
+// the pass by a planet. f: the recorded speeds in and out, and by how much the planet turned the ship
+function passBy(b, f, i, o) {
+  const a = O[b].mu / ((f[0] + f[1]) / 2) ** 2,
+    e = 1 / Math.sin(Math.abs(f[2]) / 2),
+    s = Math.sign(f[2]),
+    far = Math.max(8 * a * (e - 1), ...NAMES.filter((n) => O[n].par == b && O[n].a < O[b].soi / 2 && b == "Duna").map((n) => 2.4 * O[n].a)),
+    w = { e, a, s, mu: O[b].mu, far };
+  return { ...w, w: i[1] + near(o[1] - i[1], TAU) / 2 - (s * Math.PI) / 2, T: hyp(w, w.mu, far) };
+}
+// seconds from the lowest point of a hyperbola to the distance r, and the place on it t seconds after that point
+function hyp({ e, a }, mu, r) {
+  const F = Math.acosh((r / a + 1) / e);
+  return (e * Math.sinh(F) - F) * Math.sqrt(a ** 3 / mu);
+}
+function onPass({ e, a, s, w, mu }, t) {
+  const n = Math.sqrt(mu / a ** 3) * t;
+  let F = Math.asinh(n / e);
+  for (let i = 0; i < 30; i++) F -= (e * Math.sinh(F) - F - n) / (e * Math.cosh(F) - 1);
+  const r = a * (e * Math.cosh(F) - 1),
+    q = w + s * 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(F / 2));
+  return [r * Math.cos(q), r * Math.sin(q)];
+}
 // where the ship is on that way in, s seconds before it passes the moon, seen from the planet; g: the moon's place then
 function comesIn({ e, a, t }, s, g, M) {
   const n = Math.sqrt(M / a ** 3) * s;
@@ -3162,6 +3253,7 @@ function fly(l, due) {
     if (!r) r = { ...ownMoon(l, due, D, true), need: "arr" };
   } else if (l.via) return byPlanet(l, due);
   else if (l.past) return bySling(l, due);
+  else if (l.tour) return byTour(l, due);
   else {
     // An end that cannot be aimed for a fair price: a landing turns the recorded way in to its place, which leaves a corner
     // at the edge of the target's space (bend, degrees; above 90 the icon jumps there). Any other end gets its orbit after all.
@@ -3235,9 +3327,9 @@ function phases(R, o) {
     const a = r.L + X.up;
     add("up", r.L, a, r);
     add("circ", a, r.G, r);
-    const t = l.in ? l.in.t : 0;
-    add("trip", r.G, r.E - t, r);
-    add("in", r.E - t, r.E, r);
+    const t = l.in ? l.in.t : r.way ? r.way.T + r.E - r.way.at : r.near ? r.near.T : 0;
+    add("trip", r.G + (r.after ? r.after.T : 0), r.E - t, r);
+    add(r.near ? "past" : "in", r.E - t, r.E + (r.near ? t : 0), r);
     const e = r.dock - Y.dn;
     add("circ2", r.E, e, r);
     add("down", e, r.dock, r);
@@ -3698,6 +3790,16 @@ Object.assign(HOW, {
     plan: "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
     st: "Not built. The picture shows the path past the moon in a simple form.",
   },
+  "fits-no-rule": {
+    old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
+    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch that fits closely, or the best one of 10 years.",
+    st: "Not built. The limit of 10 years is decided, the rest is a proposal.",
+  },
+  "moons-of-jool": {
+    old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",
+    plan: "Arrives when the three moons are in place, which is every 9.8 days, so the pass is flown as recorded. Takes the windows that arrive from nearly the same side.",
+    st: "Built, except the choice of the windows and the arrival without a wait. That choice is a proposal.",
+  },
 });
 const TILTED = {
   back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
@@ -3707,6 +3809,7 @@ function situation(l, i) {
   if (l.kind == "hop") return "ground-to-ground";
   if (X.own || Y.own) return "own-ship";
   if (l.past) return "past-a-far-moon";
+  if (l.tour) return l.tour.M ? "moons-of-jool" : "fits-no-rule";
   if (c && c.k2 == DOT) return "to-sun-orbit";
   if (l.kind == "same")
     return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
@@ -3744,10 +3847,10 @@ function today(R, l, i, text) {
     return X.g ? (oldTurned(R) ? text : windows) : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
-// what a switch at the start or the end of the route changes on its trip
+// what a loiter orbit switch of a stop changes on the trip there or the trip on
 const SWITCHED = {
-  dep: [" Flown without a departure orbit: leaves straight from its start when that is in the right place.", " Flown with a departure orbit: sets off at once and circles until it can leave."],
-  arr: [" Flown without an arrival orbit: goes straight to its target, on a path aimed so that the target is in place.", " Flown with an arrival orbit: circles its target first."],
+  dep: [" Flown without a loiter orbit before leaving: leaves straight from its start when that is in the right place.", " Flown with a loiter orbit before leaving: sets off at once and circles until it can leave."],
+  arr: [" Flown without a loiter orbit on arrival: goes straight to its target, on a path aimed so that the target is in place.", " Flown with a loiter orbit on arrival: circles its target first."],
   via: " Flown by a low orbit round the planet: circles there until the moon is in place.",
 };
 const switched = (l) =>
@@ -3760,7 +3863,7 @@ function methods(R) {
       id,
       ...HOW[id],
       ...(tilt(l) && l.c.k1 ? { plan: TILTED.back } : {}),
-      old: HOW[id].old == "Not worked out." ? HOW[id].old : today(R, l, i, HOW[id].old),
+      old: HOW[id].old == "Not worked out." || l.tour ? HOW[id].old : today(R, l, i, HOW[id].old),
       ...(id == "ground-to-station" && !oldTurned(R)
         ? { st: "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built." }
         : {}),
@@ -3784,8 +3887,6 @@ let ST = [],
   T0 = 0,
   go = false,
   lt = 0,
-  // the switches: null is what the rules say
-  SW = { dep: null, arr: null, via: false },
   vw = "auto",
   DR = null;
 const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
@@ -3854,9 +3955,16 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
       () => [ksc(), { ...MS(), own: 1 }, MB(), { ...MS(), own: 1 }, ksc()],
     ],
     ["KSC past Tylo to Jool station", () => [ksc(), { ...OR("Jool", 3000), past: "Tylo" }]],
+    ["Slingshots and rare windows"],
+    ["KSC past Eve to Duna station", () => [ksc(), { ...DS(), tour: "eve-duna" }]],
+    ["KSC past Eve, Duna and Ike to Jool station", () => [ksc(), { ...OR("Jool", 3000), tour: "eve-duna-jool" }]],
+    ["KSC past Vall and Laythe to Tylo station", () => [ksc(), { ...OR("Tylo", 50), tour: "jool-moons" }]],
+    ["KSC, Jool station, Eeloo station", () => [ksc(), OR("Jool", 3000), OR("Eeloo", 50)]],
+    ["KSC to Moho base", () => [ksc(), GD("Moho", 5, 40)]],
+    ["Minmus station to Bop station", () => [NS(), OR("Bop", 30)]],
   ];
 // examples that today's game view does not work out
-const only = () => R.P.some((p) => p.own || p.past || p.b == DOT);
+const only = () => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
 // ---- why a wait happens
 const inPlace = (l) => {
     const c = l.c;
@@ -3866,6 +3974,7 @@ const inPlace = (l) => {
         ? `${cap(nm(c.k1 ? l.Y : l.X))} and ${the(c.k1 || c.k2)} fit together`
         : `${the(c.k1 || c.k2)} is back at its recorded place`;
   },
+  list = (a) => a.slice(0, -1).join(", ") + " and " + a[a.length - 1],
   cap = (s) => s[0].toUpperCase() + s.slice(1),
   low = (s) => (/^The /.test(s) ? "the " + s.slice(4) : s);
 function why2(p) {
@@ -3874,6 +3983,8 @@ function why2(p) {
     X = l.X,
     Y = l.Y;
   if (p.k == "load") return X.own ? "the lander and the mother ship are together" : "the planned stop";
+  if (p.k == "past") return `on the recorded path, turned to fit`;
+  if (p.k == "in" && r.way) return `past ${list(l.tour.M.slice(1))} on the way, all in place again`;
   if (p.k == "in") return `aimed so that ${the(l.Y.b)} is in place`;
   if (p.k == "trip" && l.from) return "without a stop there";
   if (p.k == "wait" && X.own) return `until ${Y.g ? `the way to ${nm(Y)} is right` : low(inPlace(l))}`;
@@ -3915,8 +4026,11 @@ function what(p) {
     X = l.X,
     Y = l.Y,
     r = p.r;
+  if (p.k == "in" && r.way) return `Flies round Jool to ${the(Y.b)}`;
   if (p.k == "in") return `Falls towards ${the(l.c.k2)} and passes ${the(Y.b)}`;
+  if (p.k == "trip" && l.tour) return `Flies ${l.from ? "on " : ""}from ${the(X.b)} to ${the(l.c.k2)}`;
   if (p.k == "trip" && l.from) return `Flies on from ${the(l.from)} to a low orbit round ${the(Y.b)}`;
+  if (p.k == "past") return `Passes ${the(Y.b)}`;
   if (p.k == "trip" && l.in) return `Flies from ${the(X.b)} to ${the(l.c.k2)}`;
   return {
     load: X.own ? "Docked at the mother ship" : `${X.g ? "On the ground" : "Docked"} at ${nm(X)}, loading and unloading`,
@@ -3942,7 +4056,7 @@ const bang = (k, u) => O[k].l0 + (TAU * u) / O[k].T,
 const grd = (s) => O[s.b].R * Math.cos(s.lat * RAD),
   spot = (o, u) => pol(o.g ? O[o.b].R * Math.cos(o.lat * RAD) : o.r, R.ang(o, u));
 const frameOf = (p) =>
-  p.k == "in" ? p.r.l.c.k2 :
+  p.k == "in" || p.k == "past" ? p.r.l.c.k2 :
   p.k == "trip"
     ? p.r.l.kind == "cross"
       ? p.r.l.c.anc
@@ -3962,6 +4076,8 @@ function ship(p, u) {
     X = l.X,
     Y = l.Y,
     f = Math.min(1, Math.max(0, (u - p.a) / (p.b - p.a)));
+  if (p.k == "past" || r.way && p.k == "in") return onPass(r.near || r.way, u - (r.way ? r.way.at : r.E));
+  if (p.k == "trip" && r.path) return r.path(u);
   if (p.k == "in") return comesIn(l.in, p.b - u, bang(Y.b, p.b), O[l.c.k2].mu);
   if (p.k == "load" || p.k == "wait") return spot(X.o, u);
   if (p.k == "up") {
@@ -4037,6 +4153,7 @@ const bodiesIn = () => {
   R.P.forEach((p) => s.add(p.b));
   R.legs.forEach((l) => l.kind == "cross" && s.add(l.c.anc) && [l.c.k1, l.c.k2].forEach((k) => k && s.add(k)));
   R.P.forEach((p) => p.past && s.add(p.past));
+  R.legs.forEach((l) => l.tour && [...l.tour.q, ...(l.tour.M || []), ...(l.tour.q.includes("Duna") && l.tour.q.length > 3 ? ["Ike"] : [])].forEach((b) => s.add(b)));
   return [...NAMES, DOT].filter((n) => s.has(n));
 };
 function draw() {
@@ -4139,7 +4256,7 @@ function draw() {
   E(id).innerHTML = s;
 }
 // ---- timelines
-const KN = { circ: "c", circ2: "c", trip: "f", in: "f", up: "f", down: "f", load: "l", wait: "w" },
+const KN = { circ: "c", circ2: "c", trip: "f", in: "f", past: "f", up: "f", down: "f", load: "l", wait: "w" },
   FI = {
     c: 'fill="var(--ship)" opacity=".32"',
     f: 'fill="var(--ship)"',
@@ -4331,7 +4448,7 @@ function solve() {
   if (R) {
     T0 = 0;
     R.over = false;
-    setEnds(R, SW.dep, SW.arr, SW.via);
+    setEnds(R, ST);
     const n = runsNew(R, 6),
       o = only() ? [] : runsOld(R, 6),
       L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
@@ -4378,33 +4495,43 @@ function show() {
   how();
   tickR();
 }
-// ---- the switches for the orbits at the two ends of the route
+// ---- the loiter orbit switches of the stops, and what is said about them
+// the trip a switch of stop i belongs to: the way there (arr, via) or the way on (dep)
+const legAt = (i, k) => R.legs[k == "dep" ? i : (i || ST.length) - 1];
 function orbits() {
-  const a = R.legs[0],
-    z = R.legs[R.legs.length - 1],
-    A = ends(a).dep,
-    Z = ends(z).arr,
+  const z = R.legs[R.legs.length - 1],
     old = mo == "old",
-    b = (k, t, v, free) =>
-      `<button type="button" data-k="${k}" aria-pressed="${v}" ${free && !old ? "" : "disabled"}>${t}: ${v ? "on" : "off"}</button>`,
     need = new Set((RU.plan || []).flatMap((r) => r.o.map((q) => q.need).filter(Boolean))),
     bend = Math.max(0, ...(RU.plan || []).flatMap((r) => r.o.map((q) => Math.abs(q.bend || 0))));
-  E("rsw").innerHTML =
-    b("dep", `Departure orbit round ${the(a.X.b)}`, on(a, "dep"), A[1]) +
-    b("arr", `Arrival orbit round ${the(z.Y.b)}`, on(z, "arr"), Z[1]) +
-    (canVia(z) ? b("via", `Orbit round ${the(z.c.k2)} on the way`, !!z.via, true) : "");
+  let fixed = 0;
+  E("rst")
+    .querySelectorAll("[data-sw]")
+    .forEach((q) => {
+      const k = q.dataset.p,
+        l = legAt(+q.dataset.i, k);
+      if (!l) return; // the cards are drawn again after a change of the list
+      const free = k == "via" || ends(l)[k][1];
+      q.value = +(k == "via" ? !!l.via : on(l, k));
+      q.disabled = old || !free;
+      q.parentNode.hidden = k == "via" && !(l == z && canVia(l));
+      if (!free) fixed++;
+    });
   const say = [];
-  if (old) say.push("The switches say what the recorded flight did. Here they change the ideal flights only.");
+  if (old) say.push("The loiter orbit switches of the stops say what the recorded flight did. They change the ideal flights only.");
   else {
-    const no = [!A[1] && "departure", !Z[1] && "arrival"].filter(Boolean);
-    if (no.length) say.push(`The ${no.join(" and the ")} orbit cannot be switched on this route.`);
+    if (fixed) say.push("A grey loiter orbit switch cannot be changed on this route.");
     if (need.size)
       say.push(
         "In some windows a straight way costs too much fuel, so the ship still circles" +
           (need.has("both") || need.size > 1 ? "" : need.has("dep") ? " before it leaves" : " when it arrives") +
           ".",
       );
-    if (bend >= 1) {
+    if (z.tour) {
+      const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean);
+      say.push(
+        `Flies every launch that fits closely, or the best one when none comes within 10 years. What does not fit is hidden at the edges of the planets' space: here corners of up to ${nf(Math.max(...Q.map((q) => q.tilt)))} degrees, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
+      );
+    } else if (bend >= 1) {
       const pl = the(z.Y.b);
       say.push(
         `${z.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner where ${pl}'s pull takes over, of up to ${nf(bend)} degrees here.` +
@@ -4414,16 +4541,6 @@ function orbits() {
   }
   E("rswn").textContent = say.join(" ");
 }
-E("rsw").onclick = (e) => {
-  const b = e.target.closest("button"),
-    k = b && b.dataset.k;
-  if (!k) return;
-  const z = R.legs[R.legs.length - 1];
-  SW[k] = k == "via" ? !SW.via : !on(k == "dep" ? R.legs[0] : z, k);
-  ri = -1;
-  solve();
-  E("rsw").querySelector(`[data-k="${k}"]`).focus();
-};
 function tickR() {
   const Q = K();
   if (!R) return;
@@ -4467,6 +4584,8 @@ function reach(p1, r) {
   const l = p1.r.l,
     b = frameOf(p1);
   let m = O[b].R;
+  if (p1.k == "past") return p1.r.near.far;
+  if (p1.k == "in" && p1.r.way) return 1.5 * O[l.tour.M[0]].a;
   if (p1.k == "in") return 3.2 * O[l.Y.b].a;
   if (p1.k == "trip" && l.kind == "cross") return Math.max(m, l.c.r1, l.c.r2);
   for (const s of [l.X, l.Y]) if (s.b == b && !(l.kind == "cross" && s.b != frameOf(p1))) m = Math.max(m, s.o.r);
@@ -4596,11 +4715,15 @@ function edit() {
   E("rst").innerHTML =
     ST.map((s, i) => {
       const last = i == ST.length - 1 && !BK,
-        d = (n) => `data-i="${i}" data-p="${n}"`;
+        d = (n) => `data-i="${i}" data-p="${n}"`,
+        sw = (n, t) =>
+          `<label>${t}<select data-sw ${d(n)}><option value="1">Loiter orbit</option><option value="0">No loiter orbit</option></select></label>`;
       return `<li><div class="sh"><i style="background:${sc(R && R.P[i] ? R.P[i].o.no - 1 : i)}">${R && R.P[i] ? R.P[i].o.no : i + 1}</i><b>${i ? (last ? "Ends here" : "Stop") : "Starts here"}</b><span class="mv">${i ? `<button type="button" ${d("up")} aria-label="Move place ${i + 1} up">Up</button>` : ""}${ST.length > 2 ? `<button type="button" ${d("del")} aria-label="Remove place ${i + 1}">Remove</button>` : ""}</span></div>
 <div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n, z) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${z ? "\u00a0\u00a0" : ""}${n}</option>`).join("")).join("")}${s.b == DOT ? `<option selected>${DOT}</option>` : ""}</select></label><label>Place<select ${d("g")}>${s.b == DOT ? "" : '<option value="0">Orbit</option>'}${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>${s.b == DOT ? "Docked" : "Ground"}</option>` : ""}</select></label></div>
+<div class="sf">${i || BK ? sw("arr", "On arrival") + sw("via", `On the way, round ${the(O[s.b].par)}`) : ""}${last ? "" : sw("dep", "Before leaving")}</div>
 ${s.b == DOT ? "" : s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>${i || !rising() ? "" : `<label class="l">Your recorded flight waited in a low orbit: <output id="rwl0">${laps(s.wl)}</output><input type="range" min="0" max="10" step="1" value="${s.wl || 0}" ${d("wl")}></label>`}` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
     }).join("") + `<li class="ad"><button type="button" id="radd">Add a stop</button></li>`;
+  if (R) orbits();
 }
 const rising = () => ST[0].g && ST[1] && !ST[1].g && ST[1].b == ST[0].b,
   laps = (n) => (n ? `${n} lap${n > 1 ? "s" : ""}` : "not at all");
@@ -4635,6 +4758,8 @@ E("rst").onchange = (e) => {
   if (p == "b") {
     delete s.own;
     delete s.past;
+    s.dep = s.arr = s.via = null;
+    ST.forEach((z) => delete z.tour);
     s.b = q.value;
     s.h = O[s.b].lo;
     if (!hasGround(s.b)) s.g = 0;
@@ -4643,6 +4768,10 @@ E("rst").onchange = (e) => {
     s.g = +q.value;
     s.h = s.h || O[s.b].lo;
     if (s.g) spot0(s);
+  } else if (q.dataset.sw != null) {
+    s[p] = q.value == "1";
+    ri = -1;
+    return solve();
   }
   redo();
   const f = E("rst").querySelector(`[data-i="${q.dataset.i}"][data-p="${p}"]`);
@@ -4682,7 +4811,7 @@ E("rst").onclick = (e) => {
   if (!b) return;
   if (b.id == "radd") {
     const l = ST[ST.length - 1];
-    ST.push({ ...l, g: l.g ? 0 : l.g, h: l.g ? O[l.b].lo : O[l.b].mid, stay: 10 });
+    ST.push({ ...l, g: l.g ? 0 : l.g, h: l.g ? O[l.b].lo : O[l.b].mid, stay: 10, dep: null, arr: null, via: null });
     return redo();
   }
   const i = +b.dataset.i;
@@ -4703,8 +4832,6 @@ function load(i) {
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
-  SW.dep = SW.arr = null;
-  SW.via = false;
   solve();
   edit();
   E("rex")

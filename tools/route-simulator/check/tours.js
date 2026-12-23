@@ -1,7 +1,7 @@
 // Finds the launches of the tours on the page (src/tours.json): slingshots past planets, and a pass by three moons of Jool.
 // One recorded flight that needs no burn at a slingshot, then its replays: every launch with a corner of at most 10 degrees, and
 // the best one when none comes within 10 years (docs/dev/route-and-loop-rules.md, "Rare alignments").
-//   node check/tours.js          write src/tours.json (about a minute)
+//   node check/tours.js          write src/tours.json (about three minutes)
 //   node check/tours.js eve-duna one tour, on the screen only
 const fs = require("fs"),
   path = require("path"),
@@ -10,7 +10,8 @@ const SRC = path.join(__dirname, "..", "src");
 eval(fs.readFileSync(path.join(SRC, "model.js"), "utf8").replace(/^(const|let) /gm, "var "));
 const D = 21600,
   YR = O.Kerbin.T,
-  CLEAN = 10,
+  CLEAN = 10, // degrees
+  SPEED = 1000, // m/s, all edges together
   WAIT = 10 * YR,
   SPAN = 60 * YR,
   wrap = (a) => mod(a + Math.PI, TAU) - Math.PI,
@@ -38,7 +39,7 @@ function off(b, v, a, w, c, rec) {
     return gap(v, rec[0], h) + gap(w, rec[1], h);
   }
   const s = Math.min(v, w);
-  return 3 * Math.abs(v - w) + 3 * s * Math.max(Math.abs(d) - most(b, s), 0) + (Math.abs(d) < 0.12 ? 300 : 0);
+  return 3 * Math.abs(v - w) + 60 * s * Math.max(Math.abs(d) - most(b, s), 0) + (Math.abs(d) < 0.12 ? 300 : 0);
 }
 function price(q, t, rec) {
   let s = 0,
@@ -158,12 +159,13 @@ function sweep(q, S, from, to, rec) {
 function pick(L, at) {
   const o = [];
   L.sort((a, b) => a.t[0] - b.t[0]);
-  for (let t = at; ; ) {
-    const w = L.filter((l) => l.t[0] > t && l.t[0] <= t + WAIT);
+  for (let t = at, last = at; ; ) {
+    const w = L.filter((l) => l.t[0] > t && l.t[0] <= last + WAIT);
     if (!w.length) return o;
-    const x = w.find((l) => l.c <= CLEAN) || w.reduce((a, b) => (b.c < a.c ? b : a));
+    const x = w.find((l) => l.c <= CLEAN && l.p <= SPEED) || w.reduce((a, b) => (b.p < a.p ? b : a));
     o.push(x);
-    t = x.t[0] + 60 * D;
+    last = x.t[0];
+    t = last + 400 * D; // one launch a year is enough
   }
 }
 const deg = (a) => (a * 180) / Math.PI;
@@ -207,37 +209,100 @@ function reachAt({ e, a, b }, r) {
   const F = Math.acosh((r / a + 1) / e);
   return { t: (e * Math.sinh(F) - F) * Math.sqrt(a ** 3 / (b || O.Duna.mu)), nu: 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(F / 2)) };
 }
-// ---- three moons of Jool on the way in to a station whose height is the lowest point of the path
+// ---- past two moons of Jool on the way in, round Jool, and on the way out to the third one, M[0]
 function moons(M) {
-  const p = O.Jool,
-    tau = cross("Kerbin", 100, "Jool", 3000),
-    window = (z) => tau.W0 + z * tau.P;
+  const J = O.Jool,
+    c = cross("Kerbin", 100, "Jool", 3000),
+    // the arc of a window that arrives near `e`: the cheapest launch for it
+    launch = (e) => {
+      const f = (g) => arc("Kerbin", "Jool", g, e),
+        [g] = best((g) => f(g)[0] + f(g)[2], e - c.tau, 0.2 * c.tau);
+      return { g, m: f(g) };
+    },
+    shape = (r, v, s) => {
+      const a = J.mu / v ** 2,
+        h = { e: 1 + r / a, a, b: J.mu, s, r };
+      h.x = M.map((n, i) => {
+        const x = reachAt(h, O[n].a);
+        return i ? x : { t: -x.t, nu: -x.nu };
+      });
+      return h;
+    },
+    // how far the moons are from the path that is lowest at t, when it is turned to fit them best
+    miss = (h, t) => {
+      const w = M.map((n, i) => ang(n, t - h.x[i].t) + h.s * h.x[i].nu),
+        d = w.map((q) => wrap(q - w[0])),
+        lo = Math.min(...d),
+        hi = Math.max(...d);
+      return { d: (hi - lo) / 2, w: w[0] + (hi + lo) / 2 };
+    },
+    side = (h, w) => w - h.s * Math.acos(-1 / h.e) + Math.PI;
   let b = null;
-  for (let v = 1800; v <= 3600; v += 100)
-    for (let r = 8e6; r <= 2.4e7; r += 1e5)
-      for (const s of [1, -1]) {
-        const a = p.mu / v ** 2,
-          h = { e: 1 + r / a, a, b: p.mu },
-          x = M.map((n) => reachAt(h, O[n].a));
-        for (let t = 0; t < O.Tylo.T; t += 600) {
-          const w = M.map((n, i) => ang(n, t - x[i].t) + s * x[i].nu),
-            d = Math.max(...w.map((c) => Math.abs(wrap(c - w[0]))));
-          if (!b || d < b.d) b = { d, t, h, r, v, s, w: w[0] };
+  for (let z = 0; z < 60; z++) {
+    const W = c.W0 + z * c.P + c.tau,
+      { m } = launch(W);
+    for (const s of [1])
+      for (let r = 7e6; r <= 2.4e7; r += 2.5e5) {
+        const h = shape(r, m[2], s);
+        for (let t = W - O.Tylo.T / 2; t < W + O.Tylo.T / 2; t += 1500) {
+          const q = miss(h, t);
+          if (q.d > 0.07) continue;
+          const k = Math.abs(wrap(side(h, q.w) - m[3])),
+            p = k + 4 * q.d;
+          if (!b || p < b.p) b = { p, t, h, z, k, ...q };
         }
       }
-  return { ...b, window, tau };
+  }
+  // the recorded flight made exact, then its replays: the same pass, one of Tylo's laps for each window
+  const near0 = (h, t, w) => best((t) => miss(h, t).d, t, w)[0],
+    rl = launch(b.t),
+    L = [];
+  for (let z = b.z + 1; z < b.z + 60; z++) {
+    const W = c.W0 + z * c.P + c.tau;
+    let x = null;
+    for (let k = -1; k <= 1; k++) {
+      const t = near0(b.h, b.t + (Math.round((W - b.t) / O.Tylo.T) + k) * O.Tylo.T, 6000),
+        { g, m } = launch(t),
+        q = miss(b.h, t),
+        d = wrap(m[3] - side(b.h, q.w));
+      const p = Math.abs(m[0] - rl.m[0]) + gap(m[2], rl.m[2], Math.abs(d));
+      if (!x || p < x.p) x = { t: [g, t, t - b.h.x[0].t], w: q.w, c: deg(Math.abs(d)), p, off: deg(q.d) };
+    }
+    L.push(x);
+  }
+  return { q: ["Kerbin", "Jool"], M, rec: [rl.g, b.t, b.t - b.h.x[0].t], fly: [], way: { e: b.h.e, a: b.h.a, s: b.h.s, r: b.h.r }, k: deg(b.k), d: deg(b.d), dep: rl.m[0], arr: rl.m[2], L: pick(L, rl.g), all: L };
 }
 const TOURS = {
   "eve-duna": () => planets(["Kerbin", "Eve", "Duna"], [[80, 300, 4], [120, 480, 8]]),
   "eve-duna-jool": () => planets(["Kerbin", "Eve", "Duna", "Jool"], [[80, 300, 4], [120, 480, 8], [500, 1700, 20]], { b: "Ike", at: 2 }),
   "jool-moons": () => moons(["Tylo", "Vall", "Laythe"]),
 };
-if (process.argv[2]) {
-  const r = TOURS[process.argv[2]]();
-  if (r.all) {
-    const y = (t) => (t / YR).toFixed(1);
-    console.log("recorded", y(r.rec[0]), r.rec.slice(1).map((t, i) => Math.round((t - r.rec[i]) / D)), r.fly.map((f) => [f[0] | 0, f[1] | 0, Math.round(deg(f[2]))]), r.dep | 0, r.arr | 0);
-    console.log("all", r.all.map((l) => `${y(l.t[0])}:${l.c.toFixed(0)}deg:${l.p | 0}`).join(" "));
-    console.log("flown", r.L.map((l) => `${y(l.t[0])}: ${l.c.toFixed(1)} deg, ${l.p | 0} m/s, days ${l.t.slice(1).map((t, i) => Math.round((t - l.t[i]) / D))}`).join("\n  "));
-  } else console.log(r);
+if (process.argv[2] == "--one") {
+  const r = TOURS[process.argv[3]](),
+    n = (x) => +x.toPrecision(7);
+  process.stdout.write(
+    JSON.stringify({
+      q: r.q,
+      ...(r.M ? { M: r.M, way: { e: n(r.way.e), a: n(r.way.a), s: r.way.s, r: r.way.r } } : {}),
+      rec: r.rec.map(Math.round),
+      fly: r.fly.map((f) => f.map(n)),
+      L: r.L.map((l) => ({ t: l.t.map(Math.round), c: +l.c.toFixed(1), p: Math.round(l.p), ...(l.w == null ? {} : { w: n(l.w) }) })),
+    }),
+  );
+} else if (process.argv[2]) {
+  const r = TOURS[process.argv[2]](),
+    y = (t) => (t / YR).toFixed(1);
+  console.log("recorded", y(r.rec[0]), r.rec.slice(1).map((t, i) => Math.round((t - r.rec[i]) / D)), r.fly.map((f) => [f[0] | 0, f[1] | 0, Math.round(deg(f[2]))]), r.dep | 0, r.arr | 0, r.way || "", r.k || "", r.d || "");
+  console.log("flown", r.L.map((l) => `${y(l.t[0])}: ${l.c.toFixed(1)} deg, ${l.p | 0} m/s, days ${l.t.slice(1).map((t, i) => Math.round((t - l.t[i]) / D))}${l.off ? " moons off " + l.off.toFixed(1) : ""}`).join("\n  "));
+} else {
+  const names = Object.keys(TOURS),
+    out = {};
+  for (const n of names)
+    execFile(process.execPath, [__filename, "--one", n], (e, o) => {
+      if (e) throw e;
+      out[n] = JSON.parse(o);
+      if (Object.keys(out).length < names.length) return;
+      fs.writeFileSync(path.join(SRC, "tours.json"), JSON.stringify(Object.fromEntries(names.map((n) => [n, out[n]]))) + "\n");
+      console.log("wrote src/tours.json");
+    });
 }

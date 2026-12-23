@@ -84,6 +84,16 @@ Object.assign(HOW, {
     plan: "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
     st: "Not built. The picture shows the path past the moon in a simple form.",
   },
+  "fits-no-rule": {
+    old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
+    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch that fits closely, or the best one of 10 years.",
+    st: "Not built. The limit of 10 years is decided, the rest is a proposal.",
+  },
+  "moons-of-jool": {
+    old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",
+    plan: "Arrives when the three moons are in place, which is every 9.8 days, so the pass is flown as recorded. Takes the windows that arrive from nearly the same side.",
+    st: "Built, except the choice of the windows and the arrival without a wait. That choice is a proposal.",
+  },
 });
 const TILTED = {
   back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
@@ -93,6 +103,7 @@ function situation(l, i) {
   if (l.kind == "hop") return "ground-to-ground";
   if (X.own || Y.own) return "own-ship";
   if (l.past) return "past-a-far-moon";
+  if (l.tour) return l.tour.M ? "moons-of-jool" : "fits-no-rule";
   if (c && c.k2 == DOT) return "to-sun-orbit";
   if (l.kind == "same")
     return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
@@ -130,10 +141,10 @@ function today(R, l, i, text) {
     return X.g ? (oldTurned(R) ? text : windows) : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
-// what a switch at the start or the end of the route changes on its trip
+// what a loiter orbit switch of a stop changes on the trip there or the trip on
 const SWITCHED = {
-  dep: [" Flown without a departure orbit: leaves straight from its start when that is in the right place.", " Flown with a departure orbit: sets off at once and circles until it can leave."],
-  arr: [" Flown without an arrival orbit: goes straight to its target, on a path aimed so that the target is in place.", " Flown with an arrival orbit: circles its target first."],
+  dep: [" Flown without a loiter orbit before leaving: leaves straight from its start when that is in the right place.", " Flown with a loiter orbit before leaving: sets off at once and circles until it can leave."],
+  arr: [" Flown without a loiter orbit on arrival: goes straight to its target, on a path aimed so that the target is in place.", " Flown with a loiter orbit on arrival: circles its target first."],
   via: " Flown by a low orbit round the planet: circles there until the moon is in place.",
 };
 const switched = (l) =>
@@ -146,7 +157,7 @@ function methods(R) {
       id,
       ...HOW[id],
       ...(tilt(l) && l.c.k1 ? { plan: TILTED.back } : {}),
-      old: HOW[id].old == "Not worked out." ? HOW[id].old : today(R, l, i, HOW[id].old),
+      old: HOW[id].old == "Not worked out." || l.tour ? HOW[id].old : today(R, l, i, HOW[id].old),
       ...(id == "ground-to-station" && !oldTurned(R)
         ? { st: "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built." }
         : {}),

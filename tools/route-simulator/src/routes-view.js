@@ -14,8 +14,6 @@ let ST = [],
   T0 = 0,
   go = false,
   lt = 0,
-  // the switches: null is what the rules say
-  SW = { dep: null, arr: null, via: false },
   vw = "auto",
   DR = null;
 const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
@@ -84,9 +82,16 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
       () => [ksc(), { ...MS(), own: 1 }, MB(), { ...MS(), own: 1 }, ksc()],
     ],
     ["KSC past Tylo to Jool station", () => [ksc(), { ...OR("Jool", 3000), past: "Tylo" }]],
+    ["Slingshots and rare windows"],
+    ["KSC past Eve to Duna station", () => [ksc(), { ...DS(), tour: "eve-duna" }]],
+    ["KSC past Eve, Duna and Ike to Jool station", () => [ksc(), { ...OR("Jool", 3000), tour: "eve-duna-jool" }]],
+    ["KSC past Vall and Laythe to Tylo station", () => [ksc(), { ...OR("Tylo", 50), tour: "jool-moons" }]],
+    ["KSC, Jool station, Eeloo station", () => [ksc(), OR("Jool", 3000), OR("Eeloo", 50)]],
+    ["KSC to Moho base", () => [ksc(), GD("Moho", 5, 40)]],
+    ["Minmus station to Bop station", () => [NS(), OR("Bop", 30)]],
   ];
 // examples that today's game view does not work out
-const only = () => R.P.some((p) => p.own || p.past || p.b == DOT);
+const only = () => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
 // ---- why a wait happens
 const inPlace = (l) => {
     const c = l.c;
@@ -96,6 +101,7 @@ const inPlace = (l) => {
         ? `${cap(nm(c.k1 ? l.Y : l.X))} and ${the(c.k1 || c.k2)} fit together`
         : `${the(c.k1 || c.k2)} is back at its recorded place`;
   },
+  list = (a) => a.slice(0, -1).join(", ") + " and " + a[a.length - 1],
   cap = (s) => s[0].toUpperCase() + s.slice(1),
   low = (s) => (/^The /.test(s) ? "the " + s.slice(4) : s);
 function why2(p) {
@@ -104,6 +110,8 @@ function why2(p) {
     X = l.X,
     Y = l.Y;
   if (p.k == "load") return X.own ? "the lander and the mother ship are together" : "the planned stop";
+  if (p.k == "past") return `on the recorded path, turned to fit`;
+  if (p.k == "in" && r.way) return `past ${list(l.tour.M.slice(1))} on the way, all in place again`;
   if (p.k == "in") return `aimed so that ${the(l.Y.b)} is in place`;
   if (p.k == "trip" && l.from) return "without a stop there";
   if (p.k == "wait" && X.own) return `until ${Y.g ? `the way to ${nm(Y)} is right` : low(inPlace(l))}`;
@@ -145,8 +153,11 @@ function what(p) {
     X = l.X,
     Y = l.Y,
     r = p.r;
+  if (p.k == "in" && r.way) return `Flies round Jool to ${the(Y.b)}`;
   if (p.k == "in") return `Falls towards ${the(l.c.k2)} and passes ${the(Y.b)}`;
+  if (p.k == "trip" && l.tour) return `Flies ${l.from ? "on " : ""}from ${the(X.b)} to ${the(l.c.k2)}`;
   if (p.k == "trip" && l.from) return `Flies on from ${the(l.from)} to a low orbit round ${the(Y.b)}`;
+  if (p.k == "past") return `Passes ${the(Y.b)}`;
   if (p.k == "trip" && l.in) return `Flies from ${the(X.b)} to ${the(l.c.k2)}`;
   return {
     load: X.own ? "Docked at the mother ship" : `${X.g ? "On the ground" : "Docked"} at ${nm(X)}, loading and unloading`,
@@ -172,7 +183,7 @@ const bang = (k, u) => O[k].l0 + (TAU * u) / O[k].T,
 const grd = (s) => O[s.b].R * Math.cos(s.lat * RAD),
   spot = (o, u) => pol(o.g ? O[o.b].R * Math.cos(o.lat * RAD) : o.r, R.ang(o, u));
 const frameOf = (p) =>
-  p.k == "in" ? p.r.l.c.k2 :
+  p.k == "in" || p.k == "past" ? p.r.l.c.k2 :
   p.k == "trip"
     ? p.r.l.kind == "cross"
       ? p.r.l.c.anc
@@ -192,6 +203,8 @@ function ship(p, u) {
     X = l.X,
     Y = l.Y,
     f = Math.min(1, Math.max(0, (u - p.a) / (p.b - p.a)));
+  if (p.k == "past" || r.way && p.k == "in") return onPass(r.near || r.way, u - (r.way ? r.way.at : r.E));
+  if (p.k == "trip" && r.path) return r.path(u);
   if (p.k == "in") return comesIn(l.in, p.b - u, bang(Y.b, p.b), O[l.c.k2].mu);
   if (p.k == "load" || p.k == "wait") return spot(X.o, u);
   if (p.k == "up") {
@@ -267,6 +280,7 @@ const bodiesIn = () => {
   R.P.forEach((p) => s.add(p.b));
   R.legs.forEach((l) => l.kind == "cross" && s.add(l.c.anc) && [l.c.k1, l.c.k2].forEach((k) => k && s.add(k)));
   R.P.forEach((p) => p.past && s.add(p.past));
+  R.legs.forEach((l) => l.tour && [...l.tour.q, ...(l.tour.M || []), ...(l.tour.q.includes("Duna") && l.tour.q.length > 3 ? ["Ike"] : [])].forEach((b) => s.add(b)));
   return [...NAMES, DOT].filter((n) => s.has(n));
 };
 function draw() {
@@ -369,7 +383,7 @@ function draw() {
   E(id).innerHTML = s;
 }
 // ---- timelines
-const KN = { circ: "c", circ2: "c", trip: "f", in: "f", up: "f", down: "f", load: "l", wait: "w" },
+const KN = { circ: "c", circ2: "c", trip: "f", in: "f", past: "f", up: "f", down: "f", load: "l", wait: "w" },
   FI = {
     c: 'fill="var(--ship)" opacity=".32"',
     f: 'fill="var(--ship)"',
@@ -561,7 +575,7 @@ function solve() {
   if (R) {
     T0 = 0;
     R.over = false;
-    setEnds(R, SW.dep, SW.arr, SW.via);
+    setEnds(R, ST);
     const n = runsNew(R, 6),
       o = only() ? [] : runsOld(R, 6),
       L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
@@ -608,33 +622,43 @@ function show() {
   how();
   tickR();
 }
-// ---- the switches for the orbits at the two ends of the route
+// ---- the loiter orbit switches of the stops, and what is said about them
+// the trip a switch of stop i belongs to: the way there (arr, via) or the way on (dep)
+const legAt = (i, k) => R.legs[k == "dep" ? i : (i || ST.length) - 1];
 function orbits() {
-  const a = R.legs[0],
-    z = R.legs[R.legs.length - 1],
-    A = ends(a).dep,
-    Z = ends(z).arr,
+  const z = R.legs[R.legs.length - 1],
     old = mo == "old",
-    b = (k, t, v, free) =>
-      `<button type="button" data-k="${k}" aria-pressed="${v}" ${free && !old ? "" : "disabled"}>${t}: ${v ? "on" : "off"}</button>`,
     need = new Set((RU.plan || []).flatMap((r) => r.o.map((q) => q.need).filter(Boolean))),
     bend = Math.max(0, ...(RU.plan || []).flatMap((r) => r.o.map((q) => Math.abs(q.bend || 0))));
-  E("rsw").innerHTML =
-    b("dep", `Departure orbit round ${the(a.X.b)}`, on(a, "dep"), A[1]) +
-    b("arr", `Arrival orbit round ${the(z.Y.b)}`, on(z, "arr"), Z[1]) +
-    (canVia(z) ? b("via", `Orbit round ${the(z.c.k2)} on the way`, !!z.via, true) : "");
+  let fixed = 0;
+  E("rst")
+    .querySelectorAll("[data-sw]")
+    .forEach((q) => {
+      const k = q.dataset.p,
+        l = legAt(+q.dataset.i, k);
+      if (!l) return; // the cards are drawn again after a change of the list
+      const free = k == "via" || ends(l)[k][1];
+      q.value = +(k == "via" ? !!l.via : on(l, k));
+      q.disabled = old || !free;
+      q.parentNode.hidden = k == "via" && !(l == z && canVia(l));
+      if (!free) fixed++;
+    });
   const say = [];
-  if (old) say.push("The switches say what the recorded flight did. Here they change the ideal flights only.");
+  if (old) say.push("The loiter orbit switches of the stops say what the recorded flight did. They change the ideal flights only.");
   else {
-    const no = [!A[1] && "departure", !Z[1] && "arrival"].filter(Boolean);
-    if (no.length) say.push(`The ${no.join(" and the ")} orbit cannot be switched on this route.`);
+    if (fixed) say.push("A grey loiter orbit switch cannot be changed on this route.");
     if (need.size)
       say.push(
         "In some windows a straight way costs too much fuel, so the ship still circles" +
           (need.has("both") || need.size > 1 ? "" : need.has("dep") ? " before it leaves" : " when it arrives") +
           ".",
       );
-    if (bend >= 1) {
+    if (z.tour) {
+      const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean);
+      say.push(
+        `Flies every launch that fits closely, or the best one when none comes within 10 years. What does not fit is hidden at the edges of the planets' space: here corners of up to ${nf(Math.max(...Q.map((q) => q.tilt)))} degrees, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
+      );
+    } else if (bend >= 1) {
       const pl = the(z.Y.b);
       say.push(
         `${z.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner where ${pl}'s pull takes over, of up to ${nf(bend)} degrees here.` +
@@ -644,16 +668,6 @@ function orbits() {
   }
   E("rswn").textContent = say.join(" ");
 }
-E("rsw").onclick = (e) => {
-  const b = e.target.closest("button"),
-    k = b && b.dataset.k;
-  if (!k) return;
-  const z = R.legs[R.legs.length - 1];
-  SW[k] = k == "via" ? !SW.via : !on(k == "dep" ? R.legs[0] : z, k);
-  ri = -1;
-  solve();
-  E("rsw").querySelector(`[data-k="${k}"]`).focus();
-};
 function tickR() {
   const Q = K();
   if (!R) return;
@@ -697,6 +711,8 @@ function reach(p1, r) {
   const l = p1.r.l,
     b = frameOf(p1);
   let m = O[b].R;
+  if (p1.k == "past") return p1.r.near.far;
+  if (p1.k == "in" && p1.r.way) return 1.5 * O[l.tour.M[0]].a;
   if (p1.k == "in") return 3.2 * O[l.Y.b].a;
   if (p1.k == "trip" && l.kind == "cross") return Math.max(m, l.c.r1, l.c.r2);
   for (const s of [l.X, l.Y]) if (s.b == b && !(l.kind == "cross" && s.b != frameOf(p1))) m = Math.max(m, s.o.r);
@@ -826,11 +842,15 @@ function edit() {
   E("rst").innerHTML =
     ST.map((s, i) => {
       const last = i == ST.length - 1 && !BK,
-        d = (n) => `data-i="${i}" data-p="${n}"`;
+        d = (n) => `data-i="${i}" data-p="${n}"`,
+        sw = (n, t) =>
+          `<label>${t}<select data-sw ${d(n)}><option value="1">Loiter orbit</option><option value="0">No loiter orbit</option></select></label>`;
       return `<li><div class="sh"><i style="background:${sc(R && R.P[i] ? R.P[i].o.no - 1 : i)}">${R && R.P[i] ? R.P[i].o.no : i + 1}</i><b>${i ? (last ? "Ends here" : "Stop") : "Starts here"}</b><span class="mv">${i ? `<button type="button" ${d("up")} aria-label="Move place ${i + 1} up">Up</button>` : ""}${ST.length > 2 ? `<button type="button" ${d("del")} aria-label="Remove place ${i + 1}">Remove</button>` : ""}</span></div>
 <div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n, z) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${z ? "\u00a0\u00a0" : ""}${n}</option>`).join("")).join("")}${s.b == DOT ? `<option selected>${DOT}</option>` : ""}</select></label><label>Place<select ${d("g")}>${s.b == DOT ? "" : '<option value="0">Orbit</option>'}${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>${s.b == DOT ? "Docked" : "Ground"}</option>` : ""}</select></label></div>
+<div class="sf">${i || BK ? sw("arr", "On arrival") + sw("via", `On the way, round ${the(O[s.b].par)}`) : ""}${last ? "" : sw("dep", "Before leaving")}</div>
 ${s.b == DOT ? "" : s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>${i || !rising() ? "" : `<label class="l">Your recorded flight waited in a low orbit: <output id="rwl0">${laps(s.wl)}</output><input type="range" min="0" max="10" step="1" value="${s.wl || 0}" ${d("wl")}></label>`}` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
     }).join("") + `<li class="ad"><button type="button" id="radd">Add a stop</button></li>`;
+  if (R) orbits();
 }
 const rising = () => ST[0].g && ST[1] && !ST[1].g && ST[1].b == ST[0].b,
   laps = (n) => (n ? `${n} lap${n > 1 ? "s" : ""}` : "not at all");
@@ -865,6 +885,8 @@ E("rst").onchange = (e) => {
   if (p == "b") {
     delete s.own;
     delete s.past;
+    s.dep = s.arr = s.via = null;
+    ST.forEach((z) => delete z.tour);
     s.b = q.value;
     s.h = O[s.b].lo;
     if (!hasGround(s.b)) s.g = 0;
@@ -873,6 +895,10 @@ E("rst").onchange = (e) => {
     s.g = +q.value;
     s.h = s.h || O[s.b].lo;
     if (s.g) spot0(s);
+  } else if (q.dataset.sw != null) {
+    s[p] = q.value == "1";
+    ri = -1;
+    return solve();
   }
   redo();
   const f = E("rst").querySelector(`[data-i="${q.dataset.i}"][data-p="${p}"]`);
@@ -912,7 +938,7 @@ E("rst").onclick = (e) => {
   if (!b) return;
   if (b.id == "radd") {
     const l = ST[ST.length - 1];
-    ST.push({ ...l, g: l.g ? 0 : l.g, h: l.g ? O[l.b].lo : O[l.b].mid, stay: 10 });
+    ST.push({ ...l, g: l.g ? 0 : l.g, h: l.g ? O[l.b].lo : O[l.b].mid, stay: 10, dep: null, arr: null, via: null });
     return redo();
   }
   const i = +b.dataset.i;
@@ -933,8 +959,6 @@ function load(i) {
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
-  SW.dep = SW.arr = null;
-  SW.via = false;
   solve();
   edit();
   E("rex")
