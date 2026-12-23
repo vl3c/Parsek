@@ -79,7 +79,8 @@
           <p>
             <span
               ><b>Planned rules.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
-              circles until the next stop is in place, and may use up to 2% extra fuel for it. A planet and its own
+              circles until the next stop is in place, right after it leaves or near the height of the next stop. It may
+              use up to 2% extra fuel for it. A planet and its own
               moon: the whole path is turned round the planet to where the moon is now, so the ship leaves whenever both
               ends stand to each other as in the recorded flight. A trip with an end on the ground of the same body is
               turned in the same way, so every takeoff and landing stays on its recorded ground. This works for the Mun,
@@ -92,10 +93,13 @@
               ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
               the ship circles as in the planned rules, and again on the way to a third station. On every other route
               the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
-              recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with ten recorded test flights of the game: all launch and dock
-              times agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here.
-              Not compared: a landing on Minmus, and a start from a station to another body. The laps between two stations
-              can differ from the game by a few, because real station orbits are never quite round.</span
+              recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with recorded test flights of the game. In ten of them all launch and dock times
+              agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here. In six
+              more, between two stations, the launches the game planned, the circling laps
+              and the docks are the same when the page gets their real orbits.
+              Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ, because this view draws
+              every station orbit round. <b>Looped missions</b> do not circle between two stations yet: they wait until
+              both stations stand as recorded.</span
             >
           </p>
           <p>
@@ -206,8 +210,7 @@
         <div class="two">
           <p>
             <span
-              ><b>Around one body.</b> Only the two stations matter. The ship circles between the two orbits until B is
-              in place. That takes hours or a few days, unless both orbits are almost equally high.</span
+              ><b>Around one body.</b> Only the two stations matter. The ship circles on its way until B is in place. That takes hours or a few days, unless both orbits are almost equally high.</span
             >
           </p>
           <p>
@@ -247,8 +250,7 @@
             moon is back in its place. "Whole routes" shows them with the planned rules.
           </li>
           <li>
-            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used"
-            is what it does today, for one body.
+            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is what supply routes do today, for one body. Looped missions do not circle yet.
           </li>
           <li>
             <b>From the ground:</b> "Exact window" is what the game does today, "Turned path" is planned and not in the
