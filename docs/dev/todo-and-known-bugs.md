@@ -1757,8 +1757,8 @@ flights from it. Neither writes, opens a trajectory or a ghost, or touches a sto
 Decided in it:
 
 - **The newest standing that was not refused counts.** A refusal holds for the bytes it was made for (the
-  number and the proof), so the same number with other bytes is judged anew; one older than the standing
-  in effect leaves no mark.
+  number and the proof), so the same number with other bytes is judged anew. Every `REFUSED` row that is
+  there marks the player, whatever its number; the import takes a settled one away.
 - **A file damaged on this PC is passed over without a mark**: a mark accuses the other player.
 - **A flight is left out while one of its files is on its way**, and appears at a later scene load. One that
   this install cannot play is in the list with its reason and needs no files.

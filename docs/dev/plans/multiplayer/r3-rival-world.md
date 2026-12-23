@@ -620,7 +620,10 @@ cells and stay their own pull requests; the one member that waits for a later ta
   - **`rivals/index.cfg`** is `indexVersion = 1` and one `RIVAL { playerId folder }` per rival; `folder` is the
     start of the player id (`RaceIds.ShortId`), checked on every read. R3E-18 writes it.
   - **`witness.cfg`**: of a `REFUSED` row only `seq`, `proof` and `reason` are read; the reason is the mark.
-    One that names a number above the standing in effect is restored also when its file is not here.
+    Every row that is there restores its mark, whatever its number and with or without its file, and the
+    outcome is then `KeptPrevious`: a changed file under the number in effect leaves this PC's good copy in
+    effect, and nothing here can tell it from a repaired one. So R3E-19 must take a row away once it is
+    settled.
   - **A verdict without a standing** is `Refused` when a refusal is why, else `KeptPrevious`: nothing has
     arrived whole yet. `NewerFormat` keeps the newest older standing this build reads in effect.
   - **Names are cleaned in `ReadVerdicts`** (display name, vessels, missions), so R3E-18, which reads its

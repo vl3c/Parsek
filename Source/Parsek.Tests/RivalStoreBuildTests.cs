@@ -205,18 +205,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ARefusal_IsOverWithOtherBytes_OrWithAGoodStandingAfterIt()
+        public void ARefusalOfOtherBytesUnderAKnownNumber_KeepsTheGoodCopyInEffect_AndTheMark()
         {
-            var cache = new RivalCacheBuilder(ana, bo).Refused(ana, 2, "files-changed").Refused(bo, 1, "files-changed");
-            ana.Says(s => s.ShareNote = "put right");
+            // Ana's second file was changed after this PC had it; Bo's first one, behind the newest.
+            var cache = new RivalCacheBuilder(ana, bo).Refused(ana, 2, "files-changed").Refused(bo, 1, "history-changed");
+            ana.Says(s => s.ShareNote = "as it was seen first");
+            bo.Says(s => s.ShareNote = "untouched");
             cache.WriteTo(folder);
 
-            List<RivalStandingVerdict> verdicts = Verdicts();
-
-            Assert.Equal(2, verdicts[0].AppliedSeq);
-            Assert.Equal("put right", verdicts[0].Shared.ShareNote);
-            Assert.All(verdicts, v => Assert.Equal(RivalStandingOutcome.Applied, v.Outcome));
-            Assert.All(verdicts, v => Assert.Empty(v.Marks));
+            for (int load = 0; load < 2; load++)
+            {
+                List<RivalStandingVerdict> verdicts = Verdicts();
+                Assert.All(verdicts, v => Assert.Equal(2, v.AppliedSeq));
+                Assert.Equal("as it was seen first", verdicts[0].Shared.ShareNote);
+                Assert.All(verdicts, v => Assert.Equal(RivalStandingOutcome.KeptPrevious, v.Outcome));
+                Assert.Equal(new[] { "files-changed" }, verdicts[0].Marks);
+                Assert.Equal(new[] { "history-changed" }, verdicts[1].Marks);
+            }
         }
 
         [Fact]

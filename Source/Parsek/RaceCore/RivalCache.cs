@@ -120,9 +120,11 @@ namespace Parsek
             }
 
             verdict.AppliedSeq = verdict.Shared?.Seq ?? 0;
-            // One refused before the standing in effect is history: the player shared a good one after it.
+            // Every row that is there marks the player, whatever its number: an old standing whose bytes were
+            // changed is refused while the good copy of it here stays in effect. Whoever writes the rows
+            // takes one away when it is settled.
             foreach (RefusedStanding row in refused)
-                if (row.Seq > verdict.AppliedSeq && !verdict.Marks.Contains(row.Reason))
+                if (!verdict.Marks.Contains(row.Reason))
                     verdict.Marks.Add(row.Reason);
             if (newerFormat)
                 verdict.Outcome = RivalStandingOutcome.NewerFormat;
