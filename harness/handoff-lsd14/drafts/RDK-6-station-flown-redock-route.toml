@@ -1,0 +1,141 @@
+schema = 1
+id = "RDK-6-station-flown-redock-route"
+tier = "operator"
+# =====================================================================================
+# RDK-6: A SECOND DOCK FLOWN BY THE STATION IS THE SAME STOP AT THAT STATION, WITH THE NET CARGO
+# (todo ROUTES-FINISH-1-0-6 item T6.6, owner ruling 2026-12-20 "Same station stop"; proven by
+# xUnit only: `RouteAnalysisEngineTests.RD_RoleFlippedRedock_IsThatStationsStop`).
+#
+# DRAFT, NEVER FLOWN: the fixture `bdock-station-flown-recorded` (lane RDK-4) is not in the
+# branch. Every number is RDK-4's header's, none was read from the fixture.
+#
+# THE FIXTURE (RDK-4's produced save): Station A (pid 2710512000) 50 Ore, Station B (pid
+# 2710513000) 15, the tug 10, save UT 3960 or a little after; one committed, unsealed tree of 10
+# to 12 recordings whose cargo windows are A (25 loaded), B1 (25 delivered, the tug's side) and
+# B2 (10 loaded back, recorded from the station's side: its target is the tug).
+#
+# THE DRIVE: seal, `RouteCommand create`, `send-once`, TimeJump to UT 7000, read back.
+#
+# WHAT IT GATES:
+#   1. B2 is read from the ship's side (`sides swapped ... stationPid=2710513000`) and folds
+#      into B1: `windows=3 visits=2 folded=1`, net delivery 15 Ore.
+#   2. The mid-tree docked origin at A, ONE stop, at B: before the fix the second dock was a
+#      second stop at the transport ship itself.
+#   3. The run ends at the first dock at B.
+#   4. One Send moves 15: A 50 -> 35, B 15 -> 30.
+#
+# WATCH ITEMS: the tug's pid after its last undock is not the fixture's 2710511000, so the
+# pattern takes any target for B2's window id.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: the producing lane's recorded flight is the host; no flight here.
+#   2 explicit-UT waits only (TimeJump 7000).
+#   3 no dwells.
+#   4 the one long wait is an instant TimeJump.
+#   5 no coast lead.
+#   6 fail fast: a seam lane; retry once.
+#   7 tight windows: Ore pinned by `expect` reads, the run's cargo pinned.
+#   8 tier operator (expected wall about 1 to 2 min, RDK-1 measured 65 s).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "DRAFT, NEVER FLOWN. RDK-6 (todo ROUTES-FINISH-1-0-6 T6.6): on bdock-station-flown-recorded (a tug took 25 Ore from Station A and gave Station B the 25; then the player flew Station B back onto the tug and 10 went back) the route has one stop at B with a net delivery of 15 Ore, and one Send moves 15 Ore from A to B."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "repeated-dock", "station-flown-dock", "origin-station", "dock", "RDK-6",
+        "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-station-flown-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # As recorded: A 50, B 15.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:50", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "rdk6-create" },                        expect = "OK" },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "RDK6 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "rdk6-send" },                          expect = "OK" },
+  { cmd = "RouteCommand",        args = { action = "send-once", route = "RDK6 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",            args = { ut = "7000" },                                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "rdk6-sent" },                          expect = "OK" },
+  # One run of 15 moved: A 35, B 30.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:35", tolerance = "0.01" }, label = "rsa", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:30", tolerance = "0.01" }, label = "rsb", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The producing lane's committed tree (derived); this lane records nothing.
+count = { min = 10, max = 12 }
+
+[expectations.routes]
+# REPORT-ONLY, derived: one route of one DockingPort stop at Station B, the sent run
+# completed, Paused after it.
+gating                = false
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 1, max = 1 }
+statuses              = { Paused = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  # 1. THE VISITS: the dock flown by the station read from the ship's side, B's two docks
+  # one stop with the net cargo.
+  "(?s)MISSIONMARK label=rdk6-create (?:(?!MISSIONMARK label=rdk6-send ).)*?Route visits: dock flown from the station's half, sides swapped window=dock-[^ \\r\\n]+ stationWindow=dock-[^ \\r\\n]+-target-2710513000 stationPid=2710513000",
+  "(?s)MISSIONMARK label=rdk6-create (?:(?!MISSIONMARK label=rdk6-send ).)*?Route visits: windows=3 visits=2 folded=1 mining=0",
+  "(?s)MISSIONMARK label=rdk6-create (?:(?!MISSIONMARK label=rdk6-send ).)*?Route visits: one stop for windows=dock-[^ ,\\r\\n]+-target-2710513000,dock-[^ ,\\r\\n]+-target-[0-9]+ firstDockUT=[0-9.E+]+ lastUndockUT=[0-9.E+]+ netDelivery=\\[Ore:(?:15|14\\.9[0-9]*|15\\.0[0-9]*)\\] netLoad=\\[\\] netParts=0/0",
+  # 2. ONE STOP: the mid-tree docked origin at A, one stop at B.
+  "routecommand create gate tree=[0-9a-f]{32} treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "RouteAnalysis: mid-tree docked origin resolved originWindowSource=[0-9a-f]{32} window=dock-[^ \\r\\n]+-target-2710512000 dockUT=[0-9.E+]+ undockUT=[0-9.E+]+ stops=1",
+  "RouteAnalysis eligible: source=[0-9a-f]{32} window=dock-[^ \\r\\n]+-target-2710513000 stops=1 resources=1 load=0 inventory=0 inventoryLoad=0 [^\\r\\n]*midTreeOrigin=1",
+  "Built route id=[^ \\r\\n]+ origin=midtree:pid=2710512000 originSurface=0 [^\\r\\n]* stops=1 stop-resources=1 ",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='RDK6 Ore Run' status=Paused [^\\r\\n]* stops=1 ",
+  # 3. THE RUN ENDS AT THE FIRST DOCK: the route's dock is the visit's first dock.
+  "(?s)Route visits: one stop for windows=[^ \\r\\n]+ firstDockUT=([0-9.E+]+) (?:(?!MISSIONMARK label=rdk6-send ).)*?Built route id=[^ \\r\\n]+ origin=midtree:pid=2710512000 [^\\r\\n]* dockUT=\\1 ",
+  # 4. THE SEND: one run, 15 Ore out of A and into B.
+  "routecommand complete action=send-once route=[^ \\r\\n]+ name='RDK6 Ore Run' ",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",
+  "Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) debited=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) ",
+  "Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) written=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=rdk6-sent (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=35\\.0000 actual=(?:34|35)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=30\\.0000 actual=(?:29|30)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "timejump refused",
+  "BLOCKED kind=",
+  # The B docks were not kept apart (the fold's fallback line).
+  "Route visits: not folded window=",
+  # One run only: a second FIRED cycle would move another 15.
+  "cycle=cycle-1 FIRED full cycle",
+]
+
+[runtime]
+# A LoadGame (300 s), a seal, a route create, a send, one TimeJump, two reads and a save.
+budgetSeconds = 900
+
+[retry]
+policy = "once"
