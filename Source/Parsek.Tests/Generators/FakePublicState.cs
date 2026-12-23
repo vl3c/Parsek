@@ -42,6 +42,9 @@ namespace Parsek.Tests.Generators
         private readonly HashSet<string> refused = new HashSet<string>();
         internal readonly List<Flight> Flights;
         internal readonly List<PublicMilestone> Milestones = new List<PublicMilestone>();
+        /// <summary>Of any flight; a mission that waits takes its own away, as the real one does.</summary>
+        internal readonly List<StandingLeftover> Leftovers = new List<StandingLeftover>();
+        internal readonly List<StandingFlag> Flags = new List<StandingFlag>();
         internal string NotReady;
         /// <summary>
         /// Why a mission cannot be shared now, by its id. Of one that is <c>inert</c> only the ids of its
@@ -136,7 +139,8 @@ namespace Parsek.Tests.Generators
                 trees.Add(new PublicTree(mission.Key, "Trip " + mission.Key, TreeFile(mission)));
                 recs.AddRange(rows);
             }
-            return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList()) };
+            return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList(),
+                Leftovers.Where(l => recs.Any(r => r.Id == l.RecordingId)).ToList(), Flags.Where(f => recs.Any(r => r.Id == f.RecordingId)).ToList()) };
         }
 
         /// <summary>The mission and, once all its flights' files are there, their proofs.</summary>

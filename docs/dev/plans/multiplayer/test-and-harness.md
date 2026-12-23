@@ -750,8 +750,7 @@ Dropped: replaced by R1-06 (OV-11).
   - **The flights fit the planets:** each takes off from its player's own pad, the ascent ends where its orbit begins, the way past the Mun is one
     computed path in two pieces, and the lander stands where `mun-landing-recorded`'s does.
   - **Waits:** `noretakes-seen-first` needs the receipts a standing cannot hold yet (R3E-19), and brings its
-    folder with it. The lander's leftover and the flag come into `rival-station`'s standing with R3E-14; the
-    flag is in the flight already. Any change of what the export writes reds the currency cell until the
+    folder with it. The leftovers and the lander's flag are in `rival-station`'s standing since R3E-14. Any change of what the export writes reds the currency cell until the
     folders are written again.
 
 ### T-18 Two-machine simulator bound to the ports

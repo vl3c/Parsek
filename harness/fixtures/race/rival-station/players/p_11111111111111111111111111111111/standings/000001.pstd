@@ -44,6 +44,16 @@ STANDING
 			since = 1
 		}
 	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ada-station
+			fromUT = 9000
+			untilUT = 
+			vtype = Relay
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -58,4 +68,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 833 21800b4948b7d4b25e9d44404cd509d6d50823d6bcafc587e0844b385b0e3442
+// parsek-proof 939 546df9717ba340470d32521f97261af5ddb0df0a4ea44c2098f389d4e49a6959

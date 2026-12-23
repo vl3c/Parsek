@@ -133,6 +133,7 @@ namespace Parsek
                         row.AddValue(KeySince, Number(milestone.Since));
                 }
             }
+            AddStands(node, s);
             ConfigNode names = node.AddNode(NodeNames);
             AddNames(names, NodeVesselName, s.VesselNames);
             AddNames(names, NodeMissionName, s.MissionNames);

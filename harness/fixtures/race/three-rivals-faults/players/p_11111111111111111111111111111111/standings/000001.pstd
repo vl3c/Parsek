@@ -51,6 +51,16 @@ STANDING
 			since = 1
 		}
 	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ada-orbit
+			fromUT = 5000
+			untilUT = 
+			vtype = Probe
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -65,4 +75,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 899 fe354ba27b2caffd9a0816780e948a3d59fd921254c3b350e6c40d0013c76185
+// parsek-proof 1003 7034286d542c8e73f08c032342f04152588822a226e3c39a5bf3b04e62ce3ea8

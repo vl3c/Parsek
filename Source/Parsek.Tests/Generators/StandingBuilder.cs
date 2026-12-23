@@ -47,6 +47,8 @@ namespace Parsek.Tests.Generators
             ConfigNode milestones = s.AddNode("MILESTONES");
             AddMilestone(milestones, "Mun/Landing", "99.5", 1).AddValue("recordingId", RecId(1));
             AddMilestone(milestones, "ReachedSpace", "0.30000000000000004", seq);
+            AddLeftover(s.AddNode("LEFTOVERS"), RecId(1), "1234.5", "", "Lander");
+            AddFlag(s.AddNode("FLAGS"), RecId(1));
             ConfigNode names = s.AddNode("NAMES");
             ConfigNode vessel = names.AddNode("VESSEL");
             vessel.AddValue("id", RecId(1));
@@ -77,6 +79,34 @@ namespace Parsek.Tests.Generators
             row.AddValue("id", id);
             row.AddValue("ut", ut);
             row.AddValue("since", since.ToString(CultureInfo.InvariantCulture));
+            return row;
+        }
+
+        internal static ConfigNode AddLeftover(ConfigNode leftovers, string flight, string from, string until, string type)
+        {
+            ConfigNode row = leftovers.AddNode("L");
+            row.AddValue("recordingId", flight);
+            row.AddValue("fromUT", from);
+            row.AddValue("untilUT", until);
+            row.AddValue("vtype", type);
+            return row;
+        }
+
+        internal static ConfigNode AddFlag(ConfigNode flags, string flight, string pickUp = "1300")
+        {
+            ConfigNode row = flags.AddNode("F");
+            row.AddValue("recordingId", flight);
+            row.AddValue("site", "Landing site");
+            row.AddValue("placedBy", "Bill Kerman");
+            row.AddValue("plaque", "Two lines%000Aof text");
+            row.AddValue("flagUrl", "Squad/Flags/default");
+            row.AddValue("body", "Mun");
+            row.AddValue("lat", "-1.5");
+            row.AddValue("lon", "20.25");
+            row.AddValue("alt", "1200");
+            row.AddValue("rot", "0,0.5,-0.5,1");
+            row.AddValue("ut", "1200");
+            row.AddValue("pickupUT", pickUp);
             return row;
         }
 

@@ -93,7 +93,35 @@ namespace Parsek.Tests
             string[] top = Encoding.UTF8.GetString(bytes).Split('\n').Where(l => l.StartsWith("\t") && !l.StartsWith("\t\t") && l.Trim().Length > 1)
                 .Select(l => l.Split('=')[0].Trim()).ToArray();
             Assert.Equal(new[] { "raceFormat", "seq", "playerId", "exportedRealTime", "prevSeq", "prevHash", "frontierUT",
-                "LOOK", "RECORDINGS", "TREES", "MILESTONES", "NAMES", "DISCLOSURE" }, top);
+                "LOOK", "RECORDINGS", "TREES", "MILESTONES", "LEFTOVERS", "FLAGS", "NAMES", "DISCLOSURE" }, top);
+        }
+
+        /// <summary>The plaque is what the player typed, up to a thousand characters on many lines, and any of them may look like the file's own text.</summary>
+        [Theory]
+        [InlineData("")]
+        [InlineData(" two blanks \t")]
+        [InlineData("one\r\ntwo\n\n{ three }\nfour = 4 // five /// six")]
+        [InlineData("//")]
+        [InlineData("100% %0041 %")]
+        [InlineData("\u2028 \u0085 \u0000 \ud83d\ude80 \u0219")]
+        public void APlaque_ComesBackAsTyped(string typed)
+        {
+            Standing s = Full();
+            StandingFlag flag = s.Flags[0];
+            flag.SiteName = flag.PlacedBy = flag.Plaque = flag.FlagUrl = typed;
+            flag.PickupUT = null;
+            s.Flags[0] = flag;
+            byte[] bytes = StandingCodec.Write(s, 1);
+            StandingFlag back = Assert.Single(Read(bytes).Flags);
+            Assert.Equal(new[] { typed, typed, typed, typed }, new[] { back.SiteName, back.PlacedBy, back.Plaque, back.FlagUrl });
+            Assert.Null(back.PickupUT);
+            Assert.Equal(bytes, StandingCodec.Write(Read(bytes), 1));
+        }
+
+        [Fact]
+        public void HalfACharacter_IsReplaced()
+        {
+            Assert.Equal("a_b_", RaceCfgText.Unescape(RaceCfgText.Escape("a\ud83db\ude80")));
         }
 
         /// <summary>A name with a blank at its end reads back without it, and must not look new each time.</summary>
