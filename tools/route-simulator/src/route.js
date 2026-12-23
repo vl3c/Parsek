@@ -199,8 +199,6 @@ function park(b, r, a, f0) {
 // The most that aiming a path between two planets, or two moons, may cost more than the path with the orbits (m/s). Above it
 // the orbit is flown after all.
 const AIM = 100;
-// The largest corner, in degrees, of a way in that is turned to its landing place.
-const BEND = 88;
 // A trip between a planet and its own moon. Without a departure orbit it is a turned leg: it leaves when its start stands to
 // the moon as in the flight. With one it leaves at once and circles until it does. The way up to a tilted moon moves into the
 // moon's plane on the way, so the moon can be met anywhere on its orbit, and the way back does the same.
@@ -282,9 +280,8 @@ function round(l, due) {
   return { L: due, G: a, E, dock: e + Y.dn, n: 0, Tp: 0, nb: 1, Tb: p.T, x: 0, at2: p.at, ok: true };
 }
 // A trip between two planets, or two moons, without an orbit at one end or both: the new path of each window leaves, or
-// arrives, when the place at that end is where it has to be. null when that costs more than `lim` m/s. With `off` it
-// arrives that many degrees of the target's turn before or after that moment, whichever costs less.
-function aimed(l, due, D, A, lim, off = 0) {
+// arrives, when the place at that end is where it has to be. null when that costs more than `lim` m/s.
+function aimed(l, due, D, A, lim) {
   const c = l.c,
     x = l.x,
     d1 = !D && x.TA,
@@ -299,9 +296,7 @@ function aimed(l, due, D, A, lim, off = 0) {
           ? list(W + near(c.p1 - W, c.M1), c.M1, 3)
           : null,
       Es = (
-        d2
-          ? (off ? [-off, off] : [0]).flatMap((o) => list(F + near(x.e0 - x.dn + (o / 360) * x.TB - F, x.TB), x.TB, 2))
-          : c.M2 ? list(F + near(c.p2 - F, c.M2), c.M2, 12) : []
+        d2 ? list(F + near(x.e0 - x.dn - F, x.TB), x.TB, 2) : c.M2 ? list(F + near(c.p2 - F, c.M2), c.M2, 12) : []
       ).filter((e) => Math.abs(e - F) < 0.35 * c.tau);
     let b = null;
     const add = (g, e, q) => {
@@ -392,7 +387,7 @@ function fly(l, due) {
   } else if (l.via) return byPlanet(l, due);
   else {
     // An end that cannot be aimed for a fair price: a landing turns the recorded way in to its place, which leaves a corner
-    // at the edge of the target's space (bend, degrees). Any other end gets its orbit after all.
+    // at the edge of the target's space (bend, degrees; above 90 the icon jumps there). Any other end gets its orbit after all.
     const e = ends(l),
       d = D || !e.dep[1],
       a = A || !e.arr[1],
@@ -402,11 +397,7 @@ function fly(l, due) {
     if (!r && !a && l.Y.g) {
       const u = { ...l, x: { ...l.x, TB: 0 } };
       r = (!d && aimed(u, due, d, true, (r0 ? r0.x : 0) + AIM)) || tag(crossGen(l.c, due, 0, u.x), d ? null : "dep");
-      const corner = (r) => r && { ...r, bend: (360 * near(r.dock - l.e0, l.x.TB)) / l.x.TB };
-      r = corner(r);
-      // Above about 90 degrees the ship would cross the target's space before its way in begins: another path, which comes
-      // from outside, whatever it costs.
-      if (r && Math.abs(r.bend) > BEND) r = corner(tag(aimed(l, due, d || !!r.need, false, 1e4, BEND), r.need)) || r;
+      if (r) r = { ...r, bend: (360 * near(r.dock - l.e0, l.x.TB)) / l.x.TB };
     }
     if (!r) r = tag(r0, !d || !a ? (d ? "arr" : a ? "dep" : "both") : null);
   }

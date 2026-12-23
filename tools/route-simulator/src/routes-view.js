@@ -609,10 +609,13 @@ function orbits() {
           (need.has("both") || need.size > 1 ? "" : need.has("dep") ? " before it leaves" : " when it arrives") +
           ".",
       );
-    if (bend >= 1)
+    if (bend >= 1) {
+      const pl = the(z.Y.b);
       say.push(
-        `Where aiming costs too much fuel, the recorded way in is turned to the landing place. The path then has a corner where ${the(z.Y.b)}'s pull takes over, of up to ${nf(bend)} degrees here.`,
+        `Where aiming costs too much fuel, the recorded way in is turned to the landing place. The path then has a corner where ${pl}'s pull takes over, of up to ${nf(bend)} degrees here.` +
+          (bend > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
       );
+    }
   }
   E("rswn").textContent = say.join(" ");
 }

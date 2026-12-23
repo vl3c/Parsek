@@ -128,7 +128,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
             if (!(X.g && locked(X.b)) && Math.abs(near(z.L - l.s0, X.o.T)) > 2) err("start", name, s1);
             // a way in that is turned to the landing place: the corner says by how much
             const s3 = near(s2 - ((z.bend || 0) / 360) * Y.o.T, Y.o.T);
-            if (z.bend && (!Y.g || Math.abs(z.bend) > 88.1)) err("bend", name, z.bend);
+            if (z.bend && !Y.g) err("bend", name, z.bend);
             if (!(Y.g && locked(Y.b)) && Math.abs(s3) > 2) err("end", name, s3);
             if (!c.turn && Math.abs(near(z.G - c.W0, c.P)) > 2) err("moon", name, 1);
           } else {
