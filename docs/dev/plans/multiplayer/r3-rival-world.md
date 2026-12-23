@@ -1218,6 +1218,19 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Size:** S. **Depends on:** R3W-18, P3-05. **PC:** yes.
 - **Risk:** low.
 
+- **As built** (branch `mp/r3w-19-whose-ghost`), smaller than planned:
+  - No provider and no slot: a rival's map vessel is already named `Ghost: Ana - Kerbal X`, so the text is
+    `Ana - Kerbal X is a rival's ghost and cannot be flown.` (`ForeignLaneGhostRefusal.RefusedText`; also deleted,
+    recovered, renamed) and the owner record alone decides.
+  - The map click on a rival's ghost opens the ghost menu with Focus and Set As Target and without Watch.
+    P3-05 had it do nothing, and stock's own target menu is held back for every ghost, so a rival could not be
+    targeted by hand.
+  - Rename: the dialog opens as for every ghost; the accept already recorded nothing, now it says so.
+  - Checked and left as they are: the alarm Jump, the KSC marker, the cheat menu and the rewatch map focus refuse
+    every ghost with texts that promise nothing about a timeline. The Tracking Station's selection text names the
+    rival through the vessel's name and its buttons are off.
+  - The in-game proof is in `RaceRivalLane.RivalMapVesselIsGuarded` (it already stands a rival's vessel up).
+
 ### R3W-20 Tracking Station composition
 
 - **Change:** new `Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs` (Controllers). In
@@ -1239,6 +1252,18 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Size:** S. **Depends on:** R3W-18, R3W-19, T-17, T-19, T-48 (the race overlay RACE-11
   is staged from). **PC:** yes.
 - **Risk:** low.
+
+- **As built** (branch `mp/r3w-19-whose-ghost`, one pull request with R3W-19):
+  - The lane is driven from `Update` in every frame (the map vessels keep their own 0.25 s step) and follows
+    `RaceRuntime.Current`, as in flight: a race session comes up after the scene's `Start`. It has the flight lane's
+    open queue and opens a flight the same way.
+  - Stock lists a loaded vessel only when told, so a step that built one refreshes the station's list.
+  - Stock flies a ship by its place in the live list. `RemoveAllGhostVesselsBeforeStockFly` took out the own ghosts
+    only, so with a rival in front the Tracking Station's Fly and the alarm's jump would have flown another ship; it now
+    takes every lane's.
+  - Clicking a rival lets go of an own ghost that was selected.
+  - The cell shows any flight of a scratch cache, not an orbit leftover: leftovers come with R3W-11, RACE-11 and
+    RACE-2's Tracking Station step with their own tasks (T-36, T-24).
 
 ### R3W-21 Missing parts
 

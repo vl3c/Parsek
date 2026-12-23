@@ -4345,7 +4345,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # pair was the sixth knot.
         # The Space Race window, which names the session too, joins: 521.
         # The rivals on the map (R3W-18): the lane owns the map presence and its stock half: 523.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [523, 9, 4, 3, 2])
+        # The rivals in the Tracking Station (R3W-20): a lane of that scene, beside the flight lane: 524.
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [524, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4647,11 +4648,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The rival lane and what it brings (see above): the lane, its policy, the store, the loader, the
         # load in steps and the map presence with its stock half leave with the first cut. The empty catalog, and since the setup screens the session
         # with their types, stay on the uncut side of all four (523 -> 480, 480 -> 451, 451 -> 429, 429 -> 408).
+        # The Tracking Station's lane (R3W-20) does not hang on ParsekFlight, so it and the map presence it
+        # shares with the flight lane stay on the uncut side (524 -> 483, 483 -> 454, 454 -> 432, 432 -> 411).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
-        self.assertEqual(first["sizeBefore"], 523)
-        self.assertEqual(first["sizeAfter"], 480)
+        self.assertEqual(first["sizeBefore"], 524)
+        self.assertEqual(first["sizeAfter"], 483)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4659,8 +4662,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 480)
-        self.assertEqual(second["sizeAfter"], 451)
+        self.assertEqual(second["sizeBefore"], 483)
+        self.assertEqual(second["sizeAfter"], 454)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4690,14 +4693,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 451)
-        self.assertEqual(third["sizeAfter"], 429)
+        self.assertEqual(third["sizeBefore"], 454)
+        self.assertEqual(third["sizeAfter"], 432)
         self.assertEqual(
             third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "ParsekScenario")
-        self.assertEqual(fourth["sizeBefore"], 429)
-        self.assertEqual(fourth["sizeAfter"], 408)
+        self.assertEqual(fourth["sizeBefore"], 432)
+        self.assertEqual(fourth["sizeAfter"], 411)
         self.assertIn("CommittedListOptimizer", fourth["droppedReferences"])
 
     def test_cut_sequence_halves_the_largest_knot(self):

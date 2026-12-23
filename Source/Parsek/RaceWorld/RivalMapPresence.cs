@@ -39,7 +39,8 @@ namespace Parsek
         bool IsAlive(uint pid);
         void SetOrbit(uint pid, OrbitSegment segment);
         void ApplyStyle(uint pid, PlaybackTrajectoryStyle style);
-        void Remove(uint pid, string reason);
+        /// <param name="sceneEnds">Stock's map camera may be half gone: leave it alone.</param>
+        void Remove(uint pid, string reason, bool sceneEnds);
     }
 
     /// <summary>
@@ -179,10 +180,11 @@ namespace Parsek
         /// that are somewhere now, moves the ones that changed orbit and removes the ones that are over.
         /// </summary>
         /// <param name="realSeconds">The clock that no time warp moves.</param>
-        internal void Tick(double ut, double realSeconds)
+        /// <returns>Whether it built one.</returns>
+        internal bool Tick(double ut, double realSeconds)
         {
             if (realSeconds < nextTick)
-                return;
+                return false;
             nextTick = realSeconds + TickSeconds;
 
             int created = 0;
@@ -222,6 +224,7 @@ namespace Parsek
             if (waiting > 0)
                 ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "map-create-budget", string.Format(CultureInfo.InvariantCulture,
                     "map vessels wait for the next tick: created={0} waiting={1}", created, waiting));
+            return created > 0;
         }
 
         private void Create(Entry entry, RivalMapPlace place, double ut)
@@ -241,9 +244,9 @@ namespace Parsek
                 entry.Flight.Header.RecordingId, entry.Pid, place.PlaceKind, place.BodyName, ut));
         }
 
-        private void Remove(Entry entry, string reason)
+        private void Remove(Entry entry, string reason, bool sceneEnds = false)
         {
-            vessels.Remove(entry.Pid, reason);
+            vessels.Remove(entry.Pid, reason, sceneEnds);
             ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "map vessel removed player={0} rec={1} pid={2} reason={3}", entry.Flight.Header.PlayerId,
                 entry.Flight.Header.RecordingId, entry.Pid, reason));
@@ -253,16 +256,17 @@ namespace Parsek
         }
 
         /// <summary>Takes every rival off the map; the next tick puts back the ones that are somewhere.</summary>
-        internal void RemoveAll(string reason)
+        internal void RemoveAll(string reason, bool sceneEnds = false)
         {
             foreach (Entry entry in entries)
                 if (entry.Pid != 0u)
-                    Remove(entry, reason);
+                    Remove(entry, reason, sceneEnds);
         }
 
-        internal void Dispose()
+        /// <param name="sceneEnds">As <see cref="IRivalMapVessels.Remove"/>.</param>
+        internal void Dispose(bool sceneEnds = false)
         {
-            RemoveAll("disposed");
+            RemoveAll("disposed", sceneEnds);
             GhostMapVessels.UnregisterForeignPoseProvider(this);
         }
 
@@ -406,9 +410,9 @@ namespace Parsek
                 GhostMapVessels.ApplyOrbitStyle(built[pid].Vessel, style);
             }
 
-            public void Remove(uint pid, string reason)
+            public void Remove(uint pid, string reason, bool sceneEnds)
             {
-                GhostMapPresence.RemoveForeignGhostVessel(built[pid].Vessel, pid, "rival-" + reason);
+                GhostMapPresence.RemoveForeignGhostVessel(built[pid].Vessel, pid, "rival-" + reason, sceneEnds);
                 built.Remove(pid);
             }
         }

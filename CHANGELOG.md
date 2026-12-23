@@ -14,8 +14,8 @@ Not released yet.
   your color and your suit. (MP-SETTINGS-SECTION)
 - **In a multiplayer game, the new Space Race window shows who holds each first,** when every
   player got there, and the points. (MP-SPACE-RACE-WINDOW)
-- **Your rivals' flights play as ghosts in flight and on the map,** at the date they were
-  flown, each with its owner's name and color. (MP-RIVALS-IN-FLIGHT)
+- **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
+  at the date they were flown, each in its owner's name and color. (MP-RIVALS-IN-FLIGHT)
 
 ## 1.0.6
 

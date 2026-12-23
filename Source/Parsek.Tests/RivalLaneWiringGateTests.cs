@@ -22,6 +22,7 @@ namespace Parsek.Tests
         private static readonly string[] Files =
         {
             LaneFile,
+            "Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs",
             "Source/Parsek/RaceWorld/RivalGhostRoom.cs",
             "Source/Parsek/RaceWorld/RivalLaneFrame.cs",
             "Source/Parsek/RaceWorld/RivalMapPresence.cs",
@@ -85,6 +86,16 @@ namespace Parsek.Tests
             Assert.Contains("engine.MayBuildGhost = slot => room.Take(", lane);
             int begin = lane.IndexOf("room.Begin(own + rivals);", StringComparison.Ordinal);
             Assert.True(begin >= 0 && begin < lane.IndexOf("engine.UpdatePlayback(", StringComparison.Ordinal));
+        }
+
+        /// <summary>The own removal frees the pose provider, so the rivals leave first.</summary>
+        [Fact]
+        public void TheTrackingStation_DrivesTheRivals_AndEndsThemWithItsScene()
+        {
+            string station = Read("Source/Parsek/Controllers/ParsekTrackingStation.cs");
+            Assert.Contains("ParsekTrackingStationRivalLane.Drive(ref rivalLane);", station);
+            int end = station.IndexOf("rivalLane?.Dispose(sceneEnds: true);", StringComparison.Ordinal);
+            Assert.True(end >= 0 && end < station.IndexOf("RemoveAllGhostVessels(\"tracking-station-cleanup\"", StringComparison.Ordinal));
         }
 
         /// <summary>A file of the lane that the list does not know is found by its name.</summary>

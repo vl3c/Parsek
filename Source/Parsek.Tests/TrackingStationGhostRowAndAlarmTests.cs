@@ -184,6 +184,17 @@ namespace Parsek.Tests
             Assert.Equal("___hover", ps[2].Name);
         }
 
+        /// <summary>A rival's map vessel stands in none of the own lists, so the strip needs a call of its own for it.</summary>
+        [Fact]
+        public void TheStripBeforeStockIndexOf_TakesTheRivalsToo()
+        {
+            const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+            MethodInfo strip = typeof(GhostMapPresence).GetMethod("RemoveAllGhostVesselsBeforeStockFly", flags);
+            MethodInfo rivals = typeof(GhostMapPresence).GetMethod("RemoveAllForeignGhostVessels", flags);
+            Assert.NotNull(rivals);
+            Assert.Contains(CallSites(strip), c => c.Value.Equals(rivals));
+        }
+
         // ----- alarm switch index strip (already fixed by GC-13; pinned here) -----
 
         [Fact]
