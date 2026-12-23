@@ -101,13 +101,22 @@ namespace Parsek
         internal static Quaternion? ResolveSpawnWorldRotation(
             Recording rec, ConfigNode vesselSnapshot, TrajectoryPoint? rotationPoint, CelestialBody body)
         {
-            Quaternion? surfaceRelative = TryGetPreferredSpawnRotationFrame(
-                rec, rotationPoint, out _, out Quaternion preferred, out _)
+            return SpawnCollisionDetector.ResolveSpawnWorldRotation(
+                vesselSnapshot, PreferredSurfaceRelativeRotation(rec, rotationPoint), ReadBodyRotation(body));
+        }
+
+        /// <summary>The same attitude in the body's own axes, before its rotation is applied. Pure.</summary>
+        internal static Quaternion? ResolveSurfaceRelativeSpawnRotation(
+            Recording rec, ConfigNode vesselSnapshot, TrajectoryPoint? rotationPoint)
+        {
+            return SpawnCollisionDetector.ResolveSpawnWorldRotation(
+                vesselSnapshot, PreferredSurfaceRelativeRotation(rec, rotationPoint), Quaternion.identity);
+        }
+
+        private static Quaternion? PreferredSurfaceRelativeRotation(Recording rec, TrajectoryPoint? rotationPoint)
+            => TryGetPreferredSpawnRotationFrame(rec, rotationPoint, out _, out Quaternion preferred, out _)
                 ? (Quaternion?)preferred
                 : null;
-            return SpawnCollisionDetector.ResolveSpawnWorldRotation(
-                vesselSnapshot, surfaceRelative, ReadBodyRotation(body));
-        }
 
         /// <summary>The box every spawn collision check of <paramref name="rec"/> tests
         /// (<see cref="SpawnCollisionDetector.BuildSpawnBox"/>).</summary>

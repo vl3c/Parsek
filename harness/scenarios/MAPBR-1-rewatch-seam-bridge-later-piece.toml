@@ -40,12 +40,19 @@ id = "MAPBR-1-rewatch-seam-bridge-later-piece"
 # leaves room for the few seconds between the coast's last conic instant and the reentry
 # leg's first sample.
 #
+# CHANGED 2026-12-22 (todo MAP-HEAD-LEG-END-BEFORE-ORBIT; read from the code, not yet flown): the
+# leg the ghost rides is now drawn in space up to the orbit after it (`Leg clipped: rec=M
+# kind=head ... inSpace=1`), so its end meets that orbit and the 70 to 124 km end-side bridge of the
+# earlier flights is gone. The later piece's candidate is proved by its end-side line reading that
+# the leg already meets its conic, or a bridge under 10 km (the seconds between the leg's last
+# sample and the conic's first instant).
+#
 # FAST-LANE CHECKLIST: 1 reuse - MRW-5's flight shape (a picture of the map needs its own
 # rewatch, MRW-5's contract is left unchanged); 2 no idle waits - explicit-UT WarpToUT at 1x;
 # 3 minimal dwells - 40 s per burn; 6 fail fast - retry none; 8 tier operator (MRW family).
 # =====================================================================================
 tier = "operator"
-description = "Map seam bridge on a later chain piece (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE) and the reentry leg ahead turned to its seam (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): MRW-5's B4 reentry flight on b2-lko-craft, then a Mission Rewatch in map view jumping to the next four moments; the burn leg the ghost rides opens a later chain piece and the bridge curve to the next conic is drawn from it (Seam bridge head leg on chain member, Seam bridge drawn on that member); op=stop restores the save."
+description = "Map seam bridge on a later chain piece (todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE) and the reentry leg ahead turned to its seam (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): MRW-5's B4 reentry flight on b2-lko-craft, then a Mission Rewatch in map view jumping to the next four moments; the burn leg the ghost rides opens a later chain piece and runs into the next conic (Seam bridge head leg on chain member, Leg clipped inSpace=1 on that member, its end meeting the conic; todo MAP-HEAD-LEG-END-BEFORE-ORBIT); op=stop restores the save."
 instanceProfile = "stock-minimal"
 tags = ["MAPBR-1", "rewatch", "far-watch", "map", "map-render", "seam-bridge", "kerbin", "mechjeb", "save-compare"]
 
@@ -122,9 +129,10 @@ committedTrees = { min = 1, max = 1 }
 required = [
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
-  # The head leg came from a later chain piece, and a bridge was drawn from that piece's leg.
+  # The head leg came from a later chain piece, is drawn in space and ends on the orbit after it.
   "\\[GhostMap\\] Seam bridge head leg on chain member: run=([0-9a-f]+) member=(?!\\1 )[0-9a-f]+ headUT=[0-9.]+",
-  "(?s)\\[GhostMap\\] Seam bridge head leg on chain member: run=[0-9a-f]+ member=([0-9a-f]+) .*?\\[GhostMap\\] Seam bridge drawn: rec=\\1 leg=[0-9]+ side=(start|end) [^\\n]*shape=hermite",
+  "(?s)\\[GhostMap\\] Seam bridge head leg on chain member: run=[0-9a-f]+ member=([0-9a-f]+) .*?\\[GhostMap\\] Leg clipped: rec=\\1 leg=[0-9]+ kind=head [^\\n]* inSpace=1",
+  "(?s)\\[GhostMap\\] Seam bridge head leg on chain member: run=[0-9a-f]+ member=([0-9a-f]+) .*?\\[GhostMap\\] Seam bridge (?:skipped \\(leg already meets conic\\): rec=\\1 leg=[0-9]+ side=end |drawn: rec=\\1 leg=[0-9]+ side=end [^\\n]*gapKm=[0-9]\\.[0-9] )",
   # MAP-FORWARD-ONESIDED-LEG-ROTATED: a forward leg after an orbit is turned to its seam, and
   # a turned leg's start-side bridge meets its conic (or needs only a short one, see forbidden).
   "\\[GhostMap\\] Forward leg turned to its seam: rec=[0-9a-f]+ leg=[0-9]+ \\[[0-9.]+,[0-9.]+\\] body=Kerbin seamUT=[0-9.]+ headUT=[0-9.]+ spinS=[0-9.]+ turnDeg=(?!0\\.00)[0-9]+\\.[0-9]{2}",

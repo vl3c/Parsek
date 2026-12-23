@@ -135,7 +135,8 @@ namespace Parsek
         /// mirror and render queue), and a hidden flag's renderer is disabled. The prefab's own
         /// material is never written. Returns how many renderers were painted.
         /// </summary>
-        private static int ApplyFlagDecals(ConfigNode partConfig, ConfigNode partNode, Transform modelRoot,
+        private static int ApplyFlagDecals(ConfigNode partConfig, ConfigNode partNode,
+            Transform packRoot, Transform modelRoot,
             Dictionary<Transform, Transform> cloneMap, string partName, uint persistentId)
         {
             List<FlagDecalGhostPlan> plans = ResolveFlagDecalPlans(partConfig, partNode);
@@ -165,7 +166,10 @@ namespace Parsek
 
                 for (int t = 0; t < plan.transformNames.Count; t++)
                 {
-                    Transform prefabTransform = FindTransformRecursive(modelRoot, plan.transformNames[t]);
+                    Transform prefabTransform = packRoot == null
+                        ? null : FindTransformRecursive(packRoot, plan.transformNames[t]);
+                    if (prefabTransform == null)
+                        prefabTransform = FindTransformRecursive(modelRoot, plan.transformNames[t]);
                     Transform ghostTransform;
                     if (prefabTransform == null || !cloneMap.TryGetValue(prefabTransform, out ghostTransform)
                         || ghostTransform == null)

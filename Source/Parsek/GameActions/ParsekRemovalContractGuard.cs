@@ -23,9 +23,10 @@ namespace Parsek
     /// guid: a removal is one Vessel instance, and both triggers fire for that instance. The
     /// guid alone is not enough, because a respawn with <c>preserveIdentity</c> (the ghost-chain
     /// tip, the stale-vessel restore, the failed-despawn restore) brings the same guid back on
-    /// a NEW Vessel instance, and a real loss of that one must reach stock. A save-file load
-    /// later may still find the target missing (<c>SpecificVesselParameter.OnLoad</c>): that is
-    /// the held-vessel identity question the todo keeps open.
+    /// a NEW Vessel instance, and a real loss of that one must reach stock. A load that
+    /// later finds the target missing (<c>SpecificVesselParameter.OnLoad</c>) is answered by
+    /// <c>ContractVesselIdentity</c> (the re-spawned vessel) and <c>ContractTargetHold</c> (one
+    /// the timeline still brings back).
     /// </summary>
     internal static class ParsekRemovalContractGuard
     {

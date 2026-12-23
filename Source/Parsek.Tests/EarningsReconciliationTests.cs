@@ -2816,19 +2816,32 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public void PostWalk_ScienceEarning_CaptureDatedRowsAtLateCareerUt_SecondsApart_KeepPlainWindows(bool captureDated)
+        [InlineData(true, 0.0)]
+        [InlineData(false, 199309719.53)] // a row from before the key, its flight ended 5.7 s later
+        [InlineData(false, 0.0)] // no recording to ask
+        public void PostWalk_ScienceEarning_CaptureDatedRowsAtLateCareerUt_SecondsApart_KeepPlainWindows(
+            bool captureDated, double recordingEndUt)
         {
             // POSTWALK-SCIENCE-WINDOW-FLOAT-SPAN, the owner's Moho 2 career: at UT 1.99e8 one
             // float step is 16 s, so two capture-dated rows 7 s apart both store a collapsed
             // span. Read as end-anchored, the later row's window widened back over the earlier
             // transmission (expected=65.7, observed=94.9 across 2 events). A capture-dated row
-            // keeps the plain window at its UT. The unflagged case pins the legacy shape the
-            // flag fixes (a row from before the key keeps it).
+            // keeps the plain window at its UT. A row from before the key is told apart by its
+            // recording: its UT is not the recording's end. With no recording to ask, the
+            // unflagged row keeps the legacy reading.
             const double temperatureUt = 199309706.8;
             const double seismicUt = 199309713.8;
             const string recId = "rec_moho_late_career";
+            if (recordingEndUt > 0.0)
+            {
+                RecordingStore.AddRecordingWithTreeForTesting(new Recording
+                {
+                    RecordingId = recId,
+                    VesselName = "Moho 2",
+                    ExplicitStartUT = 199300000.0,
+                    ExplicitEndUT = recordingEndUt
+                });
+            }
 
             var events = new List<GameStateEvent>
             {
@@ -2868,7 +2881,7 @@ namespace Parsek.Tests
             LedgerOrchestrator.ReconcilePostWalk(
                 events, new List<GameAction> { temperature, seismic }, utCutoff: null);
 
-            if (captureDated)
+            if (captureDated || recordingEndUt > 0.0)
             {
                 Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (post-walk, sci)"));
                 Assert.Contains(logLines, l =>
@@ -2885,6 +2898,42 @@ namespace Parsek.Tests
                     l.Contains("Earnings reconciliation (post-walk, sci)") &&
                     l.Contains("expected=65.7, observed=94.9"));
             }
+        }
+
+        [Fact]
+        public void PostWalk_ScienceEarning_EndDatedRowOfAShortFlight_KeepsItsSpanWindow()
+        {
+            // The mirror: a flight shorter than one float step also stores a collapsed span, but
+            // its end-dated row lies at the recording's end, so its earlier capture still counts.
+            const double endUt = 199309719.53;
+            const string recId = "rec_short_late_career";
+            RecordingStore.AddRecordingWithTreeForTesting(new Recording
+            {
+                RecordingId = recId, VesselName = "Hopper", ExplicitStartUT = endUt - 4.0, ExplicitEndUT = endUt
+            });
+            var row = new GameAction
+            {
+                UT = endUt,
+                Type = GameActionType.ScienceEarning,
+                RecordingId = recId,
+                SubjectId = "temperatureScan@MohoSrfLandedWesternLowlands",
+                Effective = true,
+                ScienceAwarded = 29.2f,
+                EffectiveScience = 29.2f,
+                Method = ScienceMethod.Transmitted,
+                StartUT = (float)(endUt - 4.0),
+                EndUT = (float)endUt
+            };
+            Assert.Equal(row.StartUT, row.EndUT);
+
+            LedgerOrchestrator.ReconcilePostWalk(
+                new List<GameStateEvent>
+                {
+                    MakeKeyedScienceChanged(endUt - 3.0, 1000.0, 1029.2, "ScienceTransmission", recordingId: recId)
+                },
+                new List<GameAction> { row }, utCutoff: null);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (post-walk, sci)"));
         }
 
         [Fact]

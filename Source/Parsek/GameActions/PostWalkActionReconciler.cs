@@ -934,8 +934,7 @@ namespace Parsek
 
             // Same NET-vs-GROSS basis correction as CompareLeg, over the hidden events: the
             // "would it have matched?" answer must use the numbers the compare would use.
-            if (leg.EventType == GameStateEventType.ScienceChanged
-                || leg.EventType == GameStateEventType.FundsChanged)
+            if (IsConverterFoldLeg(leg.EventType))
             {
                 var fold = ComputeConverterFold(
                     action, leg, windowStartUt, windowEndUt,
@@ -1286,18 +1285,20 @@ namespace Parsek
                 }
             }
 
-            // The observed science / funds delta is NET of any query-family strategy leg
+            // The observed resource delta is NET of any query-family strategy leg
             // (Patents Licensing, Fundraising Campaign and siblings mutate the
             // CurrencyModifierQuery in place, so a take or a yield rides in on the event under
             // the transaction's own reason), while every expected figure is the configured
             // GROSS award and the leg is its own row. Gross the observed side back up, exactly
             // as the KSC door does for science (LedgerOrchestrator.ComputePendingRecentKscScienceCredit).
-            if (observedCount > 0
-                && (leg.EventType == GameStateEventType.ScienceChanged
-                    || leg.EventType == GameStateEventType.FundsChanged))
+            // For reputation both sides are post-curve: the expected figure is the award's
+            // EffectiveRep and the leg folds by its own EffectiveRep, not its nominal.
+            if (observedCount > 0 && IsConverterFoldLeg(leg.EventType))
             {
-                string resourceLabel = leg.EventType == GameStateEventType.FundsChanged
-                    ? "funds" : "science";
+                string resourceLabel =
+                    leg.EventType == GameStateEventType.FundsChanged ? "funds"
+                    : leg.EventType == GameStateEventType.ReputationChanged ? "reputation"
+                    : "science";
                 var fold = ComputeConverterFold(
                     action, leg, observedWindowStartUt, observedWindowEndUt,
                     actions, events, utCutoff, livePruneThreshold, hiddenTimeline: false);
@@ -1351,13 +1352,22 @@ namespace Parsek
             if (observedCount == 0)
             {
                 // GameStateRecorder drops a reputation change under its capture threshold, so
-                // a smaller expected delta can never have an observed event to pair with.
-                if (IsUnobservableReputationLeg(leg.EventType, leg.ReasonKey, aggregate.Expected))
+                // a smaller expected delta can never have an observed event to pair with. Stock
+                // fires one event for an award and the strategy leg on it, so the delta that has
+                // to clear the threshold is their sum.
+                double expectedOnEvent = aggregate.Expected + SumReputationLegsOnAwardEvent(
+                    action, leg, observedWindowStartUt, observedWindowEndUt, actions, utCutoff);
+                if (IsUnobservableReputationLeg(leg.EventType, leg.ReasonKey, aggregate.Expected)
+                    || IsUnobservableReputationLeg(leg.EventType, leg.ReasonKey, expectedOnEvent))
                 {
                     ParsekLog.VerboseRateLimited(Tag, warnKeyPrefix + ":below-capture-threshold",
                         $"Post-walk {legTag} leg skipped: {action.Type} {aggregate.ContributorLabel} " +
                         $"expected={expectedLabel} keyed '{leg.ReasonKey}' is below the " +
-                        "ReputationChanged capture threshold, so no event is recorded for it");
+                        "ReputationChanged capture threshold, so no event is recorded for it" +
+                        (expectedOnEvent != aggregate.Expected
+                            ? " (with its strategy converter leg: " +
+                                expectedOnEvent.ToString("F1", CultureInfo.InvariantCulture) + ")"
+                            : ""));
                     return PostWalkCompareResult.Skipped;
                 }
 
@@ -1521,11 +1531,14 @@ namespace Parsek
         /// and the widened window would take in a neighbouring transmission of another row
         /// (todo POSTWALK-SCIENCE-WINDOW-FLOAT-SPAN). Only the observed window reads this;
         /// the recording-scope check of an untagged event keeps the reconstructed span,
-        /// which contains the row's UT.
+        /// which contains the row's UT. A row from before the saved flag says the same when it
+        /// is dated away from its recording's end
+        /// (<see cref="IsUnflaggedCaptureDatedScienceRow"/>).
         /// </summary>
         private static bool KeepsPlainCaptureDatedScienceWindow(GameAction action)
         {
-            if (action == null || !action.ScienceCaptureDated)
+            if (action == null
+                || (!action.ScienceCaptureDated && !IsUnflaggedCaptureDatedScienceRow(action)))
                 return false;
 
             ParsekLog.VerboseRateLimited(Tag,
@@ -1533,6 +1546,24 @@ namespace Parsek
                 $"Post-walk science window: {ActionIdForPostWalk(action)} capture-dated " +
                 $"recording={action.RecordingId ?? "(null)"} ut={FormatFixed3(action.UT)} - plain window at its UT");
             return true;
+        }
+
+        /// <summary>
+        /// True for a science row with no <see cref="GameAction.ScienceCaptureDated"/> flag
+        /// (written before the key) that was still dated at its capture: its float span holds one
+        /// value, as a capture-dated row's does, and its exact UT is not its recording's end,
+        /// where every end-dated row lies. An end-dated row of a flight shorter than one float
+        /// step also holds one value and answers false here by its UT.
+        /// </summary>
+        private static bool IsUnflaggedCaptureDatedScienceRow(GameAction action)
+        {
+            if (string.IsNullOrEmpty(action.RecordingId)
+                || float.IsNaN(action.StartUT) || action.StartUT != action.EndUT)
+                return false;
+            var rec = RecordingStore.FindRecordingById(action.RecordingId);
+            // A recording with no known end (0) says nothing about the row.
+            return rec != null && rec.EndUT > 0.0
+                && Math.Abs(action.UT - rec.EndUT) > PostWalkReconcileEpsilonSeconds;
         }
 
         private static bool TryGetScienceReconcileWindow(
@@ -1918,8 +1949,13 @@ namespace Parsek
         /// Pure: classifies a ledger row as a query-family strategy leg of the leg's
         /// resource. Science: a converter-sourced StrategyScienceDebit (take, its Cost) or a
         /// StrategyScienceCredit (yield). Funds: a StrategyConverter-sourced FundsSpending
-        /// (take, its FundsSpent) or a Strategy-sourced FundsEarning (yield). False for any
-        /// other row or resource.
+        /// (take, its FundsSpent) or a Strategy-sourced FundsEarning (yield). Reputation: a
+        /// StrategyConverter-sourced ReputationPenalty (take) or a Strategy-sourced
+        /// ReputationEarning (yield), each by its EffectiveRep, the pool movement stock's
+        /// curve made of it: the reputation events and expected figures are post-curve too. A
+        /// yield whose event the recorder drops is none
+        /// (<see cref="IsReputationYieldInARecordedEvent"/>). False for any other row or
+        /// resource.
         /// </summary>
         internal static bool TryClassifyConverterLeg(
             GameAction row, GameStateEventType eventType, out bool isTake, out double amount)
@@ -1960,17 +1996,94 @@ namespace Parsek
                         return true;
                     }
                     return false;
+                case GameStateEventType.ReputationChanged:
+                    if (row.Type == GameActionType.ReputationPenalty
+                        && row.RepPenaltySource == ReputationPenaltySource.StrategyConverter)
+                    {
+                        isTake = true;
+                        amount = -(double)row.EffectiveRep;
+                        return true;
+                    }
+                    if (row.Type == GameActionType.ReputationEarning
+                        && row.RepSource == ReputationSource.Strategy
+                        && IsReputationYieldInARecordedEvent(row))
+                    {
+                        amount = row.EffectiveRep;
+                        return true;
+                    }
+                    return false;
                 default:
                     return false;
             }
         }
 
+        private static bool IsConverterFoldLeg(GameStateEventType eventType)
+        {
+            return eventType == GameStateEventType.ScienceChanged
+                || eventType == GameStateEventType.FundsChanged
+                || eventType == GameStateEventType.ReputationChanged;
+        }
+
         /// <summary>
-        /// The query-family strategy legs a science or funds comparison's observed side must
+        /// Pure: whether a reputation yield is inside an event the recorder kept. A yield on a
+        /// reputation award shares the award's event: stock's <c>Reputation.AddReputation</c>
+        /// moves the pool by the award, runs the query, and
+        /// <c>Reputation.OnCurrenciesModified</c> adds the yield and fires the first
+        /// OnReputationChanged of the two, which carries both. A yield on a funds or science
+        /// award (Appreciation Campaign, Open-Source Tech Program) fires an event of its own,
+        /// and <see cref="GameStateRecorder"/> drops one under its threshold.
+        /// </summary>
+        private static bool IsReputationYieldInARecordedEvent(GameAction row)
+        {
+            return IsOnReputationAward(row)
+                || !GameStateRecorder.IsReputationDeltaBelowThreshold(row.EffectiveRep);
+        }
+
+        private static bool IsOnReputationAward(GameAction row)
+        {
+            ConversionCause cause;
+            return ConversionCause.TryParse(row.ConversionCause, out cause)
+                && cause.SourcePool == StockPool.Reputation;
+        }
+
+        /// <summary>
+        /// The signed effective reputation of the converter legs that share this comparison's
+        /// award event: the takes, and a yield on a reputation award. Read when no event was
+        /// recorded at all, so nothing can be attributed through one; the rows count by moment
+        /// and recording tag.
+        /// </summary>
+        private static double SumReputationLegsOnAwardEvent(
+            GameAction owner, PostWalkLeg leg, double windowStartUt, double windowEndUt,
+            IReadOnlyList<GameAction> actions, double? utCutoff)
+        {
+            double sum = 0.0;
+            if (leg.EventType != GameStateEventType.ReputationChanged || actions == null)
+                return sum;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var row = actions[i];
+                if (row == null
+                    || !TryClassifyConverterLeg(row, leg.EventType, out bool isTake, out double amount)
+                    || (!isTake && !IsOnReputationAward(row)))
+                    continue;
+                double momentUt = LedgerHeldWindow.CaptureMomentUT(row);
+                if (momentUt < windowStartUt || momentUt > windowEndUt) continue;
+                if (utCutoff.HasValue && row.UT > utCutoff.Value) continue;
+                if (!string.IsNullOrEmpty(row.RecordingId) && !string.IsNullOrEmpty(owner.RecordingId)
+                    && !string.Equals(row.RecordingId, owner.RecordingId, StringComparison.Ordinal))
+                    continue;
+                sum += isTake ? -amount : amount;
+            }
+            return sum;
+        }
+
+        /// <summary>
+        /// The query-family strategy legs a comparison's observed side must
         /// be grossed back up through (<see cref="TryClassifyConverterLeg"/> names them).
         /// <para>
         /// The rows carry no reason key, so each is ATTRIBUTED through the event it rode on:
-        /// a positive event of the leg's resource within the coalesce epsilon of the row, with
+        /// a positive event of the leg's resource (for reputation, of either sign: a strategy also
+        /// changes a contract's reputation penalty) within the coalesce epsilon of the row, with
         /// a compatible recording tag (equal, or either side untagged). The row folds in only
         /// when at least one such event is counted by THIS comparison
         /// (<see cref="IsComparisonObservedEvent"/>) and every such event is: a same-UT
@@ -1978,7 +2091,7 @@ namespace Parsek
         /// ambiguous, and it is left out (<see cref="ConverterFold.Ambiguous"/>)
         /// rather than gross two comparisons up with one leg. Reads nothing but its
         /// inputs and the current-timeline visibility filter the observed side uses.
-        /// Reputation and other legs return an empty fold.
+        /// Any other leg returns an empty fold.
         /// </para>
         /// </summary>
         internal static ConverterFold ComputeConverterFold(
@@ -1995,8 +2108,7 @@ namespace Parsek
             var fold = new ConverterFold();
             if (owner == null || actions == null || events == null || events.Count == 0)
                 return fold;
-            if (leg.EventType != GameStateEventType.ScienceChanged
-                && leg.EventType != GameStateEventType.FundsChanged)
+            if (!IsConverterFoldLeg(leg.EventType))
                 return fold;
 
             for (int i = 0; i < actions.Count; i++)
@@ -2016,7 +2128,8 @@ namespace Parsek
                 {
                     var e = events[j];
                     if (e.eventType != leg.EventType) continue;
-                    if (!(e.valueAfter > e.valueBefore)) continue;
+                    if (!(e.valueAfter > e.valueBefore)
+                        && leg.EventType != GameStateEventType.ReputationChanged) continue;
                     if (Math.Abs(e.ut - LedgerHeldWindow.CaptureMomentUT(row)) > PostWalkReconcileEpsilonSeconds) continue;
                     if (!IsEventInTimelineMode(e, livePruneThreshold, hiddenTimeline)) continue;
                     string eventTag = e.recordingId ?? "";
