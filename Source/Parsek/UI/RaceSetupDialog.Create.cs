@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace Parsek
 {
     /// <summary>The Create pages (multiplayer plan R1-15), and the parts they share with the Join pages.</summary>
-    internal sealed partial class RaceSetupDialog
+    internal partial class RaceSetupDialog
     {
         // One left edge for every field and switch of a page, also inside a scroll list.
         private const float RowWidth = 440f, FieldWidth = 300f;

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Parsek
 {
     /// <summary>The Join pages (multiplayer plan R1-17).</summary>
-    internal sealed partial class RaceSetupDialog
+    internal partial class RaceSetupDialog
     {
         private readonly RaceJoinForm join = new RaceJoinForm();
         private string joinAnswer = " ";
