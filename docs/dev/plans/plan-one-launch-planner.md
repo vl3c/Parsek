@@ -152,7 +152,9 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    section 8, H1 to H5, row R9b). For H2: leave the real A at most one A lap before the window; the
    rest of a lap is no longer spent at the edge.
 3. A planet and its own moon: the whole path turned (same plan, section 10, its six conditions).
-   Minmus has its own rule: the tilt is corrected on the way.
+   Tilted moons (Minmus, Pol, Gilly, Bop) have their own rule: one burn on the way corrects the tilt,
+   not in the low orbit (owner, 2026-12-23 21:52Z, "mid-flight correction burn?"). In the simulator's
+   model it costs at most 41 m/s for Minmus, 130 Pol, 160 Gilly, 560 Bop from a low orbit round the planet.
 4. Shorter waits, one lap for every kind: whole turns round the Sun left out
    (`plan-reaim-two-arc-trips.md` step 5, lane on `moho2-landing-stock`), and waits round one planet.
 5. Landings at the other planet for flights that leave a moon (`plan-reaim-moon-launch.md`; its
@@ -165,6 +167,11 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    on a path aimed so that the second one is in place on arrival. Items 3 and 5 together.
 10. Two ships of one mission that part and meet again (a lander and its mother ship): they stay together
     as recorded, so laps are added or trimmed for both at once.
+
+11. A direct landing on a moon of another planet: the Mun, Ike and Jool's five moons always show their
+    planet the same side, so once the moon is in place its landing place is too. Gilly and Minmus turn on
+    their own, so there the recorded way in is turned to the landing place, as at Moho (item 1). The
+    second half is a reading of the Moho rule, not the owner's words.
 
 Items 9 and 10 were decided on 2026-12-23 (21:33Z "sounds good", 21:49Z "35-38 look good"), with the two
 cases added to step 6 below: examples 35 to 38 of the simulator, for loops and routes alike.

@@ -265,7 +265,8 @@ decisions behind it.
 - 12-23 19:15 a loop between two stations waits until they line up; if they never do, only B is timed.
 - 12-20 14:43 A to B to C waits docked at B until C is in place, without a limit.
 - 12-23 17:08 a planet and its own moon: the whole path is turned to where the moon is now.
-- 12-23 20:02 to 20:07 Minmus and back: tilt corrected on the way, at most 41 m/s, no 2% limit. 12-22
+- 12-23 20:02 to 20:07 Minmus and back: tilt corrected on the way, at most 41 m/s, no 2% limit. 21:52
+  the same burn on the way for Bop and Pol, and Gilly with them. 12-22
   18:03 a loop from Minmus leaves when Minmus is back in place, once per window.
 - 12-23 20:19 to 20:29 waits between planets: turn, laps in a flown orbit, aim, the edge last. For
   routes he said never at the edge; the rules file reads that together with "the same rules" (21:04) as
@@ -291,7 +292,8 @@ decisions behind it.
 - 12-16 (O10) all waits are solved once, up front, each in its most natural place.
 
 My reading of the above, not ruled in so many words: a route with a Duna depot and then a landing waits
-docked at the depot; the start station pays the extra fuel of an aimed trip.
+docked at the depot; the start station pays the extra fuel of an aimed trip; a direct landing on Gilly or
+Minmus from another planet turns the recorded way in, as at Moho.
 
 Looped missions:
 
