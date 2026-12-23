@@ -419,7 +419,9 @@ from the decompiled Waterfall 0.11:
   effects that Waterfall shows only close up (shimmer) stop past 1 km, and a ghost hidden by zone or warp
   has its plumes off. `Waterfall plume cost:` logs the measured time per ghost every 10 s; the in-game
   test `ManyLitGhostsCostStaysUnderTheLimit` measures 100 lit engines.
-- A ghost's plume moves with it at a chain seam, starts at the engine's power after a loop or a hidden
+- A mesh of the plume model the config pack turned off with a brightness of 0 (`CylinderMesh` in about half
+  the packs' core effects) is not drawn: Waterfall draws it black every frame.
+- A ghost's plume moves with it at a chain seam (a spool up or an ignition flash runs on), starts at the engine's power after a loop or a hidden
   stretch, and is skipped by the distance fidelity pass (`Waterfall_FX_` subtrees).
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)

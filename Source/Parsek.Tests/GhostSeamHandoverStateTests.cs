@@ -210,7 +210,7 @@ namespace Parsek.Tests
             { typeof(GhostWaterfallPlumes), "sets:Built usesAir:Built hidden:Carry hdr:Carry ticks:LogOnce worstTicks:LogOnce frames:LogOnce written:LogOnce lastReport:LogOnce" },
             { typeof(WaterfallPlumeSet), "snap:Redriven anyVisible:Redriven random:Redriven partPersistentId:Built partName:Built plan:Built controllers:Built instances:Built materials:Built sorted:Built mixedBlend:Built" },
             { typeof(WaterfallPlumeController), "values:Redriven eventReady:Redriven eventTime:Redriven plan:Built engine:Built rcs:Built nozzles:Built engineModuleIndex:Built rcsModuleIndex:Built speedX:Built speedY:Built seed:Built" },
-            { typeof(WaterfallPlumeInstance), "groupHidden:Redriven groupStale:Redriven visible:Redriven hidden:Redriven plan:Built index:Built lightScale:Built root:Built intensity:Built others:Built plainRenderers:Built plainLights:Built" },
+            { typeof(WaterfallPlumeInstance), "groupHidden:Redriven groupStale:Redriven visible:Redriven hidden:Redriven plan:Built index:Built lightScale:Built root:Built intensity:Built others:Built plainRenderers:Built plainLights:Built plain:Built" },
             { typeof(WaterfallPlumeDrive), "last:Redriven written:Redriven drawn:Redriven plan:Built transform:Built renderer:Built material:Built light:Built propertyId:Built initial:Built" },
             { typeof(ColorChangerGhostInfo), "peakCharIntensity:Reset partPersistentId:Built shaderProperty:Built isCabinLight:Built isAblationChar:Built materials:Built throttleGlow:Built throttleGlowUnder:Built" },
             { typeof(HeatGhostInfo), "partPersistentId:Built transforms:Built materialStates:Built nozzleGlows:Built throttleGlowsOnly:Built heatClipMissing:Built" },

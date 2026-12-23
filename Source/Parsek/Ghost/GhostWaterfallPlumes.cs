@@ -36,6 +36,9 @@ namespace Parsek
         /// <summary>Its renderers and lights no intensity drive switches; hidden and shown whole.</summary>
         public List<Renderer> plainRenderers = new List<Renderer>();
         public List<Light> plainLights = new List<Light>();
+        /// <summary>It has some of those, which stay on the screen while every intensity drive is dark:
+        /// their drives keep writing.</summary>
+        public bool plain;
         /// <summary>By drive group: hidden by an intensity drive, and missed an update while hidden.</summary>
         public bool[] groupHidden = new bool[0];
         public bool[] groupStale = new bool[0];
@@ -399,7 +402,7 @@ namespace Parsek
             {
                 WaterfallPlumeDrive drive = instance.others[d];
                 int group = drive.plan.group;
-                if (!visible || instance.groupHidden[group])
+                if ((!visible && !instance.plain) || instance.groupHidden[group])
                 {
                     instance.groupStale[group] = true;
                     continue;
@@ -411,7 +414,7 @@ namespace Parsek
                 if (drive.plan.target == WaterfallDriveTarget.LightFloat) value.x *= instance.lightScale;
                 if (Write(drive, value, true)) written++;
             }
-            if (visible)
+            if (visible || instance.plain)
                 for (int g = 0; g < instance.groupStale.Length; g++)
                     if (!instance.groupHidden[g]) instance.groupStale[g] = false;
             return written;
@@ -512,13 +515,13 @@ namespace Parsek
                 drive.drawn = false;
             }
             for (int d = 0; d < instance.others.Length; d++) instance.others[d].written = false;
-            if (instance.plainRenderers.Count > 0 || instance.plainLights.Count > 0) ShowPlain(instance, false);
+            if (instance.plain) ShowPlain(instance, false);
         }
 
         private static void Show(WaterfallPlumeInstance instance)
         {
             instance.hidden = false;
-            if (instance.plainRenderers.Count > 0 || instance.plainLights.Count > 0) ShowPlain(instance, true);
+            if (instance.plain) ShowPlain(instance, true);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

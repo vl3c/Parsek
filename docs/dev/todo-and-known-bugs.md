@@ -31,6 +31,8 @@ Left out on purpose, each named in the `Waterfall plume plan` log line of the pa
 - An engine started again after a cut to zero throttle shows its ignition flash again, because the recording holds its power and not its on / off switch. Gimbal-driven bends stay straight.
 - The Space Center view and the VAB preview keep the particle flame, as Waterfall itself draws only in flight.
 
+Flights: MC-1 `2026-12-23_0012` PARSEK-FAIL (8 of 10 pass, 1 designed skip). Driving 100 lit engines took 0.64 ms a frame. The failing cell counted meshes the config packs turn off with a brightness of 0 (drawn black by Waterfall too; the ghost now leaves them out) and lit engines of a recording with no engine event (a debris rule the test did not allow for). A fresh MC-1 and PP-8 are owed.
+
 ---
 
 ## LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END: a recording looped on its own may show no ghost from its second pass on [FILED 2026-12-22 by the reviewer of PR 3461; OPEN; read from the code, NOT yet seen in game; flight scene]

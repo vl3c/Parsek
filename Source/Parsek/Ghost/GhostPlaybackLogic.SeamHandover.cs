@@ -113,10 +113,15 @@ namespace Parsek
             // Dust in the air and the entry glow are driven from the trajectory every frame: they
             // run on instead of starting again from nothing.
             state.launchDustInfo = null;
+            // A plume goes on where it was: an engine still spooling up keeps its ramp, and an
+            // ignition flash plays to its end.
+            GhostWaterfallPlumes plumes = state.waterfallPlumes;
+            state.waterfallPlumes = null;
 
             ResetForLoopCycle(state, -1);
 
             state.launchDustInfo = dust;
+            state.waterfallPlumes = plumes;
             if (state.reentryFxInfo != null) state.reentryFxInfo.lastIntensity = reentryIntensity;
             state.visualFxSuppressed = visualFxSuppressed;
             state.rcsSuppressed = rcsSuppressed;

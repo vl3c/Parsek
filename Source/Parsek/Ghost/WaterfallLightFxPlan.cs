@@ -149,7 +149,7 @@ namespace Parsek
         internal const float MinimumEffectIntensity = 0.005f;
 
         /// <summary>Waterfall <c>WaterfallConstants.ShaderPropertyHideFloatNames</c>.</summary>
-        private static readonly string[] HideFloatNames = { "_Brightness", "_Intensity", "_Strength" };
+        internal static readonly string[] HideFloatNames = { "_Brightness", "_Intensity", "_Strength" };
 
         // Waterfall modifier node names the ghost does not model; an effect carrying one of
         // them is left out (named in the skip reason).

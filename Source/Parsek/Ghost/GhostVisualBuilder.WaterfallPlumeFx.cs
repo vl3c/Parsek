@@ -79,8 +79,7 @@ namespace Parsek
                 for (int e = 0; e < plan.effects.Count; e++)
                 {
                     WaterfallEffectPlan look = plan.effects[e].look;
-                    GameObject modelPrefab = GameDatabase.Instance != null
-                        ? GameDatabase.Instance.GetModelPrefab(look.modelPath) : null;
+                    GameObject modelPrefab = FindWaterfallModel(look.modelPath);
                     if (modelPrefab == null) { noModel++; continue; }
                     bool shaders = true;
                     for (int m = 0; m < look.materials.Count && shaders; m++)
@@ -279,10 +278,27 @@ namespace Parsek
                 if (instance.intensity[d].light != null) switchedLights.Add(instance.intensity[d].light);
             }
             foreach (Renderer r in modelTransform.GetComponentsInChildren<Renderer>(true))
-                if (r.enabled && !switchedRenderers.Contains(r)) instance.plainRenderers.Add(r);
+            {
+                if (!r.enabled || switchedRenderers.Contains(r)) continue;
+                // A config pack turns off a mesh of the model it has no use for with a brightness of
+                // 0. Waterfall draws it black every frame; the ghost leaves it out.
+                if (IsBuiltDark(r.sharedMaterial)) r.enabled = false;
+                else instance.plainRenderers.Add(r);
+            }
             foreach (Light l in modelTransform.GetComponentsInChildren<Light>(true))
                 if (l.enabled && !switchedLights.Contains(l)) instance.plainLights.Add(l);
+            instance.plain = instance.plainRenderers.Count > 0 || instance.plainLights.Count > 0;
             return instance;
+        }
+
+        private static bool IsBuiltDark(Material material)
+        {
+            if (material == null) return false;
+            foreach (string name in WaterfallLightFxPlan.HideFloatNames)
+                if (material.HasProperty(name)
+                    && material.GetFloat(name) < WaterfallLightFxPlan.MinimumEffectIntensity)
+                    return true;
+            return false;
         }
 
         // The integrators' constructors: the transform, renderer, material property or light each

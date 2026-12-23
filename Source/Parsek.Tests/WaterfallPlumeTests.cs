@@ -438,6 +438,55 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AChainSeam_LeavesThePlumeWhereItWas()
+        {
+            var engine = new EngineGhostInfo();
+            WaterfallPlumeModulePlan plan = Terrier();
+            plan.controllers[1].responseRateUp = 1f;
+            WaterfallPlumeSet set = Build(plan, engine);
+            var state = new GhostPlaybackState
+            {
+                engineInfos = new Dictionary<ulong, EngineGhostInfo> { { 1UL, engine } },
+                waterfallPlumes = GhostWaterfallPlumes.From(new List<WaterfallPlumeSet> { set }),
+            };
+            WaterfallPlumeEval.Update(set, Frame());
+            engine.currentPower = 1f;
+            for (int i = 0; i < 10; i++) WaterfallPlumeEval.Update(set, Frame());
+            Near(0.2, set.controllers[1].values[0]);
+
+            GhostPlaybackLogic.ResetHandedOverNumbers(state);
+            Assert.NotNull(state.waterfallPlumes);
+            engine.currentPower = 1f;
+            WaterfallPlumeEval.Update(set, Frame());
+            Near(0.22, set.controllers[1].values[0]);
+        }
+
+        [Fact]
+        public void AMeshNoIntensityDrives_IsStillDrivenWhileTheRestIsDark()
+        {
+            // The mesh stays on the screen, so a length or a colour that follows the throttle must
+            // reach it at shutdown too.
+            ConfigNode t = UpperTemplate();
+            ConfigNode length = Modifier("SCALEMODIFIER", "throttle", "REPLACE", "Core");
+            foreach (string axis in new[] { "xCurve", "yCurve", "zCurve" })
+                length.AddNode(Curve(axis, "0 0 1 1", "1 1 1 1"));
+            t.GetNodes("EFFECT")[0].AddNode(length);
+            foreach (bool plain in new[] { true, false })
+            {
+                var engine = new EngineGhostInfo { currentPower = 1f };
+                WaterfallPlumeSet set = Build(WaterfallPlumePlan.ParseModule(TerrierModule(), null, Library(t)), engine);
+                set.instances[0].plain = plain;
+                WaterfallPlumeEval.Update(set, Frame());
+                WaterfallPlumeDrive core = set.instances[0].others.Single(d => d.plan.transformName == "Core");
+                Near(1, core.last.x);
+                engine.currentPower = 0f;
+                for (int i = 0; i < 3; i++) WaterfallPlumeEval.Update(set, Frame());
+                Assert.False(set.anyVisible);
+                Near(plain ? 0 : 1, core.last.x);
+            }
+        }
+
+        [Fact]
         public void TheControllers_ReadTheInfosOfTheirOwnModules()
         {
             var second = new EngineGhostInfo { partPersistentId = 7u, moduleIndex = 1 };

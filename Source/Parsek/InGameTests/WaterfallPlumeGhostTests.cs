@@ -128,6 +128,8 @@ namespace Parsek.InGameTests
                 {
                     GhostPlaybackState state = ghost.State;
                     if (state.waterfallPlumes == null) { particleParts.Add(name); continue; }
+                    // A recording with no engine event at all plays its engines running (debris boosters).
+                    SetPower(ghost, false);
                     GhostPlaybackLogic.UpdateWaterfallPlumes(state);
                     if (LitRenderers(state) > 0) failures.Add(name + ": lit before ignition");
                     SetPower(ghost, true);

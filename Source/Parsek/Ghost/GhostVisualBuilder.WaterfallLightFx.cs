@@ -17,6 +17,14 @@ namespace Parsek
         /// <summary>The object name Waterfall gives an effect instance: <c>Waterfall_FX_{name}_{i}</c>.</summary>
         internal const string WaterfallFxObjectPrefix = "Waterfall_FX_";
 
+        // Waterfall's shared template nodes by templateName and its effect models by path. The game's
+        // own lookups walk every config and every model, once an effect of every part of every ghost
+        // built. The node itself is kept, so a parent another part rewrites in it is still read.
+        private static readonly Dictionary<string, ConfigNode> waterfallTemplateCache =
+            new Dictionary<string, ConfigNode>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, GameObject> waterfallModelCache =
+            new Dictionary<string, GameObject>(StringComparer.Ordinal);
+
         // The light effect plan of each part, parsed once per part name (prefab config never
         // changes after the game loads). Cleared with ClearAnimateHeatCache.
         private static readonly Dictionary<string, WaterfallLightFxPartPlan> waterfallLightFxPlanCache =
@@ -110,12 +118,26 @@ namespace Parsek
 
         private static ConfigNode FindWaterfallTemplate(string templateName)
         {
-            if (GameDatabase.Instance == null) return null;
+            if (GameDatabase.Instance == null || string.IsNullOrEmpty(templateName)) return null;
+            if (waterfallTemplateCache.TryGetValue(templateName, out ConfigNode known)) return known;
             ConfigNode[] nodes = GameDatabase.Instance.GetConfigNodes(WaterfallLightFxPlan.TemplateLibraryNodeName);
             if (nodes == null) return null;
             for (int i = 0; i < nodes.Length; i++)
-                if (nodes[i] != null && nodes[i].GetValue("templateName") == templateName) return nodes[i];
+                if (nodes[i] != null && nodes[i].GetValue("templateName") == templateName)
+                {
+                    waterfallTemplateCache[templateName] = nodes[i];
+                    return nodes[i];
+                }
             return null;
+        }
+
+        private static GameObject FindWaterfallModel(string modelPath)
+        {
+            if (GameDatabase.Instance == null || string.IsNullOrEmpty(modelPath)) return null;
+            if (waterfallModelCache.TryGetValue(modelPath, out GameObject known) && known != null) return known;
+            GameObject model = GameDatabase.Instance.GetModelPrefab(modelPath);
+            if (model != null) waterfallModelCache[modelPath] = model;
+            return model;
         }
 
         /// <summary>
@@ -186,8 +208,7 @@ namespace Parsek
             for (int e = 0; e < plan.effects.Count; e++)
             {
                 WaterfallEffectPlan effect = plan.effects[e];
-                GameObject modelPrefab = GameDatabase.Instance != null
-                    ? GameDatabase.Instance.GetModelPrefab(effect.modelPath) : null;
+                GameObject modelPrefab = FindWaterfallModel(effect.modelPath);
                 if (modelPrefab == null)
                 {
                     missingModels++;
