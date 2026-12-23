@@ -1162,11 +1162,18 @@ Each background vessel refreshes its cache (a full tail guess) every 5 s, now wi
 
 ---
 
-## ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP: asteroid capture and looped tails that cross more than one SOI are not checked [FILED 2026-11-21 (gameplay edge-case review); OPEN]
+## ~~ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP~~: asteroid capture and looped tails that cross more than one SOI are not checked [FILED 2026-11-21 (gameplay edge-case review); CLOSED 2026-12-22 (1.0.6), branch `claude/loop-checks-local`: one of three tail shapes was wrong and is FIXED (a stage that passes Ike on its way down to Duna), the rest checked and correct; xUnit `MultiSoiLoopTailTests`, in-game `LoopTailPastMoonInGameTest` (lane LT-4, flight owed)]
 
-Not traced: a tail that meets a captured asteroid or comet, and a looped replay whose predicted path changes body (the R4b planet turn applies only to a path that ends on the ground of the body it started on).
+**Asked:** a tail that meets a captured asteroid or comet, and a looped replay whose predicted path changes body.
 
----
+**Looped tails over more than one SOI.** Three committed fixtures hold one; `MultiSoiLoopTailTests` loops each with the real mission builder and measures the gap where the path changes body, with the moon where it is at that instant.
+- `duna3-landing-stock` 27c66011: Duna, Ike, Duna, Destroyed. **Wrong, fixed.** The two Duna legs ended on Duna's ground, so R4b turned them with the planet by the replay offset (-172.45 deg on the first loop); the Ike leg between them did not end on Ike and was drawn unturned round Ike where Ike is now. Entering and leaving Ike's sphere, the ghost, its map line and its icon jumped about 2,000 km, close to two Ike SOI radii. Ike goes round and turns once in Duna's own day, so the turn of Duna's ground is also the turn of Ike: `GhostPlaybackLogic.ResolveTailTurnBody` now turns a leg flown past a moon between two such legs with the planet when that moon stands over the ground (`IsStandingMoon`, orbit and spin within 1e-5 of the day). The map takes the planet's body-fixed shift for it (`ResolveMapTailPlanetTurnSeconds`), because the moon alone reads as orbit-only and its shift would undo the turn. What is left is at most about 0.3 of Ike's SOI, from Ike's uneven speed on its e=0.03 orbit.
+  - In game: `LoopTailPastMoonInGameTest` draws this stage one loop later through the real flight positioner over stock's own Duna and Ike, with the path as recorded as the control (category `LoopTailTurn`, lane LT-4). A dropped stage has no map line or map icon of its own, so the flight ghost is where a player sees it.
+- `mun-landing-recorded-v4` 308510df: Kerbin, Mun, Destroyed on the Mun. Correct: the loop is locked to the Mun and to Kerbin's rotation, and the legs meet within 40 km.
+- `moho2-landing-stock` b3f026e6: Moho, then 60 s round the Sun, ending in orbit. Correct by the ruling that an orbiting tail is not turned: it is drawn as recorded, like the ship's own recorded legs in that loop.
+- A moon that moves over the ground (the Mun over Kerbin) gives no turn both legs share, and a leg that opens the tail continues the flight recorded before it: both stay unturned. Of the stock moons only Ike stands still.
+
+**Asteroid or comet: nothing to fix.** A predicted tail is a path on rails, and on rails stock collides nothing with a rock, so a tail passing one plays as stock would fly it. A rock is recorded only from the moment the Klaw grabs it (flight recorder design 12.9.11), and from then it is part of the ship's own recording, so a captured rock is never a separate thing a tail could meet. A released rock gets its own recording, is never debris and never a Re-Fly slot. Lanes AST-1 to AST-4 fly the grab, the release, a mining route and a Re-Fly.
 
 ## RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT: a separation the player leaves the flight from at once loses its Re-Fly rewind point [OPEN: the exit to the main menu]
 

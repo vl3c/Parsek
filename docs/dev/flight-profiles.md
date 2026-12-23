@@ -34,7 +34,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 76 implemented): `CleanVessel`
 - Dimension values (2 of 254 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (6 of 178 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
+- In-game test categories (6 of 179 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
 
 ## Lanes per family
 
@@ -949,6 +949,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 265 lan
 | LocalizedName | 1 | H29-localized-name |
 | LogContracts | 1 | H26-log-contracts |
 | LogisticsGrapple | 1 | H41-logistics-grapple-isolated |
+| LoopTailTurn | 1 | LT-4-long-tail-route-flight |
 | MapPresence | 1 | H28-map-presence |
 | MapRender | 1 | S1.7-maprender-parity |
 | MapView | 1 | H47-map-view |
@@ -1927,7 +1928,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LT-1-long-tail-flight | nightly | gloops-airshow +inj all-synthetic | seam | - | - | BackgroundSeeder, Bug289 +27 | THIRTY-ONE in-game categories in ONE FLIG... |
 | LT-2-long-tail-spacecenter | nightly | fresh-sandbox | seam | Kerbin | - | Optimizer, Recording +5 | LIVE-PROVEN 2026-09-07 |
 | LT-3-long-tail-career-flight | nightly | career-earned-pad | seam | - | - | Contracts, TestCommands | LIVE-PROVEN 2026-09-07 |
-| LT-4-long-tail-route-flight | nightly | depot-route-recorded | seam | - | - | RouteLiveAnchor, Structure, Missions +1 | LIVE-PROVEN 2026-09-07 |
+| LT-4-long-tail-route-flight | nightly | depot-route-recorded | seam | - | - | RouteLiveAnchor, Structure, Missions +2 | LIVE-PROVEN 2026-09-07 |
 | LT-5-long-tail-playback-flight | nightly | gloops-airshow +inj part-showcase | seam | - | time-jump | PartEventFX, GhostLifecycle +5 | LIVE-PROVEN 2026-09-07 |
 
 ### LX (2)

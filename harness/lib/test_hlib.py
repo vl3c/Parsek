@@ -8169,6 +8169,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "Structure": 2,
             "Missions": 13,
             "CrewReservationLive": 2,
+            "LoopTailTurn": 2,
         }),
         "LT-5-long-tail-playback-flight": ("FLIGHT", {
             "PartEventFX": 6,

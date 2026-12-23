@@ -31,7 +31,15 @@ tier = "nightly"
 # `2026-09-07_2036`, PASS attempt 1, wall 56 s, every verifier PASS or REPORT.
 # FLOWN (four-constituent re-pin): run `2026-09-08_1040`, PASS attempt 1, wall 58 s,
 # every per-constituent line above matched verbatim and every verifier PASS or REPORT.
-description = "Run the four route-needing long-tail in-game categories (RouteLiveAnchor, Structure, Missions, CrewReservationLive) as one multi-category batch at FLIGHT on the depot-route-recorded store, every constituent pinned whole."
+#
+# FIFTH CONSTITUENT, ADDED 2026-12-23, NOT FLOWN YET: `LoopTailTurn`, two cells that place a probe
+# ghost with the real flight positioner. `LoopTailPastMoonInGameTest` draws the dropped stage of
+# `duna3-landing-stock` past Ike one loop later (todo ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP);
+# it needs Duna turned at least 60 degrees from the recording, and at this save's UT 36138 it is
+# turned -106 degrees. `LandingRiderTurnInGameTest` moved here from `Periodicity`, whose only lane
+# (M2) runs at the Space Center and always skipped it. Neither reads the store; this host is the
+# cheapest committed FLIGHT boot of the family.
+description = "Run the four route-needing long-tail in-game categories (RouteLiveAnchor, Structure, Missions, CrewReservationLive) and the looped-tail placement cells (LoopTailTurn) as one multi-category batch at FLIGHT on the depot-route-recorded store, every constituent pinned whole."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "multi-category", "long-tail", "supply-route", "LT-4"]
 
@@ -48,7 +56,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "StopRecording",                                                    expect = "OK" },
   { cmd = "DiscardTree",                                                      expect = "OK" },
-  { cmd = "RunTests",   args = { category = "RouteLiveAnchor,Structure,Missions,CrewReservationLive" }, expect = "OK", budget = 540 },
+  { cmd = "RunTests",   args = { category = "RouteLiveAnchor,Structure,Missions,CrewReservationLive,LoopTailTurn" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit",                                                     expect = "OK" },
 ]
 
@@ -67,12 +75,16 @@ count = { min = 22, max = 22 }
 # census line, plus the aggregate whose counts are the sums. `failed=0` on every
 # line is the assertion.
 required  = [
-  "runtests start category=RouteLiveAnchor,Structure,Missions,CrewReservationLive isolated=false strict=false multi=4",
+  "runtests start category=RouteLiveAnchor,Structure,Missions,CrewReservationLive,LoopTailTurn isolated=false strict=false multi=5",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RouteLiveAnchor scene=FLIGHT",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=Structure scene=FLIGHT",
   "BATCH_COMPLETE v1 total=13 passed=2 failed=0 skipped=11 category=Missions scene=FLIGHT",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=CrewReservationLive scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=18 passed=7 failed=0 skipped=11 category=multi:4 scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=LoopTailTurn scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=20 passed=9 failed=0 skipped=11 category=multi:5 scene=FLIGHT",
+  # The two placement readings: the fall past Ike stays one path, the dropped stage turns with Kerbin.
+  "loop tail past Ike: turnDeg=-10[0-9]\\.[0-9] enterGapKm=[0-9.]+ leaveGapKm=[0-9.]+ rawEnterGapKm=[0-9.]+ rawLeaveGapKm=[0-9.]+ worstMapM=[0-9.]+ ",
+  "landing rider turn Kerbin: cases=2 worstLatDeg=",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
