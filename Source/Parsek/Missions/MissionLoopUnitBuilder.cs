@@ -571,9 +571,14 @@ namespace Parsek
                     // launches no more often than that. The realistic faithful gap (days for an
                     // inter-body mission) is >> span, so this floor only bites a pathological short-gap
                     // config (where it correctly merges to one-at-a-time single-instance playback).
+                    // A locked station that is the only constraint (an orbit start that meets one
+                    // station) builds the lone-station schedule, timed to the station alone (owner
+                    // ruling Q6), except on a supply route's backing mission (ShouldBuildLoneStationSchedule).
+                    bool loneStation = DecideLoneStationSchedule(mission, tree, stationLock, extraction.Constraints);
                     // Docked time on the ground is left out of every launch, so the
-                    // throttle and the floor read the played run.
-                    MissionRelaunchSchedule.StayCuts stayCuts = ResolveScheduleStayCuts(
+                    // throttle and the floor read the played run. The lone-station schedule takes no
+                    // cuts and plays the recorded run, so it is spaced for that one.
+                    MissionRelaunchSchedule.StayCuts stayCuts = loneStation ? null : ResolveScheduleStayCuts(
                         dockedCuts, leadCuts, extraction, spanStartUT, spanEndUT);
                     double playedSpan = PlayedSpan(stayCuts, span);
                     double minSpacing = ScheduleSpacing(mission, stayCuts, cadence);
@@ -588,10 +593,6 @@ namespace Parsek
                         bodyInfo, mission.Name);
                     // A station-locked schedule keeps the launches the last build resolved while
                     // they are still admissible under this build's reading (StationLaunchCommitment).
-                    // A locked station that is the only constraint (an orbit start that meets one
-                    // station) builds the lone-station schedule, timed to the station alone (owner
-                    // ruling Q6), except on a supply route's backing mission (ShouldBuildLoneStationSchedule).
-                    bool loneStation = DecideLoneStationSchedule(mission, tree, stationLock, extraction.Constraints);
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             extraction.Constraints, extraction.Support, extraction.UT0, referenceUT,
                             bodyInfo, out MissionRelaunchSchedule sched, minSpacing,

@@ -221,17 +221,17 @@ namespace Parsek.Tests
         {
             var cuts = new[] { Cut(200.0, 300.0), Cut(2600.0, 100.0) };
             string Refuse(int lead, double timed, bool ladder = false)
-                => MissionLoopUnitBuilder.RefuseScheduledStayCuts(cuts, lead, ladder, timed, 0.0, Span);
+                => MissionRelaunchSchedule.StayCuts.Refuse(cuts, lead, ladder, timed, 0.0, Span);
             Assert.Null(Refuse(1, Station));
             Assert.Null(Refuse(1, 2600.0));
             Assert.Null(Refuse(2, double.NaN));
             Assert.Null(Refuse(0, double.NegativeInfinity));
-            Assert.Equal(MissionLoopUnitBuilder.StayCutRefusalTimedLater, Refuse(0, Station));
-            Assert.Equal(MissionLoopUnitBuilder.StayCutRefusalTimedLater, Refuse(1, 2601.0));
-            Assert.Equal(MissionLoopUnitBuilder.StayCutRefusalTimedLater, Refuse(1, double.NaN));
-            Assert.Equal(MissionLoopUnitBuilder.StayCutRefusalLadder, Refuse(1, Station, ladder: true));
-            Assert.Equal(MissionLoopUnitBuilder.StayCutRefusalInvalid,
-                MissionLoopUnitBuilder.RefuseScheduledStayCuts(cuts, 1, false, Station, 300.0, Span));
+            Assert.Equal(MissionRelaunchSchedule.StayCuts.RefusalTimedLater, Refuse(0, Station));
+            Assert.Equal(MissionRelaunchSchedule.StayCuts.RefusalTimedLater, Refuse(1, 2601.0));
+            Assert.Equal(MissionRelaunchSchedule.StayCuts.RefusalTimedLater, Refuse(1, double.NaN));
+            Assert.Equal(MissionRelaunchSchedule.StayCuts.RefusalLadder, Refuse(1, Station, ladder: true));
+            Assert.Equal(MissionRelaunchSchedule.StayCuts.RefusalInvalid,
+                MissionRelaunchSchedule.StayCuts.Refuse(cuts, 1, false, Station, 300.0, Span));
         }
     }
 }

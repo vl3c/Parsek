@@ -10,9 +10,6 @@ namespace Parsek
     {
         internal const string StayCutRefusalScheduled = "scheduled-unit";
         internal const string StayCutRefusalReaimed = "re-aimed-unit";
-        internal const string StayCutRefusalInvalid = "invalid-cuts";
-        internal const string StayCutRefusalLadder = "station-ladder";
-        internal const string StayCutRefusalTimedLater = "timed-event-after-cut";
         internal const string StayCutRefusalNoWindow = "no-launch-window";
         internal const string StayCutRefusalOverlap = "overlapping-copies";
 
@@ -88,7 +85,7 @@ namespace Parsek
         /// <summary>
         /// Why a route's stay cuts cannot go on this unit, or null when they can. A flat unit takes
         /// them (<see cref="GhostPlaybackLogic.LoopUnit.LoiterCuts"/>); a scheduled one has them when
-        /// its schedule was built with them (<see cref="RefuseScheduledStayCuts"/>), never on the
+        /// its schedule was built with them (<see cref="MissionRelaunchSchedule.StayCuts.Refuse"/>), never on the
         /// unit, whose cuts its clock ignores; a station ladder waits at orbiting stations and a
         /// re-aimed unit plays its arrival off a trigger that knows nothing of a later cut. A cut
         /// before the flight (<paramref name="leadCuts"/>) moves the start, so a flat unit needs a
@@ -102,35 +99,14 @@ namespace Parsek
             {
                 if (schedule.CarriesStayCuts)
                     return null;
-                return RefuseScheduledStayCuts(
+                return MissionRelaunchSchedule.StayCuts.Refuse(
                     cuts, leadCuts, schedule.IsStationLadder, schedule.LastTimedEventUT, spanStartUT, spanEndUT)
                     ?? StayCutRefusalScheduled;
             }
             if (reaimed)
                 return StayCutRefusalReaimed;
-            return RefuseInvalidCuts(cuts, spanStartUT, spanEndUT)
+            return MissionRelaunchSchedule.StayCuts.RefuseInvalid(cuts, spanStartUT, spanEndUT)
                 ?? (leadCuts > 0 && !phaseLocked ? StayCutRefusalNoWindow : null);
-        }
-
-        /// <summary>
-        /// Why a relaunch schedule cannot leave these cuts out of every launch, or null when it can.
-        /// A cut after the flight must lie after everything the schedule times
-        /// (<paramref name="lastTimedEventUT"/>): it moves whatever comes after it. Asked before the
-        /// schedule is built with them, and by <c>RouteStaySwitch</c> of the unit that runs without
-        /// them, which may not be built dry. Pure.
-        /// </summary>
-        internal static string RefuseScheduledStayCuts(
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts, bool ladder, double lastTimedEventUT,
-            double spanStartUT, double spanEndUT)
-        {
-            if (ladder)
-                return StayCutRefusalLadder;
-            string invalid = RefuseInvalidCuts(cuts, spanStartUT, spanEndUT);
-            if (invalid != null)
-                return invalid;
-            // False for a NaN, so an unknown event refuses.
-            return leadCuts >= cuts.Count || lastTimedEventUT <= cuts[leadCuts].StartUT
-                ? null : StayCutRefusalTimedLater;
         }
 
         // The stay cuts for the relaunch schedule about to be built; null without any or
@@ -139,7 +115,7 @@ namespace Parsek
             IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts, in ConstraintExtraction extraction, double spanStartUT, double spanEndUT)
         {
             if (cuts == null || cuts.Count == 0
-                || RefuseScheduledStayCuts(cuts, leadCuts, false,
+                || MissionRelaunchSchedule.StayCuts.Refuse(cuts, leadCuts, false,
                     MissionRelaunchSchedule.StayCuts.LastTimedEventUT(extraction.Constraints, extraction.UT0),
                     spanStartUT, spanEndUT) != null)
                 return null;
@@ -158,22 +134,6 @@ namespace Parsek
         {
             double requested = mission.LoopTimeUnit == LoopTimeUnit.Auto ? played : mission.LoopIntervalSeconds;
             return Math.Max(Math.Max(requested, played), LoopTiming.MinCycleDuration);
-        }
-
-        // The cuts must be sorted, apart, inside the span and leave something to play: the span
-        // clock walks them in order.
-        private static string RefuseInvalidCuts(
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, double spanStartUT, double spanEndUT)
-        {
-            double from = spanStartUT;
-            for (int i = 0; i < cuts.Count; i++)
-            {
-                // Each test is false for a NaN, so an unknown number refuses.
-                if (!(cuts[i].LengthSeconds > 0.0) || !(cuts[i].StartUT >= from) || !(cuts[i].EndUT <= spanEndUT))
-                    return StayCutRefusalInvalid;
-                from = cuts[i].EndUT;
-            }
-            return GhostPlaybackLogic.TotalCutLength(cuts) < spanEndUT - spanStartUT ? null : StayCutRefusalInvalid;
         }
 
         // Puts the stay cuts on a flat unit and lets it repeat as fast as the cut run

@@ -13,6 +13,10 @@ namespace Parsek
         /// </summary>
         internal sealed class StayCuts
         {
+            internal const string RefusalInvalid = "invalid-cuts";
+            internal const string RefusalLadder = "station-ladder";
+            internal const string RefusalTimedLater = "timed-event-after-cut";
+
             /// <summary>Sorted, apart, inside the run.</summary>
             internal readonly IReadOnlyList<GhostPlaybackLogic.LoopCut> Cuts;
             internal readonly double LeadSeconds;
@@ -63,6 +67,43 @@ namespace Parsek
                 for (int i = 0; constraints != null && i < constraints.Count; i++)
                     last = Math.Max(last, ut0 + constraints[i].PhaseOffsetSeconds);
                 return last;
+            }
+
+            /// <summary>
+            /// Why a relaunch schedule cannot leave these cuts out of every launch, or null when it can.
+            /// A cut after the flight must lie after everything the schedule times
+            /// (<paramref name="lastTimedEventUT"/>): it moves whatever comes after it. Asked before the
+            /// schedule is built with them, and by <c>RouteStaySwitch</c> of the unit that runs without
+            /// them, which may not be built dry. Pure.
+            /// </summary>
+            internal static string Refuse(
+                IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts, bool ladder, double lastTimedEventUT,
+                double spanStartUT, double spanEndUT)
+            {
+                if (ladder)
+                    return RefusalLadder;
+                string invalid = RefuseInvalid(cuts, spanStartUT, spanEndUT);
+                if (invalid != null)
+                    return invalid;
+                // False for a NaN, so an unknown event refuses.
+                return leadCuts >= cuts.Count || lastTimedEventUT <= cuts[leadCuts].StartUT
+                    ? null : RefusalTimedLater;
+            }
+
+            // The cuts must be sorted, apart, inside the span and leave something to play: the span
+            // clock walks them in order.
+            internal static string RefuseInvalid(
+                IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, double spanStartUT, double spanEndUT)
+            {
+                double from = spanStartUT;
+                for (int i = 0; i < cuts.Count; i++)
+                {
+                    // Each test is false for a NaN, so an unknown number refuses.
+                    if (!(cuts[i].LengthSeconds > 0.0) || !(cuts[i].StartUT >= from) || !(cuts[i].EndUT <= spanEndUT))
+                        return RefusalInvalid;
+                    from = cuts[i].EndUT;
+                }
+                return GhostPlaybackLogic.TotalCutLength(cuts) < spanEndUT - spanStartUT ? null : RefusalInvalid;
             }
         }
 

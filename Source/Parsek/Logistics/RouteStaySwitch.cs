@@ -242,7 +242,7 @@ namespace Parsek.Logistics
             GhostPlaybackLogic.LoopUnit unit, RouteStaySwitchState state, string key)
         {
             MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            string refusal = MissionLoopUnitBuilder.RefuseScheduledStayCuts(
+            string refusal = MissionRelaunchSchedule.StayCuts.Refuse(
                 route.StayLoopCuts, plan.LeadCuts, schedule.IsStationLadder, schedule.LastTimedEventUT,
                 unit.SpanStartUT, unit.SpanEndUT);
             if (!string.Equals(state.ProbeKey, key, StringComparison.Ordinal))

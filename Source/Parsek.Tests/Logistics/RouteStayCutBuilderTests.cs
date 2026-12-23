@@ -199,7 +199,7 @@ namespace Parsek.Tests.Logistics
 
             Assert.Equal(Describe(relay.Build(relay.NewMission(116.02))), Describe(refused));
             Assert.Equal(162.74, refused.CadenceSeconds, 3);
-            Assert.Contains(logLines, l => l.Contains("stay cuts refused: " + MissionLoopUnitBuilder.StayCutRefusalInvalid));
+            Assert.Contains(logLines, l => l.Contains("stay cuts refused: " + MissionRelaunchSchedule.StayCuts.RefusalInvalid));
         }
 
         // catches: a cut that leaves nothing of the run.
@@ -207,7 +207,7 @@ namespace Parsek.Tests.Logistics
         public void ACutOfTheWholeRun_IsRefused()
         {
             var whole = new List<LoopCut> { new LoopCut { StartUT = 100.0, LengthSeconds = 50.0 } };
-            Assert.Equal(MissionLoopUnitBuilder.StayCutRefusalInvalid,
+            Assert.Equal(MissionRelaunchSchedule.StayCuts.RefusalInvalid,
                 MissionLoopUnitBuilder.RefuseRouteStayCuts(whole, 0, null, false, false, 100.0, 150.0));
             Assert.Null(MissionLoopUnitBuilder.RefuseRouteStayCuts(whole, 0, null, false, false, 100.0, 150.1));
         }
