@@ -12,6 +12,11 @@ STATUS 2026-12-23: DESIGN ONLY, NOT STARTED. The numbers below (about 11 runs a 
 and only drifts up to about 13 degrees fit in a day) put the question back to the owner: build it, keep
 rung 4, or draw the last approach only. Recommended: keep rung 4. No code before his answer.
 
+STEP C1 BUILT, INERT (2026-12-23): `Missions/CatchUpHop.cs`, `CatchUpHopTests`. The fuel share and the lap limit are
+inputs (default share 2% of the speed at P for both burns; the lap limit has no default); nothing calls it. Correction
+to 4.1 from its cell: the tug's own lap (1956.29 s) is under B's, so 5 m/s needs n = 8 (T_p = 1950.33 s, 4.61 m/s), not
+9, and its orbit is not round (e 0.0107), so the low side is 89.6 km. The numbers of 4.1 below are the old ones.
+
 ## 1. The rule, in player words
 
 Station A and Station B share an orbit, or nearly. Your recorded ship flew from A to B when B was right there. Since
