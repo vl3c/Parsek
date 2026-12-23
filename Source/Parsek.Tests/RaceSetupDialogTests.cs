@@ -100,6 +100,7 @@ namespace Parsek.Tests
             internal bool HasArt;
             internal string Saves;
             internal readonly List<string> Continued = new List<string>();
+            internal InMemoryRaceFolder Shared;
 
             public RaceSetupArt ReadArt()
             {
@@ -145,7 +146,8 @@ namespace Parsek.Tests
 
             public bool ReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
             {
-                throw new NotSupportedException();
+                install = RaceJoinPlanTests.Install();
+                return RaceJoinView.TryRead(Shared, out view, out reason);
             }
 
             public bool Join(RaceJoinRequest request, out string reason)
@@ -262,6 +264,49 @@ namespace Parsek.Tests
             Assert.Equal(1, host.StockOpened);
             Assert.Equal(RaceSetupPage.Closed, dialog.Page);
             Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        private static Shown OnJoinSeat(Host host)
+        {
+            host.HasArt = true;
+            host.Shared = RaceJoinPlanTests.Shared();
+            var dialog = new Shown(host);
+            foreach (RaceSetupAct act in new[] { RaceSetupAct.Open, RaceSetupAct.Multiplayer, RaceSetupAct.Join, RaceSetupAct.Next })
+                dialog.Press(act);
+            Assert.Equal(RaceSetupPage.JoinSeat, dialog.Page);
+            return dialog;
+        }
+
+        [Fact]
+        public void StartingOverIsJudgedByTheFolderAsItIsNow()
+        {
+            var host = new Host();
+            Shown dialog = OnJoinSeat(host);
+            PlayerManifest shown = dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
+            Assert.Contains("nothing is lost", RaceJoinForm.StartOverWarning(shown));
+            // His first flight arrives while the page stands.
+            host.Shared.Files["players/" + RaceJoinPlanTests.CreatorId + "/standings/1.cfg"] = new byte[] { 1 };
+            PlayerManifest now = dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
+            Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(now));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void APlayerWhoIsGoneIsNotAskedAbout_AndThePageIsShownAgain(bool failsToOpen)
+        {
+            var host = new Host();
+            Shown dialog = OnJoinSeat(host);
+            PopupDialog before = dialog.Popup;
+            host.Shared = RaceJoinPlanTests.Shared(creator: false);
+            dialog.FailsToOpen = failsToOpen;
+            dialog.AskStartOver(RaceJoinPlanTests.CreatorId);
+            // The same page's window never stays behind with buttons that lead nowhere.
+            Assert.DoesNotContain(dialog.Standing, w => ReferenceEquals(w, before));
+            Assert.Equal(failsToOpen ? 0 : 1, dialog.Standing.Count);
+            Assert.Equal(failsToOpen ? 1 : 0, host.StockOpened);
+            Assert.Equal(failsToOpen ? RaceSetupPage.Closed : RaceSetupPage.JoinSeat, dialog.Page);
+            Assert.Equal(failsToOpen, InputLockManager.GetControlLock(RaceSetupDialog.LockId) == ControlTypes.None);
         }
 
         [Fact]

@@ -83,6 +83,7 @@ namespace Parsek
 
         private readonly IRaceSetupHost host;
         private readonly List<DialogGUILabel> typedText = new List<DialogGUILabel>();
+        private readonly List<DialogGUIImage> playerColors = new List<DialogGUIImage>();
         private RaceSetupArt art;
         private MenuNavigation keys;
         private DialogGUIButton firstKey;
@@ -199,6 +200,7 @@ namespace Parsek
             keys = null;
             firstKey = null;
             typedText.Clear();
+            playerColors.Clear();
             fields.Clear();
             InputLockManager.SetControlLock(ControlTypes.MAIN_MENU, LockId);
             art = host.ReadArt();
@@ -298,6 +300,9 @@ namespace Parsek
             // Names other people typed are shown as they are, never read as text styles.
             foreach (DialogGUILabel label in typedText)
                 label.text.richText = false;
+            // A dark edge, so that each color, white or green, stands out from a light tile as from a dark one.
+            foreach (DialogGUIImage color in playerColors)
+                color.uiItem.AddComponent<Outline>().effectColor = Color.black;
             PrepareFields();
             // Unity's ToggleGroup.Start turns its first toggle on when none is, greyed or not.
             foreach (ToggleGroup group in window.GetComponentsInChildren<ToggleGroup>(true))

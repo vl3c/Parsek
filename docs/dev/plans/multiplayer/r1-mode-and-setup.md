@@ -1289,7 +1289,7 @@ Singleplayer / Multiplayer before the career type selection".
     (full review F13): our toggle sets the panel's value before it opens and takes the panel's value
     when it closes.
   - **Page 4:** first **your color and suit**, in those words: a row of four PICTURES OF THE SUITS,
-    each with its player color under it and stock's name of the suit; the player clicks one (owner,
+    each with its player color under it (`RaceLookTable.UiRgb`, with a dark edge) and stock's name of the suit; the player clicks one (owner,
     2026-12-22, about the spike's "Look of your space center: 1 of 4" with Previous and Next: "where
     does the player select their color?"). Then the part sets, the other launch sites (greyed with the
     reason when Making History is missing; on means joining needs the expansion), "no retakes", the
@@ -1398,6 +1398,7 @@ Singleplayer / Multiplayer before the career type selection".
     your save? Start over as:" with a button per player; Join.
   - Starting over asks first through stock's confirmation dialog, with what it costs (design 7.2):
     that player's flights leave the game for everybody, or nothing is lost because nothing was shared.
+    The folder is read again before the question.
   - Both go through one host member, `IRaceSetupHost.Join`: `RaceJoinRequest.StartOverPlayerId` already
     tells them apart in the core (R1-11), so a `StartOver` beside it would be the same call.
   - Page 6 is filled by `ParsekRaceSetup.TryReadRace`, which also runs the check whether this install can

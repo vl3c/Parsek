@@ -5678,7 +5678,12 @@ Decided in it:
   form refuses to pick it (`RaceJoinForm.Pick`), whatever Unity's toggle group turns on.
 - **A player whose files are still arriving is not a refusal:** the page says so and Join waits for a
   tick.
-- **Starting over asks first,** in stock's confirmation dialog, and says what the others lose.
+- **Starting over asks first,** in stock's confirmation dialog, and says what the others lose. The
+  folder is read again before the question, since the player can have shared a flight meanwhile.
+- **Every button reads the fields first,** the difficulty button too. A field without a hint gets a
+  blank one: stock would show the text it opened with, so a cleared field looked filled in.
+- **The colors come from `RaceLookTable` alone,** each with a dark edge: near-white and green show on
+  a light tile as on a dark one.
 - **A page higher than the screen scrolls, its buttons do not.**
 
 Left: "allow play without scoring" waits for its key (R1-19) and " - Test game" for R1-23's; the tree and part check (R1-20). Owed on
