@@ -203,8 +203,19 @@ namespace Parsek.Tests
                     KerbinRadius));
         }
 
+        /// <summary>todo KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT: the rover of fixture
+        /// rover-route-recorded, rolled out and never driven. A literal, not the constants: the
+        /// circle has to reach the place stock really uses.</summary>
         [Fact]
-        public void Predicate_LandedAtRunwayThreshold_RetiresAsRunway()
+        public void Predicate_NeverLeftTheRunwayStartSpot_RetiresAsRunway()
+        {
+            Assert.Equal(KscExclusionZone.Runway,
+                SpawnCollisionDetector.DecideKscEndOfFlightRetirement(
+                    TerminalState.Landed, false, true, -0.048685, -74.724506, KerbinRadius));
+        }
+
+        [Fact]
+        public void Predicate_LandedNearTheRunwayStart_RetiresAsRunway()
         {
             Assert.Equal(KscExclusionZone.Runway,
                 SpawnCollisionDetector.DecideKscEndOfFlightRetirement(

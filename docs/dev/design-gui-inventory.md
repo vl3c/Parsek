@@ -106,8 +106,8 @@ window, dialog, overlay, message or control.
   compared in screen space; the renames commit on the Layout pass after the press). Escape cancels the edit, except in the three loop period boxes
   (Recordings, Missions, Settings), where it only takes the keyboard off the field. The Missions and
   Settings period boxes open with the exact stored value and an unchanged text writes nothing.
-- Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the recorded
-  span. A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
+- Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the span
+  of the flights and the rows (2026-12-22: Space Center rows before the first flight included). A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
   opens the view, the `Recordings` filter or the range only when they hide that row.
 - First-open heights are cut to the room under the window's top edge
   (`WideWindowLayout.CapFirstOpenHeight`): Recordings, Timeline, Kerbals, Structure, Mission
@@ -1568,7 +1568,7 @@ the same `FormatFromTo` arrow: the origin in the route rows' short form, the doc
 live vessel name or its place, never coordinates; hover `From KSC to Depot Mun
 (surface) 1.00,2.00.`, cut with `...` to the strip); `Would deliver` 260 (wraps; the manifest, then `; picks up ... at
 <place>` for a run that loads cargo, or that alone for a pure pickup run; no cost, since
-supply routes carry no money); `Transit` 150 (read-only, under the route tables' Every column; hover `How long
+supply routes carry no money); `Transit` 150 (read-only, the run without the docked time the route leaves out, under the route tables' Every column; hover `How long
 one run takes, from launch to undock.`); since 2026-12-22 a candidate only a part of which can be a
 route hovers `Only part of this flight can be a route. Create route opens with that part ticked.` on
 `Would deliver` and `How long one run of that part of the flight takes.` on `Transit`; Interact, the route tables' measured column under the
@@ -1787,14 +1787,14 @@ they arrive (owner ruling R15, 2026-12-13): the launch leg (`Launch from KSC, lo
 <stop>`), each leg between stops (`Deliver by docking at <stop>`, `Deliver and load by docking at
 <stop>`, `... by grappling <vessel>` for a claw), a mining stretch (`Load by mining on <body>`),
 each with a tick box; and grey lines with no box (an empty Use cell): the docked time at a stop a
-leg leaves again (`Docked at <stop>`, Cargo `waiting time`; `Start depot: <stop>` / `gives <cargo>
+leg leaves again (`Docked at <stop>`, Cargo `waiting time`, or `waiting time, kept` when the route plays the recorded wait in full; `Start depot: <stop>` / `gives <cargo>
 each run` above the first ticked leg of a stop start that can start a route) and the time from the last dock on (`After
 docking at <stop>`). A create form starts with every leg ticked (a flight that
 qualifies only in part: with that part ticked); a trim form with the route's
 current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
-delivers where, one run's time and the docked time inside its real span) or the selection's refusal, then at most one amber warning (a
-delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip
+delivers where, one run's time without the docked time it leaves out, and the docked time it keeps inside its real span) or the selection's refusal, then at most one amber warning (a
+delivery the trim drops, said by the cut that drops it; else `The route keeps the recorded wait at <stop> (<time>).`), then a muted hint, the hover strip
 (the other windows' `TooltipEchoBox`, one line, always drawn, empty while nothing is hovered) and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the
 confirm buttons with the reason as their hover. The window closes itself when a trim form's
@@ -2001,7 +2001,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Action Blocked` | `ParsekResourceBlock` | `CommittedActionDialog` | the stock-control click-blocks (3.13) | 1: `OK` |
 | `Confirm: Re-Fly` | `ParsekRewindInvoke` | `RewindInvoker` | the Recordings-table, Missions-tab and Timeline `Fly` buttons | 2: `Fly`, `Cancel` |
 | `Save failed` | `ParsekSceneExitSaveFailed` | `SceneExitInterceptor` | a throwing `SaveGame` on a flight -> main-menu exit | 1: `OK` |
-| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 in a Mission Rewatch flight: no `Set As Target`) |
+| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`) |
 | `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | TS ghost selection (`UpdateSelectedGhostPopup`) | 1: `Warp to Spawn` or a duration-suffixed label |
 | flight map ghost marker menu (title = ghost name; owner ruling 2026-11-29) | `ParsekFlightGhostMarkerMenu` | `ParsekFlightMapMarkers.GhostMenu.cs` (spawned through `GhostMarkerPopup.Show`) | left-click on a Parsek-drawn ghost marker (no map ProtoVessel) in map view; closes on an outside press, Escape, the pause menu, the map closing, a scene change, the marker going away or its committed slot shifting | 1: the map Watch entry (`Watch`, `Stop Watching`, `Watch (Inactive)`, `Refresh Watch`), greyed with the far-watch reason as its hover |
 | `Confirm: Seal Unfinished Flight` | - | `UnfinishedFlightSealHandler` | any `Seal` button | 2: `Seal Permanently`, `Cancel` |

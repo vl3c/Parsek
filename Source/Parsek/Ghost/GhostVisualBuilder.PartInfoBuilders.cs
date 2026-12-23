@@ -230,38 +230,23 @@ namespace Parsek
             // If canopy exists on the prefab but wasn't cloned (e.g. EVA kerbals where
             // canopy lives under "model" but FindModelRoot returned "model01"), lazily
             // clone only the canopy and cap transforms so they enter cloneMap.
-            // We intentionally skip all other meshes in the subtree (backpack, storage,
-            // parachute housing, etc.) — only the canopy/cap are needed for playback.
-            //
-            // P8-S4 PROBED THE BACKPACK HERE AND DELIBERATELY LEFT IT OUT. The finding, so nobody
-            // re-probes it: the asset is trivially reachable — `KerbalEVA.JetpackTransform` is a
-            // public serialized Transform field, so no name guessing is needed, and stock's own
-            // `UpdatePackModels` does nothing more than `JetpackTransform.gameObject.SetActive(flag)`.
-            // The blocker is the GATE, not the asset. That `flag` is `HasJetpack`, driven by whether
-            // an `evaJetpack` part is in the kerbal's ModuleInventoryPart — and Parsek records no
-            // such signal. Every gate reachable from recorded data renders visibly wrong:
-            // showing the pack on the first EvaJetpackDeployed event pops a backpack into existence
-            // mid-spacewalk and leaves every ground EVA (who never deploys) with no pack at all,
-            // while showing it unconditionally puts a jetpack on kerbals who carry none. Either is a
-            // worse lie than the current absence. The honest fix is to read the snapshot's
-            // ModuleInventoryPart contents as a new baseline surface, which is its own piece of work.
+            // The packs in that subtree are cloned before this (AddEvaPackModels), without their
+            // canopies; stock moves the canopy to the worn pack (ModuleEvaChute.SetCanopy), but
+            // the ghost's canopy opens at a fixed place over the head, so any copy of it will do.
             Transform canopySubtreeRoot = null;
             if (srcCanopy != null && !cloneMap.ContainsKey(srcCanopy))
             {
                 Transform canopyVisualRoot = FindImmediateChildOf(srcCanopy, prefab.transform);
                 if (canopyVisualRoot != null && canopyVisualRoot != modelRoot)
                 {
-
-                    GameObject subNode = new GameObject(canopyVisualRoot.name);
-                    subNode.transform.SetParent(partRootTransform, false);
-                    subNode.transform.localPosition = canopyVisualRoot.localPosition;
-                    subNode.transform.localRotation = canopyVisualRoot.localRotation;
-                    subNode.transform.localScale = canopyVisualRoot.localScale;
-                    cloneMap[canopyVisualRoot] = subNode.transform;
-                    canopySubtreeRoot = subNode.transform;
+                    // A kerbal's packs may have made this node already.
+                    Transform subNode = MirrorTransformChain(canopyVisualRoot, prefab.transform,
+                        partRootTransform, cloneMap);
+                    canopySubtreeRoot = subNode;
 
                     // Clone only the canopy and cap meshes, not the entire subtree
-                    Transform[] targets = srcCap != null
+                    // (a kerbal's cap comes with the pack it sits on, when that pack is worn).
+                    Transform[] targets = srcCap != null && !(chute is ModuleEvaChute)
                         ? new[] { srcCanopy, srcCap }
                         : new[] { srcCanopy };
                     foreach (var target in targets)
@@ -271,7 +256,7 @@ namespace Parsek
                         if (mr != null && mf != null && mf.sharedMesh != null)
                         {
                             Transform leaf = MirrorTransformChain(target, canopyVisualRoot,
-                                subNode.transform, cloneMap);
+                                subNode, cloneMap);
                             leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
                             var ghostMr = leaf.gameObject.AddComponent<MeshRenderer>();
                             ghostMr.sharedMaterials = mr.sharedMaterials;
@@ -284,7 +269,7 @@ namespace Parsek
                             // No mesh directly on the transform — still mirror the chain
                             // so it enters cloneMap for lookup
                             MirrorTransformChain(target, canopyVisualRoot,
-                                subNode.transform, cloneMap);
+                                subNode, cloneMap);
                         }
                     }
                 }

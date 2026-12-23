@@ -27,8 +27,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-15 | modded-compat | `pp15` (motion) | yes |
 | PP-9 | modded-restock | `pp9` (effects) | no |
 | PP-10 | modded-restock | `pp10` (effects in the air) | no |
-| PP-16 | modded-realchute | `pp16` (RealChute canopies in the air over KSC) | no, never flown |
-| PP-17 | modded-realchute | `pp17`, `pp17st`, `pp17rd` (RealChute parts stowed, every skin) | no, never flown |
+| PP-16 | modded-realchute | `pp16` (RealChute canopies in the air over KSC) | no |
+| PP-17 | modded-realchute | `pp17`, `pp17st`, `pp17rd` (RealChute parts stowed, every skin) | no |
 | PP-18 | modded-parts | `pp18tank`, `pp18rad`, `pp18lit0`, `pp18lit`, `pp18sol0`, `pp18sol`, `pp18whl0`, `pp18whl`, `pp18eng` (parts resized with TweakScale) | no |
 | PP-20 | modded-parts | `pp20` (Station Parts Expansion Redux, stowed, every skin) | no |
 | PP-21 | modded-parts | `pp21` (Near Future Construction, Launch Vehicles and Spacecraft, stowed, every skin) | no |
@@ -40,6 +40,9 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-27 | modded-parts | `pp27` (DMagic Orbital Science, deployed states) | no |
 | PP-28 | modded-parts | `pp28` (Kerbal Planetary Base Systems, stowed, every skin) | no |
 | PP-29 | modded-parts | `pp29` (Kerbal Planetary Base Systems, deployed states) | no |
+| PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | no |
+| PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | no |
+| PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | no |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 

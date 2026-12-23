@@ -302,7 +302,7 @@ namespace Parsek.Tests
                 Assert.Equal(0L, BitConverter.DoubleToInt64Bits(tb.KnobShiftSeconds));
                 foreach (string body in new[] { "Kerbin", "Mun", null })
                 {
-                    SameBits(tb.TurnBackOnlyFor(body), tb.BodyFixedShiftFor(body));
+                    SameBits(tb.ShiftFor(body, 0.0), tb.BodyFixedShiftFor(body));
                     foreach (string anchor in new[] { "partner", "ship", "nobody", null })
                     {
                         double turnBackAlone = LoopTurnBack.ResolveAnchoredShiftSeconds(

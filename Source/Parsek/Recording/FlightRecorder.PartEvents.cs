@@ -1204,6 +1204,7 @@ namespace Parsek
                    string.Equals(moduleName, "ModuleRoboticServoPiston", StringComparison.Ordinal) ||
                    string.Equals(moduleName, "ModuleRoboticRotationServo", StringComparison.Ordinal) ||
                    string.Equals(moduleName, "ModuleRoboticServoRotor", StringComparison.Ordinal) ||
+                   InfernalRoboticsServo.IsServoModuleName(moduleName) ||
                    IsWheelRoboticModuleName(moduleName);
         }
 

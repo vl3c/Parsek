@@ -1,0 +1,134 @@
+schema = 1
+id = "QL-22-quickload-with-recorder-running"
+tier = "nightly"
+# QL-22: THE PLAYER'S F9 PRESSED WHILE THE RECORDER RUNS. The twin of QL-17 (todo item 426.1).
+#
+# WHY. In ordinary play the recorder is running when F9 is pressed: nothing stops it first.
+# Every quickload lane stopped it, because the seam's LoadGame refuses a live recorder
+# (`recording-active`), so the load that abandons a running recording, its scene teardown and
+# the resume that follows were never flown. `allowLiveRecorder=quickload` (accepted only with
+# `playerLoad=true`, refused during a Re-Fly) is that opt-in, and this lane is its first user.
+#
+# THE ONE DIFFERENCE FROM QL-17. No StopRecording before the F9, and the LoadGame step carries
+# the opt-in. Same host (`ast-klaw-lko`), mission (`ql17_rcs_burst_quicksave`), waits and
+# gates, so a red here that QL-17 does not share is the running recorder's.
+#
+# THE ROUTE.
+#   record     the Klaw alone, a 1x wait to UT 365.
+#   mission    RCS on, a held translation, the seam SaveGame `quicksave` mid-burst (the F5),
+#              release.
+#   abandoned  a 1x wait to UT 390, the recorder still running.
+#   F9         LoadGame quicksave playerLoad=true allowLiveRecorder=quickload.
+#   after      a 1x wait on the resumed recording, commit, drop the next re-take.
+#
+# THE GATES: the load started with the recorder live; the resume prep cut the recording at the
+# quicksave UT and the burst the save left open was closed there (QL-17's claim, on this
+# path); exactly one committed recording, so the abandoned future left no second one; no ERROR.
+#
+# FAST-LANE CHECKLIST: (1) reuse considered: a second F5 / F9 inside QL-17 saves one boot but
+# re-shapes a live-proven flight whose claim is the stopped-recorder path, and the two loads
+# would then share one log for the same lines; (2) every wait is an explicit-UT WarpToUT at
+# 1x; (3) dwells are QL-17's; (4) the only burst is RCS at 1x; (5) no b5 coast; (6) the
+# mission's one game-reading gate flakes by name within 60 s; (7) count 1..1; (8) nightly
+# (QL-17 measured 147 s); (9) flight efficiency owed after the first green flight.
+#
+# STATUS: AUTHORED 2026-12-22, never flown.
+description = "QL-22: QL-17's flight with the recorder still running when the quicksave is loaded as a player F9: the abandoned recording is cut at the quicksave UT, resumes, closes the RCS burst the save left open, and commits as one recording."
+instanceProfile = "stock-minimal"
+tags = ["QL-22", "QL-17", "quickload", "live-recorder", "rcs", "part-events", "open-burst"]
+
+[fixture]
+saveTemplate = "fixtures/saves/ast-klaw-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "ql17_rcs_burst_quicksave"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "365", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql22-burst" },                         expect = "OK" },
+  { phase = "mission",      expect = "MISSION-OK", budget = 300 },
+  # ---- the abandoned future: the live recorder writes the stop past the quicksave ----
+  { cmd = "WarpToUT",       args = { ut = "390", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ql22-f9" },                            expect = "OK" },
+  # No StopRecording: the recorder is running when the player presses F9.
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "quicksave", playerLoad = "true", allowLiveRecorder = "quickload" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql22-resumed" },                       expect = "OK" },
+  # ---- fly on, merge, drop the next re-take ----
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql22-done-${c1.count}" },              expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[driver.missionParams]
+startSettleSeconds = 2
+burstSeconds       = 2
+translation        = [1.0, 0.0, 0.0]
+saveName           = "quicksave"
+seamTimeoutSeconds = 60
+releaseSeconds     = 1
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The one probe recording, resumed by the F9 and merged.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # THE F5 HOLDS AN OPEN BURST: the recorder wrote the start before the quicksave ...
+  "MISSIONMARK label=ql22-burst [\\s\\S]*Part event: RCSActivated '[^']*' pid=[0-9]+ midx=[0-9]+ val=[0-9.]+[\\s\\S]*savegame name=quicksave folder=[^\\r\\n]* saved=true",
+  # ... and the abandoned future's stop lands after it, so the F9's trim drops it.
+  "savegame name=quicksave folder=[^\\r\\n]* saved=true[\\s\\S]*Part event: RCSStopped '[^']*' pid=[0-9]+ midx=[0-9]+ [\\s\\S]*MISSIONMARK label=ql22-f9 ",
+  # THE F9: a player load of the quicksave with the recorder running ...
+  "MISSIONMARK label=ql22-f9 [\\s\\S]*loadgame start save=\\S+ name=quicksave scene=FLIGHT requestedScene=Unspecified allowLiveRecorder=quickload recorderLive=true playerLoad=true",
+  # ... whose resume prep cuts at the quicksave UT, and the resumed recorder closes the burst
+  # there: a seeded RCSStopped at exactly the cutoff (both printed F2) ...
+  "MISSIONMARK label=ql22-f9 [\\s\\S]*Quickload resume prep: activeRec='[0-9a-f]{32}' cutoffUT=([0-9.]+) [\\s\\S]*Seed event: RCSStopped pid=[0-9]+ midx=[0-9]+ part='[^']*' openedUT=[0-9.]+ ut=\\1 \\(open burst closed at resume\\)",
+  # ... and the summary: at least one closed, nothing still firing, the stop UT the cutoff.
+  "MISSIONMARK label=ql22-f9 [\\s\\S]*Quickload resume prep: activeRec='[0-9a-f]{32}' cutoffUT=([0-9.]+) [\\s\\S]*Open burst reconcile: closed=2 stillFiring=0 jetpackParts=0 rcsModules=2 stopUT=\\1(?![0-9])",
+  "MISSIONMARK label=ql22-resumed ",
+  "committree committed=true",
+  "MISSIONMARK label=ql22-done-1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warptout refused",
+  "reason=recording-active",
+  "Quickload resume prep skipped",
+]
+
+[runtime]
+# Two LoadGames (300 s each), the mission (up to 300 s wall: about 7 s of 1x on OK), three
+# 1x waits (about 45 game s), a commit and a save (120 each).
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

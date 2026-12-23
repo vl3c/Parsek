@@ -4326,6 +4326,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The edge census's tracker (SeamCrossingTracker, REAIM-SOI-EDGE-DEPARTURE-JUMP), which
         # reads the recording and the ghost logic's loop clock and which the map render probe asks,
         # joins: 501.
+        # The switch to the shorter run (RouteStaySwitch, ROUTE-DOCKED-TIME-IN-RUN), which the
+        # route tick calls and which asks it for the loop unit, joins: 502.
+        # RouteEndpointNames (a depot or stop named by its vessel) reads the effective
+        # recordings for the Logistics window and the origin text, so it joins: 503.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.

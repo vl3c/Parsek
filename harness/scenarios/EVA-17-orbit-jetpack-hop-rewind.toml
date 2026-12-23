@@ -154,6 +154,8 @@ required = [
   # THE SUBJECT, ghost side (GhostPlaybackLogic.SynthesizedMotion.cs): the replayed burst
   # plays the plume on Valentina's ghost.
   "MISSIONMARK label=eva17-replay [\\s\\S]*?EVA jetpack plume emitting \\(vessel='Valentina Kerman' deployed=True thrusting=True ragdoll=False\\)",
+  # Her ghost wears her packs, from the snapshot's inventory (added 2026-12-22, not flown).
+  "\\[GhostVisual\\]   Part 'kerbalEVA[A-Za-z]*' pid=[0-9]+: EVA packs shown=\\[Jetpack, (?:ChuteJetpack|Backpack)\\] meshes=[1-9][0-9]* missing=0 [^\\r\\n]*crew='Valentina Kerman'",
   # Pinned WHOLE off the first flight `2026-11-23_2112` (the pre-registered split).
   "BATCH_COMPLETE v1 total=3 passed=1 failed=0 skipped=2 category=FlightGhostPosition scene=FLIGHT",
   # WHERE HER GHOST IS (todo SWITCHED-TO-KERBAL-UNRECORDED-UNTIL-TRIGGER). For the 11 s before

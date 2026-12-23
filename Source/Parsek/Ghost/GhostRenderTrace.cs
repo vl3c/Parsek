@@ -92,6 +92,9 @@ namespace Parsek
             // can take out the turn of KSP's rotating frame (RotatingFrameCompensation).
             public RotatingFrameSample lastRenderedFrame;
             public double lastPlaybackUT;
+            // The live clock and the coast lead of the last rendered pose (ResolveMotionSeconds).
+            public double lastCurrentUT;
+            public double lastCoastLeadSeconds;
             // Last position observed while the deferred ghost was activation-
             // hidden. Read on the first-visible transition to compute the
             // hidden-pose delta so investigators can attribute slides to the
@@ -473,8 +476,10 @@ namespace Parsek
             double expectedDeltaMeters = 0.0;
             if (state.hasLastRenderedPose && playbackState != null)
             {
-                double playbackDt = Math.Abs(playbackUT - state.lastPlaybackUT);
-                expectedDeltaMeters = playbackState.lastInterpolatedVelocity.magnitude * playbackDt;
+                double motionSeconds = ResolveMotionSeconds(
+                    playbackUT - state.lastPlaybackUT, currentUT - state.lastCurrentUT,
+                    playbackState.coastLeadSeconds, state.lastCoastLeadSeconds);
+                expectedDeltaMeters = playbackState.lastInterpolatedVelocity.magnitude * motionSeconds;
             }
 
             Vector3 lastVelocity = playbackState != null
@@ -566,7 +571,22 @@ namespace Parsek
             state.lastRenderedPosition = position;
             state.lastRenderedFrame = frameNow;
             state.lastPlaybackUT = playbackUT;
+            state.lastCurrentUT = currentUT;
+            state.lastCoastLeadSeconds = playbackState != null ? playbackState.coastLeadSeconds : 0.0;
             states[key] = state;
+        }
+
+        /// <summary>
+        /// The seconds a ghost flew between two rendered frames: the recorded clock's step, or the
+        /// live clock's while a direct hop holds the recorded one
+        /// (<see cref="GhostPlaybackState.coastLeadSeconds"/>), the frame that ends the hold
+        /// included: there the lead drops by whole laps, which are no motion. Pure.
+        /// </summary>
+        internal static double ResolveMotionSeconds(
+            double playbackStep, double liveStep, double coastLeadSeconds, double lastCoastLeadSeconds)
+        {
+            bool held = coastLeadSeconds != 0.0 || lastCoastLeadSeconds != 0.0;
+            return Math.Abs(held ? liveStep : playbackStep);
         }
 
         /// <summary>

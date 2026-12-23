@@ -1,5 +1,8 @@
+using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
 {
@@ -42,13 +45,66 @@ namespace Parsek
             if (vesselPid == 0)
                 return default(StationLiveOrbit);
             // The same identity resolution TryGetVesselOrbit and the loop's live approach use
-            // (ghost-map and drone vessels never resolve).
+            // (ghost-map and drone vessels never resolve). Between two scenes the last reading holds.
+            if (TryHoldBetweenScenes(vesselPid, recordedGuid, out StationLiveOrbit held))
+                return held;
             Vessel v = FindStationVessel(vesselPid, recordedGuid, out LiveStationMatch match);
-            if (object.ReferenceEquals(v, null))
-                return default(StationLiveOrbit);
-            StationLiveOrbit live = ReadStationOrbitCore(v);
-            live.Match = match;
+            return NoteStationReading(vesselPid, recordedGuid, v, match);
+        }
+
+        /// <summary>The reading of a found station (or none), remembered for the next scene change.</summary>
+        private StationLiveOrbit NoteStationReading(uint vesselPid, string recordedGuid, Vessel v, LiveStationMatch match)
+        {
+            var live = default(StationLiveOrbit);
+            if (!object.ReferenceEquals(v, null))
+            {
+                live = ReadStationOrbitCore(v);
+                live.Match = match;
+            }
+            stationHold.Note(stationIdentities.For(vesselPid, recordedGuid), live);
             return live;
+        }
+
+        // The last reading of each station, answered while KSP has no vessel in the scene
+        // (StationReadHold), and the identities its lookup in the game's own vessel list uses
+        // (their own once-per-change log, so the live lookup's stays about live vessels).
+        private readonly StationReadHold stationHold = new StationReadHold();
+        private readonly LiveStationIdentityCache savedStationIdentities =
+            new LiveStationIdentityCache("MissionPeriodicity", "station-orbit-between-scenes");
+
+        private bool TryHoldBetweenScenes(uint vesselPid, string recordedGuid, out StationLiveOrbit held)
+        {
+            held = default(StationLiveOrbit);
+            if (LiveStationVessels.SceneHasVessels())
+                return false;
+            return stationHold.TryHold(stationIdentities.For(vesselPid, recordedGuid),
+                LiveStationVessels.GameHasStation(savedStationIdentities.For(vesselPid, recordedGuid)),
+                out held);
+        }
+
+        /// <summary>
+        /// A held reading as the phase anchor <c>TryGetVesselOrbit</c> answers with: its period
+        /// and body, under that method's own rules (a closed orbit clear of the surface and the
+        /// air; a landed station is no phase reference).
+        /// </summary>
+        internal static bool TryAsPhaseAnchor(
+            in StationLiveOrbit reading, out double periodSeconds, out string orbitBodyName)
+        {
+            periodSeconds = double.NaN;
+            orbitBodyName = null;
+            OrbitSegment e = reading.Elements;
+            if (!reading.Found || reading.OnSurface || string.IsNullOrEmpty(e.bodyName)
+                || !TwoBodyOrbit.AreSegmentElementsPropagatable(e, reading.BodyGravParameter)
+                || !(e.eccentricity < 1.0))
+                return false;
+            if (!MissionPeriodicity.IsPhaseAnchorEligible(
+                    e.semiMajorAxis * (1.0 - e.eccentricity) - reading.BodyRadius,
+                    reading.BodyHasAtmosphere, reading.BodyAtmosphereDepth))
+                return false;
+            periodSeconds = 2.0 * Math.PI
+                * Math.Sqrt(e.semiMajorAxis * e.semiMajorAxis * e.semiMajorAxis / reading.BodyGravParameter);
+            orbitBodyName = e.bodyName;
+            return true;
         }
 
         // The recorded station identities this seam resolves (every anchor of every looping
@@ -63,6 +119,21 @@ namespace Parsek
         {
             LiveStationIdentity identity = stationIdentities.For(vesselPid, recordedGuid);
             return LiveStationVessels.Find(identity, out match, out _);
+        }
+
+        // The text of each live launch guid, kept because the loop signature reads every station
+        // every frame.
+        private readonly Dictionary<Guid, string> guidTexts = new Dictionary<Guid, string>();
+
+        private string GuidText(Guid id)
+        {
+            if (guidTexts.TryGetValue(id, out string text))
+                return text;
+            if (guidTexts.Count >= LiveStationIdentityCache.DefaultCapacity)
+                guidTexts.Clear();
+            text = id.ToString();
+            guidTexts[id] = text;
+            return text;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -81,12 +152,12 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static StationLiveOrbit ReadStationOrbitCore(Vessel v)
+        private StationLiveOrbit ReadStationOrbitCore(Vessel v)
         {
             var live = new StationLiveOrbit
             {
                 Found = true,
-                LaunchGuid = v.id.ToString(),
+                LaunchGuid = GuidText(v.id),
                 VesselName = v.vesselName,
                 OnSurface = MissionPeriodicity.IsSurfaceAnchorSituation(v.LandedOrSplashed, v.situation),
                 Packed = v.packed,

@@ -1539,6 +1539,9 @@ namespace Parsek.TestCommands
             string verb = head.Verb ?? string.Empty;
             long seq = NextSeq();
             WriteJournal(TestCommandJournal.FormatClaimed(id, seq, verb, SessionId(), WallClockSeconds()), id, "CLAIMED");
+            // The head never executed, so the screen its administration-not-ready defer hosted
+            // has no other release (no-op for every other verb).
+            ReleaseHiddenAdministrationScreen(verdict);
             EmitExecutedTerminal(id, seq, verb, verdict, null, msg, dequeueHead: true);
         }
 
@@ -1550,6 +1553,7 @@ namespace Parsek.TestCommands
         {
             string id = head.Id;
             TestCommandDiagnostics.DispatchInterrupted(id, JournalPhase.Claimed);
+            ReleaseHiddenAdministrationScreen("INTERRUPTED");
             long seq = NextSeq();
             string line = TestCommandResponse.FormatResponseLine(
                 id, head.Verb ?? string.Empty, "INTERRUPTED", seq, CurrentUt(), null, "interrupted-claimed");
@@ -2356,7 +2360,8 @@ namespace Parsek.TestCommands
         // vessel via the same Assembly-CSharp-only sequence QuickloadResumeHelpers uses,
         // INCLUDING FlightCameraReloadPin.Arm BEFORE StartAndFocusVessel (stock bug #4803
         // guard). Dispatch already rejected load-in-flight, and recording-active UNLESS the
-        // caller passed RF-3/A1's `allowLiveRecorder=refly` with a live re-fly session marker -
+        // caller passed RF-3/A1's `allowLiveRecorder=` in the state it names (`refly` with a live
+        // re-fly session marker, `quickload` with playerLoad=true and none) -
         // so this body CAN be reached with a recorder running, and the start line below says so
         // explicitly. A null /
         // incompatible game or an out-of-range active-vessel index is a single-phase

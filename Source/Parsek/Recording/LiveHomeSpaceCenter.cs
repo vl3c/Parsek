@@ -27,7 +27,7 @@ namespace Parsek
 
         /// <summary>
         /// A pad and runway this close to the stock constants are the unmoved KSC. Wider than the
-        /// 50 m circles because the runway constant sits tens of metres from the spawn point.
+        /// 50 m circles, so a small change of the scenery never counts as a move.
         /// </summary>
         internal const double KeepStockWithinMeters = 500.0;
 
@@ -95,7 +95,7 @@ namespace Parsek
                 "Home space center {0}: pad={1:F4},{2:F4} runway={3:F4},{4:F4} version={5} was={6}",
                 resolved.Version == 0 ? "at the stock position" : "moved",
                 resolved.PadLatitude, resolved.PadLongitude,
-                resolved.RunwayThresholdLatitude, resolved.RunwayThresholdLongitude,
+                resolved.RunwayStartLatitude, resolved.RunwayStartLongitude,
                 resolved.Version, current.Version));
             current = resolved;
             return current;
@@ -114,7 +114,7 @@ namespace Parsek
             bool haveRunway = !double.IsNaN(r.RunwayLatitude) && !double.IsNaN(r.RunwayLongitude);
             if (IsWithin(r, HomeSpaceCenter.Stock, haveRunway, KeepStockWithinMeters))
                 return HomeSpaceCenter.Stock;
-            bool previousHasRunway = !double.IsNaN(previous.RunwayThresholdLatitude);
+            bool previousHasRunway = !double.IsNaN(previous.RunwayStartLatitude);
             if (previous.Version != 0 && previousHasRunway == haveRunway
                 && IsWithin(r, previous, haveRunway, SamePositionMeters))
                 return previous;
@@ -135,7 +135,7 @@ namespace Parsek
                 return true;
             double runway = LaunchAreaGeometry.SurfaceDistanceMeters(
                 r.RunwayLatitude, r.RunwayLongitude,
-                home.RunwayThresholdLatitude, home.RunwayThresholdLongitude, r.BodyRadius);
+                home.RunwayStartLatitude, home.RunwayStartLongitude, r.BodyRadius);
             return runway < meters;
         }
 

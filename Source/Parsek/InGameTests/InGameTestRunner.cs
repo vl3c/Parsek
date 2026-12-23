@@ -159,6 +159,17 @@ namespace Parsek.InGameTests
             private readonly string backupDirectory;
             private bool currentMovedToBackup;
             private bool activated;
+            // The move back failed: the aside folder is the only copy of the live data.
+            private bool keepBackupDirectory;
+
+            private const int MoveTries = 5;
+            private const int MoveRetryWaitMs = 250;
+
+            // TEST SEAMS ONLY (instance fields): mono on Linux, where CI runs, has no file
+            // that refuses a directory move because another program holds it.
+            internal Action<string, string> MoveDirectory = Directory.Move;
+            internal Action<string> DeleteDirectory = DeleteDirectoryRecursive;
+            internal Action<int> Wait = System.Threading.Thread.Sleep;
 
             internal StagedBatchFlightParsekSaveSnapshot(
                 string currentParsekSaveDirectory,
@@ -170,6 +181,12 @@ namespace Parsek.InGameTests
                 this.backupDirectory = backupDirectory;
             }
 
+            /// <summary>
+            /// Swaps the captured baseline into the live folder's place. Windows refuses a folder
+            /// move while any program holds one file inside it (an indexer, a virus scanner, a
+            /// sibling's copy), so a refused move is tried again for about a second; one refused to
+            /// the end throws with both paths and the live folder put back.
+            /// </summary>
             internal void Activate()
             {
                 if (activated)
@@ -191,40 +208,106 @@ namespace Parsek.InGameTests
 
             private void ActivateSwap()
             {
-                bool stagedSnapshotMovedIntoPlace = false;
                 try
                 {
                     if (Directory.Exists(currentParsekSaveDirectory))
                     {
-                        DeleteDirectoryRecursive(backupDirectory);
-                        Directory.Move(currentParsekSaveDirectory, backupDirectory);
+                        MoveHeldDirectory("move the live folder aside",
+                            currentParsekSaveDirectory, backupDirectory);
                         currentMovedToBackup = true;
                     }
 
-                    Directory.Move(restoreStagingDirectory, currentParsekSaveDirectory);
-                    stagedSnapshotMovedIntoPlace = true;
+                    MoveHeldDirectory("move the captured baseline in",
+                        restoreStagingDirectory, currentParsekSaveDirectory);
                     activated = true;
-
-                    if (currentMovedToBackup)
-                        DeleteDirectoryRecursive(backupDirectory);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    if (stagedSnapshotMovedIntoPlace && Directory.Exists(currentParsekSaveDirectory))
-                    {
-                        TryDeleteDirectoryRecursive(currentParsekSaveDirectory);
-                    }
-
-                    if (currentMovedToBackup && Directory.Exists(backupDirectory))
-                    {
-                        if (Directory.Exists(currentParsekSaveDirectory))
-                            TryDeleteDirectoryRecursive(currentParsekSaveDirectory);
-
-                        Directory.Move(backupDirectory, currentParsekSaveDirectory);
-                    }
-
+                    string rollbackFailure = PutLiveFolderBack();
+                    if (rollbackFailure != null)
+                        throw new IOException(ex.Message + rollbackFailure, ex);
                     throw;
                 }
+
+                // The baseline is in place, so a leftover aside folder costs disk space only:
+                // failing the restore over it would put back the state the batch must not keep.
+                if (currentMovedToBackup)
+                    TryDeleteDirectoryRecursive(backupDirectory, DeleteDirectory);
+            }
+
+            // Null when the live folder is where it was, else the text the caller's error adds.
+            private string PutLiveFolderBack()
+            {
+                if (!currentMovedToBackup || !Directory.Exists(backupDirectory))
+                    return null;
+                if (Directory.Exists(currentParsekSaveDirectory))
+                    TryDeleteDirectoryRecursive(currentParsekSaveDirectory, DeleteDirectory);
+                try
+                {
+                    MoveHeldDirectory("put the live folder back", backupDirectory, currentParsekSaveDirectory);
+                    return null;
+                }
+                catch (Exception ex) when (IsFileSystemRefusal(ex))
+                {
+                    keepBackupDirectory = true;
+                    ParsekLog.Error(Tag, "Batch baseline restore: the live Parsek folder stays at '"
+                        + backupDirectory + "': " + ex.Message);
+                    return " The live folder could not be put back and stays at '" + backupDirectory + "'.";
+                }
+            }
+
+            private void MoveHeldDirectory(string step, string from, string to)
+            {
+                for (int attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        MoveDirectory(from, to);
+                        if (attempt > 1)
+                            ParsekLog.Info(Tag, $"Batch baseline restore: {step} worked on try {attempt}: '{from}' -> '{to}'");
+                        return;
+                    }
+                    catch (Exception ex) when (IsFileSystemRefusal(ex))
+                    {
+                        if (attempt < MoveTries && Directory.Exists(from))
+                        {
+                            Wait(MoveRetryWaitMs);
+                            continue;
+                        }
+                        string held = FirstHeldFile(from);
+                        throw new IOException(
+                            $"Batch baseline restore could not {step} after {attempt} tries: '{from}' -> '{to}'"
+                            + (held != null ? $" (held file: '{held}')" : string.Empty)
+                            + $": {ex.GetType().Name}: {ex.Message}", ex);
+                    }
+                }
+            }
+
+            private static bool IsFileSystemRefusal(Exception ex) =>
+                ex is IOException || ex is UnauthorizedAccessException;
+
+            // The first file under the folder that another handle has open, for the error text.
+            private static string FirstHeldFile(string directory)
+            {
+                try
+                {
+                    foreach (string file in Directory.GetFiles(directory, "*", SearchOption.AllDirectories))
+                    {
+                        try
+                        {
+                            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None)) { }
+                        }
+                        catch (Exception ex) when (IsFileSystemRefusal(ex))
+                        {
+                            return file;
+                        }
+                    }
+                }
+                catch (Exception ex) when (IsFileSystemRefusal(ex))
+                {
+                    return null;
+                }
+                return null;
             }
 
             public void Dispose()
@@ -232,7 +315,7 @@ namespace Parsek.InGameTests
                 if (Directory.Exists(restoreStagingDirectory))
                     TryDeleteDirectoryRecursive(restoreStagingDirectory);
 
-                if (Directory.Exists(backupDirectory))
+                if (!keepBackupDirectory && Directory.Exists(backupDirectory))
                     TryDeleteDirectoryRecursive(backupDirectory);
             }
         }
@@ -3415,14 +3498,17 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static void TryDeleteDirectoryRecursive(string directoryPath)
+        private static void TryDeleteDirectoryRecursive(string directoryPath) =>
+            TryDeleteDirectoryRecursive(directoryPath, DeleteDirectoryRecursive);
+
+        private static void TryDeleteDirectoryRecursive(string directoryPath, Action<string> delete)
         {
             if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath))
                 return;
 
             try
             {
-                DeleteDirectoryRecursive(directoryPath);
+                delete(directoryPath);
             }
             catch (IOException ex)
             {

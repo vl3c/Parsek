@@ -111,7 +111,8 @@ namespace Parsek
 
         /// <summary>Applies committed ledger actions the TS clock reaches (TS warp), since the
         /// scene loads with the current-UT cutoff like the Space Center.</summary>
-        private readonly CareerLedgerClockCursor tsLedgerClock = new CareerLedgerClockCursor("ts");
+        private readonly CareerLedgerClockCursor tsLedgerClock = new CareerLedgerClockCursor(
+            "ts", passesWithoutRecalculation: LedgerOrchestrator.ClockPassesRecalculatedRowsOnly);
 
         // Mission loop-unit descriptors for THIS frame (Phase F: TS span-clock parity). Built from
         // the SAME MissionLoopUnitBuilder.Build the flight engine and KSC consume, so a looped

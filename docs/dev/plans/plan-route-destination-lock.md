@@ -80,6 +80,7 @@ recorded orbit) still holds the route until it is back.
 | 2026-12-19 | The earlier Q4 card (accept a ship leaving from where the start was recorded) is superseded by the ladder: that look is rung 4, only as the last rung. "Option A is not acceptable." | words, card |
 | 2026-12-19 | R-1: the ~2 Kerbin day cap is a LOOKAHEAD, not a wait: when no rung 1 or rung 2 launch exists within the next ~2 Kd, the run flies at once on rung 4. | card "Lookahead, fly at once", 23:33Z |
 | 2026-12-19 | R-2: when rungs 1 and 2 both have launches inside the cap, the EARLIEST of the two is taken, not strict rung order (fewest extra laps on a tie, so rung 1 wins at the same launch). | card "Earliest of the two", 23:33Z |
+| 2026-12-22 | R-2 asked again with its cost (extra laps do not add deliveries, they turn waiting at A into circling): PENDING. Built meanwhile as recommended, "docks soonest": when `[due, due + cap]` holds a good launch, the smallest launch + changed laps x coast lap over ALL start-station laps from `due` on, a lap left out counted like a lap added; ties to the earlier launch, then the fewer laps. R-1 and rung 4 stay. | `StationLadder.LaunchRule` (`EarliestLaunch` is the 2026-12-19 ruling) |
 | 2026-12-20 | Q1: a route A to B to C waits docked at B: the ship leaves A when B lines up (leg 1 on its ladder), stays docked at B whole B laps until C lines up, then flies the recorded B to C leg (its own ladder). Each leg waits for its own station, so the waits add instead of multiplying. | card "Wait docked at B", 14:43Z |
 | 2026-12-20 | Every remaining step of this plan is in 1.0.6, steps 6 (A to B to C) and 7 (rung 3) included. | words, 14:45Z |
 | 2026-12-20 | F3: rung 3a may fly a solver-made (Lambert) transfer between two stations round ONE planet; inside moon systems the "no per-leg Lambert" ruling still holds. | card "Yes, at one planet only", 14:57Z |
@@ -116,6 +117,11 @@ decisions.
   same burns and fuel and differs only in laps on the map, and earliest-then-fewest is the phasing
   knob's existing rule, one search. Strict rung order (rung 1 anywhere in the cap first) is not
   built: no `StationLadderStrictRungOrder` flag.
+  ASKED AGAIN 2026-12-22, answer pending; the code runs "docks soonest" (section 2's last row).
+  Measured on a model that reproduces the code's own cells (120 station phases x 40 runs): on
+  `station-phasing-recorded` both rules deliver 3.7 times per 10 Kerbin days, the earliest launch
+  with 26.9 changed laps on average, docks soonest with 0.5 (at most 2); on orbits 200 km apart
+  docks soonest delivers more.
 - R-3, DECIDED (technical, per the review). A round trip A to B to A: a rung-2 run's extra laps
   delay the return, so A is off unless the delay is whole A laps; and even on rung 1 the return
   lines up only to A's live period error times the trip (0.4 m/s is about 1 s per lap in low Kerbin
@@ -186,10 +192,12 @@ A run comes DUE at `due = max(previous launch + minSpacing, floor)`: minSpacing 
 interval floored at the run's span (today's throttle), floor is the activation, resume or
 first-play floor the builder already passes (`referenceUT`). The cap is measured from `due`:
 `cap = 2 Kerbin days = 43200 s` (2 x 6 h, a constant `StationLadderWaitCapSeconds`, independent of
-the 24 h calendar setting) `[proposal]`. Per run (R-1 and R-2 as ruled 2026-12-19): the
-earliest S-grid launch in `[due, due + cap]` (both ends inclusive) at which some n puts every
-strict station inside its tolerance is taken, with the fewest |n| at that launch (n = 0 is rung
-1, n != 0 rung 2); with none, rung 4 at once. The window is always the whole cap, in S laps from
+the 24 h calendar setting) `[proposal]`. Per run (R-1 as ruled 2026-12-19, R-2 as built
+2026-12-22, section 2): a good launch is an S-grid launch at or after `due` at which some n puts
+every strict station inside its tolerance. With a good launch in `[due, due + cap]` (both ends
+inclusive) the run takes, over all of them, inside the cap or after it, the smallest
+`launch + |n| * T_c`, ties to the earlier launch, then the fewest |n| (n = 0 is rung 1, n != 0
+rung 2); with none in the cap, rung 4 at once. The window is always the whole cap, in S laps from
 `ceil((due - ut0S) / T_S)`, never clipped by the queried UT or a horizon (4.6, item 6).
 
 1. Rung 1, as recorded: n = 0, S exact, D within tolD (and A at the return, 5.4).
@@ -297,6 +305,23 @@ All in `Missions/MissionPeriodicity.cs` unless named; every other schedule build
    launch) and the first ladder launch is at or after the build UT. Either way at most one run is
    owed after the load. The no-unit seed (`MarkCursorSeedPending("no-loop-unit")`, #3336) keeps its
    meaning; the seed never lowers a cursor, so with the base no ladder re-derivation needs it.
+   As built 2026-12-22 (review of step 5): "all in the future" needs the build's clock, which is not
+   the loop anchor the chain's floor is made of. `Mission.RouteLadderBuildUT` carries it (the tick's
+   UT, so after an F9, a revert or a rewind it is the earlier one). A launch the last build
+   announced and that has flown by then is installed as it was; from the first announced launch still
+   to come that is let go, every launch is searched from the clock on
+   (`MissionRelaunchSchedule.LadderEarliest`), the wait still measured from the due time, so a launch
+   let go under an unchanged reading comes back as it was. When the whole announced list has flown (one tick jumped
+   past it), the runs after it are owed at their own times and the clock does not hold them back. A
+   base with no announced launch, or one derived from cursors of another clock, is searched from the clock on
+   too. A route that waits for its first run stores its announced launch without a base, and a save
+   with several runs owed keeps the announced cycle (the ones between are derived from the base).
+   Two more sparse keys, `ladderBaseCoastLap` and `ladderNextCoastLap` (seconds, only with changed
+   laps), name the coast those laps are counted in, so a run under way keeps it across a load.
+   A cadence change (`RouteCadence.ApplyMultiplier`) is no reset on a ladder: the cursors count the
+   chain's launches, which the interval only spaces, so cursors and base stay and only the announced
+   launch is forgotten (kept while the route waits for its first run). Clearing them kept the old
+   loop anchor, so the new chain started in the past: a ship in mid-flight and one delivery at once.
 5. **No ceiling stops a route** (review 5). `MaxScheduleSteps` (:824, 8192) counts launches since
    the chain's base, not since activation. The signature token `LB:<floor(ladderBaseCycle / 4096)>`
    rebuilds the unit every 4096 launches, re-based at the route's newest passed launch, so a chain
@@ -433,7 +458,7 @@ window days wide, so the solver thread can add it as one more small wait after i
    (`MissionLoopUnitBuilder.cs:2772`, rules 2 and 5) and rules 3 / 4 in `TryBuildRelaunchSchedule`
    (`:1590-1630`): rule 3 needs the anchor's event before the coast, which the S undock is.
    `MaxExtraLoiterRevs = 10` (`:817`). Change: a route-only limit of 30 and one search, the
-   knob's own rule (earliest launch, then fewest |n|: R-2 as ruled); no strict rung order is
+   ladder's rule (R-2, section 2); no strict rung order is
    built. Read, not run: whether the knob engages with S as the anchor is step 4's first cell.
 9. The approach plan takes the first FOREIGN dock on the station
    (`Missions/StationApproachPlanBuilder.cs:52-61`), blind to an in-tree destination dock. Change
@@ -593,8 +618,8 @@ For 1.0.6 (rungs 1, 2, 4):
   due cell; the old ladder without the strict-increase step reds the four zero-spacing cases.
   Part 2 (the route wiring) BUILT 2026-12-20 on branch `claude/route-ladder-2b-wire`: the
   route's sparse keys `ladderBaseCycle` / `UT` / `Rung` / `Laps` and `ladderNextCycle` / `UT` /
-  `Rung` / `Laps` (`Route.cs`, `RouteCodec`: a half-written point, a next launch without a base,
-  one not after the base and a virtual next are dropped), copied by the load reconcile, taken from
+  `Rung` / `Laps` (`Route.cs`, `RouteCodec`: a half-written point, a next launch
+  not after the base and a virtual next are dropped), copied by the load reconcile, taken from
   the scratch by a trim (cleared) and cleared at every reset site (catch-up plan Appendix B, the
   ladder base table); `RouteLadderChain` (pure: `ResolveForBuild`, the base a build starts from,
   and `ComputeRecord`, what a tick records); `RouteBackingMission.CopyLadderChain` (the runtime
@@ -610,7 +635,7 @@ For 1.0.6 (rungs 1, 2, 4):
   ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE fixed beside it (`ClampStampedCursorsIntoSchedule`);
   the direct dock instant `RouteLoopClock.TryComputeLadderDockInstant` (method `Ladder`, checked
   against the drawn clock, else the bisection). Pre-first-launch rule: a fresh route stores no
-  base before its first launch (the chain from the floor is the same at every build), so the
+  base before its first launch, only that launch as announced (4.6 item 4, as built), so the
   token reads `-` until cycle 0 launches and `0` after (one rebuild). Moved stations: no ladder,
   the existing hold applies, the base is cleared. xUnit `RouteStationLadderTests` (synthetic: one
   long tick equals 25 s ticks over 15 ladder runs on rungs 1 and 4, each once and in order; the
@@ -690,6 +715,38 @@ For 1.0.6 (rungs 1, 2, 4):
   `[fable]`. The last 1.0.6 step: if it slips, rung 4 covers those routes and nothing else moves.
   Lane on a direct-hop different-orbit fixture (the step 4 fixture recorded twice, or one flight
   with both shapes).
+  Pure core and drawing BUILT 2026-12-22 (`StationLadder.DirectHopLapsEnabled` is the switch, on).
+  The recorded clock waits at one instant inside the coast, its middle
+  (`StationLadderCoast.HoldUT`), while the ship flies n in [0, +30] whole laps of the coast's own
+  orbit; `SpanLoopFrame.CoastLeadSeconds` counts them, and a member in an orbit segment stands at
+  loop time plus lead. The finder is `StationLadderCoast.FromDirect`
+  (`Missions/StationLadderDirectCoast.cs`), read by `MissionLoopUnitBuilder.ChooseLadderCoast`: a
+  whole-lap coast whose laps change the arrival wins, else the latest coast under one lap between
+  the undock and the meeting, a transfer before a coast on A's own orbit. Refused, each by name in
+  one `direct coast refused: <reason>` line: `NoRailsCoast` (flown at 1x or in physics warp),
+  `OpenOrbit`, `PeriapsisTooLow`, `ApoapsisLeavesSphere`, `CrossesMoon` (the rest of the lap was
+  never flown, so the whole orbit is checked), `OtherBody`, `LapsDoNotHelp` (30 laps move the
+  arrival by less than the tolerance), `StartsBeforeUndock`, `EndsAfterMeeting`, `DockInside`,
+  `WholeLapRecorded`, `UnusableInput`. Which good launch wins is one comparison,
+  `StationLadder.IsPreferred`, its rule set by `StationLadder.LaunchRule` (section 2, R-2).
+  Drawing: which segment, section, event and window applies is asked at the held loop time; only an
+  orbit is read at loop time plus lead. One rule for every scene
+  (`GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds`): the lead of the launch that holds now, for
+  a member (or debris on its clock) that stands on a recorded closed orbit there; a member on points
+  or on a surface stays put. The flight engine stamps it on the ghost before its first placement, the
+  plain markers and the Space Center take it with the loop turn-back, and the map orbit takes it as
+  its epoch shift (`GhostMapPresence.ResolveMapLoopEpochShift`: one value through the hold, a hold
+  longer after it) with the hold added to its stored bounds, so the icon glides and the whole
+  ellipse stays up. The approach's time correction keeps its recorded length and ends at the later
+  meeting. Station A's own left-over piece goes round during the hold too and steps back at its end.
+  The Space Center reads the coast's orbit only while the clock is held (recorded points stand on
+  both sides of the coast); its 25 km cull hides a ship in orbit there anyway.
+  Whether laps help is read from the live stations at every build, so the coast a launch already
+  counts laps in is kept across that limit (`StationLadder.RunningCoastLapSeconds`: the base, else
+  the announced next launch). The save keeps that coast's lap beside the lap count; a save written
+  before it did has the count only, and there a direct coast is kept without that test.
+  Lane `LSD-12-route-direct-hop-laps` authored 2026-12-22 on PHC-1's fixture: one extra lap of a
+  direct hop, its numbers from `RouteStationLadderDirectLaneTests`. Owed: its first flight.
 
 Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):
 
@@ -721,7 +778,7 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | LSD-10 (LSD-6's timing half + B6) | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | green `2026-12-20_1047` |
 | LSD-7 | 3 | same | out of step: rung 4, no hold | green `2026-12-20_1124` |
 | LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | green `2026-12-20_1035` |
-| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`); step 4 lane `LSD-11-route-extra-laps` live-proven `2026-12-22_0045`; step 5's direct-hop fixture `station-direct-recorded` committed (PHC-1 `2026-12-22_0559`), its route lane owed |
+| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`); step 4 lane `LSD-11-route-extra-laps` live-proven `2026-12-22_0045`; step 5 built, its direct-hop flight green (PHC-1 `2026-12-22_0559`); its lane `LSD-12-route-direct-hop-laps` authored 2026-12-22 on the fixture `station-direct-recorded` harvested from it, first flight owed |
 | three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started |
 
 ## 10. Risks and unverified points

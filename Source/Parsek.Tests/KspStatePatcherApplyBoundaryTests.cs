@@ -669,6 +669,42 @@ namespace Parsek.Tests
             Assert.Equal(2, d.TargetKspLevel);
         }
 
+        // CustomBarnKit: a building with 2, 4 or 5 levels. The row stores round(normalized * 2) + 1,
+        // so level 1 of 5 (0.25) is ledger tier 1 and today's map writes level 0: the upgrade is gone.
+        [Theory]
+        [InlineData(1, 5)]
+        [InlineData(3, 5)]
+        [InlineData(4, 5)]
+        [InlineData(2, 4)]
+        [InlineData(3, 4)]
+        [InlineData(1, 2)]
+        public void ResolveFacilityLevelPatch_OtherLevelCount_NeverUndoesThePaidLevel(int bought, int levels)
+        {
+            var row = GameStateEventConverter.ConvertEvent(new GameStateEvent
+            {
+                ut = 10, eventType = GameStateEventType.FacilityUpgraded, key = "SpaceCenter/LaunchPad",
+                valueBefore = (bought - 1) / (float)(levels - 1), valueAfter = bought / (float)(levels - 1),
+                detail = "cost=1000",
+            }, null);
+
+            var d = FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/LaunchPad", bought, row.ToLevel, liveMaxLevel: levels - 1);
+
+            Assert.False(d.ShouldWrite);
+            Assert.True(d.OtherLevelCount);
+            Assert.Equal(bought, d.TargetKspLevel);
+        }
+
+        [Fact]
+        public void ResolveFacilityLevelPatch_StockLevelCount_StillPatches()
+        {
+            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/LaunchPad", 0, 2, liveMaxLevel: 2).ShouldWrite);
+            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/LaunchPad", 2, 1, liveMaxLevel: 2).ShouldWrite);
+            Assert.False(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/LaunchPad", 1, 2, liveMaxLevel: 2).ShouldWrite);
+            // ResearchBodies' Observatory has two levels and the ledger knows it.
+            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/Observatory", 0, 2, liveMaxLevel: 1).ShouldWrite);
+            Assert.True(FacilityStatePatcher.ResolveFacilityLevelPatch("SpaceCenter/Observatory", 0, 2, liveMaxLevel: 4).OtherLevelCount);
+        }
+
         [Fact]
         public void ResolveFacilityLevelPatch_Downgrade_MapsTierAndWrites()
         {

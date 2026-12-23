@@ -34,6 +34,62 @@ namespace Parsek
             }
         }
 
+        // The vessels of the loaded game itself (HighLogic.CurrentGame), which outlive a scene.
+        // No ghost filter: a ghost map vessel carries a pid and guid of its own, never a station's.
+        private struct GameVesselSet : ILiveVesselSet
+        {
+            internal List<ProtoVessel> Vessels;
+
+            public int Count => Vessels.Count;
+
+            public bool TryGet(int index, out uint pid, out Guid? launchGuid)
+            {
+                pid = 0u;
+                launchGuid = null;
+                ProtoVessel v = Vessels[index];
+                if (v == null)
+                    return false;
+                pid = v.persistentId;
+                launchGuid = v.vesselID;
+                return true;
+            }
+        }
+
+        /// <summary>True when the scene has a real vessel; false between two scenes, when KSP has
+        /// destroyed one scene's vessels and not yet loaded the next one's.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool SceneHasVessels()
+        {
+            List<Vessel> vessels = FlightRecorder.TryGetFlightGlobalsVessels();
+            if (vessels == null)
+                return false;
+            var set = new FlightGlobalsVesselSet { Vessels = vessels };
+            return HasAnyVessel(ref set);
+        }
+
+        /// <summary>True when the loaded game's own vessel list carries <paramref name="station"/>,
+        /// by the same rule the live lookup uses.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool GameHasStation(LiveStationIdentity station)
+        {
+            List<ProtoVessel> vessels = HighLogic.CurrentGame?.flightState?.protoVessels;
+            if (station == null || vessels == null)
+                return false;
+            var set = new GameVesselSet { Vessels = vessels };
+            return station.Resolve(ref set, out _, out _) != LiveStationMatch.None;
+        }
+
+        /// <summary>True when <paramref name="set"/> has a real vessel (no ghost, no drone).</summary>
+        internal static bool HasAnyVessel<TSet>(ref TSet set)
+            where TSet : struct, ILiveVesselSet
+        {
+            int count = set.Count;
+            for (int i = 0; i < count; i++)
+                if (set.TryGet(i, out _, out _))
+                    return true;
+            return false;
+        }
+
         /// <summary>
         /// The live vessel that IS <paramref name="station"/> (guid, then link, then pid; see
         /// <see cref="LiveStationIdentity"/>), or null. <paramref name="match"/> names the rule;

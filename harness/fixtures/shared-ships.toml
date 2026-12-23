@@ -93,6 +93,7 @@
 "refly-split-crewed-recorded" = ["GS1 Auto-Chute Booster", "Jumping Flea", "Kerbal X"]
 "refly-split-crewed-merged" = ["GS1 Auto-Chute Booster", "Jumping Flea", "Kerbal X"]
 "gs2-orbital-stack" = ["GS1 Auto-Chute Booster", "Kerbal X"]
+"gs2-orbital-stack-career-station" = ["Jumping Flea"]
 # The FORGE-logi-pad harvest, and the row restores what the harvest dropped: the forge
 # ran over `bdock-forge-base`, whose four library craft arrive through THIS overlay
 # rather than physically, so the produced save's own `Ships/VAB` carried only the craft
