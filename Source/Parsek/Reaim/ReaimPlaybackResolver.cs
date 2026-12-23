@@ -165,21 +165,26 @@ namespace Parsek.Reaim
         internal static bool ShouldSolveLandingTurn(ReaimMissionPlan plan)
             => plan.LandingTurnEligible && !plan.OrbitArrivalTurnEligible;
 
+        /// <summary>True when this plan's windows may turn their target orbits, whichever way the flight
+        /// ends there. Pure.</summary>
+        internal static bool MayTurnArrival(ReaimMissionPlan plan)
+            => plan.OrbitArrivalTurnEligible || ShouldSolveLandingTurn(plan);
+
         /// <summary>
-        /// The body whose recorded post-arrival Absolute sections a window's
-        /// <see cref="ReaimedTrajectory"/> names for the flight positioner: the target body on a
-        /// window whose landing turn engaged (<see cref="ShouldSolveLandingTurn"/> and a non-zero
-        /// <paramref name="arrivalTurnDeg"/>, which the build writes only on a turned window) with
-        /// the capture on its recorded clock (<paramref name="captureShiftSeconds"/> 0, always so on
-        /// a turned window: the turn refuses the parking departure). After the held clock those
-        /// body-fixed samples are the turned path as they stand. Null for an orbit-arrival turn
-        /// (no hold, so the samples would sit psi off its turned conics), a declined or faithful
-        /// window and a re-timed capture. Pure.
+        /// The target body of a window that turned its target orbits (<see cref="MayTurnArrival"/> and a
+        /// non-zero <paramref name="arrivalTurnDeg"/>, which the build writes only on a turned window) with
+        /// the capture on its recorded clock (<paramref name="captureShiftSeconds"/> 0, always so on a
+        /// turned window: the turn refuses the parking departure); null for a declined or faithful window
+        /// and a re-timed capture. The window's <see cref="ReaimedTrajectory"/> names the recorded
+        /// post-arrival Absolute sections there for the flight positioner, and the map anchors its legs
+        /// there to the turned orbits. A landing's samples are the turned path as they stand after the held
+        /// clock; an orbit arrival holds nothing, so its samples take the turn themselves
+        /// (<see cref="LaunchCutClock.ArrivalTurn"/>). Pure.
         /// </summary>
         internal static string LandingTurnSectionsBody(
             ReaimMissionPlan plan, double arrivalTurnDeg, double captureShiftSeconds)
         {
-            if (!ShouldSolveLandingTurn(plan) || arrivalTurnDeg == 0.0 || double.IsNaN(arrivalTurnDeg)
+            if (!MayTurnArrival(plan) || arrivalTurnDeg == 0.0 || double.IsNaN(arrivalTurnDeg)
                 || captureShiftSeconds != 0.0 || string.IsNullOrEmpty(plan.TargetBody))
                 return null;
             return plan.TargetBody;
@@ -229,6 +234,7 @@ namespace Parsek.Reaim
             entryCountByMember.Clear();
             pendingLogLines.Clear();
             failedBuilds.Clear();
+            moonTurnAnswers.Clear();
             useClock = 0;
         }
 
@@ -553,7 +559,7 @@ namespace Parsek.Reaim
                     {
                         built = BuildWindowSegments(
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
-                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg);
+                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _);
                     }
                 }
             }
@@ -681,7 +687,7 @@ namespace Parsek.Reaim
             string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long windowIndex,
             out double captureShiftSeconds, out double arrivalRestitchRotationDeg,
-            out double orbitArrivalTurnDeg, out double departureTurnDeg)
+            out double orbitArrivalTurnDeg, out double departureTurnDeg, out string departureDecline)
         {
             var ic = CultureInfo.InvariantCulture;
             // Default 0 for every fail/decline/miss return below (definite-assignment-safe); set on the
@@ -692,6 +698,7 @@ namespace Parsek.Reaim
             arrivalRestitchRotationDeg = 0.0;
             orbitArrivalTurnDeg = 0.0;
             departureTurnDeg = 0.0;
+            departureDecline = null;
             double nominalDepartureUT = schedule.DepartureUTForWindow(windowIndex);
 
             CelestialBody launchBody = FindBody(plan.LaunchBody);
@@ -839,16 +846,8 @@ namespace Parsek.Reaim
                 }
             }
 
-            // The tof candidate list is GATED on the parking path (F2). DIRECT transfer
-            // (hasDepartureOverride == false): byte-identical to main - the recorded-tof-centered band
-            // (BuildCandidateTofs). PARKING departure (hasDepartureOverride == true): the recorded tof is whatever
-            // the player flew (s15 ~1.44x Hohmann) and forcing it from the re-phased park-end makes a degenerate
-            // conic, so search around the GEOMETRIC Hohmann time instead (BuildParkingCandidateTofs, step 0 =
-            // geomTof). geomTofSeconds/eTarget are already computed above; the park-vs-Kerbin sma is ~2%, inside
-            // the band, so launchBody.orbit.semiMajorAxis is the right radius for the Hohmann time.
-            IReadOnlyList<double> candidateTofs = hasDepartureOverride
-                ? ReaimTofSearch.BuildParkingCandidateTofs(geomTofSeconds, eTarget)
-                : ReaimTofSearch.BuildCandidateTofs(schedule.TofSeconds, geomTofSeconds, eTarget);
+            IReadOnlyList<double> candidateTofs = CandidateTofs(
+                plan, hasDepartureOverride, schedule.TofSeconds, geomTofSeconds, eTarget);
 
             Orbit transferOrbit = null;
             double soiEntryUT = double.NaN;
@@ -955,6 +954,7 @@ namespace Parsek.Reaim
                 memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
                 progradeWanted, usedCandidateIndex, centreTiltRepinned, ref arriveDecline, ref shell,
                 ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT, ref departureTurnDeg);
+            departureDecline = shell.DepartureDecline;
             bool arrivalTurned = arriveDecline == null;
 
             OrbitSegment transferSeg = ReaimOrbitSegmentConverter.ToSegment(transferOrbit, plan.CommonAncestor);
@@ -1023,7 +1023,7 @@ namespace Parsek.Reaim
             // clamped value to BOTH: usedTof > recordedTof then degrades cleanly to render-full-span +
             // captureShift 0 (no gap, no forward shift); the s15 case (usedTof < recordedTof) is unchanged
             // (newArrivalUT < RecordedArrivalUT, so the clamp is a no-op and the capture re-times earlier).
-            double rawArrivalUT = plan.RecordedDepartureUT + usedTofSeconds;
+            double rawArrivalUT = RawArrivalUT(plan, usedTofSeconds, schedule.TofSeconds);
             double newArrivalUT = rawArrivalUT < plan.RecordedArrivalUT ? rawArrivalUT : plan.RecordedArrivalUT;
             double captureShift = hasDepartureOverride ? (newArrivalUT - plan.RecordedArrivalUT) : 0.0;
             double renderStartUT = hasDepartureOverride ? plan.RecordedDepartureUT : double.NaN;
@@ -1049,7 +1049,7 @@ namespace Parsek.Reaim
             List<OrbitSegment> assembled = AssembleWindowArrival(
                 memberSegments, transferSeg, plan, renderStartUT, renderEndUT, parkDeltaLonDeg,
                 captureShift, hasDepartureOverride, arrivalTurned, arrivalTurnDeg, restitchDeg, departureTurnDeg,
-                secondArc, shell.Shell.FoldUT + shift);
+                secondArc, shell.Shell.FoldUT + shift, plan.MoonTurnEligible ? schedule.MoonLaunch?.LaunchMoon : null);
             if (assembled == null || assembled.Count == 0)
             {
                 ParsekLog.Warn("ReaimPlayback",
@@ -1070,7 +1070,7 @@ namespace Parsek.Reaim
                 $"member={memberId} window={windowIndex} re-aimed transfer ready: departUT={departureUT.ToString("R", ic)} (nominal D_k) " +
                 $"tof={usedTofSeconds.ToString("R", ic)} " +
                 (hasDepartureOverride
-                    ? $"(geom={geomTofSeconds.ToString("R", ic)} [parking band center; recorded NOT used] "
+                    ? $"(geom={geomTofSeconds.ToString("R", ic)} {ParkingTofNote(plan, usedCandidateIndex)} "
                     : $"(recorded={schedule.TofSeconds.ToString("R", ic)} geom={geomTofSeconds.ToString("R", ic)} ") +
                 $"eTarget={eTarget.ToString("F4", ic)} halfWidthFraction={halfWidthFraction.ToString("F4", ic)} " +
                 $"devFromRecorded={devFromRecorded.ToString("R", ic)}s devFromGeom={devFromGeom.ToString("R", ic)}s) " +
@@ -1118,7 +1118,8 @@ namespace Parsek.Reaim
             IReadOnlyList<OrbitSegment> memberSegments, OrbitSegment transferSeg, ReaimMissionPlan plan,
             double renderStartUT, double renderEndUT, double parkDeltaLonDeg, double captureShift,
             bool hasDepartureOverride, bool arrivalTurned, double arrivalTurnDeg, double restitchDeg,
-            double departureTurnDeg = 0.0, OrbitSegment? secondArc = null, double foldUT = double.NaN)
+            double departureTurnDeg = 0.0, OrbitSegment? secondArc = null, double foldUT = double.NaN,
+            string launchMoon = null)
             => ReaimSegmentAssembler.ReplaceHeliocentricLeg(
                 memberSegments, transferSeg, plan.CommonAncestor,
                 plan.RecordedDepartureUT, plan.RecordedArrivalUT,
@@ -1127,7 +1128,36 @@ namespace Parsek.Reaim
                 arrivalTurned ? arrivalTurnDeg : restitchDeg,
                 includePredictedArrivalSegments: arrivalTurned,
                 launchBody: plan.LaunchBody, departureTurnDeg: departureTurnDeg,
-                secondArc: secondArc, foldUT: foldUT);
+                secondArc: secondArc, foldUT: foldUT, launchMoon: launchMoon,
+                launchTurnAxis: plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
+
+        /// <summary>
+        /// The flight times a window tries, in order. DIRECT transfer: the recorded time and its band
+        /// (<see cref="ReaimTofSearch.BuildCandidateTofs"/>). PARKING departure: the GEOMETRIC Hohmann time and
+        /// its band, which arrives earlier than recorded by captureShift; the descent trigger is built on that
+        /// shift. A parking unit with no trigger plays its arrival at the recorded times, where the shift would
+        /// end the approach orbits long before the descent, so it tries the recorded time first
+        /// (<see cref="ReaimMissionPlan.ParkingKeepsRecordedFlightTime"/>). The park-vs-Kerbin sma is ~2%,
+        /// inside the band, so the launch body's sma is the right radius for the Hohmann time.
+        /// </summary>
+        private static IReadOnlyList<double> CandidateTofs(
+            ReaimMissionPlan plan, bool parking, double recordedTof, double geomTof, double targetEccentricity)
+        {
+            if (!parking)
+                return ReaimTofSearch.BuildCandidateTofs(recordedTof, geomTof, targetEccentricity);
+            return plan.ParkingKeepsRecordedFlightTime
+                ? ReaimTofSearch.BuildParkingCandidateTofsRecordedFirst(recordedTof, geomTof, targetEccentricity)
+                : ReaimTofSearch.BuildParkingCandidateTofs(geomTof, targetEccentricity);
+        }
+
+        // The recorded time arrives exactly at the recorded UT: that UT, not a re-rounded sum.
+        private static double RawArrivalUT(ReaimMissionPlan plan, double usedTof, double recordedTof)
+            => plan.ParkingKeepsRecordedFlightTime && usedTof == recordedTof
+                ? plan.RecordedArrivalUT : plan.RecordedDepartureUT + usedTof;
+
+        private static string ParkingTofNote(ReaimMissionPlan plan, int usedCandidateIndex)
+            => plan.ParkingKeepsRecordedFlightTime && usedCandidateIndex == 0
+                ? "[parking; recorded tof used]" : "[parking band center; recorded NOT used]";
 
         /// <summary>One solved window on stock conics. <see cref="Second"/> is null on a one-arc
         /// leg; else the leg is <see cref="First"/> up to <c>Shell.FoldUT</c> (live time at this
@@ -1137,6 +1167,9 @@ namespace Parsek.Reaim
             public Orbit First, Second;
             public OrbitArrivalTurn.ShellResult Shell;
             public string Detail;
+            /// <summary>Why the window's departure does not turn (<see cref="ApplyDepartureTurn"/>), null
+            /// when it does.</summary>
+            public string DepartureDecline;
         }
 
         // The second arc in recorded-span time, or null on a one-arc leg.

@@ -165,9 +165,10 @@ namespace Parsek.Reaim
         /// <summary>
         /// Builds the ORDERED candidate time-of-flight list for the HELIOCENTRIC-PARKING-DEPARTURE path,
         /// CENTERED on the GEOMETRIC Hohmann time <paramref name="geomTofSeconds"/> (NOT the recorded tof).
-        /// A two-burn departure's recorded tof is whatever the player flew (for the s15 mission ~1.44x the
-        /// Hohmann time), which makes a degenerate conic when forced from the re-phased park-end; the
-        /// geometric Hohmann time is the tof a clean transfer from that geometry actually takes, so step 0 is
+        /// The recorded tof is whatever the player flew (for the s15 mission ~1.44x the Hohmann time); the
+        /// window arrives earlier than recorded by the difference, and the descent trigger that times a
+        /// landing after a park is built on that. A unit without the trigger puts the recorded tof first
+        /// (<see cref="BuildParkingCandidateTofsRecordedFirst"/>). Step 0 here is
         /// geomTof. The band is symmetric +-<see cref="HalfWidthFraction"/>(eTarget) of geomTof (the same band
         /// law as <see cref="BuildCandidateTofs"/> - base +-6% widening with target eccentricity, hard-capped
         /// at <see cref="MaxHalfWidthFraction"/>), probed in +k,-k order. Mirrors BuildCandidateTofs'
@@ -210,6 +211,21 @@ namespace Parsek.Reaim
                 AddIfPositive(candidates, geomTofSeconds - k * step);
             }
 
+            return candidates;
+        }
+
+        /// <summary>
+        /// The parking-departure list with the recorded flight time put first, for a unit whose arrival the
+        /// loop clock plays at its recorded times (<see cref="ReaimMissionPlan.ParkingKeepsRecordedFlightTime"/>).
+        /// The rest is <see cref="BuildParkingCandidateTofs"/> unchanged, so a window the recorded time does
+        /// not solve keeps the geometric answer. A non-positive or NaN recorded time adds nothing. Pure.
+        /// </summary>
+        internal static IReadOnlyList<double> BuildParkingCandidateTofsRecordedFirst(
+            double recordedTofSeconds, double geomTofSeconds, double targetEccentricity)
+        {
+            var candidates = new List<double>();
+            AddIfPositive(candidates, recordedTofSeconds);
+            candidates.AddRange(BuildParkingCandidateTofs(geomTofSeconds, targetEccentricity));
             return candidates;
         }
 

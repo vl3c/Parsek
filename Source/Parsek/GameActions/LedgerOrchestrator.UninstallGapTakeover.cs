@@ -765,7 +765,8 @@ namespace Parsek
 
             // Owner ruling 8: one who died in the gap and whom a later committed flight uses
             // stays dead from the gap on; that flight only replays (its spawn is refused).
-            List<string> dead = UninstallGapTakeover.SelectKerbalsDeadInGap(gap, roster, els());
+            List<string> dead = UninstallGapTakeover.SelectKerbalsDeadInGap(gap, roster,
+                KerbalsModule.RowsByWhoFlew(els(), EffectiveState.ComputeERS()));
             for (int i = 0; i < dead.Count; i++)
                 if (gap.AddDeadInGap(dead[i]))
                     ParsekLog.Info(UninstallGapTakeover.Tag,

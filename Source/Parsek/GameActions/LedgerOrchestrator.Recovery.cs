@@ -259,22 +259,17 @@ namespace Parsek
                 return 0;
             }
 
-            var ownerNames = new List<string>(liveCrewNames.Count);
-            for (int i = 0; i < liveCrewNames.Count; i++)
-            {
-                if (!string.IsNullOrEmpty(liveCrewNames[i]))
-                    ownerNames.Add(liveCrewNames[i]);
-            }
-            KerbalsModule.ReverseMapCrewNames(ownerNames, CrewReservationManager.CrewReplacements, null);
+            var crewRows = KerbalsModule.RowsByWhoFlew(EffectiveState.ComputeELS(), ers);
+            var rowNames = CrewRecoveryReservationClose.NamesInCrewRows(owners, liveCrewNames, crewRows, ers);
 
             var rows = CrewRecoveryReservationClose.BuildClosureRows(
-                owners, ownerNames, EffectiveState.ComputeELS(), ers, ut);
+                owners, rowNames, crewRows, ers, ut);
             if (rows.Count == 0)
             {
                 ParsekLog.Verbose(Tag,
                     $"Recovery crew reservation close: vessel='{vesselText}' ut={utText} " +
                     $"owners={owners.Count.ToString(CultureInfo.InvariantCulture)} " +
-                    $"crew='{string.Join(",", ownerNames.ToArray())}' - no open-ended hold in scope");
+                    $"crew='{string.Join(",", rowNames.ToArray())}' - no open-ended hold in scope");
                 return 0;
             }
 

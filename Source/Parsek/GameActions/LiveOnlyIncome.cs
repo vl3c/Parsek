@@ -455,7 +455,7 @@ namespace Parsek
             int keptMadeKerbals = 0;
             var keptCheats = new List<GameAction>();
             var keptModIncome = new List<GameAction>();
-            Func<string, bool> flown = name => kerbals != null && kerbals.IsKerbalInAnyRecording(name);
+            Func<string, bool> flown = name => kerbals != null && kerbals.IsNamedInAnyRecording(name);
             List<GameAction> removed = Ledger.RemoveWhere(row =>
             {
                 bool drop = ShouldDropOnLoad(row, kind, loadedUT, flown, heldByLoadedState);

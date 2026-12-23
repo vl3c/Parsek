@@ -154,30 +154,53 @@ namespace Parsek.Display
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// The longitude a leg point is drawn at: the recorded body-fixed longitude, turned back by
-        /// <paramref name="turnBackSeconds"/> of the body's spin when the leg is an off-rails stretch
-        /// near an orbit-only body in a looped replay (todo LOOP-BODY-FIXED-PHASE-MISMATCH), or any
-        /// body-fixed leg of a loop whose coast was retimed (the phasing knob). The seconds come from
-        /// <see cref="LoopTurnBack.BodyFixedShiftFor"/>, 0 for every other leg, which draws
-        /// byte-identically. The conic anchor re-captures from the raw longitudes, so an anchored
+        /// Where a leg point is drawn over the body as it stands now: the recorded body-fixed place, turned
+        /// back by <paramref name="legTurn"/> when the leg is an off-rails stretch near an orbit-only body in
+        /// a looped replay (todo LOOP-BODY-FIXED-PHASE-MISMATCH), or any body-fixed leg of a loop whose coast
+        /// was retimed (the phasing knob), and forward by the sample's own <paramref name="spinSeconds"/>
+        /// (<see cref="LegPointSpinSeconds"/>). The turn comes from
+        /// <see cref="LoopTurnBack.BodyFixedShiftFor"/>, none for every other leg, which draws
+        /// byte-identically. A launch turn that tilts is read with the ground as the sample is drawn over it.
+        /// The conic anchor re-captures from the raw places (<see cref="LegAnchorPlace"/>), so an anchored
         /// leg ignores this.
         /// </summary>
-        internal static double LegDrawLongitude(
-            double lonDeg, string[] relativeShadowAnchor, int i, double turnBackSeconds,
-            LoopTurnBack turnBack, string bodyName, CelestialBody body)
+        internal static void LegDrawPlace(
+            double latDeg, double lonDeg, string[] relativeShadowAnchor, int i, BodyFixedTurn legTurn,
+            LoopTurnBack turnBack, string bodyName, double spinSeconds, CelestialBody body,
+            out double drawnLatDeg, out double drawnLonDeg)
         {
-            double seconds = LegPointTurnBackSeconds(relativeShadowAnchor, i, turnBackSeconds, turnBack, bodyName);
-            return seconds == 0.0
-                ? lonDeg
-                : TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(lonDeg, seconds, body);
+            BodyFixedTurn turn = LegPointTurnBackSeconds(relativeShadowAnchor, i, legTurn, turnBack, bodyName);
+            drawnLatDeg = latDeg;
+            drawnLonDeg = lonDeg;
+            turn.At(turnBack.DrawnUT + spinSeconds).TurnPlace(ref drawnLatDeg, ref drawnLonDeg, body);
+            drawnLonDeg = SeamTurnedLongitude(drawnLonDeg, spinSeconds, body.rotationPeriod);
         }
 
-        /// <summary><see cref="LegDrawLongitude(double, string[], int, double, LoopTurnBack, string, CelestialBody)"/>
-        /// for sample <paramref name="i"/> of <paramref name="leg"/>.</summary>
-        internal static double LegDrawLongitude(
-            LegPolyline leg, int i, double turnBackSeconds, LoopTurnBack turnBack, CelestialBody body)
-            => LegDrawLongitude(leg.lons[i], leg.relativeShadowAnchor, i, turnBackSeconds, turnBack,
-                leg.bodyName, body);
+        /// <summary><see cref="LegDrawPlace(double, double, string[], int, BodyFixedTurn, LoopTurnBack, string, double, CelestialBody, out double, out double)"/>
+        /// for sample <paramref name="i"/> of <paramref name="leg"/>, as a world position.</summary>
+        internal static Vector3d LegDrawPosition(
+            LegPolyline leg, int i, BodyFixedTurn legTurn, LoopTurnBack turnBack, double spinSeconds, CelestialBody body)
+        {
+            LegDrawPlace(leg.lats[i], leg.lons[i], leg.relativeShadowAnchor, i, legTurn, turnBack, leg.bodyName,
+                spinSeconds, body, out double lat, out double lon);
+            return body.GetWorldSurfacePosition(lat, lon, leg.alts[i]);
+        }
+
+        /// <summary>The recorded place the conic anchor starts from for sample <paramref name="i"/>: as
+        /// recorded, or with the window's own turn, so the turned conics it is fitted between are already
+        /// its own: <paramref name="poleTurnDegrees"/> about the pole
+        /// (<see cref="AnchorPoleTurnDegrees"/>), or a moon launch's when that tilts. Pure.</summary>
+        internal static void LegAnchorPlace(
+            LegPolyline leg, int i, double basisUT, LoopTurnBack turnBack, double poleTurnDegrees,
+            out double latDeg, out double lonDeg)
+        {
+            latDeg = leg.lats[i];
+            lonDeg = leg.lons[i];
+            LegPointTurnBackSeconds(leg.relativeShadowAnchor, i, turnBack.BodyFixedShiftFor(leg.bodyName),
+                turnBack, leg.bodyName).At(basisUT).TiltPlace(ref latDeg, ref lonDeg);
+            if (poleTurnDegrees != 0.0)
+                lonDeg += poleTurnDegrees;
+        }
 
         /// <summary>
         /// The turn-back one leg sample takes: the leg's own <paramref name="turnBackSeconds"/>,
@@ -185,8 +208,8 @@ namespace Parsek.Display
         /// (<see cref="LoopTurnBack.AnchoredBodyFixedShiftFor"/>: the replay offset when the anchor is
         /// drawn turned on the leg's body, else the phasing knob's shift). Pure.
         /// </summary>
-        internal static double LegPointTurnBackSeconds(
-            string[] relativeShadowAnchor, int i, double turnBackSeconds, LoopTurnBack turnBack, string bodyName)
+        internal static BodyFixedTurn LegPointTurnBackSeconds(
+            string[] relativeShadowAnchor, int i, BodyFixedTurn turnBackSeconds, LoopTurnBack turnBack, string bodyName)
         {
             string anchor = relativeShadowAnchor != null && i >= 0 && i < relativeShadowAnchor.Length
                 ? relativeShadowAnchor[i]
@@ -218,7 +241,7 @@ namespace Parsek.Display
             int targetLayer, int drawFrame, string recordingId, int legIndex,
             bool requireConicAnchor = false,
             double clipFromUT = double.NaN, double clipToUT = double.NaN,
-            double turnBackSeconds = 0.0,
+            BodyFixedTurn turnBackSeconds = default(BodyFixedTurn),
             LoopTurnBack turnBack = default(LoopTurnBack),
             double seamSpinSeconds = 0.0,
             List<OrbitSegment> anchorSegments = null,
@@ -297,12 +320,8 @@ namespace Parsek.Display
                 }
                 for (int i = 0; i < m; i++)
                 {
-                    Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i],
-                        SeamTurnedLongitude(
-                            LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body),
-                            LegPointSpinSeconds(leg, i, seamSpinSeconds, inSpaceHeadUT), rotationPeriod),
-                        leg.alts[i]);
+                    Vector3d world = LegDrawPosition(leg, i, turnBackSeconds, turnBack,
+                        LegPointSpinSeconds(leg, i, seamSpinSeconds, inSpaceHeadUT), body);
                     Vector3d rel = world - bodyPos;
                     leg.scratchScaledSpace[i] = bodyCentreScaled + (Vector3)(rel * invScale);
                     if (parityRel != null)
@@ -327,12 +346,8 @@ namespace Parsek.Display
                 // (parityDrawFrame stays != lastDrawnFrame).
                 for (int i = 0; i < m; i++)
                 {
-                    Vector3d world = body.GetWorldSurfacePosition(
-                        leg.lats[i],
-                        SeamTurnedLongitude(
-                            LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body),
-                            LegPointSpinSeconds(leg, i, seamSpinSeconds, inSpaceHeadUT), rotationPeriod),
-                        leg.alts[i]);
+                    Vector3d world = LegDrawPosition(leg, i, turnBackSeconds, turnBack,
+                        LegPointSpinSeconds(leg, i, seamSpinSeconds, inSpaceHeadUT), body);
                     leg.scratchScaledSpace[i] =
                         (Vector3)ScaledSpace.LocalToScaledSpace(world);
                 }
@@ -343,7 +358,7 @@ namespace Parsek.Display
             // conic seam so the leg CONNECTS the loiter/hyperbola lines instead of drawing
             // ~96 deg off under the loop shift. No-op for legs not bracketed both sides (launch
             // ascent / descent-to-surface) and where body-fixed already matches the conic.
-            // A target-body leg of a landing-turned re-aim window anchors on the window's turned conics
+            // A target-body leg of an arrival-turned re-aim window anchors on the window's turned conics
             // (anchorSegments, SelectLegAnchorSegments); null = the recording's own segments.
             bool anchored = TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);
             // Persist this draw's anchor outcome so the marker-ride fallback knows whether the drawn line

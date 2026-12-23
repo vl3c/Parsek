@@ -332,7 +332,7 @@ namespace Parsek.Tests
             Assert.Contains("world = tailTurn.Apply(body.position, world);", tail);
             int slideEnd = compact.IndexOf("break;", slideCase, StringComparison.Ordinal);
             string slide = compact.Substring(slideCase, slideEnd - slideCase);
-            Assert.Contains("shiftSeconds, out world, tailTurn)", slide);
+            Assert.Contains("ut, shift, out world, tailTurn)", slide);
 
             string live = MethodBody(resolver, "internal GhostPlaybackLogic.TailPlanetTurn ResolveLiveTailTurn(");
             Assert.Contains("ResolveTailTurnSeconds(rec, plan, turnBack)", live);

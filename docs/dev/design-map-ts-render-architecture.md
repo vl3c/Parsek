@@ -950,10 +950,13 @@ or `TracedPathTreatment`.
   body-fixed capture, or, when the conic anchor's inputs accept the leg, its inertial re-capture
   rotated by the same slerp with the shared fraction rule `PolylineHeadMath.AnchorSlerpFraction`),
   then the chord. The anchor (draw and head alike) brackets and takes its seam conics from ONE
-  list, the enqueued leg's `anchorSegments`: a landing-turned re-aim window's turned list for a
-  leg on the target body (`GhostMapPresence.ResolveLandingTurnedMapOrbitSegments` +
+  list, the enqueued leg's `anchorSegments`: the turned list of a re-aim window with a turned
+  arrival, in orbit or landing, for a leg on the target body (`GhostMapPresence.ResolveLandingTurnedMapOrbitSegments` +
   `SelectLegAnchorSegments`, so the leg meets the turned conics the map draws, todo
-  MAP-REAIM-LANDING-LEG-UNTURNED), null otherwise, which reads `rec.OrbitSegments` as before.
+  MAP-REAIM-LANDING-LEG-UNTURNED), null otherwise, which reads `rec.OrbitSegments` as before. A
+  leg between turned conics is first turned about the body's pole by the window's angle
+  (`AnchorPoleTurnDegrees`, todo REAIM-MAP-LEG-TURN-LEFTOVERS): read as motion along a tilted
+  orbit, that angle would slide the leg off its path.
   It is body-relative in doubles (`Body.position + BodyRelative` is world), so
   no ScaledSpace offset or floating origin enters it. The dictionary is cleared at the top of
   every `LateUpdate` (before any early return), on a level load and on a game-state load, and
