@@ -346,11 +346,16 @@ def _radius_lines(radii: Dict[str, Optional[Dict[str, float]]]) -> List[str]:
 
 # --- scoring site centres over a dense band (spike S1b, no game) ---------------
 
-# The site table's own centre (Source/Parsek/RaceCore/SiteTable.cs), which the ground patch is laid
+# The site table's own centre (Source/Parsek/RaceCore/SiteTable.cs), the point the buildings stand
 # around; KSC_CENTER above is the older midpoint the first survey used.
 SITE_CENTER = (-0.074, -74.64)
+# Stock's KSC ground patch is NOT centred there: PQSMod_MapDecalTangent position (157000, -3000, -570000),
+# angle 220. A site's patch is that one turned by the site's longitude, so it keeps this offset.
+PATCH_CENTER = (-0.290727, -74.600388)
+PATCH_POSITION = (157000.0, -3000.0, -570000.0)
+PATCH_ANGLE_DEG = 220.0
 FOOTPRINT_RADIUS_M = 3000.0
-PATCH_RADIUS_M = 7500.0  # stock's KSC ground patch (spike S4a)
+PATCH_HALF_M = 7500.0  # its `radius` (spike S4a), half the side: OnVertexBuildHeight tests a square
 RING_WIDTH_M = 500.0
 DRY_MIN_M = 5.0
 SHORE_MARGIN_M = 1000.0  # no sea this near to the footprint's edge
@@ -359,6 +364,11 @@ RING_LIMIT = 1.5  # times the stock KSC's own step
 CENTRE_STEP_DEG = 0.02
 # Slot -> (the centre in the site table now, its ground level).
 SITES = {1: (106.7, 135.0), 2: (18.8, 520.0), 3: (-162.3, 676.0)}
+
+
+# From how far north of a shape's middle a row runs, the metres east where it enters and leaves the shape;
+# the first above the second when it misses it.
+Span = Callable[[float], Tuple[float, float]]
 
 
 class Band:
@@ -371,25 +381,76 @@ class Band:
         self.lat0, self.lon0, self.step = lat0, lon0, step
         self.rows, self.columns, self.heights = rows, columns, heights
 
-    def around(self, lat: float, lon: float, r_in: float, r_out: float) -> Optional[List[float]]:
-        """The heights from r_in to r_out metres around a point; None when the band ends before r_out."""
+    def around(self, lat: float, lon: float, radius: float) -> Optional[List[float]]:
+        """The heights within a radius of a point; None when the band ends before it."""
+        return self._between(lat, lon, radius, lambda north: _disk_span(north, radius), None)
+
+    def square(self, lat: float, lon: float, half_in: float, half_out: float) -> Optional[List[float]]:
+        """The heights between two squares turned like the ground patch around a point; None when the band
+        ends before the outer one."""
+        reach = half_out * max(abs(a) + abs(b) for a, b in zip(*PATCH_AXES))
+        return self._between(lat, lon, reach, lambda north: _square_span(north, half_out),
+                             (lambda north: _square_span(north, half_in)) if half_in > 0.0 else None)
+
+    def _between(self, lat: float, lon: float, reach_m: float, outer: Span, inner: Optional[Span]
+                 ) -> Optional[List[float]]:
         cell = self.step * METERS_PER_DEG
         row0 = (lat - self.lat0) / self.step
         col0 = lon_delta(lon, self.lon0) / self.step
-        reach = r_out / cell
+        reach = reach_m / cell
         if row0 - reach < 0 or col0 - reach < 0 or row0 + reach > self.rows - 1 \
                 or col0 + reach > self.columns - 1:
             return None
         out: List[float] = []
         for row in range(int(math.ceil(row0 - reach)), int(row0 + reach) + 1):
             north = (row - row0) * cell
-            half = math.sqrt(max(0.0, r_out * r_out - north * north)) / cell
             base = row * self.columns
-            for col in range(int(math.ceil(col0 - half)), int(col0 + half) + 1):
-                east = (col - col0) * cell
-                if east * east + north * north >= r_in * r_in:
-                    out.append(self.heights[base + col])
+            west, east = outer(north)
+            if west > east:
+                continue
+            first, last = base + int(math.ceil(col0 + west / cell)), base + int(col0 + east / cell)
+            hole = inner(north) if inner is not None else (1.0, 0.0)
+            if hole[0] > hole[1]:
+                out.extend(self.heights[first:last + 1])
+            else:
+                out.extend(self.heights[first:base + int(math.ceil(col0 + hole[0] / cell))])
+                out.extend(self.heights[base + int(col0 + hole[1] / cell) + 1:last + 1])
         return out
+
+
+def _disk_span(north: float, radius: float) -> Tuple[float, float]:
+    left = radius * radius - north * north
+    return (-math.sqrt(left), math.sqrt(left)) if left >= 0.0 else (1.0, 0.0)
+
+
+def _square_span(north: float, half: float) -> Tuple[float, float]:
+    west, east = -math.inf, math.inf
+    for e, n in PATCH_AXES:  # both parts of both sides are far from 0: the patch stands askew
+        a, b = sorted(((-half - n * north) / e, (half - n * north) / e))
+        west, east = max(west, a), min(east, b)
+    return west, east
+
+
+def _patch_axes() -> Tuple[Tuple[float, float], Tuple[float, float]]:
+    """The patch's two sides as (east, north) directions, from stock's rot = AngleAxis(angle, up) *
+    FromToRotation(position, up), which lays north along -position and leaves the east-west axis alone."""
+    x, _, z = PATCH_POSITION
+    size = math.hypot(x, z)
+    x, z = x / size, z / size
+    c, s = math.cos(math.radians(PATCH_ANGLE_DEG)), math.sin(math.radians(PATCH_ANGLE_DEG))
+
+    def turned(a: float, b: float) -> Tuple[float, float]:
+        return a * c + b * s, -a * s + b * c
+    east, north = turned(-z, x), turned(-x, -z)
+    return (east[0], north[0]), (east[1], north[1])
+
+
+PATCH_AXES = _patch_axes()
+
+
+def patch_center(lat: float, lon: float) -> Tuple[float, float]:
+    """Where the ground patch of a space center at (lat, lon) is centred."""
+    return lat + PATCH_CENTER[0] - SITE_CENTER[0], wrap_lon(lon + PATCH_CENTER[1] - SITE_CENTER[1])
 
 
 def read_band(path: str) -> Band:
@@ -410,9 +471,9 @@ def percentile(values: Sequence[float], share: float) -> float:
 
 
 def ring_jump(band: Band, lat: float, lon: float, level: float) -> Optional[Dict[str, float]]:
-    """How far the natural ground just outside the patch, the sea's surface where it is lower, lies
-    from the patch's level."""
-    ring = band.around(lat, lon, PATCH_RADIUS_M, PATCH_RADIUS_M + RING_WIDTH_M)
+    """How far the natural ground just outside the patch of a space center at (lat, lon), the sea's
+    surface where it is lower, lies from the patch's level."""
+    ring = band.square(*patch_center(lat, lon), PATCH_HALF_M, PATCH_HALF_M + RING_WIDTH_M)
     if not ring:
         return None
     jumps = [abs(max(h, 0.0) - level) for h in ring]
@@ -422,9 +483,9 @@ def ring_jump(band: Band, lat: float, lon: float, level: float) -> Optional[Dict
 def score_centre(band: Band, lat: float, lon: float, level: Optional[float] = None) -> Optional[Dict[str, float]]:
     """One centre's readings; None too near to the band's edge. The level is the footprint's median
     height unless one is given."""
-    footprint = band.around(lat, lon, 0.0, FOOTPRINT_RADIUS_M)
-    shore = band.around(lat, lon, 0.0, FOOTPRINT_RADIUS_M + SHORE_MARGIN_M)
-    patch = band.around(lat, lon, 0.0, PATCH_RADIUS_M)
+    footprint = band.around(lat, lon, FOOTPRINT_RADIUS_M)
+    shore = band.around(lat, lon, FOOTPRINT_RADIUS_M + SHORE_MARGIN_M)
+    patch = band.square(*patch_center(lat, lon), 0.0, PATCH_HALF_M)
     if not footprint or not shore or not patch:
         return None
     if level is None:
@@ -554,21 +615,21 @@ def _selftest() -> int:
 
 def _selftest_rescore() -> List[str]:
     """Flat dry ground at a site's own place passes, sea beside it and a steep slope do not, and
-    the flattest edge is the best centre."""
+    the flattest edge is the best centre. The patch reaches further south than north of a centre."""
     step = 0.02
 
     def band(centre: float, half: float, height: Callable[[float], float]) -> Band:
-        rows, columns = int(round(2.0 / step)) + 1, int(round(2.0 * half / step)) + 1
+        rows, columns = int(round(2.6 / step)) + 1, int(round(2.0 * half / step)) + 1
         west = centre - half
         row = [height(lon_delta(west + i * step, centre)) for i in range(columns)]
-        return Band(SITE_CENTER[0] - 1.0, wrap_lon(west), step, rows, columns, array.array("f", row * rows))
+        return Band(SITE_CENTER[0] - 1.3, wrap_lon(west), step, rows, columns, array.array("f", row * rows))
 
     problems: List[str] = []
-    stock = band(SITE_CENTER[1], 1.0, lambda d: 66.0 + 40.0 * abs(d))
+    stock = band(SITE_CENTER[1], 1.3, lambda d: 66.0 + 40.0 * abs(d))
     ideal = wrap_lon(SITE_CENTER[1] + 180.0)
-    flat = band(ideal, 4.6, lambda d: 130.0 + 30.0 * abs(d - 1.0))
-    sea = band(wrap_lon(SITE_CENTER[1] + 90.0), 4.6, lambda d: 60.0 if d < 0.25 - 0.4 * (d > 1.0) else -50.0)
-    slope = band(wrap_lon(SITE_CENTER[1] - 90.0), 4.6, lambda d: 5000.0 + 500.0 * d)
+    flat = band(ideal, 4.8, lambda d: 130.0 + 30.0 * abs(d - 1.0))
+    sea = band(wrap_lon(SITE_CENTER[1] + 90.0), 4.8, lambda d: 60.0 if d < 0.25 - 0.4 * (d > 1.0) else -50.0)
+    slope = band(wrap_lon(SITE_CENTER[1] - 90.0), 4.8, lambda d: 5000.0 + 500.0 * d)
     with tempfile.TemporaryDirectory() as folder:
         for name, b in (("stock", stock), ("site1", flat), ("site2", sea), ("site3", slope)):
             with open(os.path.join(folder, "band_%s.f32" % name), "wb") as f:
@@ -581,15 +642,30 @@ def _selftest_rescore() -> List[str]:
         with open(os.path.join(folder, "score.json"), encoding="ascii") as f:
             sites = json.load(f)["sites"]
     best = sites["1"]["best"]
-    if not best or abs(lon_delta(best[0]["lon"], ideal + 1.0)) > 0.03 or sites["1"]["nowFailures"]:
+    if not best or abs(lon_delta(best[0]["lon"], ideal + 1.0)) > 0.1 or sites["1"]["nowFailures"]:
         problems.append("rescore: the flattest place of site 1 is not the best, or its own centre fails")
+    failed = sites["2"]["failed"]
     if any(lon_delta(c["lon"], sites["2"]["idealLon"]) > 0.25 - 4000.0 / METERS_PER_DEG
-           for c in sites["2"]["best"]) or not sites["2"]["failed"].get("footprint wet"):
+           for c in sites["2"]["best"]) \
+            or not failed.get("sea at the footprint", 0) > failed.get("footprint wet", 0) > 0:
         problems.append("rescore: a centre beside the sea passes")
     if sites["3"]["passing"] or not sites["3"]["failed"].get("step at the edge"):
         problems.append("rescore: a centre on a steep slope passes")
-    if flat.around(SITE_CENTER[0] + 0.9, ideal, 0.0, 3000.0) is not None:
-        problems.append("rescore: a circle past the band's edge is read")
+    if flat.around(SITE_CENTER[0] + 1.2, ideal, 3000.0) is not None \
+            or flat.square(SITE_CENTER[0] + 0.6, ideal, 0.0, PATCH_HALF_M) is not None:
+        problems.append("rescore: ground past the band's edge is read")
+    # Sea from 8.2 km south of the centre: nearer than the patch's southern edge, and beyond its northern
+    # one if the rows were read the wrong way round.
+    shore = SITE_CENTER[0] - 8200.0 / METERS_PER_DEG
+    heights = array.array("f")
+    for row in range(flat.rows):
+        heights.extend([130.0 if flat.lat0 + row * step > shore else -50.0] * flat.columns)
+    south = Band(flat.lat0, flat.lon0, step, flat.rows, flat.columns, heights)
+    c = score_centre(south, SITE_CENTER[0], ideal)
+    if c is None or c["ringP95"] != 130.0 or not 0.03 < c["seaInPatch"] < 0.3 or c["shoreMin"] != 130.0:
+        problems.append("rescore: the sea south of a centre is not at the patch's edge")
+    if abs(math.hypot(*PATCH_AXES[0]) - 1.0) > 1e-9 or abs(PATCH_AXES[0][1] + 0.416287) > 1e-5:
+        problems.append("rescore: the patch is turned the wrong way")
     return problems
 
 
