@@ -449,7 +449,7 @@ namespace Parsek.Tests
             Standing edited = Newest(RaceFault.EditedNewest, out race, out honest, out shared);
             Assert.NotEqual(RaceHash.Proof256(honest), RaceHash.Proof256(shared));
             Assert.Equal(race.Players[0].Newest.PrevHash, edited.PrevHash);
-            Assert.Equal(-700, edited.Recordings.Single(r => r.Id == "a4").StartUT);
+            Assert.Equal(290, edited.Recordings.Single(r => r.Id == "a4").StartUT);
 
             Standing other = Newest(RaceFault.TwoMachines, out race, out honest, out shared);
             Assert.NotEqual(RaceHash.Proof256(honest), RaceHash.Proof256(shared));

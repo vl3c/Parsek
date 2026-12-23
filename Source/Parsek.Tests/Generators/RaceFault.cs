@@ -355,8 +355,8 @@ namespace Parsek.Tests.Generators
         private static void DateEarlier(Standing s)
         {
             StandingRecording rec = NewestFlight(s);
-            rec.StartUT -= 1000;
-            rec.EndUT -= 1000;
+            rec.StartUT -= 10;
+            rec.EndUT -= 10;
         }
 
         private static void WithoutTheNewestMission(Standing s)
