@@ -2,9 +2,9 @@
 // names of docs/dev/route-and-loop-rules.md. Change both together.
 const HOW = {
   "ground-to-station": {
-    old: "Waits for a day when the station is back at its recorded place. May add up to 10 laps in a low orbit.",
+    old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps.",
     plan: "Launches when the station passes over the launch site. Launch and climb as recorded, then straight up to the station.",
-    st: "Being built. The straight way up is not built.",
+    st: "Built. The straight way up is not built.",
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
@@ -44,16 +44,16 @@ const HOW = {
   "station-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",
     plan: "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
-    st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel.",
+    st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel. Both are on this page, under Optimized.",
   },
   "moon-to-planet": {
     old: "A new path for every launch window. The place of the moon it leaves is not timed.",
-    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
     st: "Not decided.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
-    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
     st: "Not decided.",
   },
   "ground-to-ground": {
@@ -80,6 +80,8 @@ function today(R, l, i, text) {
     F = R.legs[R.cr],
     both = (l) => l.kind == "same" && !l.X.g && !l.Y.g,
     none = "As recorded, not timed.",
+    // a route from the ground that is not turned (oldTurned) keeps its launch windows
+    windows = "Waits for a day when the station is back at its recorded place. May add up to 10 laps in a low orbit.",
     // on a trip to a moon the launch waits for the first station and for every ground elsewhere too (fits in runsOld)
     st1 = R.P.find((s, j) => j && !s.g && s.o != X.o),
     fits = (p) => F.c.anc != "Sun" && (p.g ? !(X.g && p.b == X.b) : p === st1 && !(p.b == X.b && !X.g));
@@ -91,16 +93,25 @@ function today(R, l, i, text) {
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
   }
   if (both(l0)) return i < 2 && both(l) ? text : none;
+  if (i && oldTurned(R)) return "Turned with the launch, so it ends at its recorded place.";
   const ti = R.P.findIndex((s, j) => j && !s.g && s.o != X.o && s.b == X.b);
   if (ti < 0) return !X.g && l.Y.g ? (i ? "The launch also waits for this ground." : text) : none;
   if (i < ti - 1) return `As recorded. The launch waits until ${ti < 9 ? "stop " + R.P[ti].o.no : "a later stop"} is in place.`;
   if (i == ti - 1)
-    return X.g ? text : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
+    return X.g ? (oldTurned(R) ? text : windows) : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
 function methods(R) {
   return R.legs.map((l, i) => {
     const id = situation(l, i);
-    return { l, id, ...HOW[id], old: today(R, l, i, HOW[id].old) };
+    return {
+      l,
+      id,
+      ...HOW[id],
+      old: today(R, l, i, HOW[id].old),
+      ...(id == "ground-to-station" && !oldTurned(R)
+        ? { st: "Built only for a route with one station that stays round this body. The straight way up is not built." }
+        : {}),
+    };
   });
 }
