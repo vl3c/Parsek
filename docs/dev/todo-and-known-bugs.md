@@ -2019,7 +2019,9 @@ Decided in it:
   laid is taken back), when Kerbin is not the stock one (`RaceCore/KerbinFingerprint.cs`: size, turn,
   gravity, the KSC's placement numbers, ground heights at the pad and at eight points far from every
   site; or Kopernicus or KSC Switcher is loaded. Hack Gravity left on from a game Parsek does not manage
-  is put back first: until `ParsekScenario.OnAwake`, which comes later, it would read as a mod's gravity), or when the race mark is a newer build's or damaged, the
+  is put back first (`ParsekRaceBoot.RefuseStart`, `ParsekRaceSetup.ReadInstall`): `ParsekScenario.OnAwake`,
+  which does it for every game, comes later, and it would read as a mod's gravity), or when the race mark is
+  a newer build's or damaged, the
   load is turned back: the player stays at the main menu with one message, `[Race] Race load refused:
   reason=.. path=.. save=..`. Vessels parked at the home site would otherwise be destroyed. Create and
   join ask the same (`kerbin-changed <difference>`).

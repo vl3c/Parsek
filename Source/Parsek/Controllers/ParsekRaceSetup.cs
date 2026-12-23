@@ -336,6 +336,8 @@ namespace Parsek
             try
             {
                 reason = null;
+                // Kerbin is read as KSP has it, not as a cheat left it.
+                GravityHackDetector.RestoreActiveHack("RaceSetup");
                 return RaceInstallFacts.Read(mode, parameters, ParsekTimeFormat.Calendar);
             }
             catch (Exception ex)

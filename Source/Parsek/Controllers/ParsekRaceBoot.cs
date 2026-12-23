@@ -358,7 +358,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Why <paramref name="game"/> must not start, or null. Sets up its sites already, so that a
+        /// Why <paramref name="game"/> must not start, or null. A Hack Gravity left on by a game Parsek leaves
+        /// alone is put back first: stock keeps it until KSP is closed, and Kerbin would read as changed. Sets up its sites already, so that a
         /// step that fails is known before the first scene; the scene request then finds nothing left
         /// to do. A mark that does not read (a newer build's, a damaged one) is refused as well: where
         /// its home site is nobody can tell.
@@ -374,6 +375,7 @@ namespace Parsek
             RaceGateDecision gate = DecideFor(game);
             if (gate.Link == null)
                 return gate.Reason;
+            GravityHackDetector.RestoreActiveHack("RaceLoad");
             string differs = content != null && SiteTable.Get(gate.Link.SiteTableId) != null && RaceSites.CheckKerbinStock(out _)
                 ? content(gate.Link) : null;
             if (differs != null)

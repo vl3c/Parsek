@@ -151,6 +151,35 @@ namespace Parsek.Tests
             Assert.False(RaceGate.HasRaceMark);
         }
 
+        /// <summary>
+        /// Left on by a game Parsek leaves alone, the cheat would read as a mod's Kerbin. It is put back
+        /// before Kerbin is read, and no other game's start touches it.
+        /// </summary>
+        [Fact]
+        public void HackGravityLeftOn_IsPutBackBeforeKerbinIsRead()
+        {
+            double stock = kerbin.Kerbin.GravParameter;
+            kerbin.Kerbin.GravParameter = stock * 0.1;
+            GravityHackDetector.RestoreOverrideForTesting = site =>
+            {
+                Assert.Equal("RaceLoad", site);
+                kerbin.Kerbin.GravParameter = stock;
+                return 1;
+            };
+            try
+            {
+                Assert.Null(RefuseStart(Mission));
+                Assert.Null(RefuseStart(SinglePlayer));
+                Assert.Equal(stock * 0.1, kerbin.Kerbin.GravParameter);
+                Assert.Null(RefuseStart(RaceSlot2));
+                Assert.Equal(2, kerbin.Home);
+            }
+            finally
+            {
+                GravityHackDetector.ResetForTesting();
+            }
+        }
+
         [Fact]
         public void ASinglePlayerSaveAndAMissionWithAMark_StartUnasked()
         {

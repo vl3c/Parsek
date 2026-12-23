@@ -6,18 +6,8 @@ namespace Parsek
     /// <summary>This file: what Kerbin is like, for <see cref="KerbinFingerprint"/>.</summary>
     internal sealed partial class RaceSitesWorld
     {
-        /// <summary>
-        /// Puts a Hack Gravity cheat back first. A game Parsek leaves alone may turn it on, and stock keeps
-        /// it until KSP is closed, so the race entered next would read another Kerbin.
-        /// </summary>
-        public KerbinReading ReadKerbin()
-        {
-            GravityHackDetector.RestoreActiveHack("RaceSitesWorld.ReadKerbin");
-            return ReadLiveKerbin();
-        }
-
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static KerbinReading ReadLiveKerbin()
+        public KerbinReading ReadKerbin()
         {
             CelestialBody world = FlightGlobals.GetHomeBody();
             PQS sphere = world != null ? world.pqsController : null;
@@ -27,8 +17,8 @@ namespace Parsek
 
             reading.RadiusMeters = world.Radius;
             reading.RotationSeconds = world.rotationPeriod;
-            // As stock makes gravParameter of them in CBUpdate (decompiled KSP 1.12.5), which is still the
-            // cheat's until the planets move on.
+            // As stock makes gravParameter of them in CBUpdate (decompiled KSP 1.12.5). Its own value is still
+            // the one of a Hack Gravity just put back, until the planets move on.
             reading.GravParameter = world.Radius * world.Radius * (world.GeeASL * PhysicsGlobals.GravitationalAcceleration);
             PQSCity center = FindCity(sphere);
             if (center != null)
