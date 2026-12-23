@@ -97,7 +97,7 @@ still to fly:
 | Spike | What it says, or the outcome this plan assumes | Tasks |
 |-------|-------------------------------------|---------------------------------|
 | S1b (finer scan), open | Exact centre longitude for sites 1 to 3 at the KSC footprint latitude, each with the whole footprint on dry ground at the KSC orientation; heights about 135, 520, 676 m. S4b found the provisional centres dry over 3 x 3 km and within 30 m of the building level | R2-12 pins the final numbers; R2-01 starts on the provisional ones, and a changed row before any release is an edit of R2-01's table |
-| S2 (science), open | Building mini-biomes and the KSC area are tag-driven and follow the moved objects; copies with retagged colliders give none | R2-09, R2-10, R2-15 |
+| S2 (science), settled by R2-09's flight (2026-12-23) | At sites 1, 2 and 3 a craft on the own pad is at `LaunchPad` and one on the space center's ground at `KSC`, both from the tags; on a copy it is landed at nothing and gets the biome map's own (Shores at site 0, Grasslands elsewhere). No override is needed, so R2-10 is not built | R2-09, R2-10, R2-15 |
 | S4a (probe), done | The scene load request comes before the space center is set up on every way in. At a request into FLIGHT `HighLogic.CurrentGame` is still the old game: the entered one is in `FlightDriver.FlightStateCache`, which R1-04 already reads. A race save can be turned back at the main menu | R2-01, R2-02 |
 | S4b (move), done | The move is a change of fields at that request (under 1 ms); launch, recovery and Space Center work at all three sites; the camera must be lowered by the height difference; moving back is exact to the bit; a live move fails | R2-03, R2-04, R2-08, R2-11, R2-15 |
 | S5 (scenery, terrain), done | Full copies from the max-level prefabs, stripped by allow list and untagged, are solid and inert; a cloned stock ground patch gives the same heights to the bit in every process; three copies cost 20 ms, 4 MB and no measurable frame time | R2-02, R2-03, R2-06, R2-07, R2-15 |
@@ -669,7 +669,7 @@ Logging (tag `RaceSites`, design section 10):
   frame, and gives a new version when they moved; the circles, their cache and `LaunchSiteOnlyGhost` read
   that. A race's move is seen the same way, so `HomeSpaceCenter.Apply`, `RestoreStock` and
   `SiteTable.HomePointsFor` are not needed and nothing sets the home position. The proof is
-  `RaceSitesFlight.RetirementCirclesAtHome`; the rest is held by `ModdedLaunchSiteTests` and lane KSW-1. One
+  `RaceSitesFlight.RetirementCirclesAtHome`, flown at sites 1, 2 and 3 on 2026-12-23; the rest is held by `ModdedLaunchSiteTests` and lane KSW-1. One
   difference remains between players: at sites 1 to 3 the runway circle lies on the launch point itself, at
   the stock KSC on stock's constant beside it (todo entry of the runway circle, owner ruling 2026-09-23).
 - **Registers:** `scripts/arch/lifetimes.toml`: `HomeSpaceCenter`'s static tagged `process`
@@ -854,8 +854,8 @@ Logging (tag `RaceSites`, design section 10):
     only them.
   - The in-game cells are one category of their own, `RaceLaunch` (two at the Space Center, one in
     the editor), so SITES-3 drives it once per scene.
-  - Proof: xUnit `RaceLaunchRulesTests`. Owed on the PC: `RaceLaunch` in a race save, and a look at the
-    tooltip of the grey switch.
+  - Proof: xUnit `RaceLaunchRulesTests`. Flown on 2026-12-23: `RaceLaunch` passes in a race save, and the
+    switch is grey in the picture.
 
 #### R2-09 Science parity: the KSC mini-biomes at home, none at a copy
 

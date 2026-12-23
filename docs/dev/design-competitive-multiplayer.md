@@ -1511,14 +1511,18 @@ uses. A move places the KSC by its own origin point, which spike S4a measured, s
 sites' offsets in the table are taken from that measured origin.
 
 The ideal longitudes are where the sites would be if spacing were exact. The terrain survey
-of 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`, task S1) measured what
-is there:
+of 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`, task S1) and the fine
+scan of 2026-12-23 (spike S1b, 42 m between samples) measured what is there. The last column is how
+far the ground jumps at the edge of the levelled patch, at the 95th percentile; the stock KSC's own is
+251 m:
 
-| Site | Ideal point | Nearest usable ground | Its natural height |
-|------|-------------|-----------------------|--------------------|
-| 1 | 105.36 E: dry, rough upland | 106.7 E, 1.3 degrees away | about 135 m |
-| 2 | 15.36 E: open sea | 18.8 E, 3.4 degrees away (a plateau) | about 520 m |
-| 3 | 164.64 W: dry, rough highlands | 162.3 W, 2.3 degrees away | about 675 m |
+| Site | Ideal point | Its place | Its natural height | Step at the edge |
+|------|-------------|-----------|--------------------|------------------|
+| 1 | 105.36 E: dry, rough upland | 106.7 E, 1.3 degrees away | 135 m | 305 m |
+| 2 | 15.36 E: open sea | 18.8 E, 3.4 degrees away (a plateau) | 520 m | 520 m (the plateau ends at the sea) |
+| 3 | 164.64 W: dry, rough highlands | 166.56 W, 1.9 degrees away | 716 m | 157 m |
+
+Site 3 stood at 162.3 W until the scan, beside a mountain side: a step of 785 m.
 
 So every site can stand within 3.4 degrees of its ideal point, which keeps the sites opposite
 for every practical purpose (3.4 degrees is 36 km on the ground and about three and a half
@@ -3487,11 +3491,8 @@ so none was asked; the owner can overrule any of them.
    and uncrewed firsts differ (7.9). They want a play test before they are frozen under a
    `ladderId`. The first table assumes Jool at 3 (flyby, orbit, return from orbit), the Sun
    left out, and one "kerbal on the surface" step worth 1.
-2. **The exact coordinates of the three new sites.** Their height is decided (natural
-   height, 7.3). What remains is spike S1b: a scan of the KSC latitude at about 40 m around
-   106.7 E, 18.8 E and 162.3 W to pick the exact spot where the whole footprint is dry at
-   the KSC's orientation, and a look at what water lies near each. Biomes near each spot
-   come from the stock biome function in the game (spike S2), not from the survey's data.
+2. **The exact coordinates of the three new sites.** Decided 2026-12-23 by spike S1b's scan: the
+   table in 7.3.
 3. **Targeting rival ghosts.** Decided: allowed, like the player's own ghosts (owner,
    2026-11-15; 13.A).
 4. **How deep verification goes.** The flight exists and covers the date (the first build),
