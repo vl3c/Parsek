@@ -79,9 +79,13 @@ namespace Parsek
                 yield return new WaitForEndOfFrame();
                 // A camera takes the content of its texture with it when it is destroyed (measured 2026-12-23),
                 // so the pictures are copies.
+                // Blit leaves its target active, and a screenshot taken at the end of the same frame reads the
+                // active texture in place of the screen and is lost (RACE-19 and RACE-9, 2026-12-23).
+                RenderTexture active = RenderTexture.active;
                 for (int look = 0; look < cameras.Length; look++)
                     if (cameras[look] != null)
                         Graphics.Blit(cameras[look].targetTexture, photos[look]);
+                RenderTexture.active = active;
             }
             ClearStage();
         }
