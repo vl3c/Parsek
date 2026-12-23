@@ -98,6 +98,8 @@ Not released yet.
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 - **The map stays usable when a ship of a looped mission you focused ends its flight** while newer
   ones fly on. (MAP-COPY-BOOKKEEPING)
+- **A recording looped on its own shows its ghost on every run,** also after a run that ended in
+  a crash or with a wait. (LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END)
 - **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
   (LOOP-RESET-KEEPS-OLD-COLOURS)
 - **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the
