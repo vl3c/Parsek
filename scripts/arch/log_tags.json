@@ -2810,42 +2810,39 @@
    "sites": 7
   },
   "Race": {
-   "helperSites": 1,
    "levels": {
     "ERROR": 5,
     "INFO": 15,
     "VERBOSE": 4,
-    "WARN": 5,
-    "mixed": 1
+    "WARN": 7
    },
    "modules": {
-    "Controllers": 20,
+    "Controllers": 22,
     "Patches": 2,
     "RaceCore": 2,
-    "RaceWorld": 6
+    "RaceWorld": 5
    },
-   "sites": 30
+   "sites": 31
   },
   "RaceExchangeInGame": {
    "levels": {
-    "INFO": 4
+    "INFO": 2
    },
    "modules": {
-    "InGameTests": 4
+    "InGameTests": 2
    },
-   "sites": 4
+   "sites": 2
   },
   "RaceExport": {
    "levels": {
+    "ERROR": 1,
     "INFO": 2,
-    "VERBOSE": 3,
-    "WARN": 1
+    "VERBOSE": 1
    },
    "modules": {
-    "RaceExport": 4,
-    "RaceWorld": 2
+    "RaceWorld": 4
    },
-   "sites": 6
+   "sites": 4
   },
   "RaceLaunchInGame": {
    "levels": {
@@ -2879,26 +2876,35 @@
   },
   "RaceSites": {
    "levels": {
-    "INFO": 2,
-    "WARN": 2
+    "ERROR": 1,
+    "INFO": 5,
+    "VERBOSE": 6,
+    "WARN": 4
+   },
+   "modules": {
+    "RaceWorld": 16
+   },
+   "sites": 16
+  },
+  "RaceSitesInGame": {
+   "levels": {
+    "INFO": 17
+   },
+   "modules": {
+    "InGameTests": 17
+   },
+   "sites": 17
+  },
+  "RaceSync": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 2,
+    "WARN": 1
    },
    "modules": {
     "RaceWorld": 4
    },
    "sites": 4
-  },
-  "RaceSync": {
-   "levels": {
-    "ERROR": 1,
-    "INFO": 7,
-    "VERBOSE": 2,
-    "WARN": 3
-   },
-   "modules": {
-    "RaceCore": 1,
-    "RaceWorld": 12
-   },
-   "sites": 13
   },
   "ReFlySession": {
    "levels": {
@@ -3440,15 +3446,13 @@
   },
   "RivalStore": {
    "levels": {
-    "INFO": 3,
-    "VERBOSE": 1,
-    "WARN": 2
+    "INFO": 2,
+    "VERBOSE": 1
    },
    "modules": {
-    "RaceCore": 2,
-    "RaceWorld": 4
+    "RaceWorld": 3
    },
-   "sites": 6
+   "sites": 3
   },
   "Route": {
    "helperSites": 1,
@@ -4046,16 +4050,16 @@
    "helperSites": 5,
    "levels": {
     "ERROR": 11,
-    "INFO": 489,
+    "INFO": 488,
     "VERBOSE": 237,
     "WARN": 195,
     "mixed": 3
    },
    "modules": {
-    "InGameTests": 934,
+    "InGameTests": 933,
     "TestCommands": 1
    },
-   "sites": 935
+   "sites": 934
   },
   "TestSub": {
    "levels": {
@@ -4361,7 +4365,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12878,
-  "tags": 371
+  "sites": 12891,
+  "tags": 372
  }
 }

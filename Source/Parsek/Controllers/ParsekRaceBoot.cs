@@ -16,7 +16,7 @@ namespace Parsek
     /// the flight cache for a resumed flight (<see cref="EntersFlightCache"/>), the game stock has
     /// just announced (<see cref="Entered"/>), else the current one. The space center sites follow
     /// this decision at once (<see cref="RaceSites"/>, plan R2-01), because a built scene cannot
-    /// take a move.</para>
+    /// take a move. Only the Space Center's camera waits for its scene (R2-04).</para>
     ///
     /// <para>Again after the load, which wins: <see cref="ParsekRaceScenario"/> decides from its
     /// loaded node, and this addon decides once the scene's Start methods have run, because a game
@@ -75,6 +75,10 @@ namespace Parsek
         // The game stock announced last (onGameStatePostLoad) and the frame it did so in.
         private AnnouncedGame announced;
         private int announcedFrame = -1;
+
+        // Frames after the load event at which to stop asking for the Space Center's camera, which comes
+        // with its scene.
+        private const int CameraGiveUpFrame = 120;
 
         // Counts scene requests, so an after-load decision that a newer request overtook is dropped.
         private int requestSerial;
@@ -183,6 +187,8 @@ namespace Parsek
         // Not named OnLevelWasLoaded: Unity looks that name up as its own message and logs an error.
         private void HandleLevelLoaded(GameScenes scene)
         {
+            if (scene == GameScenes.SPACECENTER)
+                StartCoroutine(LowerCamera(requestSerial));
             if (scene != GameScenes.MAINMENU)
                 StartCoroutine(DecideWhenLoaded(scene, requestSerial));
             else
@@ -248,6 +254,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Lowers the camera of a built Space Center to its site (<see cref="RaceSites.LowerCamera"/>).
+        /// </summary>
+        private IEnumerator LowerCamera(int serial)
+        {
+            for (int frame = 1; frame <= CameraGiveUpFrame; frame++)
+            {
+                yield return null;
+                if (serial != requestSerial || RaceSites.LowerCamera())
+                    yield break;
+            }
+            ParsekLog.Warn(Tag, "Space Center camera not found, so it was not lowered");
+        }
+
+        /// <summary>
         /// Makes the race session follow the gate: none while the race is not active, else one for
         /// the gate's mark. The race scenario asks for a fresh one as its scene loads
         /// (<paramref name="fresh"/>). The host asks again after the load, because the gate can
@@ -290,9 +310,50 @@ namespace Parsek
         /// </summary>
         internal static SitesState WantedSites()
         {
-            return RaceGate.HasRaceMark
-                ? new SitesState(RaceGate.CurrentLink.SiteTableId, RaceGate.CurrentLink.SiteSlot)
-                : SitesState.Stock;
+            return RaceGate.HasRaceMark ? SitesOf(RaceGate.CurrentLink) : SitesState.Stock;
+        }
+
+        private static SitesState SitesOf(RaceLink link) => new SitesState(link.SiteTableId, link.SiteSlot);
+
+        /// <summary>
+        /// Whether stock may start this game, asked before it does (<c>Patches.RaceLoadGatePatch</c>).
+        /// A race save that cannot have its sites is turned back with one message: no scene of it is
+        /// built, so nothing is written to it. From the main menu the player stays there; from inside a
+        /// game they go there, because the scene they are in belongs to a game that is gone. A game
+        /// without a race mark passes without a log line.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool AllowsStart(Game game)
+        {
+            string reason = RefuseStart(ReadFacts(game), game.startScene.ToString());
+            if (reason == null)
+                return true;
+            GameScenes from = HighLogic.LoadedScene;
+            ParsekLog.Warn(Tag, "Race load refused: reason=" + reason + " path=" + from + "->" + game.startScene
+                + " save=" + HighLogic.SaveFolder);
+            ParsekLog.ScreenMessage(RaceLoadRefusal.MessageFor(reason), RaceLoadRefusal.MessageSeconds);
+            if (from == GameScenes.MAINMENU)
+                HighLogic.CurrentGame = null;
+            else
+                HighLogic.LoadScene(GameScenes.MAINMENU);
+            return false;
+        }
+
+        /// <summary>
+        /// Why <paramref name="game"/> must not start, or null. Sets up its sites already, so that a
+        /// step that fails is known before the first scene; the scene request then finds nothing left
+        /// to do. A mark that does not read (a newer build's, a damaged one) is refused as well: where
+        /// its home site is nobody can tell.
+        /// </summary>
+        internal static string RefuseStart(GameFacts game, string scene)
+        {
+            if (game.RaceNode == null || !game.ActiveGameMode)
+                return null;
+            RaceGateDecision gate = DecideFor(game);
+            if (gate.Link == null)
+                return gate.Reason;
+            SitesDecision sites = RaceSites.Reconcile(SitesOf(gate.Link), "start-" + scene);
+            return sites.Action == SitesAction.Refuse ? sites.Reason : null;
         }
 
         private void DecideGateAtRequest(GameScenes scene, GameFacts game)
