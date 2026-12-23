@@ -327,6 +327,12 @@ namespace Parsek.Tests.Race.Sim
             return rivals.TryGetValue(rivalId, out verdict) ? verdict : (RivalStandingVerdict?)null;
         }
 
+        /// <summary>What was said of the rivals is of files that are gone.</summary>
+        internal void LoseRivals()
+        {
+            rivals.Clear();
+        }
+
         private void TakeSave()
         {
             own.Flights.Clear();

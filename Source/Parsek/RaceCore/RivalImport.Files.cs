@@ -18,12 +18,13 @@ namespace Parsek
         /// </summary>
         internal const int MaxOpenFiles = 64;
 
-        /// <summary>A file of a rival that did not have the right bytes, and in how many polls it had the same wrong ones.</summary>
+        /// <summary>A file of a rival that did not have the right bytes, and how often it had the same wrong ones.</summary>
         private sealed class WrongFile
         {
             internal string Bytes;
-            internal int Polls;
-            internal int LastPoll;
+            internal int Times;
+            /// <summary>The poll in which it was last counted.</summary>
+            internal DateTime CountedAt;
         }
 
         private readonly Dictionary<string, WrongFile> wrongFiles = new Dictionary<string, WrongFile>(StringComparer.Ordinal);
@@ -173,8 +174,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A sync program can still be writing a file under its own name. Only the same wrong bytes in a row
-        /// of polls are a changed file (design 7.15): then no standing that names it is in effect.
+        /// A sync program can still be writing a file under its own name. Only the same wrong bytes for a while
+        /// (<see cref="IsWrongForGood"/>) are a changed file (design 7.15): then no standing that names it is in effect.
         /// </summary>
         private void NoteWrong(RivalState rival, RivalFile file, RaceArrival arrival)
         {

@@ -189,6 +189,7 @@ namespace Parsek.Tests
                 }
                 last = RaceSimMachine.ResultOf(driver);
                 driver.Stop();
+                clock.AdvanceReal(TimeSpan.FromMinutes(1));
                 AssertCacheIsSound();
                 Assert.DoesNotContain(logLines, l => l.Contains("[ERROR]"));
             }

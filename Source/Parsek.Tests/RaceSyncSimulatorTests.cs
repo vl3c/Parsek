@@ -55,7 +55,12 @@ namespace Parsek.Tests
             int taken = 0, exported = 0;
             // And two in which an own standing that does not read once took a flight from the rivals, and one in
             // which no rival had seen the flight of such a standing.
-            foreach (int seed in Enumerable.Range(1, Runs).Concat(shape == SimShape.Meddled ? new[] { 615, 1280, 5423 } : new int[0]))
+            // One in which a player goes through three scenes while a rival's file is still coming in, and one in
+            // which nobody plays on for a while after the race directory went.
+            int[] more = shape == SimShape.Meddled ? new[] { 615, 1280, 5423 }
+                : shape == SimShape.Race ? new[] { 1273 }
+                : shape == SimShape.LostDirectory ? new[] { 3849 } : new int[0];
+            foreach (int seed in Enumerable.Range(1, Runs).Concat(more))
             {
                 RaceSim sim = RaceSim.Run(shape, seed);
                 acts.UnionWith(sim.Acts.Keys);

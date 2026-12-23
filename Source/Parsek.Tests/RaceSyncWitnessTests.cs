@@ -78,7 +78,7 @@ namespace Parsek.Tests
             store.RunUntilQuiet();
         }
 
-        private void Poll(int polls = 1)
+        private void Poll(int polls = 1, TimeSpan? apart = null)
         {
             for (int i = 0; i < polls; i++)
             {
@@ -86,6 +86,7 @@ namespace Parsek.Tests
                 for (int frame = 0; me.Frame(); frame++)
                     Assert.True(frame < 1000, "it does not end");
                 me.LeaveScene();
+                me.Clock.AdvanceReal(apart ?? TimeSpan.FromMinutes(1));
                 store.RunUntilQuiet();
             }
             Assert.DoesNotContain(logLines, l => l.Contains("[ERROR]"));
@@ -459,13 +460,140 @@ namespace Parsek.Tests
             me.NewGame();
             Poll();
             Assert.Equal("KeptPrevious 2 changed", Said(Ana));
-            Assert.Matches("REFUSED\n{\n\tseq = 3\n\tproof = [0-9a-f]{64}\n\treason = files-changed:changed\n\tfile = tree-ana3\\.[0-9a-f]{16}\\.cfg\n\tfileProof = [0-9a-f]{64}\n\tfirstRefusedUtc = 2026-12-23T20:00:00Z\n}\n",
+            Assert.Matches("REFUSED\n{\n\tseq = 3\n\tproof = [0-9a-f]{64}\n\treason = files-changed:changed\n\tfile = tree-ana3\\.[0-9a-f]{16}\\.cfg\n\tfileProof = [0-9a-f]{64}\n\tfirstRefusedUtc = 2026-12-23T20:02:00Z\n}\n",
                 Witness());
             ana.Repair();
             Deliver();
             Poll();
             Assert.Equal("Applied 3", Said(Ana));
             Assert.DoesNotContain("REFUSED", Witness());
+        }
+
+        /// <summary>A file in the shared folder that <paramref name="part"/> is in the name of gets one wrong byte.</summary>
+        private void Spoil(string part)
+        {
+            store.ForeignEdit(race.Files().Keys.Single(p => p.Contains(part)), new byte[] { 1 });
+            store.RunUntilQuiet();
+        }
+
+        /// <summary>A later standing names the older flights too, so it does not make up for a file of theirs.</summary>
+        [Fact]
+        public void ALaterStandingWithTheSameBadFile_IsNotTaken_NorDoesTheOlderOneComeBack()
+        {
+            Deliver();
+            Spoil("tree-ana3.");
+            Poll(4);
+            Assert.Equal("KeptPrevious 2 changed", Said(Ana));
+            for (int next = 4; next <= 5; next++)
+            {
+                FliesAndShares(ana, next);
+                Deliver();
+                Spoil("tree-ana3.");
+                Poll();
+                Assert.Equal("KeptPrevious 2 changed", Said(Ana));
+                me.NewGame();
+                Poll();
+                Assert.Equal("KeptPrevious 2 changed", Said(Ana));
+            }
+            Assert.Equal(0, Heard("rival's standing applied: player=" + Ana + " seq=4"));
+            Deliver();
+            Poll();
+            Assert.Equal("Applied 5", Said(Ana));
+            Assert.DoesNotContain("REFUSED", Witness());
+        }
+
+        /// <summary>One that comes together with the repaired file does not wait for another poll.</summary>
+        [Fact]
+        public void ALaterStandingThatComesWithTheRepair_IsTakenAtOnce()
+        {
+            Deliver();
+            Spoil("tree-ana3.");
+            Poll(4);
+            FliesAndShares(ana, 4);
+            Deliver();
+            Poll();
+            Assert.Equal("Applied 4", Said(Ana));
+            Assert.DoesNotContain("REFUSED", Witness());
+        }
+
+        /// <summary>A mark that stays, here of an older standing that somebody edited, takes no other one's turn.</summary>
+        [Fact]
+        public void ARefusedStanding_HasItsTurnAgain_WhileAnotherMarkStays()
+        {
+            Deliver();
+            Poll();
+            FliesAndShares(ana, 4);
+            Deliver();
+            string edited = AnaStandings + "000003.pstd";
+            byte[] other = StandingCodec.WithProof(Encoding.UTF8.GetBytes(EditedText(edited)));
+            store.ForeignEdit(edited, other);
+            store.RunUntilQuiet();
+            me.NewGame();
+            Poll(3);
+            Assert.Equal("KeptPrevious 4 two-versions", Said(Ana));
+            FliesAndShares(ana, 5);
+            Deliver();
+            store.ForeignEdit(edited, other);
+            Spoil("tree-ana5.");
+            Poll(5);
+            Assert.Equal("KeptPrevious 4 two-versions changed", Said(Ana));
+            Deliver();
+            store.ForeignEdit(edited, other);
+            store.RunUntilQuiet();
+            Poll();
+            Assert.Equal("Applied 5", Said(Ana));
+        }
+
+        private string EditedText(string standing)
+        {
+            byte[] bytes;
+            Assert.True(store.TryReadCloud(standing, out bytes));
+            string text = Encoding.UTF8.GetString(bytes);
+            Assert.Contains("T18:33:00Z", text);
+            return text.Substring(0, text.IndexOf(StandingCodec.ProofLinePrefix)).Replace("T18:33:00Z", "T18:33:30Z");
+        }
+
+        /// <summary>The standing was moved into the cache, and the game ended before the log was written.</summary>
+        [Theory]
+        [InlineData("tree-ana3.")]
+        [InlineData("000003.pstd")]
+        public void AGameThatEndsBeforeTheLogIsWritten_LeavesNoMarkBehind(string part)
+        {
+            Deliver();
+            Poll();
+            me.NewGame();
+            me.Files.Files.Keys.Where(p => p.Contains(part) && p.Contains("/trees/")).ToList().ForEach(p => me.Files.Files.Remove(p));
+            Spoil(part);
+            Poll(4);
+            string log = AnaCache + RacePaths.WitnessFileName;
+            byte[] before = me.Files.Files[log];
+            Assert.Contains("REFUSED", Witness());
+            FliesAndShares(ana, 4);
+            Deliver();
+            Poll();
+            Assert.Equal("Applied 4", Said(Ana));
+            me.Files.Files[log] = before;
+            me.NewGame();
+            Poll();
+            Assert.Equal("Applied 4", Said(Ana));
+            Assert.DoesNotContain("REFUSED", Witness());
+        }
+
+        /// <summary>Each scene begins with a poll, and a sync program needs its time however quickly the player goes about.</summary>
+        [Theory]
+        [InlineData("tree-ana3.")]
+        [InlineData("000003.pstd")]
+        public void ManyPollsInAMoment_AreNoReasonToMarkAnybody(string part)
+        {
+            Deliver();
+            if (part.EndsWith(".pstd"))
+                Poll();
+            Spoil(part);
+            me.NewGame();
+            Poll(8, TimeSpan.FromSeconds(5));
+            Assert.Equal("Applied 3", Said(Ana));
+            Poll(3);
+            Assert.Equal(part.EndsWith(".pstd") ? "KeptPrevious 3 changed" : "KeptPrevious 2 changed", Said(Ana));
         }
 
         // ------------------------------------------------------------------ the standing's own bytes
@@ -675,14 +803,14 @@ namespace Parsek.Tests
         public void ADamagedLog_IsBegunAnew_FromWhatTheCacheHolds()
         {
             Deliver();
-            Poll();
+            Poll(1, TimeSpan.Zero);
             string whole = Witness();
             foreach (string damaged in new[] { "", "SEEN_STANDING\n{\n", whole.Replace("seq = 3", "seq = -3"), "REFUSED\n{\n\tseq = 3\n\tproof = no\n\treason = x\n}\n" })
             {
                 me.Files.With(AnaCache + RacePaths.WitnessFileName, damaged);
                 me.NewGame();
                 logLines.Clear();
-                Poll();
+                Poll(1, TimeSpan.Zero);
                 Assert.Equal("Applied 3", Said(Ana));
                 Assert.Equal(1, Heard("rival's witness log not used: player=" + Ana));
                 Assert.Equal(whole, Witness());

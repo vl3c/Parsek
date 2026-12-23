@@ -2789,11 +2789,12 @@ version; the hardening steps are listed so the formats leave room for them.
    refused file does not come back into effect at the next scene load. It remembers which file was
    at fault, too: when that file changes (the sync program finished it, or the writer's game put it
    back), the standing is looked at again, and the mark goes if all is well. Only a fault in the
-   standing's own bytes stays refused for good. So two players with the same files end up with the
+   standing's own bytes stays refused for good. A later standing that names the same bad file is not
+   used either, or sharing once more would undo the refusal. So two players with the same files end up with the
    same board, even when only one of them looked while a file was bad.
    Three rules make this safe to act on. A sync program at work looks like an edit for a
    moment, so a changed file, a missing newest standing and a chain that does not connect count
-   only when three polls in a row found the same; one that contradicts a standing this game has seen counts at
+   only when three polls in a row, about a minute apart, found the same; one that contradicts a standing this game has seen counts at
    once. A folder that is not there, or that could not be listed, says nothing about what was in it.
    And when a game finds two standings that do not connect and has seen neither, it cannot tell
    which one was changed, so it uses neither and goes on with the one before them. A game that took

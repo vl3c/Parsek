@@ -3166,8 +3166,10 @@ standing says in `SEEN` which standing of each rival its player had; what a riva
 
 Decided in it:
 
-- **Nothing counts before three polls in a row found the same**, except a standing that contradicts one that was seen. A folder that is
+- **Nothing counts before three polls in a row found the same**, except a standing that contradicts one that was seen. For wrong
+  bytes and the chain they are at least 45 seconds apart, however many scenes the player goes through. A folder that is
   missing or not listed is no evidence.
+- **A later standing does not make up for a bad file it names too**: it is refused as well, until the file is right.
 - **An older standing that is gone is "history incomplete"**: a log line, no mark.
 - **Two standings that do not connect, neither seen before: neither is used**, the one before them is.
 - **Who took a changed file while a receipt named another takes the real one** when it is back (`otherProof`). Who saw the
@@ -3179,7 +3181,8 @@ Log: `rival's standing refused: ... reason=`, `rival's standing withdrawn: ... f
 `rival's history is incomplete: ...`, `receipt disagrees: ...`, `rival's witness log not used: ...`, each once per game.
 
 Known limits: an edit made during a visit after the check is noticed at the next load. In a race of two, a game that joined on a changed
-file keeps it, unmarked, until the writer has shared once or twice more: nobody else has a receipt.
+file keeps it, unmarked, until the writer has shared once or twice more: nobody else has a receipt. A download that stops half way for
+minutes, under the file's own name, marks its player until the rest is there.
 
 Owed: R3E-20 (the writer's game puts the file back; `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
 `rivals/`); the Space Race window's sentence for a mark and for a disagreement (7.15), which no task of the plan names yet; T-37 (the changed-file scenario on the simulator); T-21 (windows to

@@ -7,7 +7,7 @@ namespace Parsek
     // The rival's files held against what this PC and the other players have seen of them (design 7.15). A
     // changed file, a chain that does not connect and a newest standing that is gone take nothing away:
     // the last good standing stays in effect and the player is marked. A sync program can cause each of them for
-    // a while, so none counts before it was so in PatientPolls polls. A standing that was taken is read again
+    // a while, so none counts before it was so in PatientPolls polls a minute apart. A standing that was taken is read again
     // once in a visit of the save, and in every poll while something about it is open.
     internal sealed partial class RivalImport
     {
@@ -19,8 +19,13 @@ namespace Parsek
         private const string BytesGone = "gone";
 
         private bool wroteWitness;
-        /// <summary>How many polls began in this visit.</summary>
-        private int pollNumber;
+        /// <summary>
+        /// The time between two polls that count: a little less than there is between those of one scene. Each scene
+        /// begins with one, and a player goes through three in seconds.
+        /// </summary>
+        private static readonly TimeSpan CountsAfter = TimeSpan.FromSeconds(45);
+        /// <summary>When the poll began.</summary>
+        private DateTime pollAt;
 
         // ------------------------------------------------------------------ receipts
 
@@ -136,16 +141,72 @@ namespace Parsek
             ReadCache(rival);
         }
 
-        /// <summary>Whether the same wrong bytes were there in enough polls. Asked twice in one poll it counts once.</summary>
+        /// <summary>
+        /// The file at fault is right again, so every standing that was refused for it is judged anew.
+        /// </summary>
+        private void ClearRefusalsFor(RivalState rival, RefusedStanding settled)
+        {
+            foreach (RefusedStanding row in new List<RefusedStanding>(rival.Witness.Refused.Values))
+            {
+                if (row.File == settled.File && row.FileProof == settled.FileProof)
+                    ClearRefusal(rival, row);
+            }
+        }
+
+        /// <summary>
+        /// Clears what a standing in effect had settled before the game ended without writing it down. Later than its own
+        /// number, and of the one it names before it, something can be open.
+        /// </summary>
+        private void ClearSettled(RivalState rival)
+        {
+            Standing last = IsAfterEnd(rival.Shared) ? rival.BeforeEnd : rival.Shared;
+            if (last == null)
+                return;
+            foreach (RefusedStanding row in new List<RefusedStanding>(rival.Witness.Refused.Values))
+            {
+                if (row.Seq < last.Seq && (row.File != null || row.Seq != last.PrevSeq || rival.Witness.ProofOf(row.Seq) == null))
+                    ClearRefusal(rival, row);
+            }
+        }
+
+        /// <summary>
+        /// Whether the standing names a file for which another one is refused. Most of a player's files are in every
+        /// later standing too, so taking it would put the fault in effect again. The file is looked at once
+        /// more before that is final.
+        /// </summary>
+        private bool NamesFileAtFault(RivalState rival, Standing standing, string proof)
+        {
+            RefusedStanding fault = null;
+            foreach (RivalFile file in RivalFile.Of(standing))
+            {
+                foreach (RefusedStanding row in rival.Witness.Refused.Values)
+                {
+                    if (row.File == file.Name)
+                        fault = row;
+                }
+            }
+            if (fault == null)
+                return false;
+            Refuse(rival, standing.Seq, proof, WitnessLog.WordChanged, fault.File, fault.FileProof);
+            Warn("rival's standing refused", rival, standing.Seq, WitnessLog.WordChanged + ", file=" + fault.File);
+            if (!rival.Asked.Contains(fault.File))
+                rival.Tried.Remove(standing.Seq);
+            return true;
+        }
+
+        /// <summary>Whether the same wrong bytes were there long enough.</summary>
         private bool IsWrongForGood(string sharedPath, string bytes)
         {
             WrongFile wrong;
             if (!wrongFiles.TryGetValue(sharedPath, out wrong) || wrong.Bytes != bytes)
                 wrongFiles[sharedPath] = wrong = new WrongFile { Bytes = bytes };
-            if (wrong.LastPoll != pollNumber)
-                wrong.Polls++;
-            wrong.LastPoll = pollNumber;
-            return wrong.Polls >= PatientPolls;
+            // A clock that was set back must not stop the count until it is past the old time again.
+            if (wrong.Times == 0 || pollAt < wrong.CountedAt || pollAt - wrong.CountedAt >= CountsAfter)
+            {
+                wrong.Times++;
+                wrong.CountedAt = pollAt;
+            }
+            return wrong.Times >= PatientPolls;
         }
 
         private static string SharedPathOf(RivalState rival, int seq)

@@ -46,7 +46,7 @@ namespace Parsek
         internal readonly HashSet<int> Fresh = new HashSet<int>();
         /// <summary>Standings whose shared file was found as it should be in this visit.</summary>
         internal readonly HashSet<int> Right = new HashSet<int>();
-        /// <summary>Refused standings that had their turn to be looked at again; it begins anew when all had.</summary>
+        /// <summary>Refused standings that had their turn to be looked at again; it begins anew when all that the walk comes by had.</summary>
         internal readonly HashSet<int> HadTurn = new HashSet<int>();
         /// <summary>What <see cref="Shared"/> says of others, and this PC knows otherwise.</summary>
         internal readonly List<string> Disagreements = new List<string>();
@@ -111,8 +111,6 @@ namespace Parsek
             Failed = Unlisted = Walked = Settled = IsThere = IsChecking = false;
             Turns = 0;
             Checked.Clear();
-            if (HadTurn.IsSupersetOf(Witness.Refused.Keys))
-                HadTurn.Clear();
             Seqs = new List<int>();
             Listed.Clear();
             Tried.Clear();

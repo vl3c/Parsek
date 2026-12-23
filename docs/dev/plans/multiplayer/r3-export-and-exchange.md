@@ -1803,7 +1803,11 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     before the end date. So an edit made while a player sits in one save is noticed when he loads it next, or in that
     session if it was there before the check. While something is open about one, it is read in every poll.
   - **Three polls** (`PatientPolls`) have to find the same wrong bytes, the newest one gone, or an unseen standing
-    before the newest that does not connect. Until then nothing is marked and the last good one stays. A folder that is missing
+    before the newest that does not connect. Until then nothing is marked and the last good one stays. For wrong bytes and
+    the chain polls less than 45 seconds apart count as one (`CountsAfter`): each scene begins with a poll, and a player goes through
+    three scenes in less time than a file needs to arrive. **What is left:** a sync program that writes under the
+    file's own name and loses its connection for minutes in the middle of it looks the same as an edit; the mark goes when the rest
+    arrives (simulator `LostDirectory` 1631). A folder that is missing
     or not listed is never evidence, and neither is a missing newest one while a higher one is on its way.
   - **The chain.** One that contradicts a standing that was SEEN here is refused at once. When the one before it was never seen here, the
     newest applies at once (the older file can be kept online for minutes) and is withdrawn after three polls if
@@ -1812,8 +1816,12 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     log adds that the player may be playing on two computers, edge case 3), `chain`, `backwards`, or the reader's reason
     for a fault in the standing's own bytes. **No task shows them yet:** the design's sentence in the window (7.15) is in none of
     R4's or R6's texts, so whoever next edits the board's rows (R4-10, R6-05, R6-06) has to take it, with the disagreements.
-  - **A row goes** when the file is right again, when the file is gone and was not the newest seen, and when a later standing comes into
-    effect. A file that still differs then is marked again as long as it is the one before the newest, since that one is read.
+  - **A row goes** when the file is right again (with every other row for that file), when the file is gone and was not the
+    newest seen, and when a later standing comes into effect. A standing file that still differs then is marked again as long as it is the one
+    before the newest, since that one is read. A row that a kill left behind goes when the cache is read (`ClearSettled`).
+  - **A later standing that names the file at fault is refused for it too** (`NamesFileAtFault`): every standing names all the
+    flights, so taking it would undo the withdrawal while the file is as bad as before. The file is asked for once more in that poll,
+    so a standing that comes together with the repair is taken at once.
   - **`SEEN_STANDING` has `otherProof`**, which the plan has not. Without it the case of 7.15 where the writer's heal makes
     the boards agree cannot end: who took the changed file first would refuse the real one as a change for ever. It is
     set only while a standing is new here and a receipt in effect names other bytes, and it never moves who saw the real one.

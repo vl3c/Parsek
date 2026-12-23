@@ -139,6 +139,8 @@ namespace Parsek.Tests.Race.Sim
             Record r = Of(m);
             r.Own.Clear();
             r.Lost.Clear();
+            // With it went what it had of the others.
+            r.TakenOfRival.Clear();
             r.LostDirectory = true;
         }
 
@@ -385,7 +387,8 @@ namespace Parsek.Tests.Race.Sim
         private string MarksOn(RaceSimMachine m, string rival)
         {
             RivalStandingVerdict? verdict = m.VerdictOf(rival);
-            if (verdict == null || records.Select(r => r.Machine.PlayerId).Distinct().Count() < records.Count)
+            // One who lost his race directory begins with number 1 again, until R3E-29 brings his history back.
+            if (verdict == null || records.Exists(r => r.LostDirectory) || records.Select(r => r.Machine.PlayerId).Distinct().Count() < records.Count)
                 return null;
             string[] all = verdict.Value.Marks.Concat(verdict.Value.Disagreements).ToArray();
             return all.Length > 0 ? string.Join(", ", all) : null;

@@ -625,6 +625,7 @@ namespace Parsek.Tests.Race.Sim
                 m.Files.Files.Remove(path);
             if (all)
                 m.Files.With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
+            m.LoseRivals();
             checks.LoseDirectory(m);
             trace.Add("the race directory of " + m.Name + " is gone" + (all ? "" : ", but for local.cfg"));
         }

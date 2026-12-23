@@ -80,7 +80,7 @@ namespace Parsek
             waitsForPlayers = true;
             ReadKnown(syncPorts, player);
             wroteWitness = false;
-            pollNumber++;
+            pollAt = ports.Clock.UtcNow;
             foreach (RivalState rival in rivals.Values)
                 rival.BeginPoll();
             List(RacePlayerFolders.DirectoryName, RacePlayerFolders.MaxEntries, TakePlayers);
@@ -327,6 +327,13 @@ namespace Parsek
         private void Next(RivalState rival)
         {
             int seq = NextSeq(rival);
+            // All that can have a turn had one: the round begins anew, at once if this poll gave none.
+            if (seq == 0 && rival.Turns < MaxRereads && rival.HadTurn.Count > 0)
+            {
+                rival.HadTurn.Clear();
+                if (rival.Turns == 0)
+                    seq = NextSeq(rival);
+            }
             if (seq == 0)
             {
                 rival.Walked = true;
@@ -356,7 +363,7 @@ namespace Parsek
                     {
                         ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                             "rival's file is right again: player={0} seq={1} file={2}", rival.PlayerId, seq, row.File));
-                        ClearRefusal(rival, row);
+                        ClearRefusalsFor(rival, row);
                     }
                     AskStanding(rival, seq);
                 });
@@ -469,7 +476,7 @@ namespace Parsek
             switch (use)
             {
                 case RivalStandingUse.Applies:
-                    if (FitsHistory(rival, standing, proof))
+                    if (FitsHistory(rival, standing, proof) && !NamesFileAtFault(rival, standing, proof))
                         Apply(rival, standing, proof, path);
                     break;
                 case RivalStandingUse.NewerFormat:
@@ -567,6 +574,7 @@ namespace Parsek
             for (int i = seqs.Count - 1; i >= 0 && rival.Shared == null; i--)
                 rival.Shared = ReadKept(rival, seqs[i]);
             FindBeforeEnd(rival);
+            ClearSettled(rival);
         }
 
         private string[] ListLocal(string directory)
