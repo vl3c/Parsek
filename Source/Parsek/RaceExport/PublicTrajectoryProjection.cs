@@ -108,16 +108,14 @@ namespace Parsek
         /// whether the piece is drawn there, which walks all of them.</param>
         internal static long LoadWork(RecordingTrajectoryPayload flight, bool flatStored, bool parentAnchored)
         {
-            // A sample is checked once and can end one line of a hole; a span is checked and cut out.
-            const int UnitsPerSample = 12, UnitsPerSpan = 6;
+            const int UnitsPerSpan = 6;
             // Holding a flat point against a section's time.
             const int SpanTestsPerUnit = 16;
             // One question walks the sections twice, the segments four times and the flat points twice.
             const int SectionWalks = 2, SegmentWalks = 4, PointWalks = 2;
             long points = Count(flight.Points), samples = points;
             long segments = Count(flight.OrbitSegments), sections = Count(flight.TrackSections), checkpoints = 0;
-            double[] times = flatStored ? Times(flight.Points) : new double[0];
-            Array.Sort(times);
+            double[] times = Times(flight.Points);
             var edges = new HashSet<double>();
             AddEnds(edges, flight.Points);
             foreach (OrbitSegment segment in flight.OrbitSegments)
@@ -125,7 +123,6 @@ namespace Parsek
                 edges.Add(segment.startUT);
                 edges.Add(segment.endUT);
             }
-            bool noSamples = false;
             long placing = 0;
             foreach (TrackSection s in flight.TrackSections)
             {
@@ -135,26 +132,78 @@ namespace Parsek
                 edges.Add(s.endUT);
                 AddEnds(edges, s.frames);
                 AddEnds(edges, s.bodyFixedFrames);
-                if (s.referenceFrame != ReferenceFrame.Relative)
-                    continue;
-                placing += points / SpanTestsPerUnit + 1 + PointsInside(times, s)
-                    * (SearchSteps(s.frames) + SearchSteps(s.bodyFixedFrames) + SamplesSharingATime(s.frames));
-                noSamples = noSamples || Count(s.frames) == 0;
+                if (s.referenceFrame == ReferenceFrame.Relative)
+                    placing += points / SpanTestsPerUnit + 1 + PointsInside(times, s)
+                        * (SearchSteps(s.frames) + SearchSteps(s.bodyFixedFrames) + SamplesSharingATime(s.frames));
             }
-            long work = UnitsPerSample * samples + UnitsPerSpan * (segments + sections + checkpoints);
+            long work = samples + UnitsPerSpan * (segments + sections + checkpoints) + HoleWork(flight.TrackSections, times);
             if (flatStored)
                 work += placing;
+            if (!parentAnchored)
+                return work;
             // The header's own start and end are two more edges.
-            if (parentAnchored)
-                work += (edges.Count + 2) * (SegmentWalks * segments + SectionWalks * sections + (noSamples ? PointWalks * points : 0));
+            work += (edges.Count + 2) * (SegmentWalks * segments + SectionWalks * sections);
+            var sorted = new double[edges.Count];
+            edges.CopyTo(sorted);
+            Array.Sort(sorted);
+            foreach (TrackSection s in flight.TrackSections)
+            {
+                if (s.referenceFrame == ReferenceFrame.Relative && Count(s.frames) == 0)
+                    work += (FirstAfter(sorted, s.endUT) - FirstAt(sorted, s.startUT) + 2) * PointWalks * points;
+            }
             return work;
         }
 
+        /// <summary>
+        /// Each line that the samples draw across a stretch without a section is measured. The reader builds
+        /// its samples from the sections, whose two lists can differ in their times: each counts twice.
+        /// </summary>
+        private static long HoleWork(List<TrackSection> sections, double[] times)
+        {
+            const int UnitsPerLine = 12;
+            var holes = new List<KeyValuePair<double, double>>();
+            long lines = 0;
+            for (int i = 0; i < sections.Count; i++)
+            {
+                lines += SamplesOutside(sections[i].frames, sections[i]) + SamplesOutside(sections[i].bodyFixedFrames, sections[i]);
+                if (i > 0 && sections[i].startUT > sections[i - 1].endUT)
+                    holes.Add(new KeyValuePair<double, double>(sections[i - 1].endUT, sections[i].startUT));
+            }
+            holes.Sort((a, b) => a.Key.CompareTo(b.Key));
+            // Sections out of order leave holes that overlap. The reader joins them.
+            double seen = double.NegativeInfinity;
+            foreach (KeyValuePair<double, double> hole in holes)
+            {
+                double from = Math.Max(hole.Key, seen);
+                lines += 2;
+                if (hole.Value <= from)
+                    continue;
+                lines += 2 * (FirstAfter(times, hole.Value) - FirstAt(times, from));
+                seen = hole.Value;
+            }
+            return lines * UnitsPerLine;
+        }
+
+        private static long SamplesOutside(List<TrajectoryPoint> samples, TrackSection section)
+        {
+            long outside = 0;
+            for (int i = 0; i < Count(samples); i++)
+                outside += samples[i].ut < section.startUT || samples[i].ut > section.endUT ? 1 : 0;
+            return outside;
+        }
+
+        // In order. A list as it is recorded is in order already, and sorting a long one takes a frame.
         private static double[] Times(List<TrajectoryPoint> points)
         {
             var times = new double[Count(points)];
+            bool sorted = true;
             for (int i = 0; i < times.Length; i++)
+            {
                 times[i] = points[i].ut;
+                sorted = sorted && (i == 0 || times[i - 1] <= times[i]);
+            }
+            if (!sorted)
+                Array.Sort(times);
             return times;
         }
 
@@ -166,12 +215,12 @@ namespace Parsek
             edges.Add(points[points.Count - 1].ut);
         }
 
-        // A section that ends before it starts counts as still open there.
+        // As the reader asks: a section that ends before it starts counts as still open there.
         private static long PointsInside(double[] times, TrackSection section)
         {
-            int from = FirstAt(times, section.startUT - 2.0 * FlatPointFrameDispatch.UtToleranceSeconds);
+            int from = FirstAt(times, section.startUT - FlatPointFrameDispatch.UtToleranceSeconds);
             int to = section.endUT >= section.startUT
-                ? FirstAt(times, section.endUT + 2.0 * FlatPointFrameDispatch.UtToleranceSeconds) : times.Length;
+                ? FirstAfter(times, section.endUT + FlatPointFrameDispatch.UtToleranceSeconds) : times.Length;
             return to - from;
         }
 
@@ -182,6 +231,20 @@ namespace Parsek
             {
                 int middle = (low + high) / 2;
                 if (times[middle] < ut)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+            return low;
+        }
+
+        private static int FirstAfter(double[] times, double ut)
+        {
+            int low = 0, high = times.Length;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (times[middle] <= ut)
                     low = middle + 1;
                 else
                     high = middle;
