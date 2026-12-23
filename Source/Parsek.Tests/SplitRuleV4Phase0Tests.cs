@@ -652,69 +652,70 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ item 5: R9
 
-        [Fact]
-        public void Phase0_R9_NoRowBoundaryInsideAPredictedTail()
+        // One pass over the fixtures per version, and the one that loads snapshots in two halves:
+        // all in one test is over the 10 s a CI test may take.
+        [Theory]
+        [InlineData(0, 0, 1)]
+        [InlineData(RecordingOptimizer.SplitRuleVersionPassRules, 0, 2)]
+        [InlineData(RecordingOptimizer.SplitRuleVersionPassRules, 1, 2)]
+        [InlineData(RecordingOptimizer.SplitRuleVersionBurnCuts, 0, 1)]
+        public void Phase0_R9_NoRowBoundaryInsideAPredictedTail(int version, int part, int parts)
         {
+            string label = version == 0 ? "committed" : "v" + version;
             var sb = new StringBuilder();
             sb.AppendLine("# R9: row boundaries inside a predicted section or after the last flown section");
             int fixtures = 0;
             var counts = new Dictionary<string, int[]>();
             var details = new List<string>();
-            foreach (string fixture in MissionProfileFixtureTests.FixturesWithTrees())
+            foreach (string fixture in MissionProfileFixtureTests.FixturesWithTrees().Where((f, index) => index % parts == part))
             {
                 string dir = Path.Combine(MissionProfileFixtureTests.FixtureRoot(), fixture);
                 ConfigNode scen = MissionProfileFixtureTests.ScenarioNode(fixture);
                 List<RecordingSupersedeRelation> rels = MissionProfileFixtureTests.LoadSupersedes(scen);
-                bool any = false;
-                foreach (int version in new[] { 0, RecordingOptimizer.SplitRuleVersionPassRules, RecordingOptimizer.SplitRuleVersionBurnCuts })
-                {
-                    if (!Load(dir, version, snapshots: version == RecordingOptimizer.SplitRuleVersionPassRules)) continue;
-                    any = true;
-                    string label = version == 0 ? "committed" : "v" + version;
-                    if (!counts.TryGetValue(label, out int[] c)) counts[label] = c = new int[4];
-                    foreach (RecordingTree tree in Trees())
-                        foreach (SplitRuleV4.LineInput line in SplitRuleV4.BuildLines(tree, rels))
+                if (!Load(dir, version, snapshots: version == RecordingOptimizer.SplitRuleVersionPassRules)) continue;
+                fixtures++;
+                if (!counts.TryGetValue(label, out int[] c)) counts[label] = c = new int[4];
+                foreach (RecordingTree tree in Trees())
+                    foreach (SplitRuleV4.LineInput line in SplitRuleV4.BuildLines(tree, rels))
+                    {
+                        List<SplitRuleV4.LineSec> all = SplitRuleV4.BuildSections(line.Pieces);
+                        double lastFlown = all.Count > 0 ? all[all.Count - 1].End : double.NaN;
+                        for (int p = 1; p < line.Pieces.Count; p++)
                         {
-                            List<SplitRuleV4.LineSec> all = SplitRuleV4.BuildSections(line.Pieces);
-                            double lastFlown = all.Count > 0 ? all[all.Count - 1].End : double.NaN;
-                            for (int p = 1; p < line.Pieces.Count; p++)
+                            if (!line.Pieces[p].EntersByChain) continue;
+                            c[0]++;
+                            Recording r = line.Pieces[p].Rec;
+                            Recording prev = line.Pieces[p - 1].Rec;
+                            bool nextPred = r.TrackSections.Count > 0 && r.TrackSections[0].source == TrackSectionSource.Predicted;
+                            bool prevPred = prev.TrackSections.Count > 0
+                                && prev.TrackSections[prev.TrackSections.Count - 1].source == TrackSectionSource.Predicted;
+                            if (nextPred && prevPred) { c[1]++; details.Add(label + " " + fixture + " " + line.Key + " inside predicted at " + F1(r.StartUT)); }
+                            else if (nextPred) { c[2]++; details.Add(label + " " + fixture + " " + line.Key + " at the flown/predicted seam " + F1(r.StartUT)); }
+                            else if (!double.IsNaN(lastFlown) && r.StartUT > lastFlown + 1e-3)
+                            { c[3]++; details.Add(label + " " + fixture + " " + line.Key + " after the last flown section " + F1(r.StartUT)); }
+                        }
+                        if (version == RecordingOptimizer.SplitRuleVersionPassRules)
+                        {
+                            if (!counts.TryGetValue("v4 cuts", out int[] v)) counts["v4 cuts"] = v = new int[4];
+                            SplitRuleV4.Judgment j = SplitRuleV4.Judge(line, Cfgs[2].Options());
+                            foreach (SplitRuleV4.CutCandidate k in j.Kept)
                             {
-                                if (!line.Pieces[p].EntersByChain) continue;
-                                c[0]++;
-                                Recording r = line.Pieces[p].Rec;
-                                Recording prev = line.Pieces[p - 1].Rec;
-                                bool nextPred = r.TrackSections.Count > 0 && r.TrackSections[0].source == TrackSectionSource.Predicted;
-                                bool prevPred = prev.TrackSections.Count > 0
-                                    && prev.TrackSections[prev.TrackSections.Count - 1].source == TrackSectionSource.Predicted;
-                                if (nextPred && prevPred) { c[1]++; details.Add(label + " " + fixture + " " + line.Key + " inside predicted at " + F1(r.StartUT)); }
-                                else if (nextPred) { c[2]++; details.Add(label + " " + fixture + " " + line.Key + " at the flown/predicted seam " + F1(r.StartUT)); }
-                                else if (!double.IsNaN(lastFlown) && r.StartUT > lastFlown + 1e-3)
-                                { c[3]++; details.Add(label + " " + fixture + " " + line.Key + " after the last flown section " + F1(r.StartUT)); }
-                            }
-                            if (version == RecordingOptimizer.SplitRuleVersionPassRules)
-                            {
-                                if (!counts.TryGetValue("v4 cuts", out int[] v)) counts["v4 cuts"] = v = new int[4];
-                                SplitRuleV4.Judgment j = SplitRuleV4.Judge(line, Cfgs[2].Options());
-                                foreach (SplitRuleV4.CutCandidate k in j.Kept)
-                                {
-                                    v[0]++;
-                                    bool pred = k.CutRec != null && k.CutSection >= 0 && k.CutSection < k.CutRec.TrackSections.Count
-                                        && k.CutRec.TrackSections[k.CutSection].source == TrackSectionSource.Predicted;
-                                    if (pred) { v[1]++; details.Add("v4 " + fixture + " " + line.Key + " cut in predicted at " + F1(k.CutUT)); }
-                                    if (!double.IsNaN(lastFlown) && k.CutUT > lastFlown + 1e-3) { v[3]++; details.Add("v4 " + fixture + " " + line.Key + " cut after flown " + F1(k.CutUT)); }
-                                }
+                                v[0]++;
+                                bool pred = k.CutRec != null && k.CutSection >= 0 && k.CutSection < k.CutRec.TrackSections.Count
+                                    && k.CutRec.TrackSections[k.CutSection].source == TrackSectionSource.Predicted;
+                                if (pred) { v[1]++; details.Add("v4 " + fixture + " " + line.Key + " cut in predicted at " + F1(k.CutUT)); }
+                                if (!double.IsNaN(lastFlown) && k.CutUT > lastFlown + 1e-3) { v[3]++; details.Add("v4 " + fixture + " " + line.Key + " cut after flown " + F1(k.CutUT)); }
                             }
                         }
-                }
-                if (any) fixtures++;
+                    }
             }
             sb.AppendLine("fixtures=" + fixtures);
             sb.AppendLine("| rows | chain boundaries (or v4 cuts) | inside predicted | at the flown/predicted seam | after the last flown section |");
             foreach (var kv in counts)
                 sb.AppendLine(string.Format(Ic, "| {0} | {1} | {2} | {3} | {4} |", kv.Key, kv.Value[0], kv.Value[1], kv.Value[2], kv.Value[3]));
             foreach (string d in details) sb.AppendLine(d);
-            Report("r9-predicted.md", sb);
-            Assert.True(fixtures >= 50, "covered " + fixtures);
+            Report("r9-predicted-" + label + (parts > 1 ? "-" + part.ToString(Ic) : "") + ".md", sb);
+            Assert.True(fixtures >= 50 / parts, "covered " + fixtures);
         }
 
         // ------------------------------------------------------------------ item 3: re-aim
