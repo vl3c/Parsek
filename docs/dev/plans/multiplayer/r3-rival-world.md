@@ -1506,6 +1506,12 @@ Tracking Station and as ghosts nearby, without the Watch camera.
 - **Size:** M. **Depends on:** R3W-08, R3W-11, R3W-23, T-01, T-16. **PC:** no.
 - **Risk:** low; it can only see what a headless run reaches, which is why R3W-30 and
   T-27's RACE-4 exist.
+- **As built** (branch `mp/r3w-29-save-isolation`): `Race/RivalIsolationByteIdentityTests`, over `SaveWriterDriver`'s state, with the
+  rivals of the committed folders `rival-station` and `three-rivals`. Every file of every rival is opened and played
+  over at the start, middle and end of each flight before the walk and the save. Compared: the save's node, every file of the
+  save folder, the pools and the ids of the effective recordings and rows; the rivals' own files stay as they were too. A second
+  case is a rival whose flights carry the ids of the player's own (a copied save), and the last one puts a rival's
+  flight among the own ones and must be seen. The flags' case is inside the first: the seam that plants a flag is never called.
 
 ### R3W-30 In-game isolation category
 
