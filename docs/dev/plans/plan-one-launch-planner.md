@@ -124,13 +124,12 @@ Known limits:
   and on. Picked by the project's coordinator on 2026-12-23, NOT ruled by the owner; it matches his
   ruling for loops to Moho, Eve and Duna (2026-12-23 12:09Z) and is easy to change before step 2.
 - Waits between planets (owner, 2026-12-23 20:19Z and 20:21Z): an optimized trip circles the planet
-  instead of standing at the edge of its space. An as flown trip still needs the wait at the edge
-  when it flew straight out or straight down: the recording has no orbit to add laps to. With a
-  flown orbit at that end the wait goes there as laps, and the edge is only the last resort (owner,
-  20:21Z). Laps of the flown orbit are whole laps, so a rest shorter than one lap needs a rule.
+  instead of standing at the edge of its space. An as flown trip waits in order: turn, laps in a
+  flown orbit at that end (owner, 20:21Z), aim the arrival (next item), the edge as the last resort.
 - Aim the arrival between planets so the landing place or station is already in position, instead of
-  waiting at the edge. The rule for optimized routes with a direct launch or a direct landing (owner,
-  2026-12-23 20:24Z); for as flown trips proposed, not ruled. A Lambert check with the real orbits, 6 windows per
+  waiting at the edge. The rule for a direct launch or a direct landing, for optimized trips (owner,
+  2026-12-23 20:24Z) and as flown trips (20:29Z); the edge is left for Moho, windows that cost too
+  much and the rest of a lap. A Lambert check with the real orbits, 6 windows per
   planet: half a turn of the target costs 0.1 m/s at Duna, under 0.3 at Jool and Eeloo, 1 to 3 at
   Eve, under 0.1 at Dres; a launch 3 h off as well stays under 3. One window each at Eve (27), Jool
   (39) and Dres (3,800) is far worse, so the cost is checked per window. Moho fails; moons are not
