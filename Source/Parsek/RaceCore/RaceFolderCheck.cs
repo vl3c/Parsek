@@ -2,21 +2,12 @@ namespace Parsek
 {
     /// <summary>
     /// The checks of a shared folder before a race is made in it or joined there (design 7.2, 6.3).
-    ///
-    /// <para>The lengths are upper bounds of the exchange layout (design 4.1) with a recording id of
-    /// 36 characters, a 16-character hash, the longest payload suffix and a temporary file's own
-    /// suffix. R3E-01 replaces them with the lengths its file names really have.</para>
+    /// The path lengths are those of the exchange's own names (<see cref="RacePaths"/>).
     /// </summary>
     internal static class RaceFolderCheck
     {
         /// <summary>Windows allows 259 characters, 247 for a folder; the rest is left for sync programs' own suffixes.</summary>
         internal const int MaxPathLength = 250;
-
-        /// <summary><c>/players/&lt;id&gt;/payload/&lt;recording id&gt;.&lt;hash&gt;_ghost.craft</c> and a temporary suffix.</summary>
-        internal const int LongestSharedPath = 132;
-
-        /// <summary><c>/Parsek/Race/rivals/&lt;short id&gt;/payload/</c> and the same file name.</summary>
-        internal const int LongestLocalPath = 118;
 
         /// <summary>A race save's name is never cut shorter than this; a KSP folder too deep for it is refused.</summary>
         internal const int MinSaveNameLength = 24;
@@ -32,7 +23,7 @@ namespace Parsek
         /// <summary>Null when a race's files can be written in the folder, else why not. Writes and removes one small test file.</summary>
         internal static string CheckUsable(IRaceSharedFolder shared, int rootLength)
         {
-            if (rootLength + LongestSharedPath > MaxPathLength)
+            if (rootLength + RacePaths.LongestSharedPath > MaxPathLength)
                 return RaceSetupReasons.FolderPathTooLong;
             string reason;
             if (shared.CanWrite(out reason))
@@ -67,7 +58,7 @@ namespace Parsek
         /// </summary>
         internal static int SaveNameBudget(int savesRootLength)
         {
-            return System.Math.Min(MaxSaveNameLength, MaxPathLength - LongestLocalPath - savesRootLength - 1);
+            return System.Math.Min(MaxSaveNameLength, MaxPathLength - RacePaths.LongestLocalPath - savesRootLength - 1);
         }
     }
 }
