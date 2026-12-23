@@ -24,10 +24,17 @@ steps = [
   { cmd = "StockScreen", args = { screen = "astronaut", act = "open" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "s3-nodlc-ac" }, expect = "OK" },
   { cmd = "StockScreen", args = { screen = "astronaut", act = "close" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "SpikeS3StockSets" }, expect = "OK", budget = 60 },
+  { cmd = "StockScreen", args = { screen = "astronaut", act = "open" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "s3-stocksets-ac" }, expect = "OK" },
+  { cmd = "StockScreen", args = { screen = "astronaut", act = "close" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Kerbal X" }, expect = "OK", budget = 180 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 240 },
   { cmd = "EvaExit", args = { kerbal = "Jebediah Kerman", settleSeconds = "4" }, expect = "OK", budget = 120 },
-  { cmd = "CaptureScreenshot", args = { label = "s3-nodlc-eva-jebediah" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "s3-stockset-blue-eva-jebediah" }, expect = "OK" },
+  { cmd = "EvaBoard", expect = "OK", budget = 120 },
+  { cmd = "EvaExit", args = { kerbal = "Bill Kerman", settleSeconds = "4" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "s3-stockset-orange-eva-bill" }, expect = "OK" },
   { cmd = "EvaBoard", expect = "OK", budget = 120 },
   { cmd = "RunTests", args = { category = "SpikeS3Ghost" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -49,6 +56,7 @@ required = [
   "expansions: MakingHistory=false Serenity=false ",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SpikeS3 ",
   # The totals add up over the batches of one KSP process, so only the first one is exact.
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS3StockSets ",
   "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS3Ghost ",
 ]
 batchVacuityOptOut = true

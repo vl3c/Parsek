@@ -672,6 +672,26 @@ namespace Parsek.InGameTests.Spikes.S3
                 + "then save s3-phase2 (needs PARSEK_SPIKE=S3)")]
         public void DressPhase2() => DressAndSave(2);
 
+        [InGameTest(Category = "SpikeS3StockSets", Scene = GameScenes.SPACECENTER,
+            Description = "Spike S3: dress the three seated crew in stock's own blue, orange and white base "
+                + "suits, the candidates for a game without the expansions (needs PARSEK_SPIKE=S3)")]
+        public void DressStockSets()
+        {
+            if (!Armed()) { InGameAssert.Skip("PARSEK_SPIKE does not name S3"); return; }
+            string[] variants = { "3", "0", "2" };
+            var crew = new List<ProtoCrewMember>(HighLogic.CurrentGame.CrewRoster.Crew);
+            InGameAssert.IsTrue(crew.Count >= variants.Length, "fewer than three crew");
+            for (int i = 0; i < variants.Length; i++)
+            {
+                ProtoCrewMember p = crew[i];
+                p.suit = ProtoCrewMember.KerbalSuit.Default;
+                p.ComboId = (p.gender == ProtoCrewMember.Gender.Female ? "default_female_" : "default_male_") + variants[i];
+                p.SuitTexturePath = p.NormalTexturePath = p.SpritePath = null;
+                ParsekLog.Info(SpikeS3Looks.Tag, SpikeS3Format.Line("stock set", "name", p.name,
+                    "suit", p.suit.ToString(), "comboId", p.ComboId, "evaPart", p.GetKerbalEVAPartName()));
+            }
+        }
+
         [InGameTest(Category = "SpikeS3Picker", Scene = GameScenes.SPACECENTER,
             Description = "Spike S3: with the Astronaut Complex open, open the stock suit picker of the first "
                 + "available crew member, photograph it and close it (needs PARSEK_SPIKE=S3)")]
