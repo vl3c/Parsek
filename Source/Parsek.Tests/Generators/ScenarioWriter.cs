@@ -1413,6 +1413,7 @@ namespace Parsek.Tests.Generators
                     : builder.GetPointCount() > 0 ? builder.GetStartUT() : double.NaN,
                 ExplicitEndUT = builder.GetEndUT(),
                 LoopPlayback = builder.GetLoopPlayback(),
+                LoopEndUT = builder.GetLoopEndUT(),
                 LaunchSiteName = builder.GetLaunchSiteName(),
                 StartSituation = builder.GetStartSituation(),
                 LoopIntervalSeconds = builder.GetLoopIntervalSeconds(),
