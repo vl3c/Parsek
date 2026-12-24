@@ -2959,12 +2959,12 @@
   },
   "RaceExchangeInGame": {
    "levels": {
-    "INFO": 6
+    "INFO": 7
    },
    "modules": {
-    "InGameTests": 6
+    "InGameTests": 7
    },
-   "sites": 6
+   "sites": 7
   },
   "RaceExport": {
    "levels": {
@@ -4241,14 +4241,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 182,
-    "INFO": 482,
+    "INFO": 483,
     "VERBOSE": 51,
-    "WARN": 451
+    "WARN": 452
    },
    "modules": {
-    "TestCommands": 1166
+    "TestCommands": 1168
    },
-   "sites": 1166
+   "sites": 1168
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4582,7 +4582,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 237,
-  "sites": 13441,
+  "sites": 13444,
   "tags": 390
  }
 }
