@@ -270,9 +270,9 @@ namespace Parsek.Tests
         // the rule (every window is at most 30 then).
         [Theory]
         [InlineData("duna-direct-recorded", 0, 0, 21, 21, 21)]
-        [InlineData("duna-one-recorded", 8, 9, 13, 20, 21)]
+        [InlineData("duna-one-recorded", 7, 8, 13, 17, 21)]
         [InlineData("eve-orbit-recorded", 17, 20, 0, 2, 19)]
-        [InlineData("eve3-landing-stock", 0, 20, 0, 14, 20)]
+        [InlineData("eve3-landing-stock", 0, 19, 0, 16, 19)]
         [InlineData("moho-orbit-recorded", 8, 20, 0, 8, 20)]
         [InlineData("eeloo-orbit-recorded", 0, 15, 0, 14, 11)]
         [InlineData("jool-orbit-recorded", 7, 19, 6, 15, 21)]
@@ -338,9 +338,9 @@ namespace Parsek.Tests
         // built); the counts are the cell above's, less one duna-one window that keeps one arc.
         [Theory]
         [InlineData("duna-direct-recorded", 0, 0, 21)]
-        [InlineData("duna-one-recorded", 8, 8, 21)]
+        [InlineData("duna-one-recorded", 7, 8, 21)]
         [InlineData("eve-orbit-recorded", 17, 20, 19)]
-        [InlineData("eve3-landing-stock", 0, 20, 20)]
+        [InlineData("eve3-landing-stock", 0, 19, 19)]
         [InlineData("moho-orbit-recorded", 8, 20, 20)]
         [InlineData("eeloo-orbit-recorded", 0, 15, 11)]
         [InlineData("jool-orbit-recorded", 7, 19, 21)]

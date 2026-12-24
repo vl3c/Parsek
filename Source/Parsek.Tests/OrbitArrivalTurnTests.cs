@@ -308,8 +308,11 @@ namespace Parsek.Tests
             var memberDebris = new Recording { RecordingId = "md", TreeId = "t1", IsDebris = true };
             var unrelated = new Recording { RecordingId = "u", TreeId = "t1", LoopSyncParentIdx = 3 };
             var committed = new List<Recording> { member, linked, treeDebris, otherDebris, memberDebris, unrelated };
+            var tree = new RecordingTree { Id = "t1" };
+            foreach (Recording r in new[] { member, treeDebris, memberDebris, unrelated })
+                tree.Recordings[r.RecordingId] = r;
             List<Recording> riders = MissionLoopUnitBuilder.CollectLoopRiders(
-                committed, new List<int> { 0, 4 }, "t1");
+                committed, new List<int> { 0, 4 }, tree);
             Assert.Equal(new[] { "linked", "debris" }, riders.ConvertAll(r => r.RecordingId).ToArray());
         }
 

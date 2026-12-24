@@ -198,7 +198,8 @@ namespace Parsek
                 Func<long, LaunchSideTurn> arrivalOrbitTurnOf = null,
                 Func<long, LaunchSideTurn> launchOrbitTurnOf = null,
                 int[] launchSideMemberIndices = null,
-                ArrivalCutShift arrivalCutShift = null)
+                ArrivalCutShift arrivalCutShift = null,
+                EarlierLoopRun earlierRun = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -256,7 +257,26 @@ namespace Parsek
                     : null;
                 arrivalTurnClocks = arrivalOrbitTurnOf != null || launchOrbitTurnOf != null
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
+                EarlierRun = earlierRun;
+                Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule)
+                    : MoonLaunch != null ? new MoonLaunches(MoonLaunch, phaseAnchorUT, cadenceSeconds)
+                    : (LaunchTimings)new EvenLaunches();
+                (Launches as EvenLaunches)?.Bind(this);
             }
+
+            /// <summary>When this unit launches, whichever schedule times it. A new reader asks this,
+            /// not <see cref="RelaunchSchedule"/>, <see cref="ReaimSchedule"/> or <see cref="MoonLaunch"/>.
+            /// Runtime-only, never persisted.</summary>
+            internal LaunchTimings Launches { get; }
+
+            /// <summary>The run this loop or route was flying when its timing rules changed, finished on the
+            /// timing it was started with; null on every other unit. Runtime-only, never persisted.</summary>
+            internal EarlierLoopRun EarlierRun { get; }
+
+            /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
+            /// <see cref="EarlierRun"/> until that run ends, else this one. Pure.</summary>
+            internal LoopUnit At(double ut)
+                => EarlierRun != null && ut < EarlierRun.UntilUT ? EarlierRun.Unit : this;
 
             private readonly MoonWaitClocks moonWaitClocks;
             private readonly MoonTurnClocks moonTurnClocks;
@@ -288,9 +308,6 @@ namespace Parsek
             {
                 if (!LaunchCutVariesByCycle)
                     return LaunchCut;
-                if (MoonLaunch != null)
-                    return MoonLaunch.TryResolveWindow(liveUT - PhaseAnchorUT, out long moonCycle)
-                        ? LaunchCutForCycle(moonCycle) : LaunchCut;
                 long cycle = ResolveReaimWindow(this, liveUT);
                 return cycle < 0 ? LaunchCut : LaunchCutForCycle(cycle);
             }
@@ -345,10 +362,17 @@ namespace Parsek
             /// <see cref="PhaseAnchorUT"/> itself on every unit but a moon launch. Pure.</summary>
             internal double PhaseAnchorForCycle(long cycle)
             {
+                return MoonLaunch == null ? PhaseAnchorUT : PhaseAnchorUT + WindowAnchorOffsetSeconds(cycle);
+            }
+
+            /// <summary>What a moon launch's window adds to <see cref="PhaseAnchorUT"/> in
+            /// <see cref="PhaseAnchorForCycle"/>; 0 on every other unit. Pure.</summary>
+            internal double WindowAnchorOffsetSeconds(long cycle)
+            {
                 if (MoonLaunch == null)
-                    return PhaseAnchorUT;
+                    return 0.0;
                 Parsek.Reaim.MoonWindow w = MoonLaunch.WindowAt(cycle);
-                return PhaseAnchorUT + (w.LaunchOffsetSeconds + w.WaitSeconds);
+                return w.LaunchOffsetSeconds + w.WaitSeconds;
             }
 
             /// <summary>The live UT cycle <paramref name="cycle"/> launches (its recorded span start). Pure.</summary>
@@ -978,6 +1002,59 @@ namespace Parsek
                 return false;
             }
 
+            // TimedAt memo: the owners finishing an earlier run at the last call, and their view.
+            private List<int> timedViewOwners;
+            private LoopUnitSet timedView;
+
+            /// <summary>
+            /// This set with each unit that is still finishing an earlier run at <paramref name="currentUT"/>
+            /// replaced by that run's unit (<see cref="LoopUnit.At"/>). The members and owners are the same
+            /// ones. This same instance when there is none (the steady state, no allocation), else a memoized
+            /// set, rebuilt only when a run ends or a rewind goes back before one did. Pure: no logging.
+            /// </summary>
+            internal LoopUnitSet TimedAt(double currentUT)
+            {
+                int count = 0;
+                bool sameAsMemo = timedViewOwners != null;
+                foreach (var kv in unitsByOwner)
+                {
+                    if (!FinishesEarlierRunAt(kv.Value, currentUT))
+                        continue;
+                    if (sameAsMemo && (count >= timedViewOwners.Count || timedViewOwners[count] != kv.Key))
+                        sameAsMemo = false;
+                    count++;
+                }
+                if (count == 0)
+                    return this;
+                if (sameAsMemo && count == timedViewOwners.Count)
+                    return timedView;
+
+                var owners = new List<int>(count);
+                var timed = new Dictionary<int, LoopUnit>(unitsByOwner.Count);
+                foreach (var kv in unitsByOwner)
+                {
+                    if (FinishesEarlierRunAt(kv.Value, currentUT))
+                        owners.Add(kv.Key);
+                    timed.Add(kv.Key, kv.Value.At(currentUT));
+                }
+                timedViewOwners = owners;
+                timedView = new LoopUnitSet(timed, ownerByIndex, standaloneLoopSource, drawsFallCopies);
+                return timedView;
+            }
+
+            private static bool FinishesEarlierRunAt(in LoopUnit unit, double currentUT)
+                => unit.EarlierRun != null && currentUT < unit.EarlierRun.UntilUT;
+
+            /// <summary>How many units are finishing an earlier run at <paramref name="currentUT"/>. Pure.</summary>
+            internal int CountFinishingEarlierRun(double currentUT)
+            {
+                int n = 0;
+                foreach (var kv in unitsByOwner)
+                    if (FinishesEarlierRunAt(kv.Value, currentUT))
+                        n++;
+                return n;
+            }
+
             // LiveAt memo: the owners of the units still before their first loop instance at the
             // last call (in this set's own enumeration order, which is stable because the set is
             // immutable) and the view built for them. The view only changes when the clock crosses
@@ -1001,6 +1078,9 @@ namespace Parsek
             {
                 if (unitsByOwner.Count == 0)
                     return this;
+                LoopUnitSet timed = TimedAt(currentUT);
+                if (!ReferenceEquals(timed, this))
+                    return timed.LiveAt(currentUT);
 
                 int pendingCount = 0;
                 bool sameAsMemo = liveViewPendingOwners != null;
@@ -3216,7 +3296,8 @@ namespace Parsek
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.CadenceSeconds,
                     unit.DestinationBodyRotationPeriodSeconds,
                     ResolveDescentCaptureShiftSeconds(unit, unitCycle),
-                    ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
+                    ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle),
+                    unit.MoonLaunch != null ? unit.WindowAnchorOffsetSeconds(unitCycle) : double.NaN);
 
                 if (renderDescent)
                 {

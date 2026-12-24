@@ -30,7 +30,7 @@ namespace Parsek
     {
         public double UT;
         /// <summary>"Launched", "Undocked", "Docked with", "Docked by", "Boarded",
-        /// "Boarded by", "Gap", or a terminal-state name ("Landed", ...).</summary>
+        /// "Boarded by", "Gap", "Flown again from here", or a terminal-state name ("Landed", ...).</summary>
         public string Verb;
         /// <summary>The vessel on THIS mission's side of the event.</summary>
         public string SubjectName;
@@ -62,6 +62,7 @@ namespace Parsek
         internal const string VerbBoarded = "Boarded";
         internal const string VerbBoardedBy = "Boarded by";
         internal const string VerbGap = "Gap";
+        internal const string VerbFlownAgain = MissionCountingFlight.FlownAgainText;
 
         /// <summary>
         /// Design Q4: a stamped dock whose partner resolves to no recording anywhere is named
@@ -94,13 +95,18 @@ namespace Parsek
         /// <see cref="DockEventGraph.TryDescribePartner"/> takes);
         /// <paramref name="missionIdResolver"/> is <c>treeId -&gt; mission id</c>, used only to
         /// fill <see cref="MissionEventRow.GoToMissionId"/>. Both may be null.</para>
+        /// <para><paramref name="counting"/> (optional) is the counting flight of
+        /// <paramref name="tree"/>: the launches and endings then read the flight that counts, with
+        /// one row where a merged Re-Fly starts. The dock rows need no such filter, the graph flags
+        /// the replaced attempt's own.</para>
         /// </summary>
         internal static List<MissionEventRow> Build(
             DockEventGraph graph,
             RecordingTree tree,
             Mission mission,
             Func<string, string, string> missionNameResolver,
-            Func<string, string> missionIdResolver)
+            Func<string, string> missionIdResolver,
+            MissionCountingFlight counting = null)
         {
             var rows = new List<MissionEventRow>();
             if (tree == null || tree.Recordings == null || string.IsNullOrEmpty(tree.Id))
@@ -111,7 +117,8 @@ namespace Parsek
             int gaps = 0;
             int skippedFlagged = 0;
 
-            int skippedContinuations = AddLaunchRows(tree, rows);
+            RecordingTree told = counting != null ? counting.Tree : tree;
+            int skippedContinuations = AddLaunchRows(told, counting, rows);
 
             if (graph != null)
             {
@@ -151,7 +158,7 @@ namespace Parsek
                 }
             }
 
-            AddTerminalRows(tree, rows);
+            AddTerminalRows(told, counting, rows);
             rows.Sort(CompareRows);
 
             if (!SuppressLogging)
@@ -164,7 +171,8 @@ namespace Parsek
                     + " undocks=" + undocks.ToString(ic)
                     + " gaps=" + gaps.ToString(ic)
                     + " skippedFlagged=" + skippedFlagged.ToString(ic)
-                    + " skippedChainContinuations=" + skippedContinuations.ToString(ic));
+                    + " skippedChainContinuations=" + skippedContinuations.ToString(ic)
+                    + " skippedReplaced=" + (counting?.ReplacedIds.Count ?? 0).ToString(ic));
             }
             return rows;
         }
@@ -178,7 +186,8 @@ namespace Parsek
         // continuation (an optimizer split's later segment, a re-fly TIP) is not a branch-point
         // child either, but it continues an earlier segment of the same flight, so it is skipped
         // when that earlier segment is in the tree (IsChainContinuationInTree).
-        private static int AddLaunchRows(RecordingTree tree, List<MissionEventRow> rows)
+        private static int AddLaunchRows(
+            RecordingTree tree, MissionCountingFlight counting, List<MissionEventRow> rows)
         {
             int continuations = 0;
             var attached = new HashSet<string>(StringComparer.Ordinal);
@@ -200,6 +209,24 @@ namespace Parsek
                 Recording rec = entry.Value;
                 if (rec == null || rec.IsDebris || string.IsNullOrEmpty(rec.RecordingId))
                     continue;
+                if (counting?.ReflightAt(rec.RecordingId) != null)
+                {
+                    Recording launched = counting.ReplacedLaunchOf(rec.RecordingId);
+                    if (launched != null)
+                        rows.Add(new MissionEventRow
+                        {
+                            UT = launched.StartUT,
+                            Verb = VerbLaunched,
+                            SubjectName = rec.VesselName,
+                        });
+                    rows.Add(new MissionEventRow
+                    {
+                        UT = rec.StartUT,
+                        Verb = VerbFlownAgain,
+                        SubjectName = rec.VesselName,
+                    });
+                    continue;
+                }
                 if (attached.Contains(rec.RecordingId))
                     continue;
                 if (IsChainContinuationInTree(tree, rec))
@@ -405,12 +432,17 @@ namespace Parsek
         // Docked / Boarded terminals are DELIBERATELY skipped - that line ended by being
         // absorbed into a merge, and the merge already has its own row; emitting both would say
         // the same event twice under two different verbs.
-        private static void AddTerminalRows(RecordingTree tree, List<MissionEventRow> rows)
+        private static void AddTerminalRows(
+            RecordingTree tree, MissionCountingFlight counting, List<MissionEventRow> rows)
         {
             foreach (KeyValuePair<string, Recording> entry in tree.Recordings)
             {
                 Recording rec = entry.Value;
                 if (rec == null || rec.IsDebris || !rec.TerminalStateValue.HasValue)
+                    continue;
+                // The kept piece before a merged Re-Fly flies on in the new attempt.
+                if (counting != null && counting.Reflights.Exists(
+                        r => string.Equals(r.KeptBeforeId, rec.RecordingId, StringComparison.Ordinal)))
                     continue;
                 // A linked old tip (split rule v4 5.4) keeps its commit-time terminal, but its
                 // line goes on in the chain's later piece: no line end.

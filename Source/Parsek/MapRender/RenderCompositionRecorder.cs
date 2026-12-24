@@ -874,12 +874,19 @@ namespace Parsek.MapRender
 
         internal static void NotePlan(
             string host, string signature, GhostPlaybackLogic.LoopUnitSet units,
-            IReadOnlyList<Recording> committed, IReadOnlyList<Mission> missions)
+            IReadOnlyList<Recording> committed, IReadOnlyList<Mission> missions, double nowUT)
         {
             if (!IsEnabled)
                 return;
             if (string.IsNullOrEmpty(host) || units == null)
                 return;
+            // A run finished on the clock it was started with is a plan of its own, up to its end.
+            int finishing = units.CountFinishingEarlierRun(nowUT);
+            if (finishing > 0)
+            {
+                units = units.TimedAt(nowUT);
+                signature += "|earlier:" + finishing.ToString(CultureInfo.InvariantCulture);
+            }
 
             // Invalidate the owner-index memo whenever this host's unit-set INSTANCE changes, not just
             // when its signature does: the memo is derived from OwnerByIndex, so a rebuilt set with an
@@ -1526,7 +1533,8 @@ namespace Parsek.MapRender
         internal static void NoteDescentPhaseEvent(
             int memberIndex, long cycleIndex, double currentUT, string phaseToken,
             double triggerUT, double entryUT, double rotResidualDeg, double headUT,
-            double captureShiftSeconds = double.NaN, double siteAlignOffsetSeconds = double.NaN)
+            double captureShiftSeconds = double.NaN, double siteAlignOffsetSeconds = double.NaN,
+            double windowOffsetSeconds = double.NaN)
         {
             if (!IsEnabled)
                 return;
@@ -1542,11 +1550,15 @@ namespace Parsek.MapRender
             // arrival chain was not turned). Omitted when the caller passed none; the verifier reads
             // an absent key as 0.
             bool hasOffset = !double.IsNaN(siteAlignOffsetSeconds) && !double.IsInfinity(siteAlignOffsetSeconds);
+            // detailG = what this window's launch adds to the even step `phaseAnchorUT + cycle * cadence`
+            // (a moon launch). Omitted when the unit has none; the verifier reads an absent key as 0.
+            bool hasWindowOffset = !double.IsNaN(windowOffsetSeconds) && !double.IsInfinity(windowOffsetSeconds);
             manifest.AppendClockEventIfChanged(
                 RenderCompositionManifest.ClockDescentPhase,
                 memberIndex, cycleIndex, currentUT,
                 triggerUT, entryUT, rotResidualDeg, phaseToken,
-                hasHead, headUT, hasShift, captureShiftSeconds, hasOffset, siteAlignOffsetSeconds);
+                hasHead, headUT, hasShift, captureShiftSeconds, hasOffset, siteAlignOffsetSeconds,
+                hasWindowOffset, windowOffsetSeconds);
         }
 
         /// <summary>

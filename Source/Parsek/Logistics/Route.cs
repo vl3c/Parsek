@@ -443,8 +443,8 @@ namespace Parsek.Logistics
         public RouteIntermediateStopRender IntermediateStopRenderCache;
 
         /// <summary>Runtime-only cache key of <see cref="IntermediateStopRenderCache"/>: the
-        /// backing tree's topology signature plus the stops' recorded dock UTs (and a trimmed
-        /// start's loop start).</summary>
+        /// backing tree's topology signature plus the stops' recorded dock UTs, the loop's
+        /// start and end and the depot it starts at.</summary>
         public string IntermediateStopRenderSignature;
 
         /// <summary>
@@ -678,6 +678,16 @@ namespace Parsek.Logistics
         /// with it). Kept so a conversion back to another clock reads where that clock's cycles
         /// started. Sparse in the codec.</summary>
         public double BackingPhaseAnchorUT = double.NaN;
+
+        /// <summary>
+        /// The UT today's launch timing counts from (<c>Mission.LoopTrueWindowsFromUT</c> of the backing
+        /// mission): the loaded clock for a route whose loop position came from a save, so a run under way
+        /// there is finished on the clock it was started with. NaN once the route runs today's clock
+        /// (<c>RouteOrchestrator.SettleHandOver</c>, every restart of the loop). Never saved: the save's
+        /// cursor clock (<see cref="BackingCadenceSeconds"/>, absent in a save of an earlier release or in
+        /// the middle of a hand-over) says which clock its cursors count.
+        /// </summary>
+        internal double TrueWindowsFromUT = double.NaN;
 
         /// <summary>True when the cursors count a stored clock.</summary>
         internal bool HasBackingClock =>

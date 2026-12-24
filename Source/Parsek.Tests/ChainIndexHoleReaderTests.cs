@@ -234,7 +234,7 @@ namespace Parsek.Tests
             Type ctxType = typeof(MissionStructureListBuilder).GetNestedType("BuildContext", BindingFlags.NonPublic);
             Assert.NotNull(ctxType);
             object ctx = Activator.CreateInstance(ctxType, BindingFlags.NonPublic | BindingFlags.Instance, null,
-                new object[] { TreeOf(head, tail), null, null, null, null, null }, null);
+                new object[] { TreeOf(head, tail), null, null, null, null, null, null }, null);
             var predecessors = (Dictionary<string, List<string>>)ctxType
                 .GetField("Predecessors", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ctx);
             Assert.True(predecessors.TryGetValue("t", out List<string> list));

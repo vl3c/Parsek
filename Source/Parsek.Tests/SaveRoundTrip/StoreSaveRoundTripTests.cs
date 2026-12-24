@@ -108,7 +108,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 {
                     new FieldSpec(typeof(Mission))
                         .NotPersisted("supply route render mask, set only on a route-owned Mission that is never stored",
-                            "RouteHiddenPartPidsByRecordingId")
+                            "RouteHiddenPartPidsByRecordingId", "RouteHiddenRecordingIds")
                         .NotPersisted("the stations a supply route knows, set only on a route-owned Mission that is never stored",
                             "KnownTrip")
                         .NotPersisted("supply route mining-start floor, set only on a route-owned Mission that is never stored",
@@ -125,7 +125,9 @@ namespace Parsek.Tests.SaveRoundTrip
                             "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred",
                             "RouteLadderBuildUT")
                         .NotPersisted("supply route launched from the ground, set by BuildMission on a route-owned Mission that is never stored",
-                            "RouteLaunchesFromGround"),
+                            "RouteLaunchesFromGround")
+                        .NotPersisted("clock the route's cursors count, copied from the route by BuildMission on a route-owned Mission that is never stored",
+                            "EarlierCadenceSeconds", "EarlierPhaseAnchorUT"),
                 },
             },
             new StoreCase

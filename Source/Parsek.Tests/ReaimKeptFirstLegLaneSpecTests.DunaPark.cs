@@ -22,7 +22,7 @@ namespace Parsek.Tests
             double switchOnUT = double.Parse(Regex.Match(spec, @"\n  \{ cmd = ""TimeJump"", args = \{ ut = ""([0-9.]+)""").Groups[1].Value, IC);
             using (var stock = new StockReaimBodies())
             {
-                GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit("duna-park-recorded", switchOnUT, out Recording rec, trueWindows: true);
+                GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit("duna-park-recorded", switchOnUT, out Recording rec);
                 ReaimMissionPlan plan = unit.ReaimPlan.Value;
                 Assert.False(plan.DepartedFromHeliocentricPark);
                 Assert.NotNull(plan.KeptLeg);
@@ -85,7 +85,7 @@ namespace Parsek.Tests
                 foreach (string b in new[]
                 {
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
-                    "kept first leg: mission='x' member=y loop=refused reason=not-asked exitUT=1",
+                    "kept first leg: mission='x' member=y loop=refused reason=launch-moon exitUT=1",
                     "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
                     "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=jump ratio=1.250 ",
                     "seam-join pid=1 recId=x cycle=u0 body=Sun verdict=gap gap=5000m",

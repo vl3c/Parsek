@@ -92,7 +92,7 @@ namespace Parsek.Tests
         /// <summary>
         /// What the true windows are worth on three committed flights, through the product's own resolver
         /// (turned, folded): the speed leaving Kerbin plus the speed arriving, every fifth window to 200, for
-        /// a loop switched on by an older build and one switched on now. The older loop's trip to Moho grows
+        /// a loop as an older build timed it and as it is timed now. The older clock's trip to Moho grows
         /// to several times the recorded one, to Eve to twice; the Duna flight left off the best window, so
         /// the drift first helps it. On the true windows all three stay where they start.
         /// catches: a true-window clock whose transfers are not the ones of its own windows.
@@ -109,7 +109,17 @@ namespace Parsek.Tests
                 foreach (bool trueWindows in new[] { false, true })
                 {
                     ReaimPlaybackResolver.Shared.ResetForTesting();
-                    GhostPlaybackLogic.LoopUnit u = DepartureTurnLaneSyncTests.Unit(fixture, loopAnchorUT, out Recording t, null, trueWindows);
+                    MissionLoopUnitBuilder.KeepsWholeDaysForTesting = !trueWindows;
+                    GhostPlaybackLogic.LoopUnit u;
+                    Recording t;
+                    try
+                    {
+                        u = DepartureTurnLaneSyncTests.Unit(fixture, loopAnchorUT, out t);
+                    }
+                    finally
+                    {
+                        MissionLoopUnitBuilder.KeepsWholeDaysForTesting = false;
+                    }
                     ReaimMissionPlan plan = u.ReaimPlan.Value;
                     ReaimWindowPlanner.ReaimWindowSchedule s = u.ReaimSchedule.Value;
                     double worst = 0.0;

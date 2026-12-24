@@ -183,6 +183,34 @@ namespace Parsek.Tests.MapRender
             }
         }
 
+        /// <summary>The optional seventh slot: what a moon launch's window adds to the even step. A
+        /// unit that launches on even steps passes none, and its event keeps the shape it had.</summary>
+        [Fact]
+        public void NoteDescentPhaseEvent_CarriesAMoonWindowsOffset_AndOmitsItElsewhere()
+        {
+            RenderCompositionRecorder.ForceEnabledForTesting = true;
+            try
+            {
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 1, 9000.0, "Loiter", 9500.0, 8800.0, 0.0, double.NaN, 0.0, 0.0, -1234.5);
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 2, 19000.0, "Loiter", 19500.0, 18800.0, 0.0, double.NaN, 0.0, 0.0);
+                RenderCompositionRecorder.NoteDescentPhaseEvent(
+                    3, 3, 29000.0, "Loiter", 29500.0, 28800.0, 0.0, double.NaN, 0.0, 0.0, double.PositiveInfinity);
+
+                ConfigNode[] events = Observed(RenderCompositionRecorder.ManifestForTesting)
+                    .GetNodes("CLOCK_EVENT");
+                Assert.Equal(3, events.Length);
+                Assert.Equal("-1234.5", events[0].GetValue("detailG"));
+                Assert.False(events[1].HasValue("detailG"));
+                Assert.False(events[2].HasValue("detailG"));
+            }
+            finally
+            {
+                RenderCompositionRecorder.ForceEnabledForTesting = false;
+            }
+        }
+
         /// <summary>The optional sixth slot: the window's S4 site-align offset in triggerUT.</summary>
         [Fact]
         public void NoteDescentPhaseEvent_CarriesTheSiteAlignOffset_AndOmitsANonFiniteOne()

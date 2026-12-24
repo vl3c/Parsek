@@ -157,6 +157,7 @@ namespace Parsek.Logistics
             // The reset cursors count no clock (W1 landings PR M); the save's restore puts the
             // save's own clock back with its cursors. Not counted: it follows the cursors.
             route.ClearBackingClock();
+            route.TrueWindowsFromUT = double.NaN;
             route.ClearLadderBase();
             // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the reset keeps the
             // anchor (the caller's restore puts the save's back), so the reset cursors ask for a
@@ -700,6 +701,7 @@ namespace Parsek.Logistics
             route.WindowAnchorCycleIndex = -1;
             route.ReaimWindowBasisEngaged = false;
             route.ClearBackingClock();
+            route.TrueWindowsFromUT = double.NaN;
             route.ClearLadderBase();
             route.CursorSeedPending = false;
             route.LoopAnchorUT = -1.0;

@@ -37,6 +37,14 @@ namespace Parsek
         /// </summary>
         internal bool TurnsWithGround { get; set; }
 
+        /// <summary>
+        /// True for a loop whose every part is drawn where it stood in space, turned as a whole (a tour,
+        /// <c>Reaim.TourLaunch</c>): a part tied to the ground is flown when the turned ground is back under it, so the
+        /// recorded ground is met by the same rule and no body is an exception. Set once, like
+        /// <see cref="TurnsWithGround"/>.
+        /// </summary>
+        internal bool DrawnInSpace { get; set; }
+
         /// <summary>The set of a position read that has no ghost state of such a loop: it stays at
         /// one body, so there is nothing else to know of it.</summary>
         internal static readonly LoopTurnBackBodies GroundTurned =
@@ -44,12 +52,13 @@ namespace Parsek
 
         /// <summary>
         /// True when a body-fixed stretch on <paramref name="bodyName"/> is turned back in a
-        /// loop: the set never lands on it nor flies through its air. A null or empty name is
-        /// never orbit-only. Pure.
+        /// loop: the set never lands on it nor flies through its air, or it is
+        /// <see cref="DrawnInSpace"/>. A null or empty name is never orbit-only. Pure.
         /// </summary>
         internal bool IsOrbitOnly(string bodyName)
         {
-            return !TurnsWithGround && !string.IsNullOrEmpty(bodyName) && !surfaceCoupled.Contains(bodyName);
+            return !TurnsWithGround && !string.IsNullOrEmpty(bodyName)
+                && (DrawnInSpace || !surfaceCoupled.Contains(bodyName));
         }
 
         // Recording id -> the turn-back bodies that recording is drawn with: every member of this
@@ -83,10 +92,14 @@ namespace Parsek
         /// <summary>
         /// The turn-back bodies <paramref name="recordingId"/> is drawn with, as this set knows
         /// it: this set for a member, the anchor's own set for an anchor drawn on a loop clock,
-        /// null for a recording drawn on the live clock or one this set never names. Pure.
+        /// null for a recording drawn on the live clock or one this set never names. This set for any on one that is
+        /// <see cref="DrawnInSpace"/>. Pure.
         /// </summary>
         internal LoopTurnBackBodies DrawnBodiesFor(string recordingId)
         {
+            // Every launch is flown whole, so what was recorded beside another ship goes with this one's own path.
+            if (DrawnInSpace)
+                return this;
             if (string.IsNullOrEmpty(recordingId))
                 return null;
             if (drawnWith != null)
