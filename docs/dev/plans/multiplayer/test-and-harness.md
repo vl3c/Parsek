@@ -1280,7 +1280,8 @@ so it is flown last, and only in such a window (2026-12-22).
   - **The bad file** is drawn: a trajectory, a ghost or a tree file of the newest flight; the same with one or two more
     shares while it is bad; or an older standing itself.
   - **After the end:** 23 shares, of which only the first reaches anything. A standing in which a date first was is kept,
-    so a player who reaches something in each keeps them all.
+    so a player who reaches something in each keeps them all. The last share before the end reaches nothing and its flight goes on
+    afterwards: otherwise other clauses of `KeepRule` keep it and its files too, and nothing is proven.
   - **Found, not fixed:** without anybody's receipt, a game whose first look finds an edited last standing before the end
     keeps another final board than the others (todo MP-WITNESS, known limits).
 

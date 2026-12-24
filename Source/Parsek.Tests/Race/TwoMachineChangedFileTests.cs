@@ -288,6 +288,8 @@ namespace Parsek.Tests.Race
                 if (OneIn(2))
                     Look(Ben);
             }
+            // The last one before the end reaches nothing, and later shares name other files: only the rule for it keeps it and them.
+            FlyOn(Ana);
             Fly(Ben, player => player.Saw(players[Ana]));
             Standing last = players[Ana].Newest;
             Pass(TimeSpan.FromHours(9));
