@@ -1,0 +1,150 @@
+# =============================================================================
+# COL-1: TWO SHIPS OF ONE FLIGHT HIT EACH OTHER AND BOTH LOSE PIECES. EACH PIECE IS RECORDED ONCE,
+# AND THE SMALL ONES NOT AT ALL.
+#
+# WHAT IT PROVES (todo PROJECT-REVIEW-2026-12-22, two findings with one collision).
+#   REC2-3. The flown ship and a background ship of the same flight break in the same instant. Each
+#     side looks for new vessels after its own break and met the other ship's pieces too.
+#       BEFORE: such a piece was recorded twice, once as a child of each ship.
+#       FIXED:  each scan skips a piece whose decouple origin is another ship (`came off another
+#               vessel`), and a piece that is still handed over twice gets no second recording
+#               (`piece already recorded by the same separation`). Either line is the proof.
+#   REC2-5. A background ship that crashes near the player loses small pieces.
+#       BEFORE: every one was recorded, although the flown ship's crash drops them.
+#       FIXED:  under 3 parts and under 0.5 t, not let go on purpose: `small crash fragment not
+#               recorded`.
+#
+# HOST: `collision-pair-lko` (by construction; the builder's header has the whole drawing). One
+# upright ship, `COL Pair` (2710541000), of two halves on a decoupler that pushes nothing. The lower
+# half stays active; the upper one becomes a controlled background member at the decouple. Each half
+# is one heavy full tank with soft empty tanks beside it, over the other half's heavy tank, and
+# every soft tank carries one leaf: a full tank (1.125 t, one per half, to be recorded) or a
+# nose cone (0.075 t, two, both on the background half).
+#
+# HOW THEY HIT, WITH NOBODY FLYING. `SetVesselOrbit op=shift dInc=0.38` on the upper half turns its
+# orbit about the node line about 34 s before the descending node: it is about 450 m up at once and
+# comes straight back down onto the lower half at the node, at 15 m/s. Stock blows up a part when
+# the closing speed, and that speed times the OTHER body's mass, are over its tolerance: the soft
+# tanks die, the heavy ones live, each ship keeps its command part. The background half's three soft
+# tanks strike one physics step apart, so whichever ship is scanned finds the other's pieces.
+#
+# CLOCK: save UT 355.83, decouple 376, turn 392, off rails (200 m) about 413, HIT 426, end 434.
+# `test_collision_pair_lko.py` flies this from the committed bytes and reads the waits below.
+#
+# READING A RED.
+#   - No `debris child created` after `col1-turned`: they missed or nothing broke. Nothing about
+#     Parsek; read stock's own `Exploded!!` lines first.
+#   - Both ships shed and neither `came off another vessel` nor `already recorded`: read the two
+#     scans' frames; the stagger is meant to make this impossible.
+#   - The twice-recorded pattern under forbidden: REC2-3 itself.
+#   - A cone in `Background separation child created (debris)`: REC2-5 itself. If the cone's
+#     joint broke before its tank died, the parent holds no Decoupled event for it: same line.
+#
+# A GUESS UNTIL THE FIRST FLIGHT: the crash tolerance of both tanks (6 m/s; the FL-T400's is
+# inferred from AIR-3), that parts standing off the surface they are attached to hold together,
+# which of the two REC2-3 lines prints, and the exact number of recordings.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no committed lane collides two recorded ships hard
+# enough to shed on both sides (RVC-1's rovers only push each other), and one flight proves both
+# findings; (2) explicit-UT waits; (3) 78 s of 1x in all, 34 s of them the way up and down;
+# (4)(5) no burn, no coast; (6) every verb refuses at once, no retry (nothing is random);
+# (7) count 4..6, tighten on the first flight; (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "COL-1-two-ships-shed-in-one-collision"
+tier = "operator"
+description = "COL-1 (todo PROJECT-REVIEW-2026-12-22, REC2-3 and REC2-5): a recorded ship in orbit splits in two, the upper half is turned off its orbit and comes back down onto the lower one at 15 m/s, and both lose pieces in the same instant. Each big piece must be recorded once, under the ship it came off, and the background half's two nose cones not at all."
+instanceProfile = "stock-minimal"
+tags = ["COL-1", "collision", "breakup", "bg-member", "debris", "decouple", "kerbin", "sandbox",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/collision-pair-lko"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "376", maxRate = "1" },                          expect = "OK", budget = 120 },
+  # ---- one ship becomes two, both in the flight ----
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.1" }, label = "dc", expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "col1-split-${dc.newPid}" },                  expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "392", maxRate = "1" },                          expect = "OK", budget = 120 },
+  # ---- the upper half up, and back down onto the lower one at UT 426 ----
+  { cmd = "SetVesselOrbit", args = { pid = "${dc.newPid}", op = "shift", dInc = "0.38" },  expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "col1-turned" },                              expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "434", maxRate = "1" },                          expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "col1-after" },                               expect = "OK" },
+  # ---- the commit ----
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "col1-committed-${c0.count}" },               expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# controlled-decoupled-child <- the `controlled child created` line below
+D5  = ["controlled-decoupled-child"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The two halves and one full tank from each.
+count = { min = 4, max = 6 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY until the windows are read off a flight.
+gating = false
+trees  = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # THE SET-UP: the upper half is a live background member with a command part, and it is that
+  # one the seam turns.
+  "partaction applied button=decouple pid=2710541000 part='Decoupler\\.1' partId=[0-9]+ event=Decouple newPid=([1-9][0-9]*) [\\s\\S]*?ProcessBreakupEvent: controlled child created: pid=\\1, name='[^'\\r\\n]*', recId=[0-9a-f]+, alive=True, bgRecorder=True [\\s\\S]*?setvesselorbit applied: op=shift pid=\\1 vessel='[^'\\r\\n]*' body=Kerbin ut=39[0-9]\\.[0-9] loaded=true [^\\r\\n]*dSma=0\\.0 dInc=0\\.380 [\\s\\S]*?MISSIONMARK label=col1-turned ",
+  # THE CASE, the flown side: a piece of the lower half, recorded and still there.
+  "MISSIONMARK label=col1-turned [\\s\\S]*?ProcessBreakupEvent: debris child created: pid=[0-9]+, name='[^'\\r\\n]*', recId=[0-9a-f]+, alive=True [\\s\\S]*?MISSIONMARK label=col1-after ",
+  # THE CASE, the background side: a piece of the upper half, recorded under the upper half.
+  "MISSIONMARK label=col1-split-([1-9][0-9]*) [\\s\\S]*?MISSIONMARK label=col1-turned [\\s\\S]*?Background separation fed to window: parentPid=\\1 parentRec=([0-9a-f]+) childPid=([0-9]+) [\\s\\S]*?Background separation child created \\(debris\\): recId=[0-9a-f]+ vesselPid=[0-9]+ name='[^'\\r\\n]*' parentRec=\\2 alive=true [\\s\\S]*?MISSIONMARK label=col1-after ",
+  # REC2-3: a scan met the other ship's piece and left it alone, or the last check did.
+  "MISSIONMARK label=col1-turned [\\s\\S]*?(?:new vessel\\(s\\) that came off another vessel \\(decouple origin chain never reaches (?:parentPid|recordedPid)=[0-9]+\\)|: piece already recorded by the same separation, no second recording: pid=[0-9]+ existingRec=[0-9a-f]+ )[\\s\\S]*?MISSIONMARK label=col1-after ",
+  # REC2-5: a nose cone.
+  "MISSIONMARK label=col1-turned [\\s\\S]*?Background separation: small crash fragment not recorded: pid=[0-9]+ parts=1 mass=0\\.0[78][0-9]t bp=[0-9a-f]+[\\s\\S]*?MISSIONMARK label=col1-after ",
+  "committree committed=true",
+  "MISSIONMARK label=col1-committed-[4-6] ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "setvesselorbit rejected",
+  "warptout refused",
+  # REC2-3 itself: one piece with two recordings, whichever side made each.
+  "child created(?: \\((?:debris|controlled)\\): recId=[0-9a-f]+ vesselPid|: pid)=([0-9]+)[ ,][\\s\\S]*child created(?: \\((?:debris|controlled)\\): recId=[0-9a-f]+ vesselPid|: pid)=\\1[ ,]",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the waits, the commit and the save 120 each.
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
