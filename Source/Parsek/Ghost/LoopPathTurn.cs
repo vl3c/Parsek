@@ -43,6 +43,17 @@ namespace Parsek
         /// (<see cref="LowOrbitWait"/>).</summary>
         internal LoopPathTurn From(double ut) => new LoopPathTurn(this, ut, untilUT);
 
+        /// <summary>A path that turns with the ground everywhere and waits on it at the recorded instant
+        /// <paramref name="ut"/> (<see cref="GroundWaitLaunch"/>).</summary>
+        internal static LoopPathTurn StandingAt(double ut) => new LoopPathTurn(WithGround, ut, double.PositiveInfinity) { WaitsOnTheGround = true };
+
+        /// <summary>True when the ship stands on the ground while it waits: the wait moves nothing of it over the
+        /// ground, neither while it lasts nor afterwards.</summary>
+        internal bool WaitsOnTheGround { get; private set; }
+
+        /// <summary>True at the instant such a ship waits at. Pure.</summary>
+        internal bool StandsAt(double ut) => WaitsOnTheGround && Math.Abs(ut - fromUT) <= SameInstantSeconds;
+
         /// <summary>This turn up to the recorded instant <paramref name="ut"/>, with the ground from there on: the
         /// ship waited in its last orbit until its landing place was back under it
         /// (<see cref="LandingAfterLaps"/>).</summary>

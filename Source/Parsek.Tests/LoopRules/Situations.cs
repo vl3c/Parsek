@@ -248,7 +248,10 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case WaitWhere.Ground:
                     case WaitWhere.Docked:
-                        double most = f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds;
+                        // On its way from one station by the ground to another it stands until that one comes: less than
+                        // the time until the station it left comes by again.
+                        double most = f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w)
+                            : w.Where == WaitWhere.Ground && f.Unit.RelaunchSchedule?.LadderGrid is GroundWaitLaunch way ? way.PeriodSeconds : StopSeconds;
                         if (w.Seconds > most + 1.0)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;

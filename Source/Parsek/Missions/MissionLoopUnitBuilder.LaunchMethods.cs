@@ -18,6 +18,8 @@ namespace Parsek
         {
             new LaunchMethod("both-stations", TimeByBothStations,
                 "station-to-station", "next-station"),
+            new LaunchMethod("ground-between-stations", TimeByGroundBetweenStations,
+                "station-to-station", "orbit-to-landing"),
             new LaunchMethod("longer-low-orbit", TimeByLowOrbit,
                 "ground-to-station"),
             new LaunchMethod("turned-ground-launch", TimeByStationOverhead,

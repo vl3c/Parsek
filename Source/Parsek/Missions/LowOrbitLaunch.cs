@@ -13,6 +13,10 @@ namespace Parsek
     // A landing after it waits once more, until its place is back under the ship (LandingAfterLaps), and is
     // flown turned with the ground again.
     //
+    // A flight that starts at another station, comes down and climbs again leaves that one whenever it passes over
+    // the recorded ground (start): up to the wait all of it is flown over that ground, so the ship lands on its
+    // place, and the wait after the climb brings it to its station as above.
+    //
     // The angle is read off the launch itself, its time and its wait, never off the station: a ship on its way
     // flies on as it left when the station is read anew. Pure.
     internal sealed class LowOrbitLaunch : LowOrbitMeeting
@@ -25,8 +29,12 @@ namespace Parsek
         private const int PlaceSamples = 36;
         private const int DelaySamples = 24;
         private const int MaxStepsPerDelay = 4096;
+        private const int SettleSteps = 20;
+        private const double SettledSeconds = 1e-6;
 
         private readonly StationOverhead passes;
+        // The passes of the station the flight leaves; null for one that starts on the ground.
+        private readonly StationOverhead start;
         private readonly double toleranceSeconds;
         private readonly double lateLimitSeconds;
         private readonly double daySeconds;
@@ -52,17 +60,18 @@ namespace Parsek
 
         private LowOrbitLaunch(
             LowOrbitWait lowOrbit, StationOverhead passes, double toleranceSeconds, double lateLimitSeconds, double daySeconds,
-            LowOrbitCompanions companions, LandingAfterLaps landing)
+            LowOrbitCompanions companions, LandingAfterLaps landing, StationOverhead start)
             : base(lowOrbit, daySeconds, companions)
         {
             this.passes = passes;
+            this.start = start;
             this.toleranceSeconds = toleranceSeconds;
             this.lateLimitSeconds = lateLimitSeconds;
             this.daySeconds = daySeconds;
             Landing = landing ?? new LandingAfterLaps();
             Anywhere = IsMetAnywhere();
-            PeriodSeconds = Anywhere ? AnywhereStepSeconds : passes.PeriodSeconds;
-            BiasSeconds = Anywhere ? 0.0 : passes.BiasSeconds;
+            PeriodSeconds = start?.PeriodSeconds ?? (Anywhere ? AnywhereStepSeconds : passes.PeriodSeconds);
+            BiasSeconds = start?.BiasSeconds ?? (Anywhere ? 0.0 : passes.BiasSeconds);
             PathTurnInOrbit = new LoopPathTurn(
                 new Dictionary<string, double>(StringComparer.Ordinal) { { lowOrbit.BodyName, 1.0 } }, OverTheGround)
                 .From(lowOrbit.LeaveUT);
@@ -74,13 +83,15 @@ namespace Parsek
         /// <paramref name="reason"/>. <paramref name="biasSeconds"/> is how far ahead of the recording the
         /// station is, <paramref name="toleranceSeconds"/> and <paramref name="lateLimitSeconds"/> how early and
         /// late it may pass, and <paramref name="leadSeconds"/> the stretch before the meeting the ship has to
-        /// move across to it, all as for a flight straight up (<see cref="StationOverhead"/>). Pure.
+        /// move across to it, all as for a flight straight up (<see cref="StationOverhead"/>).
+        /// <paramref name="start"/> is how the station the flight leaves passes the place it left there, null for a
+        /// flight from the ground; the steps are then its passes. Pure.
         /// </summary>
         internal static LowOrbitLaunch TryBuild(
             LowOrbitWait lowOrbit, in StationMeetingPoint meeting, in StationLiveOrbit live,
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, double biasSeconds, double toleranceSeconds,
             double lateLimitSeconds, double leadSeconds, out string reason,
-            LowOrbitCompanions companions = null, LandingAfterLaps landing = null)
+            LowOrbitCompanions companions = null, LandingAfterLaps landing = null, StationOverhead start = null)
         {
             if (!planet.Rotates || !(Math.Abs(planet.RotationPeriod) > 0.0))
             {
@@ -93,7 +104,7 @@ namespace Parsek
             StationOverhead passes = StationOverhead.TryBuild(
                 meeting, live, still, biasSeconds, toleranceSeconds, leadSeconds, out reason, lateLimitSeconds);
             return passes == null ? null
-                : new LowOrbitLaunch(lowOrbit, passes, toleranceSeconds, lateLimitSeconds, planet.RotationPeriod, companions, landing);
+                : new LowOrbitLaunch(lowOrbit, passes, toleranceSeconds, lateLimitSeconds, planet.RotationPeriod, companions, landing, start);
         }
 
         private bool IsMetAnywhere()
@@ -123,12 +134,50 @@ namespace Parsek
         internal override double LeftoverOf(double leavesAfterSeconds, double waitSeconds)
             => passes.LeftoverOrNaN(leavesAfterSeconds + waitSeconds, TurnRadians(leavesAfterSeconds, waitSeconds));
 
+        internal override long StepOf(double leavesAfterSeconds, double waitSeconds)
+            => base.StepOf(leavesAfterSeconds, start == null ? waitSeconds : 0.0);
+
         internal override bool TryReadLaunch(long step, out Launch launch)
         {
-            if (!base.TryReadLaunch(step, out launch))
+            if (start == null ? !base.TryReadLaunch(step, out launch) : !TryReadFromStation(step, out launch))
                 return false;
             launch.LandingSeconds = LandingSeconds(launch.Wait?.Seconds ?? 0.0);
             return !double.IsNaN(launch.LandingSeconds);
+        }
+
+        // The launch that leaves the start station on such a pass, and waits until its other one is in place.
+        private bool TryReadFromStation(long step, out Launch launch)
+        {
+            launch = default;
+            if (!start.TryReadExactPass(step, out double leaves))
+                return false;
+            double seconds = SecondsUntilMet(leaves);
+            // Leaving on the next pass it is there as soon, so it waits docked.
+            if (seconds >= PeriodSeconds && start.TryReadExactPass(step + 1, out _))
+                return false;
+            launch.LeavesAfterSeconds = leaves;
+            if (seconds > LoopTurnBack.MinSeconds && !TryWait(leaves, seconds, out launch.Wait))
+                return false;
+            launch.ArrivesAfterSeconds = leaves + (launch.Wait?.Seconds ?? 0.0);
+            launch.LeftoverSeconds = LeftoverOf(leaves, launch.Wait?.Seconds ?? 0.0);
+            return launch.LeftoverSeconds <= toleranceSeconds && -launch.LeftoverSeconds <= lateLimitSeconds;
+        }
+
+        // The shortest wait after which the station stands where the path then leads; its orbit and the ship's
+        // pass each other once in this time.
+        private double SecondsUntilMet(double leavesAfterSeconds)
+        {
+            double Ahead(double seconds) => passes.TurnToStation(leavesAfterSeconds + seconds) - groundRate * leavesAfterSeconds;
+            double closing = LowOrbit.Rate - passes.StationRate, seconds = LowOrbit.SecondsFor(Ahead(0.0), passes.StationRate);
+            // A slightly stretched orbit is not flown evenly: settle on where the station really is.
+            for (int i = 0; i < SettleSteps; i++)
+            {
+                double off = Math.IEEERemainder(Ahead(seconds) - LowOrbit.TurnAfter(seconds), 2.0 * Math.PI) / closing;
+                seconds += off;
+                if (Math.Abs(off) <= SettledSeconds)
+                    break;
+            }
+            return seconds < 0.0 ? seconds + 2.0 * Math.PI / Math.Abs(closing) : seconds;
         }
 
         // How far the path of such a launch is turned from its wait to its landing.
@@ -185,7 +234,7 @@ namespace Parsek
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
-            return "arrivals every=" + PeriodSeconds.ToString("F2", ic) + "s bias=" + BiasSeconds.ToString("F2", ic)
+            return (start != null ? "leaves its station every=" : "arrivals every=") + PeriodSeconds.ToString("F2", ic) + "s bias=" + BiasSeconds.ToString("F2", ic)
                 + "s " + (Anywhere ? "anywhere on its orbit" : "at the recorded place") + " low orbit=[" + LowOrbit + ", "
                 + Companions + "] landing=[" + (Landing.Wait?.ToString() ?? "none") + "]";
         }

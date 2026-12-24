@@ -18,6 +18,8 @@ namespace Parsek
         {
             if (!request.Settings.TurnsGroundLaunch)
                 return LaunchRefusals.GroundLaunchNotTurned;
+            if (request.OriginRead)
+                return LaunchRefusals.StartsAtStation;
             if (request.Settings.FollowsEarlierRules)
                 return LaunchRefusals.TimedAsBefore;
             Mission mission = request.Mission;
@@ -65,13 +67,42 @@ namespace Parsek
                 reason = "the flight goes on to another station";
                 return null;
             }
+            LowOrbitLaunch low = ReadLowOrbitTo(request, station, double.NegativeInfinity, null, out refusal, out reason);
+            if (low == null)
+                return null;
+
+            // What the flight waits for on the average without it.
+            double without = overhead?.MeanDelaySeconds() ?? StationOverhead.UnturnedMeanDelaySeconds(
+                source.BodyRotationOf(extraction.LaunchBodyName).Value.RotationPeriod, station.PeriodSeconds, stationLock.ToleranceSeconds, stationLock.BiasSeconds);
+            double with = low.MeanDelaySeconds();
+            refusal = null;
+            if (with + 2.0 * Math.PI / Math.Abs(low.LowOrbit.Rate) < without)
+                return low;
+            var ic = CultureInfo.InvariantCulture;
+            refusal = LaunchRefusals.NoSooner;
+            reason = $"the station is met as soon without a longer low orbit [{low}] " +
+                $"delay={with.ToString("F0", ic)}s without={without.ToString("F0", ic)}s";
+            return null;
+        }
+
+        /// <summary>The launches that wait in the first low orbit after <paramref name="fromUT"/> for
+        /// <paramref name="station"/>, on the passes of <paramref name="start"/> when the flight leaves a station
+        /// (<see cref="ReadGroundBetweenStations"/>); null with the reason. The station is locked, and all of the
+        /// flight is round one body.</summary>
+        private static LowOrbitLaunch ReadLowOrbitTo(
+            in LaunchPlanRequest request, in PhaseConstraint station, double fromUT, StationOverhead start,
+            out string refusal, out string reason)
+        {
+            var source = (IStationGeometrySource)request.Bodies;
+            ConstraintExtraction extraction = request.Extraction;
+            StationLockResult stationLock = request.StationLock;
             refusal = LaunchRefusals.NoLowOrbit;
             Recording ship = ShipThatDocks(request);
             TrajectoryMath.BoundaryFrame.BodyRotation planet = source.BodyRotationOf(extraction.LaunchBodyName) ?? default;
             double meetingUT = stationLock.Meeting.UT;
             List<Recording> riders = CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree);
             LowOrbitWait wait = LowOrbitWait.TryFind(
-                DrawnPieces(request.MemberWindowByIndex, request.Committed, riders),
+                DrawnPieces(request.MemberWindowByIndex, request.Committed, riders, fromUT),
                 ship.VesselPersistentId, planet, meetingUT, out reason, first: true);
             if (wait == null)
                 return null;
@@ -105,22 +136,10 @@ namespace Parsek
                 wait, stationLock.Meeting,
                 source.ReadStationOrbit(stationLock.Candidate.StationPid, stationLock.Candidate.StationGuid), planet,
                 stationLock.BiasSeconds, stationLock.ToleranceSeconds, MissionPeriodicity.LateLimitSecondsFor(station),
-                stationLock.LeadSeconds, out reason, companions, landing);
-            if (low == null)
-                return null;
-
-            // What the flight waits for on the average without it.
-            double without = overhead?.MeanDelaySeconds() ?? StationOverhead.UnturnedMeanDelaySeconds(
-                planet.RotationPeriod, station.PeriodSeconds, stationLock.ToleranceSeconds, stationLock.BiasSeconds);
-            double with = low.MeanDelaySeconds();
-            refusal = null;
-            if (with + 2.0 * Math.PI / Math.Abs(wait.Rate) < without)
-                return low;
-            var ic = CultureInfo.InvariantCulture;
-            refusal = LaunchRefusals.NoSooner;
-            reason = $"the station is met as soon without a longer low orbit [{low}] " +
-                $"delay={with.ToString("F0", ic)}s without={without.ToString("F0", ic)}s";
-            return null;
+                stationLock.LeadSeconds, out reason, companions, landing, start);
+            if (low != null)
+                refusal = null;
+            return low;
         }
 
         // The member that flies to the dock the launches are timed to; the unit's first one when the dock is

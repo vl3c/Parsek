@@ -457,7 +457,14 @@ namespace Parsek
                 // match leaves the extraction untouched.
                 stationLock = StationPhaseLock.Apply(
                     ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus);
-                if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip))
+                if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip)
+                    && !(trip.StartFocus.IsSet && ReadGroundBetweenStations(new LaunchPlanRequest
+                    {
+                        Mission = mission, Settings = settings, Tree = tree, Trip = trip, Committed = committed,
+                        MemberIndices = memberIndices, MemberWindowByIndex = memberWindowByIndex, DockedCuts = dockedCuts,
+                        Bodies = bodyInfo, Extraction = extraction, StationLock = stationLock,
+                        OriginLock = StationOriginLock.Read(trip, tree, timingWindows, bodyInfo as IStationGeometrySource),
+                    }, out _, out _) != null))
                 {
                     // A loop that needs more than its two stations in place is read again without them.
                     trip = null;

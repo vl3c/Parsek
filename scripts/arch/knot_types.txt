@@ -129,6 +129,7 @@ GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
+GroundWaitLaunch                        cut 1
 GroupHierarchyStore                     core
 IGhostMapScene                          core
 IMergeFlowHost                          cut 2

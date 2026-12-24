@@ -65,6 +65,9 @@ namespace Parsek
         /// <summary>The launches stand at UT0 - this + k * <see cref="PeriodSeconds"/>.</summary>
         public double BiasSeconds { get; private set; }
 
+        /// <summary>How fast the station goes round the body's axis (radians per second, signed).</summary>
+        internal double StationRate { get; private set; }
+
         /// <summary>How far from the turned meeting point the station may pass.</summary>
         public double MissLimitMeters { get; private set; }
 
@@ -127,6 +130,7 @@ namespace Parsek
             {
                 PeriodSeconds = period,
                 BiasSeconds = biasSeconds * (stationRate / rate),
+                StationRate = stationRate,
                 MissLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
                     live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
                     Length(position), StationOrbitMatch.StationMoveToleranceDeltaV),
@@ -226,6 +230,27 @@ namespace Parsek
                 && miss <= MissLimitMeters && slant <= SlantLimit
                 ? leftover : double.NaN;
 
+        // Early or late by no more than the station may be.
+        private bool IsInTime(double leftover) => leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
+
+        /// <summary>The launch near step <paramref name="step"/> at which the station stands right on the turned
+        /// place: a slightly stretched orbit passes it some seconds off the even steps. False when it passes too far
+        /// off. Pure.</summary>
+        internal bool TryReadExactPass(long step, out double offsetSeconds)
+        {
+            offsetSeconds = step * PeriodSeconds - BiasSeconds;
+            for (int i = 0; i < PassSteps; i++)
+            {
+                double leftover = LeftoverOrNaN(offsetSeconds);
+                if (!IsInTime(leftover))
+                    return false;
+                if (Math.Abs(leftover) <= PassSettledSeconds)
+                    return true;
+                offsetSeconds -= leftover * (StationRate / (StationRate - turnRate));
+            }
+            return false;
+        }
+
         public LoopPathTurn PathTurn => LoopPathTurn.WithGround;
 
         /// <summary>The angle (radians, about the body's axis) a flight launched
@@ -255,8 +280,7 @@ namespace Parsek
             int good = 0;
             for (int i = 0; i < ShareSamples; i++)
             {
-                double leftover = LeftoverOrNaN(PassOffset(i));
-                if (leftover <= toleranceSeconds && -leftover <= lateLimitSeconds)
+                if (IsInTime(LeftoverOrNaN(PassOffset(i))))
                     good++;
             }
             return good / (double)ShareSamples;
@@ -273,11 +297,7 @@ namespace Parsek
         /// fewer than two are good. Pure.
         /// </summary>
         internal double MeanDelaySeconds()
-            => MeanDelay(PassOffset, at =>
-            {
-                double leftover = LeftoverOrNaN(at);
-                return leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
-            });
+            => MeanDelay(PassOffset, at => IsInTime(LeftoverOrNaN(at)));
 
         /// <summary>The same for a flight that does not turn: it leaves on whole turns of the planet, and the
         /// station, <paramref name="biasSeconds"/> ahead of the recording, is in place on those that are whole

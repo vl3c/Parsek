@@ -82,9 +82,14 @@ namespace Parsek
             return TryWait(launch.LeavesAfterSeconds, seconds, out launch.Wait);
         }
 
+        /// <summary>The step of a launch that left <paramref name="leavesAfterSeconds"/> after the recorded one and
+        /// waited <paramref name="waitSeconds"/>: the nearest one. Pure.</summary>
+        internal virtual long StepOf(double leavesAfterSeconds, double waitSeconds)
+            => (long)Math.Round((leavesAfterSeconds + waitSeconds + BiasSeconds) / PeriodSeconds);
+
         /// <summary>The wait of <paramref name="seconds"/> a flight that left <paramref name="leavesAfterSeconds"/>
         /// after the recorded one flies in the low orbit. Pure.</summary>
-        internal bool TryWait(double leavesAfterSeconds, double seconds, out LadderCircling wait)
+        internal virtual bool TryWait(double leavesAfterSeconds, double seconds, out LadderCircling wait)
         {
             wait = null;
             return LowOrbit != null

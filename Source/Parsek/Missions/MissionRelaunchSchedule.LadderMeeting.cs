@@ -74,9 +74,10 @@ namespace Parsek
         /// schedule.</summary>
         internal bool TryGetTurnAfterTheWait(long cycle, ref double turnedSeconds)
         {
-            if (!(LadderMeeting is LowOrbitLaunch low) || !TryGetLadderLaunch(cycle, out LadderLaunch launch))
+            var low = LadderMeeting as LowOrbitLaunch;
+            if ((low == null && !(LadderMeeting is GroundWaitLaunch)) || !TryGetLadderLaunch(cycle, out LadderLaunch launch))
                 return false;
-            turnedSeconds = low.TurnedSeconds(launch.LaunchUT - ladder.UT0, launch.Circling?.Seconds ?? 0.0);
+            turnedSeconds = low?.TurnedSeconds(launch.LaunchUT - ladder.UT0, launch.Circling?.Seconds ?? 0.0) ?? LadderArrivesAfter(launch);
             return true;
         }
 
@@ -175,8 +176,7 @@ namespace Parsek
         {
             kept = default;
             var ic = CultureInfo.InvariantCulture;
-            double arrives = pin.LaunchUT - ladder.UT0 + (pin.Circling?.Seconds ?? 0.0);
-            long step = (long)Math.Round((arrives + ladder.OriginBiasSeconds) / ladder.OriginPeriodSeconds);
+            long step = LadderMeeting.StepOf(pin.LaunchUT - ladder.UT0, pin.Circling?.Seconds ?? 0.0);
             if (!LadderMeeting.TryReadLaunch(step, out LowOrbitMeeting.Launch found))
                 return "the station is not met under the new reading";
             LadderLaunch launch = LadderAtMeeting(cycle, step, found, due, LadderLaunchSource.Commitment);

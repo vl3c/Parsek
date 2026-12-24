@@ -249,7 +249,7 @@ namespace Parsek
             LoopTurnBack line = this;
             line.ReplayOffsetSeconds += flown - PathWait.FlownSeconds + landing - PathWait.LandingFlownSeconds;
             // The wait is the knob's while it lasts, and for good on a ship that goes on alone beside it.
-            line.KnobShiftSeconds -= PathWait.IsOver && PathTurn.ChangesAtAWait ? 0.0 : PathWait.FlownSeconds + PathWait.LandingFlownSeconds;
+            line.KnobShiftSeconds -= PathTurn.WaitsOnTheGround || (PathWait.IsOver && PathTurn.ChangesAtAWait) ? 0.0 : PathWait.FlownSeconds + PathWait.LandingFlownSeconds;
             line.PathWait.FlownSeconds = flown;
             line.PathWait.IsOver = over;
             line.PathWait.LandingFlownSeconds = landing;

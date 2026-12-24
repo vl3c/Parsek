@@ -110,6 +110,8 @@ namespace Parsek
         {
             if (!request.Settings.TurnsGroundLaunch)
                 return LaunchRefusals.GroundLaunchNotTurned;
+            if (request.OriginRead)
+                return LaunchRefusals.StartsAtStation;
             Mission mission = request.Mission;
             RecordingTree tree = request.Tree;
             ConstraintExtraction extraction = request.Extraction;

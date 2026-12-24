@@ -71,6 +71,15 @@ namespace Parsek.Tests.LoopRules
             AddWithLander("kerbin-duna-lander-mother-ship", "fits-no-rule planet-to-planet", 3, 0.9, () => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 5),
                 Down("Duna", 203013.5002868), Low("Duna", 80e3, 3)));
 
+            // From one station down to the ground of the same body and up again to another one.
+            Add("mun-station-ground-station", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 20e3), Low("Mun", 60e3, 10), Down("Mun", 3600.0), Low("Mun", 60e3, 6), At("B", "Mun", 200e3)));
+            Add("mun-station-ground-station-one-lap", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 20e3), Low("Mun", 60e3), Down("Mun"), Low("Mun", 60e3), At("B", "Mun", 200e3)));
+            Add("mun-station-ground-station-straight-up", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 20e3), Low("Mun", 60e3), Down("Mun", 3600.0), At("B", "Mun", 200e3)));
+            Add("mun-high-station-ground-station", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 300e3), Low("Mun", 40e3, 3), Down("Mun", 3600.0), Low("Mun", 40e3, 2), At("B", "Mun", 100e3)));
+            Add("minmus-station-ground-station", "station-to-station orbit-to-landing", () => S(At("A", "Minmus", 25e3), Low("Minmus", 15e3, 3), Down("Minmus", 3600.0), Low("Minmus", 15e3, 2), At("B", "Minmus", 60e3)));
+            Add("duna-station-ground-station", "station-to-station orbit-to-landing", () => S(At("A", "Duna", 100e3), Low("Duna", 60e3, 3), Down("Duna", 3600.0), Low("Duna", 60e3, 2), At("B", "Duna", 300e3)));
+            Add("mun-station-ground-tilted-station", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 20e3), Low("Mun", 60e3, 2), Down("Mun"), Low("Mun", 60e3, 2), Stop.Station("B", "Mun", 200e3, 20.0)));
+
             // Past other bodies.
             Add("kerbin-past-tylo-jool-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Tylo", 50e3), At("J", "Jool", 3000e3)));
             Add("kerbin-past-eve-duna-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), At("D", "Duna", 60e3)));
