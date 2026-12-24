@@ -48,11 +48,15 @@ namespace Parsek
                 unreservedCadence = double.NaN, unreservedAnchor = double.NaN;
             int transferMember = -1;
             string transferId = null;
+            bool roomToWait = !LandsWithoutWaiting(
+                mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode, false, true,
+                spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
+                phaseAnchorUT, effectiveCadence, effectiveOverlapCadence);
             using (ParsekLog.SuppressScope())
             {
                 ApplyReaim(
                     mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode,
-                    false, true, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
+                    false, true, roomToWait, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
                     ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, ref relaunch, ref plan,
                     ref schedule, ref cuts, ref hold, ref retimedForUT, ref launchHold, ref holdPeriod, ref holdUT, ref descent,
                     ref deorbitUT, ref descentEnd, ref descentDay, ref descentLoiter, ref descentShift, ref conicEnd,

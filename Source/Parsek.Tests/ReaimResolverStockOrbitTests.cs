@@ -21,7 +21,7 @@ namespace Parsek.Tests
     /// ghost, the map icon and the lines read them.
     /// </summary>
     [Collection("Sequential")]
-    public class ReaimResolverStockOrbitTests : IDisposable
+    public partial class ReaimResolverStockOrbitTests : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly ITestOutputHelper output;
@@ -97,9 +97,12 @@ namespace Parsek.Tests
         }
 
         private Subject Load(string fixture, IBodyInfo bodies = null)
+            => Load(OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
+                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed), bodies, optimized: true));
+
+        private Subject Load(OrbitArrivalTurnFixtureTests.LoadedUnit unit)
         {
-            var s = new Subject { Unit = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed), bodies, optimized: true) };
+            var s = new Subject { Unit = unit };
             s.Launch = StockBody(s.Plan.LaunchBody);
             s.Target = StockBody(s.Plan.TargetBody);
             s.Member = s.Unit.Committed[s.Unit.TransferMemberIndex];

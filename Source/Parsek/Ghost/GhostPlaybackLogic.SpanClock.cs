@@ -1266,12 +1266,7 @@ namespace Parsek
         internal static double ComputePerLoopArrivalHoldSeconds(
             double w0, long cycleIndex, double cadence, double rotationPeriod)
         {
-            if (!(w0 > 0.0))
-                return w0;
-            if (double.IsNaN(rotationPeriod) || double.IsInfinity(rotationPeriod) || rotationPeriod <= 0.0)
-                return w0;
-            double inner = (w0 - cycleIndex * (cadence % rotationPeriod)) % rotationPeriod;
-            return (inner + rotationPeriod) % rotationPeriod;
+            return Parsek.Reaim.LandingTurnHold.PerLoopHoldSeconds(w0, cycleIndex, cadence, rotationPeriod);
         }
 
         /// <summary>
