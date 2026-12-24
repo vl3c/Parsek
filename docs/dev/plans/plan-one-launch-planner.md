@@ -152,6 +152,10 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | `LOOP-MOON-TOUR-DRIFTS` | a moon may be a whole sphere off at a launch; steps 2, 5 and 7 |
 | `FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT` | the far watch loses the ship during a wait |
 | ~~`FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END`~~ | done: the watch reads a dropped stage's place from its ship's loop clock; lane FW-39 green |
+| ~~`ROUTE-ENDS-BEFORE-ITS-DOCK`~~ | done 2026-12-24: a station may be behind only by the recorded final approach, so the ship is at its port when the run ends |
+| ~~`ROUTE-LOW-STATION-READS-AS-GROUND`~~, ~~`REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND`~~ | done 2026-12-24: a low pass or orbit over a body without air is an orbit unless the mission comes down there |
+| `LOOP-CUT-TRANSFER-NEVER-AIMED` | a transfer cut at the first planet's edge is aimed since 2026-12-24; one with a stop round the Sun far out is not |
+| `LOOP-LAUNCH-FROM-A-SLOW-PLANET`, `LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT` | launches from Moho's ground, and home from Outer Planets' Plock |
 | ~~`RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS`~~ | done: the render check reads a moon launch's own window; harness only |
 
 ### 4.3 What step 5 holds

@@ -60,6 +60,9 @@ namespace Parsek
         public double PeriodSeconds;
         public double BiasSeconds;
         public double ToleranceSeconds;
+        /// <summary>The same for a station behind the recording, a negative error
+        /// (<see cref="MissionPeriodicity.LateLimitSecondsFor"/>).</summary>
+        public double LateLimitSeconds;
         /// <summary>The recorded meeting this station is timed to (the dock, or its approach).</summary>
         public double DockUT;
         /// <summary>How many of the ladder's later places (<see cref="StationLadderInput.Later"/>)
@@ -525,6 +528,10 @@ namespace Parsek
 
         private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0)
         {
+            // With no lead stretch the ship cannot take up an error, and a ladder always has a
+            // launch without one (the destination's own grid at the latest).
+            if (c.StationHasNoLead)
+                c.StationToleranceSeconds = MissionPeriodicity.MinStationToleranceSeconds;
             return new StationLadderStrict
             {
                 Role = c.Role,
@@ -532,6 +539,7 @@ namespace Parsek
                 PeriodSeconds = c.PeriodSeconds,
                 BiasSeconds = c.LivePhaseBiasSeconds,
                 ToleranceSeconds = MissionPeriodicity.ToleranceSecondsFor(c, null),
+                LateLimitSeconds = MissionPeriodicity.LateLimitSecondsFor(c),
                 DockUT = ut0 + c.PhaseOffsetSeconds,
             };
         }
@@ -814,6 +822,8 @@ namespace Parsek
                 LivePhaseBiasSeconds = bias,
                 StationLocked = true,
                 StationToleranceSeconds = MissionPeriodicity.ComputeStationToleranceSeconds(period, double.NaN),
+                StationFinalSeconds = reading.FinalSeconds,
+                StationHasNoLead = reading.HasNoLead,
                 Role = role,
             };
             return true;

@@ -119,16 +119,38 @@ namespace Parsek.Tests
             Assert.Equal(2, first);
 
             // A run piece that starts before the member window: the meeting would be the window
-            // start, which leaves no lead stretch, so the plan is refused (the ramp never starts
-            // before the member's own window).
+            // start, which leaves no lead stretch (the ramp never starts before the member's own
+            // window). The plan keeps its hand-over onto the station and takes no skew.
             var late = StationMeetingDiagnosticTests.Windows((0, 170.0, 200.0), (1, 200.0, 300.0));
             Assert.True(StationApproachPlanBuilder.FindApproachRun(
                 chaser, late[0], StationMeetingDiagnosticTests.StationPid, StationMeetingDiagnosticTests.StationGuid,
                 200.0, out first, out last));
             Assert.Equal(2, first);
-            Assert.Null(StationApproachPlanBuilder.TryBuild(
-                Locked(), tree, late, committed, StationLockedSchedule(), out string lateReason));
-            Assert.Contains("no lead stretch", lateReason);
+            LoopStationApproachPlan plan = StationApproachPlanBuilder.TryBuild(
+                Locked(), tree, late, committed, StationLockedSchedule(), out string lateReason);
+            Assert.True(plan != null, lateReason);
+            Assert.Equal(170.0, plan.MeetingUT, 9);
+            Assert.Equal(170.0, plan.RampStartUT, 9);
+            Assert.True(plan.IsSameApproach(plan));
+            Assert.Equal(new[] { 1 }, plan.HiddenAfterDockMembers);
+            LoopStationApproachFrame start = LoopStationAnchor.ComputeFrame(plan, 170.0, 4.0);
+            Assert.Equal(StationApproachStretch.HandOver, start.Stretch);
+            Assert.Equal(170.0, start.PositionUT, 9);
+            Assert.Equal(0.0, start.Weight, 9);
+            Assert.True(start.LeftoverClamped);
+            LoopStationApproachFrame end = LoopStationAnchor.ComputeFrame(plan, 200.0, 4.0);
+            Assert.Equal(200.0, end.PositionUT, 9);
+            Assert.Equal(1.0, end.Weight, 9);
+
+            // The lock reads that from the recording: no lead, and how long the ship was close.
+            double final = StationApproachPlanBuilder.ReadFinalSeconds(
+                new StationMeetingCandidate
+                {
+                    Carrier = chaser, UT = 200.0, StationPid = StationMeetingDiagnosticTests.StationPid,
+                    StationGuid = StationMeetingDiagnosticTests.StationGuid,
+                }, late, committed, out bool hasNoLead);
+            Assert.True(hasNoLead);
+            Assert.InRange(final, 0.001, 30.0);
         }
 
         // catches: the run walk reaching back into a piece that starts at or before the carrier's

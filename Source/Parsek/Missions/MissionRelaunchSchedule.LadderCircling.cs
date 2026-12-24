@@ -147,7 +147,8 @@ namespace Parsek
             {
                 Found = true, K = k, FirstLegSeconds = firstLeg, Laps = Math.Abs(coastLaps), CoastLaps = coastLaps,
             };
-            if (Math.Abs(extra - firstLeg) <= ladder.Strict[0].ToleranceSeconds && (!best.Found || IsBetter(candidate, best))
+            if (firstLeg - extra <= ladder.Strict[0].ToleranceSeconds
+                && extra - firstLeg <= ladder.Strict[0].LateLimitSeconds && (!best.Found || IsBetter(candidate, best))
                 && LadderStrictWithin(StationLadderGrid.Origin, k, firstLeg, null, firstLeg: true))
                 best = candidate;
         }

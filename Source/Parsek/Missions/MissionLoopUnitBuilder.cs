@@ -863,10 +863,10 @@ namespace Parsek
             // The set the playback's loop turn-back reads (GhostPlaybackLogic.CollectLoopReplayedSet).
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording r in members)
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed);
             foreach (Recording r in riders)
                 if (Parsek.Reaim.OrbitArrivalTurn.RidesUnitClock(r, memberIndices))
-                    GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled);
+                    GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed);
             inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
             {
                 LaunchBody = plan.LaunchBody,

@@ -2,45 +2,40 @@ schema = 1
 id = "FFL-2-forged-low-mun-stations-route"
 tier = "operator"
 # =====================================================================================
-# A SUPPLY ROUTE FROM A STATION 20 KM OVER THE MUN TO ONE 200 KM UP IS NOT TIMED TO IT: THE SHIP LEAVES AFTER
-# 122 DAYS AND DOCKS IN EMPTY SPACE. A READING LANE FOR TODO ROUTE-LOW-STATION-READS-AS-GROUND.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# A SUPPLY ROUTE FROM A STATION 20 KM OVER THE MUN TO ONE 200 KM UP DOCKS ON TWO LAUNCHES.
+# AUTHORED 2026-12-24, NOT FLOWN YET. Its first version read todo ROUTE-LOW-STATION-READS-AS-GROUND (a first
+# launch after 122 days, a dock 5.9 km beside the station) and was turned round with the fix, before any flight.
 #
-# RULES (docs/dev/route-and-loop-rules.md): between two stations round one body the ship waits docked until the
-# next one is in place, and docks at the live station on every launch. Here it does neither: a stay 20 km up
-# counts as a stay on the ground, so the turn of the Mun becomes a second thing to wait for, and the timing
-# to the station alone, which circles or waits, refuses (`no station ladder: constraints=2`).
+# RULES (docs/dev/route-and-loop-rules.md): between two stations round one body the ship leaves docked, circles
+# on its way until the next one is in place, and docks at the live station on every launch. A stay 20 km up is
+# an orbit and not a stay on the ground, whatever label it was recorded under.
 #
 # THE FLIGHT IS MADE UP. `mun-low-two-stations` of `ForgedFlights`: undock at 20 km, climb, dock at 200 km,
 # 10 LiquidFuel moved. No recording of ours docks under 40 km. The preset `forged-mun-low-two-stations`
 # (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` and stands both stations in the save, pids
 # 2710512000 (20 km) and 2710513000 (200 km), each a tank of 660 of 720 LiquidFuel, a port and a probe core.
 #
-# THE DRIVE: make and start the route; one warp from the Space Center to 150 s before its first launch; the
-# launch seen from the low station; a save, and the same save loaded at the high one; its dock.
+# THE DRIVE: make and start the route on the low station and see the ship leave; a save, and the same save
+# loaded at the high station; its docks of the first two launches, the player beside it.
 #
-# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launch 2741453.15, the next
-# one 2,640,703 s later; dock 2743669.21, 5.9 km from the high station; 11.8 and 17.7 km on the next two.
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 105830.72 and
+# 115992.16, docks 115422.14 and 121650.18; the drawn ship is at the port, 0 m off.
 #
-# WHAT IT READS, each of them today's reading and not the rule:
-#   1. `no station ladder: constraints=2`, and a launch interval of 2,640,703 s.
-#   2. The ship leaves the low station itself (`sample` lines of `GhostNearVessel`, which count the ghosts
-#      within 500 m), so ghosts are drawn and the trace is on.
-#   3. At the dock no ghost comes within 500 m of the high station, and the 10 LiquidFuel arrive all the same.
-# WHAT WILL CHANGE IT: the fix of the todo. The ladder line goes, the first launch comes within hours, `dock
-# reached` appears and the ship is drawn at the port: this lane reds on the ladder line. Then make it
-# FFL-1's twin: stops from the failing test, `dock reached` required on two launches.
-# A RED BEFORE THAT MEANS: no `sample` at the launch, the ship is not drawn at its own start; a wrong tank, the
-# route's books. FFL-1 comes first: it shows that a made-up route loads.
+# WHAT IT PROVES: 1. a station this low is timed as a station: the first launch comes within the hour. 2. The
+# ship leaves the low station itself. 3. The drawn ship reaches the live high station twice. 4. 10 LiquidFuel
+# move each time.
+# A RED MEANS: no ladder line, the low stay counts as ground again; no `sample` at the launch, the ship is not
+# drawn at its own start; no `dock reached`, it is drawn off the live station; a wrong tank, the route's books.
+# FFL-1 comes first: it shows that a made-up route loads.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no host has a station this low.   2 explicit-UT waits only.
-#   3 dwells: 40 s at 1x at the launch, 30 s at the dock.
-#   4 2,637,000 game s at 100000x, 2,150 at 50x (about 100 s wall). 5 no burn, no coast.
+#   3 dwells: 35 s at 1x at the launch, 95 s to each dock (the live approach's stretch).
+#   4 2,000 game s at 50x, 15,500 at 1000x (about 80 s wall). 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 360 s. 9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; expected wall about 420 s. 9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT FLOWN YET. A reading lane for todo ROUTE-LOW-STATION-READS-AS-GROUND: a made-up flight (preset forged-mun-low-two-stations) from a station 20 km over the Mun to one 200 km up, run as a supply route. Today it leaves after 122 days, starts at the low station and docks 5.9 km beside the high one, while the 10 LiquidFuel arrive; when the todo is fixed this lane reds on its first pattern and is turned round."
+description = "NOT FLOWN YET. A made-up flight (preset forged-mun-low-two-stations) from a station 20 km over the Mun to one 200 km up, run as a supply route: it leaves within the hour, the ship is seen leaving the low station, and it docks at the live high station on two launches running, 10 LiquidFuel each time (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed 2026-12-24)."
 instanceProfile = "stock-minimal"
 tags = ["FFL-2", "forged-flight", "logistics", "route", "low-orbit", "station", "docking", "mun", "pending-flight"]
 
@@ -63,30 +58,28 @@ steps = [
   { cmd = "RouteCommand", args = { action = "create", tree = "4debcad79fe315c5695cc19fc3064262", name = "FFL2 Mun Run" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "activate", route = "FFL2 Mun Run" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl2-active" }, expect = "OK" },
-  # One warp to 150 s before the first launch.
+  # The first launch, 105830.72, seen from the low station.
+  { cmd = "WarpToUT", args = { ut = "105825", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "105860", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Its dock, 115422.14, seen from the high one.
   { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
-  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "2741300", maxRate = "100000" }, expect = "OK", budget = 300 },
-  { cmd = "SaveGame", args = { name = "ffl2-before" }, expect = "OK", budget = 120 },
-  # The launch, 2741453.15, seen from the low station.
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl2-before", focusPid = "2710512000" }, expect = "OK", budget = 300 },
-  { cmd = "StopRecording", expect = "OK" },
-  { cmd = "DiscardTree", expect = "OK" },
-  { cmd = "MissionMark", args = { label = "ffl2-low" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "2741440", maxRate = "10" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "2741480", maxRate = "1" }, expect = "OK", budget = 120 },
-  # The dock, 2743669.21, seen from the high one.
   { cmd = "SaveGame", args = { name = "ffl2-under-way" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl2-under-way", focusPid = "2710513000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl2-high" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "2743650", maxRate = "50" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "2743680", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "ffl2-docked" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "115330", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "115426", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl2-docked1" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:650", tolerance = "0.01" }, label = "r1a", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # The second: launch 115992.16, dock 121650.18.
+  { cmd = "WarpToUT", args = { ut = "121559", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "121655", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl2-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:640", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2b", expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -105,13 +98,18 @@ count = { min = 9, max = 9 }
 required = [
   "routecommand complete action=create tree=4debcad79fe315c5695cc19fc3064262 route=[^ \\r\\n]+ name='FFL2 Mun Run' status=Paused ",
   "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL2 Mun Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
-  # Today's reading: the turn of the ground counts, so the timing to the station alone is refused.
-  "MissionLoopUnit: mission='[^']*' tree=4debcad79fe315c5695cc19fc3064262 no station ladder: constraints=2 ",
-  "PhaseLock APPLIED: mission='[^']*' tree=4debcad79fe315c5695cc19fc3064262 [^\\r\\n]* fixedCadenceWithinTol=no zeroDrift=yes firstLaunch=274145[0-9]\\.[0-9]+ minInterval=264070[0-9]\\.[0-9]+ ",
-  "(?s)MISSIONMARK label=ffl2-low (?:(?!MISSIONMARK label=ffl2-high ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=2710512000 ",
-  "(?s)MISSIONMARK label=ffl2-high (?:(?!MISSIONMARK label=ffl2-docked ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=27436[67][0-9]\\.[0-9]+",
-  "(?s)MISSIONMARK label=ffl2-high (?:(?!MISSIONMARK label=ffl2-docked ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station B pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
-  "(?s)MISSIONMARK label=ffl2-docked (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL2 Mun Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  # The station alone times it, and the ship circles on its way (rung 3).
+  "MissionLoopUnit: mission='[^']*' tree=4debcad79fe315c5695cc19fc3064262 station ladder: ",
+  "MissionLoopUnit: mission='[^']*' tree=4debcad79fe315c5695cc19fc3064262 station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=102966\\.[0-9]+ ",
+  "(?s)MISSIONMARK label=ffl2-active (?:(?!MISSIONMARK label=ffl2-high ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=2710512000 ",
+  "(?s)MISSIONMARK label=ffl2-high (?:(?!MISSIONMARK label=ffl2-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=11542[0-3]\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl2-high (?:(?!MISSIONMARK label=ffl2-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station B pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl2-high (?:(?!MISSIONMARK label=ffl2-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=102966\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl2-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL2 Mun Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl2-docked1 (?:(?!MISSIONMARK label=ffl2-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=12165[0-2](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl2-docked1 (?:(?!MISSIONMARK label=ffl2-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station B pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=ffl2-docked1 (?:(?!MISSIONMARK label=ffl2-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=102966\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl2-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL2 Mun Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -119,12 +117,13 @@ forbidden = [
   "routecommand refused",
   "warptout refused",
   "readvesselresources expect [^\\r\\n]*match=false",
+  "no station ladder: constraints=",
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
   "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
-  "cycle=cycle-1 FIRED",
-  # Today's reading too: nothing is drawn within 500 m of the high station, and no approach is steered to it.
-  "\\[GhostNearVessel\\] sample ghostRec=[^ \\r\\n]+ vesselPid=2710513000 ",
-  "\\[StationApproach\\] dock reached: ",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
 ]
 
 [runtime]

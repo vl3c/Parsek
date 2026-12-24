@@ -162,14 +162,18 @@ namespace Parsek.Logistics
             return false;
         }
 
-        /// <summary>The frozen stock radius of <paramref name="bodyName"/> in metres; NaN for a
-        /// body the table does not know. The place check of <see cref="RouteVisits"/>.</summary>
+        /// <summary>The frozen stock radius of <paramref name="bodyName"/> in metres; for a body the table does
+        /// not know (a planet pack's) the live one, NaN when there is none. The place check of
+        /// <see cref="RouteVisits"/>.</summary>
         internal static double VisitBodyRadiusMeters(string bodyName)
         {
             if (string.IsNullOrEmpty(bodyName))
                 return double.NaN;
             SplitRuleV4.Body body = SplitRuleV4.BodyOf(bodyName);
-            return body.Known ? body.Radius : double.NaN;
+            if (body.Known)
+                return body.Radius;
+            RecordingOptimizer.BodyFacts live = RecordingOptimizer.ResolveBodyFacts(bodyName);
+            return live.Known ? live.Radius : double.NaN;
         }
 
         /// <summary>
