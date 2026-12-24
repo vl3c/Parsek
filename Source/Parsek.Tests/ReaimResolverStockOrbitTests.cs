@@ -7,6 +7,7 @@ using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using Parsek.Display;
 using Parsek.Reaim;
+using Parsek.Tests.LoopRules;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -299,17 +300,24 @@ namespace Parsek.Tests
         {
             string spec = ReadLane(lane);
             Assert.Matches("(?m)^saveTemplate\\s*=\\s*\"fixtures/saves/" + fixture + "\"", spec);
-            Subject s = Load(fixture, new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true));
             var lines = new List<string>();
-            ParsekLog.VerboseOverrideForTesting = true;
-            Build(s, 0, null, lines);
+            double fold, arrival;
+            // The bodies with their orbits, as the game has them: the window flies its own path.
+            using (LoopWorld world = LoopWorld.StockAsTheGameReadsIt())
+            {
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
+                    committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed), world.Bodies, optimized: true);
+                Assert.NotNull(u.Unit.PathClock);
+                ParsekLog.VerboseOverrideForTesting = true;
+                Build(new Subject { Unit = u, Member = u.Committed[u.TransferMemberIndex] }, 0, null, lines);
+                fold = double.Parse(Token(lines, "transfer plane:", "foldUT"), IC);
+                arrival = u.Schedule.DepartureUTForWindow(0) + u.Schedule.TofForWindow(0);
+            }
             List<string> pins = LanePins(spec, "transfer plane:", "arriveAnchor");
             Assert.Equal(pinned, pins.Count);
             foreach (string pin in pins)
                 Assert.True(lines.Any(l => Regex.IsMatch(l, pin)), pin + "\nagainst\n" + string.Join("\n", lines));
 
-            double fold = double.Parse(Token(lines, "transfer plane:", "foldUT"), IC);
-            double arrival = s.Unit.Schedule.DepartureUTForWindow(0) + s.Unit.Schedule.TofSeconds;
             List<double> jumps = Regex.Matches(spec, "(?m)^  \\{ cmd = \"TimeJump\", args = \\{ ut = \"([0-9.]+)\"").Cast<Match>()
                 .Select(m => double.Parse(m.Groups[1].Value, IC)).ToList();
             Assert.Contains(jumps, ut => ut > fold && ut < arrival);

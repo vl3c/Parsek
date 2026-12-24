@@ -45,7 +45,8 @@ id = "LH-2-reaim-later-loop-launch-burns"
 #   span [26.240, 20393408.243], phase anchor 31222080.681, cadence 22785806.612, launch hold on
 #   cut 2704.316 + 8436247.830, shift ends at the recorded SOI exit 8490936.215
 #   launches (the departure turn on, DepartureHoldSeamTests.TheLaunchLanes_NameTheUnitsLaunches):
-#   loop 0 31217119.898, loop 1 54001593.240, loop 2 76793224.983. The turn moves a launch, never
+#   loop 0 32358692.658, loop 1 53442283.207, loop 2 77999639.509 (since 2026-12-24 every window leaves on its
+#   own best day; on the even clock 31217119.898, 54001593.240, 76793224.983). The turn moves a launch, never
 #   what an offset from it shows: the clock runs 1:1 from the pad to the wait before the SOI exit.
 #   loop 1            offset from launch   recorded UT              altitude    ship to ghost
 #   far watch start        1003.0          1029.240                 543 km      1464 km

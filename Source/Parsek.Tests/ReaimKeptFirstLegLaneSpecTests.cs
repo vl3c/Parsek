@@ -55,12 +55,12 @@ namespace Parsek.Tests
 
         internal sealed class StockGeometry : SeamCrossingTracker.IGeometry
         {
-            private readonly StockReaimBodies stock;
-            internal StockGeometry(StockReaimBodies stock) { this.stock = stock; }
+            private readonly Func<string, CelestialBody> stock;
+            internal StockGeometry(Func<string, CelestialBody> stock) { this.stock = stock; }
 
             internal Vector3d Place(OrbitSegment s, double ut, double liveUT)
             {
-                CelestialBody body = stock[s.bodyName];
+                CelestialBody body = stock(s.bodyName);
                 Vector3d at = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                     s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(ut);
                 return s.bodyName == "Sun" ? at : at + body.orbit.getRelativePositionAtUT(liveUT);
@@ -71,7 +71,7 @@ namespace Parsek.Tests
                 m = (Place(a, aUT, liveUT) - Place(b, bUT, liveUT)).magnitude;
                 return true;
             }
-            public double SoiRadius(string b) => b == "Sun" ? double.PositiveInfinity : stock[b].sphereOfInfluence;
+            public double SoiRadius(string b) => b == "Sun" ? double.PositiveInfinity : stock(b).sphereOfInfluence;
             public double PhaseLockAllowance(string b, double shift) => 0.0;
             public bool TryNextRecording(string rec, out string next, out IReadOnlyList<OrbitSegment> legs)
             {
@@ -93,7 +93,7 @@ namespace Parsek.Tests
         private void Fly(GhostPlaybackLogic.LoopUnit unit, Recording rec, StockReaimBodies stock,
             IEnumerable<(double At, string Body, long Cycle)> stops)
         {
-            var census = new SeamCrossingTracker(new StockGeometry(stock));
+            var census = new SeamCrossingTracker(new StockGeometry(n => stock[n]));
             var found = new List<SeamCrossingTracker.Crossing>();
             foreach ((double at, string body, long wantCycle) in stops)
             {
