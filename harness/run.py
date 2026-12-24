@@ -60,6 +60,7 @@ import leaseio  # noqa: E402  (copy-lease file I/O; pure decisions live in lib/l
 import leases  # noqa: E402  (the copy-lease contract: one thread owns one install copy)
 import parallel  # noqa: E402  (exclusive-lane detection and the window-mode resolution)
 import oracle  # noqa: E402
+import outsidelinks  # noqa: E402  (a copy that leads outside the umbrella is refused at ADMIT)
 import krpcdocs  # noqa: E402  (hides kRPC's doc XML from the boot: about 4 s a boot)
 import provlib  # noqa: E402
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
@@ -1227,7 +1228,20 @@ def admit_instance_dir(profile: Optional[str], instance_dir: str, umbrella_root:
     expected = build_expected_from_manifest(manifest, instance_dir, logger) if manifest else {}
     reference_diff = (_reference_dll_drift(profile, instance_dir, umbrella_root, logger)
                       if manifest else None)
-    admission = hlib.admit_instance(expected, manifest, incomplete, reference_diff)
+    # A copy that shares a folder or a file with a game elsewhere would change that
+    # game: KSP writes below GameData at every start.
+    # A copy kept elsewhere may hold its own files, but not a folder it is only a
+    # link to.
+    own = [] if outsidelinks.is_linked_path(instance_dir) else [instance_dir]
+    outside = (outsidelinks.find(instance_dir, [umbrella_root] + own)
+               if manifest else [])
+    if outside:
+        logger.warn("Admit", "admit refused: instance=%s %s; re-provision it"
+                    % (profile, outsidelinks.describe(outside)))
+    admission = hlib.admit_instance(
+        expected, manifest, incomplete, reference_diff,
+        [provlib.ManifestDiff("outsideLink.%s" % l.path, None, l.target, "changed")
+         for l in outside])
     admit_diff = [
         {"field": d.field, "expected": d.expected, "actual": d.actual, "kind": d.kind}
         for d in admission.diff

@@ -270,6 +270,31 @@ namespace Parsek
                 return RecoveryEventOwner.NoOwner("not-a-progress-event");
 
             Frame frame = frames[frames.Count - 1];
+            ResolveFrameOwner(frame, type, key, ut);
+
+            if (frame.Owner.HasOwner)
+                frame.TaggedEvents++;
+            else
+                frame.UntaggedEvents++;
+            return frame.Owner;
+        }
+
+        /// <summary>
+        /// The recording the recovery being dispatched belongs to, for a mod's correction of its
+        /// science award (<see cref="GameAction.AwardCorrection"/>): the same owner the award's
+        /// own row gets. Null with no recovery open or no owner found.
+        /// </summary>
+        internal static string ResolveAwardOwnerRecordingId(double ut)
+        {
+            if (frames.Count == 0)
+                return null;
+            Frame frame = frames[frames.Count - 1];
+            ResolveFrameOwner(frame, GameStateEventType.ScienceChanged, "award-correction", ut);
+            return frame.Owner.HasOwner ? frame.Owner.RecordingId : null;
+        }
+
+        private static void ResolveFrameOwner(Frame frame, GameStateEventType type, string key, double ut)
+        {
             if (!frame.Resolved)
             {
                 frame.Owner = ResolveOwner(frame.Identity, frame.PersistentId, ut);
@@ -283,12 +308,6 @@ namespace Parsek
                     string.IsNullOrEmpty(frame.Owner.RecordingId) ? "(none)" : frame.Owner.RecordingId,
                     frame.Owner.Reason ?? "(none)", type, key ?? ""));
             }
-
-            if (frame.Owner.HasOwner)
-                frame.TaggedEvents++;
-            else
-                frame.UntaggedEvents++;
-            return frame.Owner;
         }
 
         private static RecoveryEventOwner ResolveOwner(

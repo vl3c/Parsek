@@ -484,7 +484,7 @@ namespace Parsek
                     // FundsChanged(ContractAdvance) delta had no emitted-side
                     // counterpart and every accepted contract whose UT fell
                     // inside a commit window produced a spurious funds WARN.
-                    deltas.EmittedFundsDelta += a.AdvanceFunds;
+                    deltas.EmittedFundsDelta += a.HasAcceptFee ? -a.AcceptFeeCharged : a.AdvanceFunds;
                     deltas.ContractAcceptCount++;
                     break;
                 case GameActionType.FacilityUpgrade:
@@ -531,6 +531,8 @@ namespace Parsek
                     // reason key, so without this emitted-side arm a currency
                     // exchange landing inside a flight commit window fires a false
                     // "missing earning channel" science WARN.
+                    // A mod's award correction has no event on the store side.
+                    if (a.AwardCorrection) break;
                     deltas.EmittedSciDelta -= a.Cost;
                     break;
                 case GameActionType.StrategyScienceCredit:
@@ -540,6 +542,7 @@ namespace Parsek
                     // so this arm bites only if a future producer ever emits a
                     // tagged one - it is here so the type is never silently
                     // absent from the emitted side.)
+                    if (a.AwardCorrection) break;
                     deltas.EmittedSciDelta += a.ScienceAwarded;
                     break;
                 case GameActionType.ScienceLabEarning:
