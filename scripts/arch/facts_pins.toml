@@ -543,6 +543,7 @@ keys = [
     "Parsek.PartStateSeeder::TryParseSnapshotPartBaseline",
     "Parsek.ReFlyInvokeHold::Classify",
     "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments",
+    "Parsek.Reaim.TourSearch::MakeExact",
     "Parsek.RecordThresholdBook::Credit",
     "Parsek.RecordingOptimizer::BuildTransientStateSeeds",
     "Parsek.RecordingOptimizer::CanAutoMerge",
