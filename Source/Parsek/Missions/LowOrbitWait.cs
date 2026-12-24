@@ -77,7 +77,7 @@ namespace Parsek
                 {
                     OrbitSegment at = rec.OrbitSegments[s];
                     double endUT = Math.Min(at.endUT, pieces[i].ToUT);
-                    if (at.isPredicted || !IsRoundAndLevel(at)
+                    if (at.isPredicted || !IsRound(at) || !IsLevel(at)
                         || !string.Equals(at.bodyName, planet.BodyName, StringComparison.Ordinal)
                         || !(endUT > Math.Max(at.startUT, pieces[i].FromUT)) || !(endUT < beforeUT)
                         || (found && !(endUT > last.endUT)))
@@ -99,9 +99,13 @@ namespace Parsek
             return new LowOrbitWait(ship, planet.BodyName, last.endUT, planet.GravParameter, position, speed);
         }
 
-        private static bool IsRoundAndLevel(in OrbitSegment orbit)
-            => orbit.semiMajorAxis > 0.0 && orbit.eccentricity <= RoundEccentricity
-                && Math.Abs(Math.Sin(orbit.inclination * Math.PI / 180.0)) <= Math.Sin(LevelDegrees * Math.PI / 180.0);
+        /// <summary>Round enough that every point of the lap is any other one, turned. Pure.</summary>
+        internal static bool IsRound(in OrbitSegment orbit)
+            => orbit.semiMajorAxis > 0.0 && orbit.eccentricity <= RoundEccentricity;
+
+        /// <summary>Level enough to be turned about the planet's own axis. Pure.</summary>
+        internal static bool IsLevel(in OrbitSegment orbit)
+            => Math.Abs(Math.Sin(orbit.inclination * Math.PI / 180.0)) <= Math.Sin(LevelDegrees * Math.PI / 180.0);
 
         /// <summary>
         /// The shortest wait after which the ship leaves <paramref name="turnAtZeroRadians"/> further round
