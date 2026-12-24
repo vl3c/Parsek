@@ -1,0 +1,134 @@
+schema = 1
+id = "LP-12-sun-orbit-dres-three-launches"
+# =====================================================================================
+# A LOOPED FLIGHT THAT STARTS ROUND THE SUN REACHES DRES WITH NO STEP ON THREE LAUNCHES RUNNING. AUTHORED
+# 2026-12-24, not flown.
+#
+# RULES (docs/dev/route-and-loop-rules.md): the flight has no planet to leave, so no path is aimed for it; it
+# leaves once per Dres period and flies its recorded path, which finds Dres where it was. No lane has looped a
+# flight that starts round the Sun.
+#
+# HOST: `sun-orbit-dres-recorded` (SUN-1): 6.4 million s on a round Sun orbit between Duna and Dres, the burn,
+# 17 million s of coast, an orbit round Dres.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them. `ReplayLaneSpecTests` flies these steps dry over the unit the real builder
+# makes of this fixture, puts the drawn orbits past the real crossing census, runs every log pattern below
+# over the lines the code writes, and prints the new stops when they move.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2 (47,893,063 s apart, one Dres period):
+#   1. The loop is timed with Dres (`PhaseLock APPLIED ... method=single-orbital`).
+#   2. The path reaches Dres with no step (`clean`; modelled 0.0001 of its sphere on each launch).
+# The stop round the Sun is there to draw the wait before the burn; nothing is measured on it.
+#
+# WHAT WILL CHANGE IT: a planner that aims a flight from an orbit round the Sun at more windows; the stops at
+# Dres then move.
+# A RED MEANS: the wait between launches is no whole Dres period any more, or the path misses the planet.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: SUN-1 records the flight and loops nothing; no other host starts round the Sun.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 300 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "Loops the recorded flight that starts on an orbit round the Sun (sun-orbit-dres-recorded) for three launches running, one Dres period (5.2 Kerbin years) apart, and stops round the Sun and on both sides of Dres's edge: each launch reaches the planet with no step."
+instanceProfile = "stock-minimal"
+tags = ["LP-12", "player-loop", "loop-playback", "phase-lock", "seam-census", "orbit-start", "sun", "dres", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/sun-orbit-dres-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "afb851098bf94496bc63976a1908d185", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "afb851098bf94496bc63976a1908d185" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: an hour into the wait round the Sun.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3600}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3612}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Dres, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23334861}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23334873}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23335101}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23335113}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The next launch, 5.2 Kerbin years later.
+  { cmd = "StartLoopPlayback", args = { tree = "afb851098bf94496bc63976a1908d185" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: an hour into the wait round the Sun.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+3600}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3612}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Dres, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23334861}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23334873}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23335101}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23335113}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # And the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "afb851098bf94496bc63976a1908d185" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: an hour into the wait round the Sun.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+3600}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+3612}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Sun to Dres, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+23334861}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+23334873}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+23335101}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+23335113}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule", "phase-lock"]
+D14 = ["dres", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=afb851098bf94496bc63976a1908d185 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "PhaseLock APPLIED: mission='[^']*' tree=afb851098bf94496bc63976a1908d185 [^\\r\\n]*P=47893063\\.[0-9]+ method=single-orbital ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Dres verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Dres verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Dres verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "PhaseLock SKIPPED: mission=",
+  "from=Sun to=Dres verdict=(jump|unmeasured)",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

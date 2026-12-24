@@ -4,7 +4,9 @@ tier = "operator"
 # =====================================================================================
 # IR-18: TWO SUPPLY ROUTES THAT DO NOT FLY EVERY WINDOW (todo ROUTES-FINISH-1-0-6 B8, plan T5.8).
 #
-# AUTHORED 2026-12-24, never flown.
+# AUTHORED 2026-12-24. First flight `2026-12-24_1023` red on a fault of the game: the Duna route's saved
+# interval stayed 8527534.18 (every loop) after the change to every second one, because an earlier Duna run was
+# still finishing on the old timing. The value below is the right one; the lane flies again on the fix.
 #
 # WHAT IS NEW HERE. No lane has a route on "every N loops". The game reads N in two ways: a route to
 # the Mun keeps at least N runs between two launches, a route to another planet delivers on every Nth
