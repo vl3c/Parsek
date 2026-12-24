@@ -84,10 +84,10 @@ class ForgedPresetFamilyTests(unittest.TestCase):
 
     def _flights(self, source):
         text = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", source))
-        return set(re.findall(r"(?m)^\s+Add\(\"([a-z0-9-]+)\"", text))
+        return set(re.findall(r"(?m)^\s+Add(?:WithLander)?\(\"([a-z0-9-]+)\"", text))
 
     def test_every_forged_lane_names_a_flight_of_its_install(self):
-        stock = self._flights("ForgedFlights.cs")
+        stock = self._flights("ForgedFlights.cs") | self._flights("ForgedFlights.Examples.cs")
         # prefix -> (flights, install)
         packs = {"forged-opm-": (self._flights("OuterPlanetsFlights.cs"), "modded-planets"),
                  "forged-mpe-": (self._flights("MinorPlanetsFlights.cs"), "modded-minor-planets")}
