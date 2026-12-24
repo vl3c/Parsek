@@ -159,6 +159,8 @@ report; headline values only here.
   flown (the folder RCA-1 left), from its climb to its recovery.
   RACE-4 (T-27) claims `isolation`: one session played from one save without rivals and with them leaves
   the same save.
+  RACE-8 (T-25) claims `export`: what a player shares while the shared folder is away goes out later
+  under its own number, and his files in the folder are put back when somebody changed or deleted them.
   RCA-1, RCB-1 and RCA-2 (T-50, T-53) claim `campaign`: two careers fly the scripted career's own
   flights in one race, in turn, and a first changes hands to the earlier day.
   RCI-1 to RCI-9 (T-55) claim `integration`: single-player lanes with rewinds, Re-Flys, loads, a save

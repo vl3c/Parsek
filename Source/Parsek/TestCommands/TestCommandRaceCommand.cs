@@ -12,15 +12,17 @@ namespace Parsek.TestCommands
     /// session, the shared folder's state and its seats. <c>set-folder path=</c> (T-12) names the
     /// folder again, through <see cref="RacePlayerSettings"/>. Both are single-phase. <c>sync</c>
     /// (T-19) is two-phase: it waits until the exchange of the scene has nothing left to do and says
-    /// where every player stands. It starts nothing itself. <c>offline</c> and
-    /// <c>online</c> (T-19, single-phase) hold the exchange off every shared folder and let it back,
-    /// also before a race is joined; no file is touched.
+    /// where every player stands. It starts nothing itself; <c>sync now=true</c> first asks for a poll,
+    /// as Sync now in Settings does. <c>offline</c> and <c>online</c> (T-19, single-phase) hold the
+    /// exchange off every shared folder and let it back, also before a race is joined; no file is touched.
     /// </summary>
     internal static class TestCommandRaceCommand
     {
         internal const string Verb = "RaceCommand";
         internal const string ActionKey = "action";
         internal const string PathKey = "path";
+        internal const string NowKey = "now";
+        internal const string NowTrue = "true";
         internal const string ActionStatus = "status";
         internal const string ActionSetFolder = "set-folder";
         internal const string ActionSync = "sync";
@@ -33,6 +35,9 @@ namespace Parsek.TestCommands
         /// <summary>Shared with <c>RouteCommand</c> and <c>KscAction</c>.</summary>
         internal const string MissingArgReason = "missing-arg";
         internal const string UnknownActionReason = "unknown-action";
+
+        /// <summary>REJECTED: <c>now=</c> with another value than <c>true</c>.</summary>
+        internal const string NowInvalidReason = "racecommand-now-arg-invalid";
 
         /// <summary>REJECTED: a changing action where no race runs.</summary>
         internal const string NoRaceReason = "racecommand-no-race";
@@ -167,13 +172,22 @@ namespace Parsek.TestCommands
             return now != null && now != before && seconds >= SyncMinSeconds && !works;
         }
 
+        /// <summary>
+        /// The same for <c>now=true</c>: the poll that was asked for has begun, and it is over. Whether it reached the
+        /// folder does not matter, so it ends offline too.
+        /// </summary>
+        internal static bool IsRequestedSyncDone(bool waits, double seconds, bool works)
+        {
+            return !waits && seconds >= SyncMinSeconds && !works;
+        }
+
         /// <summary>The OK payload of <c>action=sync</c>: the newest own standing, and the one in effect of each rival.</summary>
         internal static List<KeyValuePair<string, string>> BuildSyncPayload(string lastSync, Standing own, List<RivalStandingVerdict> rivals)
         {
             var fields = new List<KeyValuePair<string, string>>
             {
                 new KeyValuePair<string, string>("action", ActionSync),
-                new KeyValuePair<string, string>("lastSync", lastSync),
+                new KeyValuePair<string, string>("lastSync", lastSync ?? None),
                 new KeyValuePair<string, string>("ownSeq", Int(own?.Seq ?? 0)),
                 new KeyValuePair<string, string>("ownFlights", Int(own?.Recordings.Count ?? 0)),
                 new KeyValuePair<string, string>("rivals", Int(rivals.Count)),
