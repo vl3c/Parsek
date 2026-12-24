@@ -91,7 +91,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>Makes the supply route the route window would offer (<c>RouteCreationService.CreatePausedFromCandidate</c>),
-        /// switches it on now, and takes its backing mission. As often as it can: the interval is one transit.</summary>
+        /// switches it on now, and takes its backing mission. As often as it can: the interval is one run.</summary>
         internal LoopFlight AsRoute()
         {
             RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(Tree);
@@ -108,10 +108,15 @@ namespace Parsek.Tests.LoopRules
                 Refusal = "no route built";
                 return this;
             }
-            Route.DispatchInterval = Route.TransitDuration;
+            RouteStore.AddRoute(Route);
+            // The last step of the creation: a run that leaves out the docked waits it may.
+            IBodyInfo prior = RouteOrchestrator.LoopUnitBodyInfoForTesting;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = World.Bodies;
+            try { RouteStaySwitch.SwitchIdle(Route, NowUT, "create"); }
+            finally { RouteOrchestrator.LoopUnitBodyInfoForTesting = prior; }
+            Route.DispatchInterval = Route.RunSeconds;
             Route.LoopAnchorUT = NowUT;
             Route.Status = RouteStatus.Active;
-            RouteStore.AddRoute(Route);
             Mission = RouteBackingMission.BuildMission(Route, NowUT);
             return Build();
         }
