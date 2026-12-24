@@ -60,7 +60,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Round a moon the step is smaller: 1.4 km at a station round the Mun, 1.0 km round Minmus. Rows: `LeavesB` in `SituationMatrixTests` and `ForgedMatrixTests`.
 
 ---
-## ~~MAP-LINE-FLASH-AT-A-DOCK~~: a replayed ship's whole orbit flashes on the map for 3 to 4 frames as it docks [FILED and FIXED 2026-12-24 (1.0.6), PR 3718; map view and Tracking Station, low; found by LP-17 `2026-12-24_2245`, re-flight owed]
+## ~~MAP-LINE-FLASH-AT-A-DOCK~~: a replayed ship's whole orbit flashes on the map for 3 to 4 frames as it docks [FILED and FIXED 2026-12-24 (1.0.6), PR 3718; map view and Tracking Station, low; found by LP-17 `2026-12-24_2245`, gone in its flight `2026-12-24_2326`]
 
 - What happened: the piece of a flight from a dock (or an undock) on starts at the branch point, and its first sample follows 0.02 to 0.06 s later. In that gap `ChainSampler` answered "gap", the Director had no earlier decision to hold, and the line patch fell to its `terminal-visible` branch: the full orbit the piece ends on. At 1x that is 3 to 4 frames, then the flown path took over. The `line-blink` check was right.
 - Not new with PR 3718, and not only with the map closed: any replayed dock at 1x does it. LP-17 is the first lane that watches one from a far watch at 1x.
