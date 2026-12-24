@@ -750,6 +750,7 @@ name = "Parsek.StationLaunchCommitment"
 reason = "the looped station dock's launch commitment: the launches each mission's last station-locked schedule resolved, kept by the next build while still admissible"
 [type.fields]
 byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, since a load starts another timeline"
+runs = "save: runtime only, never saved; what each station loop flew at its last build, so a run under way is finished when its start station goes away or comes back; every OnLoad clears it through ResetForLoad with byMission"
 
 [[type]]
 name = "Parsek.MissionLoopUnitBuilder"
