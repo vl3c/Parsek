@@ -2512,17 +2512,17 @@
   },
   "Mission": {
    "levels": {
-    "INFO": 47,
-    "VERBOSE": 66,
+    "INFO": 52,
+    "VERBOSE": 65,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 80,
+    "Missions": 84,
     "UI": 44
    },
-   "sites": 128
+   "sites": 132
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2535,16 +2535,16 @@
   },
   "MissionPeriodicity": {
    "levels": {
-    "INFO": 21,
+    "INFO": 19,
     "VERBOSE": 36,
     "WARN": 8
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 63,
+    "Missions": 61,
     "UI": 1
    },
-   "sites": 65
+   "sites": 63
   },
   "MissionRewatchTest": {
    "levels": {
@@ -3830,15 +3830,15 @@
   },
   "StationApproach": {
    "levels": {
-    "INFO": 6,
+    "INFO": 7,
     "VERBOSE": 6
    },
    "modules": {
     "Controllers": 2,
     "Ghost": 6,
-    "Missions": 4
+    "Missions": 5
    },
-   "sites": 12
+   "sites": 13
   },
   "StockPoolReference": {
    "levels": {
@@ -4436,7 +4436,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 241,
-  "sites": 13159,
+  "sites": 13162,
   "tags": 377
  }
 }
