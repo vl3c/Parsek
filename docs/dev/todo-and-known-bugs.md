@@ -527,10 +527,14 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## MARKER-BESIDE-A-STATION-THAT-MOVED: beside a station that no longer stands where the recording left it, the map marker of a looped ship is not at the ship [FILED 2026-12-24 from the same comparison; map look, low; OPEN, waits for "loops line up with stations"]
+## ~~MARKER-BESIDE-A-STATION-THAT-MOVED~~: beside a station that no longer stands where the recording left it, the map line, icon and marker of a looped ship are not at the ship [FILED 2026-12-24 from the same comparison; FIXED 2026-12-24 (1.0.6); map look, low]
 
-- The ship is drawn beside the live station; the marker (no orbit icon there) stands at the recorded place. 7 to 18,000 km apart, the angle the station is ahead or behind: `kerbin-station-long-stay`, `slate-station-long-stay`, `kerbin-station-mun-station`, `mun-two-stations`, `duna-two-stations-recorded`, `kerbin-ground-ike-station`, `minmus-station-bop-station`, `kerbin-ground-jool-station-eeloo-station` and about 15 more.
-- Not built on purpose: by the owner's ruling of 2026-12-24 a loop meets the real station only while it is where the recording left it, else a ghost of it. Both leave the marker where it is now, so the difference goes with that work. `MarkerMatrixTests` leaves the stretches beside a live station and on an approach out; take that exemption away then.
+- Was: the ship is drawn from the live station; the map read the recorded place, up to 1,485 km away (`kerbin-station-long-stay`, `mun-two-stations`, `duna-two-stations-recorded` and about 60 more rows; in the last seconds of an approach up to 15 km).
+- Fix: `Ghost/BesideStationPaths.cs` puts each body-fixed sample of such a stretch where the flight scene draws the ship at that sample's time, and `GhostPlaybackLogic.DrawnRecording` hands every map surface that path, so line, icon and marker move together. The choice between the station and the ship's own path is one function for both scenes, `StationLeaveBlend.Settle`. It covers the docked and leaving stretches, the hand-over and final stretch of an approach (also one recorded against another station), copies, turned launches, and a route ship that waits in extra laps.
+- A new path means a new line, so a path is kept while the station stays within 100 m of where the path has it; on an approach it moves with the 0.25 s steps of `ResolveStationApproachMapUT`.
+- Tests: `MarkerMatrixTests` holds the marker to the ship within 1 km on every situation row, these stretches included now (the worst is under 300 m); `ReplayProbeTests.BesideAStationOfTheSameFlight_TheMarkerStandsWithTheGhost` reads 1,500 moments of three routes (500 m, was 18 km).
+- To fly: LSD-25, the same minutes as LSD-24 seen from the Tracking Station (its dry run is `MarkerMatrixTests.Lane_Lsd25_SeesThePathBesideTheStation`).
+- Left: the Space Center draws the recorded place, where no such ship is in sight.
 
 ---
 

@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -23,7 +26,13 @@ namespace Parsek.Tests.LoopRules
 
         public static IEnumerable<object[]> Keys => AllRows.Select(r => new object[] { r.Key });
 
-        public MarkerMatrixTests() => LoopFlight.ResetProduct();
+        private readonly ITestOutputHelper output;
+
+        public MarkerMatrixTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            LoopFlight.ResetProduct();
+        }
 
         public void Dispose() => LoopFlight.ResetProduct();
 
@@ -119,6 +128,44 @@ namespace Parsek.Tests.LoopRules
                     keys.Add(probe.DrawnOnTheMap(member, from + 0.3 * k).ViewPathKey);
                 Assert.InRange(keys.Count, 1, 10); // the ship is led to a dock meanwhile, in 0.25 s steps
                 Assert.DoesNotContain(0L, keys);
+            }
+        }
+
+        // Lane LSD-25 flown dry: in its slow stretch the map's path stands at the live station on the approach and after
+        // the undock, and its patterns fit the lines the code writes.
+        [Fact]
+        public void Lane_Lsd25_SeesThePathBesideTheStation()
+        {
+            string spec = System.IO.File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                FixtureCorpus.HarnessSavesRoot(), "..", "..", "scenarios", "LSD-25-looped-ship-beside-station-on-map.toml")));
+            double[] stops = Regex.Matches(spec, @"\$\{slp\.relaunchUt\+([0-9.]+)\}").Cast<Match>()
+                .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToArray();
+            string[] patterns = Regex.Matches(spec, "(?m)^  \"(.*map path beside the station.*)\",$").Cast<Match>()
+                .Select(m => m.Groups[1].Value.Replace("\\\"", "\"").Replace("\\\\", "\\")).ToArray();
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = LoopFlight.Fixture(world, "minmus-station-recorded").Loop();
+                double launch = MissionsWindowUI.ComputeNextRelaunchUT(f.Unit, f.NowUT + 5.0);
+                var probe = new ReplayProbe(f);
+                LoopStationApproachPlan plan = f.Unit.StationApproach;
+                var lines = new List<string>();
+                double at = stops[0];
+                ParsekLog.TestSinkForTesting = lines.Add;
+                ParsekLog.VerboseOverrideForTesting = true;
+                ParsekLog.ClockOverrideForTesting = () => at;
+                for (; at <= stops[1]; at += 0.5)
+                    foreach (int member in new[] { plan.CarrierIndex, plan.DockedHoldNextIndex })
+                        probe.Map(member, launch + at, out _);
+                ParsekLog.ResetTestOverrides();
+                foreach (string line in lines.Where(l => l.Contains("map path beside")))
+                    output.WriteLine(line);
+                // catches: the ship's first sample, taken 0.02 s before its section starts, left on its own path.
+                List<double> leaving = lines.Where(l => l.Contains(f.Committed[plan.DockedHoldNextIndex].RecordingId))
+                    .Select(l => Regex.Match(l, "fromStation=([0-9.]+)m")).Where(m => m.Success)
+                    .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
+                Assert.True(leaving.Count >= 3 && leaving.Max() < 10.0, string.Join(" ", leaving));
+                Assert.Equal(2, patterns.Length);
+                Assert.All(patterns, p => Assert.Contains(lines, l => Regex.IsMatch("MISSIONMARK label=lsd25-near " + l, p)));
             }
         }
 

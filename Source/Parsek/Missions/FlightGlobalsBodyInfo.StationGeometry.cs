@@ -189,7 +189,7 @@ namespace Parsek
             CelestialBody body = v.mainBody;
             UnityEngine.Transform own = v.vesselTransform;
             return body == null || own == null ? default(UnityEngine.Quaternion)
-                : UnityEngine.Quaternion.Inverse(body.bodyTransform.rotation) * own.rotation;
+                : TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(body.bodyTransform.rotation), own.rotation);
         }
 
         // When a station was found gone: a loop finishes its run under way by this clock.

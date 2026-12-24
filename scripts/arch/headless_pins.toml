@@ -17,10 +17,10 @@ leaks = 392
 leaking_methods = 188
 seams = 108
 top_things = [
-    { thing = "game:CelestialBody", count = 82 },
+    { thing = "game:CelestialBody", count = 83 },
     { thing = "game:Orbit", count = 67 },
-    { thing = "game:UnityEngine.Object", count = 59 },
-    { thing = "game:Vessel", count = 24 },
+    { thing = "game:UnityEngine.Object", count = 60 },
+    { thing = "game:Vessel", count = 25 },
     { thing = "game:Contracts.Contract", count = 13 },
     { thing = "game:KSP.UI.Screens.MissionControl", count = 10 },
     { thing = "game:ProtoVessel", count = 10 },
@@ -204,6 +204,10 @@ leaks = [
     "Parsek.FlightGlobalsBodyInfo::ReadStationOrbitCore -> game:Orbit",
     "Parsek.FlightGlobalsBodyInfo::ReadStationOrbitCore -> game:Planetarium",
     "Parsek.FlightGlobalsBodyInfo::ReadStationOrbitCore -> game:Vessel",
+    "Parsek.FlightGlobalsBodyInfo::ReadSurfaceAttitude -> game:CelestialBody",
+    "Parsek.FlightGlobalsBodyInfo::ReadSurfaceAttitude -> game:UnityEngine.Object",
+    "Parsek.FlightGlobalsBodyInfo::ReadSurfaceAttitude -> game:UnityEngine.Transform",
+    "Parsek.FlightGlobalsBodyInfo::ReadSurfaceAttitude -> game:Vessel",
     "Parsek.FlightGlobalsBodyInfo::ReadTourBodyCore -> game:CelestialBody",
     "Parsek.FlightGlobalsBodyInfo::ReadTourBodyCore -> game:Orbit",
     "Parsek.FlightGlobalsBodyInfo::ReadUniversalTimeCore -> game:Planetarium",

@@ -48,6 +48,7 @@ namespace Parsek
             internal List<TrackSection> Own;
             internal LoopStationApproachPlan Approach;
             internal List<Piece> List;
+            internal string LogKey;
         }
 
         // A real station as it was read.
@@ -167,10 +168,11 @@ namespace Parsek
                 if (paths.Count >= PathsKept)
                     paths.Clear();
                 paths[key] = path;
-                LogPath(recorded, cycle, liveUT, headUT, pieces, path);
             }
             path.LiveUT = liveUT;
             path.HeadUT = headUT;
+            ParsekLog.VerboseRateLimitedComposed(LoopStationAnchor.Tag, pieces.LogKey,
+                new PathLine { Recording = recorded.RecordingId, Cycle = cycle, Pieces = pieces, Path = path }, PathLineFormatter, 5.0);
             return View(recorded, aimed, path);
         }
 
@@ -185,7 +187,11 @@ namespace Parsek
             if (piecesById.TryGetValue(rec.RecordingId ?? "", out Pieces known) && ReferenceEquals(known.Own, rec.TrackSections)
                 && ReferenceEquals(known.Approach, approach))
                 return known;
-            var found = new Pieces { Own = rec.TrackSections, Approach = approach };
+            var found = new Pieces
+            {
+                Own = rec.TrackSections, Approach = approach,
+                LogKey = ParsekLog.ComposeKey(LoopStationAnchor.Tag, "map-beside|" + rec.RecordingId),
+            };
             piecesById[rec.RecordingId ?? ""] = found;
             RecordingTree tree = TreeOf(rec.RecordingId);
             // A part that fell off is drawn on its own samples, whatever it fell from.
@@ -407,7 +413,8 @@ namespace Parsek
                 if (!settings[p].IsLive || from == null || piece.OwnIndex >= from.Count)
                     continue;
                 TrackSection own = from[piece.OwnIndex];
-                List<TrajectoryPoint> placed = Place(index, unit, piece, settings[p], piece.Absolute ? own.frames : own.bodyFixedFrames, ref flat);
+                List<TrajectoryPoint> placed = Place(index, unit, piece, settings[p], piece.Absolute ? own.frames : own.bodyFixedFrames,
+                    piece.Absolute && piece.EndUT < own.endUT ? piece.EndUT : double.PositiveInfinity, ref flat);
                 if (placed == null)
                     continue;
                 if (piece.Absolute)
@@ -436,8 +443,11 @@ namespace Parsek
             return path;
         }
 
+        // untilUT: where the stretch ends inside its section. One sample may lie just outside the section and is
+        // still what its first or last instants are drawn from.
         private static List<TrajectoryPoint> Place(
-            int index, in GhostPlaybackLogic.LoopUnit unit, Piece piece, in Setting s, List<TrajectoryPoint> own, ref Dictionary<double, TrajectoryPoint> flat)
+            int index, in GhostPlaybackLogic.LoopUnit unit, Piece piece, in Setting s, List<TrajectoryPoint> own, double untilUT,
+            ref Dictionary<double, TrajectoryPoint> flat)
         {
             List<TrajectoryPoint> result = null;
             for (int i = 0; own != null && i < own.Count; i++)
@@ -446,7 +456,7 @@ namespace Parsek
                 // The two samples round the head are all that is read while the ship circles.
                 if (s.Circling != null && ((i + 1 < own.Count && own[i + 1].ut < s.HeadUT) || (i > 0 && own[i - 1].ut > s.HeadUT)))
                     continue;
-                if ((piece.Absolute && (p.ut < piece.StartUT || p.ut > piece.EndUT)) || !TryPlace(index, unit, piece, s, own, ref p))
+                if (p.ut > untilUT || !TryPlace(index, unit, piece, s, own, ref p))
                     continue;
                 result = result ?? new List<TrajectoryPoint>(own);
                 result[i] = p;
@@ -599,19 +609,49 @@ namespace Parsek
             return Local(lat, lon, s.Rotation.Radius + p.altitude);
         }
 
-        private static void LogPath(Recording rec, long cycle, double liveUT, double headUT, Pieces pieces, Path path)
+        private struct PathLine
         {
-            if (!ParsekLog.IsVerboseEnabled)
-                return;
+            internal string Recording;
+            internal long Cycle;
+            internal Pieces Pieces;
+            internal Path Path;
+        }
+
+        // Composed only when it prints: every map surface comes by on every frame.
+        private static readonly Func<PathLine, string> PathLineFormatter = l =>
+        {
+            Path path = l.Path;
             int live = 0;
-            foreach (Setting s in path.Settings)
-                live += s.IsLive ? 1 : 0;
+            double apart = double.NaN;
+            for (int i = 0; i < path.Settings.Length; i++)
+            {
+                live += path.Settings[i].IsLive ? 1 : 0;
+                Piece piece = l.Pieces.List[i];
+                if (path.Settings[i].IsLive && path.Sections != null && path.HeadUT >= piece.StartUT && path.HeadUT <= piece.EndUT)
+                    apart = MetersFromStation(piece, path.Settings[i], path.Sections[piece.OwnIndex], path.HeadUT);
+            }
             var ic = CultureInfo.InvariantCulture;
-            ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "map-beside|" + rec.RecordingId,
-                "map path beside the station: rec=" + rec.RecordingId + " launch=" + cycle.ToString(ic)
-                    + " ut=" + liveUT.ToString("F2", ic) + " head=" + headUT.ToString("F2", ic)
-                    + " stretches=" + pieces.List.Count.ToString(ic) + " live=" + live.ToString(ic)
-                    + (path.Sections == null ? " drawn as recorded" : " drawn beside it"), 5.0);
+            return "map path beside the station: rec=" + l.Recording + " launch=" + l.Cycle.ToString(ic)
+                + " ut=" + path.LiveUT.ToString("F2", ic) + " head=" + path.HeadUT.ToString("F2", ic)
+                + " stretches=" + l.Pieces.List.Count.ToString(ic) + " live=" + live.ToString(ic)
+                + (path.Sections == null ? " drawn as recorded" : " drawn beside it")
+                + (double.IsNaN(apart) ? "" : " fromStation=" + apart.ToString("F1", ic) + "m");
+        };
+
+        // How far from the live station a reader of the path puts the ship at the sample next to the head. Not a
+        // number while it circles: the readers carry it on from there.
+        private static double MetersFromStation(Piece piece, in Setting s, TrackSection drawn, double headUT)
+        {
+            List<TrajectoryPoint> samples = piece.Absolute ? drawn.frames : drawn.bodyFixedFrames;
+            LiveStation station = s.Met.Found ? s.Met : s.Beside;
+            if (samples == null || samples.Count == 0 || s.Circling != null)
+                return double.NaN;
+            TrajectoryPoint near = samples[0];
+            foreach (TrajectoryPoint p in samples)
+                if (Math.Abs(p.ut - headUT) < Math.Abs(near.ut - headUT))
+                    near = p;
+            return PlaceAt(s, station, near.ut, near.ut + s.OffsetSeconds, out Vector3d place)
+                ? (Turned(near, s, s.Turn.At(near.ut)) - place).magnitude : double.NaN;
         }
     }
 }

@@ -1,0 +1,92 @@
+schema = 1
+id = "LSD-25-looped-ship-beside-station-on-map"
+tier = "operator"
+# =====================================================================================
+# LSD-25: THE TRACKING STATION SHOWS A LOOPED SHIP AT THE LIVE STATION IT DOCKS WITH AND LEAVES, WHERE THE
+# FLIGHT SCENE DRAWS IT (todo MARKER-BESIDE-A-STATION-THAT-MOVED). AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHAT IS NEW HERE. LSD-24 watches the same minutes from the flight scene, where a marker near the station
+# reads the ship that is drawn. The Tracking Station draws no ship: line, icon and marker come from the path
+# `BesideStationPaths` puts beside the live station, so only this scene shows whether that path is right.
+#
+# HOST: LSD-24's, `minmus-station-recorded`: the ship that leaves (9d4b821e) lies on its own path in the
+# recording and the station (1fee0e5d) relative to it, so the path is made of the turned stretch.
+#
+# THE DRIVE: LSD-24's to the jump 41 s before the approach is drawn beside the station; there the game is
+# saved and loaded into the Tracking Station, then 1x until 7 s after the flight's end. The seconds, the
+# distances and the patterns come from flying these steps with no game
+# (`MarkerMatrixTests.Lane_Lsd25_SeesThePathBesideTheStation`, which reds when they move).
+#
+# WHAT IS READ: `fromStation`, the ship on the map's path against the live station's own orbit: 7 to 3 m in the
+# last 30 s before the dock, 3 to 4 m after the undock. On its recorded path the ship leaves 1 km away.
+#
+# A RED MEANS: no `map path beside the station` line for the ship: the map draws the recorded place. A larger
+# `fromStation`: the path is not where the station is.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LSD-24's host and seconds. 2 explicit-UT waits only. 3 one stretch of 155 s at 1x, the length of
+#     what is looked at. 4 no burn. 5 one jump, no coast. 6 a seam lane; retry once. 7 exact recording count.
+#   8 tier operator (expected wall about 6 min). 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "LSD-25 a looped ship at its live station in the Tracking Station (todo MARKER-BESIDE-A-STATION-THAT-MOVED): on minmus-station-recorded the last approach and the undock are watched from the Tracking Station, whose line, icon and marker must stand at the live station."
+instanceProfile = "stock-minimal"
+tags = ["LSD25", "missions", "loop", "docking", "station", "minmus", "map-render", "tracking-station", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/minmus-station-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "3421361342" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+280745}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "lsd25-near" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+280900}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "lsd25-gone" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["minmus", "sandbox", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the recorded flight: watching a loop records nothing.
+count = { min = 16, max = 16 }
+
+[expectations.logContracts]
+required = [
+  "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
+  "(?s)MISSIONMARK label=lsd25-near (?:(?!MISSIONMARK label=lsd25-gone ).)*?\\[StationApproach\\] map path beside the station: rec=3b27ef85[0-9a-f]* launch=[0-9]+ ut=[0-9.]+ head=2795[123][0-9]\\.[0-9]{2} stretches=1 live=1 drawn beside it fromStation=[0-9]\\.[0-9]m",
+  "(?s)MISSIONMARK label=lsd25-near (?:(?!MISSIONMARK label=lsd25-gone ).)*?\\[StationApproach\\] map path beside the station: rec=9d4b821e[0-9a-f]* launch=[0-9]+ ut=[0-9.]+ head=2795[89][0-9]\\.[0-9]{2} stretches=2 live=2 drawn beside it fromStation=[0-9]\\.[0-9]m",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig rejected", "missionconfig error",
+  "startloopplayback rejected", "startloopplayback error",
+]
+
+[runtime]
+# Two loads, a jump and 155 s at 1x.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
