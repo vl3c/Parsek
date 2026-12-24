@@ -3,7 +3,7 @@ id = "V31T-duna-ike-continuation-ts-arrival"
 # 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. The launch flies longer
-# than recorded and enters Ike's sphere 5,436,544.8 s after it; the jump is 140 s after that, as
+# than recorded, waits in its orbit round Duna and enters Ike's sphere 5,429,451.6 s after it; the jump is 140 s after that, as
 # before. Every stop stands at the same moment of the flight as before. UTs, run ids and readings
 # named below are the even clock's and are history.
 # =====================================================================================
@@ -17,8 +17,8 @@ id = "V31T-duna-ike-continuation-ts-arrival"
 # MoonArrivalHold batch at the Space Center.
 #
 # THE JUMP: 140 s past the replayed Ike SOI entry of the launch `StartLoopPlayback` warps to. Since 2026-12-24 the
-# ship does not wait at Duna's edge: it arrives when Ike has come round and enters Ike's sphere 5,436,544.8 s after
-# the launch, worked out by `ReplayLaneModel` over this fixture (LP-9 stops at the same edge).
+# ship does not wait at Duna's edge: it waits for Ike in the orbit it flew round Duna and enters Ike's sphere
+# 5,429,451.6 s after the launch, worked out by `ReplayLaneModel` over this fixture (LP-9 stops at the same edge).
 #
 # THE SUBJECT. `duna-ike-recorded`, harvested from `B36-duna-ike-continuation`: the Duna -> Ike hop
 # appended to `duna-direct-recorded`'s committed Kerbin -> Duna tree `ccb5e4afd7974dbe9118090468ac00ae` (the forge
@@ -62,7 +62,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",   value = "true" }, expect = "OK" },
   { cmd = "MissionConfig",     args = { tree = "ccb5e4afd7974dbe9118090468ac00ae", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, label = "s0", expect = "OK", budget = 300 },
-  { cmd = "TimeJump",   args = { ut = "${s0.relaunchUt+5436685}" },                       expect = "OK", budget = 300 },
+  { cmd = "TimeJump",   args = { ut = "${s0.relaunchUt+5429592}" },                       expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },
