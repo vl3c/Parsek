@@ -32,6 +32,14 @@ namespace Parsek.Tests.LoopRules
 
         internal static void ResetProduct()
         {
+            ResetStores();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        /// <summary>Empties everything a flight leaves in the product, and leaves a test's log capture as it is.</summary>
+        internal static void ResetStores()
+        {
             OptimizerRepeatPassSweepTests.Reset();
             RouteStore.ResetForTesting();
             ForgetBuilds();
@@ -39,8 +47,6 @@ namespace Parsek.Tests.LoopRules
             VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
             GhostPlaybackLogic.ResetForTesting();
             GhostMapPresence.NoteMapLoopUnits(null); // a probe notes its own
-            ParsekLog.ResetTestOverrides();
-            ParsekLog.SuppressLogging = true;
         }
 
         /// <summary>A committed fixture's tree (the one whose id starts with <paramref name="treePrefix"/>, else the

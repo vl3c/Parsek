@@ -21,7 +21,7 @@ namespace Parsek.Tests
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
-        private readonly string dir;
+        private readonly string dir, temporary;
         internal readonly LoopWorld World;
         internal readonly GhostPlaybackLogic.LoopUnit Unit;
         internal readonly bool Built;
@@ -29,13 +29,19 @@ namespace Parsek.Tests
         internal readonly RecordingTree Tree;
         internal readonly List<Recording> Committed;
         internal readonly double SwitchOnUT;
+        /// <summary>The save's vessels.</summary>
+        internal readonly ConfigNode FlightState;
 
         /// <param name="switchOnUT">When the lane switches the loop on; NaN is 5 s after the save's own clock.</param>
-        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN)
+        /// <param name="forged">The forged flight the lane injects into the fixture, by its preset name.</param>
+        /// <param name="interval">The seconds between launches the lane asks for; NaN is as often as it can.</param>
+        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null, double interval = double.NaN)
         {
             dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
-            World = LoopWorld.Stock();
-            World.AddStationsFromSave(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE"));
+            if (forged != null) dir = temporary = ForgedSave.InjectIntoCopy(forged, dir);
+            World = forged != null ? ForgedSave.World(forged) : LoopWorld.Stock();
+            FlightState = FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE");
+            World.AddStationsFromSave(FlightState);
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(dir);
@@ -49,6 +55,11 @@ namespace Parsek.Tests
             ConfigNode saved = FixtureCorpus.ScenarioNode(dir).GetNodes("MISSION").FirstOrDefault(n => n.GetValue("treeId") == Tree.Id);
             Mission = saved != null ? Mission.Load(saved) : new Mission("m-" + Tree.Id, Tree.Id, Tree.TreeName);
             Mission.LoopPlayback = true;
+            if (!double.IsNaN(interval))
+            {
+                Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+                Mission.LoopIntervalSeconds = interval;
+            }
             Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out Unit);
@@ -59,6 +70,7 @@ namespace Parsek.Tests
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             World.Dispose();
+            if (temporary != null) Directory.Delete(temporary, true);
         }
 
         /// <summary>The unit a route of the save runs on once <c>RouteCommand action=activate</c> activates it.</summary>

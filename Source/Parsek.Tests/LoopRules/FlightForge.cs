@@ -134,9 +134,10 @@ namespace Parsek.Tests.LoopRules
         /// commit pass, which needs an empty <see cref="RecordingStore"/> and leaves it empty.</summary>
         internal static ForgedFlight Forge(LoopWorld world, double notBeforeUT, params Stop[] stops)
         {
+            string key = ForgeIds.Key(notBeforeUT, stops); // a stop met again takes its station's body while the flight is made
             var f = new FlightForge(world, stops);
             f.Fly(notBeforeUT);
-            return ForgeWriter.Write(world, f.sky, f.pieces, f.events, f.stations, stops[0].Kind == StopKind.Ground && stops[0].Name != null);
+            return ForgeWriter.Write(world, f.sky, f.pieces, f.events, f.stations, key, stops[0].Kind == StopKind.Ground && stops[0].Name != null);
         }
 
         private static InvalidOperationException Cannot(string why) => new InvalidOperationException("this flight cannot be forged: " + why);

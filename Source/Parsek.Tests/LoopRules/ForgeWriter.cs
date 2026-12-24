@@ -37,9 +37,8 @@ namespace Parsek.Tests.LoopRules
         }
 
         internal static ForgedFlight Write(LoopWorld world, ForgeSky sky, List<Piece> pieces, List<ForgedEvent> events,
-            List<ForgedStation> stations, bool fromBase = false)
+            List<ForgedStation> stations, string key, bool fromBase = false)
         {
-            string key = string.Join("|", events.Select(e => e.Kind + e.Body + e.UT.ToString("R", CultureInfo.InvariantCulture)));
             var w = new ForgeWriter(world, sky, Id(key, 0));
             w.Rows(pieces, stations);
             if (fromBase)
@@ -48,13 +47,7 @@ namespace Parsek.Tests.LoopRules
             return new ForgedFlight(w.tree, w.Commit(), stations, events, pieces, sky);
         }
 
-        // The same flight has the same ids in every run.
-        private static string Id(string key, int salt)
-        {
-            ulong a = 14695981039346656037UL + (ulong)salt, b = 1099511628211UL * (ulong)(salt + 7);
-            foreach (char c in key) { a = (a ^ c) * 1099511628211UL; b = (b + c) * 6364136223846793005UL + a; }
-            return a.ToString("x16") + b.ToString("x16");
-        }
+        private static string Id(string key, int salt) => ForgeIds.Id(key, salt);
 
         private string NextId() => Id(id, rows.Count + tree.BranchPoints.Count + 1);
 
@@ -392,6 +385,7 @@ namespace Parsek.Tests.LoopRules
         {
             if (RecordingStore.CommittedRecordings.Count > 0)
                 throw new InvalidOperationException("a flight is forged with an empty RecordingStore");
+            var written = new HashSet<string>(rows.Select(r => r.RecordingId));
             foreach (Recording r in rows)
             {
                 r.ExplicitStartUT = r.TrackSections[0].startUT;
@@ -408,6 +402,7 @@ namespace Parsek.Tests.LoopRules
             CommittedListOptimizer.RunOptimizationPass();
             List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
             RecordingStore.ResetForTesting();
+            ForgeIds.Settle(tree, committed, written);
             return committed;
         }
     }

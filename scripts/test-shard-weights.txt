@@ -81,3 +81,5 @@ Parsek.Tests.LoopRules.ReplayProbeTests	2.842
 Parsek.Tests.LoopRules.ReloadTests	3.288
 Parsek.Tests.LoopRules.LoopDefectPinsTests	2.198
 Parsek.Tests.ReplayLaneSpecTests	1.300
+Parsek.Tests.LoopRules.ForgedSaveTests	2.900
+Parsek.Tests.LoopRules.RuleAuditTests	0.769
