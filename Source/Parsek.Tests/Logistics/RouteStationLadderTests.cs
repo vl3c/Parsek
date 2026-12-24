@@ -438,7 +438,7 @@ namespace Parsek.Tests.Logistics
         public void LadderDockInstant_EqualsTheBisection_OnRung1AndRung4()
         {
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(LadderRoute(), Floor);
-            Assert.True(RouteLoopClock.IsLadderDockInstantUnit(unit));
+            Assert.True(unit.Launches.TryGetEventUT(unit.RelaunchSchedule.LadderFirstCycle, unit.SpanEndUT, out _));
             bool sawRung1 = false, sawRung4 = false;
             for (long c = 0; c < 14; c++)
             {

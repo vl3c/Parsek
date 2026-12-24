@@ -2541,6 +2541,9 @@ namespace Parsek
             // to the live mapping instead of skipping.
             double seamUT = ResolveSeamUTOnRenderedClock(
                 renderedOrbit.epoch, covering.epoch, shift, recordedSeamUT, out string clockConvention);
+            // A re-aimed leg that is solved to arrive later is flown on, on the same clock, for that long.
+            if (loopUnit.HasValue)
+                seamUT += GhostPlaybackLogic.ArrivesLaterSecondsAt(loopUnit.Value, currentUT, recordedSeamUT);
 
             string seedKind = ResolveSeamSeedKind(
                 intendedSeed, covering, legs, seedMayBeReaimed);

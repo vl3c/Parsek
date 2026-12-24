@@ -69,7 +69,7 @@ namespace Parsek.Tests
         }
 
         // Beside Kerbin and round the Sun on either side of Kerbin's edge (the flight starts in orbit, so it turns
-        // where it stands), beside Dres before and after the wait at its edge, then beside the ship through the low capture burn and
+        // where it stands), on both sides of Dres's edge, then beside the ship through the low capture burn and
         // through the burn that raises its low point 6.5 turns later; and the edge again on the next launch.
         [Fact]
         public void LCO1_StopsAtDresEdge_AndFliesBesideBothBurns()
@@ -99,8 +99,8 @@ namespace Parsek.Tests
                 {
                     Stop(w, exit, -60.0, -48.0, "Kerbin");
                     Stop(w, exit, 60.0, 72.0, "Sun");
-                    Stop(w, edge - 1.0, -59.0, -47.0, "Sun");
-                    Stop(w, edge - 1.0, 181.0, 193.0, "Dres");
+                    Stop(w, edge, -60.0, -48.0, "Sun");
+                    Stop(w, edge, 180.0, 192.0, "Dres");
                     if (w != 0) continue;
                     foreach (double burn in burns)
                         Stop(w, burn, -100.0, 40.0, null);
@@ -113,7 +113,7 @@ namespace Parsek.Tests
                 Assert.Contains("{ cmd = \"TimeJump\", args = { ut = \"" + jumpPast.ToString("F0", IC) + "\" }", spec);
                 Assert.Contains("injectedRecordings = \"low-capture-orbit\"", spec);
                 Assert.Equal(2, Regex.Matches(spec, Regex.Escape("{ cmd = \"FarWatch\", args = { op = \"start\", tree = \"" + LowCaptureOrbitFixture.TreeId + "\", mode = \"follow\" }")).Count);
-                Check(spec, 9,
+                Check(spec, 11,
                     "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
                     "departure turn declined: member=x",
                     "seam-crossing pid=1 recId=x cycle=u1 from=Sun to=Dres verdict=jump ratio=1.0",

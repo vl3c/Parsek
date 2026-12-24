@@ -272,7 +272,7 @@ namespace Parsek.Tests
                 && l.Contains("drawn as before (ground-before-cut rec=crashed env=Atmospheric at="));
         }
 
-        /// <summary>Every committed mission: one has the shape, B17P's landing after a long park. The two others that
+        /// <summary>Every committed mission: one has the shape, B17P's landing after a long park. The others that
         /// cut a parking orbit at their target time their descent on its own trigger, and keep their clock.</summary>
         [Fact]
         public void OnlyTheLongParkLanding_IsShiftedAtItsTarget()
@@ -306,7 +306,11 @@ namespace Parsek.Tests
                 }
             }
             Assert.True(units >= 25, "units " + units);
-            Assert.Equal(new[] { "duna-long-park-landing-recorded shifted", "duna-park-recorded (descent-trigger)", "interbody-route-recorded (descent-trigger)" }, cutThere);
+            Assert.Equal(new[]
+            {
+                "duna-depot-undocked (descent-trigger)", "duna-long-park-landing-recorded shifted", "duna-park-recorded (descent-trigger)",
+                "duna-second-station (descent-trigger)", "interbody-route-recorded (descent-trigger)",
+            }, cutThere);
         }
     }
 }

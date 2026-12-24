@@ -1189,6 +1189,8 @@ MISSION_MACHINES = {
     "b47_jool_moon_tour": "mtour_decide",
     "b49_moon_kerbin_planet": "mkp_decide",
     "b49g_moon_ground_planet": "mkg_decide",
+    "b51_park_landing": "b5_decide",
+    "b52_planned_departure": "b5_decide",
     "b4_reentry": "b4_decide", "b4_reentry_career": "b4_decide",
     "b5_mun_flyby": "b5_decide", "b5_mun_flyby_return": "mfr_decide",
     "b6_minmus_flyby": "b5_decide", "b7_duna_flyby": "b5_decide",

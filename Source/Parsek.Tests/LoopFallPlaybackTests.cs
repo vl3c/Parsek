@@ -337,12 +337,12 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", folder, file))).Replace("\r\n", "\n");
             string ts = Read("Controllers", "ParsekTrackingStation.cs");
-            Assert.Contains("forceFaithful).WithFallCopies();\n                lastLoopUnitSignature = signature;", ts);
+            Assert.Contains("supersedes: supersedes).WithFallCopies();\n                lastLoopUnitSignature = signature;", ts);
             // The Tracking Station's one-shot startup set matches its per-frame set.
             string tsStartup = Read("Ghost", "GhostMapPresence.TrackingStationLifecycle.cs");
-            Assert.Contains("forceFaithful).WithFallCopies().WithStandaloneLoopSource(committed);", tsStartup);
+            Assert.Contains("CurrentSupersedesOrEmpty()).WithFallCopies().WithStandaloneLoopSource(committed);", tsStartup);
             string flight = Read("Controllers", "ParsekFlightPlaybackHost.cs");
-            Assert.Contains("DockEventGraphCache.GetOrBuild()).WithFallCopies();", flight);
+            Assert.Contains("DockEventGraphCache.GetOrBuild(), supersedes).WithFallCopies();", flight);
             Assert.DoesNotContain("WithFallCopies", Read("Controllers", "ParsekKSC.cs"));
         }
 

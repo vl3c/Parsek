@@ -327,7 +327,7 @@ namespace Parsek.Tests
         {
             string src = ReadSource("Source", "Parsek", "Controllers", "ParsekKSC.cs");
             string body = MethodBody(src, "void UpdateUnitMemberKsc(", "double memberActivationStartUT");
-            int decide = body.IndexOf("GhostPlaybackLogic.DecideUnitMemberRender(", StringComparison.Ordinal);
+            int decide = body.IndexOf("GhostPlaybackLogic.DecideUnitMemberRenderAt(", StringComparison.Ordinal);
             int hide = body.IndexOf("GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(", StringComparison.Ordinal);
             int query = body.IndexOf("GhostPlaybackLogic.SceneStationApproachLiveQuery", StringComparison.Ordinal);
             int teardown = body.IndexOf("if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)", StringComparison.Ordinal);

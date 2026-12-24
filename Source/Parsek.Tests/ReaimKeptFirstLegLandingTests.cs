@@ -60,7 +60,7 @@ namespace Parsek.Tests
 
         // The drawn list of one launch against the live planets: recorded time + shift is live time.
         private static void Measure(StockReaimBodies stock, List<OrbitSegment> drawn, in ReaimMissionPlan plan,
-            double shift, ref Gaps g)
+            double shift, ref Gaps g, double later = 0.0)
         {
             CelestialBody sun = stock["Sun"], launch = stock[plan.LaunchBody], target = stock[plan.TargetBody];
             double exitUT = plan.KeptLeg.ExitUT, entryUT = plan.RecordedArrivalUT;
@@ -72,7 +72,7 @@ namespace Parsek.Tests
                 - launch.orbit.getRelativePositionAtUT(exitUT + shift) - At(escape, launch, exitUT)).magnitude);
             for (int i = 1; i < legs.Count; i++)
                 g.Joins = Math.Max(g.Joins, (At(legs[i - 1], sun, legs[i].startUT) - At(legs[i], sun, legs[i].startUT)).magnitude);
-            Vector3d end = At(legs.Last(), sun, entryUT) - target.orbit.getRelativePositionAtUT(entryUT + shift);
+            Vector3d end = At(legs.Last(), sun, entryUT + later) - target.orbit.getRelativePositionAtUT(entryUT + later + shift);
             double step = (end - At(arrive, target, entryUT)).magnitude;
             g.TargetEdge = Math.Max(g.TargetEdge, step);
             g.LeastTargetEdge = g.LeastTargetEdge == 0.0 ? step : Math.Min(g.LeastTargetEdge, step);
@@ -99,8 +99,8 @@ namespace Parsek.Tests
                 mids.Add(plane.Contains("legs=two") ? ReaimKeptFirstLegTests.Field(plane, "mid") : 0.0);
                 arrives.Add(ReaimKeptFirstLegTests.Field(plane, "arrive"));
                 double shift = u.Schedule.DepartureUTForWindow(w) - plan.RecordedDepartureUT;
-                Measure(stock, drawn, plan, shift, ref g);
-                foreach (double ut in new[] { plan.KeptLeg.ExitUT + 1.0, plan.KeptLeg.BurnUT + 1.0, plan.RecordedArrivalUT - 1.0 })
+                Measure(stock, drawn, plan, shift, ref g, u.Unit.ArrivalTurnSource?.ArrivesLaterSeconds(w) ?? 0.0);
+                foreach (double ut in new[] { plan.KeptLeg.ExitUT + 1.0, plan.KeptLeg.BurnUT + 1.0, plan.RecordedArrivalUT - 2.0 })
                 {
                     Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(u.Unit, ut + shift, out double at, out long cycle));
                     Assert.Equal(w, cycle); Assert.InRange(at - ut, -0.05, 0.05);

@@ -93,8 +93,7 @@ namespace Parsek
             in LoopUnit unit, double currentUT, double fromUT, double untilUT, out LoopInsert insert)
         {
             insert = default(LoopInsert);
-            if (unit.RelaunchSchedule == null
-                || !TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts))
+            if (!TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts))
                 return false;
             for (int i = 0; i < inserts.Count; i++)
                 if (inserts[i].Circling && inserts[i].Holds && inserts[i].Applies
@@ -219,9 +218,7 @@ namespace Parsek
         {
             if (!TryFindCirclingWait(unit, currentUT, fromUT, untilUT, out LoopInsert insert))
                 return false;
-            SpanLoopFrame frame = ComputeScheduledSpanLoopFrame(
-                currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT - unit.SpanStartUT,
-                unit.RelaunchSchedule, null, 0.0);
+            SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
             return frame.Resolved
                 && (frame.LoopUT > insert.AtUT
                     || (frame.LoopUT >= insert.AtUT - CoastLeadAgreeSeconds && frame.CoastLeadSeconds != 0.0));
@@ -244,7 +241,7 @@ namespace Parsek
         {
             if (!HasBegunCircling(unit, currentUT, double.NegativeInfinity, double.PositiveInfinity)
                 || unit.StationApproachOf(memberIndex) != null
-                || !unit.RelaunchSchedule.TryGetLadderStartStation(out uint pid, out _, out _)
+                || !unit.Launches.TryGetStartStation(out uint pid, out _, out _)
                 || (CirclingMemberPidForTesting ?? CommittedVesselPid)(memberIndex) != pid)
                 return false;
             if (ParsekLog.IsVerboseEnabled)

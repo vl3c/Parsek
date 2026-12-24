@@ -76,6 +76,8 @@ function oldPlanet({ syn, span, due, day }) {
 }
 // a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
+// a landing on any other planet: the path is aimed so that the ship arrives when the landing place has come round
+const oldComesLater = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T <= 86400;
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
 // Between two stations round one body today's game circles as the ideal view does, and circles again on the leg to a
 // third station. Every place after those two is flown as recorded.
@@ -118,7 +120,7 @@ function oldTurned(R) {
     new Set(st).size > 1
   )
     return 0;
-  const q = Math.abs(1 / A.T - 1 / st[0].T);
+  const q = Math.abs(A.w - st[0].w) / TAU;
   return q * A.T < 1e-7 ? 0 : 1 / q;
 }
 function runsOld(R, N = 12) {
@@ -299,8 +301,10 @@ function runsOld(R, N = 12) {
       // down to the launch body after changed laps: round its last orbit until its place is under it again, less than a lap
       const down = X.g && tl && l !== tl && l.kind == "same" && !l.X.g && l.Y.g && l.Y.b == X.b && !!ex;
       if (down) lab(r, mod(ex / X.o.T, 1) / (1 / l.c.Tt - 1 / X.o.T), l.c.Tt);
+      const later = l === F && hold > 1 && oldComesLater(F);
+      if (later) sh += hold;
       r.E = l.kind == "cross" ? l.E0 + sh : l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn);
-      if (l === F && hold > 1) {
+      if (l === F && hold > 1 && !later) {
         r.nb = hl || 1;
         r.Tb = hold / r.nb;
         r.hold = !hl;
@@ -311,7 +315,7 @@ function runsOld(R, N = 12) {
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
       const aim = l === F && (hold > 1 || oldTurnsIn(F)) && !(l.c.m2 && !l.Y.g);
-      r.miss = lost(l, F, sh)
+      r.miss = lost(l, F, l === F ? sh - hold : sh)
         ? 1e9
         : l.kind == "hop" || aim || down
           ? 0
@@ -441,6 +445,7 @@ function today(R, l, i, text) {
     return i || R.legs.every((z) => z.kind == "hop") ? text : "As recorded. The launch waits for a later trip.";
   if (F) {
     if (l === F && oldTurnsIn(l)) text = text.replace(/ Waits far out .*$/, " Its recorded way in is turned to the landing place, with no wait.");
+    if (l === F && oldComesLater(l)) text = text.replace(/ Waits far out .*$/, " Arrives up to a day of the target later, when the landing place has come round, with no wait.");
     if (l === F)
       return l.X.g || l.c.m1 || R.P.some((p) => p.o == l.X.o && fits(p)) ? text : text + " The station it leaves is not timed.";
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
