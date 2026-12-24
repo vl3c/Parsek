@@ -105,6 +105,111 @@ namespace Parsek.Tests
                 Orbit("Mun", 300000), Orbit("Mun", 300100)));
         }
 
+        private static ParsekFlight.PostSwitchOrbitSnapshot SunOrbit(
+            double sma, double ecc = 0, double inc = 0, double lan = 0, double arg = 0)
+            => new ParsekFlight.PostSwitchOrbitSnapshot
+            {
+                IsValid = true, BodyName = "Sun", SemiMajorAxis = sma, Eccentricity = ecc,
+                Inclination = inc, LongitudeOfAscendingNode = lan, ArgumentOfPeriapsis = arg,
+                GravParameter = 1.1723328e18, Speed = 6848, PhysicsStepSeconds = 0.02,
+            };
+
+        // catches: a ship coasting round the Sun read as changed (lane SUN-1, 2026-12-24_0811). There
+        // 440 m of semi-major axis is 0.06 mm/s, one step of the velocity the orbit is read from.
+        [Theory]
+        [InlineData(440.0, false)]
+        [InlineData(5000.0, false)]
+        [InlineData(20000.0, true)]
+        [InlineData(-20000.0, true)]
+        public void OrbitChange_NeedsAChangeOfSpeed(double smaChange, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                SunOrbit(2.5e10), SunOrbit(2.5e10 + smaChange)));
+        }
+
+        // catches: the node of a level orbit, or the periapsis of a round one, read as a change.
+        [Theory]
+        [InlineData(0.0, 1e-9, 0.0, 0.0, 170.0, false)]   // round: the periapsis points anywhere
+        [InlineData(0.1, 1e-6, 90.0, 60.0, -60.0, false)] // level: the node moves, the periapsis stays
+        [InlineData(0.1, 1e-6, 90.0, 60.0, -59.0, true)]  // the periapsis turned by 1 degree
+        [InlineData(0.1, 5.0, 90.0, 0.02, -0.02, false)]    // node moved, the plane by under 0.002 degree
+        [InlineData(0.1, 5.0, 90.0, 1.0, -1.0, true)]     // the plane tilted by 0.09 degree
+        public void OrbitChange_ReadsDirections_NotAnglesNothingFixes(
+            double ecc, double inc, double lan, double lanChange, double argChange, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                SunOrbit(2.5e10, ecc, inc, lan, 30.0),
+                SunOrbit(2.5e10, ecc, inc, lan + lanChange, 30.0 + argChange)));
+        }
+
+        // catches: a ship nobody touched read as changed right after a switch. Every loaded ship's
+        // orbit steps by half a physics step of gravity then (first row: DKN Station in lane DKN-4,
+        // 2026-12-23_0633). A push of 0.5 m/s, along the motion or up, still counts.
+        [Theory]
+        [InlineData(699745.828, 0.010354032, 177.85, 699745.358, 0.010322902, 177.85, false)]
+        [InlineData(700000.0, 0.0, 0.0, 700000.0, 3.2e-5, 90.0, false)]
+        [InlineData(700000.0, 0.01, 0.0, 700000.0, 0.01, 0.18, false)]
+        [InlineData(700000.0, 0.0, 0.0, 700312.0, 4.46e-4, 0.0, true)]
+        [InlineData(700000.0, 0.0, 0.0, 700000.0, 4.46e-4, 90.0, true)]
+        public void OrbitChange_InLowOrbit_IgnoresTheStepOfASwitch_SeesAPush(
+            double smaBefore, double eccBefore, double argBefore,
+            double smaNow, double eccNow, double argNow, bool expected)
+        {
+            ParsekFlight.PostSwitchOrbitSnapshot Low(double sma, double ecc, double arg)
+                => new ParsekFlight.PostSwitchOrbitSnapshot
+                {
+                    IsValid = true, BodyName = "Kerbin", SemiMajorAxis = sma, Eccentricity = ecc,
+                    Inclination = 0.0895244, LongitudeOfAscendingNode = 136.749, ArgumentOfPeriapsis = arg,
+                    GravParameter = 3.5316e12, Speed = 2246.1, PhysicsStepSeconds = 0.02,
+                };
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                Low(smaBefore, eccBefore, argBefore), Low(smaNow, eccNow, argNow)));
+        }
+
+        // catches: the step of a switch made low counted after the ship climbed, where the same change
+        // of the elements is worth more than the weaker gravity (and the reverse); or a push of 1 m/s
+        // at the far end no longer counted.
+        [Theory]
+        [InlineData(700e3, 0.072, true, 11988e3, false)]
+        [InlineData(700e3, 0.072, true, 2000e3, false)]
+        [InlineData(11988e3, 0.0005, false, 700e3, false)]
+        [InlineData(11988e3, 1.0, false, 700e3, true)]
+        [InlineData(11988e3, 1.0, false, 11988e3, true)]
+        public void OrbitChange_IsJudgedWhereItHappened_NotOnlyWhereTheShipIsNow(
+            double pushRadius, double push, bool radialPush, double radiusNow, bool expected)
+        {
+            const double mu = 3.5316e12, rp = 700e3, ra = 12000e3;
+            double sma = (rp + ra) / 2, e = (ra - rp) / (ra + rp), h = Math.Sqrt(mu * sma * (1 - e * e));
+            double SpeedAt(double a, double r) => Math.Sqrt(mu * (2 / r - 1 / a));
+            // In the orbital plane, periapsis along x: position and velocity at the push.
+            double cosNu = Math.Max(-1.0, Math.Min(1.0, (h * h / (mu * pushRadius) - 1) / e));
+            double nu = Math.Acos(cosNu), vr = mu / h * e * Math.Sin(nu), vt = h / pushRadius;
+            if (radialPush) vr += push; else vt += push;
+            double h2 = pushRadius * vt, sma2 = 1 / (2 / pushRadius - (vr * vr + vt * vt) / mu);
+            double er = h2 * vt / mu - 1, et = -h2 * vr / mu;
+            double ex = er * Math.Cos(nu) - et * Math.Sin(nu), ey = er * Math.Sin(nu) + et * Math.Cos(nu);
+            ParsekFlight.PostSwitchOrbitSnapshot At(double a, double ecc, double arg, double r)
+                => new ParsekFlight.PostSwitchOrbitSnapshot
+                {
+                    IsValid = true, BodyName = "Kerbin", SemiMajorAxis = a, Eccentricity = ecc,
+                    ArgumentOfPeriapsis = arg, GravParameter = mu, Speed = SpeedAt(a, r),
+                    PhysicsStepSeconds = 0.02,
+                };
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                At(sma, e, 0, pushRadius),
+                At(sma2, Math.Sqrt(ex * ex + ey * ey), Math.Atan2(ey, ex) * 180 / Math.PI, radiusNow)));
+        }
+
+        // catches: a plane change or a periapsis turn no longer noticed.
+        [Fact]
+        public void OrbitChange_StillSeesAPlaneChangeAndAPeriapsisTurn()
+        {
+            Assert.True(ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                SunOrbit(2.5e10), SunOrbit(2.5e10, inc: 0.02)));
+            Assert.True(ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                SunOrbit(2.5e10, ecc: 0.01, inc: 3), SunOrbit(2.5e10, ecc: 0.01, inc: 3, arg: 0.02)));
+        }
+
         // catches: the passive rules not wired, or wired after the measurement they guard, or
         // reaching tracked members.
         [Fact]

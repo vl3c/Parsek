@@ -22,6 +22,28 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SUN-ORBIT-COAST-STARTS-A-RECORDING~~: a ship that only coasts on a round orbit, a level one or round the Sun starts a recording by itself [FILED and FIXED 2026-12-24 from lane SUN-1 `2026-12-24_0811`, branch `fix-round-orbit-auto-record`; recorder, auto-record after a switch, medium]
+
+Seen: a ship put on a round level Sun orbit of 25,000,000 km. `Post-switch orbit baseline moved to
+the new body` and, 4 ms later, `Post-switch trigger accepted ... trigger=OrbitChange
+decision=StartFreshRecording`, with nobody touching the ship.
+
+Cause. `HasMeaningfulOrbitChange` compared the elements with fixed limits: 5 m of semi-major axis,
+1e-6 of eccentricity, 0.01 degree of LAN and of argument of periapsis. The periapsis of a round
+orbit and the node of a level one point anywhere, round any body, which is most likely what SUN-1
+met (that build logged no elements). In a low orbit the eccentricity did the same: when the active
+ship changes, every loaded ship's orbit steps by about half a physics step of gravity (0.07 m/s in
+low Kerbin orbit, eccentricity 3.1e-5). In lane DKN-4 (`2026-12-23_0051`, `2026-12-23_0633`) three
+idle ships started `OrbitChange` 41 ms after their baseline that way.
+
+Fix. The plane is compared as a direction. The size (semi-major axis) and the shape (eccentricity
+and periapsis as one vector) also have to be worth a change of speed: 1 mm/s, and one physics step
+of the local gravity (0.14 m/s in low Kerbin orbit), both where the baseline was taken and where the
+ship is now, because a step taken low is worth more by the same measure once the ship has climbed.
+Smaller pushes of engines, RCS and staging have their own triggers. The values are in the log when
+it fires (`Post-switch orbit change: pid= from=(...) to=(...)`). `PostSwitchPassiveChangeTests`;
+SUN-1 requires `startrecording ... already=false`.
+
 ## ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN: changing "every N loops" on a running supply route to a moon delivers its last run a second time, at once [FILED 2026-12-24 from the dry run of lane IR-18; computed with the production tick, not looked at in the game; routes, high]
 
 Every press of + or - in the Logistics window's Every cell delivers one full run within a tick, dated at the last dock, with no ship at the station: 1 to 2 and back pays twice, on a route from the Space Center out of nothing. `RouteCadence.ApplyMultiplier` sets the cursors to -1 and marks the seed pending, so the newest dock, already delivered, is owed again under a new cycle id that the duplicate check cannot see. A route on transfer windows (Duna) does not: it re-baselines to the current dock cycle, for exactly this reason (its comment, "M5 D3 / review C4"); a route on a station ladder keeps its cursors. Left are the routes on the zero-drift launch list (to a moon) and the flat clock (`RouteCadenceTests`). The M5 plan accepted "one immediate fire" there; the owner's later rule is that cargo arrives when the ship that is drawn docks.
