@@ -66,7 +66,7 @@ namespace Parsek
             {
                 EarlierLoopRun earlier = kv.Value.EarlierRun;
                 if (earlier != null && previous.UnitsByOwner.TryGetValue(kv.Key, out LoopUnit was)
-                    && was.EarlierRun == null
+                    && (was.EarlierRun == null || was.EarlierRun.UntilUT < earlier.UntilUT)
                     && was.PhaseAnchorUT == earlier.Unit.PhaseAnchorUT && was.CadenceSeconds == earlier.Unit.CadenceSeconds)
                     handedOver.AddRange(kv.Value.MemberIndices);
             }

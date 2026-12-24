@@ -81,7 +81,7 @@ Design and player docs:
   routes carry no money; 10.7 time warp, as built.
   PDF: `docs/pdf/parsek-logistics-supply-routes-design.pdf` (rebuild owed, todo D4).
 - `docs/dev/design-mission-phasing-alignment.md` 5.5 to 5.9: the live station lock, the owner's
-  looped docking decisions, the live approach, the loop stop and the route hold (numbers and
+  looped docking decisions, the live approach, a loop whose station moved and the route hold (numbers and
   messages).
 - `docs/parsek-ghost-trajectory-rendering-design.md` 7.10.1: the looped station dock as drawn.
 - `docs/parsek-missions-design.md` 6.1 / 7.3: the route span floor and member clip.
@@ -365,10 +365,10 @@ Looped missions:
 
 Loops, stations and layout (2026-12-10 to 12-12):
 
-- The stop is REPLACED for loops 2026-12-24 (5.2), still what the game does: looped docking to another mission's station waits for the live station,
-  approaches it live, and stops while the station is off its recorded orbit (position within about 500 m scaled by orbit,
-  speed within 2 m/s); routes hold the same way, with one paused and one resumed screen message
-  each (wording: phasing doc 5.8 and 5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
+- Looped docking to another mission's station is timed by the live station and approaches it live while it is on
+  its recorded orbit (position within about 500 m scaled by orbit, speed within 2 m/s). The stop outside those
+  limits was replaced 2026-12-24 (5.2): the loop goes on with recorded ghosts, without a message (phasing doc 5.8).
+  Routes hold, with one paused and one resumed screen message (5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
 - 2026-12-12 18:27Z: no second Fable review of the looped-docking PRs ("I agree with the 'No'"),
   which settles the owner's 2026-12-11 request for a full review of every PR; the review of
   2026-12-12 ran and its fixes are #3168 and #3172.

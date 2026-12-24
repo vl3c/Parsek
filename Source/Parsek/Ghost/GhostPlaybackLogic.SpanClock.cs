@@ -270,6 +270,23 @@ namespace Parsek
                 (Launches as SteppedLaunches)?.Bind(this);
             }
 
+            private LoopUnit(in LoopUnit from, LoopStationApproachPlan stationApproach, uint[] stationsAsRecorded)
+            {
+                this = from;
+                StationApproach = stationApproach;
+                StationsAsRecorded = stationsAsRecorded;
+            }
+
+            /// <summary>This unit, on the same clock, with other station approaches. Pure.</summary>
+            internal LoopUnit WithStationApproach(LoopStationApproachPlan stationApproach)
+                => new LoopUnit(this, stationApproach, StationsAsRecorded);
+
+            /// <summary>The stations this loop flies to as its recordings left them, the real ones being
+            /// elsewhere (<see cref="StationsAsFlown"/>); null for none and for a route. Runtime-only.</summary>
+            internal uint[] StationsAsRecorded { get; }
+
+            internal LoopUnit WithStationsAsRecorded(uint[] pids) => new LoopUnit(this, StationApproach, pids);
+
             /// <summary>When this unit launches, whichever schedule times it. A new reader asks this,
             /// not <see cref="RelaunchSchedule"/>, <see cref="ReaimSchedule"/> or <see cref="MoonLaunch"/>.
             /// Runtime-only, never persisted.</summary>
@@ -1023,6 +1040,22 @@ namespace Parsek
 
             /// <summary>Number of distinct units in this set.</summary>
             internal int Count => unitsByOwner.Count;
+
+            /// <summary>The stations the loop that draws recording <paramref name="recordingId"/> of
+            /// <paramref name="committed"/> flies to as its recordings left them, the real ones being elsewhere
+            /// (<see cref="LoopUnit.StationsAsRecorded"/>): none of ITS ghosts is placed beside a real one. Another
+            /// flight to the same station has its own answer. Null for none.</summary>
+            internal uint[] StationsAsRecordedFor(string recordingId, IReadOnlyList<IPlaybackTrajectory> committed)
+            {
+                if (string.IsNullOrEmpty(recordingId) || committed == null)
+                    return null;
+                foreach (LoopUnit unit in unitsByOwner.Values)
+                    if (unit.StationsAsRecorded != null)
+                        foreach (int i in unit.MemberIndices)
+                            if (i >= 0 && i < committed.Count && committed[i]?.RecordingId == recordingId)
+                                return unit.StationsAsRecorded;
+                return null;
+            }
 
             /// <summary>True if the given committed index is a member of any unit.</summary>
             internal bool IsMember(int index)
@@ -3252,8 +3285,8 @@ namespace Parsek
             TryExtendRenderIntoFall(
                 unit, i, liveUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref loopUT);
 
-            // Station approach (looped station dock, owner ruling Q4: the ghost docks and
-            // disappears): the members after the dock, and a timing-only carrier docked early, are
+            // Station approach (looped station dock: the ghost docks and disappears until it
+            // undocks): the docked pair, and a timing-only carrier docked early, are
             // hidden while the live station exists, the flight engine's own rule
             // (IsUnitMemberHiddenByStationApproach), so no map, Tracking Station or Space Center
             // surface draws them beside the live station. Inert on a unit with no plan.

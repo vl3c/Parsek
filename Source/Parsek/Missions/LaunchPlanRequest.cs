@@ -17,6 +17,9 @@ namespace Parsek
         /// <summary>The trip whose stations time the launches; null when none does
         /// (<see cref="TripTiming.Deciding"/>).</summary>
         public MissionTrip Trip;
+        /// <summary>Why a loop between two stations is not timed by them, as a
+        /// <see cref="LaunchRefusals"/> word; null for every other flight.</summary>
+        public string TripRefusal;
 
         public IReadOnlyList<Recording> Committed;
         /// <summary>The unit's members as committed-list indices, by start; the first is the
