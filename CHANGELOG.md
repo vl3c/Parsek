@@ -341,6 +341,12 @@ Not released yet.
   before the dock. (ROUTE-RETURN-TO-START-STATION-OLD-PHASE)
 - **The map icon of a looped ship beside a station now stays with the ship,** no longer up to
   1,400 km away. (LOOP-MAP-MARKER-OFF-BESIDE-A-STATION)
+- **The map icon of a loop or route ship on its way to a moon or planet now stays on the ship,**
+  not on the path it was recorded on. (MAP-MARKER-OFF-THE-AIMED-COAST)
+- **A ghost's map icon and line no longer vanish for a moment where a burn ends** and its orbit
+  begins. (GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END)
+- **A ghost that leaves a tiny moon at high speed no longer jumps far away** until it is out of that
+  moon's space. (GHOST-FAST-ESCAPE-FROM-A-TINY-MOON)
 - **Watching a looped ship from afar now follows it through its waits,** at a planet's edge and
   while it circles toward a station. (FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT)
 - **A loop that docks with a station from its own flight now docks at the real one,** not 5 to 32 km
