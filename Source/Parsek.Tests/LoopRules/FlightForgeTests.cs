@@ -99,7 +99,7 @@ namespace Parsek.Tests.LoopRules
         // The product makes a route only of a flight that starts on the launch pad or takes its cargo on at a station and
         // brings it to another one.
         private static readonly string[] NoRouteOrigin =
-            { "mun-ground-station", "mun-station-landing", "kerbin-station-duna-direct-landing",
+            { "mun-ground-station", "mun-station-landing", "kerbin-station-landing", "kerbin-station-duna-direct-landing",
                 "mun-ground-duna-station", "mun-orbit-duna-station-landing" };
 
         // Reads: the same calls the game makes for a looped mission and a supply route of a recorded flight.
@@ -124,7 +124,8 @@ namespace Parsek.Tests.LoopRules
             ReaimMissionPlan c = Classify(f.Committed, f.Tree);
             line += ", classify " + (c.Supported ? "yes" : "no (" + c.Reason + ")");
             if ((entry.Sections.Contains("planet-to-planet") || entry.Sections.Contains("station-to-planet") || entry.Sections.Contains("planet-to-far-moon"))
-                && !entry.Sections.Contains("moon-to-planet"))
+                // One that goes on or comes back is planet-to-planet only as far as its route goes.
+                && !entry.Sections.Contains("moon-to-planet") && !entry.Sections.Contains("fits-no-rule"))
                 Assert.True(c.Supported, "classify: " + c.Reason);
 
             LoopFlight route = LoopFlight.FromStore(world, name).AsRoute();
@@ -144,10 +145,13 @@ namespace Parsek.Tests.LoopRules
         {
             Assert.True(trip.Problem == null, "trip: " + trip.Problem);
             var flown = f.Itinerary.Where(e => e.Kind == ForgedEventKind.Dock).Select(e => e.StationPid).ToList();
-            var read = trip.Stops.Where(s => !s.OnGround).Select(s => s.StationPid).ToList();
+            var read = trip.Stops.Select(s => s.StationPid).ToList();
+            foreach (MissionTripStop s in trip.Stops)
+                Assert.Equal(f.Stations.Single(x => x.Pid == s.StationPid).OnGround, s.OnGround);
             if (f.Itinerary[0].Kind == ForgedEventKind.Dock)
             {
                 Assert.Equal(flown[0], trip.StartStationPid);
+                Assert.Equal(f.Stations[0].OnGround, trip.StartOnGround);
                 flown.RemoveAt(0);
             }
             // A second visit with a landing between reads as one more dock at the same stop.

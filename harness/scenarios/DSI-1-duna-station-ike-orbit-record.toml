@@ -8,7 +8,8 @@ id = "DSI-1-duna-station-ike-orbit-record"
 # THE WHOLE FLIGHT, one tree: ground at Kerbin -> Duna -> dock with `Depot Station Duna I`
 # (cargo delivered, UT 72353218.8) -> undock (UT 72353267.2) -> IKE -> ORBIT ROUND IKE.
 # Everything up to the undock is the owner's own recorded flight (`interbody-route-recorded`,
-# tree 3daf0cff); this lane flies only the part in capitals.
+# tree 3daf0cff); this lane flies only the part in capitals. LIVE-PROVEN 2026-12-24:
+# `2026-12-24_0623` PASS on attempt 2, harvested (18 recordings).
 #
 # IT IS B36 WITH ANOTHER HOST: `duna-depot-undocked` (harness/tools/build_duna_depot_undocked.py),
 # that save at UT 72353500 with that one flight in it, for B17's `duna-direct-recorded`. Same
@@ -29,9 +30,9 @@ id = "DSI-1-duna-station-ike-orbit-record"
 # both sides. The Poodle's corrections use the throttle B30 / B46 flew this stage with.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-24, NEVER FLOWN. Carries the owner's recorded Kerbin -> Duna supply flight on to Ike: from the host `duna-depot-undocked` (just undocked from Depot Station Duna I) the committed tree is taken up again and B36's machine flies the hop to an Ike orbit. One recorded flight then reads ground, docked delivery round another planet, that planet's moon. Produces the `duna-station-ike-recorded` fixture (plan-routes-1-0-6 T5.0d)."
+description = "Carries the owner's recorded Kerbin -> Duna supply flight on to Ike: from the host `duna-depot-undocked` (just undocked from Depot Station Duna I) the committed tree is taken up again and B36's machine flies the hop to an Ike orbit. One recorded flight then reads ground, docked delivery round another planet, that planet's moon. Produces the `duna-station-ike-recorded` fixture (plan-routes-1-0-6 T5.0d)."
 instanceProfile = "stock-minimal"
-tags = ["DSI-1", "ike", "duna", "moon", "station", "orbit-start", "cross-soi", "capture", "tree-continuation", "commit-in-foreign-soi", "pending-flight"]
+tags = ["DSI-1", "ike", "duna", "moon", "station", "orbit-start", "cross-soi", "capture", "tree-continuation", "commit-in-foreign-soi", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-depot-undocked"
@@ -137,10 +138,10 @@ supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
-# Report-only until the first green flight is read.
+# As flown, report-only.
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
-recordings     = { min = 13, max = 22 }
+recordings     = { min = 18, max = 18 }
 branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
 
 [runtime]
