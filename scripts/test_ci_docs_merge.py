@@ -203,11 +203,11 @@ class DecideTests(unittest.TestCase):
         path = "docs/dev/done/todo-and-known-bugs-v11.md"
         self.assertEqual(dm.decide("h", "base", self.doc_merge(path, base, ours, theirs, merged))[0], "skip")
 
-    def test_a_recounted_lane_total_skips(self):
-        # Both sides added a lane (3 -> 4 each); the merge says 5. The harness job checks the number.
-        head = "## Test cases (all %d committed scenarios)\n## Rest\n"
+    def test_a_branch_with_the_old_lane_total_skips(self):
+        # The branch recounted (3 -> 4) while main dropped the total from the heading.
+        head, new = "## Test cases (all %d committed scenarios)\n## Rest\n", "## Test cases\n## Rest\n"
         path = "docs/dev/autotest-status.md"
-        ops = self.doc_merge(path, head % 3, head % 4, head % 4, head % 5)
+        ops = self.doc_merge(path, head % 3, head % 4, new, new)
         self.assertEqual(dm.decide("h", "base", ops)[0], "skip")
 
     def test_a_doubled_or_dropped_lane_total_runs(self):
@@ -236,6 +236,11 @@ class DecideTests(unittest.TestCase):
     def test_a_deleted_doc_runs(self):
         ops = self.doc_merge("docs/dev/autotest-status.md", "## A\n", "## A\n", "## A\n", None)
         self.assertEqual(dm.decide("h", "base", ops)[0], "run")
+
+    def test_a_doc_the_base_deleted_skips(self):
+        # The branch had edited it (docs/dev/flight-profiles.md, 2026-12-24).
+        ops = self.doc_merge("docs/dev/flight-profiles.md", "a\n", "b\n", None, None)
+        self.assertEqual(dm.decide("h", "base", ops)[0], "skip")
 
     def test_an_ordinary_commit_runs(self):
         ops = FakeOps({"h": ["g"]}, green={"g"})
