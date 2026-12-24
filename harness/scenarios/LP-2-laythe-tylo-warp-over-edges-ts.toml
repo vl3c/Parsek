@@ -1,0 +1,137 @@
+schema = 1
+id = "LP-2-laythe-tylo-warp-over-edges-ts"
+# =====================================================================================
+# A LOOPED FLIGHT FROM LAYTHE TO TYLO FLIES OVER BOTH EDGES UNDER TIME WARP, AND OVER THE SECOND IN THE
+# TRACKING STATION. AUTHORED 2026-12-24, NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 7): the launch waits until the moons stand as recorded.
+# Laythe circles Jool four times for one orbit of Tylo, so one Tylo orbit is the step. V44M switches this
+# loop on and quits. Laythe is the fastest moon in the game (3.2 km/s round Jool): a launch one
+# second off is a step of 3.2 km.
+#
+# HOST: B44's `laythe-tylo-recorded`: one row, from a parking orbit round Laythe to one round Tylo.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these
+# steps dry over the unit the real builder makes of this fixture, puts the drawn orbits past the real
+# crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
+# when they move.
+#
+# WHAT IT PROVES:
+#   1. Launch 0: a ship WARPED over an edge (up to 50x, never a jump) changes bodies with no step, at
+#      Laythe and at Tylo.
+#   2. Launch 1: Laythe's edge again, and Tylo's in the Tracking Station.
+# READ, NOT GATED: Tylo's ratio, modelled 0.0006 and 0.0011.
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7 (aimed paths between moons). The stops stay, the
+# crossings must stay clean.
+# A RED MEANS: `verdict=jump`, a moon missed; `unmeasured`, a warped frame that skipped the edge by more
+# than the census can read across.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: V44M switches this loop on and quits.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "once", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 240 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. Loops B44's recorded flight from Laythe to Tylo (laythe-tylo-recorded): launch 0 flies over both edges in time warp on the map, launch 1 over Tylo's in the Tracking Station, and no edge shows a step."
+instanceProfile = "stock-minimal"
+tags = ["LP-2", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "time-warp", "tracking-station", "laythe", "tylo", "jool", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/laythe-tylo-recorded"
+injectedRecordings = "none"
+craft              = []
+# Stock's new-game intro locks time warp in the Tracking Station: the stage step ends it in the staged copy.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "31e761fd179a43d3a27d5d7282af5324", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from Laythe.
+  { cmd = "StartLoopPlayback", args = { tree = "31e761fd179a43d3a27d5d7282af5324" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: over the edge Laythe to Jool in time warp, 240 s on each side.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+15420}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+15900}", maxRate = "50" }, expect = "OK", budget = 300 },
+  # Launch 0: over the edge Jool to Tylo in time warp, 240 s on each side.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+184007}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+184487}", maxRate = "50" }, expect = "OK", budget = 300 },
+  # The next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "31e761fd179a43d3a27d5d7282af5324" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Laythe to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+15600}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+15612}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+15840}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+15852}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1, 60 s before the edge Jool to Tylo, and over it in the Tracking Station.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+184187}" }, expect = "OK", budget = 300 },
+  # The loads are refused while a recorder runs.
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+184427}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["laythe", "tylo", "jool", "warp-rails", "scene-flight", "scene-ts", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=31e761fd179a43d3a27d5d7282af5324 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "PhaseLock APPLIED: mission='[^']*' tree=31e761fd179a43d3a27d5d7282af5324 [^\\r\\n]*zeroDrift=yes",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Laythe to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Tylo verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Laythe to=Jool verdict=clean ",
+  # In the Tracking Station.
+  "loadgame trackstation route: booting to TRACKSTATION save=",
+  "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
+  "loadgame complete scene=TRACKSTATION [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Jool to=Tylo verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "seam-crossing pid=[^\\r\\n]*verdict=unmeasured",
+  "seam-crossing pid=[^\\r\\n]*verdict=jump",
+  "PhaseLock SKIPPED: mission=",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

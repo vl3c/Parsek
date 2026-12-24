@@ -22,6 +22,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LOOP-MOON-TOUR-DRIFTS: a looped flight between two moons leaves one of them further behind on every launch, and a Mun to Minmus loop can wait 17 years [FILED 2026-12-24 from the headless replays of the recorded flights (`ReplayLaneModel`); computed, not looked at in the game; mission loops and supply routes, medium; plan-one-launch-planner.md step 7 replaces this timing]
+
+The launch schedule of a flight between two moons takes whole periods of one moon and lets the other slip as long as it stays inside its tolerance, which is about the width of that moon's sphere. How far the ghost then ends beside the moon, in spheres of it:
+
+- `vall-transfer-recorded` (Laythe to Vall, every Vall orbit): Laythe 0.0001 on launch 0, 0.050 after 2 Kerbin years, 0.249 after 10, 0.497 after 20, 0.994 after 40, 1.242 (a `jump`) after 50. Vall stays at 0.0002. Two Laythe orbits are 0.33 s short of one of Vall, and nothing takes it back.
+- `vall-tylo-recorded` and `laythe-tylo-recorded`: Tylo 0.179 and 0.232 after 10 years, 0.709 and 0.923 after 40.
+- `mun-minmus-recorded`: the Mun 0.162 on launch 0, then 0.162 more on every launch, 0.972 on launch 5 (year 2.3). Launch 6 comes at +177,756,236 s, 17 Kerbin years after launch 5, and is 0.904 off. `minmus-mun-recorded` reads the same 0.162 a launch.
+- `jool-tour-recorded` (Kerbin, Laythe, Vall, Tylo): the wait at Jool's edge keeps Vall (0.0004) and loses Laythe by 0.082 and Tylo by 0.058 a launch: 0.491 and 0.350 on launch 5. These read `jump`.
+- `jool-laythe-bop-recorded`: no wait for the moons at all; Laythe is 13.7, 9.4 and 7.3 spheres away on launches 0 to 2, Bop 205, 98 and 124.
+
+Lane LP-3 reads the first line in the game on launch 0 and after ten years.
+
 ## ~~COLLECT-LOGS-IGNORES-THE-RUN-COPY~~: after a flight that does not pass, the harness collects from the dev KSP install instead of the flown one [FILED 2026-12-23 from MRW-14 `2026-12-23_1659`; FIXED 2026-12-24, branch `collect-logs-run-copy`; test harness, low]
 
 - Cause: `run.py` hands `scripts/collect-logs.py --ksp-dir` a private copy of the run's logs and save. `find_ksp_dir` took a folder only when it holds `KSP_x64_Data/Managed/Assembly-CSharp.dll`, which that copy does not, so it went on to `KSPDIR` or the dev install: `ERROR: Save directory not found` when that has no save of the name (RACE-8 `2026-12-24_0207`, RCI-4 `2026-12-24_0217`, RDK-7 `2026-12-24_0216`), and the wrong logs with no error when it has one.
@@ -30,13 +42,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END~~: a far watch of a looped mission's dropped stage stands at the end of its path at once [FILED 2026-12-23 from lane V3S `2026-12-23_1551`, FIXED 2026-12-24 (1.0.6), flight owed (lane FW-39); far watch, low]
+## ~~FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END~~: a far watch of a looped mission's dropped stage stands at the end of its path at once [FILED 2026-12-23 from lane V3S `2026-12-23_1551`, FIXED 2026-12-24 (1.0.6), lane FW-39 green; far watch, low]
 
 - Seen: the lane's watch took the dropped stage #3 of the loop; the follow read its clock as the game's (`playbackUT=169166328.84 endUT=66368967.29`) and held it at its end from the first tick, while the ghost flew on.
 - Cause: `WatchModeController.ResolveWatchPlaybackUT` knew a mission member's clock and a recording's own loop. A dropped stage has neither: the engine draws it on its parent's clock (`TryUpdateLoopSyncedDebris`). The near watch's entry sync and the W list's body test read the same wrong clock.
 - Fix: `GhostPlaybackEngine.TryResolveLoopRiderPlaybackUT` (`GhostPlaybackEngine.LoopRiderClock.cs`), built from the helpers the renderer now shares (shown part of the parent, copies per launch, span clock, fall after the mission's end); the ghost census asks it too and lost its own copy of the rule. Tests `FarWatchLoopedDebrisClockTests` compare it with the UT the renderer draws, on `duna3-landing-stock` too.
 - Second half, found by FW-39's first flight (`2026-12-24_0304`): the watch ended 6 ms after it began (`left the loop unit`), because the two places that ask whether a watched row still loops looked at the stage, which is never a member. Both now ask `GhostPlaybackEngine.LoopClockOwnerOf` / `IsDrawnByALoop`: the looping parent answers for its stage, and the watch still ends when the parent leaves the loop.
-- Reach: corrected 2026-12-24. The Recordings row's W button is off for a dropped stage (`RecordingsTableUI.IsWatchButtonEnabled`) and the W cycle passes over one, so the far watch reaches it only through the lanes' `FarWatch op=start rec=<recording id>`. Lane `FW-39-far-watch-looped-dropped-stage` (flown once, green flight owed) uses it on the booster of a looped launch, `bdock-relative-recorded`.
+- Reach: corrected 2026-12-24. The Recordings row's W button is off for a dropped stage (`RecordingsTableUI.IsWatchButtonEnabled`) and the W cycle passes over one, so the far watch reaches it only through the lanes' `FarWatch op=start rec=<recording id>`. Lane `FW-39-far-watch-looped-dropped-stage` (green `2026-12-24_0352`) uses it on the booster of a looped launch, `bdock-relative-recorded`.
 
 ---
 
@@ -228,14 +240,14 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~LOOP-TIMED-FROM-REPLACED-ATTEMPT~~: after a Re-Fly the loop timing, the Missions tab and the Mission Log still use the replaced attempt [FILED 2026-12-22 from the project review, findings MIS-1 and MIS-2; FIXED 2026-12-24 (1.0.6), flight owed; missions, low-medium]
+## ~~LOOP-TIMED-FROM-REPLACED-ATTEMPT~~: after a Re-Fly the loop timing, the Missions tab and the Mission Log still use the replaced attempt [FILED 2026-12-22 from the project review, findings MIS-1 and MIS-2; FIXED 2026-12-24 (1.0.6), lane LX-3 green; missions, low-medium]
 
 - What: a looped mission waits for minutes when the lost attempt was the longest part. The tab still says Destroyed; the log shows a second Launch and the old crash.
 - Cause: `MissionLoopUnitBuilder.ComputeTrimmedMemberWindows`, `MissionStructureBuilder.Build` and `MissionEventDigest` (about 181, 408) do not drop superseded recordings.
 - Proof: tests `MIS-1`, `MIS-2` (fixture `refly-split-crewed-merged`).
 - Fix: one filter step, `MissionCountingFlight`, built from the raw structure and the merged supersede rows (the predicate playback hides by; a running Re-Fly has no row, so it changes nothing before its merge). The loop takes its members and riders from it and is timed by it, and the rows of a looping tree are in `BuildSignature` (a tree no row touches keeps its signature). The Missions tab, the Log and the digest read the same step and show one `Flown again from here` where the new attempt starts. `MissionStructureBuilder.Build` and every interval key stay raw, so saved unticked boxes and route keys keep their meaning. A probe or lander that left the replaced attempt and was not flown again stays in the mission.
 - Routes: a route whose loop gets a shorter interval this way owes no launch the new clock would have flown since its last delivery (`RouteLoopClock.OldestCursorAfterClockChange`; before it, such a route was paid for all of them at once on the first load).
-- Tests: `MissionCountingFlightTests`, `MissionReflownFixtureTests`. Lane `LX-3-loop-after-merged-refly` (authored 2026-12-24 on `refly-split-crewed-merged`, green flight owed) plays one loop run past the re-flight; `ReflightLoopLaneSpecTests` checks its numbers and patterns against the real loop unit.
+- Tests: `MissionCountingFlightTests`, `MissionReflownFixtureTests`. Lane `LX-3-loop-after-merged-refly` (on `refly-split-crewed-merged`, green `2026-12-24_0349`) plays one loop run past the re-flight; `ReflightLoopLaneSpecTests` checks its numbers and patterns against the real loop unit.
 - Left: `LOOP-PARTNER-REFLOWN-NOT-FOLLOWED`.
 
 ---

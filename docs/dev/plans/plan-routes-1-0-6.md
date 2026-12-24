@@ -175,11 +175,11 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 
 | Task | Item | Lane | Waits on |
 |---|---|---|---|
-| T5.0a | fixture | Record a depot-and-two-stations fixture (RDK-0 pattern: a recording lane, harvested at once and committed) | a PC turn |
+| T5.0a | fixture | Record a depot-and-two-stations fixture. DROPPED 2026-12-24: STY-1's `station-trio-recorded` holds it, and its reader T5.12 is green on it (LSD-18) | none |
 | T5.0b | fixture | Record a three-station fixture (two station stops) for T2.6 (the A to B to C route) and B13 if one fixture serves both. DONE 2026-12-23: `STY-1-three-station-stay-record` on the new host `station-trio-rcs-lko` (load at A, deliver at B, three laps docked there on rails, a one-lap flight to Station C 8 km behind, the rest delivered at C), harvested into `station-trio-recorded` | a PC turn |
 | T5.0c | fixture | Record a station stay of several orbits for T3.3. DONE 2026-12-23: `STY-0-station-stay-round-trip-record` (load at A, deliver at B on the same orbit, five laps docked on rails, a one-lap return, cargo at A again), harvested into `station-stay-recorded` | a PC turn |
-| T5.0d | fixture | Record an interplanetary flight with a docked stop for T3.4 | a PC turn |
-| T5.0e | fixture | Record a pad-launched miner under Parsek for T5.11 | a PC turn |
+| T5.0d | fixture | Record an interplanetary flight with a docked stop for T3.4: lanes DSL-1 (goes on to land on Duna) and DSI-1 (goes on to Ike), authored 2026-12-24, both from `duna-depot-undocked`; DSS-1 (docks with a second Duna station, `duna-second-station`), authored the same day | first flights |
+| T5.0e | fixture | Record a pad-launched miner under Parsek for T5.11: lane MINE-17, authored 2026-12-24, which also proves T5.11's clamp in the same flight | first flight |
 | T5.0f | fixture | Record two stations on different orbits round Kerbin with a recorded whole-lap phasing coast between them (and a direct-hop flight) for T2.4 and T2.5. The phasing flight: DONE 2026-12-20, `PHC-0-station-phasing-coast-record` green `2026-12-20_1335`, harvested into `station-phasing-recorded` (T2.4 can start). The direct-hop flight for T2.5: DONE 2026-12-22, `PHC-1-station-direct-coast-record` green `2026-12-22_0559`, harvested into `station-direct-recorded` | nothing |
 | T5.1 | B1, A3 | LSD-5 green (trimmed route between two stations, origin hold): DONE 2026-12-19 `2026-12-19_1702` | T2.0b |
 | T5.2 | B2 | A station route that holds when either station moves and resumes when it is back (start half: LSD-5 green; destination half: LSD-6 hold half): DONE, LSD-6 hold half green `2026-12-20_0001` | T2.1a |
@@ -188,13 +188,13 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.5 | B5 | Watch and Go to on a route row. DONE: lane RVR-30 green 2026-12-23 (`_1417`) | nothing |
 | T5.6 | B6, A2 | Route ship seen docking as the cargo lands, destination loaded (LSD-6's last phase): DONE, in LSD-10, green `2026-12-20_1047` | T2.3 |
 | T5.7a | B7 | Duna route through real warp to a real delivery, gated | solver W1 landing step, T1.7, T1.2b |
-| T5.7b | B7 | A Minmus depot route | T1.2b |
+| T5.7b | B7 | A Minmus depot route. Recorded in two flights: MDK-0 (AUTHORED 2026-12-24, never flown) brings a ship with a free port into Minmus orbit; a station built onto its port by `build_second_station.py` then docks by drift (MDK-1, written after the first harvest) | T1.2b |
 | T5.7c | B7 | A Duna or Ike station route | T5.7a, T2.3 |
 | T5.7d | B7 | A career twin of the inter-body fixture | T5.7a |
 | T5.8 | B8 | A linked round-trip pair dispatching in turn ("every N loops" cadence live) | T1.2b; a fixture may be owed |
 | T5.9 | B9 | Routes on the modded installs: re-fly MC-6 and the route lanes of RVR-7, IR-5 and LSD-1 on `modded-compat` and `modded-restock`, and RVR-7 plus one station lane on `steam-mirror` (the copy of the owner's game) | T1.2b, so the pins hold |
 | T5.10 | B10 | Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route. The F9 and cold-load half: DONE, green `2026-12-23_0941`, `LSD-17-route-orbital-f9-and-cold-load`, on LSD-10's host with no jump. Rewind and Re-Fly: not started | a PC turn for LSD-17; the rest: T1.2b, T2.3 (or pins timing does not move), T6.3 for any lane that jumps |
-| T5.11 | B11 | The clamp half of the mining start | T5.0e |
+| T5.11 | B11 | The clamp half of the mining start: lane MINE-17, authored 2026-12-24 | first flight |
 | T5.12 | B12 | Depot route with two delivering stops (depot loss equals the stations' gain). DONE: lane LSD-18 green 2026-12-23 | T5.0a |
 | T5.13 | B13 | Multi-stop route whose middle stop is a foreign station. DONE: lane LSD-18 green 2026-12-23 | T5.0b |
 | T5.14 | GUI-26, V18T, V18M | Re-fly the lanes still owed a flight | nothing |

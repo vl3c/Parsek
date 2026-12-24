@@ -420,6 +420,7 @@ namespace Parsek.Tests
         {
             "dres-orbit-recorded f0c17a69 ELIGIBLE",
             "duna-aerocapture-recorded 70723b19 ELIGIBLE",
+            "duna-depot-undocked 3daf0cff ELIGIBLE", // the interbody flight below, alone in its save
             "duna-direct-landing-recorded d7c1c298 ELIGIBLE",
             "duna-direct-recorded ccb5e4af ELIGIBLE",
             "duna-ike-recorded ccb5e4af ELIGIBLE",
@@ -428,6 +429,7 @@ namespace Parsek.Tests
             "duna-long-park-landing-recorded 5d738093 ELIGIBLE",
             "duna-one-recorded 1ccdb192 ELIGIBLE",
             "duna-park-recorded ced78481 solar-park",
+            "duna-second-station 3daf0cff ELIGIBLE", // duna-depot-undocked's flight again
             "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",
             "eve-gilly-recorded 16af6b5e launch-moon", // 54 minutes inside the Mun's SOI on the way out
             "eve-orbit-recorded 16af6b5e launch-moon", // the same flight

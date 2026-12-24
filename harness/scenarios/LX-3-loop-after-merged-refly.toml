@@ -4,7 +4,7 @@ id = "LX-3-loop-after-merged-refly"
 # LX-3: A MISSION LOOPED AFTER ITS RE-FLY WAS MERGED IS TIMED BY AND SHOWS THE FLIGHT THAT COUNTS
 # (todo LOOP-TIMED-FROM-REPLACED-ATTEMPT, fixed 2026-12-24 by `MissionCountingFlight`).
 #
-# FLOWN ONCE 2026-12-24 (`2026-12-24_0302`), red on this spec's own last census pattern: the new attempt
+# LIVE-PROVEN 2026-12-24 (`2026-12-24_0349`). The first flight (`2026-12-24_0302`) was red on this spec's own last census pattern: the new attempt
 # was drawn until L + 110 and then left the drawing range of the pad at L + 113, so no `drawn` row came after
 # the mark. The pattern takes the row out of range too.
 # No lane loops a mission after its Re-Fly merged: RF-13 merges one and does not loop it, FXR-1 re-flies this host's ship and does not loop it.
@@ -44,7 +44,7 @@ tier = "operator"
 description = "On refly-split-crewed-merged (a Kerbal X whose lost attempt was flown again and merged) the mission is looped from a Jumping Flea on the pad. Gates that the loop leaves the lost attempt out, that the new attempt's ghost is drawn past the point of the re-flight, still played past the loss, and the lost one's never, and that the mission's Log has one Launch and one 'Flown again from here' row."
 instanceProfile = "stock-minimal"
 tags = ["LX-3", "player-loop", "loop-playback", "re-fly", "supersede", "missions-window", "structure-list", "kerbin", "sandbox", "editor-route",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-split-crewed-merged"

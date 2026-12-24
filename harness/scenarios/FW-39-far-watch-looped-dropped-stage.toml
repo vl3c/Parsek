@@ -4,9 +4,9 @@ id = "FW-39-far-watch-looped-dropped-stage"
 # FW-39: A FAR WATCH OF A STAGE A LOOPED MISSION DROPS MOVES WITH THE STAGE
 # (todo FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END, fixed 2026-12-24; found by lane V3S `2026-12-23_1551`).
 #
-# FLOWN ONCE 2026-12-24 (`2026-12-24_0304`), red on a real defect: the clock was right (`loopUT=78.27`), but
-# the watch ended 6 ms after it began, since the stage is no member of the loop itself. Fixed; re-flight
-# owed. No lane watches a dropped stage: V3S met one by accident, and since then
+# LIVE-PROVEN 2026-12-24 (`2026-12-24_0352`). The first flight (`2026-12-24_0304`) was red on a real defect: the clock was right (`loopUT=78.27`), but
+# the watch ended 6 ms after it began, since the stage is no member of the loop itself. Fixed.
+# No lane watches a dropped stage: V3S met one by accident, and since then
 # `FarWatch tree=` takes a ship first. `FarWatch rec=<recording id>` names any committed recording, a stage
 # too, so nothing new was needed in the seam.
 #
@@ -43,7 +43,7 @@ tier = "operator"
 description = "On bdock-relative-recorded a Kerbal X launch loops while another Kerbal X is flown in orbit; a far watch follows the booster 913d1313 from 3 s after it drops. Gates that the watch reads the booster's time from its looping parent's clock at both ends of the leg, that the drone stays beside the ghost, and that it is never held at the recording's end."
 instanceProfile = "stock-minimal"
 tags = ["FW-39", "player-loop", "far-watch", "watch-mode", "loop-playback", "debris", "kerbin", "sandbox",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-relative-recorded"
