@@ -42,7 +42,6 @@ namespace Parsek
         // InternalModel.Initialize: the turn from a part to its interior.
         private static readonly Vector3 PartToInteriorDegrees = new Vector3(90f, 180f, 0f);
 
-        private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         private readonly List<GhostCabinInstrument> instruments = new List<GhostCabinInstrument>();
         private readonly List<Figure> figures = new List<Figure>();
         private GameObject root;
@@ -91,6 +90,7 @@ namespace Parsek
             float started = Time.realtimeSinceStartup;
             // The copy is made under a switched-off parent, so none of its scripts ever wakes.
             root = new GameObject("ParsekCabin");
+            GhostAssetOwner.Attach(root); // while active, so that it frees the crew's skins with the cabin
             root.SetActive(false);
             root.transform.SetParent(InternalSpace.Instance.transform, false);
             root.transform.localPosition = PlaceInInternalSpace;
@@ -200,9 +200,6 @@ namespace Parsek
             viewerEye = null;
             instruments.Clear();
             figures.Clear();
-            for (int i = 0; i < owned.Count; i++)
-                if (owned[i] != null) UnityEngine.Object.Destroy(owned[i]);
-            owned.Clear();
             ParsekLog.Verbose(Tag, "Cabin taken down: interior=" + InteriorName + " reason=" + reason);
         }
 
@@ -273,9 +270,7 @@ namespace Parsek
                 for (int i = 0; skin != null && kerbal.textureTargets != null && i < kerbal.textureTargets.Length; i++)
                 {
                     if (kerbal.textureTargets[i] == null) continue;
-                    Material material = kerbal.textureTargets[i].material;
-                    material.mainTexture = skin;
-                    owned.Add(material);
+                    GhostAssetOwner.InstanceMaterial(kerbal.textureTargets[i]).mainTexture = skin;
                 }
                 if (!seat.HelmetAllowed && kerbal.helmetTransform != null)
                     kerbal.helmetTransform.gameObject.SetActive(false);

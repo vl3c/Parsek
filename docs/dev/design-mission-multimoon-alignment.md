@@ -132,7 +132,8 @@ Wal, the moon it goes round), `ArrivalHoldPlanner.TryComputeTwoPeriodMoonHold` r
 landing and station dual instead: the smallest-duty moon exactly, then whole periods of it until the other is
 within half a period of the first (within its own SOI tolerance when half a period is wider or does not fit the
 budget). Nothing adds up over the launches. The `PlanJointHoldLattice` gate and the loop slack bound the wait; a miss keeps the
-amber of D6. The unit then carries the joint-secondary fields D8 leaves out, with `IsStationHold` false. A moon
+amber of D6. A flight that ends at such a moon and can be aimed has no such wait: it arrives later instead
+(`MoonOfAMoonArrivalAim`, `docs/parsek-missions-design.md`, "Arrival at a moon of a moon"). The unit then carries the joint-secondary fields D8 leaves out, with `IsStationHold` false. A moon
 is any body below the target, at any depth.
 
 ## 4. Reuse map (the no-new-solver mandate)

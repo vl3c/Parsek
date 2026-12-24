@@ -251,7 +251,7 @@ namespace Parsek
                 readings.OrbitVelocity = (Vector3d)surfaceVelocity.Value + body.getRFrmVel(position);
             }
             readings.RadarAltitude = GhostCabinRules.RadarHeight(readings.Altitude,
-                body.TerrainAltitude(body.GetLatitude(position), body.GetLongitude(position)));
+                LiveGround.ReadAltitude(body, body.GetLatitude(position), body.GetLongitude(position)));
             if (body.atmosphere && readings.Altitude < body.atmosphereDepth)
                 readings.AirGauge = GhostCabinRules.AirGauge(DensityAt(body, readings.Altitude), DensityAt(body, 0.0));
             return readings;
