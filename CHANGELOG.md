@@ -110,6 +110,8 @@ Not released yet.
   elsewhere round the planet. (LOOP-FALL-DISTANCE-READ-UNTURNED)
 - **A looped ship that docks with your station now also meets it on the map** and in the Tracking
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
+- **A ship that undocks from a station is now recorded beside that station,** also when you stay
+  with the ship. New recordings only. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**
@@ -573,8 +575,8 @@ Not released yet.
   from the ground too. Its first two docks are at the real stations. (ROUTES-FINISH-1-0-6)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
-- **Changing how often a route between orbiting stations runs no longer delivers at once:** the
-  ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
+- **Changing how often a supply route flies no longer delivers its last cargo again:** the ship on
+  its way flies on, the next one keeps the new distance. (ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN)
 - **After a rewind, a supply route waits for a station a saved flight still uses,** and says until
   when. (X1-G1)
 - **A supply route whose base or station is gone reads Broken in red,** and says what you can do.

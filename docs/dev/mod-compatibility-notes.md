@@ -149,7 +149,7 @@ the part, turns off its colliders and renderers. Not checked on a modded install
 ## CustomBarnKit
 CustomBarnKit modifies facility upgrade costs and tier counts. Parsek's FacilitiesModule stores facility levels as integers from KSP's normalized values. The dynamic slot limit mapping in LedgerOrchestrator assumes stock 3-tier progression (levels 0/1/2). CustomBarnKit compatibility requires verifying that the normalized-to-integer level conversion still produces correct values with non-standard tier counts.
 
-**Status:** Untested. The conversion formula `(int)Math.Round(valueAfter * 2)` may produce incorrect levels with CustomBarnKit's modified tier structure.
+**Status:** Not tried in game. Guarded since 1.0.6 (2026-12-22): on a building without three levels a recalculation never undoes a paid level (`FacilityStatePatcher`). Left: a level bought later on the timeline does not come back by itself after a rewind on such a building.
 
 ## Strategia
 Strategia completely replaces the stock strategy system. StrategiesModule tracks strategy activate/deactivate actions and applies contract reward transforms. If Strategia uses different strategy IDs or transform mechanics, the module may produce incorrect results.
@@ -315,7 +315,7 @@ Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled D
 | `DMBathymetry` | the deploy events, and `lightsOn`: LightOn / LightOff | the clip, the red and blue lamps and their lights |
 | `DMSeismicHammer` | the deploy events, and ModuleClipPlayed -1 per blow | the arm, and the hammer clip once per blow |
 
-`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
+`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row (pinned by `AModulesClipSlots_StartAsTheyWereSaved`). The event names no module, so on a part with several deploy modules only the first one's clips are recorded and shown (`ModPartModulePoll.HoldsPartClips`); the log names the other. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
 
 NEVER read `IScalarModule.OnStop` on `DMSoilMoisture` or `DMUniversalStorageSoilMoisture`: the getter returns itself, and the stack overflow kills KSP. `ModPartMember.IsForbidden` refuses that member by name for every module.
 

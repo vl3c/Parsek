@@ -302,16 +302,16 @@
   "BgRecorder": {
    "helperSites": 8,
    "levels": {
-    "INFO": 89,
+    "INFO": 90,
     "VERBOSE": 112,
     "WARN": 27,
     "mixed": 7
    },
    "modules": {
     "Controllers": 1,
-    "Recording": 234
+    "Recording": 235
    },
-   "sites": 235
+   "sites": 236
   },
   "Boundary": {
    "levels": {
@@ -1336,17 +1336,17 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 266,
+    "INFO": 267,
     "VERBOSE": 213,
     "WARN": 128
    },
    "modules": {
-    "Controllers": 578,
+    "Controllers": 579,
     "Ghost": 8,
     "Logistics": 22,
     "Recording": 2
    },
-   "sites": 610
+   "sites": 611
   },
   "FlightCutShort": {
    "levels": {
@@ -2284,17 +2284,17 @@
    "helperSites": 3,
    "levels": {
     "ERROR": 2,
-    "INFO": 13,
+    "INFO": 14,
     "VERBOSE": 12,
     "WARN": 5,
     "mixed": 1
    },
    "modules": {
     "Controllers": 17,
-    "Logistics": 10,
+    "Logistics": 11,
     "Rewind": 6
    },
-   "sites": 33
+   "sites": 34
   },
   "LoadSweep": {
    "levels": {
@@ -3109,16 +3109,16 @@
     "ERROR": 4,
     "INFO": 75,
     "VERBOSE": 161,
-    "WARN": 32,
+    "WARN": 33,
     "mixed": 9
    },
    "modules": {
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 257
+    "Recording": 258
    },
-   "sites": 281
+   "sites": 282
   },
   "Recording": {
    "levels": {
@@ -3470,16 +3470,16 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 180,
-    "VERBOSE": 190,
-    "WARN": 78
+    "INFO": 182,
+    "VERBOSE": 191,
+    "WARN": 79
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 446
+    "Logistics": 450
    },
-   "sites": 451
+   "sites": 455
   },
   "RouteEventLog": {
    "levels": {
@@ -4398,7 +4398,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13113,
+  "sites": 13121,
   "tags": 374
  }
 }
