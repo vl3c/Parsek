@@ -28,7 +28,7 @@ Owner, 2026-12-24: "investigate if there is any way to add support for IVA view"
 
 ## HULLCAM-CAMERAS-IN-WATCH: V steps through the HullcamVDS cameras of the watched ship [BUILT 2026-12-24, branch `agent/project-thread-4cikn7`; watch and rewatch, owner request; OPEN until the lane has flown]
 
-Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. Left: the mod's release zip pinned for the harness and the first flight of a lane that presses V through a ship's cameras.
+Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. Left: the mod's release zip pinned for the harness and the first flights of HUL-1, which presses V through a ship's cameras, and of PP-51 / PP-52, which compare the mod's own parts with their ghosts.
 
 ## ~~H40-SHORT-SOURCE-TEST-FULL-STATION~~: the in-game test of a route with one empty depot failed because its station was full [FILED and FIXED 2026-12-24 from lane H40 `2026-12-24_0821`, branch `backlog-night-docs`; supply route tests, low]
 

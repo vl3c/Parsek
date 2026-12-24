@@ -10,8 +10,8 @@ Not released yet.
 
 ### Ghosts
 
-- **With HullcamVDS, V also steps through the cameras on the ship you watch,** in a Watch and in a
-  Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
+- **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
+  Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **V also puts you in the cockpit of a crewed ship you watch, in the first kerbal's seat,** with
   the flight outside the windows and on the navball. (IVA-VIEW-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
