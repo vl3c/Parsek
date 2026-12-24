@@ -184,8 +184,12 @@ namespace Parsek
             var leg = new StationLegOn
             {
                 Station = StationLadder.NextConstraint(reading, request.Extraction.UT0, next, out bool read),
-                Stay = LadderStayOf(mission, true, request.SpanStartUT, request.SpanEndUT),
             };
+            // A route knows its docked stay; a loop reads it from the recording.
+            if (!request.Settings.CountsFromItsAnchor)
+                leg.Stay = LadderStayOf(mission, true, request.SpanStartUT, request.SpanEndUT);
+            else if (request.StationLock.HaveMeeting)
+                ReadWaitAtDestination(request, out leg.Stay);
             string why = reading.State + " (" + reading.Reason + ")";
             if (read)
             {
@@ -238,7 +242,7 @@ namespace Parsek
         // class and bias from the last build's reading. The station itself is in the known trip's.
         private static void AppendRouteNextStation(System.Text.StringBuilder sb, Mission mission, IBodyInfo bodyInfo)
         {
-            if (double.IsNaN(mission.RouteNextDockUT) || !TripTiming.UsesTripStations(mission))
+            if (double.IsNaN(mission.RouteNextDockUT) || !TripTiming.KnowsItsStations(mission))
                 return;
             var ic = CultureInfo.InvariantCulture;
             StationLadderStay stay = mission.RouteLadderStay;
@@ -256,10 +260,11 @@ namespace Parsek
         // that no station of its trip times.
         private static void AppendKnownTrip(System.Text.StringBuilder sb, Mission mission)
         {
-            if (!TripTiming.UsesTripStations(mission))
+            if (!LaunchSettings.For(mission).UsesTripStations)
                 return;
             sb.Append("KT:");
-            mission.KnownTrip?.AppendDigest(sb);
+            if (TripTiming.KnowsItsStations(mission))
+                mission.KnownTrip?.AppendDigest(sb);
             sb.Append('@').Append(VesselLaunchIdentity.LinkRowsVersion.ToString(CultureInfo.InvariantCulture)).Append('|');
         }
 
