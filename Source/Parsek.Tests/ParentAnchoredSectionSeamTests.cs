@@ -279,8 +279,8 @@ namespace Parsek.Tests
         // Inside the samples the ordinary body-fixed draw answers.
         [InlineData(1, 480.0, false)]
         [InlineData(1, 484.922, false)]
-        // The next section is orbit-only: there is no sample to draw towards.
-        [InlineData(4, 588.5, false)]
+        // The next section is orbit-only: the ghost carries on along its last stretch.
+        [InlineData(4, 588.5, true)]
         // Outside the section, or not a Relative one.
         [InlineData(1, 485.1, false)]
         [InlineData(2, 485.1, false)]
@@ -321,14 +321,6 @@ namespace Parsek.Tests
             Assert.False(EdgeSeam(
                 new List<TrackSection> { oneSample, Absolute(110.2, 150.0) }, 0, 110.1));
 
-            // The last section, and a neighbour with no shadow.
-            TrackSection last = Relative(100.0, 110.2, 110.0);
-            Assert.False(EdgeSeam(
-                new List<TrackSection> { last }, 0, 110.1));
-            TrackSection noShadow = Relative(110.2, 150.0, 150.0);
-            noShadow.bodyFixedFrames = null;
-            Assert.False(EdgeSeam(
-                new List<TrackSection> { last, noShadow }, 0, 110.1));
             Assert.False(EdgeSeam(null, 0, 110.1));
             Assert.False(EdgeSeam(
                 ReturnCraftSections(), 1, double.NaN));
@@ -374,6 +366,108 @@ namespace Parsek.Tests
             // With no shared sample the same distance is a hole.
             sections[1] = Sampled(299.932, 302.672, 300.732, 302.672);
             Assert.False(EdgeSeam(sections, 0, 299.5));
+        }
+
+        // The last section of a recording (an EVA that ends at the boarding), or one an orbit-only
+        // section follows: the ghost goes on along its last stretch, at most half a second (todo
+        // GHOST-TAIL-LEFTOVERS).
+        [Theory]
+        [InlineData(0.16, false, true)]
+        [InlineData(0.16, true, true)]
+        [InlineData(0.52, false, false)]
+        [InlineData(0.52, true, false)]
+        public void TryGetRelativeSectionEdgeSeam_NothingToDrawTowards_CarriesOnAlongTheLastStretch(
+            double gap, bool orbitOnlyNext, bool seam)
+        {
+            TrackSection last = Relative(100.0, 110.0 + gap, 110.0);
+            // Two samples of one instant say nothing about the motion.
+            last.bodyFixedFrames = new List<TrajectoryPoint>
+                { Pt(108.0, 1.0, 179.9, 5000.0), Pt(109.99, 1.1, -179.9, 5010.0), Pt(110.0, 1.1, -179.9, 5010.0) };
+            var sections = new List<TrackSection> { last };
+            if (orbitOnlyNext)
+                sections.Add(new TrackSection
+                {
+                    referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = 110.0 + gap, endUT = 900.0,
+                });
+
+            Assert.Equal(seam, DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                sections, 0, 110.0 + gap / 2.0, out _, out bool covers, out TrajectoryPoint before,
+                out TrajectoryPoint after));
+            Assert.False(covers);
+            if (!seam) return;
+            Assert.Equal(110.0, before.ut);
+            Assert.Equal(110.0 + gap, after.ut, 9);
+            Assert.Equal(1.1 + 0.1 * gap / 2.0, after.latitude, 9);
+            Assert.Equal(-179.9 + 0.2 * gap / 2.0, after.longitude, 9);
+            Assert.Equal(5010.0 + 10.0 * gap / 2.0, after.altitude, 6);
+        }
+
+        private static Recording Seamed(params TrackSection[] sections)
+        {
+            var rec = new Recording { RecordingId = "seamed", TrackSections = new List<TrackSection>(sections) };
+            foreach (TrackSection s in sections) rec.Points.AddRange(s.frames);
+            rec.ExplicitEndUT = sections[sections.Length - 1].endUT;
+            return rec;
+        }
+
+        // The map icon stands where the ghost is drawn, also where the next section's own samples draw it.
+        [Fact]
+        public void MapIcon_IsPlacedAcrossTheSeam_AndNotAcrossALongerHole()
+        {
+            GhostMapPlacementResolver.PlacementPlan Plan(Recording rec, double ut)
+            {
+                int cached = 0;
+                return GhostMapPlacementResolver.Plan(rec, ut, ref cached);
+            }
+
+            Recording short1 = Seamed(Relative(100.0, 110.2, 110.0), Absolute(110.2, 150.0));
+            GhostMapPlacementResolver.PlacementPlan plan = Plan(short1, 110.1);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.None, plan.Refusal);
+            Assert.Equal((1.0, 2.0, 5000.0), (plan.Sampled.latitude, plan.Sampled.longitude, plan.Sampled.altitude));
+            Assert.True(plan.FromRelativeShadow);
+            Assert.Equal("parent-rec", plan.ShadowAnchorRecordingId);
+
+            Recording end = Seamed(Relative(100.0, 110.2, 110.0));
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.None, Plan(end, 110.1).Refusal);
+
+            Recording hole = Seamed(Relative(100.0, 113.0, 110.0), Absolute(113.0, 150.0));
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.RelativeNotCovered, Plan(hole, 111.0).Refusal);
+
+            // A parent-anchored recording keeps its own rule: its ghost retires there.
+            short1.ParentAnchorRecordingId = "parent-rec";
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.RelativeNotCovered, Plan(short1, 110.1).Refusal);
+
+            // The next section starts with this one's last sample and is Absolute: a flat sample, no shadow.
+            TrackSection next = Absolute(112.0, 150.0);
+            next.frames = new List<TrajectoryPoint> { Pt(110.0), Pt(114.0, 3.0), Pt(150.0) };
+            plan = Plan(Seamed(Relative(100.0, 112.0, 110.0), next), 111.0);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.None, plan.Refusal);
+            Assert.Equal(1.5, plan.Sampled.latitude, 9);
+            Assert.False(plan.FromRelativeShadow);
+        }
+
+        // The Space Center draws a section on a station it holds no recording of from the same samples.
+        [Theory]
+        [InlineData(0.2, true)]
+        [InlineData(2.0, false)]
+        public void SpaceCenter_DrawsAForeignAnchoredSectionAcrossTheSeam(double gap, bool drawn)
+        {
+            TrackSection section = Relative(100.0, 110.0 + gap, 110.0);
+            section.anchorRecordingId = null;
+            section.anchorVesselId = 77u;
+            int cachedIndex = 0;
+            int source = ParsekKSC.KscFlatPointFrameSourceKey;
+            bool resolved = ParsekKSC.TryInterpolateKscPlaybackPose(
+                Seamed(section, Absolute(110.0 + gap, 150.0)), ref cachedIndex, ref source, 110.0 + gap / 2.0,
+                (string body, double lat, double lon, double alt, out Vector3d pos, out Quaternion rot) =>
+                {
+                    pos = new Vector3d(lat, lon, alt);
+                    rot = Quaternion.identity;
+                    return true;
+                },
+                null, out ParsekKSC.KscPoseResolution pose);
+            Assert.Equal(drawn, resolved);
+            if (drawn) Assert.Equal(5000.0, pose.WorldPos.z, 6);
         }
 
         [Fact]
