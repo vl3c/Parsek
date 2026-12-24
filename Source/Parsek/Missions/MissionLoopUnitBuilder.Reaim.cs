@@ -161,7 +161,7 @@ namespace Parsek
             launch.Unreserved.CadenceSeconds = baseCadence;
             launch.Unreserved.PhaseAnchorUT = baseAnchor;
             sched.CadenceSeconds = reserve.CadenceSeconds;
-            launch.CadenceSeconds = Math.Max(span, reserve.CadenceSeconds);
+            launch.CadenceSeconds = plan.KeptLeg != null ? reserve.CadenceSeconds : Math.Max(span, reserve.CadenceSeconds);
             launch.OverlapCadenceSeconds = launch.CadenceSeconds;
             pad = TurnsInPlace(plan) ? default(ReaimWindowPlanner.PadAlignResult) : ReaimWindowPlanner.PadAlignLaunch(
                 launch.PhaseAnchorUT, launch.CadenceSeconds,
@@ -476,11 +476,12 @@ namespace Parsek
                     LapsEveryShipLetsChange(request, supportedMemberIndex, transferSegments);
                 List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
                     ? moonCuts
-                    : OutsideTheStay(KeepOneLapEach(freeLaps), plan.KeptLeg);
+                    : WithTheStaysOwn(KeepOneLapEach(freeLaps), plan.KeptLeg);
+                double stayCut = plan.KeptLeg?.LeftOutSeconds ?? 0.0, playedSpan = SpanWithoutTheStay(request, plan, cuts);
                 ReaimWindowPlanner.ReaimWindowSchedule sched = ReaimWindowPlanner.Plan(
                     pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
                     spanStartUT, spanEndUT,
-                    FirstDepartureNotBeforeUT(request, plan, cuts));
+                    FirstDepartureNotBeforeUT(request, plan, cuts), stayCut, playedSpan);
 
                 // A launch that turns where it stands has nothing to line up with the planet's spin: no day
                 // of room before its first launch, no pad snap, no early launch.
@@ -493,7 +494,7 @@ namespace Parsek
                         sched = ReaimWindowPlanner.Plan(
                             pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
                             spanStartUT, spanEndUT,
-                            FirstDepartureNotBeforeUT(request, plan, cuts));
+                            FirstDepartureNotBeforeUT(request, plan, cuts), stayCut, playedSpan);
                     // A planet that turns too slowly to wait for: the launch time is the turn, as at a moon.
                     else
                         moonSchedule = ResolveGroundLaunch(
@@ -508,7 +509,7 @@ namespace Parsek
                     // the mission is single-instance per window (overlap cadence >= span => never
                     // overlaps). The faithful zero-drift schedule does not apply to re-aim.
                     launch.PhaseAnchorUT = sched.PhaseAnchorUT;
-                    launch.CadenceSeconds = Math.Max(span, sched.CadenceSeconds);
+                    launch.CadenceSeconds = Math.Max(playedSpan > 0.0 ? playedSpan : span, sched.CadenceSeconds);
                     launch.OverlapCadenceSeconds = launch.CadenceSeconds;
                     launch.RelaunchSchedule = null;
 
@@ -534,7 +535,7 @@ namespace Parsek
                     List<ReaimLoiterCompressor.LoiterRun> loiterRuns =
                         ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter);
                     List<GhostPlaybackLogic.LoopCut> launchSideCuts =
-                        OutsideTheStay(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg);
+                        WithTheStaysOwn(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg);
                     // A launch from a moon's ground keeps its parking there whole.
                     if (moonSchedule.HasValue)
                         launchSideCuts.RemoveAll(c => !cuts.Exists(kept => kept.StartUT == c.StartUT));
