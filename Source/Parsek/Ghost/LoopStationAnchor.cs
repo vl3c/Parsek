@@ -134,6 +134,16 @@ namespace Parsek
         /// that does not meet it draws it as recorded.</summary>
         internal bool IsLaterDock;
 
+        /// <summary>The start station of a loop whose launches wait for it: the ship docks there first, or
+        /// begins docked there (then no member flies to it, and the plan only hides what is the station's).
+        /// The launches stand on its laps, so its time error is 0.</summary>
+        internal bool IsStartDock;
+
+        /// <summary>The real station is not where the recordings left it (<see cref="StationsAsFlown"/>): the
+        /// run is timed to the recorded one and drawn with recorded ghosts alone. No member is carried onto a
+        /// live vessel, none is hidden for one, and the station's own recorded pieces are drawn.</summary>
+        internal bool AsRecorded;
+
         /// <summary>The unit's approach at the ship's next dock with a live-read station, in
         /// recorded order; null on the last one. A dock ends the recording that flies to it, so
         /// no member is the carrier of two approaches (<see cref="ForCarrier"/>).</summary>
@@ -141,13 +151,32 @@ namespace Parsek
 
         /// <summary>The approach of the unit whose first one is <paramref name="first"/> that
         /// <paramref name="memberIndex"/> flies, from its window's start to its dock; null for
-        /// every other member. Pure.</summary>
+        /// every other member, and for one that docks with a recorded station
+        /// (<see cref="AsRecorded"/>). Pure.</summary>
         internal static LoopStationApproachPlan ForCarrier(LoopStationApproachPlan first, int memberIndex)
         {
             for (LoopStationApproachPlan plan = first; plan != null; plan = plan.Next)
-                if (plan.CarrierIndex == memberIndex)
-                    return plan;
+                if (plan.CarrierIndex == memberIndex && memberIndex >= 0)
+                    return plan.AsRecorded ? null : plan;
             return null;
+        }
+
+        /// <summary>The approaches from <paramref name="first"/> on with <see cref="AsRecorded"/> as
+        /// <paramref name="asRecorded"/> answers for each: the same objects when nothing changes, else
+        /// copies. Pure.</summary>
+        internal static LoopStationApproachPlan Marked(
+            LoopStationApproachPlan first, Func<LoopStationApproachPlan, bool> asRecorded)
+        {
+            if (first == null)
+                return null;
+            LoopStationApproachPlan next = Marked(first.Next, asRecorded);
+            bool recorded = asRecorded(first);
+            if (recorded == first.AsRecorded && ReferenceEquals(next, first.Next))
+                return first;
+            var copy = (LoopStationApproachPlan)first.MemberwiseClone();
+            copy.AsRecorded = recorded;
+            copy.Next = next;
+            return copy;
         }
 
         /// <summary>True when the plan carries <see cref="ReanchoredFrames"/>.</summary>
@@ -155,15 +184,15 @@ namespace Parsek
 
         /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
         internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
-        /// <summary>Members that descend from the dock (the merged ship + station and everything
-        /// after it): left undrawn while the live station exists (owner decision Q4). On a supply
-        /// route only the docked stretch: its ship is drawn again once it undocks.</summary>
+        /// <summary>The members after the dock left undrawn while the live station exists: the docked
+        /// pair and the pieces that are the station. The ship is drawn again once it undocks
+        /// (<c>StationApproachPlanBuilder.CollectAfterDockMembers</c>).</summary>
         internal int[] HiddenAfterDockMembers = Array.Empty<int>();
 
         internal bool IsHiddenAfterDock(int committedIndex)
         {
             int[] hidden = HiddenAfterDockMembers;
-            if (hidden == null)
+            if (hidden == null || AsRecorded)
                 return false;
             for (int i = 0; i < hidden.Length; i++)
                 if (hidden[i] == committedIndex)
@@ -195,6 +224,7 @@ namespace Parsek
                 return null;
             var ic = CultureInfo.InvariantCulture;
             return Differ("mode", Mode == other.Mode, Mode, other.Mode)
+                ?? Differ("asRecorded", AsRecorded == other.AsRecorded, AsRecorded, other.AsRecorded)
                 ?? Differ("station", StationPid == other.StationPid, StationPid, other.StationPid)
                 ?? DifferText("guid", StationGuid, other.StationGuid)
                 ?? DifferText("carrierId", CarrierRecordingId, other.CarrierRecordingId)
@@ -257,7 +287,7 @@ namespace Parsek
         internal string Describe()
         {
             var ic = CultureInfo.InvariantCulture;
-            return "mode=" + Mode.ToString()
+            return "mode=" + (AsRecorded ? "Recorded" : Mode.ToString())
                 + " station=" + StationPid.ToString(ic)
                 + " guid=" + (StationGuid ?? "-")
                 + " carrier=#" + CarrierIndex.ToString(ic)
