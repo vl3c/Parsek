@@ -266,7 +266,7 @@ function cross(b1, h1, b2, h2) {
     T1: per(g.mu, r1),
     T2: per(g.mu, r2),
   };
-  c.turn = anc == "Sun" || (k1 && k2); // the whole flight is turned to follow the bodies
+  c.turn = !O[anc].par || (k1 && k2); // the whole flight is turned to follow the bodies
   c.syn = 1 / Math.abs(1 / c.T1 - 1 / c.T2);
   const el = (b, r) => per(O[b].mu, (r + 0.8 * O[b].soi) / 2);
   c.la = k1 ? [c.TA, el(b1, rA)] : [Math.min(c.T1, c.Tt), Math.max(c.T1, c.Tt)];

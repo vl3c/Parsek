@@ -51,7 +51,7 @@ function situation(l, i) {
   if (c && c.k2 == DOT) return "to-sun-orbit";
   if (l.kind == "same")
     return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
-  if (c.anc == "Sun")
+  if (!O[c.anc].par)
     return c.m1 && c.m2 ? "moon-to-far-moon" : c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
   if (c.turn) return "moon-to-moon";
   return tilt(l) ? "planet-to-tilted-moon" : "planet-to-own-moon";

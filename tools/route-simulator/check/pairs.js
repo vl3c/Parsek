@@ -1,7 +1,12 @@
-// Works out the table "Every pair of bodies" and writes src/pairs.json (about a minute). Run it after a change to model.js.
+// Works out the table "Every pair of bodies" for one planet system and writes it into src/pairs.json. Run it for both after a
+// change to model.js:
+//   node check/pairs.js [stock|opm]
 const fs = require("fs"),
-  path = require("path");
+  path = require("path"),
+  FILE = path.join(__dirname, "..", "src", "pairs.json"),
+  all = JSON.parse(fs.readFileSync(FILE, "utf8"));
 eval(require("./rules.js")("model.js"));
+useSystem(process.argv[2] || "stock");
 const circling = [],
   exactWindow = [];
 for (const a of NAMES) {
@@ -16,4 +21,5 @@ for (const a of NAMES) {
   circling.push(row);
   exactWindow.push(exactRow);
 }
-fs.writeFileSync(path.join(__dirname, "..", "src", "pairs.json"), JSON.stringify({ g: circling, e: exactWindow }) + "\n");
+all[SYS] = { g: circling, e: exactWindow };
+fs.writeFileSync(FILE, JSON.stringify(all) + "\n");

@@ -1,6 +1,5 @@
 // ---- state
-const $ = (i) => document.getElementById(i),
-  MX = PAIRS;
+const $ = (i) => document.getElementById(i);
 let A = { b: "Kerbin", g: false, h: 100, hi: 100 },
   Z = { b: "Mun", h: 20, hi: 20, tilt: 0, turn: 0 },
   cur,
@@ -32,6 +31,7 @@ function dur(s) {
   return s < KY ? nf(s / KD, s < 100 * KD ? 1 : 0) + " days" : nf(s / KY, 1) + " years";
 }
 const km = (h) => (h >= 1e6 ? nf(h / 1e6, h < 1e7 ? 1 : 0) + " million km" : nf(h) + " km");
+const list = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " : "") + a[a.length - 1];
 // ---- drawing helpers
 function kep(M, e) {
   let E = M;
@@ -156,7 +156,7 @@ function drawCross() {
     cx = 280,
     cy = H / 2 + 4;
   V = { k, cx, cy };
-  let s = `<text x="4" y="18" class="hd">The trip, around ${the(c.anc)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(c.anc == "Sun" ? 6 : 4, k * O[c.anc].R)}" fill="${O[c.anc].col}"/>`;
+  let s = `<text x="4" y="18" class="hd">The trip, around ${the(c.anc)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(O[c.anc].par ? 4 : 6, k * O[c.anc].R)}" fill="${O[c.anc].col}"/>`;
   s += `<circle cx="${cx}" cy="${cy}" r="${k * c.r1}" fill="none" stroke="${c.k1 ? "var(--soft)" : "var(--a)"}" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${k * c.r2}" fill="none" stroke="${c.k2 ? "var(--soft)" : "var(--b)"}" stroke-width="1.5"/><path id="arc" class="plan"/><path id="done" class="cir" style="stroke-width:4"/>`;
   s +=
     dot("g1", c.k1 ? O[c.k1].col : "var(--a)", c.k1 || "A", c.k1 || k * c.r1 > 30 ? 7 : 4.5) +
@@ -315,14 +315,17 @@ function why() {
   else if (c.kind == "same")
     s = `The ship circles until B is in place: after leaving A or, where it meets B fast, near the height of B. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
   else {
-    const w = c.turn
+    const all = (C) => `${list(C.map((q) => the(q.m)))} ${C.length > 1 ? "are in their places" : "is in its place"}`,
+      w = c.still
+      ? `${The(c.k1)} and ${the(c.k2)} share one orbit and never move against each other, so the ship can leave at any time.`
+      : c.turn
       ? `${c.k1 ? The(c.k1) : "A"} and ${c.k2 ? the(c.k2) : "B"} are in the right position to each other once every <b>${dur(c.syn)}</b>.`
       : `${The(c.k1 || c.k2)} is back at its recorded place once every <b>${dur(c.P)}</b>.`;
     s =
       w +
       ` The trip takes ${dur(c.tau)}.` +
       (c.m1 || c.m2
-        ? ` The ship also has to ${[c.m1 && "leave when " + the(c.m1) + " is in its place", c.m2 && "arrive when " + the(c.m2) + " is in its place"].filter(Boolean).join(" and ")}. For that it may leave a little early or late, on the cheapest new path of that window. The extra fuel is counted against the ${nf(c.dv)} m/s of the best trip.`
+        ? ` The ship also has to ${[c.m1 && "leave when " + all(c.C1), c.m2 && "arrive when " + all(c.C2)].filter(Boolean).join(" and ")}. For that it may leave a little early or late, on the cheapest new path of that window. The extra fuel is counted against the ${nf(c.dv)} m/s of the best trip.`
         : " No extra fuel is needed.");
   }
   $("why").innerHTML = s;
@@ -633,7 +636,7 @@ function lists() {
     b1 = A.b,
     W = Math.max(300, Math.min(560, box.clientWidth > 760 ? (box.clientWidth - 40) / 2 : box.clientWidth));
   $("manyh").textContent =
-    `From ${A.g ? "a low orbit" : "Station A"} at ${The(b1) == "The Mun" || b1 == "Sun" ? the(b1) : b1}, ${km(h)}, to every other place`;
+    `From ${A.g ? "a low orbit" : "Station A"} at ${the(b1)}, ${km(h)}, to every other place`;
   const lo = O[b1].lo,
     sameH = [O[b1].mid, Math.round(hmax(b1) * 0.9)].filter((x) => Math.abs(x - h) > 1),
     L = [...sameH.slice(0, 2).map((x) => [b1, x]), ...NAMES.filter((n) => n != b1).map((n) => [n, O[n].lo])];
@@ -705,7 +708,7 @@ function sh(s) {
       : nf(s / KY, s < 10 * KY ? 1 : 0) + " y";
 }
 function matrix() {
-  const G = MX[mk];
+  const G = PAIRS[SYS][mk];
   let h = `<thead><tr><th class="l">From \\ to</th>${NAMES.map((n) => `<th>${n}</th>`).join("")}</tr></thead><tbody>`;
   NAMES.forEach((a, i) => {
     h +=
@@ -741,12 +744,30 @@ const s2h = (b, v) => {
       R = (O[b].R / 1e3) * 0.25;
     return (1000 * Math.log((h + R) / (a + R))) / Math.log((z + R) / (a + R));
   };
+// two stations on one orbit are one place: B goes to another height
+const apart = () => {
+  if (!A.g && A.b == Z.b && A.h == Z.h && A.hi == Z.hi) Z.h = Z.hi = A.h == O[A.b].mid ? O[A.b].lo : O[A.b].mid;
+};
+// everything on this part of the page that lists the bodies, at the start and after a change of the planet system
+function newBodies() {
+  document.querySelectorAll(".chips").forEach(
+    (e) =>
+      (e.innerHTML = GR.map(
+        (g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${O[n].col}"></i>${n}</button>`).join("")}</span>`,
+      ).join("")),
+  );
+  matrix();
+  if (![A, Z].every((s) => O[s.b])) return use(EX[0]());
+  for (const s of [A, Z]) for (const k of ["h", "hi"]) s[k] = Math.min(hmax(s.b), Math.max(hmin(s.b), s[k]));
+  apart();
+  use(now2());
+}
 for (const [k, l] of [
   ["A", "Station A: the ship starts here"],
   ["Z", "Station B: the ship delivers here"],
 ]) {
   $("p" + k).innerHTML =
-    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${O[n].col}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
+    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}"></div>${[
       ["h", "Height"],
       ["g", "Highest point"],
       ...(k == "Z"
@@ -773,7 +794,7 @@ for (const [k, l] of [
       A.g = hasGround(n);
       if (A.g && A.b != Z.b) Object.assign(k == "A" ? Z : A, { b: n, h: O[n].lo, hi: O[n].lo });
     }
-    if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[n].mid;
+    apart();
     use(now2());
   };
   for (const p of k == "Z" ? ["h", "g", "i", "u"] : ["h", "g"])
@@ -833,7 +854,7 @@ function sync(skip) {
     (v) => {
       A.g = v == "g" && hasGround(A.b);
       if (A.g && Z.b != A.b) Object.assign(Z, { b: A.b, h: O[A.b].lo, hi: O[A.b].lo });
-      if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[A.b].mid;
+      apart();
       use(now2());
     },
   );
@@ -992,7 +1013,7 @@ function tick(n) {
   frame();
   if (playing) requestAnimationFrame(tick);
 }
-matrix();
+newBodies();
 use(EX[0]());
 let rw = innerWidth;
 addEventListener("resize", () => {

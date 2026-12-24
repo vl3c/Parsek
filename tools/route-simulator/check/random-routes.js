@@ -72,7 +72,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
   const R = build(st, bk),
     route = st.map(keyOf).join(" > ") + (st[0].wl ? ` wl ${st[0].wl}` : "") + (bk ? " back" : "");
   if (!R) {
-    console.log("nobuild", route);
+    err("nobuild", route);
     continue;
   }
   // the rules as they are, then with the loiter orbits of every stop switched at random
@@ -85,7 +85,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
       name = route + (ends_ ? " ends " + JSON.stringify(ends_) : "");
     if (Date.now() - t0 > 1500) console.log("slow", Date.now() - t0, name);
     nr++;
-    if (A.length < 5) console.log("few", A.length, name);
+    if (A.length < 5) err("few", name, A.length);
     A.forEach((r, i) => {
       // two ships that come home together: no launch of its own for the second
       if (i && r.end - A[i - 1].end < 60) err("together", name, i);

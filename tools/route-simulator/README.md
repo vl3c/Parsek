@@ -1,7 +1,7 @@
 # Supply route simulator
 
 One page that builds a supply route (a start, any number of stops, an end; on the ground or in orbit) in the stock Kerbal
-system, flies it again and again, and shows every flight phase, every wait and the time between deliveries.
+system or with Outer Planets Mod, flies it again and again, and shows every flight phase, every wait and the time between deliveries.
 
 - **Open it:** double click `index.html`. It needs no server and no network.
 - **Online:** https://vl3c.github.io/Parsek/ (GitHub Pages, only this one file, `.github/workflows/route-simulator-page.yml`).
@@ -14,13 +14,16 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 | Ideal | The decided rules for routes of `docs/dev/route-and-loop-rules.md`, built or not |
 | Today's game | The rules of the route scheduler on `main`, checked against flight logs by `check/flown-lanes.js` |
 
-Every setup has its own address: the list of stops, the loiter orbits and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
+Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, nothing for stock) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
 ("Copy a link to this setup"). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
 
 ## Changing it
 
 Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.html` with the change
-(`scripts/test_ci_route_simulator.py` fails when the two differ).
+(`scripts/test_ci_route_simulator.py` fails when the two differ, and runs the checks below that end within seconds when `node` is installed).
+
+What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
+names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`.
 
 | File | What it holds |
 |---|---|
@@ -34,7 +37,7 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 | `src/examples.js` | The numbered examples of the page |
 | `src/routes-view.js` | The list of stops, the animation and the timelines of a route |
 | `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies |
-| `src/pairs.json` | The table of all pairs of bodies, written by `node check/pairs.js` |
+| `src/pairs.json` | The table of all pairs of bodies, for each planet system, written by `node check/pairs.js stock` and `node check/pairs.js opm` |
 | `check/orbits.js` | The real orbits, tilted and stretched, with the cheapest path between two bodies: for numbers that the flat page cannot give |
 | `check/rules.js` | Loads `src/` for the other checks |
 | `check/examples.js` | Every numbered example, both views, against `check/examples.json`; `--write` after a change that was meant |

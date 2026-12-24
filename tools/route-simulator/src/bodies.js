@@ -15,14 +15,15 @@ const O = {}, // name: { n, par, mu, R, atm, a, T, l0, ... }
   NAMES = [], // the planets outwards from the Sun, each followed by its moons
   GR = []; // the same, one list for each planet
 let SYS = "";
-const SYSTEMS = { stock: "Stock", opm: "With Outer Planets Mod" };
+const STOCK = "stock",
+  SYSTEMS = { [STOCK]: "Stock", opm: "With Outer Planets Mod" }; // the keys are those of bodies.json and of the page address
 // A station in an orbit round the Sun, between Kerbin and Duna: a body without a pull of its own, which always shows its
 // dock the same way. It is not in NAMES, so no list of planets offers it.
 const DOT = "Sun station",
   DOT_AT = { par: "Sun", gm: 1e3, R: 1, air: 0, top: 0, a: 17.2e9, e: 0, inc: 0, lan: 0, start: 180 / Math.PI, soi: 1e3, rot: null, low: 0, mid: 0, the: 1, col: "var(--s2)" };
 function useSystem(name) {
   if (name == SYS) return;
-  const D = { ...BODIES.stock, ...(name == "stock" ? {} : BODIES[name]), [DOT]: DOT_AT },
+  const D = { ...BODIES.stock, ...(name == STOCK ? {} : BODIES[name]), [DOT]: DOT_AT },
     mu = (b) => b.gm || b.g * 9.80665 * b.R ** 2; // the game's own number for 1 g
   for (const n in O) delete O[n];
   for (const [n, b] of Object.entries(D)) {
@@ -107,4 +108,4 @@ const up = (n) => {
   while (O[n].par) l.push((n = O[n].par));
   return l;
 };
-useSystem("stock");
+useSystem(STOCK);
