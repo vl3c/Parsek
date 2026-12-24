@@ -6,9 +6,8 @@ function pad(body, Bo, tilt = 0, turn = 0) {
   const lo = O[body].lo,
     s = same(body, [lo, lo], Bo, 0, turn),
     up = s.TA / 4,
-    c = { ...s, kind: "pad", TA: rot(body), up, tau: up + s.tau, tilt: (tilt * Math.PI) / 180, tiltD: tilt, h1: 0 };
+    c = { ...s, kind: "pad", TA: rot(body), wr: O[body].w, up, tau: up + s.tau, tilt: (tilt * Math.PI) / 180, tiltD: tilt, h1: 0 };
   c.back = tilt > 90;
-  c.wr = TAU / c.TA;
   c.pass = TAU / Math.abs(((c.back ? -1 : 1) * TAU) / c.TB - c.wr);
   c.tol = c.TB * TOL;
   c.far = Math.max(500, (LIM * Math.sqrt(c.mu / c.aB) * (c.TB / 4)) / 1.5);

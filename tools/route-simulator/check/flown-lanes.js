@@ -1,9 +1,5 @@
 // today's rules of the simulator against launch and dock times read from KSP.log of green lanes (UT, seconds)
-// Loads the simulator's own rules (src/model.js, src/route.js) into this scope.
-const fs = require("fs"),
-  path = require("path");
-const src = (f) => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
-eval((src("model.js") + src("route.js")).replace(/^const /gm, "var ").replace(/^let /gm, "var "));
+eval(require("./rules.js")());
 
 let bad = 0;
 const ck = (n, got, want, tol) => {
