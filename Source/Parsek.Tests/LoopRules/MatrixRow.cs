@@ -132,12 +132,12 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>Whether the rules want a supply route of the flight: it takes cargo on at the space center, a station or a base,
-        /// and brings it to a station that it did not start from.</summary>
+        /// and brings it to a station or a base that it did not start from.</summary>
         internal static bool Delivers(Stop[] stops)
         {
             Stop start = stops[0];
-            bool loaded = start.Kind == StopKind.Station || start.Kind == StopKind.Ground && (start.Body == "Kerbin" || start.Name != null);
-            return loaded && stops.Skip(1).Any(s => s.Kind == StopKind.Station && s.Name != start.Name);
+            bool loaded = start.Kind == StopKind.Station || start.Kind == StopKind.Base || start.Kind == StopKind.Ground && (start.Body == "Kerbin" || start.Name != null);
+            return loaded && stops.Skip(1).Any(s => (s.Kind == StopKind.Station || s.Kind == StopKind.Base) && s.Name != start.Name);
         }
 
         internal static string DocsDev => Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..", "docs", "dev");
@@ -193,9 +193,7 @@ namespace Parsek.Tests.LoopRules
         internal const string SecondStation = "ROUTE-GROUND-SECOND-STATION-NOT-TIMED";
         // The station passes over the pad twice a day, once going north and once going south; the flight fits one of them.
         internal const string OtherPass = "ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS";
-        // MoonLaunchTiming refuses them by name: launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit, and
-        // moon-orbit-not-round. Both fly as recorded.
-        internal const string MinmusGround = "LOOP-FROM-A-MOON-NOT-TIMED";
+        // Ike's orbit is not round, so no turn carries it along: moon-orbit-not-round, launches on whole orbits.
         internal const string IkeOval = "LOOP-FROM-A-MOON-NOT-TIMED";
         // An orbit round the Sun 30 million km out, on the way to Jool, Sarnus or Urlum: the split rules cut the flight at its
         // burns, and the leg round the Sun is then in more than one row. At 17 and 20 million km, to Duna and Dres, it stays one row.
@@ -203,5 +201,16 @@ namespace Parsek.Tests.LoopRules
         // The launch moves by whole days of the pad's planet, and Moho's day is 14 Kerbin days: the start is up to half a day
         // from the best one, and the departure is not turned either (launch-day).
         internal const string SlowPlanet = "LOOP-LAUNCH-FROM-A-SLOW-PLANET";
+        // The time docked at a base is cut to 10 s only on a flight that waits for nothing: not on one aimed at another planet
+        // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
+        internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";
+
+        // A docked base is a vessel to meet, and a vessel without an orbit is no station to time a launch by
+        // (MissionPeriodicity.ClassifyVesselOrbitalConstraint): the flight is refused whole (UnsupportedRendezvous), and the
+        // launch waits for neither the pad nor the moon, though both were found. The same flight without the dock is timed.
+        internal const string BaseNotTimed = "LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT";
+        // A route's run ends at the dock, where the ship's line ends docked and not landed, so its way in is not turned to the
+        // ground of the planet (OrbitArrivalTurn.LineEndsOnTargetSurface, not-landing): it waits at the edge and comes in with a step.
+        internal const string BaseNoLanding = "ROUTE-ENDING-AT-A-BASE-NOT-AIMED";
     }
 }

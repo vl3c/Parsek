@@ -15,7 +15,7 @@ namespace Parsek.Tests.LoopRules
     /// and a row says what it answers for the others.
     /// </summary>
     [Collection("Sequential")]
-    public class ForgedMatrixTests : MatrixTests
+    public partial class ForgedMatrixTests : MatrixTests
     {
         private static MatrixRow Row(string situation, string mode, string name) => new MatrixRow
         {
@@ -148,7 +148,7 @@ namespace Parsek.Tests.LoopRules
                 .Gap(S5Stay, Wait(5.01e6)),
             Row(Situations.MoonToPlanet, Loop, "mun-ground-duna-orbit").Meets(),
             Row(Situations.MoonToPlanet, Route, "mun-ground-duna-orbit").Refused("MissingRouteProof"),
-            Row(Situations.MoonToPlanet, Loop, "minmus-ground-duna-orbit").Gap(MinmusGround, EdgeJump(294), Jump(1.44e5)),
+            Row(Situations.MoonToPlanet, Loop, "minmus-ground-duna-orbit").Meets(),
             Row(Situations.MoonToPlanet, Route, "minmus-ground-duna-orbit").Refused("MissingRouteProof"),
             Row(Situations.MoonToPlanet, Loop, "mun-station-duna-station").Gap(S5Real, EdgeJump(1), Seen(15), Jump(7.74e5)),
             Row(Situations.MoonToPlanet, Route, "mun-station-duna-station").Gap(S5Real, EdgeJump(1), Seen(20), Jump(4.99e5)),
@@ -217,7 +217,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "eve-gilly").Refused("MissingRouteProof"),
         };
 
-        internal static IEnumerable<MatrixRow> AllRows => Rows;
+        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows);
 
         public static IEnumerable<object[]> Keys => AllRows.Select(r => new object[] { r.Key });
 
@@ -247,7 +247,7 @@ namespace Parsek.Tests.LoopRules
         // catches: a forged flight that no row holds to the rules, or one held under a section it was not made for, a route the
         // rules want that the product does not offer, and one it offers of a flight that delivers nothing.
         [Fact]
-        public void EveryForgedFlight_HasARowAsALoopAndAsARoute() => CheckCovers(ForgedFlights.All, Rows);
+        public void EveryForgedFlight_HasARowAsALoopAndAsARoute() => CheckCovers(ForgedFlights.All, AllRows.ToList());
 
         // catches: a gap whose owner was closed or never written down.
         [Fact]
