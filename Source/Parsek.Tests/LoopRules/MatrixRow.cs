@@ -110,9 +110,11 @@ namespace Parsek.Tests.LoopRules
 
         internal const int Launches = 5;
 
-        internal void Check(MatrixRow row)
+        internal void Check(MatrixRow row) => Check(row, row.Load, Launches);
+
+        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches)
         {
-            LoopFlight f = row.Load(world);
+            LoopFlight f = load(world);
             if (row.Refusal != null)
             {
                 output.WriteLine(f.Refusal ?? "a route");
@@ -120,8 +122,8 @@ namespace Parsek.Tests.LoopRules
                 return;
             }
             Assert.True(f.Refusal == null, row.Key + ": " + f.Refusal);
-            AuditResult audit = RuleAudit.Run(f, Launches);
-            Assert.Equal(Launches, audit.Launches.Count);
+            AuditResult audit = RuleAudit.Run(f, launches);
+            Assert.Equal(launches, audit.Launches.Count);
             List<RuleBreak> broken = Situations.Judge(f, audit);
             output.WriteLine(row.Key + " is " + Situations.Of(f, audit));
             foreach (RuleBreak b in broken)

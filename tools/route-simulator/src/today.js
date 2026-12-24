@@ -524,7 +524,7 @@ const GAME = {
   },
   "fits-no-rule": {
     old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
-    st: "Built for looped missions, without the waits in an orbit. Not built for routes.",
+    st: "Built for looped missions. A moon passed on the way is not always met. Not built for routes.",
   },
   "moons-of-jool": {
     old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",
