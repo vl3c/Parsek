@@ -26,6 +26,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 `MultiOrigin_OneSourceShort_HoldsNamingSource` failed (34 of 35 tests of the lane passed): the hold named `LiquidFuel` (destination full), not the empty depot. The station of the test has no room, and since PR 3557 (owner ruling 2026-12-23) a run whose cargo fits nowhere is held as "destination full" and no depot is asked. The rule is right; the test now makes room first, as its sibling tests do.
 
+## ROUTE-INTERVAL-KEPT-AFTER-HAND-OVER: "every N loops" set on a route whose old run is still finishing never reaches the route's stored interval [FILED 2026-12-24 from lane IR-18 `2026-12-24_1023` at `3801b513f`; supply routes, low; OPEN]
+
+- Seen: `interbody-route-recorded`, the Duna route, whose run under way still finishes on the timing it was started with. Route off, every 2nd loop, on. `routecommand complete action=set-cadence ... cadence=2 intervalBefore=8527534.18 intervalSeconds=8527534.18`, and the save at the end of the lane still has `cadenceMultiplier = 2` with `dispatchInterval = 8527534.18` (17055068.36 wanted).
+- Deliveries are right all the same: docks at 111640952.05 and 150933474.74, the window at 131287213.40 let go. Between planets the windows are counted by N, not by the interval.
+- Cause: `RouteCadence.ApplyMultiplier` keeps the interval while an earlier run is finishing, and `RouteOrchestrator.SettleHandOver` is to set the new one. Turning the route on (`TryActivate`) moves the loop anchor from -1 to now; five seconds later the route already reads today's clock, and the settling line ("earlier clock done at") is never logged.
+- Fix idea: set the interval where turning a route on drops the earlier run, or when a route has no earlier run and its interval is not N runs. Not checked: a route whose interval is its clock (from a moon), which would launch too often.
+- The lane is red on this line alone. Its pin is the value wanted.
+
 ## LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT: a loop or route that docks with a base on the ground waits for neither the pad nor the moon [FILED 2026-12-24 from made-up flights (`ForgedMatrixTests`, branch `lr-next4`); computed, not looked at in the game; loops, routes, high]
 
 A ship that comes within a few hundred metres of a landed base through the air or space is recorded relative to it, so the base is a vessel to meet. `MissionPeriodicity.ClassifyVesselOrbitalConstraint` finds no closed orbit for it (`TryGetVesselOrbit` refuses a landed vessel, which is right: PERIODICITY-LANDED-ANCHOR-PHASE-LOCK) and answers `Rejected`, and `ExtractConstraints` then sets `UnsupportedRendezvous` for the whole flight. The pad, the moon and the landing place it had already found are not used.
