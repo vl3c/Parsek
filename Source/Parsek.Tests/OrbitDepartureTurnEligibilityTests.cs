@@ -420,6 +420,7 @@ namespace Parsek.Tests
         {
             "dres-orbit-recorded f0c17a69 ELIGIBLE",
             "duna-aerocapture-recorded 70723b19 ELIGIBLE",
+            "duna-depot-undocked 3daf0cff ELIGIBLE", // the interbody flight below, alone in its save
             "duna-direct-landing-recorded d7c1c298 ELIGIBLE",
             "duna-direct-recorded ccb5e4af ELIGIBLE",
             "duna-ike-recorded ccb5e4af ELIGIBLE",

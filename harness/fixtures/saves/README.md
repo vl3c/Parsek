@@ -1915,6 +1915,16 @@ Recorded by lane `STY-1-three-station-stay-record`. 20 Ore out of Station A, 15 
 Three docks, three undocks, ten recordings in one committed, unsealed tree; no route. Harvested with
 `--keep-parsek`.
 
+### duna-depot-undocked (GAME Mode = SANDBOX, derived from interbody-route-recorded)
+
+The host of `DSL-1-duna-station-landing-record` and `DSI-1-duna-station-ike-orbit-record`: the ship
+`Duna Supply 1`, active, 117 m from `Depot Station Duna I` 233 s after it undocked from it, with its
+whole recorded flight (pad, Duna, dock, delivery, undock; 13 recordings, one committed tree) and no
+route. It is the owner's save set back to UT 72353500 with the other flights, their vessels and the
+later ledger rows taken out; the recording sidecars are the source's bytes and the orbits its conics.
+Built by `harness/tools/build_duna_depot_undocked.py`, drift-gated by
+`harness/lib/test_duna_depot_undocked.py`.
+
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 
 The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and

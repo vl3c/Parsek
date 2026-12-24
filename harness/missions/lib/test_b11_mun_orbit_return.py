@@ -128,7 +128,7 @@ def _at(phase, params=None, **over):
 INERT_ADDED_FIELDS = (", node_wait_phases=()", ", node_hold_ut=None", ", node_hold_issues=0",
                       ", node_hold_stall_frames=0", ", retro_stopping_time=None",
                       ", arrival_good_streak=0", ", arrival_look_frames=0",
-                      ", chute_descent_warp=False",
+                      ", chute_descent_warp=False", ", start_in_park=False",
                       ", chute_warp=%r" % (mlib.ChuteDescentWarp(),))
 
 

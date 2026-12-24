@@ -4126,6 +4126,21 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                 "dismissedCandidates": 2, "promptedCandidates": 0,
             },
         },
+        # DSL-1's and DSI-1's host: interbody-route-recorded's `Duna Supply 1` tree alone,
+        # at the UT of its undock from the Duna station (tools/build_duna_depot_undocked.py,
+        # gated by lib/test_duna_depot_undocked.py).
+        "duna-depot-undocked": {
+            "trees": 1, "committedTrees": 1, "recordings": 13,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 2, "Orbiting": 3},
+            "branchPoints": {"Dock": 1, "JointBreak": 5, "Launch": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 50,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
+                             "1331a21bddfb49418be6ebec99dabf98"],
+            "schemaGeneration": 4,
+        },
         "rover-route-recorded": {
             "trees": 2, "committedTrees": 2, "recordings": 5,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
