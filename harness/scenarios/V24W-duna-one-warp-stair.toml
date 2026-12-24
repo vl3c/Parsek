@@ -464,6 +464,7 @@ id = "V24W-duna-one-warp-stair"
 # ---------------------------------------------------------------------------------
 # 6. `allowedAnomalies` - THE PRE-REGISTRATION PAID OFF, AND THIS IS WHAT IT BOUGHT
 #    (rewritten 2026-08-25 from reading flight 2, the run that red on the empty list)
+#    2026-12-24: only `loop-seam-teleport` is still allowed (see the list); the rest is history.
 # ---------------------------------------------------------------------------------
 # WHAT THIS SECTION USED TO SAY, kept because it is the reason the numbers below can
 # be trusted: the free-play session that proves this subject ALSO raised
@@ -654,19 +655,13 @@ D14 = ["scene-map", "warp-rails"]
 # THE LIST SHIPPED EMPTY ON PURPOSE AND RED BECAUSE OF IT, which is the whole reason
 # these three can be trusted: had any been pre-tolerated, the count it fired at
 # would never have been recorded.
+# 2026-12-24: TWO OF THE THREE ARE GONE. `icon-teleport` (2) and `icon-off-orbit` (2) were one drawing
+# error at each placement of a map vessel kept from the last launch (todo GHOST-ICON-WRONG-CLOCK-WHEN-
+# PLACED-AGAIN); with it fixed, `2026-12-24_0708` raised neither.
 allowedAnomalies = [
-  # 65 raises, `2026-08-25_1502`. The probe's icon-jump/icon-teleport threshold has
-  # a FILED, unfixed over-sensitivity above warp1000, and this lane commands a rails
-  # stair at every window, so this token is expected here. Ceiling 130 (2x measured)
-  # pending the budget-mechanism allowlist move - section 6.
-  "icon-teleport",
-  # 2 raises, `2026-08-25_1502`. The ghost-proto creation-frame trigger the
-  # V14T/V15T/V16T family measured as parent-independent, seen here on a three-jump
-  # shape. Ceiling 8 (4x measured) pending the same move.
-  "icon-off-orbit",
-  # 2 raises, `2026-08-25_1502`. The FLIGHT-scene loop-seam instrument, raised at
-  # orbit-segment changes; this lane crosses 15 cataloged seams (rigid 11 /
-  # flexible-soi 4). Ceiling 8 (4x measured) pending the same move.
+  # 2 raises, `2026-08-25_1502`; 1 on `2026-12-24_0708`. The FLIGHT-scene loop-seam instrument,
+  # raised at orbit-segment changes; this lane crosses 15 cataloged seams (rigid 11 /
+  # flexible-soi 4). Ceiling 8 (4x measured), section 6.
   "loop-seam-teleport",
 ]
 

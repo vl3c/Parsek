@@ -183,18 +183,21 @@ namespace Parsek.Tests
         {
             Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long _));
             IReadOnlyList<OrbitSegment> segs = Drawn(rec, cycle);
-            OrbitSegment leg = segs.Where(s => s.startUT <= head + 1.0).OrderByDescending(s => s.startUT).FirstOrDefault();
+            // While the clock stands and the ship flies on to an arrival that is late, the map shows the ship ahead of the head,
+            // on the leg before the edge.
+            double lead = GhostPlaybackLogic.ComputeUnitSpanLoopFrame(Unit, live).CoastLeadSeconds;
+            OrbitSegment leg = segs.Where(s => s.startUT <= head + (lead > 0.0 ? 0.0 : 1.0)).OrderByDescending(s => s.startUT).FirstOrDefault();
             if (leg.bodyName == null)
                 leg = segs[0];
             World.StandAt(live, leg.bodyName);
-            OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(rec, leg, live - head, World[leg.bodyName], "replay-lane",
-                GhostMapPresence.ResolveMapConicTurnBack(Committed.IndexOf(rec), leg, live - head));
-            drawn.epoch += live - head;
-            census.Observe(new SeamCrossingTracker.Sample
+            OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(rec, leg, live - head - lead, World[leg.bodyName], "replay-lane",
+                GhostMapPresence.ResolveMapConicTurnBack(Committed.IndexOf(rec), leg, live - head - lead));
+            drawn.epoch += live - head - lead;
+            census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
             {
-                Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head, Shift = live - head,
-                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = segs,
-            }, found);
+                Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
+                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live),
+            }, Unit, live), found);
         }
 
         internal SeamCrossingTracker NewCensus() => new SeamCrossingTracker(new Geometry(this));

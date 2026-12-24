@@ -90,6 +90,14 @@ namespace Parsek.Reaim
         // false => today's look (the arrival hold alone, on the recorded spot).
         public bool LandingTurnEligible;
 
+        // The moon of the target the flight ends at (OrbitArrivalTurn.DecideMoonArrival): its orbits turn with
+        // the target's, and the clock waits by the moon's own way round instead of the target's day. Set only
+        // with LandingTurnEligible; null on a flight that ends at the target itself.
+        public string ArrivalMoon;
+
+        /// <summary>The bodies whose orbits a turned arrival turns.</summary>
+        internal TurnedBodies ArrivalBodies => new TurnedBodies(TargetBody, ArrivalMoon);
+
         // The first failing reason when LandingTurnEligible is false after the stamp ran (null
         // when it never ran). Diagnostic only.
         public string LandingTurnDecline;

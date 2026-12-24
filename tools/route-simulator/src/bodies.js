@@ -50,9 +50,13 @@ function useSystem(name) {
       // its plane against the plane of its planet's equator. A body that runs backwards is drawn running forwards
       plane: { inc: (b.inc > 90 ? 180 - b.inc : b.inc) * RAD, lan: b.lan * RAD },
       steep: null,
+      even: false,
     };
   }
-  for (const n in O) O[n].steep = steepOf(D[n], O[n]);
+  for (const n in O) {
+    O[n].steep = steepOf(D[n], O[n]);
+    O[n].even = offTheTurn(D[n], O[n]) <= 0.01;
+  }
   // outwards, every body followed by all that goes round it
   const from = (n) => [n, ...Object.keys(O).filter((m) => O[m].par == n && m != DOT).sort((x, y) => O[x].a - O[y].a).flatMap(from)],
     root = Object.keys(O).find((n) => !O[n].par);
@@ -87,8 +91,11 @@ const SAME = 2e-3,
 // can be more than the size of the moon's space, the turned flight can miss it: the moon is steep, and the ship has to change
 // its plane on the way. Stock: Minmus, Gilly, Bop and Pol are, and the Mun, Ike, Laythe, Vall and Tylo are not.
 function steepOf(b, o) {
-  return o.par && O[o.par].par && 2 * o.a * (Math.sin(o.plane.inc) + (b.e || 0)) > o.soi ? o.plane : null;
+  return offTheTurn(b, o) > 1 ? o.plane : null;
 }
+// how far that can be, in sizes of the moon's space. Up to 0.01 of it (even: Laythe, Vall and Tylo) today's game turns a whole
+// arrival from another planet to the moon
+const offTheTurn = (b, o) => (o.par && O[o.par].par ? (2 * o.a * (Math.sin(o.plane.inc) + (b.e || 0))) / o.soi : 0);
 const locked = (b) => O[b].same,
   rot = (b) => O[b].T0, // seconds for one turn of the ground
   hasGround = (b) => O[b].ground,

@@ -125,7 +125,7 @@ namespace Parsek.Tests
             ParsekFlightPlaybackHost.SubstituteLaterPieces(unit, live, list);
             var state = new GhostPlaybackState();
             GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(
-                new LoopTurnBackBodiesCache(), index, all, set), live, ReaimedPieceTrajectory.TurnedConicBodyOf(list[index]));
+                new LoopTurnBackBodiesCache(), index, all, set), live, ReaimedPieceTrajectory.TurnedConicBodiesOf(list[index]));
             state.launchCut = unit.LaunchCutForCycle(window);
             var host = StateVectorOrbitUpdateCharacterizationTests.Alive(
                 (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight)));
@@ -243,7 +243,7 @@ namespace Parsek.Tests
                     Recording member = u.Committed[index];
                     double liveAir = LiveAt(k, Math.Min(FirstAirUT + 1.0, chain.EndUT - 1.0));
                     List<OrbitSegment> map = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
-                        index, member.RecordingId, member.OrbitSegments, liveAir, set, out string _) ?? member.OrbitSegments;
+                        index, member.RecordingId, member.OrbitSegments, liveAir, set, out TurnedBodies _) ?? member.OrbitSegments;
                     foreach (OrbitSegment recorded in member.OrbitSegments.Where(s => s.bodyName == target.bodyName))
                     {
                         OrbitSegment shown = map.Single(s => s.bodyName == target.bodyName && s.startUT == recorded.startUT);

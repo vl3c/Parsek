@@ -123,8 +123,8 @@ namespace Parsek
         /// <summary>
         /// The re-aimed segment list of committed member <paramref name="committedIndex"/> when its
         /// window this frame turned its target conics by psi, for a landing or for an arrival that stays
-        /// in orbit (<c>ReaimPlaybackResolver.LandingTurnSectionsBody</c>), with
-        /// the target body in <paramref name="targetBody"/>; null (and a null body) for every other
+        /// in orbit (<c>ReaimPlaybackResolver.LandingTurnSectionsBodies</c>), with
+        /// the target (and the moon of it the flight ends at) in <paramref name="targetBodies"/>; null (and no bodies) for every other
         /// member and window. The polyline's conic anchor brackets a target-body leg with this list,
         /// so the leg meets the turned conics the map draws instead of the recorded ones (todo
         /// MAP-REAIM-LANDING-LEG-UNTURNED, REAIM-MAP-LEG-TURN-LEFTOVERS). The window is the one the map draws
@@ -133,10 +133,10 @@ namespace Parsek
         /// </summary>
         internal static List<OrbitSegment> ResolveLandingTurnedMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
-            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string targetBody,
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out TurnedBodies targetBodies,
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
-            targetBody = null;
+            targetBodies = default(TurnedBodies);
             if (string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null)
                 return null;
             if (!loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
@@ -149,10 +149,10 @@ namespace Parsek
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
             List<OrbitSegment> turnedPiece = ResolveLandingTurnedPieceSegments(
-                unit, plan, resolver, recordingId, drawnWindow, out string pieceBody);
+                unit, plan, resolver, recordingId, drawnWindow, out TurnedBodies pieceBodies);
             if (turnedPiece != null)
             {
-                targetBody = pieceBody;
+                targetBodies = pieceBodies;
                 return turnedPiece;
             }
             if (!resolver.TryResolveWindowSegments(
@@ -163,11 +163,11 @@ namespace Parsek
                     key, recorded, plan, unit.ReaimSchedule.Value, window,
                     out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision))
                 return null;
-            string body = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBody(
+            TurnedBodies bodies = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
                 plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
-            if (body == null)
+            if (bodies.IsNone)
                 return null;
-            targetBody = body;
+            targetBodies = bodies;
             return reaimed;
         }
 
@@ -184,10 +184,10 @@ namespace Parsek
         internal static List<OrbitSegment> ResolveLaunchTurnedMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
             double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits,
-            out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchBodies,
+            out TurnedBodies launchBodies,
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
-            launchBodies = default(Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies);
+            launchBodies = default(TurnedBodies);
             if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn
                 || string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
                 || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
@@ -233,9 +233,9 @@ namespace Parsek
         private static List<OrbitSegment> ResolveLandingTurnedPieceSegments(
             GhostPlaybackLogic.LoopUnit unit, Parsek.Reaim.ReaimMissionPlan plan,
             Parsek.Reaim.ReaimPlaybackResolver resolver, string recordingId, long drawnWindow,
-            out string targetBody)
+            out TurnedBodies targetBodies)
         {
-            targetBody = null;
+            targetBodies = default(TurnedBodies);
             Parsek.Reaim.LaterPieceSet pieces = plan.LaterPieces;
             if (pieces == null || !pieces.SwitchOn || unit.LaterPieceTransferSegments == null
                 || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId)
@@ -251,11 +251,11 @@ namespace Parsek
                     transferKey, unit.LaterPieceTransferSegments, plan, unit.ReaimSchedule.Value, window,
                     out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision))
                 return null;
-            string body = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBody(
+            TurnedBodies bodies = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
                 plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
-            if (body == null)
+            if (bodies.IsNone)
                 return null;
-            targetBody = body;
+            targetBodies = bodies;
             return turned;
         }
 

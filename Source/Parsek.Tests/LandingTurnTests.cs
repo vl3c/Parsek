@@ -1024,10 +1024,10 @@ namespace Parsek.Tests
                     f.Unit.SpanEndUT, f.Unit.CadenceSeconds, live, out long w) as ReaimedTrajectory;
                 Assert.NotNull(window);
                 Assert.Equal(n, w);
-                Assert.Equal(isTurned ? target : null, window.LandingTurnBody);
+                Assert.Equal(isTurned ? target : null, window.LandingTurnBodies.Planet);
 
                 List<OrbitSegment> anchorList = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
-                    member, f.Tm.RecordingId, f.Tm.OrbitSegments, live, set, out string anchorBody);
+                    member, f.Tm.RecordingId, f.Tm.OrbitSegments, live, set, out TurnedBodies anchorBody);
                 List<OrbitSegment> forTarget = GhostTrajectoryPolylineRenderer.SelectLegAnchorSegments(
                     anchorList, anchorBody, target);
                 if (!isTurned)
@@ -1037,7 +1037,7 @@ namespace Parsek.Tests
                     continue;
                 }
                 turned++;
-                Assert.Equal(target, anchorBody);
+                Assert.Equal(target, anchorBody.Planet);
                 Assert.NotNull(forTarget);
                 // A leg on another body keeps the recording's own segments.
                 Assert.Null(GhostTrajectoryPolylineRenderer.SelectLegAnchorSegments(

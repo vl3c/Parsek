@@ -77,7 +77,7 @@ tier = "daily"
 #   BATCH_COMPLETE v1 total=26 passed=16 failed=0 skipped=10 category=GhostMap scene=FLIGHT
 # (26 / 15 / 11 until 2026-12-24, when GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN put a created
 # loop ghost on its recorded phase and FreshLoopGhostIcon_OnRecordedPhaseAtCreation stopped
-# skipping: 16 / 10 is DERIVED from that and not flown yet, the flight that proves the fix owes it;
+# skipping: 16 / 10 flown green 2026-12-24_0701;
 # 25 / 14 / 11 until 2026-12-04, when ProbeLensSamplesLiveGhostTest added one FLIGHT pass;
 # the provenance below is the 25 / 14 / 11 line's)
 #
