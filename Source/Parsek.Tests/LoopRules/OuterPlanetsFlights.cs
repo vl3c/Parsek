@@ -85,6 +85,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-tekto-direct-landing", "planet-to-far-moon", Pad, Down("Tekto"));
             Add("kerbin-eeloo-orbit", "planet-to-far-moon", Pad, Low("Eeloo", 40e3, 2));
             Add("kerbin-ground-slate-station", "planet-to-far-moon", Pad, At("S", "Slate", 80e3));
+            Add("kerbin-slate-tekto-landing", "planet-to-far-moon moon-to-moon", Pad, Low("Slate", 40e3, 2), Low("Tekto", 120e3, 2), Down("Tekto"));
             Add("kerbin-sarnus-orbit-hale", "planet-to-far-moon", Pad, Low("Sarnus", 1000e3, 2), Low("Hale", 12e3, 2));
             Add("kerbin-tal-landing", "planet-to-far-moon", Pad, Low("Tal", 15e3, 2), Down("Tal"));
             Add("kerbin-thatmo-orbit", "planet-to-far-moon planet-to-tilted-moon", Pad, Low("Thatmo", 60e3, 2));

@@ -94,18 +94,19 @@ namespace Parsek.Reaim
         // false => today's look (the arrival hold alone, on the recorded spot).
         public bool LandingTurnEligible;
 
-        // The moon of the target the flight ends at (OrbitArrivalTurn.DecideMoonArrival): its orbits turn with
+        // The moon of the target the flight ends at, the last one of several (OrbitArrivalTurn.DecideMoonArrival): its orbits turn with
         // the target's, and the clock waits by the moon's own way round instead of the target's day. Set only
         // with LandingTurnEligible; null on a flight that ends at the target itself.
         public string ArrivalMoon;
 
-        // The ships' last coast is aimed at that moon again in every window; null for a moon a turn alone
-        // leads to.
+        // The ships' last coasts are aimed at that moon, or at all of several, again in every window; null for a
+        // moon a turn alone leads to.
         internal IMoonAim MoonAim;
 
-        /// <summary>The bodies whose orbits an arrival turned by <paramref name="psiDeg"/> turns.</summary>
-        internal TurnedBodies ArrivalBodiesAt(double psiDeg)
-            => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg));
+        /// <summary>The bodies whose orbits an arrival of loop window <paramref name="window"/> turned by
+        /// <paramref name="psiDeg"/> turns.</summary>
+        internal TurnedBodies ArrivalBodiesAt(long window, double psiDeg)
+            => MoonAim?.InWindow(window).BodiesAt(TargetBody, psiDeg) ?? new TurnedBodies(TargetBody, ArrivalMoon);
 
         // The first failing reason when LandingTurnEligible is false after the stamp ran (null
         // when it never ran). Diagnostic only.

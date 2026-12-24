@@ -1,4 +1,6 @@
 using static Parsek.Tests.LoopRules.MatrixRow;
+using static Parsek.Tests.LoopRules.Off;
+using static Parsek.Tests.LoopRules.Owner;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -29,6 +31,13 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Route, "pol-ground-tylo-orbit").Refused("MissingRouteProof"),
             Row(Situations.MoonToMoon, Loop, "tylo-vall-laythe-landing").Meets(),
             Row(Situations.MoonToMoon, Route, "tylo-vall-laythe-landing").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tylo-laythe-landing").Meets(),
+            Row(Situations.PlanetToFarMoon, Route, "kerbin-tylo-laythe-landing").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-jool-laythe-vall-orbits").Meets(),
+            Row(Situations.PlanetToFarMoon, Route, "kerbin-jool-laythe-vall-orbits").Refused("MissingRouteProof"),
+            // A lap of Bop does not fit between two launches: they are aimed at no moon (LOOP-MOON-TOUR-DRIFTS).
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-bop-tylo-landing").Gap(S7, EdgeJump(204), Seen(20), Jump(8.91e5)),
+            Row(Situations.PlanetToFarMoon, Route, "kerbin-bop-tylo-landing").Refused("MissingRouteProof"),
         };
     }
 }

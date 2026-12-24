@@ -348,7 +348,7 @@ namespace Parsek.Tests
             Assert.Null(clocks.ForCycle(-1, null));
             Assert.Equal(2, asked);
 
-            answer = LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", 400.0);
+            answer = LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", _ => 400.0);
             LaunchCutClock turned = clocks.ForCycle(3, launchSide);
             Assert.Same(turned, clocks.ForCycle(3, launchSide));
             Assert.Equal(3, asked);
@@ -367,7 +367,7 @@ namespace Parsek.Tests
         {
             var bodies = new LoopTurnBackBodies(new HashSet<string>(), new[] { "r" }, new object[] { null });
             LaunchCutClock clock = LaunchCutClock.WithArrivalTurn(null,
-                LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", 400.0));
+                LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", _ => 400.0));
             LoopTurnBack raw = new LoopTurnBack(1000.0, bodies).WithLaunchTurn(clock, 250.0);
             Assert.Equal(900.0, raw.BodyFixedShiftFor("Duna").Seconds);
             Assert.Equal(1000.0, raw.BodyFixedShiftFor("Ike").Seconds);

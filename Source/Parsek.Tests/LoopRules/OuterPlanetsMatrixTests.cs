@@ -93,6 +93,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToFarMoon, Route, "kerbin-eeloo-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-ground-slate-station").Gap(S5Real, Jump(1.21e6)).Gap(ArrivalTurn, EdgeJump(8.85), Seen(15)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-slate-station").Gap(ArrivalTurn, EdgeJump(8.85), Seen(20)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-slate-tekto-landing").Meets(),
+            Row(Situations.PlanetToFarMoon, Route, "kerbin-slate-tekto-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-sarnus-orbit-hale").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-sarnus-orbit-hale").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-tal-landing").Gap(ArrivalTurn, EdgeJump(1.2), Seen(10)).Gap(S5Waits, EdgeWait(7.47e5)),
@@ -110,7 +112,7 @@ namespace Parsek.Tests.LoopRules
             // An arc of 2.2 times the flown length is taken: rule G7, the flight time near the recorded one, is only proposed.
             Row(Situations.FitsNoRule, Loop, "kerbin-past-jool-sarnus").Gap(S6, Wait(1.65e8)).Gap(S7, Rare(25.2)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-jool-sarnus").Refused("MissingRouteProof"),
-            Row(Situations.FitsNoRule, Loop, "kerbin-past-tekto-slate").Gap(S6, EdgeJump(22.5)).Gap(ArrivalTurn, Seen(5)),
+            Row(Situations.FitsNoRule, Loop, "kerbin-past-tekto-slate").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-past-tekto-slate").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-sarnus-moon-and-back").Gap(S6, EdgeJump(0.75)),
             Row(Situations.FitsNoRule, Route, "kerbin-sarnus-moon-and-back").Refused("MissingRouteProof"),

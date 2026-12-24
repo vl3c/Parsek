@@ -522,10 +522,10 @@ namespace Parsek.Tests
                 OrbitSegment transfer = Seg("Sun", 0.0, Arr);
 
                 List<OrbitSegment> turnedWindow = ReaimPlaybackResolver.AssembleWindowArrival(
-                    tm.OrbitSegments, transfer, plan, double.NaN, double.NaN, 0.0, 0.0,
+                    tm.OrbitSegments, transfer, plan, 0, double.NaN, double.NaN, 0.0, 0.0,
                     hasDepartureOverride: false, arrivalTurned: true, arrivalTurnDeg: psi, restitchDeg: 0.0);
                 List<OrbitSegment> declinedWindow = ReaimPlaybackResolver.AssembleWindowArrival(
-                    tm.OrbitSegments, transfer, plan, double.NaN, double.NaN, 0.0, 0.0,
+                    tm.OrbitSegments, transfer, plan, 0, double.NaN, double.NaN, 0.0, 0.0,
                     hasDepartureOverride: false, arrivalTurned: false, arrivalTurnDeg: 0.0, restitchDeg: 0.0);
                 OrbitSegment turnedFall = turnedWindow.Single(x => x.bodyName == "Duna");
                 OrbitSegment declinedFall = declinedWindow.Single(x => x.bodyName == "Duna");
@@ -674,7 +674,7 @@ namespace Parsek.Tests
                     bool turned = f.Outcomes.TryGetValue(w, out var o) && o.Reason == null;
                     double psi = psiOverride != null ? psiOverride(w) : f.Psi(w);
                     return ReaimPlaybackResolver.AssembleWindowArrival(
-                        segs, p.HeliocentricLeg, p, double.NaN, double.NaN, 0.0, 0.0,
+                        segs, p.HeliocentricLeg, p, w, double.NaN, double.NaN, 0.0, 0.0,
                         hasDepartureOverride: false, arrivalTurned: turned, arrivalTurnDeg: psi, restitchDeg: 0.0);
                 };
             ReaimPlaybackResolver.Shared.ArrivalTurnOverrideForTesting = (id, w) =>

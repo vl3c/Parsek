@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek.Reaim
 {
@@ -15,17 +16,20 @@ namespace Parsek.Reaim
         // With no turn at all the moon is back in its recorded place. A window turned by exactly nothing
         // reads as one that is not turned, whose burns at the target have no place in flight.
         private const double NextToNoTurnDeg = 0.01;
+        // A path that comes in up to this far to the side of the way in turns the corner at the planet's edge unseen.
+        private const double HiddenCornerDeg = 90.0;
         private const string ReasonOutOfReach = "moon-out-of-reach";
 
         // Only a turn that was asked for is refused; the one a window comes to by itself is not known yet.
-        private static bool IsOutOfReachOfItsMoon(in ReaimMissionPlan plan, double? psiDeg, out string why)
+        private static bool IsOutOfReachOfItsMoon(in ReaimMissionPlan plan, long window, double? psiDeg, out string why)
         {
-            why = plan.MoonAim != null && psiDeg.HasValue && !plan.MoonAim.Meets(psiDeg.Value) ? ReasonOutOfReach : null;
+            why = plan.MoonAim != null && psiDeg.HasValue && !plan.MoonAim.InWindow(window).Meets(psiDeg.Value) ? ReasonOutOfReach : null;
             return why != null;
         }
 
-        private static IPlaybackTrajectory AimedAtItsMoon(in ReaimMissionPlan plan, IPlaybackTrajectory recorded, double psiDeg)
-            => plan.MoonAim == null ? recorded : plan.MoonAim.TrajectoryOf(recorded, psiDeg);
+        private static IPlaybackTrajectory AimedAtItsMoon(
+            in ReaimMissionPlan plan, long window, IPlaybackTrajectory recorded, double psiDeg)
+            => plan.MoonAim == null ? recorded : plan.MoonAim.InWindow(window).TrajectoryOf(recorded, psiDeg);
 
         // The same for the orbits of the flight's own recording, already turned.
         private static List<OrbitSegment> AimedAtItsMoon(
@@ -34,13 +38,16 @@ namespace Parsek.Reaim
             if (plan.MoonAim == null || built == null || psiDeg == 0.0)
                 return built;
             ParsekLog.Info("Reaim", "last coast aimed: member=" + memberId + " window="
-                + window.ToString(CultureInfo.InvariantCulture) + " " + plan.MoonAim.Describe(psiDeg));
-            return plan.MoonAim.PutInto(built, memberId, psiDeg);
+                + window.ToString(CultureInfo.InvariantCulture) + " " + plan.MoonAim.InWindow(window).Describe(psiDeg));
+            return plan.MoonAim.InWindow(window).PutInto(built, memberId, psiDeg);
         }
 
         // The turns that leave the moon in reach, the nearest to the window's own first.
-        private static List<double> TurnsThatMeetTheMoon(IMoonAim aim, double ownPsiDeg)
+        private static List<double> TurnsThatMeetTheMoon(IMoonWindowAim aim, double ownPsiDeg)
         {
+            // The soonest, as long as the path can come round to it; the others by how nearly it does.
+            if (aim.OnlyTurns != null)
+                return aim.OnlyTurns.OrderBy(psi => Away(psi) <= HiddenCornerDeg ? 0.0 : Away(psi)).ToList();
             var turns = new List<double> { NextToNoTurnDeg };
             AddSide(1.0);
             AddSide(-1.0);
@@ -64,20 +71,22 @@ namespace Parsek.Reaim
             }
         }
 
-        // One path to the way in turned by psi, arriving later by so much. True: it is the window's.
-        private delegate bool FlyTo(double psiDeg, double laterSeconds);
+        // One path to the way in turned by psi (null: to where the path leads by itself), arriving later by so much.
+        // True: it is the window's.
+        private delegate bool FlyTo(double? psiDeg, double laterSeconds);
 
         // The window's own answer leaves the moon out of reach, or turns the way in to where its path does not
         // lead: that would jump at the edge, where another turn can have both.
         private static bool NeedsAnotherWayToTheMoon(
-            in ReaimMissionPlan plan, in LandingAim.Window landing, bool aimed, double turnDeg)
-            => plan.MoonAim != null && (!plan.MoonAim.Meets(turnDeg) || (landing.TurnsTheWayIn && !aimed));
+            in ReaimMissionPlan plan, long window, in LandingAim.Window landing, bool aimed, double turnDeg)
+            => plan.MoonAim != null && (!plan.MoonAim.InWindow(window).Meets(turnDeg) || (landing.TurnsTheWayIn && !aimed));
 
         /// <summary>
         /// Settles a window whose own turn leaves the moon out of reach: the nearest turn that does not, on a
         /// path that arrives when the moon stands there, for no more than any aimed arrival may cost; else
         /// the nearest one on a path of the window's own length, which waits for the moon at the edge; else
-        /// next to no turn on the path the window has, which jumps to its recorded way in there. The wait of
+        /// next to no turn on the path the window has, which jumps to its recorded way in there. A window for several
+        /// moons has its few turns only, and jumps to one of those (rules file, section 7). The wait of
         /// the clock follows the turn every time (<see cref="LandingTurnHold.Terms"/>).
         /// </summary>
         private static void MeetTheMoon(
@@ -87,12 +96,12 @@ namespace Parsek.Reaim
         {
             landing.TurnsTheWayIn = false;
             laterSeconds = 0.0;
-            List<double> turns = TurnsThatMeetTheMoon(plan.MoonAim, met ? ownPsiDeg : 0.0);
+            IMoonWindowAim aim = plan.MoonAim.InWindow(window);
+            List<double> turns = TurnsThatMeetTheMoon(aim, met ? ownPsiDeg : 0.0);
             foreach (double psi in turns)
             {
                 double later = plan.LandingHold.HoldSeconds(window, psi);
-                double cost = LandingAim.ExtraCostOfArrivingLater(inputs,
-                    t => targetBody.orbit.getOrbitalVelocityAtUT(t).xzy, later, launch, EndAt(targetBody));
+                double cost = CostOfArriving(later);
                 if (!(cost <= LandingAim.MaxAimExtraMetersPerSecond) || !fly(psi, later))
                     continue;
                 landing = new LandingAim.Window { PsiDeg = psi, WaitSeconds = later, AimCost = cost };
@@ -100,7 +109,21 @@ namespace Parsek.Reaim
                 laterSeconds = later;
                 return;
             }
-            if (met && plan.MoonAim.Meets(ownPsiDeg))
+            // Of several moons only these few turns lead to all, whatever side the path comes in from. Where it
+            // cannot come round to any of them it keeps its own way to the edge, and the way in is turned there.
+            if (aim.OnlyTurns != null)
+                foreach (double psi in aim.OnlyTurns)
+                {
+                    double later = plan.LandingHold.HoldSeconds(window, psi);
+                    double cost = CostOfArriving(later);
+                    if (!(cost <= LandingAim.MaxAimExtraMetersPerSecond) || !fly(null, later))
+                        continue;
+                    landing = new LandingAim.Window { TurnsTheWayIn = true, PsiDeg = psi, WaitSeconds = later, AimCost = cost };
+                    arrivalTurnDeg = psi;
+                    laterSeconds = later;
+                    return;
+                }
+            if (met && aim.Meets(ownPsiDeg))
             {
                 arrivalTurnDeg = ownPsiDeg;
                 return;
@@ -111,7 +134,28 @@ namespace Parsek.Reaim
                     arrivalTurnDeg = psi;
                     return;
                 }
+            if (aim.OnlyTurns != null && turns.Count > 0)
+            {
+                landing.TurnsTheWayIn = true;
+                arrivalTurnDeg = landing.PsiDeg = aim.OnlyTurns[0];
+                return;
+            }
             arrivalTurnDeg = NextToNoTurnDeg;
+            if (aim.OnlyTurns != null)
+                ParsekLog.InfoRateLimited("Reaim", "moons-out-of-reach-" + plan.TargetBody,
+                    "no arrival leads to every moon of " + plan.TargetBody + ": window="
+                    + window.ToString(CultureInfo.InvariantCulture) + " flies the recorded way in");
+
+            double CostOfArriving(double later) => LandingAim.ExtraCostOfArrivingLater(inputs,
+                t => targetBody.orbit.getOrbitalVelocityAtUT(t).xzy, later, launch, EndAt(targetBody));
+        }
+
+        private static bool Refused(long window, double? psiDeg, double later, string why)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Verbose("Reaim", "way to the moon refused: window=" + window.ToString(ic) + " psi="
+                + (psiDeg.HasValue ? psiDeg.Value.ToString("F3", ic) : "own") + " later=" + later.ToString("F1", ic) + " reason=" + why);
+            return false;
         }
 
         private static void MeetTheMoon(
@@ -137,7 +181,7 @@ namespace Parsek.Reaim
             departureTurnDeg = launchTurn;
             cornerDeg = corner;
 
-            bool Fly(double psi, double later)
+            bool Fly(double? psi, double later)
             {
                 string d = decline;
                 LiveShell f = flown;
@@ -146,9 +190,9 @@ namespace Parsek.Reaim
                 if (!TryAimAtTurnedEntry(memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT,
                         tofSeconds + later, prograde, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned, psi,
                         ref d, ref f, ref t, ref way, ref edge, ref start,
-                        out string aimedLine, out double aimedCorner, out _)
-                    || (later > 0.0 && LeavesTheSun(f, out _)))
-                    return false;
+                        out string aimedLine, out double aimedCorner, out string why)
+                    || (later > 0.0 && LeavesTheSun(f, out why)))
+                    return Refused(windowIndex, psi, later, why);
                 decline = d;
                 flown = f;
                 transfer = t;
@@ -175,13 +219,13 @@ namespace Parsek.Reaim
             shell = flown;
             cornerDeg = corner;
 
-            bool Fly(double psi, double later)
+            bool Fly(double? psi, double later)
             {
                 LiveShell f = flown;
-                if (!TryAimFromBurn(memberSegments, plan, tofSeconds + later, launchBody, targetBody, burnUT, flight, psi,
-                        ref f, out double aimedCorner, out _)
-                    || (later > 0.0 && LeavesTheSun(f, out _)))
-                    return false;
+                if (!TryAimFromBurn(memberSegments, plan, window, tofSeconds + later, launchBody, targetBody, burnUT, flight, psi,
+                        ref f, out double aimedCorner, out string why)
+                    || (later > 0.0 && LeavesTheSun(f, out why)))
+                    return Refused(window, psi, later, why);
                 flown = f;
                 corner = aimedCorner;
                 return true;

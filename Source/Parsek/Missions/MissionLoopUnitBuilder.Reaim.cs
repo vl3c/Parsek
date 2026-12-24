@@ -1300,21 +1300,49 @@ namespace Parsek
                         // says why here, once per build.
                         if (!plan.OrbitArrivalTurnEligible)
                         {
-                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs =
-                                LandingTurnInputs(
-                                    plan, turnDestSet, transitedBodyRotationMode, bodyInfo, launch.ArrivalHold, launch.LoiterCuts,
+                            // The inputs name the hold they are asked with: a flight to several moons is
+                            // asked with one of its own first.
+                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs InputsWith(
+                                ArrivalHoldPlanner.ArrivalHoldResult hold)
+                            {
+                                Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs inputs = LandingTurnInputs(
+                                    plan, turnDestSet, transitedBodyRotationMode, bodyInfo, hold, launch.LoiterCuts,
                                     spanStartUT, spanEndUT, ArrivalCadenceSeconds(launch),
                                     launch.LaunchHold.Engaged ? launch.LaunchHold.RotationPeriodSeconds : double.NaN,
                                     descentEngage || plan.ArrivalRestitchEligible,
                                     memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
-                            landingInputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
-                            AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, launch.ArrivalHold,
-                                descentEngage, bodyInfo, launch.RetimedForUT);
+                                inputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
+                                AskForCompanions(ref inputs, committed, plan, launch.LoiterCuts, hold,
+                                    descentEngage, bodyInfo, launch.RetimedForUT);
+                                return inputs;
+                            }
+                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs = InputsWith(launch.ArrivalHold);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                             string arrivalMoon = null;
                             MoonArrivalAim moonAim = null;
+                            MoonsArrivalAim moonsAim = null;
+                            if (!request.Settings.FollowsEarlierRules && launch.ReaimSchedule?.MoonLaunch == null
+                                && TryHoldForSeveralMoons(landingInputs, bodyInfo, out ArrivalHoldPlanner.ArrivalHoldResult moonsHold))
+                            {
+                                Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs moonsInputs = InputsWith(moonsHold);
+                                var moonsOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
+                                double toArrival = GhostPlaybackLogic.CompressSpanUT(plan.RecordedArrivalUT, launch.LoiterCuts)
+                                    - GhostPlaybackLogic.CompressSpanUT(spanStartUT, launch.LoiterCuts);
+                                if (DecideMoonsArrival(moonsInputs, launch.ArrivalHold,
+                                        ArrivalAnchorUT(launch) + toArrival - plan.RecordedArrivalUT, launch.CadenceSeconds,
+                                        memberIndices, committed, bodyInfo, memberWindowByIndex, moonsOutcome,
+                                        out arrivalMoon, out moonsAim) == null)
+                                {
+                                    launch.ArrivalHold = moonsHold;
+                                    landingInputs = moonsInputs;
+                                    landingInputs.TargetRotationPeriodSeconds = moonsHold.AlignPeriodSeconds;
+                                    riderOutcome = moonsOutcome;
+                                }
+                            }
                             string landingDecline = request.Settings.FollowsEarlierRules
                                 ? DeclineEarlierRun
+                                : moonsAim != null
+                                ? null
                                 : IsHeldForOneMoon(launch.ArrivalHold)
                                 ? DecideMoonArrival(
                                     landingInputs, launch.ArrivalHold, memberIndices, committed, bodyInfo, memberWindowByIndex,
@@ -1329,9 +1357,9 @@ namespace Parsek
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
                             plan.ArrivalMoon = arrivalMoon;
-                            plan.MoonAim = moonAim;
+                            plan.MoonAim = moonsAim ?? (Parsek.Reaim.IMoonAim)moonAim;
                             plan.LandingHold = landingDecline == null
-                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch, arrivalMoon != null, moonAim)
+                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch, arrivalMoon != null, moonAim, moonsAim)
                                 : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()

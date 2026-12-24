@@ -24,7 +24,8 @@ namespace Parsek
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
         private readonly LaunchTurnAxis axis;
-        private double moonExtraDegrees;
+        private TurnedBodies atArrival; // those of a turn made AtArrival, their days by dayOf
+        private Func<string, double> dayOf;
         private readonly Func<string, double, double> groundAngleDeg; // null on every turn but one OfPiece
 
         internal double Degrees { get; }
@@ -48,14 +49,13 @@ namespace Parsek
             this.axis = axis;
         }
 
-        /// <summary>The turn of the orbits round <paramref name="target"/>, and round the
-        /// <paramref name="moon"/> of it the flight ends at (null for none), from
-        /// <paramref name="arrivalUT"/> on, each about its body's pole; the moon's
-        /// <paramref name="moonExtraDegrees"/> further. Pure.</summary>
-        internal static LaunchSideTurn AtArrival(double degrees, double arrivalUT, string target, double targetDaySeconds,
-            string moon = null, double moonDaySeconds = 0.0, double moonExtraDegrees = 0.0)
-            => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, moon, moonDaySeconds)
-                { StartUT = arrivalUT, moonExtraDegrees = moonExtraDegrees };
+        /// <summary>The turn of the orbits round the target, and round the moons of it the flight ends at, from
+        /// <paramref name="arrivalUT"/> on, each about its body's pole by its own angle
+        /// (<see cref="TurnedBodies.DegreesOn"/>). Pure.</summary>
+        internal static LaunchSideTurn AtArrival(
+            double degrees, double arrivalUT, in TurnedBodies turned, Func<string, double> daySecondsOf)
+            => new LaunchSideTurn(degrees, double.PositiveInfinity, turned.Planet, daySecondsOf(turned.Planet), turned.Moon, 0.0)
+                { StartUT = arrivalUT, atArrival = turned, dayOf = daySecondsOf };
 
         /// <summary>The turn of everything flown near <paramref name="planet"/> between two recorded instants of a tour
         /// (<c>Reaim.TourLaunch</c>), in the frame stored elements live in: every body there takes it, so it asks how far
@@ -119,10 +119,13 @@ namespace Parsek
         {
             if (Tilts)
                 return 0.0;
+            if (IsArrival)
+                return atArrival.Covers(bodyName)
+                    ? -atArrival.DegreesOn(bodyName, Degrees) / 360.0 * dayOf(bodyName) : 0.0;
             bool atPlanet = string.Equals(bodyName, planet, StringComparison.Ordinal);
             double day = atPlanet ? planetDaySeconds
                 : string.Equals(bodyName, moon, StringComparison.Ordinal) ? moonDaySeconds : 0.0;
-            return -(atPlanet ? Degrees : Degrees + moonExtraDegrees) / 360.0 * day;
+            return -Degrees / 360.0 * day;
         }
     }
 

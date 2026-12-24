@@ -54,6 +54,8 @@ namespace Parsek
 
         private const double TwoPi = 2.0 * Math.PI, Degree = Math.PI / 180.0;
         private const int LapSamples = 72;
+        // Twenty-four times the golden ratio's fraction: neighbours on the lap get turns far from each other.
+        private const double SpreadPerLap = 24.0 * 0.6180339887;
 
         /// <summary>A stretch of time without a launch for more than twenty years at a lower price.</summary>
         internal struct Drought
@@ -145,17 +147,32 @@ namespace Parsek
                 }
         }
 
-        /// <summary>The moons for <see cref="MoonBends"/>.</summary>
-        internal MoonBends.Target[] Targets()
+        /// <summary>The moons for <see cref="MoonBends"/>. <paramref name="offPathRadians"/>: each coast gets its burn
+        /// where it works with the path turned so much further or less far than the moon has gone round, for a flight
+        /// whose one turn has to suit several moons.</summary>
+        internal MoonBends.Target[] Targets(double offPathRadians = 0.0)
         {
             var targets = new MoonBends.Target[Moons.Count];
             for (int i = 0; i < targets.Length; i++)
                 targets[i] = new MoonBends.Target
                 {
                     Name = Moons[i].Name, OnPath = OnPath.Contains(Moons[i].Name), GravParameter = Moons[i].GravParameter,
-                    ReachMeters = Moons[i].ReachMeters, Limit = Moons[i].Limit, Place = Moons[i].PlaceOnLap,
+                    ReachMeters = Moons[i].ReachMeters, Limit = Moons[i].Limit, Place = OffPath(Moons[i].PlaceOnLap, offPathRadians),
                 };
             return targets;
+        }
+
+        // Every place of the lap gets a turn of its own out of the range, spread evenly over any few of them.
+        private static MoonBends.PlaceOnLap OffPath(MoonBends.PlaceOnLap place, double offPathRadians)
+        {
+            if (offPathRadians == 0.0)
+                return place;
+            return (double crossingUT, double shareOfLap, out Vector3d position, out Vector3d velocity, out double turn) =>
+            {
+                place(crossingUT, shareOfLap, out position, out velocity, out turn);
+                if (shareOfLap > 0.0)
+                    turn += (2.0 * ((shareOfLap * SpreadPerLap + 0.5) % 1.0) - 1.0) * offPathRadians;
+            };
         }
 
         /// <summary>What a launch this long after the recorded one may cost.</summary>

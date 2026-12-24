@@ -135,7 +135,9 @@ namespace Parsek
             for (int i = 0; i < pieces.Count; i++)
                 Collect(pieces[i], trip.PlanetName, planetGravParameter, targets, orbits, flown, beside);
             foreach (List<ShipOrbit> list in orbits.Values)
-                list.Sort((a, b) => a.Segment.startUT.CompareTo(b.Segment.startUT));
+                // The one that ends last comes last of two that start together: a stretch may be stored twice, once cut short.
+                list.Sort((a, b) => a.Segment.startUT != b.Segment.startUT
+                    ? a.Segment.startUT.CompareTo(b.Segment.startUT) : a.Segment.endUT.CompareTo(b.Segment.endUT));
 
             var result = new MoonBends { Limit = targets[0].Limit };
             foreach (MoonTrip.Crossing crossing in trip.ShipCrossings)

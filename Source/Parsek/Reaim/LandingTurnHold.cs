@@ -36,6 +36,10 @@ namespace Parsek.Reaim
             /// are one angle.</summary>
             public Func<double, double> ClockDegreesOf, PathDegreesOf;
 
+            /// <summary>On a flight to several moons (<c>MoonsArrivalAim</c>): the wait of a window whose way in is
+            /// turned so far, which no one day gives. Null on any other.</summary>
+            public Func<long, double, double> WaitSecondsOf;
+
             internal bool Usable
                 => FirstHoldSeconds > 0.0 && TargetDaySeconds > 0.0 && !double.IsInfinity(TargetDaySeconds)
                     && !double.IsNaN(CadenceSeconds) && !double.IsInfinity(CadenceSeconds);
@@ -70,8 +74,15 @@ namespace Parsek.Reaim
 
             /// <summary>The wait of an arrival turned by <paramref name="psiDeg"/>.</summary>
             internal double HoldSeconds(long window, double psiDeg)
-                => TurnedHoldSeconds(
-                    HoldSeconds(window), ClockDegreesOf == null ? psiDeg : ClockDegreesOf(psiDeg), TargetDaySeconds);
+                => WaitSecondsOf != null ? WaitSecondsOf(window, psiDeg)
+                    : TurnedHoldSeconds(HoldSeconds(window), ClockDegrees(window, psiDeg), TargetDaySeconds);
+
+            /// <summary>The turn the clock is given for a way in turned by <paramref name="psiDeg"/>: the one that
+            /// makes it wait <see cref="HoldSeconds(long, double)"/>.</summary>
+            internal double ClockDegrees(long window, double psiDeg)
+                => WaitSecondsOf != null
+                    ? 360.0 * (WaitSecondsOf(window, psiDeg) - HoldSeconds(window)) / TargetDaySeconds
+                    : ClockDegreesOf == null ? psiDeg : ClockDegreesOf(psiDeg);
         }
 
         /// <summary>The clock's hold of window <paramref name="window"/> without a turn
