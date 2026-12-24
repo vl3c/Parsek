@@ -4242,6 +4242,26 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "33986f2b80f941b2927af5d86db3abfe"],
             "schemaGeneration": 4,
         },
+        # PROVENANCE: duna-station-landing-recorded <- DSL-1-duna-station-landing-record, run
+        # 2026-12-24_0827. The committed tree plus its in-flight copy, as DSI-1's save.
+        "duna-station-landing-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 17,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 2, "Landed": 1, "Orbiting": 3},
+            "branchPoints": {"Dock": 1, "JointBreak": 5, "Launch": 1, "Undock": 1,
+                             "VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 65,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
+                             "1331a21bddfb49418be6ebec99dabf98",
+                             "6ab6ebb2-4bbc-4bb3-b7bd-920be3e69af3",
+                             "68bd8c6386184823966de19ef7e415e7",
+                             "b6e30ff8b2b546369dd60ed0c86882ca",
+                             "8682f408b90a4f7a872ec7a004049301"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
         # PROVENANCE: duna-station-ike-recorded <- DSI-1-duna-station-ike-orbit-record, run
         # 2026-12-24_0623 attempt 2. The committed tree plus its in-flight copy (the save was
         # written while the ship was still being recorded), which counts as one tree.

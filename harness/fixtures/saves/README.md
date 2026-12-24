@@ -1961,6 +1961,14 @@ undocks, 17 recordings in one committed tree, no route. Nobody recorded the ship
 the two docks (the source save is that much later than its last recording). Harvested with
 `--keep-parsek`.
 
+### duna-station-landing-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `DSL-1-duna-station-landing-record` on `duna-depot-undocked`. One flight from Kerbin's
+ground to `Depot Station Duna I` (cargo delivered), off it again, one lap round Duna and down to Duna's
+ground. One dock, one undock, one landing, 17 recordings in one committed tree, no route; the save also
+holds the tree's in-flight copy, and nobody recorded the ship for 188 s after the undock, as in
+`duna-station-ike-recorded`. Harvested with `--keep-parsek`.
+
 ### duna-station-ike-recorded (GAME Mode = SANDBOX, flown and recorded)
 
 Recorded by lane `DSI-1-duna-station-ike-orbit-record` on `duna-depot-undocked`. One flight from

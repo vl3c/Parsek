@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 820 |
-| LIVE-PROVEN date in status row | 898 |
-| no LIVE-PROVEN date | 124 |
+| LIVE-PROVEN date in status row | 899 |
+| no LIVE-PROVEN date | 123 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -76,7 +76,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | DBR | 1 | - | - | 1 | - | - | 1 |
 | DKN | 6 | - | - | 6 | - | 2 | 6 |
 | DSI | 1 | - | - | 1 | - | 1 | 1 |
-| DSL | 1 | - | - | 1 | - | 1 | - |
+| DSL | 1 | - | - | 1 | - | 1 | 1 |
 | DSS | 1 | - | - | 1 | - | - | 1 |
 | DUP | 1 | - | 1 | - | - | - | 1 |
 | DV | 1 | - | 1 | - | - | 1 | 1 |
@@ -519,7 +519,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Moho | 5 | 1 | 4 | V 3, B 1, LP 1 |
 | Eve | 13 | 4 | 7 | V 7, B 4, FAR 1, LP 1 |
 | Gilly | 7 | 2 | 5 | V 3, B 2, FAR 1, LP 1 |
-| Duna | 61 | 20 | 47 | V 20, B 11, FAR 4, FFL 3, TP 3, IR 2, LH 2, LP 2, AT 1 +13 |
+| Duna | 61 | 20 | 48 | V 20, B 11, FAR 4, FFL 3, TP 3, IR 2, LH 2, LP 2, AT 1 +13 |
 | Ike | 15 | 4 | 15 | FAR 3, V 3, B 2, CHEAT 1, DSI 1, DUP 1, FLY 1, FW 1, LP 1 +1 |
 | Dres | 10 | 7 | 4 | B 5, FORGE 1, LCO 1, LH 1, SUN 1, V 1 |
 | Jool | 55 | 20 | 46 | V 24, B 18, LP 5, SPW 2, FAR 1, OC 1, S 1, SUN 1, TOF 1 +1 |
@@ -1476,7 +1476,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| DSL-1-duna-station-landing-record | operator | duna-depot-undocked | b51_park_landing | Duna | - | - | stock-minimal, duna-depot-undocked; AUTHO... |
+| DSL-1-duna-station-landing-record | operator | duna-depot-undocked | b51_park_landing | Duna | - | - | LIVE-PROVEN 2026-12-24 |
 
 ### DSS (1)
 

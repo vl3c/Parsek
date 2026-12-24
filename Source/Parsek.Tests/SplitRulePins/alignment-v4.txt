@@ -96,6 +96,24 @@ line 3daf0cff159d413794c626137cd81002/d23e453bc982482b850ce717ba83bffd rows=4 sp
   edge 72314305.6 Transfer > Orbit miss
   edge 72353218.8 Orbit > Docked row
   edge 72353267.2 Docked > Orbit row
+# harness/fixtures/saves/duna-station-landing-recorded edges=11 on-row=6
+line 3daf0cff159d413794c626137cd81002/1331a21bddfb49418be6ebec99dabf98 rows=6 span=[72353267.2,72359773.5]
+  edge 72358406.9 Orbit > Deorbit row
+  edge 72359525.3 Deorbit > Reentry row
+  edge 72359741.8 Reentry > SurfaceStay row
+  off-edge 72353312.5
+  off-edge 72353500.0
+line 3daf0cff159d413794c626137cd81002/3700f40e66c84ff79ce5197b362cf937 rows=1 span=[72353179.5,72353218.8]
+  edge 72353218.8 Orbit > Docked miss
+line 3daf0cff159d413794c626137cd81002/5ca48c99fa55435e8cf8547a6ef27a39 rows=1 span=[63828957.5,72353497.1]
+line 3daf0cff159d413794c626137cd81002/d23e453bc982482b850ce717ba83bffd rows=4 span=[63825684.6,72353276.3]
+  edge 63825685.5 Prelaunch > Ascent miss
+  edge 63825858.8 Ascent > Circularization row
+  edge 63826283.9 Circularization > Orbit miss
+  edge 63828953.5 Orbit > Transfer miss
+  edge 72314305.6 Transfer > Orbit miss
+  edge 72353218.8 Orbit > Docked row
+  edge 72353267.2 Docked > Orbit row
 # harness/fixtures/saves/duna-two-stations-recorded edges=10 on-row=5
 line 3daf0cff159d413794c626137cd81002/1331a21bddfb49418be6ebec99dabf98 rows=5 span=[72353267.2,72353605.0]
   edge 72353551.2 Orbit > Docked row

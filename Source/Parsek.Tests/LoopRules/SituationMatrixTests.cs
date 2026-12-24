@@ -85,6 +85,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Loop, "duna-two-stations-recorded").Gap(S5Real, EdgeJump(0.98), Seen(35), Dock(1.1e6), Jump(1.11e6)).Gap(Leaving, Jump(8.78e5)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToPlanet, Route, "duna-two-stations-recorded").Gap(S5Real, EdgeJump(0.98), Seen(35), Dock(1.02e6)).Gap(SecondStation, Dock(1.02e6)).Gap(S5Stay, Wait(48.5)).Gap(Leaving, Jump(8.78e5))
                 .Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToPlanet, Loop, "duna-station-landing-recorded").Gap(S5Real, EdgeJump(0.98), Seen(35)).Gap(S5Waits, EdgeWait(4460)).Gap(Leaving, Jump(1.07e6)).Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToPlanet, Route, "duna-station-landing-recorded").Gap(S5Real, EdgeJump(0.98), Seen(40)).Gap(S5Waits, EdgeWait(4460)), // ends at the station
             Row(Situations.PlanetToPlanet, Route, "duna-station-ike-recorded").Gap(S5Real, EdgeJump(0.98), Seen(40)).Gap(S5Waits, EdgeWait(4460)), // the route ends at the station
             Row(Situations.MoonToPlanet, Loop, "mun-duna-recorded").Meets(),
             Row(Situations.MoonToPlanet, Loop, "minmus-duna-recorded").Meets(),
