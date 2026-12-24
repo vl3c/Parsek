@@ -629,14 +629,16 @@ namespace Parsek.Tests.Race.Sim
                 string shared = RacePaths.SharedPlayer(verdict.PlayerId);
                 string[] named = Named(verdict.Shared).Distinct().ToArray();
                 int here = named.Count(path => m.Files.Files.ContainsKey(verdict.CacheDir + path.Substring(shared.Length)));
-                if (verdict.FilesDone != here || verdict.FilesTotal != named.Length)
+                // What came in the last frame is counted in the next.
+                bool isRight = verdict.FilesDone == here || m.IsAtWork && verdict.FilesDone < here;
+                if (!isRight || verdict.FilesTotal != named.Length)
                     throw new SimFailure("count", string.Format(CultureInfo.InvariantCulture, "{0} counts {1} of {2} files of {3}, and {4} of {5} are there",
                         m.Name, verdict.FilesDone, verdict.FilesTotal, verdict.PlayerId, here, named.Length));
-                done += here;
+                done += verdict.FilesDone;
             }
             // No game here has an end date, so no file is counted but those of the standings in effect.
             if (result.FilesDone != done || result.FilesDone > result.FilesTotal)
-                throw new SimFailure("count", string.Format(CultureInfo.InvariantCulture, "{0} says {1} of {2}, and {3} are there",
+                throw new SimFailure("count", string.Format(CultureInfo.InvariantCulture, "{0} says {1} of {2}, and its rivals' files are {3}",
                     m.Name, result.FilesDone, result.FilesTotal, done));
         }
 

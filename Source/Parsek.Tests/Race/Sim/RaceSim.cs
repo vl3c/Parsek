@@ -61,8 +61,9 @@ namespace Parsek.Tests.Race.Sim
     {
         private const int Steps = 90;
         private const int MaxFrames = 2000;
-        /// <summary>The scenes after which all have to agree. A file kept online is opened in the fourth.</summary>
-        private const int MaxRounds = 16;
+        /// <summary>The scenes after which all have to agree. A file kept online is opened in the fourth, and a
+        /// flight behind four of them (join record, standing, tree file, its own) after sixteen.</summary>
+        private const int MaxRounds = 24;
         private const string RaceFile = RaceManifestCodec.RaceFileName;
 
         private readonly SimShape shape;

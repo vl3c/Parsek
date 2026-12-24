@@ -418,10 +418,14 @@ namespace Parsek.Tests.Race.Sim
             Clock.AdvanceReal(TimeSpan.FromSeconds(1));
         }
 
+        /// <summary>The last frame left work for the next one; the scene can have ended there.</summary>
+        internal bool IsAtWork { get; private set; }
+
         /// <summary>False when there is no work left in this scene.</summary>
         internal bool Frame()
         {
             bool goesOn = driver.Step();
+            IsAtWork = goesOn;
             SharedThrough = driver.SharedThrough;
             NoteRivals();
             string file = Plant == SimPlant.RivalFileGone
