@@ -54,7 +54,7 @@ namespace Parsek.Tests
             TourAim aim = search.Next(tour.Plan.EndUT, search.WaitSeconds(Year));
             Assert.True(aim != null && (TourSearch.Fits(aim) || !tour.Plan.PassesOthers));
             launch = TourLaunch.Build(tour.Plan, aim, tour.Bodies);
-            path = new TourPath(tour.Plan, launch, tour.Bodies);
+            path = new TourPath(tour, launch);
             // As if it had landed or flown through the air everywhere, which would keep any other loop to the ground.
             bodies = new LoopTurnBackBodies(new HashSet<string>(flight.Committed.SelectMany(r => r.OrbitSegments.Select(x => x.bodyName)
                 .Concat(r.Points.Select(x => x.bodyName)))), flight.Committed.Select(r => r.RecordingId).ToArray(),
@@ -291,7 +291,7 @@ namespace Parsek.Tests
         public void TheLaunches_FollowEachOther_NoneBeforeTheLastRunIsOver()
         {
             Read("kerbin-past-tylo-laythe");
-            var launches = new TourLaunches(tour, tour.Plan.EndUT, Year);
+            var launches = new TourLaunches(tour, tour.Plan.EndUT, 0.0);
             Assert.False(launches.IsKnownAfter(tour.Plan.EndUT));
             Assert.Equal(-1, launches.IndexAt(1e12));
             double over = tour.Plan.EndUT;
@@ -309,7 +309,7 @@ namespace Parsek.Tests
             }
             Assert.False(launches.WorkOut(launches[2].LaunchUT, () => throw new InvalidOperationException("nothing is owed")));
             // Switched on just after a launch: that one is gone, though its ship has not left the first planet yet.
-            var late = new TourLaunches(tour, launches[0].LaunchUT + 10.0, Year);
+            var late = new TourLaunches(tour, launches[0].LaunchUT + 10.0, 0.0);
             Assert.True(late.WorkOut(launches[0].LaunchUT + 10.0, () => true));
             Assert.True(late[0].LaunchUT >= launches[0].LaunchUT + 9.0);
             Assert.Same(launches.PathOf(2), launches.PathOf(2));
@@ -320,8 +320,8 @@ namespace Parsek.Tests
         public void HowTheWorkIsCutUp_DoesNotChangeTheLaunches()
         {
             Read("kerbin-past-tylo-laythe");
-            var whole = new TourLaunches(tour, tour.Plan.EndUT, Year);
-            var bits = new TourLaunches(tour, tour.Plan.EndUT, Year);
+            var whole = new TourLaunches(tour, tour.Plan.EndUT, 0.0);
+            var bits = new TourLaunches(tour, tour.Plan.EndUT, 0.0);
             int turns = 0;
             for (int n = 0; n < 2; n++)
             {

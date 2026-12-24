@@ -406,15 +406,15 @@ namespace Parsek.Tests
         // catches: a jump left to land after (or inside 0.5 s of) the old line's end, where the
         // watched ship's completion would turn it real under the camera.
         [Fact]
-        public void Deadline_JumpsEarlyWhileItCan_ElseTheEndCountdown()
+        public void Deadline_JumpsEarlyWhileItCan_ElseCountsPastTheEnd()
         {
             Assert.Equal(RewatchNextShipDeadline.None, RewatchDecisions.DecideNextShipDeadline(double.NaN));
             Assert.Equal(RewatchNextShipDeadline.None, RewatchDecisions.DecideNextShipDeadline(5.0));
             Assert.Equal(RewatchNextShipDeadline.None, RewatchDecisions.DecideNextShipDeadline(0.76));
             Assert.Equal(RewatchNextShipDeadline.JumpNow, RewatchDecisions.DecideNextShipDeadline(0.75));
             Assert.Equal(RewatchNextShipDeadline.JumpNow, RewatchDecisions.DecideNextShipDeadline(0.5));
-            Assert.Equal(RewatchNextShipDeadline.EndInstead, RewatchDecisions.DecideNextShipDeadline(0.49));
-            Assert.Equal(RewatchNextShipDeadline.EndInstead, RewatchDecisions.DecideNextShipDeadline(-3.0));
+            Assert.Equal(RewatchNextShipDeadline.PastEnd, RewatchDecisions.DecideNextShipDeadline(0.49));
+            Assert.Equal(RewatchNextShipDeadline.PastEnd, RewatchDecisions.DecideNextShipDeadline(-3.0));
             Assert.True(RewatchDecisions.NextShipJumpLeadSeconds > RewatchDecisions.NextShipCutShortLeadSeconds);
             Assert.True(RewatchDecisions.NextShipCutShortLeadSeconds > RewatchDecisions.NextShipMinJumpLeadSeconds);
         }
@@ -516,6 +516,9 @@ namespace Parsek.Tests
             Assert.Equal(4.0, RewatchDecisions.NextShipInitialCountedSeconds(0.5));
             Assert.Equal(0.0, RewatchDecisions.NextShipInitialCountedSeconds(double.NaN));
             Assert.Equal(0.0, RewatchDecisions.NextShipInitialCountedSeconds(100.0));
+            // Too late for a jump before the old end: the count runs past it, in full.
+            Assert.Equal(0.0, RewatchDecisions.NextShipInitialCountedSeconds(0.49));
+            Assert.Equal(0.0, RewatchDecisions.NextShipInitialCountedSeconds(-3.0));
         }
 
         [Fact]
@@ -694,20 +697,258 @@ namespace Parsek.Tests
             Assert.Equal(RewatchState.Watching, RewatchSession.State);
         }
 
+        // catches: a ship still flying and the rewatch ended because the count was late.
         [Fact]
-        public void S1c_TheCountRunsPastTheMinimumLead_TheEndCountdownRuns()
+        public void S1c_TheCountRunsPastTheMinimumLead_CountsOnPastTheOldEnd_TheOldSpawnIsHeld_ThenJumps()
         {
             TwoShips();
             Watching();
+            Assert.False(RewatchHooks.CallHoldsRealSpawnOf("rec-capsule"));
             ut = EndUT - 30.0;
             Run(() => RewatchSession.NextShipPhase == RewatchNextShipPhase.Counting);
             ut = EndUT - 0.3;
             RewatchSession.Tick();
             Assert.Empty(transfers);
-            Assert.Equal(RewatchState.Ending, RewatchSession.State);
+            Assert.Equal(RewatchNextShipPhase.Counting, RewatchSession.NextShipPhase);
+            Assert.True(RewatchHooks.CallHoldsRealSpawnOf("rec-capsule"));
+            Assert.False(RewatchHooks.CallHoldsRealSpawnOf("rec-lander"));
+            Assert.False(RewatchHooks.CallHoldsRealSpawnOf(null));
+            // The old ship's completion ends the far watch: not the mission's end.
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Run(() => transfers.Count > 0);
+            Assert.Equal(new[] { "rec-lander" }, transfers.ToArray());
+            Assert.True(ut > EndUT + 3.0);
+            Assert.Equal(5, screenMessages.Count(m => m.StartsWith("Next: Lander in ", StringComparison.Ordinal)));
+            Assert.Equal(1, logLines.Count(l => l.Contains("NextShip countdown runs past the old end target=rec-lander from=rec-capsule secondsToOldEnd=0.30 minLeadS=0.5")));
+            // Held until the camera left the old ship.
+            Assert.True(RewatchHooks.CallHoldsRealSpawnOf("rec-capsule"));
+            RewatchSession.Tick();
+            Assert.False(RewatchHooks.CallHoldsRealSpawnOf("rec-capsule"));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.DoesNotContain(logLines, l => l.Contains("Ending reason="));
+        }
+
+        // ------------------------------------------------------------------ the ghosts a time warp held back (rule 2)
+
+        // The camera on the lander's 10 s piece at 125x: past the decision point already, and the
+        // ship it undocked from has no ghost (the warp hide). <paramref name="shipEnd"/> is when
+        // that ship's line ends.
+        private void OvershotAtAWarpedUndock(double shipEnd = EndUT + 4000.0)
+        {
+            rows = new List<RewatchNextShipCandidate>
+            {
+                Ship("rec-capsule", "Mun", 0.0, name: "Lander"),
+                Ship("rec-lander", null, double.NaN, ghost: false, name: "Ship"),
+            };
+            List<RewatchMemberLine> lines = MissionLines(shipEnd);
+            lines.RemoveAt(2);
+            lines[1].Pieces.Add(new RewatchMemberPiece { RecordingId = "rec-lander", StartUT = EndUT - 10.0, EndUT = shipEnd });
+            lineEnd = Line(EndUT, "ends-orbiting", lines);
+            body = "Mun";
+            Watching();
+            warpIndex = 4;
+            ut = EndUT - 3.9;
+        }
+
+        private void PlaceTheShipsGhost()
+        {
+            rows[1] = Ship("rec-lander", "Mun", 40.0, name: "Ship");
+        }
+
+        // catches (REWATCH-ENDS-AT-A-WARPED-UNDOCK): the warp hide's missing ghost read as "no
+        // ship flies", the rewatch ended with 7.7 h of the ship's flight left.
+        [Fact]
+        public void S15_AWarpedUndock_WaitsForTheShipsGhostAt1x_ThenJumpsToIt()
+        {
+            OvershotAtAWarpedUndock();
+            RewatchSession.Tick();
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.Equal(RewatchNextShipPhase.WaitGhosts, RewatchSession.NextShipPhase);
+            Assert.Equal(0, warpIndex);
+            Assert.Equal(new[] { true }, locks.ToArray());
+            Assert.True(RewatchSession.BlocksWarpRaise);
+            Assert.True(RewatchHooks.CallHoldsRealSpawnOf("rec-capsule"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch]")
+                && l.Contains("NextShip wait source=approach step=WaitForGhosts why=ghosts-not-built from=rec-capsule line=L-capsule")
+                && l.Contains("noGhost=1") && l.Contains("ghostsPending=1"));
+            // A ghost whose mesh is not placed yet has no distance: still pending.
+            rows[1] = Ship("rec-lander", "Mun", double.NaN, name: "Ship");
+            for (int i = 0; i < 5; i++) { RewatchSession.Tick(); realNow += 0.02f; ut += 0.02; }
+            Assert.Equal(RewatchNextShipPhase.WaitGhosts, RewatchSession.NextShipPhase);
+            PlaceTheShipsGhost();
+            Run(() => transfers.Count > 0);
+            Assert.Equal(new[] { "rec-lander" }, transfers.ToArray());
+            Assert.Contains(logLines, l => l.Contains("NextShip wait over source=approach from=rec-capsule") && l.Contains("ghostsPending=0"));
+            Assert.Contains(logLines, l => l.Contains("NextShip pick source=approach step=CountdownThenJump why=same-body from=rec-capsule")
+                && l.Contains("target=rec-lander"));
+            Assert.Contains(screenMessages, m => m == "Next: Ship in 1");
+            RewatchSession.Tick();
             Assert.Equal(RewatchNextShipPhase.None, RewatchSession.NextShipPhase);
-            Assert.Contains(logLines, l => l.Contains("NextShip countdown too late target=rec-lander from=rec-capsule secondsToOldEnd=0.30 minLeadS=0.5"));
-            Assert.Contains(logLines, l => l.Contains("Ending reason=MissionEnded"));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.DoesNotContain(logLines, l => l.Contains("Ending reason="));
+            Assert.DoesNotContain(logLines, l => l.Contains("NextShip none"));
+        }
+
+        // catches: the frame that overshoots landing past the 10 s piece's end, or the far watch's
+        // end deciding at the warp's rate, still ending the rewatch.
+        [Theory]
+        [InlineData(0.2)]
+        [InlineData(-1.5)]
+        public void S15b_TheDecisionComesAtOrPastTheOldEnd_StillJumps(double beforeEnd)
+        {
+            OvershotAtAWarpedUndock();
+            ut = EndUT - beforeEnd;
+            RewatchSession.Tick();
+            Assert.Equal(RewatchNextShipPhase.WaitGhosts, RewatchSession.NextShipPhase);
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            PlaceTheShipsGhost();
+            Run(() => transfers.Count > 0);
+            Assert.Equal(new[] { "rec-lander" }, transfers.ToArray());
+            Assert.Equal(5, screenMessages.Count(m => m.StartsWith("Next: Ship in ", StringComparison.Ordinal)));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+        }
+
+        [Fact]
+        public void S15c_TheFarWatchEndsUnderWarp_WaitsForTheGhost_ThenCountsAndJumps()
+        {
+            OvershotAtAWarpedUndock();
+            ut = EndUT + 1.0;
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.Equal(RewatchNextShipPhase.WaitGhosts, RewatchSession.NextShipPhase);
+            Assert.Contains(logLines, l => l.Contains("NextShip wait source=far-watch-end step=WaitForGhosts"));
+            watched = null;
+            Run(() => realNow > 0.3f);
+            PlaceTheShipsGhost();
+            Run(() => transfers.Count > 0);
+            Assert.Equal(new[] { "rec-lander" }, transfers.ToArray());
+            Assert.Contains(logLines, l => l.Contains("NextShip pick source=far-watch-end"));
+        }
+
+        // catches: a ghost that is never built holding the visit at 1x for ever, or the end lost
+        // because the far watch's own request came during the wait.
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void S15d_TheGhostNeverComes_TheEndRunsAfterTheSettle(bool watchLost, bool farWatchEnd)
+        {
+            OvershotAtAWarpedUndock();
+            if (farWatchEnd)
+                RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            else
+                RewatchSession.Tick();
+            Assert.Equal(RewatchNextShipPhase.WaitGhosts, RewatchSession.NextShipPhase);
+            if (watchLost)
+                watched = null;
+            Run(() => RewatchSession.State == RewatchState.Ending, 400);
+            Assert.Equal(RewatchState.Ending, RewatchSession.State);
+            Assert.InRange(realNow, 2.9f, 3.3f);
+            Assert.Empty(transfers);
+            Assert.Contains(logLines, l => l.Contains("NextShip none source=") && l.Contains("why=none-flying"));
+            Assert.Equal(1, logLines.Count(l => l.Contains("Ending reason=MissionEnded")));
+        }
+
+        // catches: a warp set again during the wait eating the ghosts' time at 1x, or a pause
+        // counting as it.
+        [Fact]
+        public void S15e_WarpAndPauseDuringTheWait_TheSettleCountsOnly1x()
+        {
+            OvershotAtAWarpedUndock();
+            RewatchSession.Tick();
+            Run(() => realNow > 2.0f);
+            warpIndex = 3;
+            RewatchSession.Tick();
+            Assert.Equal(0, warpIndex);
+            Assert.Contains(logLines, l => l.Contains("NextShip wait: time warp to 1x from rateIndex=3"));
+            float again = realNow;
+            Run(() => realNow > again + 1.5f);
+            Assert.Equal(RewatchNextShipPhase.WaitGhosts, RewatchSession.NextShipPhase);
+            paused = true;
+            for (int i = 0; i < 500; i++) { RewatchSession.Tick(); realNow += 0.02f; }
+            Assert.Equal(RewatchNextShipPhase.WaitGhosts, RewatchSession.NextShipPhase);
+            paused = false;
+            PlaceTheShipsGhost();
+            Run(() => transfers.Count > 0);
+            Assert.Equal(new[] { "rec-lander" }, transfers.ToArray());
+        }
+
+        // catches: the player's [ ] or the pause menu's exit lost in the wait.
+        [Fact]
+        public void S15f_ThePlayerLeavesTheWait_TheirStepOrExitWins()
+        {
+            OvershotAtAWarpedUndock();
+            RewatchSession.Tick();
+            RewatchSession.NotePlayerMemberStep();
+            Assert.Equal(RewatchNextShipPhase.AwaitRekey, RewatchSession.NextShipPhase);
+            Assert.Equal(new[] { true, false }, locks.ToArray());
+
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "tree-r1", "rec-root");
+            OvershotAtAWarpedUndock();
+            RewatchSession.Tick();
+            Run(() => RewatchSession.NextShipPhase == RewatchNextShipPhase.WaitGhosts, 300);
+            Assert.Equal(RewatchNextShipPhase.WaitGhosts, RewatchSession.NextShipPhase);
+            RewatchSession.RequestPauseMenuExit(false);
+            Assert.Equal(RewatchNextShipPhase.None, RewatchSession.NextShipPhase);
+            Assert.Equal(RewatchState.Ending, RewatchSession.State);
+        }
+
+        // catches: the ordinary approach (3 s at 1x behind it) held up by a ship whose ghost does
+        // not come.
+        [Fact]
+        public void S15g_AnApproachThatSettledAt1x_NeverWaits()
+        {
+            OvershotAtAWarpedUndock();
+            ut = EndUT - 300.0;
+            lineEnd.MemberLines[1].Pieces[0] = new RewatchMemberPiece { RecordingId = "rec-lander", StartUT = EndUT - 290.0, EndUT = EndUT + 4000.0 };
+            Run(() => RewatchSession.State == RewatchState.Ending);
+            Assert.Equal(RewatchState.Ending, RewatchSession.State);
+            Assert.DoesNotContain(logLines, l => l.Contains("WaitForGhosts"));
+        }
+
+        [Fact]
+        public void GhostPending_OnlyAFlyingShipsCurrentPieceWithNoPlacedGhost()
+        {
+            var line = MemberLine("L-ship", 100.0, 900.0, "s1", "s2");
+            line.Pieces.Add(new RewatchMemberPiece { RecordingId = "s1", StartUT = 100.0, EndUT = 200.0 });
+            line.Pieces.Add(new RewatchMemberPiece { RecordingId = "s2", StartUT = 200.0, EndUT = 900.0 });
+            var lines = new List<RewatchMemberLine> { MemberLine("L-w", 0.0, 210.0, "w"), line };
+            Func<RewatchNextShipCandidate, double, bool> pending = (row, now) =>
+                RewatchDecisions.JoinMemberLines(new[] { row }, lines, "L-w", "w", now)[0].GhostPending;
+            RewatchNextShipCandidate noGhost = Ship("s2", null, double.NaN, ghost: false);
+            Assert.True(pending(noGhost, 205.0));
+            Assert.True(pending(Ship("s2", "Mun", double.NaN), 205.0));
+            Assert.False(pending(Ship("s2", "Mun", 40.0), 205.0));
+            Assert.False(pending(noGhost, 150.0));
+            Assert.False(pending(noGhost, 50.0));
+            Assert.False(pending(noGhost, double.NaN));
+            Assert.False(pending(Ship("s1", null, double.NaN, ghost: false), 205.0));
+            Assert.False(pending(Ship("s2", null, double.NaN, ghost: false, debris: true), 205.0));
+            Assert.False(pending(Ship("w", null, double.NaN, ghost: false), 205.0));
+            Assert.False(pending(Ship("elsewhere", null, double.NaN, ghost: false), 205.0));
+
+            // A pending ship that would not outlive the jump is not worth the wait.
+            var rowsNow = RewatchDecisions.JoinMemberLines(new[] { noGhost }, lines, "L-w", "w", 205.0);
+            Assert.Equal(RewatchLineEndStep.WaitForGhosts,
+                RewatchDecisions.DecideLineEnd(false, false, false, rowsNow, "Mun", 5.0, 205.0, 210.0, 0.0).Step);
+            Assert.Equal(RewatchLineEndStep.EndRewatch,
+                RewatchDecisions.DecideLineEnd(false, false, false, rowsNow, "Mun", 5.0, 205.0, 896.0, 0.0).Step);
+            // The settle done, or a caller that knows no rate: the pick as before.
+            Assert.Equal(RewatchLineEndStep.EndRewatch,
+                RewatchDecisions.DecideLineEnd(false, false, false, rowsNow, "Mun", 5.0, 205.0, 210.0, 3.0).Step);
+            Assert.Equal(RewatchLineEndStep.EndRewatch,
+                RewatchDecisions.DecideLineEnd(false, false, false, rowsNow, "Mun", 5.0, 205.0, 210.0).Step);
+            // The explosion and a Profile jump decide first.
+            Assert.Equal(RewatchLineEndStep.WaitForExplosion,
+                RewatchDecisions.DecideLineEnd(true, false, false, rowsNow, "Mun", 5.0, 205.0, 210.0, 0.0).Step);
+            Assert.Equal(RewatchLineEndStep.EndRewatch,
+                RewatchDecisions.DecideLineEnd(false, false, true, rowsNow, "Mun", 5.0, 205.0, 210.0, 0.0).Step);
+            // Another ship is ready: still waits, so the closest one does not depend on the frame.
+            var two = RewatchDecisions.JoinMemberLines(new[] { noGhost, Joined("far", "Mun", 9e6, 5000.0) }, lines, "L-w", "w", 205.0);
+            two[1] = Joined("far", "Mun", 9e6, 5000.0);
+            Assert.Equal(RewatchLineEndStep.WaitForGhosts,
+                RewatchDecisions.DecideLineEnd(false, false, false, two, "Mun", 5.0, 205.0, 210.0, 0.0).Step);
         }
 
         // catches (S5 / S6, owner item 1 and D6): a crash's countdown starting before its

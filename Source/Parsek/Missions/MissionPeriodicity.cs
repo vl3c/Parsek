@@ -3381,6 +3381,8 @@ namespace Parsek
         /// ladder add at most one, d whole laps of their coast.</summary>
         public IReadOnlyList<LoopInsert> Inserts;
         public double EffectiveSpanSeconds;    // span - totalCut + inserts (per-launch spacing)
+        /// <summary>How this launch draws the mission; null when as the unit does every launch.</summary>
+        public ILaunchPath Path;
     }
 
     /// <summary>Where a locked station sits in a schedule's constraint groups.</summary>
@@ -3609,14 +3611,14 @@ namespace Parsek
         /// schedule). NOT a good user-facing display value because consecutive faithful k's often hit
         /// the SAME small gap (~13 anchor periods) across very different cadence regimes - use
         /// <see cref="AverageIntervalSeconds"/> for the period cell instead.</summary>
-        internal double MinIntervalSeconds { get; }
+        internal double MinIntervalSeconds { get; private set; }
 
         /// <summary>The MEAN relaunch interval over the eager prefix - the representative cadence the
         /// UI shows in the period cell. Unlike <see cref="MinIntervalSeconds"/> this reflects the
         /// TYPICAL gap (the schedule's actual pace), so the cell visibly differs between modes (e.g.
         /// the transited-body rotation A/B): Drop reads as days, Loose as weeks/months, Tight as
         /// years.</summary>
-        internal double AverageIntervalSeconds { get; }
+        internal double AverageIntervalSeconds { get; private set; }
 
         /// <summary>The MAXIMUM relaunch interval over the same eager prefix that
         /// <see cref="MinIntervalSeconds"/> / <see cref="AverageIntervalSeconds"/> sample. Paired with
@@ -3625,7 +3627,7 @@ namespace Parsek
         /// PREFIX max (bounded by <see cref="MinIntervalProbeLaunches"/>), an approximation of the
         /// early cadence, not a global guarantee. Falls back to the anchor period when only one launch
         /// resolved (no gap to measure). Transient; never serialized.</summary>
-        internal double MaxIntervalSeconds { get; }
+        internal double MaxIntervalSeconds { get; private set; }
 
         /// <summary>False when the three intervals above were not measured between launches: fewer than
         /// two were resolved at construction, and they name the anchor period or NaN.</summary>
@@ -4271,6 +4273,8 @@ namespace Parsek
         internal bool TryGetLaunchTiming(long cycleIndex, out LaunchTimingEntry entry)
         {
             entry = default;
+            if (searched != null)
+                return SearchedTryGetTiming(cycleIndex, out entry);
             // A station ladder has an entry only for a launch that changes a wait.
             if (ladder != null)
                 return TryGetLadderLaunch(cycleIndex, out _)
@@ -4353,6 +4357,8 @@ namespace Parsek
         {
             launchUT = double.NaN;
             cycleIndex = 0;
+            if (searched != null)
+                return SearchedTryResolveActive(currentUT, out launchUT, out cycleIndex);
             if (ladder != null)
                 return LadderTryResolveActive(currentUT, out launchUT, out cycleIndex);
             if (stationLock != null && double.IsNaN(FirstLaunchUT) && !double.IsNaN(currentUT))
@@ -4392,6 +4398,8 @@ namespace Parsek
         internal bool TryGetLaunchUT(long cycleIndex, out double launchUT)
         {
             launchUT = double.NaN;
+            if (searched != null)
+                return SearchedTryGetLaunchUT(cycleIndex, out launchUT);
             if (ladder != null)
                 return LadderTryGetLaunchUT(cycleIndex, out launchUT);
             if (loneGrid && cycleIndex >= launches.Count && launches.Count > 0)
@@ -4418,6 +4426,8 @@ namespace Parsek
         /// </summary>
         internal double NextLaunchAfter(double currentUT)
         {
+            if (searched != null)
+                return SearchedNextLaunchAfter(currentUT);
             if (ladder != null)
                 return LadderNextLaunchAfter(currentUT);
             if (stationLock != null && double.IsNaN(FirstLaunchUT) && !double.IsNaN(currentUT))
