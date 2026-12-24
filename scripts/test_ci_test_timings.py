@@ -316,7 +316,7 @@ class MainTests(TempDirTestCase):
         code, out = self.run_main([self.write("r.xml", XUNIT), "--budget", "10"])
         self.assertEqual(code, 1)
         self.assertIn("12.00 s  Parsek.Tests.SlowTests.Sweep", out)
-        self.assertIn("pin it", out)
+        self.assertIn("cannot be split is pinned", out)
 
     def test_budget_passes_when_the_slow_test_is_pinned_and_writes_the_summary(self):
         allow = self.write("allow.txt", "# pinned\nParsek.Tests.SlowTests.Sweep\t11.8\nParsek.Tests.Gone.Test\t15\n")
