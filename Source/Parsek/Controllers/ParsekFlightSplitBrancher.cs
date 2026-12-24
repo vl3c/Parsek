@@ -350,16 +350,21 @@ namespace Parsek
             // anchored to the controlled-decouple event, NOT a widening of this gate.
             if (branchType == BranchPointType.Undock && parentRec != null)
             {
-                bool routeWindowCompleted = RouteProofCapture.TryCompleteLatestRouteConnectionWindow(
+                // The dock's window is on an earlier leg when an EVA, a boarding or another
+                // ship's undock split the stay.
+                Recording windowRec = Logistics.RouteSplitStay.TryCompleteWindowAtUndock(
+                    host.activeTree,
                     parentRec,
                     branchUT,
+                    RecordingStore.IsCommittedRecordingId,
                     activeSnapshot,
                     bgSnapshot);
-                if (routeWindowCompleted)
+                if (windowRec != null)
                 {
                     ParsekLog.Info("Flight",
                         $"Route proof dock window completed on undock: parent={parentRecordingId} " +
-                        $"ut={branchUT.ToString("R", CultureInfo.InvariantCulture)}");
+                        $"ut={branchUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                        $"windowRecording={windowRec.RecordingId}");
                 }
 
                 // THE START-DOCKED ORIGIN BIND (P12). The recording started on a settled
@@ -569,7 +574,8 @@ namespace Parsek
                 branchUT,
                 parentRecordingId,
                 backgroundSideSnapshot: bgSnapshot,
-                recordingConnectionWindows: parentRec.RouteConnectionWindows,
+                recordingConnectionWindows: Logistics.RouteSplitStay.WindowsOfStay(
+                    host.activeTree, parentRec, branchUT),
                 activeSideLiveVesselPid: activeLivePid,
                 activeSideLiveVesselGuid: activeLiveGuid,
                 predecessorConnectionWindows: havePredecessor ? predecessorRec.RouteConnectionWindows : null,

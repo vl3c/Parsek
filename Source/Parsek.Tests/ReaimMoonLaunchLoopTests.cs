@@ -75,6 +75,7 @@ namespace Parsek.Tests
             for (long k = 0; k <= LastWindow; k++)
             {
                 double launchUT = unit.PhaseAnchorForCycle(k) + k * unit.CadenceSeconds;
+                Assert.Equal(unit.PhaseAnchorUT + unit.WindowAnchorOffsetSeconds(k), unit.PhaseAnchorForCycle(k));
                 double exitUT = launchUT + (moonExitUT - unit.SpanStartUT) - cutToExit;
                 double orbits = (exitUT - moonExitUT) / period;
                 worstPhase = Math.Max(worstPhase, Math.Abs(orbits - Math.Round(orbits)) * period);

@@ -31,7 +31,9 @@ id = "FW-6-far-watch-mun-landing-terrain"
 #      (12.2), is admitted for a landed ship: verdict, Following.
 #   2. The terrain floor at the ghost's body (6.3 step 3, `ApplyFloor` reads the Mun's
 #      own PQS): the drone is clamped above the Mun's terrain on the way down and over
-#      the landed ghost (`floorClamps=` nonzero on the tick summary), and stock never
+#      the landed ghost (`floorClamps=` nonzero on the tick summary, which the hand-back
+#      prints once more with ` at=watch-end`: the 5 s summary can miss the landing at
+#      high warp, as `2026-12-24_0317` did), and stock never
 #      kills it (zero `crashed through terrain`).
 #   3. (2026-11-29, todo FAR-WATCH-CHAIN-LOOP-END-TRAP, V's owner watch) the end of the
 #      watched line: at #3's Landed end the engine keeps the ghost drawn at its end and asks

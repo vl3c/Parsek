@@ -230,10 +230,19 @@ namespace Parsek.Reaim
                 $"{heldLines.ToString(CultureInfo.InvariantCulture)} held-back log line(s)");
         }
 
-        /// <summary>Test-only: drops every cached window, the held-back lines and the failure set.</summary>
+        /// <summary>Test-only: drops every cached window, the held-back lines and the failure set. The overrides stay,
+        /// so a test can ask again with a cold cache; <see cref="ClearOverridesForTesting"/> drops them.</summary>
         internal void ResetForTesting()
         {
             Clear();
+        }
+
+        internal void ClearOverridesForTesting()
+        {
+            BuilderOverrideForTesting = null;
+            RestitchRotationOverrideForTesting = null;
+            ArrivalTurnOverrideForTesting = null;
+            DepartureTurnOverrideForTesting = null;
         }
 
         private void Clear()

@@ -91,10 +91,7 @@ namespace Parsek
                         // launch-stage jettisons. Untrimmed parents keep their full [StartUT,EndUT]
                         // window (MemberStartUT/EndUT fall back to it), so this is a no-op for an
                         // untrimmed mission.
-                        double parentMemberStart = parentUnit.MemberStartUT(parentIdx, parent.StartUT);
-                        double parentMemberEnd = parentUnit.MemberEndUT(parentIdx, parent.EndUT);
-                        if (traj.StartUT < parentMemberStart - LoopTiming.BoundaryEpsilon
-                            || traj.StartUT > parentMemberEnd + LoopTiming.BoundaryEpsilon)
+                        if (IsRiderOutsideShownParent(parentUnit, parentIdx, parent, traj))
                         {
                             GhostRenderTrace.EmitGuardSkip(
                                 traj, i, ctx.currentUT, "debris-outside-parent-trim-window");
@@ -124,8 +121,7 @@ namespace Parsek
                         // (uniform cycles): each launch's copy plays to its own impact. Otherwise fall
                         // through to the single span-clock instance below.
                         bool debrisHasFall = GhostPlaybackLogic.DebrisHasLoopFall(parentUnit, traj);
-                        if (GhostPlaybackLogic.UnitMemberOverlaps(parentUnit)
-                            || (debrisHasFall && GhostPlaybackLogic.UnitHasUniformCycles(parentUnit)))
+                        if (RiderUsesOverlapSchedule(parentUnit, debrisHasFall))
                         {
                             double launchCadence = GhostPlaybackLogic.UnitMemberOverlaps(parentUnit)
                                 ? parentUnit.OverlapCadenceSeconds
@@ -212,17 +208,9 @@ namespace Parsek
                         // stay "in range" at the clamped spanEnd frame and render a frozen stale ghost
                         // between launches). Route it through parentPaused so it reuses the existing
                         // hide-and-skip path, exactly as the parent member is hidden by HiddenInterCycleTail.
-                        if (!GhostPlaybackLogic.TryComputeSpanLoopUT(
-                                ctx.currentUT, parentUnit.PhaseAnchorUT, parentUnit.SpanStartUT,
-                                parentUnit.SpanEndUT, parentUnit.CadenceSeconds, out parentLoopUT,
-                                out parentCycle, out bool parentInInterCycleTail, parentUnit.RelaunchSchedule,
-                                parentUnit.LoiterCuts, parentUnit.ArrivalHoldSeconds, parentUnit.ArrivalHoldAtUT,
-                                parentUnit.ArrivalAlignPeriodSeconds,
-                                parentUnit.LaunchBodyRotationPeriodSeconds, parentUnit.LaunchHoldEngaged,
-                                parentUnit.RecordedSoiExitUT,
-                                parentUnit.ArrivalJointSecondaryPeriodSeconds,
-                                parentUnit.ArrivalJointSecondaryToleranceSeconds,
-                                parentUnit.ArrivalJointMaxWholeHoldPeriods, parentUnit.ArrivalTurnSource, parentUnit.MoonLaunch))
+                        if (!TryComputeRiderSpanClock(
+                                parentUnit, ctx.currentUT, debrisHasFall, out parentLoopUT, out parentCycle,
+                                out bool parentInInterCycleTail, out bool debrisFallPlays))
                         {
                             GhostRenderTrace.EmitGuardSkip(
                                 traj, i, ctx.currentUT, "parent-unit-span-clock-unresolved");
@@ -231,17 +219,10 @@ namespace Parsek
                             CountFrameSkip(GhostPlaybackSkipReason.LoopSyncFailed);
                             return true;
                         }
-                        parentPaused = parentInInterCycleTail; // parked between launches -> hide debris
-                        if (parentInInterCycleTail && debrisHasFall
-                            && GhostPlaybackLogic.TryComputeFallLoopUT(
-                                parentUnit, parentCycle, ctx.currentUT, out double debrisFallUT))
-                        {
-                            // Non-uniform unit: the fall plays through the wait and ends at the next
-                            // relaunch (one copy).
-                            parentLoopUT = debrisFallUT;
-                            parentPaused = false;
-                            debrisFallEnded = debrisFallUT > traj.EndUT;
-                        }
+                        // Parked between launches -> hide the debris. Non-uniform unit: its fall plays
+                        // through the wait and ends at the next relaunch (one copy).
+                        parentPaused = parentInInterCycleTail && !debrisFallPlays;
+                        debrisFallEnded = debrisFallPlays && parentLoopUT > traj.EndUT;
                         if (debrisHasFall && TryDropStaleDebrisFall(
                                 i, traj, f, parentUnit, parentCycle, parentInInterCycleTail,
                                 debrisFallEnded, state))

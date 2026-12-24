@@ -22,7 +22,7 @@ namespace Parsek
         /// Pure apart from the log.
         /// </summary>
         private static bool KeepLoiterAfterAirPassWhole(
-            Mission mission, MissionStructure structure, IReadOnlyList<Recording> committed,
+            Mission mission, RecordingTree tree, MissionStructure structure, IReadOnlyList<Recording> committed,
             IReadOnlyList<int> memberIndices, int transferMemberIndex, ConstraintExtraction extraction, ReaimMissionPlan plan,
             in DestinationLoiterTrim.DestinationLoiterTrimResult destTrim,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts,
@@ -73,7 +73,7 @@ namespace Parsek
                 OrbitArrivalTurn.LandingEligibilityInputs asked = LandingTurnInputs(
                     plan, destSet, mode, bodyInfo, wholeHold, wholeCuts, spanStartUT, spanEndUT, effectiveCadence,
                     launchHoldPeriodSeconds, triggerStays, memberIndices, tm, members,
-                    CollectLoopRiders(committed, memberIndices, mission.TreeId));
+                    CollectLoopRiders(committed, memberIndices, tree));
                 // The same ship flown on later is part of the line the turn takes along. Another ship at the
                 // target is not asked for (TurnsCompanions stays off): the cut serves its way down.
                 asked.TurnedLinePieces = LandingTurnLinePieces(IdentifyUnitLaterPieces(

@@ -22,7 +22,7 @@ namespace Parsek.Logistics
     /// <summary>
     /// Moves a supply route to the run its loop can really play
     /// (docs/dev/plans/plan-route-instant-docks.md, rulings O1 and O8): the recorded run less the
-    /// docked time beyond the pause at each dock, or back to the recorded run when the loop no
+    /// docked time beyond the pause at each stop, or back to the recorded run when the loop no
     /// longer takes the cuts. The run length and the interval (same multiple) are written only
     /// after a dry build of the loop unit took the cuts, or the relaunch schedule the route runs on
     /// can take them, so the clock, the ghosts and every number the player reads change together.

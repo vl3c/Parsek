@@ -89,7 +89,7 @@ is theirs.
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
 | 4 | One result per launch between planets too; about 30 files read the two schedules | time between deliveries when a route is created | open |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there (part C, 2026-12-24); stations and moons still wait there |
-| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | open, the largest one |
+| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search and the launches are built (`Reaim/Tour*.cs`, `plan-slingshot-missions.md`), nothing calls them yet; the unit and the drawing are next |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
 
@@ -117,16 +117,17 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | Todo | In short |
 |---|---|
 | `LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING` | after added laps a landing comes down beside its place; loops and routes alike; first |
-| `ROUTE-GROUND-PAUSE-PER-DOCK` | a ground stop with several docks waits 10 s at each, ruled once per stop (2026-12-19) |
+| ~~`ROUTE-GROUND-PAUSE-PER-DOCK`~~ | BUILT 2026-12-24: a ground stop with several docks waits 10 s once; no fixture has the shape, its recording lane is described in the todo |
 | `ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED` | the ceiling for a station the flight itself pushed; the owner's number is asked when it is built |
 | `ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH` | the ladder half; goes with step 4 |
-| `LOOP-TIMED-FROM-REPLACED-ATTEMPT` | after a Re-Fly the loop still reads the replaced attempt |
-| `STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD` | a rebuild just before a looped dock forgets the approach |
-| `ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED` | a docked stay split by an EVA cannot become a route |
-| `ROUTE-REDOCK-STATION-LEG-DRAWN`, `ROUTE-TRIM-REDOCK-STATION-LINE-CUT` | map lines of a ship that docks twice |
+| ~~`LOOP-TIMED-FROM-REPLACED-ATTEMPT`~~ | fixed 2026-12-24: after a Re-Fly the loop, the tab and the Log read the attempt that counts; lane LX-3 green |
+| ~~`STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD`~~ | done: a rebuild just before a looped dock keeps the approach |
+| ~~`ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED`~~ | fixed 2026-12-24: the undock closes the dock's window on the earlier recording; lane RDK-7 green |
+| `ROUTE-BACKGROUND-UNDOCK-NOT-READ` | an undock of a ship nobody flies closes no dock, so that flight is refused as a route |
+| ~~`ROUTE-REDOCK-STATION-LEG-DRAWN`~~, ~~`ROUTE-TRIM-REDOCK-STATION-LINE-CUT`~~ | a ship that docks twice at a station on its way; fixed 2026-12-24; no fixture has the shape, its recording lane is described in the todo |
 | `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the arrival shapes that still jump at the target's edge: past a moon, at a station, on a moon, several ships that all stay in orbit |
-| `FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END` | a watched dropped stage stands at the end of its path |
-| `RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS` | harness only |
+| ~~`FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END`~~ | done: the watch reads a dropped stage's place from its ship's loop clock; lane FW-39 green |
+| ~~`RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS`~~ | done: the render check reads a moon launch's own window; harness only |
 
 ### 4.3 What step 5 holds
 
@@ -181,7 +182,7 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 
 ### 4.4 What steps 6 and 7 hold
 
-- Step 6: slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
+- Step 6 (design: `plan-slingshot-missions.md`): slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
   flights that start round the Sun. The last three each need a recording lane first, authored
   2026-12-24 and not flown yet: TOF-1 (Duna in 1.6 turns), TOF-2 (Jool on an open Sun path in 0.39 of

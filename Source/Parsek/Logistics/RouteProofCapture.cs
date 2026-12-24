@@ -2733,6 +2733,24 @@ namespace Parsek
             double undockUT,
             params ConfigNode[] undockSnapshots)
         {
+            return CompleteRouteConnectionWindow(window, undockUT, undockSnapshots, null, null);
+        }
+
+        /// <summary>
+        /// Completes <paramref name="window"/> with the cargo of its two sides at the undock.
+        /// <paramref name="departedSnapshots"/> hold the parts of either side that left the docked
+        /// pair before the undock, as they were when they left
+        /// (<see cref="Logistics.RouteSplitStay"/>): they count on their own side, so only cargo
+        /// moved between the sides reads as moved. <paramref name="departedParts"/> are the part ids
+        /// of both sides that neither half of the undock holds. Both null for a stay nothing left.
+        /// </summary>
+        internal static bool CompleteRouteConnectionWindow(
+            RouteConnectionWindow window,
+            double undockUT,
+            ConfigNode[] undockSnapshots,
+            ConfigNode[] departedSnapshots,
+            ICollection<uint> departedParts)
+        {
             if (window == null || window.TransportPartPersistentIds == null ||
                 window.EndpointPartPersistentIds == null)
             {
@@ -2763,24 +2781,33 @@ namespace Parsek
             // disjoint verifier already passed and resource accounting still works
             // for the originally-listed parts. Stock fuel/inventory transfers
             // don't trip this; only outer part-set changes do.
+            // Parts whose departure during the stay is accounted for are no drift.
             LogRoutePartSetEqualityWarnings(
                 undockSnapshots,
-                window.TransportPartPersistentIds,
-                window.EndpointPartPersistentIds,
+                WithoutParts(window.TransportPartPersistentIds, departedParts),
+                WithoutParts(window.EndpointPartPersistentIds, departedParts),
                 window.WindowId);
+
+            ConfigNode[] cargoSnapshots = undockSnapshots;
+            if (departedSnapshots != null && departedSnapshots.Length > 0)
+            {
+                cargoSnapshots = new ConfigNode[undockSnapshots.Length + departedSnapshots.Length];
+                undockSnapshots.CopyTo(cargoSnapshots, 0);
+                departedSnapshots.CopyTo(cargoSnapshots, undockSnapshots.Length);
+            }
 
             window.UndockUT = undockUT;
             window.UndockTransportResources = ExtractResourceManifestFromSnapshots(
-                undockSnapshots,
+                cargoSnapshots,
                 window.TransportPartPersistentIds);
             window.UndockEndpointResources = ExtractResourceManifestFromSnapshots(
-                undockSnapshots,
+                cargoSnapshots,
                 window.EndpointPartPersistentIds);
             window.UndockTransportInventory = ExtractInventoryPayloadItemsFromSnapshots(
-                undockSnapshots,
+                cargoSnapshots,
                 window.TransportPartPersistentIds);
             window.UndockEndpointInventory = ExtractInventoryPayloadItemsFromSnapshots(
-                undockSnapshots,
+                cargoSnapshots,
                 window.EndpointPartPersistentIds);
 
             ParsekLog.Verbose("Flight",
@@ -2924,6 +2951,11 @@ namespace Parsek
             }
         }
 
+        private static ICollection<uint> WithoutParts(List<uint> partPids, ICollection<uint> left)
+        {
+            return left == null || left.Count == 0 ? partPids : partPids.FindAll(pid => !left.Contains(pid));
+        }
+
         private static string FormatPidList(List<uint> pids)
         {
             if (pids == null || pids.Count == 0) return "[]";
@@ -2938,7 +2970,7 @@ namespace Parsek
             return sb.ToString();
         }
 
-        private static bool TryVerifyRoutePartSetsSeparated(
+        internal static bool TryVerifyRoutePartSetsSeparated(
             ConfigNode[] snapshots,
             ICollection<uint> transportPartPersistentIds,
             ICollection<uint> endpointPartPersistentIds,

@@ -1237,6 +1237,14 @@ namespace Parsek
             long copyCycle = -1)
             => engine.TryResolveUnitMemberPlaybackUT(
                 recordingIndex, currentUT, memberStartUT, memberEndUT, copyCycle, out loopUT, out _);
+        // Debris that rides its looping parent: the clock the engine draws it at. Only start / end
+        // UTs and loop flags are read, which the committed rows and the engine's own list share.
+        internal bool TryResolveLoopRiderPlaybackUTForWatch(
+            int recordingIndex, double currentUT, long copyCycle, out double loopUT)
+            => engine.TryResolveLoopRiderPlaybackUT(
+                recordingIndex, RecordingStore.CommittedRecordings, currentUT,
+                ParsekSettings.Current?.autoLoopIntervalSeconds ?? LoopTiming.DefaultLoopIntervalSeconds,
+                copyCycle, out loopUT, out _);
         internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
         /// <summary>
@@ -2234,7 +2242,8 @@ namespace Parsek
         internal void RequestWatchMapFocusForFarWatch() => watchMode.RequestMapFocusRestoreForFarWatch();
         // The far watch reads the ghost at the same playback UT the watch camera and the engine
         // use: a mission loop-unit member runs on the unit's span clock, an overlap loop on its
-        // cycle, a plain loop on its own schedule, anything else on the game UT.
+        // cycle, a plain loop on its own schedule, debris that rides its looping parent on the
+        // parent's clock, anything else on the game UT.
         internal double ResolveGhostPlaybackUTForFarWatch(int index, Recording rec, double currentUT)
         {
             // The copy the camera watches, on that copy's own cycle clock (read from the state's
