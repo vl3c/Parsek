@@ -127,6 +127,10 @@ namespace Parsek
         internal List<TrajectoryPoint> ReanchoredFrames;
         /// <summary>What the run was recorded against, for the log (re-anchored plans only).</summary>
         internal string ReanchoredFrom;
+        /// <summary>The frames are along the station's own orbit (<see cref="OrbitAxes"/>), not its hull, for a
+        /// recording that has no station beside the ship: <see cref="StationApproachGuide"/>.
+        /// They carry a place and no attitude.</summary>
+        internal bool FramesAlongOrbit;
 
         /// <summary>The dock the ship's leg on from the timed station ends at (the next station, or
         /// back at the start station). Its time error is that dock's own
@@ -239,6 +243,7 @@ namespace Parsek
                 ?? DifferInstant("sectionStart", SectionStartUT, other.SectionStartUT)
                 ?? DifferInstant("sectionEnd", SectionEndUT, other.SectionEndUT)
                 ?? Differ("reanchored", IsReanchored == other.IsReanchored, IsReanchored, other.IsReanchored)
+                ?? Differ("framesAlongOrbit", FramesAlongOrbit == other.FramesAlongOrbit, FramesAlongOrbit, other.FramesAlongOrbit)
                 ?? (!IsReanchored ? null
                     : Differ("reanchoredFrames", ReanchoredFrames.Count == other.ReanchoredFrames.Count,
                         ReanchoredFrames.Count.ToString(ic), other.ReanchoredFrames.Count.ToString(ic))
@@ -358,6 +363,8 @@ namespace Parsek
         /// <summary>The plan's <see cref="LoopStationApproachPlan.ReanchoredFrames"/> (null on a
         /// plan whose run is anchored to the station itself).</summary>
         internal List<TrajectoryPoint> ReanchoredFrames;
+        /// <summary>The plan's <see cref="LoopStationApproachPlan.FramesAlongOrbit"/>.</summary>
+        internal bool FramesAlongOrbit;
 
         internal bool IsActive => Stretch != StationApproachStretch.None;
 
@@ -673,6 +680,7 @@ namespace Parsek
             frame.LastSectionIndex = plan.RunLastSectionIndex;
             frame.DockUT = plan.DockUT;
             frame.ReanchoredFrames = plan.ReanchoredFrames;
+            frame.FramesAlongOrbit = plan.FramesAlongOrbit;
 
             double lead = e - a;
             double l = 0.0;

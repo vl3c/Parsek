@@ -450,7 +450,7 @@ namespace Parsek.Logistics
                 + " arrivalJointMaxWholeHoldPeriods="
                 + unit.ArrivalJointMaxWholeHoldPeriods.ToString(IC)
                 + " arrivalTurnSource=" + (unit.ArrivalTurnSource?.Token ?? "none")
-                + " moonLaunch=" + (unit.MoonLaunch != null ? unit.MoonLaunch.LaunchMoon : "none");
+                + " moonLaunch=" + (unit.MoonLaunch != null ? unit.MoonLaunch.StartsAt : "none");
         }
 
         /// <summary>

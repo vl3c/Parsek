@@ -17,6 +17,9 @@ namespace Parsek
         /// <summary>The trip whose stations time the launches; null when none does
         /// (<see cref="TripTiming.Deciding"/>).</summary>
         public MissionTrip Trip;
+        /// <summary>The trip as read from the flight, also when it times nothing (<see cref="Trip"/> is then
+        /// null).</summary>
+        public MissionTrip ReadTrip;
         /// <summary>Why a loop between two stations is not timed by them, as a
         /// <see cref="LaunchRefusals"/> word; null for every other flight.</summary>
         public string TripRefusal;
@@ -50,6 +53,9 @@ namespace Parsek
 
         /// <summary>What has to be back in place, with the station lock applied.</summary>
         public ConstraintExtraction Extraction;
+        /// <summary>The live reading of the first station a flight to another planet docks with there
+        /// (the between-planets method times the arrival to it); a default value for none.</summary>
+        public StationLockResult TargetStation;
         /// <summary>The same before the station lock, which the departure turn reads.</summary>
         public ConstraintExtraction DepartureExtraction;
         /// <summary>The one period that fits <see cref="Extraction"/>, or none.</summary>

@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Parsek.InGameTests;
 using Parsek.MapRender;
+using Parsek.Reaim;
 using Parsek.Tests.LoopRules;
 using Xunit;
 
@@ -83,15 +84,30 @@ namespace Parsek.Tests
             private bool watching;
             private int watched = -1;
             private readonly LoopCirclingLog circling = new LoopCirclingLog("map");
+            private string watchedId; // the recording a watch names, else the ship that flies the most edges
             private bool flightCensus; // the game writes it only while ghostRenderTracing is on
+            private readonly GhostPlaybackLogic.LoopUnit docking;
+            private readonly List<AuditRow> docks;
 
             /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
-            internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
+            /// <param name="focus">The station the player loads the save on, or 0.</param>
+            internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels, uint focus = 0u)
             {
                 m = model;
                 this.labels = labels;
                 this.log = log;
                 now = model.SwitchOnUT;
+                // The docks with the live station the player sits on.
+                if (focus != 0u)
+                {
+                    int said = log.Count;
+                    LoopFlight drawn = LoopFlight.FromStore(model.World, model.Mission.Name);
+                    drawn.NowUT = now;
+                    docking = drawn.Loop().Unit;
+                    docks = RuleAudit.Run(drawn, 3).Of(LoopEventKind.Dock).Where(d => d.Event.StationPid == focus && docking.StationApproachOf(d.Event.Member) != null).ToList();
+                    log.RemoveRange(said, log.Count - said); // the audit's own lines are not the lane's
+                    ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
+                }
                 census = model.NewCensus();
             }
 
@@ -107,6 +123,8 @@ namespace Parsek.Tests
             private void MoveTo(double ut, string why)
             {
                 Assert.True(ut > now, why + " goes back: " + ut.ToString("R", IC) + " from " + now.ToString("R", IC));
+                foreach (AuditRow d in docks?.Where(d => d.LiveUT > now && d.LiveUT <= ut) ?? Enumerable.Empty<AuditRow>())
+                    log.Add("[Parsek][INFO][StationApproach] " + RouteTimelineLaneTests.DockReached(d, docking));
                 now = ut;
                 foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
@@ -122,7 +140,7 @@ namespace Parsek.Tests
 
             private void Follow()
             {
-                int at = m.WatchedRowAt(now, out string body, out double head);
+                int at = m.WatchedRowAt(now, out string body, out double head, watchedId);
                 if (at == watched || at < 0) return;
                 if (watched >= 0)
                     log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + m.Unit.OwnerIndex.ToString(IC) + " member #"
@@ -174,7 +192,11 @@ namespace Parsek.Tests
                             break;
                         case "FarWatch":
                             watching = s.Args["op"] != "stop";
-                            watched = s.Args["op"] == "start" ? -1 : watched;
+                            if (s.Args["op"] == "start")
+                            {
+                                watched = -1;
+                                watchedId = s.Args.TryGetValue("rec", out string rec) ? rec : null;
+                            }
                             if (watching) Follow();
                             break;
                         case "MissionMark":
@@ -267,7 +289,7 @@ namespace Parsek.Tests
                             .Any(t => t.GetValue("isActive") == "True") ? 1 : 0);
                     if (!spec.Contains("count = { min = " + rows.ToString(IC) + ", max = " + rows.ToString(IC) + " }"))
                         missing.Add("the save loads as " + rows + " rows");
-                    var dry = new DryFlight(m, lines, labels);
+                    var dry = new DryFlight(m, lines, labels, steps[0].Args.TryGetValue("focusPid", out string focus) ? uint.Parse(focus, IC) : 0u);
                     try { dry.Fly(steps); }
                     catch (Xunit.Sdk.XunitException e) { missing.Add(e.Message); }
                     try { where.AppendLine(dry.Where()); }

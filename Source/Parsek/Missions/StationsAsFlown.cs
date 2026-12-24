@@ -58,7 +58,7 @@ namespace Parsek
         private double readUT;
 
         private StationsAsFlown(
-            Mission mission, RecordingTree tree, MissionTrip trip,
+            Mission mission, RecordingTree tree, MissionTrip trip, MissionTrip read,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             IReadOnlyList<Recording> committed, IBodyInfo bodies, IStationGeometrySource live)
         {
@@ -79,6 +79,13 @@ namespace Parsek
             }
             else if (StationMeetingDiagnostic.TryFindStation(tree, windows, committed, 0u, out StationMeetingCandidate first))
                 Add(first);
+            if (trip == null && read != null && FliesRoundTheSun())
+            {
+                // Between planets the ship leaves one station and docks with another, each timed on its own.
+                AddUndock(read.FromFirstStation());
+                foreach (StationLockFocus dock in DocksOf(read, tree, windows, committed))
+                    AddDock(dock);
+            }
             for (int i = 0; i < stations.Count; i++)
                 Judge(stations[i]);
         }
@@ -88,17 +95,18 @@ namespace Parsek
         /// <summary>
         /// The source a build of <paramref name="mission"/> reads its stations from: itself for a mission that
         /// reads the live ones (<paramref name="settings"/>) and for a source with no stations in it, else the
-        /// stations as the flight knows them.
+        /// stations as the flight knows them. <paramref name="trip"/> is the one its launches are timed by, null for
+        /// none; <paramref name="read"/> the one read from the flight.
         /// </summary>
         internal static IBodyInfo For(
-            Mission mission, in LaunchSettings settings, RecordingTree tree, MissionTrip trip,
+            Mission mission, in LaunchSettings settings, RecordingTree tree, MissionTrip trip, MissionTrip read,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
         {
             if (!settings.ReadsStationsAsFlown || !(bodyInfo is IStationGeometrySource live)
                 || tree == null || windows == null || committed == null)
                 return bodyInfo;
-            return new StationsAsFlown(mission, tree, trip, windows, committed, bodyInfo, live);
+            return new StationsAsFlown(mission, tree, trip, read, windows, committed, bodyInfo, live);
         }
 
         /// <summary>Logs what the build judged and notes the meetings for the rebuild signature: a station that leaves its
@@ -124,6 +132,25 @@ namespace Parsek
             StationLockMemo.RememberFlown(mission?.Id, judged, known);
         }
 
+        /// <summary>The docks with a station in orbit, in order: the stops of the trip read from the flight, else its docks
+        /// with vessels of other flights.</summary>
+        internal static List<StationLockFocus> DocksOf(
+            MissionTrip read, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+        {
+            var docks = new List<StationLockFocus>();
+            if (read != null && read.Stops.Count > 0)
+            {
+                foreach (MissionTripStop stop in read.Stops)
+                    docks.Add(read.FocusAt(stop.DockUT));
+                docks.RemoveAll(d => !d.IsSet);
+            }
+            else
+                foreach (StationMeetingCandidate dock in StationMeetingDiagnostic.FindForeignDocks(tree, windows, committed))
+                    docks.Add(new StationLockFocus { StationPid = dock.StationPid, StationGuid = dock.StationGuid, DockUT = dock.UT });
+            return docks;
+        }
+
         /// <summary>The stations the last build of a loop read as recorded; null for none.</summary>
         internal static uint[] ReadAsRecorded(string missionId)
         {
@@ -143,6 +170,17 @@ namespace Parsek
                 // An approach run carries no docked stack: its orbit is one the recorded one may be read from.
                 AddRecordings(focus.StationPid, focus.StationGuid, dock);
             }
+        }
+
+        private bool FliesRoundTheSun()
+        {
+            foreach (int index in windows.Keys)
+                foreach (OrbitSegment orbit in (index >= 0 && index < committed.Count ? committed[index]?.OrbitSegments : null)
+                         ?? new List<OrbitSegment>())
+                    if (!string.IsNullOrEmpty(orbit.bodyName)
+                        && Reaim.OrbitArrivalTurn.IsSystemRoot(orbit.bodyName, bodies.ReferenceBodyName))
+                        return true;
+            return false;
         }
 
         private void AddUndock(MissionTrip trip)

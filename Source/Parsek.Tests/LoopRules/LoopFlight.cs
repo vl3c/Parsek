@@ -188,7 +188,8 @@ namespace Parsek.Tests.LoopRules
             return Build();
         }
 
-        private LoopFlight Build()
+        /// <summary>Builds the unit again, with all the product keeps in a session.</summary>
+        internal LoopFlight Build()
         {
             World.BuildUT = NowUT;
             KeepToursOf(World);

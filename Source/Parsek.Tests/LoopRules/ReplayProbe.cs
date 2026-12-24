@@ -276,7 +276,7 @@ namespace Parsek.Tests.LoopRules
             {
                 approach.KnobShiftSeconds = shift;
                 shift = approach.BodyFixedShiftSeconds;
-                cut = null;
+                cut = cut?.TurnsAlone;
                 at = approach.PositionUT;
             }
             ProbeGhost g = Place(i, live, at, cycle, GhostPlaybackLogic.PrimaryCopyCycle, shift, cut,
@@ -361,10 +361,10 @@ namespace Parsek.Tests.LoopRules
             Recording rec = committed[g.Member];
             int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, g.ReplayUT);
             if (s < 0 || rec.TrackSections[s].referenceFrame != ReferenceFrame.Relative
-                || GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, g.ReplayUT))
+                || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT))
                 return false; // laps on, it is drawn from its own body-fixed samples
             Recording anchor = committed.FirstOrDefault(r => r.RecordingId == rec.TrackSections[s].anchorRecordingId);
-            if (anchor == null || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
+            if (anchor == null || units.StationsAsRecordedFor(rec.RecordingId, recorded)?.Contains(anchor.VesselPersistentId) == true || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
                 return false;
             if (!ParsekFlightGhostPositioner.TrySelectRelativeOffset(rec.TrackSections[s].frames, g.ReplayUT,
                     out double dx, out double dy, out double dz))
@@ -457,8 +457,18 @@ namespace Parsek.Tests.LoopRules
             }
             g.Beside = pid;
             Vector3d origin = world.BodyPos(g.Body, live);
-            LoopStationAnchor.ResolveLiveAnchoredPose((world.StationPos(pid, live) - origin).xzy, AttitudeOf(pid, live), offset, rot,
-                out Vector3d onStation, out _);
+            Vector3d station = world.StationPos(pid, live) - origin;
+            Vector3d onStation;
+            if (frame.FramesAlongOrbit)
+            {
+                Vector3d speed = world.StationPos(pid, live + 0.5) - world.BodyPos(g.Body, live + 0.5)
+                    - world.StationPos(pid, live - 0.5) + world.BodyPos(g.Body, live - 0.5);
+                if (!OrbitAxes.TryOutOf(station, speed, offset, out Vector3d inPlace))
+                    return;
+                onStation = (station + inPlace).xzy;
+            }
+            else
+                LoopStationAnchor.ResolveLiveAnchoredPose(station.xzy, AttitudeOf(pid, live), offset, rot, out onStation, out _);
             g.Pos = LoopStationAnchor.BlendPosition((g.Pos - origin).xzy, onStation, frame.Weight).xzy + origin;
         }
 

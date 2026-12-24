@@ -369,6 +369,9 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>The game's clock as a build reads it with the stations; 0 while nothing asks for one.</summary>
+        internal double ClockUT;
+
         /// <summary>Every station <paramref name="seconds"/> further along its own orbit than it was.</summary>
         internal void PushStationsAlong(double seconds)
         {
@@ -488,12 +491,12 @@ namespace Parsek.Tests.LoopRules
             public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid)
             {
                 if (vesselPid == 0 || !w.TryFindStation(vesselPid, recordedGuid, out uint pid))
-                    return default(StationLiveOrbit);
+                    return new StationLiveOrbit { ReadUT = w.ClockUT };
                 Station s = w.Get(pid);
                 CelestialBody b = B(s.Orbit.bodyName);
                 return new StationLiveOrbit
                 {
-                    Found = true,
+                    Found = true, ReadUT = w.ClockUT,
                     Match = TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
                     LaunchGuid = s.Guid, VesselName = s.Name, OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
