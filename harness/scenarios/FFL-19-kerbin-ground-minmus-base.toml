@@ -3,7 +3,8 @@ id = "FFL-19-kerbin-ground-minmus-base"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A BASE ON THE GROUND OF MINMUS, WHICH IT DOCKS WITH AND LEAVES AGAIN: MINMUS IS THERE
 # ON THREE LAUNCHES OF FOUR RUNNING, AND THE OTHER IS WATCHED AT THE BASE.
-# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1404` PASS on its first flight (690a1af4b, 198 s).
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1404` PASS on its first flight (690a1af4b, 198 s),
+# and `2026-12-24_2229` PASS (747bb0dbe2, 175 s) on the build whose loops fly on after a station.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a base on the ground turns with its moon and needs no timing of its own; the
 # flight waits for the turn of Kerbin's ground and for Minmus, as it would with no base there. A loop meets the base as

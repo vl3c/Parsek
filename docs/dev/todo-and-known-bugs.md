@@ -283,7 +283,7 @@ Tests: `RouteTimelineLaneTests.ChangingEveryNLoopsOnARunningRoute_DeliversNothin
 - Tests: `BasesOnTheGroundTests` (the four recorded saves and built shapes), every `-base` row of `ForgedMatrixTests`.
 - Left, with other owners: a route from a station round Minmus to a Mun base still steps 12.7 of the Mun's spheres (planner step 7), and flights that start at a station keep that station's gaps.
 - A loop that docks at a station round the Mun and then at a base on it left only every few years once its base was no longer a vessel to meet: the docked time at the base can be left out of a run, and `MissionLoopUnitBuilder.TimeByMoonMeeting` declined every such run. It now plays that time in full (`stay cuts refused: station-ladder`) and leaves about every 9 hours. Test: `MoonStationTests.DockedTimeAtABaseAfterTheStation_IsPlayedInFull_AndTheLaunchStaysTimed`.
-- Flown: a loop to a base on Minmus's ground and back up (FFL-19) and the supply route to it (FFL-20), both green on their first flight, 2026-12-24.
+- Flown: a loop to a base on Minmus's ground and back up (FFL-19) and the supply route to it (FFL-20), a loop to a station round the Mun and then a base on it (FFL-16) and a supply route to a base on Duna (FFL-24), each green on its first flight, 2026-12-24.
 
 ## ~~ROUTE-ENDING-AT-A-BASE-NOT-AIMED~~: a supply route to a base on another planet waits at that planet's edge and comes in with a step [FILED from made-up flights (`ForgedMatrixTests`) and FIXED 2026-12-24 (1.0.6); supply routes, medium; no flight yet]
 

@@ -3,7 +3,8 @@ id = "FFL-20-forged-minmus-base-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM THE PAD TO A BASE ON THE GROUND OF MINMUS DELIVERS ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1408` PASS on its first flight (690a1af4b, 214 s).
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1408` PASS on its first flight (690a1af4b, 214 s),
+# and `2026-12-24_2232` PASS (747bb0dbe2, 198 s) on the build whose loops fly on after a station.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route leaves when the ground, the moon and the stop stand as recorded. The
 # base turns with Minmus, so it asks for nothing of its own: the route leaves on the launches of FFL-19, the same flight as

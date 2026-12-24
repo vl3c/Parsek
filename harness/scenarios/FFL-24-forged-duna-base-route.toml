@@ -3,7 +3,7 @@ id = "FFL-24-forged-duna-base-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM THE PAD TO A BASE ON THE GROUND OF DUNA DELIVERS ON TWO WINDOWS RUNNING.
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_2236` PASS on its first flight (747bb0dbe2, 552 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route to another planet leaves at each launch window, Parsek turns the flown
 # arcs onto Duna as it stands on that day, and the ship waits in orbit until the landing site has turned to where it was.
@@ -31,11 +31,11 @@ tier = "operator"
 #   2 explicit-UT waits only.                  3 dwells: about 40 and 30 game s at 10x round each dock.
 #   4 39,300,000 game s at 100000x from the Space Center (about 400 s wall). 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 560 s. 9 flight_efficiency.py owed.
+#   8 tier operator; measured wall 552 s. 9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-ground-duna-base) from the pad to a base on the ground of Duna, run as a supply route: it leaves at two launch windows running, lands beside the base each time, and leaves 10 LiquidFuel in it."
 instanceProfile = "stock-minimal"
-tags = ["FFL-24", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "duna", "docking", "pending-flight"]
+tags = ["FFL-24", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "duna", "docking", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
