@@ -1,0 +1,141 @@
+schema = 1
+id = "ASR-11-realchute-stage-ends-landed"
+# =====================================================================================
+# ASR-11: A STAGE LEFT LOADED UNDER OPEN REALCHUTE CANOPIES IS COMMITTED AS A LANDING, NOT A
+# CRASH. AUTHORED 2026-12-24, NEVER FLOWN (todo ABANDONED-STAGE-REALCHUTE-LOADED).
+# =====================================================================================
+#
+# WHAT IT PROVES. ParachuteDescentLiveReader reads a loaded stage's chutes from its
+# ModuleParachute modules. A part RealChute converted has none, so its canopies come from
+# RealChuteModule by reflection (Recording/RealChuteLiveRead.cs). Unread, the stage counts as
+# having no chute (Q10b) and is committed as a predicted crash. Read, it ends as a predicted
+# touchdown with its Re-Fly slot open (ASR-7's verdict for stock chutes).
+#
+# THE HOST. ASR-10's `gs1-low-chute-drop`, flown on `modded-realchute`: the GS1 Auto-Chute
+# Booster at rest 1500 m above the pad at UT 25.34, on its side. RealChute's
+# RC_ReStockPatches.cfg (1.4.10.1) replaces ModuleParachute by RealChuteModule on
+# parachuteSingle (the pod's Mk16) and parachuteRadial (the booster's six Mk2-R). The save's PART
+# nodes still hold a ModuleParachute and no RealChuteModule. That costs nothing: stock's
+# Part.LoadModule (decompiled) skips a node whose module the part does not have, and a
+# RealChuteModule that loaded nothing takes its canopies from the part's config in OnStart
+# (PersistentManager.TryGetNode, RealChuteModule.cs v1.4.10.1).
+#
+# THE PRESS. `PartAction button=chute` presses RealChuteModule.GUIDeploy ("Deploy Chute"), which
+# stages and arms the module; it opens once the pressure is over 0.04 atm and the vessel has
+# electric charge (the pod holds 50, the booster's probe core 4.9).
+#
+# THE TIMELINE (UT, computed from RealChute's own drag formulas and the patch's diameters;
+# `harness/lib/test_gs1_low_chute_drop.py` re-derives it).
+#   ~27  StartRecording, decouple (ASR-8 measured 26.7), then both presses.
+#   ~29  within a second of the press each canopy opens to its 1.6 m half-open size.
+#   ~37  the booster passes 1000 m above the ground at about 62 m/s: six 41.3 m canopies fill
+#        over 6 s, at most about 15 kN each. From UT 44 it sinks at about 2.5 m/s.
+#    52  the commit: the booster about 790 m up, the pod about 550 m, both loaded.
+# The real landing, near UT 375, is not flown: the reconciler after a predicted touchdown is
+# ASR-7's.
+#
+# RED READING. The decouple and the presses are the host's part. `openModules=6` missing: the
+# canopies did not all open (read `chute:state=`, then the `Part event:` lines). `RealChute
+# module not readable` or `canopies unreadable`: Parsek's reflection. `reason=crashed` after a
+# good read: the landing-speed estimate (`Chute descent predicted: ... landingRate=`, expected
+# 2 to 3 m/s, `landingRateMeasured=True`; safe is 12).
+#
+# FAST-LANE CHECKLIST. 1 RCH-1 has no stage and ASR-10 / ASR-7 fly the stock install. 2 One
+# explicit-UT wait. 3 No dwell beyond the canopies filling. 4-5 no burn, no coast. 6 A press
+# refusal is the step's own reply; retry none. 7 count {2,3}, ASR-8's. 8 operator until its first
+# flight (est. 2 to 3 min wall). 9 flight_efficiency.py after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "RealChute read on a loaded stage (todo ABANDONED-STAGE-REALCHUTE-LOADED): on modded-realchute the GS1 booster is dropped 1.4 km up, its six Mk2-R (RealChute canopies there) are opened, and the tree is committed in flight while it hangs under them. The reflection read must find six open canopies and the booster must be committed as a predicted touchdown, not a crash."
+instanceProfile = "modded-realchute"
+tags = ["ASR", "ASR-11", "Q4", "predicted-tail", "parachute", "staging", "controlled-child",
+        "commit-in-flight", "modded-realchute", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs1-low-chute-drop"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.1", partPid = "1500054019" }, label = "dec", expect = "OK" },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteRadial", pid = "${dec.newPid}", all = "true" }, expect = "OK" },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },   expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "52", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "asr11-under-canopies" },               expect = "OK" },
+  # ASR-7's in-flight commit (StopRecording, CommitTree, StopRecording), then DiscardTree throws
+  # away the copy the commit resumed on the pod (RDK-0's pair), so the save holds one tree.
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK" },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "RewindPoint begin: rp=\\S+ bp=\\S+ slots=2 controllablePids=2",
+  # RealChute's own button, on all six of the booster's canopies.
+  "partaction applied button=chute pid=[0-9]+ part='parachuteRadial' partId=[0-9]+ event=GUIDeploy [^\\r\\n]* count=6 ",
+  # The background recorder saw a canopy of the dropped booster open fully.
+  "partaction applied button=decouple [^\\r\\n]* newPid=([1-9][0-9]*) [\\s\\S]*?Part event: ParachuteDeployed 'parachuteRadial' pid=[0-9]+ canopy=0 \\(RealChute\\) \\(bg vessel \\1\\)",
+  # THE PROOF, part 1: the loaded booster's six canopies read open by reflection, with their
+  # diameters (6 x pi/4 x 41.3^2 = 8037.87 m2).
+  "partaction applied button=decouple [^\\r\\n]* newPid=([1-9][0-9]*) [\\s\\S]*?RealChute read: pid=\\1 source=loaded-reflection modules=6 openModules=6 openCanopies=6 unreadCanopies=0 readFailures=0 areaNow=[0-9.]+ areaFull=8037\\.[0-9]{2}\\b",
+  # Part 2: that read makes a chute descent that ends as a landing.
+  "partaction applied button=decouple [^\\r\\n]* newPid=([1-9][0-9]*) [\\s\\S]*?Chute descent predicted: rec=\\S+ pid=\\1 canopy=(?:Semi)?Deployed openChutes=6 [^\\r\\n]* terminal=(?:Landed|Splashed) [^\\r\\n]* outcome=touchdown [^\\r\\n]* chuteDragSource=realchute-area",
+  # Part 3: the commit's own verdict on the booster (ASR-7's tokens).
+  "asr11-under-canopies[\\s\\S]*?CommitTreeFlight: starting tree commit at UT=[\\s\\S]*?IsUnfinishedFlight=true rec=\\S+ reason=predictedTouchdown slot=1 focusSlot=0 terminal=(?:Landed|Splashed) predicted=True",
+  "CommitTree promoted rec=\\S+ vessel='GS1 Auto-Chute Booster Probe' slot=1 rp=\\S+ reason=predictedTouchdown to CommittedProvisional",
+  "predicted touchdown rec=\\S+ vessel='GS1 Auto-Chute Booster Probe' committed while stock holds the vessel: stockHeldUT=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The reflection read must know this RealChute version's canopy list and its states.
+  "RealChute module not readable:",
+  "RealChute canopies unreadable on",
+  "RealChute canopy state '",
+  # The unread booster's verdict: a predicted crash.
+  "IsUnfinishedFlight=true rec=\\S+ reason=crashed",
+  "Chute descent declined:",
+]
+
+# Report-only until a reading run (no `gating`).
+[expectations.recordings.endings.vessels."GS1 Auto-Chute Booster Probe"]
+ended             = { min = 1, max = 1 }
+terminalStates    = ["Landed", "Splashed"]
+terminalPredicted = true
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Destroyed = { max = 0 } }
+
+[runtime]
+# LoadGame 660 + SetSetting x2 240 + StartRecording / PartAction x3 / MissionMark /
+#   StopRecording x2 / DiscardTree 960 + WarpToUT 240 + CommitTree 180 + SaveGame 120
+#   + FlushAndQuit 120 = 2520.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

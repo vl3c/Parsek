@@ -818,7 +818,8 @@ apart sideways, so neither lands on the other's canopy. At rest at UT 25.34 it r
 ground no earlier than UT 42.8. Built and drift-gated by
 `harness/tools/build_gs1_low_chute_drop.py` (`--check`) and
 `harness/lib/test_gs1_low_chute_drop.py`; no `AddOns/` and no `Ships/VAB` overlay. Host of
-`ASR-10-stock-lands-a-predicted-crash`.
+`ASR-10-stock-lands-a-predicted-crash` and, on `modded-realchute`, of
+`ASR-11-realchute-stage-ends-landed`.
 
 ## docked-pair-one-key-lko (GAME Mode = SANDBOX, derived from bdock-second-dock-recorded)
 

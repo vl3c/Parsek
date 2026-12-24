@@ -25,13 +25,16 @@ namespace Parsek.Tests.Generators
         /// <c>ReaimTurnedArrivalBurnTests.TheRecordedSamples_StandOnTheRecordedOrbits</c>).</summary>
         internal const double DresGroundAtZeroDeg = 25.0;
 
-        internal static MoonLaunchFixture.Chain BuildChain()
+        /// <summary><paramref name="lands"/>: the ship comes down from its orbit instead of raising it
+        /// (<see cref="LowCaptureLandingFixture"/>).</summary>
+        internal static MoonLaunchFixture.Chain BuildChain(bool lands = false)
         {
             MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(new MoonLaunchFixture.Options
             {
                 Moon = "Mun", Target = "Dres", TargetGroundAtZeroDeg = DresGroundAtZeroDeg,
                 StartFrom = MoonLaunchFixture.Start.MoonOrbit, KerbinParkRevs = 4.3,
                 ArriveBy = MoonLaunchFixture.Arrival.Aerocapture, AirPasses = 0, ParkFirstRevs = 6.5,
+                LandInTheEnd = lands, BrakesOverTheSite = lands,
             });
             // From the low Kerbin orbit on.
             c.Segments.RemoveRange(0, c.Segments.FindIndex(s => s.bodyName == "Kerbin" && s.eccentricity < 0.01));
