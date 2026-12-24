@@ -775,12 +775,8 @@ namespace Parsek
         {
             if (!plan.HasValue || bodyInfo == null)
                 return null;
-            string target = plan.Value.TargetBody;
-            bool holdsForTheGround = hold.Applied && !hold.IsStationHold && !hold.IsJointHold && !hold.IsConfigHold
-                && hold.AlignPeriodSeconds == bodyInfo.RotationPeriod(target);
-            ArrivalCutShift shift = GhostPlaybackLogic.DecideArrivalCutShift(
-                cuts, plan.Value.RecordedArrivalUT, target, descentTrigger, holdsForTheGround, committed,
-                memberIndices, bodyInfo.ReferenceBodyName, out double removed, out string reason, retimedForUT);
+            ArrivalCutShift shift = ArrivalCutShiftOf(committed, memberIndices, plan.Value, cuts, hold, descentTrigger,
+                bodyInfo, retimedForUT, out double removed, out string reason);
             if (removed > 0.0 && !SuppressLogging)
                 ParsekLog.Info("Reaim",
                     $"MissionLoopUnit: mission='{mission.Name}' target parking orbit cut by " +
@@ -1663,11 +1659,12 @@ namespace Parsek
                                 // last build found none.
                                 sb.Append("SO:").Append(StationLockMemo.SignatureToken(
                                     StationOriginLock.MemoKey(m.Id), stationSource)).Append('@');
-                                // The route's chain base (lock plan 4.6 item 5): the unit rebuilds
-                                // when the base is set, cleared or deferred, and every 4096 cycles,
-                                // re-based near now.
-                                sb.Append("LB:").Append(LadderBaseSignatureToken(m)).Append('@');
                             }
+                            // A route's launch chain base (lock plan 4.6 item 5), with or without a
+                            // station: the unit rebuilds when the base is set, cleared or deferred, and
+                            // every 4096 cycles, re-based near now.
+                            if (m.RouteCarriesLaunchChain)
+                                sb.Append("LB:").Append(LadderBaseSignatureToken(m)).Append('@');
                         }
                     }
                 }
