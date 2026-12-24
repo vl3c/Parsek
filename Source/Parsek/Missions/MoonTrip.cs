@@ -57,12 +57,12 @@ namespace Parsek
                 Recording rec = committed[member.Key];
                 AddStretches(rec, member.Value.StartUT, member.Value.EndUT, stretches, crossings);
                 coasts |= rec?.OrbitSegments?.Count > 0;
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(rec, touched);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(rec, touched, committed);
             }
             for (int i = 0; riders != null && i < riders.Count; i++)
             {
                 AddStretches(riders[i], double.NegativeInfinity, double.PositiveInfinity, stretches, crossings);
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(riders[i], touched);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(riders[i], touched, committed);
             }
 
             var bodies = new HashSet<string>(touched, StringComparer.Ordinal);
