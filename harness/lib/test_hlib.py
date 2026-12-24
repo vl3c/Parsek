@@ -28053,8 +28053,8 @@ MEASURED_LOOP_SHIFT_LINE = (
     " SynthesizedParity_LoopShiftedGhost_PhaseMatched_ZeroDrift:"
     " pid=2279670454 loopShift=1100.0 matchedDev=0m mismatchedDev=1049421m"
     " tol=1927m")
-# The one line here not transcribed yet: 16 / 10 is derived (15 / 11 flown, less the
-# creation-frame cell's skip, todo GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN).
+# 16 / 10 since 2026-12-24_0701 (15 / 11 before; the creation-frame cell no longer skips, todo
+# GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN).
 MEASURED_BATCH_LINE = (
     "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=26 passed=16 failed=0"
     " skipped=10 category=GhostMap scene=FLIGHT")
