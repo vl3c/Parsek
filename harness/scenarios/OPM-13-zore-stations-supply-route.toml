@@ -28,7 +28,7 @@ tier = "operator"
 # itself. 3. The drawn ship reaches the live high station twice. 4. 10 LiquidFuel move each time.
 # A RED MEANS: a station that is not at Zore, the body numbers of the install have changed; no `sample` at the
 # launch, the ship is not drawn at its own start; no `dock reached`, it is drawn off the live station; a wrong
-# tank, the route's books. OPM-2 is the same drive at Tekto: green there and red here is this mod's body.
+# tank, the route's books. OPM-2 (PR 3683) is the same drive at Tekto: green there and red here is this mod's body.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no other lane on this install flies a route.   2 explicit-UT waits only.

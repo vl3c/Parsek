@@ -115,7 +115,7 @@ required = [
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=LintMikey index=[0-9]+ parent=Sun radius=550 atmosphereDepth=0 soi=35163\\.70[0-9]* mu=444\\.9767[0-9]* rotationPeriod=18000 sma=51806000000 ecc=0\\.64102 inc=7\\.0405 lan=122\\.11 argPe=12\\.78 ",
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Havous index=[0-9]+ parent=Sun radius=116666 atmosphereDepth=0 soi=4964980[0-9]{2}(?:\\.[0-9]+)? mu=1908733[0-9]{4}(?:\\.[0-9]+)? rotationPeriod=5588\\.647[0-9]* sma=647500000000 ecc=0\\.19 inc=13\\.21 lan=122\\.11 argPe=237\\.56 ",
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=KiKi index=[0-9]+ parent=Havous radius=5320 atmosphereDepth=0 soi=49438\\.13[0-9]* mu=444082\\.7[0-9]* rotationPeriod=19440 sma=3526750 ecc=0\\.11 inc=11\\.45 lan=256 argPe=123 ",
-  "OuterPlanetsReplay \\(FLIGHT\\) body: name=Geito index=[0-9]+ parent=Sun radius=1000 atmosphereDepth=0 soi=221641\\.7[0-9]* mu=2941\\.995 rotationPeriod=54000 sma=153396400000 ecc=0\\.96714 inc=162\\.26 lan=58\\.42 argPe=161\\.33 ",
+  "OuterPlanetsReplay \\(FLIGHT\\) body: name=Geito index=[0-9]+ parent=Sun radius=1000 atmosphereDepth=0 soi=221641\\.7[0-9]* mu=2941\\.995 rotationPeriod=54000 sma=153396400000 ecc=0\\.96714 inc=102\\.26 lan=58\\.42 argPe=161\\.33 ",
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Crokslev index=[0-9]+ parent=Sun radius=32500 atmosphereDepth=0 soi=3249806[0-9]{1}(?:\\.[0-9]+)? mu=2589568[0-9]{2}(?:\\.[0-9]+)? rotationPeriod=15000 sma=236693800000 ecc=0\\.03 inc=23\\.382 lan=300\\.43 argPe=242\\.9 mna=5\\.335987[0-9]*",
   "OuterPlanetsReplay \\(FLIGHT\\) bodies PASS: bodies=[0-9]+ checked=3",
   # Its second cell looks for another preset's recordings and skips.

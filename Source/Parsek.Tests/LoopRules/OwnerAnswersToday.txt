@@ -90,7 +90,7 @@ planet-to-planet loop eeloo-ground-kerbin-orbit: LeavingEdge=19092 EveryWindow=4
 planet-to-planet loop eeloo-orbit-recorded: LeavingEdge=21202 EveryWindow=5
 planet-to-planet loop ervo-ground-kerbin-orbit: LeavingEdge=22905
 planet-to-planet loop eve3-landing-stock: LeavingEdge=7704
-planet-to-planet loop geito-ground-kerbin-orbit: LeavingEdge=49461 EveryWindow=8
+planet-to-planet loop geito-ground-kerbin-orbit: LeavingEdge=36225 EveryWindow=9
 planet-to-planet loop interbody-route-recorded/3daf0cff: LeavingEdge=19691
 planet-to-planet loop jool-orbit-recorded: LeavingEdge=13301 EveryWindow=3
 planet-to-planet loop kerbin-crokslev-direct-landing: LeavingEdge=18747 EveryWindow=4
@@ -107,7 +107,7 @@ planet-to-planet loop kerbin-eeloo-orbit: LeavingEdge=17278 EveryWindow=6
 planet-to-planet loop kerbin-ervo-direct-landing: LeavingEdge=13256
 planet-to-planet loop kerbin-eve-direct-landing: LeavingEdge=8314
 planet-to-planet loop kerbin-eve-orbit: LeavingEdge=8554
-planet-to-planet loop kerbin-geito-orbit: LeavingEdge=15695 EveryWindow=7
+planet-to-planet loop kerbin-geito-orbit: LeavingEdge=16516 EveryWindow=7
 planet-to-planet loop kerbin-ground-duna-base: LeavingEdge=18962
 planet-to-planet loop kerbin-ground-duna-station: LeavingEdge=18929
 planet-to-planet loop kerbin-ground-duna-station-base: LeavingEdge=18924

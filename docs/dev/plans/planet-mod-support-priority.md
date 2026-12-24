@@ -130,7 +130,8 @@ Downloads are CKAN lifetime totals (section 5).
   Eeloo from before the install may stand above or in it.
 - Configs and textures only, no plugin: 15 bodies, 10 planets of the Sun and 5 moons, 0.55 to 192 km in
   radius. What is unlike any planet before: paths past the lightest (Lint Mikey, Edas, Geito, Kal, Flake) whose semi-major axis is
-  under a metre (todo SHIPS-VANISH-NEAR-VERY-LIGHT-BODIES), Geito going round backwards (162 degrees) on an orbit
+  under a metre (todo SHIPS-VANISH-NEAR-VERY-LIGHT-BODIES), Geito going round backwards (102 degrees;
+  162 when the player sets the pack's own `GeitoNerf`) on an orbit
   stretched by 0.967, and Soden, whose year is 12,000 Kerbin years.
 - Faults of the mod itself, not Parsek's: Vant lists seven warp limits where stock reads eight, so stock's fastest
   warp fails there; Crokslev's place on its orbit does not follow the patch for Outer Planets Mod (it edits a key the body does not

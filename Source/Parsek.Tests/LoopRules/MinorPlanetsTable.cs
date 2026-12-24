@@ -10,8 +10,9 @@ namespace Parsek.Tests.LoopRules
     ///
     /// <para>Every number a body's config writes is the config's own: release 1.1.1, the version
     /// <c>harness/provision/pins.toml</c> pins, <c>MPE/KopConfigs/*.cfg</c> with <c>Patches/PlanetMods/MPE_OPM.cfg</c> (the orbits of
-    /// Crokslev, Ervo, Havous, Mracksis and Soden) and <c>Patches/Settings/MPE_GeitoNerf.cfg</c> (Geito's tilt, on unless the player
-    /// turns it off) applied. What no config writes is worked out as <see cref="OuterPlanetsTable"/> says.</para>
+    /// Crokslev, Ervo, Havous, Mracksis and Soden) applied. <c>Patches/Settings/MPE_GeitoNerf.cfg</c> (Geito tilted by 162.26) is not:
+    /// the release ships <c>MPE-Settings.cfg</c> with <c>GeitoNerf = False</c>, whatever the comment beside it calls the default.
+    /// What no config writes is worked out as <see cref="OuterPlanetsTable"/> says.</para>
     ///
     /// <para>Three traps in the configs. The patch for Outer Planets edits Crokslev's <c>meanAnomalyAtEpoch</c>, but the body writes
     /// <c>meanAnomalyAtEpochD</c>, in degrees: Module Manager edits only a key that is there, so the angle stays the body's own.
@@ -43,7 +44,7 @@ namespace Parsek.Tests.LoopRules
             Add("Vant", "Sun", 35331876000, 0.08874, 7.14043, 103.85136, 151.19853, 20.86384, 1, 69000, 0.049, 230, 20000);
             Add("Zore", "Sun", 43692100000, 0.140, 3.095, 150.352, 228.047, 323.379, 1, 34500, 0.049, 5, 15000);
             Add("LintMikey", "Sun", 51806000000, 0.64102, 7.0405, 122.11, 12.780, 303.71, 1, 550, 0.00015, 5, 18000);
-            Add("Geito", "Sun", 153396400000, 0.96714, 162.26, 58.42, 161.33, 218.38, 1, 1000, 0.0003, 5, 54000);
+            Add("Geito", "Sun", 153396400000, 0.96714, 102.26, 58.42, 161.33, 218.38, 1, 1000, 0.0003, 5, 54000);
             Add("Crokslev", "Sun", 236693800000, 0.03, 23.382, 300.43, 242.9, 305.729578037 * Math.PI / 180.0, 1, 32500, 0.025, 230, 15000);
             Add("Havous", "Sun", 647500000000, 0.19, 13.21, 122.11, 237.56, 226.6, 6, 116666, 0.143, 0, 5588.64751);
             Add("Kal", "Havous", 406750, 0.001, 0.02, 245, 34, 12, 6, 3000, 0.00085, 230, sphere: 20000);
