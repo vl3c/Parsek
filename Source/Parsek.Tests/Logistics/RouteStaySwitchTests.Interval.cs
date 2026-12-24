@@ -83,14 +83,16 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(presses.Last() * Cut, route.DispatchInterval, 3);
         }
 
-        // catches: any order of presses, at any moment and tick length, that loses or repeats a dock.
+        // catches: any order of presses, at any moment and tick length, that loses or repeats a dock. The
+        // twelve orders at one tick a second come in four parts, each well under the 10 s a test may take.
         [Theory]
-        [InlineData(1.0, 0)]
-        [InlineData(1.0, 4)]
-        [InlineData(1.0, 8)]
+        [InlineData(1.0, 0, 3)]
+        [InlineData(1.0, 3, 3)]
+        [InlineData(1.0, 6, 3)]
+        [InlineData(1.0, 9, 3)]
         [InlineData(37.0, 0, 12)]
         [InlineData(700.0, 0, 12)]
-        public void ManyPresses_EveryLaunchIsPaidOnce(double step, int firstSeed, int seeds = 4)
+        public void ManyPresses_EveryLaunchIsPaidOnce(double step, int firstSeed, int seeds)
         {
             var bad = new List<string>();
             for (int seed = firstSeed; seed < firstSeed + seeds; seed++)
