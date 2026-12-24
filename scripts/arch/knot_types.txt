@@ -98,6 +98,7 @@ ForeignInventoryTransfer                core
 FrameContext                            core
 FreeTechUnlockCapturePatch              core
 FundsModule                             core
+FurtherStations                         cut 1
 GameActionDisplay                       core
 GameStateBaseline                       core
 GameStateEvent                          core

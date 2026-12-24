@@ -124,7 +124,7 @@ namespace Parsek
         /// ship then kept that station's identity). Pure apart from the installed link rule.
         /// </summary>
         internal static LoopStationApproachPlan TryBuildLater(
-            in StationLockResult reading, LoopStationApproachPlan previous,
+            in StationLockResult reading, int laterDock, LoopStationApproachPlan previous,
             RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, out string reason)
@@ -151,7 +151,7 @@ namespace Parsek
                 reason = "the docking recording does not leave the previous station";
                 return null;
             }
-            plan.IsLaterDock = true;
+            plan.LaterDock = laterDock;
             plan.AsRecorded = reading.AsRecorded;
             return plan;
         }

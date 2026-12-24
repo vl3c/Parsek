@@ -76,6 +76,9 @@ namespace Parsek
                 AddDock(trip.DestinationFocus);
                 AddUndock(trip);
                 AddDock(trip.NextFocus);
+                for (int i = trip.WayOnIndex; i >= 0 && i < trip.Stops.Count; i++)
+                    if (!trip.Stops[i].OnGround)
+                        AddDock(trip.FocusAt(trip.Stops[i].DockUT));
             }
             else if (StationMeetingDiagnostic.TryFindStation(tree, windows, committed, 0u, out StationMeetingCandidate first))
                 Add(first);

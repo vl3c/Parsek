@@ -196,6 +196,9 @@ namespace Parsek.Logistics
                     && stay.NextStation != null && stay.NextStation.IsTold;
                 if (nextStationWaits && timedStation != 0 && stay.StationPid == timedStation && stay.NextStation?.Reason != null)
                     plan.NextUntoldReason = stay.NextStation.Reason;
+                // The run waits for the first station it flies on to; a later visit there starts another leg,
+                // which the loop build reads.
+                waitsForNext = waitsForNext && (plan.NextStation == null || plan.NextStation.DockUT == stay.NextStation.DockUT);
                 if (waitsForNext)
                 {
                     plan.NextStation = stay.NextStation;
@@ -205,7 +208,9 @@ namespace Parsek.Logistics
                 int stop = pauseAtEveryDock ? i : stay.GroundStop;
                 string kept = Decide(stay, stops.KeepSeconds(stop), spanStartUT, spanEndUT, freeFromUT, timed, out RouteStayCut cut);
                 stops.Stood(stop, stay.UndockUT - stay.DockUT - cut.LengthSeconds);
-                if (waitsForNext && string.Equals(kept, RouteDockedStays.ReasonOtherStationSearch, StringComparison.Ordinal))
+                // The stay before the next station, and every one after it in orbit.
+                if (plan.NextStation != null && (string.Equals(kept, RouteDockedStays.ReasonOtherStationSearch, StringComparison.Ordinal)
+                        || string.Equals(kept, KeptOtherStation, StringComparison.Ordinal)))
                     kept = KeptPerLaunch;
                 if (kept == null)
                 {
@@ -301,7 +306,7 @@ namespace Parsek.Logistics
             if (plan.NextStation != null)
                 sb.Append(" next=").Append(plan.NextStation.StationPid.ToString(ic))
                     .Append('@').Append(plan.NextStation.DockUT.ToString("0.###", ic))
-                    .Append(plan.NextStation.MoreStopsAfter ? " " + RouteDockedStays.LaterStopsNotTimed : "")
+                    .Append(plan.NextStation.MoreStopsAfter ? " " + RouteDockedStays.MoreStops : "")
                     .Append(" waitsAt=").Append(plan.NextStay?.WindowId ?? "<none>");
             sb.Append(" kept=").Append(plan.Kept.Count.ToString(ic));
             for (int i = 0; i < plan.Kept.Count && i < RouteDockedStays.MaxLoggedStays; i++)

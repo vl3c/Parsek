@@ -504,10 +504,7 @@ namespace Parsek
                     StationLockMemo.Forget(StationOriginLock.MemoKey(mission.Id));
                 }
                 if (!StationNextLock.FocusFor(mission, trip).IsSet)
-                {
-                    StationLoopCancel.ForgetRouteBackingNext(mission);
-                    StationLockMemo.Forget(StationNextLock.MemoKey(mission.Id));
-                }
+                    StationNextLock.Forget(mission, 0);
                 // The Logistics read side holds a route while its station is moved or gone. The unit is
                 // built all the same: the route's loop clock consumes its dock crossings as held runs.
                 StationLoopCancel.ObserveRouteBacking(mission, stationLock, committed);
@@ -617,7 +614,7 @@ namespace Parsek
                             (approachReason ?? "?"));
                 }
                 stationApproach = AddLaterApproach(
-                    stationApproach, launch.LaterDockLock, mission, tree, memberWindowByIndex, committed);
+                    stationApproach, launch, mission, tree, memberWindowByIndex, committed);
                 if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)
                     stationApproach = AddStartStation(
                         stationApproach, request.Trip, request.OriginLock.AsRecorded, mission, tree, memberWindowByIndex, committed);

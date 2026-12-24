@@ -288,21 +288,25 @@ namespace Parsek.Tests
             Assert.Equal(TrioC, unit.StationApproach.Next.StationPid);
         }
 
-        // Going back to A, or calling somewhere before C, a wait would take that place off: none is flown.
+        // Back at A before or after C is a leg like the others; a stop on the ground before C is none.
         [Fact]
-        public void AThirdStationAfterTheStartStationAgain_IsNotWaitedFor()
+        public void WithAThirdStation_TheNextStopInOrbitIsWaitedFor()
         {
-            MissionTrip Trip(params uint[] stops)
+            int WayOn(params uint[] stops)
             {
                 var trip = new MissionTrip { StartStation = new MissionTripStation(1u, null), StartStationPid = 1u, StartUndockUT = 1.0 };
                 for (int i = 0; i < stops.Length; i++)
-                    trip.AddStop(stops[i], null, 100.0 * (i + 1), false);
-                return trip;
+                    trip.AddStop(stops[i], null, 100.0 * (i + 1), stops[i] == 9u);
+                Assert.Equal(trip.WayOnIndex >= 0, MissionLoopUnitBuilder.WaitsForNext(trip));
+                return trip.WayOnIndex;
             }
-            Assert.True(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u)));
-            Assert.True(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u, 4u)));
-            Assert.False(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 1u, 3u)));
-            Assert.False(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u, 1u)));
+            Assert.Equal(1, WayOn(2u, 3u));
+            Assert.Equal(1, WayOn(2u, 3u, 4u));
+            Assert.Equal(1, WayOn(2u, 1u, 3u));
+            Assert.Equal(1, WayOn(2u, 3u, 1u));
+            Assert.Equal(-1, WayOn(2u, 1u));
+            Assert.Equal(-1, WayOn(2u, 9u, 3u));
+            Assert.Equal(-1, WayOn(2u));
         }
 
         // catches: a loop kept from before the third station moved.

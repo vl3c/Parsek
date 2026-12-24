@@ -614,7 +614,7 @@ Not released yet.
 - **A route that flies from one station to another and back picks its wait there for each trip,** so
   both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
 - **A supply route on to another station waits docked at the one before it** until that lines up,
-  from the ground too. Its first two docks are at the real stations. (ROUTES-FINISH-1-0-6)
+  from the ground too, at every station of its trip and on the way back. (ROUTES-FINISH-1-0-6)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a supply route flies no longer delivers its last cargo again:** the ship on

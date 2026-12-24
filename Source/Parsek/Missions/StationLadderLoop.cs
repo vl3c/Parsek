@@ -30,9 +30,9 @@ namespace Parsek
             IReadOnlyList<PhaseConstraint> constraints, double ut0, double floorUT, double minSpacingSeconds,
             string tag, out string reason, StationLadderStay stay = default,
             StationLadderCoast coastBack = null, IReadOnlyList<StationCommittedLaunch> committedLaunches = null, double buildUT = double.NaN,
-            double longestWaitSeconds = LoopLongestWaitSeconds)
+            double longestWaitSeconds = LoopLongestWaitSeconds, IReadOnlyList<StationLegOn> further = null)
         {
-            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, stay: stay, coastBack: coastBack))
+            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, stay: stay, coastBack: coastBack, further: further))
             {
                 reason = "not a pair of readable stations";
                 return null;
@@ -69,7 +69,7 @@ namespace Parsek
                     $"station loop schedule: mission={input.Tag} origin={input.OriginPid.ToString(ic)} " +
                     $"T_S={input.OriginPeriodSeconds.ToString("F2", ic)}s dest={input.DestinationPid.ToString(ic)} " +
                     $"T_D={input.DestinationPeriodSeconds.ToString("F2", ic)}s tolD={destination.ToleranceSeconds.ToString("F2", ic)}s late={destination.LateLimitSeconds.ToString("F2", ic)}s " +
-                    $"longestWait={longest.ToString("F0", ic)}s stay=[{(stay.IsSet ? stay + " " + (input.StayReason ?? "used") : "none")}] " +
+                    $"longestWait={longest.ToString("F0", ic)}s stay=[{(stay.IsSet ? stay + " " + (input.StayReason ?? "used") : "none")}] " + FormatFurtherLegs(input) +
                     $"floor={floorUT.ToString("F2", ic)} minSpacing={schedule.MinSpacingSeconds.ToString("F2", ic)}s " +
                     $"era={schedule.LoopEraSeconds.ToString("F0", ic)}s firstLaunch={schedule.FirstLaunchUT.ToString("F2", ic)} " +
                     $"kept={schedule.CommittedLaunchesKept.ToString(ic)}");
