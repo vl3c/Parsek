@@ -249,7 +249,8 @@ namespace Parsek
         /// <summary>The config field multiplying <see cref="speed"/>. Null for none.</summary>
         internal string speedField;
         /// <summary>Held: the speed back towards 0. Loops: the speed of the unfinished turn after a
-        /// retract, and 0 leaves the clip at rest at once. 0 on a Held clip means <see cref="speed"/>.</summary>
+        /// retract, and 0 stops the loop where it stands, from where the next deploy goes on. 0 on a
+        /// Held clip means <see cref="speed"/>.</summary>
         internal float returnSpeed;
 
         /// <summary>Held: the level is <see cref="levelField"/> over <see cref="limitField"/>.</summary>
@@ -494,8 +495,8 @@ namespace Parsek
             },
             FirespitterEngineRow(FirespitterEngineModuleName),
             FirespitterEngineRow(FirespitterRotorModuleName),
-            // SpaceDust (Far Future Technologies brings it). A fan of the harvester turns while it works
-            // and stops dead.
+            // SpaceDust (Far Future Technologies brings it). A fan of the harvester turns while it works,
+            // stops where it stands and goes on from there.
             SpaceDustRow("ModuleSpaceDustHarvester", "HarvestAnimationName", "EnableHarvester",
                 new ModClipRow { kind = ModClipKind.DeployLoop, clipField = "LoopAnimationName", startsWithDeploy = true }),
             SpaceDustRow("ModuleSpaceDustScanner", "ScanAnimationName", "EnableScanner"),
