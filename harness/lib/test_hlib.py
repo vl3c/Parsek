@@ -11499,6 +11499,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "IR-15-route-end-held-for-saved-flight.toml": "tier=operator by the calibration discipline (the date the held destination is back and the way the route finds it again are unmeasured, first run is a calibration reading), NOT debt; todo DESIGN-REVIEW-2026-12-23 (X1-G1) on IR-12's host rover-relay-c-recorded: a flight of the route's own destination is recorded and rewound, the run that comes due meanwhile is held until that flight ends, and the next one delivers; AUTHORED 2026-12-23, 2026-12-23_0846 PARSEK-FAIL on a real miss, fixed; LIVE-PROVEN 2026-12-23 (2026-12-23_0858); owed: the ordinary promotion call",
         "SCN-2-mod-added-after-launch-rewind.toml": "tier=operator by PURPOSE, NOT debt: a Rewind-to-Launch to a launch from before SCANsat was installed wakes SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0213)",
         "SCN-3-mod-added-after-separation-refly.toml": "tier=operator by PURPOSE, NOT debt: a Re-Fly of a split saved before SCANsat was installed, and its discard, wake SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0217)",
+        "PP-51-part-parity-hullcam-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH): the parts of HullcamVDS Continued stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, NEVER FLOWN",
+        "PP-52-part-parity-hullcam-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH): the parts of HullcamVDS Continued in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, NEVER FLOWN",
         "PP-48-part-parity-kas-ir-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-47-part-parity-kas-ir-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the InfernalRobotics and KasLinks in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
@@ -22409,7 +22411,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29 and PP-46 to PP-48 (todo PART-MOD-SUPPORT-PRIORITY): seven groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52 (todo PART-MOD-SUPPORT-PRIORITY): eight groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22422,12 +22424,14 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "kpbs": "PlanetaryBaseInc",
         "scansat": "SCANsat",
         "kas-ir": "KAS,StationScience,MagicSmokeIndustries",
+        "hullcam": "HullCameraVDS",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
-               "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47)}
+               "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
+               "hullcam": (51, 52)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
-    UNFLOWN: set = set()
+    UNFLOWN: set = {51, 52}
 
     def _lanes(self):
         for group, source in self.GROUPS.items():

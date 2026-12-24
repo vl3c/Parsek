@@ -12,7 +12,7 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # Robotics Next with its two plugins (2026-12-23, todos KAS-LINK-READS-AS-DOCK and
 # INFERNAL-ROBOTICS-REPLAY), and HullcamVDS Continued (2026-12-24, todo
 # HULLCAM-CAMERAS-IN-WATCH; it adds a camera module to the docking ports and changes no model).
-# The part ghost parity lanes PP-20 to PP-29 and PP-46 to PP-48
+# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
 # DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
@@ -229,7 +229,7 @@ reason = "Owner request 2026-12-23: DockingFunctions 1.0.11, needed by IR-Connec
 name = "HullcamVDS"
 required = true
 pin = "hullcamvds"
-reason = "Owner request 2026-12-24: HullcamVDS Continued 0.2.2.6, its cameras in Watch and Rewatch; lane HUL-1."
+reason = "Owner request 2026-12-24: HullcamVDS Continued 0.2.2.6, its cameras in Watch and Rewatch; lanes HUL-1 / PP-51 / PP-52."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
