@@ -113,8 +113,8 @@ namespace Parsek
         /// <summary>
         /// The leg of a loop on from its destination to a third station: that station, read live and put
         /// into the ladder set, and where the ship can wait for it (docked at the destination, and on the
-        /// coast after). Everything is left unset, so that the ship flies on as recorded, when the station
-        /// is gone, moved or unread, when the ship calls anywhere on its way there, and when it goes back
+        /// coast after). A station that is gone or moved is met by no wait, and new launches fly on as
+        /// recorded. Everything is left unset when its dock cannot be told, when the ship calls anywhere on its way there, and when it goes back
         /// to the start station: a wait would then take that one off its place. The answer is the log's
         /// words, null for a flight that ends at its destination.
         /// </summary>
@@ -138,16 +138,18 @@ namespace Parsek
             StationLockMemo.Remember(StationNextLock.MemoKey(request.Mission.Id), reading);
             bool inPlace = reading.LiveRead && reading.Match.Class == StationOrbitClass.Match;
             words += inPlace ? "in place" : reading.LiveRead ? reading.Match.Class.ToString() : reading.State + " (" + reading.Reason + ")";
-            // A station that is not where it was would leave the set with no launch at all.
-            if (!inPlace || !request.StationLock.HaveMeeting
-                || !StationLadder.AppendNextConstraint(ref stations, reading, next))
+            // Its dock cannot be told from the recording: no later reading can change that.
+            if (!reading.HaveCandidate || !request.StationLock.HaveMeeting)
                 return words + " as recorded";
+            // Gone or moved, no wait brings it, so new launches fly on as recorded; the places to wait
+            // stay, because a run under way keeps the waits it left with.
+            StationLadder.AppendNextConstraint(ref stations, reading, next);
             nextLock = reading;
             string noStay = ReadWaitAtDestination(request, out stay);
             coastOn = ReadCoastBack(
                 request.Committed, request.MemberIndices, request.Tree, reading, request.StationLock.Meeting,
                 request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast);
-            return words + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
+            return words + (inPlace ? "" : " as recorded") + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
                 $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]";
         }
 
