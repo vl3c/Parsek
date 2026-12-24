@@ -130,7 +130,7 @@ namespace Parsek
             foreach (int b in drawn.Bends)
             {
                 MoonBend bend = bends.All[b];
-                double extra = launch.Of(bend).ExtraSeconds;
+                double extra = launch.Of(bend.Leg).ExtraSeconds;
                 if (extra == 0.0 || !(piece.startUT >= bend.StartUT) || !(piece.endUT <= bend.EndUT))
                     continue;
                 if (Math.Abs(piece.endUT - bend.ChangesAtUT(extra)) <= SamePieceSeconds)

@@ -41,7 +41,7 @@ namespace Parsek
         /// it. The default for a launch that changes nothing.</summary>
         internal LoopPathTurn.Wait PathWait(long cycle, double ut, double lateSeconds)
         {
-            if (!TryGetMeetingLaunch(cycle, out MoonMeeting.Launch launch))
+            if (!TryGetMeetingLaunch(cycle, out MoonMeeting.MetLaunch launch))
                 return default(LoopPathTurn.Wait);
             // The clock runs through the change the head stands at; a station approach moves it by a little more.
             double from = launch.Path.LateAt(ut), to = from;
@@ -63,7 +63,7 @@ namespace Parsek
         internal bool TryGetPathShiftSeconds(int member, double ut, long cycle, double lateSeconds, out double shiftSeconds)
         {
             shiftSeconds = 0.0;
-            if (!TryGetMeetingLaunch(cycle, out MoonMeeting.Launch launch))
+            if (!TryGetMeetingLaunch(cycle, out MoonMeeting.MetLaunch launch))
                 return false;
             if (LadderMeeting.Companions.Stands(member, ut))
                 return true;
@@ -74,7 +74,7 @@ namespace Parsek
         }
 
         // A launch of a meeting that changes something on the way; one that does not is flown as recorded.
-        private bool TryGetMeetingLaunch(long cycle, out MoonMeeting.Launch launch)
+        private bool TryGetMeetingLaunch(long cycle, out MoonMeeting.MetLaunch launch)
         {
             launch = LadderMeeting != null && TryGetLadderLaunch(cycle, out LadderLaunch at) ? at.Meeting : null;
             return launch != null && launch.Changes.Length > 0;
@@ -91,7 +91,7 @@ namespace Parsek
             for (; k < first + OverheadStepsPerSearch; k++)
             {
                 ladderProbes++;
-                if (!LadderMeeting.TryReadLaunch(k, out MoonMeeting.Launch found))
+                if (!LadderMeeting.TryReadLaunch(k, out MoonMeeting.MetLaunch found))
                     continue;
                 double launchUT = ladder.UT0 + found.LeavesAfterSeconds;
                 if (launchUT < earliest || launchUT <= afterUT)
@@ -113,7 +113,7 @@ namespace Parsek
         }
 
         private LadderLaunch LadderAtMeeting(
-            long cycle, long step, MoonMeeting.Launch found, double due, LadderLaunchSource source)
+            long cycle, long step, MoonMeeting.MetLaunch found, double due, LadderLaunchSource source)
             => new LadderLaunch
             {
                 Cycle = cycle,
@@ -142,7 +142,7 @@ namespace Parsek
             LadderLaunchSource source)
         {
             double leaves = launchUT - ladder.UT0;
-            MoonMeeting.Launch found = LadderMeeting.Restore(leaves, savedCircling, savedLater, out string problem);
+            MoonMeeting.MetLaunch found = LadderMeeting.Restore(leaves, savedCircling, savedLater, out string problem);
             if (problem != null)
             {
                 ParsekLog.WarnRateLimited("MissionPeriodicity", "station-ladder-waits." + ladder.Tag,
@@ -163,12 +163,12 @@ namespace Parsek
         {
             kept = default;
             var ic = CultureInfo.InvariantCulture;
-            MoonMeeting.Launch announced = LadderMeeting.Restore(
+            MoonMeeting.MetLaunch announced = LadderMeeting.Restore(
                 pin.LaunchUT - ladder.UT0, pin.Circling, pin.Later, out string problem);
             if (announced == null)
                 return problem;
             long step = LadderMeetingStep(announced.ArrivesAfterSeconds);
-            if (!LadderMeeting.TryReadLaunch(step, out MoonMeeting.Launch found))
+            if (!LadderMeeting.TryReadLaunch(step, out MoonMeeting.MetLaunch found))
                 return "the station is not met under the new reading";
             LadderLaunch launch = LadderAtMeeting(cycle, step, found, due, LadderLaunchSource.Commitment);
             double allowance = StationLadder.CommitmentMoveSlackSeconds;
@@ -194,7 +194,7 @@ namespace Parsek
         {
             List<GhostPlaybackLogic.LoopCut> cuts = null;
             var inserts = new List<LoopInsert>();
-            MoonMeeting.Launch at = launch.Meeting;
+            MoonMeeting.MetLaunch at = launch.Meeting;
             foreach (PathChange c in at.Changes)
             {
                 LadderCircling wait = at.Out.Wait?.AtUT == c.AtUT ? at.Out.Wait : at.Home.Wait?.AtUT == c.AtUT ? at.Home.Wait : null;

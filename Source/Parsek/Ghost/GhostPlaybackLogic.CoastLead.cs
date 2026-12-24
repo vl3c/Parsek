@@ -187,30 +187,8 @@ namespace Parsek
         internal static bool TryFindFlownOrbitAt(IPlaybackTrajectory traj, double ut, out OrbitSegment orbit)
         {
             orbit = default(OrbitSegment);
-            if (traj == null || double.IsNaN(ut))
-                return false;
-            List<TrackSection> sections = traj.TrackSections;
-            List<OrbitSegment> checkpoints = null;
-            int sectionIdx = sections != null ? TrajectoryMath.FindTrackSectionForUT(sections, ut) : -1;
-            if (sectionIdx >= 0)
-            {
-                if (sections[sectionIdx].referenceFrame != ReferenceFrame.OrbitalCheckpoint)
-                    return false;
-                checkpoints = sections[sectionIdx].checkpoints;
-            }
-            return TryFindClosedOrbit(checkpoints, ut, out orbit)
-                || TryFindClosedOrbit(traj.OrbitSegments, ut, out orbit);
+            return traj != null && TrajectoryMath.TryFindFlownOrbitAt(traj.TrackSections, traj.OrbitSegments, ut, out orbit);
         }
-
-        private static bool TryFindClosedOrbit(List<OrbitSegment> segments, double ut, out OrbitSegment orbit)
-        {
-            OrbitSegment? found = segments != null ? TrajectoryMath.FindOrbitSegment(segments, ut) : null;
-            orbit = found.GetValueOrDefault();
-            return found.HasValue && IsClosedRecordedOrbit(orbit);
-        }
-
-        private static bool IsClosedRecordedOrbit(in OrbitSegment segment)
-            => !segment.isPredicted && segment.eccentricity < 1.0 && segment.semiMajorAxis > 0.0;
 
         /// <summary>
         /// The waits of the launch of <paramref name="unit"/> active at
@@ -262,7 +240,7 @@ namespace Parsek
             LoopUnitSet units, ref double startUT, ref double endUT, string recordingId)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
-                || !(IsClosedRecordedOrbit(segment) || unit.DrawsEachLaunch))
+                || !(TrajectoryMath.IsClosedRecordedOrbit(segment) || unit.DrawsEachLaunch))
                 return false;
             if (unit.ArrivalTurnSource != null && recordingId == unit.ArrivalTurnSource.MemberId && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds <= segment.endUT
                 && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds >= segment.startUT

@@ -29,7 +29,7 @@ namespace Parsek
         private const int StepsWanted = 64;
 
         /// <summary>One launch: when it leaves, what it changes on its two ways, and what is left. Immutable.</summary>
-        internal sealed class Launch
+        internal sealed class MetLaunch
         {
             /// <summary>The launch's delay after the recorded one, and its delay at the moon.</summary>
             public readonly double LeavesAfterSeconds;
@@ -42,7 +42,7 @@ namespace Parsek
             public readonly PathChange[] Changes;
             internal readonly LoopPathLaunch Path;
 
-            internal Launch(
+            internal MetLaunch(
                 MoonMeeting meeting, double arrivesAfterSeconds, in MoonWay.Flown way, in MoonWay.Flown home, double leftoverSeconds)
             {
                 Out = way;
@@ -52,7 +52,7 @@ namespace Parsek
                 Aim = new MoonLaunch(arrivesAfterSeconds, way.Way, home.Way);
                 LeftoverSeconds = leftoverSeconds;
                 var changes = new List<PathChange>();
-                meeting.outWay?.AddChanges(way, changes);
+                meeting.OutWay?.AddChanges(way, changes);
                 meeting.homeWay?.AddChanges(home, changes);
                 Changes = changes.ToArray();
                 Path = new LoopPathLaunch(LeavesAfterSeconds, meeting.atTheMoonUT, Changes, meeting.BodyAt);
@@ -81,7 +81,8 @@ namespace Parsek
         // What the flight meets at the moon: its station, else the moon itself.
         private readonly ITurnedLaunchGrid met;
         // Null for a flight that touches nothing of the planet on that way.
-        private readonly MoonWay outWay;
+        /// <summary>The way out; null for a flight that does not start at the planet.</summary>
+        internal readonly MoonWay OutWay;
         private readonly MoonWay homeWay;
         private readonly MoonTrip trip;
         // A recorded instant between the two ways.
@@ -92,9 +93,6 @@ namespace Parsek
         public LoopPathTurn PathTurn { get; }
 
         internal MoonTurn Moon => moon;
-        internal MoonWay OutWay => outWay;
-        internal MoonWay HomeWay => homeWay;
-        internal LowOrbitWait LowOrbit => outWay?.LowOrbit;
 
         /// <summary>False for a flight that meets no station there.</summary>
         internal bool MeetsAtTheMoon => met is StationOverhead;
@@ -113,7 +111,7 @@ namespace Parsek
             this.moon = moon;
             this.met = met;
             this.trip = trip;
-            this.outWay = outWay;
+            OutWay = outWay;
             this.homeWay = homeWay;
             atTheMoonUT = trip.CrossingUTs[0];
             PathTurn = outWay == null && homeWay == null ? moon.PathTurn
@@ -156,7 +154,7 @@ namespace Parsek
 
         /// <summary>The launch that meets the station on pass <paramref name="step"/>; false when it passes too far
         /// off, the moon is out of reach or one of the two ways cannot be flown. Pure.</summary>
-        internal bool TryReadLaunch(long step, out Launch launch)
+        internal bool TryReadLaunch(long step, out MetLaunch launch)
         {
             launch = null;
             double arrives = step * PeriodSeconds - BiasSeconds;
@@ -173,13 +171,13 @@ namespace Parsek
             return Math.Abs(leftover) <= SettledSeconds && TryFly(arrives, leftover, out launch);
         }
 
-        private bool TryFly(double arrives, double leftover, out Launch launch)
+        private bool TryFly(double arrives, double leftover, out MetLaunch launch)
         {
             launch = null;
             MoonWay.Flown way = default, home = default;
-            if ((outWay != null && !outWay.TryFly(arrives, out way)) || (homeWay != null && !homeWay.TryFly(arrives, out home)))
+            if ((OutWay != null && !OutWay.TryFly(arrives, out way)) || (homeWay != null && !homeWay.TryFly(arrives, out home)))
                 return false;
-            var found = new Launch(this, arrives, way, home, leftover);
+            var found = new MetLaunch(this, arrives, way, home, leftover);
             if (moon.Bends != null ? !moon.TryAim(found.Aim, out _) : double.IsNaN(moon.LeftoverOrNaN(arrives)))
                 return false;
             launch = found;
@@ -191,7 +189,7 @@ namespace Parsek
         /// <paramref name="circling"/> in the low orbit and changed <paramref name="later"/> besides. Null with
         /// <paramref name="problem"/> when this recording has no place for one of them any more. Pure.
         /// </summary>
-        internal Launch Restore(
+        internal MetLaunch Restore(
             double leavesAfterSeconds, LadderCircling circling, IReadOnlyList<LadderWait> later, out string problem)
         {
             problem = null;
@@ -201,7 +199,7 @@ namespace Parsek
                 double seconds = later[i].Steps * later[i].StepSeconds;
                 if (later[i].Kind == WaitKind.LowOrbit && homeWay != null && homeWay.WaitsAt(later[i].AtUT))
                     homeWait = seconds;
-                else if (later[i].Kind == WaitKind.CoastStretch && outWay != null && outWay.StretchesAt(later[i].AtUT))
+                else if (later[i].Kind == WaitKind.CoastStretch && OutWay != null && OutWay.StretchesAt(later[i].AtUT))
                     outExtra = seconds;
                 else if (later[i].Kind == WaitKind.CoastStretch && homeWay != null && homeWay.StretchesAt(later[i].AtUT))
                     homeExtra = seconds;
@@ -213,11 +211,11 @@ namespace Parsek
             }
             double arrives = leavesAfterSeconds + outWait + outExtra;
             MoonWay.Flown way = default, home = default;
-            if (outWay != null ? !outWay.TryRestore(arrives, outWait, outExtra, out way) : outWait != 0.0)
+            if (OutWay != null ? !OutWay.TryRestore(arrives, outWait, outExtra, out way) : outWait != 0.0)
                 problem = "the low orbit is gone";
             else if (homeWay != null && !homeWay.TryRestore(arrives, homeWait, homeExtra, out home))
                 problem = "the low orbit on the way home is gone";
-            return problem == null ? new Launch(this, arrives, way, home, met.LeftoverOrNaN(arrives)) : null;
+            return problem == null ? new MetLaunch(this, arrives, way, home, met.LeftoverOrNaN(arrives)) : null;
         }
 
         /// <summary>How the station passes an arrival <paramref name="offsetSeconds"/> after the recorded one.</summary>
@@ -233,7 +231,7 @@ namespace Parsek
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
-            return (MeetsAtTheMoon ? "station=[" + met + "] " : "") + "moon=[" + moon + "] out=[" + (outWay?.ToString() ?? "as recorded") + "] home=["
+            return (MeetsAtTheMoon ? "station=[" + met + "] " : "") + "moon=[" + moon + "] out=[" + (OutWay?.ToString() ?? "as recorded") + "] home=["
                 + (homeWay?.ToString() ?? "as recorded") + "] beside=[" + Companions + "] flown=" + UsableShare.ToString("F3", ic);
         }
     }

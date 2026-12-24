@@ -64,6 +64,8 @@ namespace Parsek
         private const int MostExtraLaps = 8;
         // No launch within the burn's limit bends the path by more than this much (radians).
         private const double MaxBend = 0.35;
+        // Shorter than this a ship neither waits nor coasts longer.
+        private const double SameTimeSeconds = 1e-3;
         private const double TwoPi = 2.0 * Math.PI;
 
         private readonly bool isHome;
@@ -162,12 +164,12 @@ namespace Parsek
             {
                 double late = tie.IsStation ? SecondsToStation(offsetSeconds, seconds) : 0.0;
                 // The last digits of the station's lap: no coast is aimed again for them.
-                if (tie.IsStation && tie.LapSeconds - late < LoopTurnBack.MinSeconds)
+                if (tie.IsStation && tie.LapSeconds - late < SameTimeSeconds)
                     late = 0.0;
                 if (!TryStretch(offsetSeconds, late, out MoonLaunch.Way way))
                     continue;
                 flown.Way = way;
-                return !(seconds > LoopTurnBack.MinSeconds) || lowOrbit.TryMake(seconds, ahead + tie.TurnRate * seconds, out flown.Wait);
+                return !(seconds > SameTimeSeconds) || lowOrbit.TryMake(seconds, ahead + tie.TurnRate * seconds, out flown.Wait);
             }
             return false;
         }
@@ -176,7 +178,7 @@ namespace Parsek
         private bool TryStretch(double offsetSeconds, double late, out MoonLaunch.Way way)
         {
             way = default;
-            if (late < LoopTurnBack.MinSeconds)
+            if (late < SameTimeSeconds)
                 return true;
             double early = late - tie.LapSeconds;
             return TryCoast(offsetSeconds, late <= -early ? late : early, 0.0, out way, out _)

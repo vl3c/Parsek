@@ -17,25 +17,9 @@ namespace Parsek
         {
             trip = default;
             station = default;
-            refusal = LaunchRefusals.NoDestinationStation;
-            reason = "the flight meets no station in orbit";
-            if (request.Extraction.Support != Support.Supported || !(request.Bodies is IMoonOrbitSource)
-                || !(request.Bodies is IStationGeometrySource geometry))
+            if (!TryReadStationEnds(request, out List<StationEnd> stations, out refusal, out reason))
                 return null;
-            var stations = new List<StationEnd>();
-            if (TryFindStation(request.Extraction, request.StationLock, out PhaseConstraint destination))
-            {
-                refusal = LaunchRefusals.StationNotLocked;
-                reason = "the station is not locked";
-                if (request.StationLock.State != StationLockState.Locked || !request.StationLock.HaveMeeting)
-                    return null;
-                stations.Add(new StationEnd { Lock = request.StationLock, Timing = destination, IsDestination = true });
-            }
-            else if (request.StationLock.HaveCandidate && !StationLoopCancel.IsGroundMeeting(request.StationLock.Candidate))
-                return null;
-            if (!TryAddStartStation(request, stations, ref refusal, ref reason) || stations.Count == 0)
-                return null;
-
+            var geometry = (IStationGeometrySource)request.Bodies;
             List<Recording> riders = CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree);
             refusal = LaunchRefusals.NotAPlanetAndItsMoon;
             List<MoonTrip.Piece> pieces = DrawnPieces(request.MemberWindowByIndex, request.Committed, riders);
@@ -56,6 +40,66 @@ namespace Parsek
                 reason = "the flight stops at another station on its way";
                 return null;
             }
+            MoonTurn moon = TurnBothWays(
+                request, trip, pieces, geometry, from, back, out MoonWay outWay, out MoonWay homeWay, out refusal, out reason);
+            if (moon == null)
+                return null;
+            refusal = LaunchRefusals.FliesOnBeside;
+            if (!TryReadCompanions(trip, outWay, homeWay, request, riders, out LowOrbitCompanions companions, out reason))
+                return null;
+            refusal = LaunchRefusals.StationOutOfReach;
+            StationOverhead passes = null;
+            if (met != null && (passes = PassesAtTheMoon(request, met, moon, moonName, geometry, out reason)) == null)
+                return null;
+            MoonMeeting meeting = MoonMeeting.TryBuild(moon, passes, trip, outWay, homeWay, out reason, companions);
+            if (meeting == null)
+                return null;
+            refusal = null;
+            // What a launch is late for: a station the flight docks with, else the moon itself.
+            station = (met ?? back)?.Timing ?? new PhaseConstraint
+            {
+                Kind = ConstraintKind.VesselOrbital, BodyName = moonName, StationLocked = true,
+                PeriodSeconds = moon.PeriodSeconds, LivePhaseBiasSeconds = moon.BiasSeconds,
+                StationToleranceSeconds = moon.ToleranceSeconds,
+                PhaseOffsetSeconds = Math.Max(trip.LastCrossingUT, moon.Bends?.LastEndUT ?? double.NegativeInfinity) - request.Extraction.UT0,
+            };
+            meeting.StartStation = stations.Find(e => !e.IsDestination)?.Timing;
+            return meeting;
+        }
+
+        // The stations the flight docks with, starts at or comes back to.
+        private static bool TryReadStationEnds(
+            in LaunchPlanRequest request, out List<StationEnd> stations, out string refusal, out string reason)
+        {
+            stations = new List<StationEnd>();
+            refusal = LaunchRefusals.NoDestinationStation;
+            reason = "the flight meets no station in orbit";
+            if (request.Extraction.Support != Support.Supported || !(request.Bodies is IMoonOrbitSource)
+                || !(request.Bodies is IStationGeometrySource))
+                return false;
+            if (TryFindStation(request.Extraction, request.StationLock, out PhaseConstraint destination))
+            {
+                refusal = LaunchRefusals.StationNotLocked;
+                reason = "the station is not locked";
+                if (request.StationLock.State != StationLockState.Locked || !request.StationLock.HaveMeeting)
+                    return false;
+                stations.Add(new StationEnd { Lock = request.StationLock, Timing = destination, IsDestination = true });
+            }
+            else if (request.StationLock.HaveCandidate && !StationLoopCancel.IsGroundMeeting(request.StationLock.Candidate))
+                return false;
+            return TryAddStartStation(request, stations, ref refusal, ref reason) && stations.Count > 0;
+        }
+
+        // The flight turned to the moon, with its ways out and home where it touches the planet: from and to a station
+        // round it, or its ground. Null with the reason when one of them cannot be flown.
+        private static MoonTurn TurnBothWays(
+            in LaunchPlanRequest request, in MoonTrip trip, List<MoonTrip.Piece> pieces, IStationGeometrySource geometry,
+            StationEnd from, StationEnd back, out MoonWay outWay, out MoonWay homeWay, out string refusal, out string reason)
+        {
+            outWay = homeWay = null;
+            refusal = LaunchRefusals.NotAPlanetAndItsMoon;
+            string planetName = trip.PlanetName;
+            double outUT = trip.CrossingUTs[0], homeUT = trip.HomeUT;
             TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(planetName);
             if (!planet.HasValue)
             {
@@ -85,31 +129,10 @@ namespace Parsek
             if (moon == null)
                 return null;
             refusal = LaunchRefusals.EndsDoNotMeet;
-            MoonWay outWay = null, homeWay = null;
             if ((leaves && (outWay = MoonWay.TryBuild(false, outTie, moon, outOrbit, out reason)) == null)
                 || (lands && (homeWay = MoonWay.TryBuild(true, homeTie, moon, homeOrbit, out reason)) == null))
                 return null;
-            refusal = LaunchRefusals.FliesOnBeside;
-            if (!TryReadCompanions(trip, outWay, homeWay, request, riders, out LowOrbitCompanions companions, out reason))
-                return null;
-            refusal = LaunchRefusals.StationOutOfReach;
-            StationOverhead passes = null;
-            if (met != null && (passes = PassesAtTheMoon(request, met, moon, moonName, geometry, out reason)) == null)
-                return null;
-            MoonMeeting meeting = MoonMeeting.TryBuild(moon, passes, trip, outWay, homeWay, out reason, companions);
-            if (meeting == null)
-                return null;
-            refusal = null;
-            // What a launch is late for: a station the flight docks with, else the moon itself.
-            station = (met ?? back)?.Timing ?? new PhaseConstraint
-            {
-                Kind = ConstraintKind.VesselOrbital, BodyName = moonName, StationLocked = true,
-                PeriodSeconds = moon.PeriodSeconds, LivePhaseBiasSeconds = moon.BiasSeconds,
-                StationToleranceSeconds = moon.ToleranceSeconds,
-                PhaseOffsetSeconds = Math.Max(trip.LastCrossingUT, moon.Bends?.LastEndUT ?? double.NegativeInfinity) - request.Extraction.UT0,
-            };
-            meeting.StartStation = stations.Find(e => !e.IsDestination)?.Timing;
-            return meeting;
+            return moon;
         }
 
         // When the station of the moon stands where the turned flight meets it.

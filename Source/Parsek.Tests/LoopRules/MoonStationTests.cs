@@ -80,7 +80,7 @@ namespace Parsek.Tests.LoopRules
                     Assert.InRange(at.DestinationErrorSeconds, -1e-3, 1e-3);
                     double wait = at.Circling?.Seconds ?? 0.0;
                     // Against the ground, which goes on turning under the orbit, a lap takes a little longer.
-                    Assert.InRange(wait, 0.0, 1.2 * 2.0 * Math.PI / Math.Abs(meeting.LowOrbit.Rate));
+                    Assert.InRange(wait, 0.0, 1.2 * 2.0 * Math.PI / Math.Abs(meeting.OutWay.LowOrbit.Rate));
                     Assert.Equal(0.0, at.Circling?.DeltaV ?? 0.0);
                     if (c > 0)
                         Assert.True(at.LaunchUT - last >= span + wait - 1.0, "two at once: " + (at.LaunchUT - last).ToString("R", IC));
@@ -107,7 +107,7 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = Play(name, route);
             MoonMeeting meeting = Meeting(l);
             var probe = new ReplayProbe(l);
-            double leave = meeting.LowOrbit.LeaveUT, start = l.Unit.SpanStartUT;
+            double leave = meeting.OutWay.LowOrbit.LeaveUT, start = l.Unit.SpanStartUT;
             int inWait = 0, before = 0, after = 0;
             for (long c = 0; c < 2; c++)
             {
@@ -121,7 +121,7 @@ namespace Parsek.Tests.LoopRules
                 foreach (double live in times)
                 {
                     List<ProbeGhost> flown = probe.Flight(live).Where(g => g.Placed && g.Cycle == c
-                        && l.Committed[g.Member].VesselPersistentId == meeting.LowOrbit.Ship).ToList();
+                        && l.Committed[g.Member].VesselPersistentId == meeting.OutWay.LowOrbit.Ship).ToList();
                     Assert.True(flown.Count > 0, "no ship at " + (live - at.LaunchUT).ToString("R", IC));
                     foreach (ProbeGhost g in flown)
                     {
@@ -150,11 +150,11 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = Play(name, false);
             MoonMeeting meeting = Meeting(l);
             LadderLaunch at = LaunchOf(l, 0);
-            double leave = meeting.LowOrbit.LeaveUT, start = l.Unit.SpanStartUT, wait = at.Circling.Seconds;
+            double leave = meeting.OutWay.LowOrbit.LeaveUT, start = l.Unit.SpanStartUT, wait = at.Circling.Seconds;
             double begins = at.LaunchUT + leave - start;
             var cache = new LoopTurnBackBodiesCache();
             int early = 0, late = 0;
-            foreach (int m in l.Unit.MemberIndices.Where(i => l.Committed[i].VesselPersistentId == meeting.LowOrbit.Ship))
+            foreach (int m in l.Unit.MemberIndices.Where(i => l.Committed[i].VesselPersistentId == meeting.OutWay.LowOrbit.Ship))
                 foreach (OrbitSegment seg in l.Committed[m].OrbitSegments)
                 {
                     var turns = new List<double>();
@@ -279,7 +279,7 @@ namespace Parsek.Tests.LoopRules
             var probe = new ReplayProbe(l);
             int mate = l.Unit.MemberIndices.Last(i => l.Committed[i].VesselName == "Mate");
             OrbitSegment orbit = l.Committed[mate].OrbitSegments.Last();
-            double leave = meeting.LowOrbit.LeaveUT, start = l.Unit.SpanStartUT;
+            double leave = meeting.OutWay.LowOrbit.LeaveUT, start = l.Unit.SpanStartUT;
             for (long c = 0; c < 3; c++)
             {
                 LadderLaunch at = LaunchOf(l, c);
@@ -496,15 +496,15 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = Play(name, false);
             MoonMeeting meeting = Meeting(l);
             LadderLaunch before0 = LaunchOf(l, 0), before1 = LaunchOf(l, 1);
-            double wait = before1.Circling.Seconds, leave = before1.LaunchUT + meeting.LowOrbit.LeaveUT - l.Unit.SpanStartUT;
-            double rest = l.Unit.SpanEndUT - meeting.LowOrbit.LeaveUT;
+            double wait = before1.Circling.Seconds, leave = before1.LaunchUT + meeting.OutWay.LowOrbit.LeaveUT - l.Unit.SpanStartUT;
+            double rest = l.Unit.SpanEndUT - meeting.OutWay.LowOrbit.LeaveUT;
             // 0.5: on its way up; 1.5: in the middle of the wait; 3: on its way to the moon.
             double now = when < 1.0 ? before1.LaunchUT + when * (leave - before1.LaunchUT)
                 : when < 2.0 ? leave + (when - 1.0) * wait : leave + wait + 0.4 * rest;
             Vector3d Place(LoopFlight f, double ut)
             {
                 ProbeGhost g = new ReplayProbe(f).Flight(ut).First(x => x.Placed && x.Cycle == 1
-                    && f.Committed[x.Member].VesselPersistentId == meeting.LowOrbit.Ship);
+                    && f.Committed[x.Member].VesselPersistentId == meeting.OutWay.LowOrbit.Ship);
                 return g.Pos;
             }
             var times = new[] { now + 1.0, leave + wait - 1.0, leave + wait + 0.6 * rest }.Where(t => t > now).ToArray();

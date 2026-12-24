@@ -59,7 +59,7 @@ namespace Parsek
             }
         }
 
-        internal Way Of(MoonBend bend) => bend.Leg == MoonLeg.Out ? Out : bend.Leg == MoonLeg.Home ? Home : default;
+        internal Way Of(MoonLeg leg) => leg == MoonLeg.Out ? Out : leg == MoonLeg.Home ? Home : default;
 
         public bool Equals(MoonLaunch other)
             => OffsetSeconds.Equals(other.OffsetSeconds) && Out.Equals(other.Out) && Home.Equals(other.Home);

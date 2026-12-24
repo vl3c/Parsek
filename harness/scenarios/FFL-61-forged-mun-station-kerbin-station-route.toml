@@ -72,7 +72,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "249942", maxRate = "100" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "249962", maxRate = "1" }, expect = "OK", budget = 120 },
   # Where the path goes over from the turn of the moon to that of the station, 270163.2.
-  { cmd = "WarpToUT", args = { ut = "270153", maxRate = "100" }, expect = "OK", budget = 600 },
+  { cmd = "WarpToUT", args = { ut = "270153", maxRate = "100" }, expect = "OK", budget = 540 },
   { cmd = "WarpToUT", args = { ut = "270173", maxRate = "1" }, expect = "OK", budget = 120 },
   # Its dock, 274874.6.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },

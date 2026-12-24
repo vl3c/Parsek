@@ -110,18 +110,6 @@ namespace Parsek
             }
         }
 
-        /// <summary>When the first ship leaves the recorded path.</summary>
-        internal double FirstStartUT
-        {
-            get
-            {
-                double first = double.PositiveInfinity;
-                for (int i = 0; i < bends.Count; i++)
-                    first = Math.Min(first, bends[i].StartUT);
-                return first;
-            }
-        }
-
         /// <summary>The most a burn on the way to a moon tilted by <paramref name="inclinationDegrees"/>
         /// and moving at <paramref name="moonSpeed"/> may cost (m/s). Pure.</summary>
         internal static double BurnLimitFor(double inclinationDegrees, double moonSpeed)
@@ -222,9 +210,6 @@ namespace Parsek
             return at;
         }
 
-        /// <summary>Where the clock changes on a coast of <paramref name="leg"/> that takes longer or shorter.</summary>
-        internal double HoldUTOf(MoonLeg leg) => bends.Find(b => b.Leg == leg)?.HoldUT ?? double.NaN;
-
         // One instant for all ships of the leg at which each stands on a recorded orbit, for the clock to change at:
         // the first a tenth of the way on, clear of the burn and of the edge of the moon's space, else an earlier one.
         private bool TryFindHold(MoonLeg leg, IReadOnlyList<MoonTrip.Piece> pieces, string planetName)
@@ -263,7 +248,7 @@ namespace Parsek
                 Recording rec = pieces[i].Recording;
                 if (rec != null && rec.VesselPersistentId == ship && ut >= Math.Max(rec.StartUT, pieces[i].FromUT)
                     && ut <= Math.Min(rec.EndUT, pieces[i].ToUT)
-                    && GhostPlaybackLogic.TryFindFlownOrbitAt(rec, ut, out OrbitSegment on) && on.bodyName == planetName)
+                    && TrajectoryMath.TryFindFlownOrbitAt(rec.TrackSections, rec.OrbitSegments, ut, out OrbitSegment on) && on.bodyName == planetName)
                     return true;
             }
             return false;

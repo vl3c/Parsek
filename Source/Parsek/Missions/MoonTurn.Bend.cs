@@ -139,7 +139,7 @@ namespace Parsek
         {
             var result = new MoonBend.Aim[bends.All.Count];
             for (int i = 0; i < result.Length; i++)
-                if (!TryAimOne(bends.All[i], launch.OffsetSeconds, launch.Of(bends.All[i]), out result[i]))
+                if (!TryAimOne(bends.All[i], launch.OffsetSeconds, launch.Of(bends.All[i].Leg), out result[i]))
                     return null;
             return result;
         }
