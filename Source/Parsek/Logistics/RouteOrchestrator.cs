@@ -341,6 +341,7 @@ namespace Parsek.Logistics
             // this restart drops that run, and no run of the new count is under way.
             if (RouteIntervalSwitch.IntervalIsStale(route))
                 route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
+            RestartLaunchChecks(route, currentUT);
             // Deliberately NOT reset: ReaimWindowBasisEngaged. It is the D6
             // flip-detector's MEMORY, not cycle state - keeping it across a stop
             // lets the first tick after the restart still detect a basis flip that

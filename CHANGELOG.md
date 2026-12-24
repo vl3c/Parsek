@@ -590,6 +590,8 @@ Not released yet.
 
 ### Supply routes
 
+- **A supply route sends no ship to a station that is full,** or that your ships on the way will
+  fill, and goes on when there is room. (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL)
 - **A supply run now fills a station until it is full, even when only part of the cargo fits,** and
   its depot pays at each stop only for what that stop takes. (S7-G1)
 - **Pausing a supply route between two stops now lets the run finish first.** (S7-G1)

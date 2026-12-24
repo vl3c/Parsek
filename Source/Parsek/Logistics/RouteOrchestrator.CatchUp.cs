@@ -282,6 +282,35 @@ namespace Parsek.Logistics
             return (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
         }
 
+        // The earliest window of all routes; at one instant the tick order decides.
+        private static LoopRouteRun NextRunToDock(int runCount)
+        {
+            LoopRouteRun first = null;
+            for (int i = 0; i < runCount; i++)
+            {
+                LoopRouteRun run = loopRunPool[i];
+                if (run.HasWindow && (first == null || run.Window.InstantUT < first.Window.InstantUT
+                        || (run.Window.InstantUT == first.Window.InstantUT && run.Order < first.Order)))
+                    first = run;
+            }
+            return first;
+        }
+
+        // Empties the pool after the queue. Returns how many routes the budget left something to do; with none,
+        // the tanks are those of now, and the launches just ahead are looked at for the scenes.
+        private static int CloseRunPool(int runCount, double currentUT, IRouteRuntimeEnvironment env)
+        {
+            int carried = 0;
+            for (int i = 0; i < runCount; i++)
+                if (loopRunPool[i].HasWindow || loopRunPool[i].HasLaunch)
+                    carried++;
+            for (int i = 0; i < runCount && carried == 0; i++)
+                LookAtNextLaunch(loopRunPool[i], currentUT, env);
+            for (int i = 0; i < runCount; i++)
+                loopRunPool[i].Clear();
+            return carried;
+        }
+
         /// <summary>
         /// The tick's run queue (plan 4.3 steps 1-3). Each prepared loop route offers the
         /// earliest window it owes (<see cref="NextOwedWindow"/>); the queue flies the earliest
@@ -290,8 +319,9 @@ namespace Parsek.Logistics
         /// owed or the budget (<see cref="CatchUpMaxWindowsPerTick"/> windows,
         /// <see cref="CatchUpTimeBudgetMs"/>; raised after a Parsek time jump) is spent; what is
         /// left stays owed in the cursors and the next tick continues from the earliest window,
-        /// so nothing is dropped and a save in between keeps the backlog. One window always
-        /// flies when one is owed.
+        /// so nothing is dropped and a save in between keeps the backlog. One window or
+        /// launch check always runs. The launches the clock has passed are checked in between
+        /// (<see cref="CheckLaunch"/>), each before the first dock after it.
         /// </summary>
         private static void RunLoopRouteQueue(
             int runCount, double currentUT, IRouteRuntimeEnvironment env,
@@ -320,6 +350,7 @@ namespace Parsek.Logistics
             }
 
             int flown = 0;
+            int launches = 0;
             int held = 0;
             int routesFlown = 0;
             double firstRunUT = double.NaN;
@@ -327,16 +358,19 @@ namespace Parsek.Logistics
             bool budgetHit = false;
             while (true)
             {
-                LoopRouteRun best = null;
-                for (int i = 0; i < runCount; i++)
+                LoopRouteRun best = NextRunToDock(runCount);
+                // A dock at the instant of a launch comes first: that ship finds the station as filled.
+                LoopRouteRun leaving = NextRunToLaunch(runCount);
+                if (leaving != null && (best == null || leaving.LaunchUT < best.Window.InstantUT))
                 {
-                    LoopRouteRun run = loopRunPool[i];
-                    if (!run.HasWindow)
-                        continue;
-                    if (best == null
-                        || run.Window.InstantUT < best.Window.InstantUT
-                        || (run.Window.InstantUT == best.Window.InstantUT && run.Order < best.Order))
-                        best = run;
+                    if ((flown > 0 || launches > 0) && CatchUpElapsedMs(start) >= budgetMs)
+                    {
+                        budgetHit = true;
+                        break;
+                    }
+                    launches++;
+                    LaunchNext(leaving, currentUT, env, ref errored);
+                    continue;
                 }
                 if (best == null)
                     break;
@@ -362,6 +396,7 @@ namespace Parsek.Logistics
                 {
                     errored++;
                     best.HasWindow = false;
+                    best.HasLaunch = false;
                     ParsekLog.Error(Tag,
                         $"Tick: route {ShortIdForLog(route)} threw {ex.GetType().Name} flying window " +
                         $"cycle={window.Cycle.ToString(IC)} stop={window.StopIndex.ToString(IC)}: {ex.Message}");
@@ -391,6 +426,7 @@ namespace Parsek.Logistics
                 if (!RouteStatusPolicy.GhostDriving(route.Status))
                 {
                     best.HasWindow = false;
+                    best.HasLaunch = false;
                     bool multi = route.Stops != null && route.Stops.Count > 1;
                     ParsekLog.Info(Tag,
                         $"LoopRoute{(multi ? "(multi)" : "")}: route {ShortIdForLog(route)} left ghost-driving " +
@@ -404,19 +440,14 @@ namespace Parsek.Logistics
                 // the route's next window is asked for.
                 TrySeedPendingCursors(route, best.Unit, best.ClockUT);
                 best.HasWindow = NextOwedWindow(route, best.Unit, best.ClockUT, out best.Window);
+                best.HasLaunch = NextLaunchToCheck(best);
                 // The last window of an earlier clock: the route goes on with today's in this tick.
                 if (!best.HasWindow && best.ClockUT < currentUT
                     && PrepareLoopRoute(route, currentUT, best.Order, best, ref skipped))
                     best.HasWindow = NextOwedWindow(route, best.Unit, best.ClockUT, out best.Window);
             }
 
-            int carried = 0;
-            for (int i = 0; i < runCount; i++)
-            {
-                if (loopRunPool[i].HasWindow)
-                    carried++;
-                loopRunPool[i].Clear();
-            }
+            int carried = CloseRunPool(runCount, currentUT, env);
 
             catchUpBacklogOpen = carried > 0;
             if (!clockFast && carried == 0)
@@ -439,7 +470,7 @@ namespace Parsek.Logistics
                 $"Route catch-up: flew {flown.ToString(IC)} window(s) for {routesFlown.ToString(IC)} route(s) " +
                 $"ut={currentUT.ToString("R", IC)} first={firstRunUT.ToString("R", IC)} " +
                 $"last={lastRunUT.ToString("R", IC)} held={held.ToString(IC)} carried={carried.ToString(IC)} " +
-                $"budget={(budgetHit ? "hit" : "ok")} ms={ms.ToString("F2", IC)}" +
+                $"budget={(budgetHit ? "hit" : "ok")} ms={ms.ToString("F2", IC)} launches={launches.ToString(IC)}" +
                 (jumpDrain ? " jump=1" : "");
             if (flown > 1)
                 ParsekLog.InfoRateLimited(Tag, CatchUpSummaryLogKey, summary, 5.0);
