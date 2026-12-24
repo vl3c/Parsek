@@ -189,6 +189,43 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a launch hour looked for round the even step in place of the day of its window's own path, a path flown in
+        // the recorded time all the same, and a launch that waits at the edge for the hour it already left at.
+        [Theory]
+        [InlineData("kerbin-duna-orbit")]
+        [InlineData("eeloo-ground-kerbin-orbit")]
+        [InlineData("moho-ground-kerbin-orbit")]
+        public void AWindowsOwnPath_IsFlownFromTheHourNearestItsDay(string name)
+        {
+            GhostPlaybackLogic.LoopUnit u = ForgedFlights.Play(world, name, false).Unit;
+            ReaimWindowPlanner.ReaimWindowSchedule s = u.ReaimSchedule.Value;
+            MoonLaunchTiming timing = u.MoonLaunch;
+            Assert.NotNull(s.Paths);
+            Assert.NotNull(u.PathClock);
+            Assert.False(u.LaunchHoldEngaged);
+            double day = Math.Abs(timing.Ground.DaySeconds), step = s.CadenceSeconds, most = 0.0, longest = 0.0;
+            double BestUT(long k) => s.DepartureUTForWindow(k) - timing.OffBestSeconds(k);
+            for (long k = 0; k < 8; k++)
+            {
+                WindowPath path = s.Paths.At(k);
+                Assert.Null(timing.Turns.For(k).Decline);
+                Assert.InRange(Math.Abs(timing.OffBestSeconds(k)), 0.0, 0.52 * day);
+                Assert.Equal(path.DepartureOffsetSeconds - s.Paths.At(0).DepartureOffsetSeconds, BestUT(k) - BestUT(0) - k * step, 1);
+                Assert.Equal(s.TofForWindow(k), u.ReaimPlan.Value.RecordedTransferTofSeconds + path.FlightTimeChangeSeconds, 1);
+                Assert.Equal(s.DepartureUTForWindow(k) - s.DepartureUTForWindow(0), u.Launches.LaunchUT(k) - u.Launches.LaunchUT(0), 1);
+                Assert.Equal(u.SpanStartUT + 0.01, Head(u, u.Launches.LaunchUT(k) + 0.01), 3);
+                most = Math.Max(most, Math.Abs(path.DepartureOffsetSeconds));
+                longest = Math.Max(longest, Math.Abs(path.FlightTimeChangeSeconds));
+            }
+            Assert.True(most > 21600.0 && longest > 1.0, "no window flies a path of its own: nothing was tested");
+        }
+
+        private static double Head(GhostPlaybackLogic.LoopUnit u, double ut)
+        {
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(u, ut, out double head, out _));
+            return head;
+        }
+
         // catches: a launch timed twice, by its hour and by a wait before the edge, and a stage still falling when the
         // mission ends drawn beside a planet that no longer waits for it.
         [Theory]
