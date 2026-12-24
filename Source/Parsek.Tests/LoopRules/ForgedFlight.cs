@@ -13,6 +13,8 @@ namespace Parsek.Tests.LoopRules
         private readonly ForgeSky sky;
 
         internal string Name = "forged flight";
+        /// <summary>The row in which the ship waits for the lander it let go (<see cref="MotherShip"/>); null with one ship.</summary>
+        internal string WaitingRowId;
         internal readonly RecordingTree Tree;
         internal readonly List<Recording> Committed;
         internal readonly List<ForgedStation> Stations;
