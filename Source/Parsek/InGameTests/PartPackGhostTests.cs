@@ -182,6 +182,34 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(ModPartModulePoll.PosesInStockPlace(prefab),
                     part + ": its bay or tracker moves nothing, so the mod's own clip is recorded");
             }
+            // Two stock deployables on one part: the later one has a clip and an event of its own.
+            foreach (string part in new[] { "bluedog.Skylab.powerModuleSolar.double", "bluedog.OV1.1.probeCore",
+                "bluedog.OV1.10.probeCore", "bluedog.voyagerMarsOrbiter.PSP" })
+            {
+                Part prefab = PartLoader.getPartInfoByName(part)?.partPrefab;
+                if (prefab == null) continue;
+                found++;
+                int second = -1;
+                for (int m = prefab.Modules.Count - 1; m > 0; m--)
+                    if (PartStateSeeder.IsFurtherDeployable(prefab.Modules, m)) second = m;
+                InGameAssert.IsTrue(second > 0, part + ": its second deployable is not seen");
+                double t0 = Planetarium.GetUniversalTime();
+                Recording rec = Fixture(prefab, t0);
+                AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended, midx: second);
+                int moved = 0;
+                WithGhost(rec, state =>
+                {
+                    Play(rec, state, t0 + 99.0);
+                    Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
+                    for (double after = 101.0; moved == 0 && after < 112.0; after += 1.0)
+                    {
+                        Play(rec, state, t0 + after);
+                        moved = MovedSince(before);
+                    }
+                });
+                ParsekLog.Info("TestRunner", $"PartPacks second deployable: {part} module={second} moved={moved}");
+                InGameAssert.IsTrue(moved > 0, $"{part}: the event of its second deployable moves nothing");
+            }
             if (found == 0) InGameAssert.Skip("neither Bluedog nor Tundra is installed");
         }
 

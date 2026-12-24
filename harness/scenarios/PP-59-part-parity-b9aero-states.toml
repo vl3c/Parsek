@@ -1,0 +1,109 @@
+schema = 1
+id = "PP-59-part-parity-b9aero-states"
+tier = "operator"
+# PART GHOST PARITY OF B9 AEROSPACE, SXT CONTINUED AND VEN'S STOCK REVAMP, DEPLOYED AND MOVING
+# (todo B9-SXT-VEN-PARTS). PP-58's install and parts. PP-31's and PP-15's shapes in one flight.
+#
+# The sweep's `source=` filter is the first path segment of a part's first model url, so
+# `VenStockRevamp` takes Ven's own parts AND the stock parts it gives a new model.
+#
+# TWO LABELS. `pp59`: every part with a stock module that opens, deploys, lights, jettisons or
+# turns, in each state, beside three ghosts (the one the recorded part events pose, the one built
+# from the deployed snapshot, the stowed reference). `pp59mo`: the same parts photographed live
+# through their motion beside the ghost posed at each frame's time (`motion=all`), which is what
+# shows a clip that plays too fast, too slow or the wrong way.
+# WHAT GETS NO CASE, and prints no line saying so: the mods' own modules (B9 Animation Modules,
+# Firespitter's FS* modules), because PartParityStateRules plans stock families only. PP-60 and
+# PP-61 photograph the ones that move with a running engine.
+#
+# SIZING. About 170 parts have such a module; 2.2 to 4 s per state case and about 4.5 s per
+# motion case. A run step stops itself after its `maxSeconds` and the next one resumes; a step
+# after the sweep is done answers at once. A last step that answers `done=false` reads
+# INVALID(parity-incomplete): add run steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate. The
+# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's OK
+# line, and once per kind the `state cases:` and `motion cases:` lines; once, no `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-31's host; states and motion share it.
+# (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is
+# the measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
+# `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0. (8)
+# Tier: operator. (9) flight_efficiency.py check owed after the first green flight.
+#
+# AUTHORED 2026-12-24, never flown.
+description = "AUTHORED 2026-12-24, NEVER FLOWN (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, then photographed live through its motion, over two resumable source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-b9aero"
+tags = ["part-parity", "ghost-visual", "modded-b9aero", "pending-flight", "PP-59"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Every orbit state.
+  { cmd = "PartParitySweep", args = { label = "pp59", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp59", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp59", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp59", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The same parts through their motion.
+  { cmd = "PartParitySweep", args = { label = "pp59mo", op = "reset", motion = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp59mo", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp59mo", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp59mo", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp59 op=run ok=true label=pp59 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp59 elapsed=[0-9.]+s label=pp59 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp59mo op=run ok=true label=pp59mo done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp59mo elapsed=[0-9.]+s label=pp59mo done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\(",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets (LoadGame 300, the warp 120, 2 resets of 120 s, 6 run steps) come to 3900 s;
+# the rest is the slower boot of the modded install.
+budgetSeconds = 4080
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

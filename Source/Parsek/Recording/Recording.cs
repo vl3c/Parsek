@@ -615,6 +615,9 @@ namespace Parsek
         internal List<RouteConnectionWindow> RouteConnectionWindows;
         internal RouteOriginProof RouteOriginProof;
 
+        /// <summary>Root part id of the vessel the flight started docked to, 0 when it did not.</summary>
+        internal uint StartDockedOriginRootPartUId => RouteOriginProof?.StartDockedOriginRootPartUId ?? 0u;
+
         // The game's own delta-v readout at launch, burns, staging, separations and the end
         // (design-mission-profile.md section 8.1), in UT order; null = none (an old flight,
         // a background-only recording, or the stock Delta-V calculation off). Display data

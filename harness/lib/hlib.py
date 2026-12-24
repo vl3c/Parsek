@@ -124,8 +124,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
-# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next and HullcamVDS, the host of the mod part
-# parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52, of SCN-1 to SCN-3 and of HUL-1
+# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS and Trajectories, the
+# host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52, of SCN-1 to
+# SCN-3, of HUL-1 and of TRJ-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
@@ -138,12 +139,17 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
 # PROCEDURAL-PART-SUPPORT).
+# modded-b9aero is modded-restock without ReStock, plus B9 Aerospace, SXT Continued and Ven's
+# Stock Revamp, the host of the part parity lanes PP-58 to PP-61 (todo B9-SXT-VEN-PARTS).
+# modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
+# Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
+# PP-65 (todo STATION-PACKS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
-                                      "modded-procedural")
+                                      "modded-procedural", "modded-b9aero", "modded-stations")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1483,7 +1489,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN).
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:893"),
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:905"),
     ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3042"),
 )
 

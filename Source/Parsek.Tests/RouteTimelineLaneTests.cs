@@ -217,8 +217,9 @@ namespace Parsek.Tests
                 dry.Env.Install();
                 lines.Clear(); // what reading the fixture wrote
                 dry.Fly(steps);
-                // The window planner's own diagnostics are half the log, and no route pattern reads them.
-                return string.Join("\n", lines.Where(l => !Regex.IsMatch(l, @"\[(?:VERBOSE|INFO)\]\[(?:Reaim|Mission)"))) + "\n";
+                // The window planner's own diagnostics and the chain bases of a Mun route's 320 runs are half the log,
+                // and no route pattern reads them.
+                return string.Join("\n", lines.Where(l => !Regex.IsMatch(l, @"\[(?:VERBOSE|INFO)\]\[(?:Reaim|Mission|Route\] (?:Route ladder base|PartnerGate):)"))) + "\n";
             }
         }
 
@@ -256,11 +257,6 @@ namespace Parsek.Tests
                     yield return GhostNearVesselTrace.FormatLine(rec.RecordingId, DunaStation, false, ut, 1, radial, along, cross);
             }
         }
-
-        // IR-18's first flight (2026-12-24_1023) and its dry one are red on the same line: "every N loops" set on a route whose
-        // run from before the load is still finishing leaves its interval for the hand-over, and switching the route on drops that.
-        private static bool BrokenToday(string lane, string pattern)
-            => lane.StartsWith("IR-18-", StringComparison.Ordinal) && pattern.Contains("route=71a983a1") && pattern.Contains("intervalSeconds=17055068");
 
         // A lane makes its route only of a flight nobody can fly again (IR-17's first flight, 2026-12-24_1042): when the save's
         // flight has an open rewind point, a SealSlot step comes first.
@@ -331,10 +327,9 @@ namespace Parsek.Tests
                 Match m = Regex.Match(all, p);
                 if (!m.Success)
                 {
-                    if (!proven.Contains(AnyNames(p) + "\n") && !BrokenToday(lane, p)) missing.Add("no line for " + p);
+                    if (!proven.Contains(AnyNames(p) + "\n")) missing.Add("no line for " + p);
                     continue;
                 }
-                if (BrokenToday(lane, p)) missing.Add("the game writes it again, take it off BrokenToday: " + p);
                 // Without the line it ends on, a pattern must not find its proof elsewhere.
                 int end = m.Index + m.Length - 1, from = all.LastIndexOf('\n', end) + 1, to = all.IndexOf('\n', end) + 1;
                 string many = new[] { "GhostNearVessel", "BLOCKED kind=WaitingForPartner" }.FirstOrDefault(p.Contains); // written over and over
@@ -351,20 +346,19 @@ namespace Parsek.Tests
                 "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write"))));
         }
 
-        // todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN, pinned as it is: each press of "every N loops" on the running Mun route
-        // delivers one run more within a tick, with no ship at the station. The Duna route does not. The fix turns this round:
-        // `extra` is 0 on every row.
+        // catches: a press of "every N loops" on a running route paying its last run again, with no ship at the station
+        // (todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN).
         [Theory]
-        [InlineData("Mun", new[] { 2 }, 1)]
-        [InlineData("Mun", new[] { 8 }, 1)]
-        [InlineData("Mun", new[] { 2, 1 }, 2)]
-        [InlineData("Duna", new[] { 2 }, 0)]
-        [InlineData("Duna", new[] { 2, 1, 2, 1 }, 0)]
-        public void ChangingEveryNLoopsOnARunningRoute_DeliversOnceMorePerPress(string where, int[] presses, int extra)
+        [InlineData("Mun", new[] { 2 })]
+        [InlineData("Mun", new[] { 8 })]
+        [InlineData("Mun", new[] { 2, 1 })]
+        [InlineData("Duna", new[] { 2 })]
+        [InlineData("Duna", new[] { 2, 1, 2, 1 })]
+        public void ChangingEveryNLoopsOnARunningRoute_DeliversNothing(string where, int[] presses)
         {
-            // Hours after the first dock, with days to go to the next one.
+            // Hours after the first dock, with a day and more to go to the next one.
             uint pid = where == "Mun" ? MunStation : DunaStation;
-            double at = where == "Mun" ? 96480000.0 : 111660000.0;
+            double at = where == "Mun" ? 87780000.0 : 111660000.0;
             string id = where == "Mun" ? "8f644e71b1164df3bb735330127d2ee7" : "71a983a16dc04d78bc2a2b90f1d184b0";
             ReplayLaneSpecTests.Step Do(string cmd, params string[] args)
             {
@@ -385,9 +379,64 @@ namespace Parsek.Tests
             }
             FlyBetweenPlanets(steps, false);
             string[] docks = Docks();
-            Assert.Equal(1 + extra, docks.Length);
-            Assert.All(docks, d => Assert.Equal(double.Parse(docks[0], IC), double.Parse(d, IC), 1));
-            Assert.Equal(1 + extra, lines.Count(l => l.Contains("Delivery write: ") && l.Contains("resource=LiquidFuel")));
+            Assert.Single(docks);
+            Assert.Equal(1, lines.Count(l => l.Contains("Delivery write: ") && l.Contains("resource=LiquidFuel")));
+        }
+
+        // catches: a press moving the ship that is on its way to the Mun, losing or repeating its cargo, or a next
+        // launch closer than N runs. The runs from launch to dock are those of an undisturbed route.
+        [Theory]
+        [InlineData(new[] { 8 })]
+        [InlineData(new[] { 2 })]
+        [InlineData(new[] { 5, 1 })]
+        [InlineData(new[] { 2, 3, 4 })]
+        public void ChangingEveryNLoopsWithAShipOnItsWayToTheMun_ItDocksWhenItWasDue(int[] presses)
+        {
+            const string id = "8f644e71b1164df3bb735330127d2ee7";
+            foreach (double beforeDock in new[] { 80000.0, 20000.0, -60.0 })
+                using (var m = new ReplayLaneModel("interbody-route-recorded", "3daf0cff159d413794c626137cd81002"))
+                {
+                    lines.Clear();
+                    RouteStore.ResetForTesting();
+                    RouteEventLog.ResetForTesting();
+                    RouteOrchestrator.FreezeCatchUpClockForTesting();
+                    m.RouteUnit(id, m.SwitchOnUT, out Route route);
+                    var env = new RouteLaneCargo { Resource = "LiquidFuel" };
+                    env.Stage(MunStation, 0.0, 1.0e6);
+                    env.Install();
+                    route.Status = RouteStatus.Paused;
+                    if (RouteStore.CommittedRoutes.Count == 0) RouteStore.AddRoute(route);
+                    double onUT = m.SwitchOnUT;
+                    Assert.True(RouteOrchestrator.TryActivate(route, onUT));
+                    GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, onUT).Value;
+                    Assert.True(unit.Launches.IsListed);
+                    Assert.True(RouteLoopClock.TryGetDockInstant(unit, route.RecordedDockUT, 1, onUT, onUT + 1.0e8,
+                        out double dockUT, out _, out _));
+                    double launchUT = unit.Launches.LaunchUT(1), pressUT = dockUT - beforeDock;
+                    Assert.True(launchUT < pressUT);
+                    RouteOrchestrator.Tick(pressUT, env);
+                    Assert.True(RouteLoopClock.TryGetRouteLoopState(unit, pressUT, out double drawn, out _, out _));
+                    foreach (int n in presses)
+                    {
+                        Assert.True(RouteCadence.ApplyMultiplier(route, n, pressUT));
+                        Assert.Equal(n * route.RunSeconds, route.DispatchInterval, 2);
+                        GhostPlaybackLogic.LoopUnit moved = RouteOrchestrator.ResolveLoopUnit(route, pressUT).Value;
+                        Assert.True(RouteLoopClock.TryGetRouteLoopState(moved, pressUT, out double still, out _, out _));
+                        Assert.Equal(drawn, still, 1);
+                    }
+                    RouteOrchestrator.Tick(pressUT + 1.0, env);
+                    RouteOrchestrator.Tick(dockUT + 5.0, env);
+                    string[] docks = Docks();
+                    Assert.True(docks.Length == 2, string.Join(" ", docks));
+                    Assert.Equal(dockUT, double.Parse(docks[1], IC), 0);
+                    double undisturbedUT = unit.Launches.LaunchUT(2);
+                    double nextUT = RouteOrchestrator.ResolveLoopUnit(route, pressUT).Value.Launches.NextLaunchUT(launchUT + 10.0);
+                    Assert.True(nextUT - launchUT >= presses.Last() * route.RunSeconds - 1.0
+                        && nextUT - launchUT < presses.Last() * route.RunSeconds + 700000.0, (nextUT - launchUT).ToString("R", IC));
+                    Assert.True(presses.Last() != 1 || Math.Abs(nextUT - undisturbedUT) < 1.0);
+                    RouteOrchestrator.Tick(nextUT + (dockUT - launchUT) + 80000.0, env);
+                    Assert.Equal(3, Docks().Length);
+                }
         }
 
         [Theory]
