@@ -292,6 +292,17 @@ class SecondStationTests(unittest.TestCase):
             pattern = self._one(save, "completed on undock")
             self.assertRegex(done % (f["mark"], f["undock"]), pattern)
             self.assertNotRegex(done % (f["mark"], f["dock"]), pattern)
+            # ParsekFlightSplitBrancher.CreateSplitBranch, UndockStationHalf.FormatDecision and
+            # FlightRecorder.RelativeAnchors; the station has a new pid after the undock
+            left = ("MISSIONMARK label=%s ut=1\n[Parsek][INFO][Flight] CreateSplitBranch: undock "
+                    "station half bp=ab12 focused=%s stationPid=77 shipPid=%s "
+                    "rule=dock-partner-outside-the-flight dockBp=ab12\n[Parsek][INFO][Anchor] RELATIVE "
+                    "mode entered: anchorRecordingId=%s source=Live diagnosticPid=%s "
+                    "previousAnchorRecordingId=(none) previousDiagnosticPid=0 dist=3.1m ")
+            pattern = self._one(save, "undock station half")
+            self.assertRegex(left % (f["mark"], "ship", f["ship"], "a" * 32, "77"), pattern)
+            self.assertNotRegex(left % (f["mark"], "ship", f["ship"], "a" * 32, "78"), pattern)
+            self.assertNotRegex(left % (f["mark"], "station", f["ship"], "a" * 32, "77"), pattern)
             # TestCommandPartAction.FormatAppliedLine and the transfer tail
             resource, amount = CARGO[save]
             held, room = self._tanks(station, resource)[0]

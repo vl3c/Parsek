@@ -102,6 +102,8 @@ required = [
   "Route proof dock window captured: child=[\\w-]+ window=[^ \\r\\n]+ targetPid=2710533000 kind=DockingPort transportParts=7 endpointParts=5 ",
   "partaction applied button=transfer pid=1567898946 part='rcsTankRadialLong' partId=1710033003 [^\\r\\n]* resource=MonoPropellant moved=20\\.0000 sources=[1-9] destBefore=30\\.0000 destAfter=50\\.0000 destMax=50\\.0000",
   "(?s)MISSIONMARK label=dsi2-undock .*?Route proof dock window completed on undock: parent=[\\w-]+ ut=723654[567][0-9]",
+  # The player keeps the ship; it is recorded relative to the station it leaves.
+  "(?s)MISSIONMARK label=dsi2-undock .*?undock station half bp=[0-9a-f]+ focused=ship stationPid=([0-9]+) shipPid=1567898946 rule=dock-partner-outside-the-flight .*?RELATIVE mode entered: anchorRecordingId=[0-9a-f]{32} source=Live diagnosticPid=\\1 ",
   # The commit keeps the flown rows and appends the new flight to their chain.
   "CommitTree: split rules v4 append: later flight of 'e20bd4f72c2743118d5508dbc2061140' \\(tree=3daf0cff159d413794c626137cd81002\\) appended as '[0-9a-f]{32}' chain=c2cabc12727d4417acb08c24f15733d6:4 ",
   "committree committed=true",
