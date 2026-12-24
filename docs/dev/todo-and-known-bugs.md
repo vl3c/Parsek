@@ -22,6 +22,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~H40-SHORT-SOURCE-TEST-FULL-STATION~~: the in-game test of a route with one empty depot failed because its station was full [FILED and FIXED 2026-12-24 from lane H40 `2026-12-24_0821`, branch `backlog-night-docs`; supply route tests, low]
+
+`MultiOrigin_OneSourceShort_HoldsNamingSource` failed (34 of 35 tests of the lane passed): the hold named `LiquidFuel` (destination full), not the empty depot. The station of the test has no room, and since PR 3557 (owner ruling 2026-12-23) a run whose cargo fits nowhere is held as "destination full" and no depot is asked. The rule is right; the test now makes room first, as its sibling tests do.
+
 ## LP-8-ICON-JUMP-AFTER-TS-LOAD: a looped ship's map icon jumps once, two frames after the Tracking Station opens [FILED 2026-12-24 from lane LP-8 `2026-12-24_0512` at `f4288d9b9` (PR 3631); map, loops, low]
 
 Loop A of LP-8 (tree 400394de, on its way from Kerbin to the Mun) moved 1382 km in one frame at 1x, two frames after the load into the Tracking Station (`icon-teleport`), and was right from then on. V24W reads the same kind on main and tolerates it. For the player it is one frame at the wrong place.
@@ -367,7 +371,7 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 
 ## LANE-REVIEW-LEFTOVERS: small items the 2026-12-22 lane review left [FILED 2026-12-23; test lanes, low]
 
-- `windows=13` has not been seen in flight by GUI-9, 10 and 21 (last green at 12, 9 to 12 December); the other census lanes are green on it since 22 December (GUI-2, 3, 5, 7, 8, 12, 15, 17, 18 and 19 on 2026-12-24). MRW-6 last flew 2026-12-15, green. Read them off the next run that has them; no flight of their own is needed.
+- `windows=13` has not been seen in flight by GUI-9 and 10 (last green at 12, 9 to 12 December); the other census lanes are green on it since 22 December (GUI-2, 3, 5, 7, 8, 12, 15, 17, 18, 19 and 21 on 2026-12-24). MRW-6 last flew 2026-12-15, green. Read them off the next run that has them; no flight of their own is needed.
 - 15 report-only save blocks have a single green reading: arm them after a second one (`docs/dev/research/lane-review-2026-12-22.md`).
 - The results archive has small gaps, so "latest run" read from `index.jsonl` can miss a flight: about 35 `.<runId>.archive-tmp` folders since 5 December are copies whose last step, the rename, Windows refused ("Access is denied"). `run.py` now tries that six times (`_replace_dir_patiently`); `archive_results.py --from <results>` copies an older run in. Provisional shared-boot runs are left out of the index on purpose.
 - The next saving: 94 pure batch lanes on 15 shared hosts, about 63 s of boot and quit each (section 1.3). `run.py --shared-boot` is built and off by default; a wider flight comes before any tier uses it.
@@ -1029,7 +1033,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ## M-A7-RENDER-COMPOSITION-PHASES-3-AND-4: what the render-composition manifest still owes [OPEN: two items]
 
-- Tolerances: V25M allows nothing since 2026-12-24 (six archived flights from `2026-12-22_1106` on read zero of all three tokens). V24W allows only `loop-seam-teleport` (1 per flight): its icon-teleport 2 and icon-off-orbit 2 were GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN (`2026-12-24_0708` raises neither). V14T, V15T and V16T allow nothing either since that day. Left: find out what raises V24W's one, or bound it.
+- Tolerances: V25M allows nothing since 2026-12-24 (six archived flights from `2026-12-22_1106` on read zero of all three tokens). V24W allows only `loop-seam-teleport` (1 per flight): its icon-teleport 2 and icon-off-orbit 2 were GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN (`2026-12-24_0708` raises neither). V16T allows nothing either since that day. Left: find out what raises V24W's one, or bound it.
 - Dwells with a time jump: the number is fixed (2026-12-22, `jumpUtStep` apart from `maxUtStep`), but RC-COVER, RC-HOLD and RC-CUT still judge such a dwell at the width of the jump, so they pass almost anything there. Left: replay the archived manifests of the armed jump lanes (V8, V14M, V25M) on the PC with the frame step alone, then tighten the rule if they stay green.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
