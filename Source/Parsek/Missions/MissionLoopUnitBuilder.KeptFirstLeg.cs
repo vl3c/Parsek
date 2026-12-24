@@ -55,7 +55,8 @@ namespace Parsek
                                 committed[trial.TransferMemberIndex].OrbitSegments), decided, trial.ReaimSchedule.Value,
                             KeptFirstLeg.LaunchesAskedAtBuild)
                         : -1,
-                    keepsPlace, TurnsInPlace(decided)));
+                    keepsPlace, TurnsInPlace(decided) ? "in-place"
+                        : trial.ReaimSchedule?.MoonLaunch?.Ground != null ? "hour" : "early"));
             return reason == null;
         }
 

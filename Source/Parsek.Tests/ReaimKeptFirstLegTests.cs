@@ -40,6 +40,7 @@ namespace Parsek.Tests
         private static void Reset()
         {
             KeptFirstLeg.OffForTesting = false;
+            GroundLaunch.OffForTesting = false;
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.Shared.ResetForTesting();
             GhostPlaybackLogic.ResetForTesting();
@@ -547,30 +548,37 @@ namespace Parsek.Tests
             stage.OrbitSegments[0] = fall;
         }
 
-        // From the ground the whole flight up to the edge turns with Kerbin itself: it launches up to a day early
-        // and waits at the edge. Earlier rows and the stage it dropped go with it.
-        // catches: a piece left behind by the early launch, a wait that moves the departure, the jump at the edge.
-        [Fact]
-        public void AFlightFromTheGround_LaunchesEarly_AndEveryPieceTurnsWithIt()
+        // From the ground the whole flight up to the edge turns with Kerbin itself: the launch hour turns it, with no
+        // wait; a start that cannot do that launches up to a day early and waits at the edge. Earlier rows and the stage
+        // it dropped go with it.
+        // catches: a piece left behind by the launch, a wait that moves the departure, the jump at the edge.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFlightFromTheGround_LaunchesWhereItsGroundPoints_AndEveryPieceTurnsWithIt(bool hour)
         {
             using (var stock = new StockReaimBodies())
             {
+                GroundLaunch.OffForTesting = !hour;
                 Listen();
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = Load("duna3-landing-stock", EndsRoundDuna);
-                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ") && l.EndsWith(" launch=early refusedLaunches=0/11"));
+                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ") && l.EndsWith(" launch=" + (hour ? "hour" : "early") + " refusedLaunches=0/11"));
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 ReaimMissionPlan plan = u.Plan;
                 Assert.False(plan.DepartureTurnInPlace);
-                Assert.True(unit.LaunchHoldEngaged);
+                Assert.Equal(!hour, unit.LaunchHoldEngaged);
                 CelestialBody sun = stock["Sun"], kerbin = stock["Kerbin"], duna = stock["Duna"];
                 double exitUT = plan.RecordedSoiExitUT, burnUT = plan.RecordedDepartureUT, entryUT = plan.RecordedArrivalUT, day = kerbin.rotationPeriod;
-                Assert.Equal(exitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds, plan.DepartureTurnHoldUT, 6);
-                // Every launch on its exact best day, not on whole Kerbin days that drift off it.
+                double edgeUT = exitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds;
+                if (!hour)
+                    Assert.Equal(edgeUT, plan.DepartureTurnHoldUT, 6);
+                // Every window on its exact best day, not on whole Kerbin days that drift off it.
                 var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
                 double synodic = TransferWindowMath.SynodicPeriodSeconds(bodies.OrbitPeriod("Kerbin"), bodies.OrbitPeriod("Duna"));
                 Assert.Equal(synodic, u.Schedule.SynodicPeriodSeconds, 3);
                 double best = (u.Schedule.DepartureUTForWindow(0) - burnUT) / synodic;
-                Assert.InRange(best - Math.Round(best), -1e-9, 1e-9);
+                double off = hour ? 0.5 * day / synodic : 1e-9; // the hour moves the launch and the way out together
+                Assert.InRange(best - Math.Round(best), -off, off);
                 double worst = 0.0;
                 var waits = new List<string>();
                 for (long k = 0; k <= Windows; k++)
@@ -581,8 +589,8 @@ namespace Parsek.Tests
                     Assert.Equal(psi, unit.ArrivalTurnSource.LaunchTurnDegrees(k), 9);
                     double advance = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(unit.PhaseAnchorUT, unit.SpanStartUT, k,
                         unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.ArrivalTurnSource);
-                    Assert.InRange(advance, 0.0, day);
-                    waits.Add((advance / 3600.0).ToString("F1", IC));
+                    Assert.InRange(advance, 0.0, hour ? 0.0 : day);
+                    waits.Add(((hour ? unit.MoonLaunch.WindowAt(k).LaunchOffsetSeconds : advance) / 3600.0).ToString("F1", IC));
                     double liftoff = unit.LaunchUTForCycle(k) - advance;
                     double Live(double ut) => liftoff + ut - unit.SpanStartUT;
                     Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, Live(unit.SpanStartUT + 500.0), out double at, out long cycle));
@@ -594,7 +602,7 @@ namespace Parsek.Tests
                     }
                     int asked = 0;
                     for (int i = 0; i < u.Committed.Count; i++)
-                        asked += CheckSamples(u, i, "Kerbin", plan.DepartureTurnHoldUT, Live, k, psi, day);
+                        asked += CheckSamples(u, i, "Kerbin", edgeUT, Live, k, psi, day);
                     Assert.True(asked > 30, asked.ToString(IC));
                     Assert.Equal(new[] { "683c99abe14442dd8269951245f6e66f", "df77e350f78143209bd507497cd4dce2" },
                         CheckTurnedPieces(u, k, Live(unit.SpanStartUT + 500.0), kerbin, psi).OrderBy(id => id, StringComparer.Ordinal));
@@ -606,7 +614,7 @@ namespace Parsek.Tests
                         worst = Math.Max(worst, (At(legs[i - 1], sun, legs[i].startUT) - At(legs[i], sun, legs[i].startUT)).magnitude);
                     worst = Math.Max(worst, (At(legs.Last(), sun, entryUT) - duna.orbit.getRelativePositionAtUT(entryUT - shift) - At(arrive, duna, entryUT)).magnitude);
                 }
-                output.WriteLine("largest gap " + worst.ToString("F1", IC) + " m; lifts off early by " + string.Join(" ", waits) + " h");
+                output.WriteLine("largest gap " + worst.ToString("F1", IC) + " m; lifts off off the even step by " + string.Join(" ", waits) + " h");
                 Assert.True(worst < 1000.0, worst.ToString("R", IC));
             }
         }

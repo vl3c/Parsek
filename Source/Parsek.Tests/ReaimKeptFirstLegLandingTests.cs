@@ -150,7 +150,7 @@ namespace Parsek.Tests
                 string built = Assert.Single(lines, l => l.Contains("kept first leg: mission='" + fixture + "' "));
                 output.WriteLine(built);
                 Assert.Contains(" loop=aimed reason=none ", built);
-                Assert.EndsWith(" arrival=" + why + " launch=early refusedLaunches=0/11", built);
+                Assert.EndsWith(" arrival=" + why + " launch=hour refusedLaunches=0/11", built);
                 Assert.False(ReaimPlaybackResolver.MayTurnArrival(u.Plan));
                 Assert.Equal(why, u.Plan.LandingTurnDecline);
                 Assert.Equal(windows, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
@@ -321,7 +321,7 @@ namespace Parsek.Tests
                 string built = Assert.Single(lines, l => l.Contains("kept first leg: mission='"));
                 output.WriteLine(built);
                 foreach (string l in lines.Where(l => l.Contains("landing turn"))) output.WriteLine(l);
-                Assert.EndsWith(" arrival=turned launch=early refusedLaunches=0/11", built);
+                Assert.EndsWith(" arrival=turned launch=hour refusedLaunches=0/11", built);
                 Assert.True(u.Plan.LandingTurnEligible);
                 var turns = new double[Windows + 1];
                 Gaps g = MeasureAimed(stock, u, out _, out _, out _, out _);

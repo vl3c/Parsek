@@ -448,51 +448,52 @@ namespace Parsek.Tests
 
         private static readonly string[] Census =
         {
-            "dres-orbit-recorded f0c17a69 ELIGIBLE",
-            "duna-aerocapture-recorded 70723b19 ELIGIBLE",
-            "duna-depot-undocked 3daf0cff ELIGIBLE", // the interbody flight below, alone in its save
-            "duna-direct-landing-recorded d7c1c298 ELIGIBLE",
-            "duna-direct-recorded ccb5e4af ELIGIBLE",
-            "duna-ike-recorded ccb5e4af ELIGIBLE",
-            "duna-ike-recorded-career ccb5e4af ELIGIBLE",
-            "duna-ike-recorded-replay-scope ccb5e4af ELIGIBLE",
-            "duna-long-park-landing-recorded 5d738093 ELIGIBLE",
-            "duna-one-recorded 1ccdb192 ELIGIBLE",
-            "duna-park-recorded ced78481 ELIGIBLE",
-            "duna-second-station 3daf0cff ELIGIBLE", // duna-depot-undocked's flight again
-            "duna-station-ike-recorded 3daf0cff ELIGIBLE", // the same flight, on to Ike
-            "duna-station-landing-recorded 3daf0cff ELIGIBLE", // the same flight, landed at Duna
-            "duna-two-stations-recorded 3daf0cff ELIGIBLE", // the same flight, on to a second station
-            "duna3-landing-stock 3b58b100 ELIGIBLE",
-            "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",
+            "dres-orbit-recorded f0c17a69 launch-time-turns",
+            "duna-aerocapture-recorded 70723b19 launch-time-turns",
+            "duna-depot-undocked 3daf0cff launch-time-turns", // the interbody flight below, alone in its save
+            "duna-direct-landing-recorded d7c1c298 launch-time-turns",
+            "duna-direct-recorded ccb5e4af launch-time-turns",
+            "duna-ike-recorded ccb5e4af launch-time-turns",
+            "duna-ike-recorded-career ccb5e4af launch-time-turns",
+            "duna-ike-recorded-replay-scope ccb5e4af launch-time-turns",
+            "duna-long-park-landing-recorded 5d738093 launch-time-turns",
+            "duna-one-recorded 1ccdb192 launch-time-turns",
+            "duna-park-recorded ced78481 launch-time-turns",
+            "duna-second-station 3daf0cff launch-time-turns", // duna-depot-undocked's flight again
+            "duna-station-ike-recorded 3daf0cff launch-time-turns", // the same flight, on to Ike
+            "duna-station-landing-recorded 3daf0cff launch-time-turns", // the same flight, landed at Duna
+            "duna-two-stations-recorded 3daf0cff launch-time-turns", // the same flight, on to a second station
+            "duna3-landing-stock 3b58b100 launch-time-turns",
+            "eeloo-orbit-recorded d4ce5c45 launch-time-turns",
             "eve-gilly-recorded 16af6b5e launch-moon", // 54 minutes inside the Mun's SOI on the way out
             "eve-orbit-recorded 16af6b5e launch-moon", // the same flight
-            "eve3-landing-stock 2361705a ELIGIBLE",
-            "ike-first-station 3daf0cff ELIGIBLE", // duna-station-ike-recorded's flight again
-            "ike-station-recorded 3daf0cff ELIGIBLE", // that flight, docked at the station round Ike
-            "interbody-route-recorded 54c5efe5 ELIGIBLE",
-            "interbody-route-recorded 3daf0cff ELIGIBLE", // docks at its depot at Duna, not at Kerbin
-            "jool-bop-recorded 6ec68e87 ELIGIBLE",
+            "eve3-landing-stock 2361705a launch-time-turns",
+            "ike-first-station 3daf0cff launch-time-turns", // duna-station-ike-recorded's flight again
+            "ike-station-recorded 3daf0cff launch-time-turns", // that flight, docked at the station round Ike
+            "interbody-route-recorded 54c5efe5 launch-time-turns",
+            "interbody-route-recorded 3daf0cff launch-time-turns", // docks at its depot at Duna, not at Kerbin
+            "jool-bop-recorded 6ec68e87 launch-time-turns",
             "jool-fast-trip-recorded 2187e593 ELIGIBLE", // starts in orbit: turns where it stands
-            "jool-laythe-bop-recorded 6ec68e87 ELIGIBLE",
-            "jool-laythe-recorded 6ec68e87 ELIGIBLE",
-            "jool-orbit-recorded 6ec68e87 ELIGIBLE",
-            "jool-pol-recorded 6ec68e87 ELIGIBLE",
-            "jool-tour-recorded 6ec68e87 ELIGIBLE",
-            "jool-tylo-recorded 6ec68e87 ELIGIBLE",
-            "jool-vall-recorded 6ec68e87 ELIGIBLE",
+            "jool-laythe-bop-recorded 6ec68e87 launch-time-turns",
+            "jool-laythe-recorded 6ec68e87 launch-time-turns",
+            "jool-orbit-recorded 6ec68e87 launch-time-turns",
+            "jool-pol-recorded 6ec68e87 launch-time-turns",
+            "jool-tour-recorded 6ec68e87 launch-time-turns",
+            "jool-tylo-recorded 6ec68e87 launch-time-turns",
+            "jool-vall-recorded 6ec68e87 launch-time-turns",
             "kerbin-return-recorded 6c0002fe ELIGIBLE", // leaves Jool
             "minmus-duna-recorded d06940fe launch-moon", // straight from Minmus
             "minmus-ground-duna-recorded 6a3e28e5 launch-moon", // from the ground of Minmus
             "minmus-kpark-duna-recorded 3f264913 launch-moon", // started at Minmus, went by a Kerbin park
-            "moho-orbit-recorded da917056 ELIGIBLE",
-            "moho2-landing-stock c173a690 ELIGIBLE",
+            "moho-orbit-recorded da917056 launch-time-turns",
+            "moho2-landing-stock c173a690 ELIGIBLE", // a stage falls on past the mission's end: keeps whole days
             "mun-duna-recorded 8ce4f418 launch-moon", // straight from the Mun
         };
 
-        /// <summary>The committed fixtures with a mission that leaves Kerbin and whose departures may turn.</summary>
+        /// <summary>The committed fixtures with a mission that leaves Kerbin and whose departures may turn: by the wait at the edge,
+        /// which their readers test with <c>GroundLaunch.OffForTesting</c>, or by the launch hour.</summary>
         internal static IEnumerable<string> EligibleFixtures()
-            => Census.Where(r => r.EndsWith(" ELIGIBLE", StringComparison.Ordinal)
+            => Census.Where(r => (r.EndsWith(" ELIGIBLE", StringComparison.Ordinal) || r.EndsWith(" launch-time-turns", StringComparison.Ordinal))
                 && !r.StartsWith("kerbin-return-recorded ", StringComparison.Ordinal)).Select(r => r.Split(' ')[0]).Distinct();
 
         /// <summary>
