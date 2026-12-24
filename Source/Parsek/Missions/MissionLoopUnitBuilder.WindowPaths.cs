@@ -20,6 +20,7 @@ namespace Parsek
         {
             if (!launch.Reaim.HasValue || !launch.ReaimSchedule.HasValue || !launch.ReaimSchedule.Value.Valid)
                 return;
+            bool firstTurnsNow = false;
             string decline = DecideWindowPaths(request, launch, out WindowPathTerms terms);
             if (decline == null)
             {
@@ -30,9 +31,12 @@ namespace Parsek
                 if (plan.LandingTurnEligible)
                     plan.LandingHold.WindowOffsetSeconds = schedule.Paths.ArrivalOffsetSeconds;
                 if (plan.DepartureTurnNoRoomBeforeFirst)
+                {
                     plan.DepartureTurnNoRoomBeforeFirst = !OrbitDepartureTurn.FirstCopyHasRoom(
                         launch.PhaseAnchorUT + schedule.Paths.DepartureOffsetSeconds(0), request.SpanEndUT,
                         request.Bodies.RotationPeriod(plan.LaunchBody));
+                    firstTurnsNow = !plan.DepartureTurnNoRoomBeforeFirst;
+                }
                 launch.Reaim = plan;
             }
             if (!SuppressLogging)
@@ -40,6 +44,7 @@ namespace Parsek
                     $"MissionLoopUnit: mission='{request.Mission.Name}' " + (decline == null
                         ? "each window flies its own path near the recorded flight time: "
                             + launch.ReaimSchedule.Value.Paths.DescribeRoom() + ", first " + launch.ReaimSchedule.Value.Paths.Describe(0)
+                            + (firstTurnsNow ? ", which leaves room before it: window 0 turns its departure too" : string.Empty)
                         : "every window flies the recorded flight time on the even step reason=" + decline));
         }
 

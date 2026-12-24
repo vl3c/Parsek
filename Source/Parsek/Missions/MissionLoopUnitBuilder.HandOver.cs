@@ -53,6 +53,10 @@ namespace Parsek
                 WindowPaths paths = built.PathClock != null ? built.ReaimSchedule?.Paths : null;
                 if (paths == null || !paths.WindowBeforeIsOpen())
                     return true;
+                if (!SuppressLogging && !timing.IsTrial)
+                    ParsekLog.Info("Reaim",
+                        $"MissionLoopUnit: mission='{mission.Name}' the window before the first is still open: " +
+                        "built again from it, the lines above are not flown");
                 if (BuildOnce(timing.FromTheWindowBefore(paths.Terms.SynodicSeconds), out GhostPlaybackLogic.LoopUnit sooner, out int[] same)
                     && sooner.PathClock != null && sooner.Launches.LaunchUT(0) < built.Launches.LaunchUT(0)
                     // How the parking orbit at the target is cut hangs on the first arrival: an earlier start is not
