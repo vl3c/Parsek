@@ -118,6 +118,8 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3884101}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+3884329}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3884341}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The render manifest is taken here, not by the teardown, whose composition is not the one the steps above built.
+  { cmd = "ExportRenderManifest", expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
