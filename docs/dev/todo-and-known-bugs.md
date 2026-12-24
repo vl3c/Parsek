@@ -2349,8 +2349,8 @@ Decided in it:
   version: no recording had a `ToolUses` list before this change, so no committed row is cut otherwise.
 - **A mark is compared at a recommit and kept by a sidecar repair**; both dropped it before.
 
-Owed: the first flight of the in-game category `RaceFacts` (lane RACE-20 for the single-player half,
-RACE-10 for the race half, not yet written). The stock cheat switches and the debug actions are
+The single-player half of the in-game category `RaceFacts` is green on RACE-20 (`2026-12-24_0143`). Owed: the race half
+(RACE-10, not yet written). The stock cheat switches and the debug actions are
 MP-DEBUG-TOOLS. R3E-15 keeps `TestToolingUsed` in the save.
 
 Gates: `ToolUseDecisionTests`, `ToolUseCaptureTests`, `FactCaptureTests`, `ToolUseFactTests`,
@@ -2374,7 +2374,7 @@ The player's rules it builds:
 Single player looks at none of it and saves none of it. As built, with what is not seen:
 `docs/dev/plans/multiplayer/r3-export-and-exchange.md`, R3E-09.
 
-Owed: the first flight of the two new `RaceFacts` cells (RACE-20 single player, RACE-10 in a race, not yet written);
+The two new `RaceFacts` cells are green in single player (RACE-20, `2026-12-24_0143`). Owed: the same in a race (RACE-10, not yet written);
 a press of a comet button, which no copy we have can show.
 
 Gates: `DebugActionTests`, `DebugCompletionTests`, `FactCaptureTests`, `RaceExportSourceTests`, `RaceSyncExportTests`,
@@ -2414,8 +2414,8 @@ Known limits, none of them a false row:
 - After a rewind to before the row the vessel stands on in the owner's own world, while the row still
   ends its leftover for the rivals. R3E-14 reads the row and has to say whether that is right.
 
-Owed: the first flights of the two new `RaceFacts` cells and of `RaceFactsTrackingStation` (lane
-RACE-20 for the single-player halves; RACE-10 and RACE-11, not yet written, for the race halves).
+The two new `RaceFacts` cells and `RaceFactsTrackingStation` are green in single player (RACE-20, `2026-12-24_0143`).
+Owed: the race halves (RACE-10 and RACE-11, not yet written).
 
 Gates: `VesselEndCaptureTests`, `VesselEndedRowTests`, `LoadReconcilePolicyTests`,
 `LedgerRowWriterClassificationTests`.

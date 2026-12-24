@@ -2230,7 +2230,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 32) |
 | RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
-| RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | unestimated | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
+| RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | 63 s | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
 | RCA-3r, RCB-3r, RCA-3n, RCB-3n, RCB-3f, RCA-3f | T-56 | operator | no (kRPC) | unestimated | Retake by rewind, no retakes, Re-Fly against a rival |
 | RCA-1 to RCA-5, RCB-1 to RCB-5 (the full race) | T-57 | operator | no (kRPC) | 8076 s (2.24 h) on two slots to RCA-5's end, then RCB-5 | Both careers to the Mun under the board oracle |

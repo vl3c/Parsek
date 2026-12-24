@@ -1004,7 +1004,7 @@ S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its 
   - R6-01's drop and R6-05's note are built with it: see their "As built" in `r4-r6-board-and-rules.md`.
   - Cells: `DebugActionTests`, `DebugCompletionTests`, more in `FactCaptureTests`, `RaceExportSourceTests` and the
     standing's codec tests. `RaceFacts` has two more (`ACheatSwitchMarksARaceFlightOnly`,
-    `MaxProgressionMarksARaceFlightOnly`): the single-player half is on RACE-20, the race half waits for RACE-10. No
+    `MaxProgressionMarksARaceFlightOnly`): the single-player half is green on RACE-20 (`2026-12-24_0143`), the race half waits for RACE-10. No
     in-game cell presses a comet button: no copy we have shows the page, so the comet tools stay not proven.
 - **Registers:** log tags. The design's 7.12 already has the out-of-reach list (S9's report).
 - **Size:** S-M. **Depends on:** R3E-08, R3E-15 (S9 is done). **PC:** yes. **Risk:** low.

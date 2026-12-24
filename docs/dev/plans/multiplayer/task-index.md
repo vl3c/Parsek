@@ -674,7 +674,7 @@ single-player half on RACE-20 (T-44).
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | RACE-9 with its 21 cells (R1-27's is the last; its split is interim); RACE-20 with `RaceFacts` (R3E-08, R3E-13, R3E-09); H15 with R5-09's |
+| owed by merged tasks | RACE-9 with its 21 cells (R1-27's is the last; its split is interim); H15 with R5-09's |
 | 0 | R1-19, R1-26, R1-27, R4-11 (camera half) |
 | 1 | R3E-09 |
 | 2 | R3E-24 |
