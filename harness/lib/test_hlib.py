@@ -11364,6 +11364,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FFL-18-gilly-orbit-duna-orbit.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at b921ea396, tag `flown`), NOT debt; loops a made-up flight from an orbit round Gilly to Duna for three launches, aimed on its way out, all three edges each time (todo LOOP-FROM-A-MOON-NOT-TIMED); its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-14-opm-tal-kerbin-orbit.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 71c02a380, tag `flown`), NOT debt; todo OPM-MOON-OF-A-MOON-NOT-TIMED on modded-planets: loops a made-up flight from the ground of a moon of a moon to Kerbin for three launches, aimed past both moons, all four edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-15-opm-tal-orbit-kerbin-orbit.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 86eaff8c8, tag `flown`), NOT debt; todo OPM-MOON-OF-A-MOON-NOT-TIMED on modded-planets: loops a made-up flight from an orbit round a moon of a moon to Kerbin for three launches, aimed past both moons, all four edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-23-duna-lander-mother-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_1314`, tag `flown`), NOT debt; loops a made-up flight of a lander that leaves its mother ship round Duna, lands and docks with it again, for three launches: both ships are there during the stay on the ground and at the dock (todo LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP); its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "IR-16-duna-route-two-deliveries-watched.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0753`, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 B7 (plan T5.7a) on interbody-route-recorded: two deliveries of the save's Duna route on its transfer windows, the first watched from the station with the drawn ship at the live one, exact tank totals, and the save's Mun route linked to it, flying once after each run (B8); its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "LSD-22-route-orbital-later-runs-long-warp.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0526`, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (plan-one-launch-planner 4.5) on bdock-redock-transfer-recorded: runs 3 and 4 of a route between two orbiting stations circle two laps each after the destination was moved, both under one 1000x warp, with exact Ore and propellant totals; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "LSD-21-route-orbital-refly-merge.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0744`, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan T5.10) on bdock-redock-transfer-recorded: a Re-Fly from a separation on the pad while a route between two orbiting stations has its ship under way, merged; the delivery taken back is made once more, the next run is on schedule; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
@@ -11496,6 +11497,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-35-part-parity-bluedog-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-bluedog (todo PART-PACK-SUPPORT): every sixth orbit state case of Bluedog Design Bureau beside its Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0817)",
         "PP-49-part-parity-procedural-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-procedural (todo PROCEDURAL-PART-SUPPORT): the parts of Procedural Parts, Procedural Fairings and B9 Procedural Wings as placed and reshaped beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
+        "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
+        "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
+        "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over four resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
+        "PP-61-part-parity-b9aero-air.toml": "tier=operator by PURPOSE, NOT debt: PP-5's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the jets, propellers and parachutes of PP-58's parts beside their Parsek ghosts over the KSC from a pad host over three contexts=air PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
         "PP-62-part-parity-stations-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-stations (todo STATION-PACKS): the parts of HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 stowed in every skin beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
         "PP-63-part-parity-stations-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-stations (todo STATION-PACKS): PP-62's packs in every orbit state case beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
         "PP-64-part-parity-stations-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-15's shape on modded-stations (todo STATION-PACKS): PP-62's packs pressed for real and photographed through their motion beside their Parsek ghosts in LKO over two resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
@@ -22718,6 +22723,83 @@ class PartParityProceduralLanesShapeTests(unittest.TestCase):
                 built = ("[Parsek][VERBOSE][GhostVisual] ProceduralShape built part='proceduralTankSRB' "
                          "pid=3 kind=Wing copy=#4 ms=12.5 kept=4")
                 self.assertEqual(1, sum(bool(re.search(p, built)) for p in contracts["required"]))
+
+
+class PartParityB9AeroLanesShapeTests(unittest.TestCase):
+    """PP-58 to PP-61 (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's
+    Stock Revamp stowed, deployed and in motion, with their effects in orbit, and in air,
+    report-only."""
+
+    B9 = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy"
+    ALL = B9 + ",SXT,VenStockRevamp"
+    CHUTES = "SXT,VenStockRevamp"
+    AIR = {"contexts": "air"}
+
+    # Lane -> (host, {label: (selection, run steps, what the reset names of the run's kind)},
+    # the counts lines pinned).
+    LANES = {
+        "PP-58-part-parity-b9aero-stowed.toml": ("eva2-lko-crewed", {
+            "pp58": ({"source": B9, "skins": "all"}, 2, {}),
+            "pp58sxt": ({"source": "SXT", "skins": "all"}, 1, {}),
+            "pp58sq": ({"filter": "SXT*", "source": "Squad", "skins": "all"}, 1, {}),
+            "pp58ven": ({"source": "VenStockRevamp", "skins": "all"}, 2, {})}, []),
+        "PP-59-part-parity-b9aero-states.toml": ("eva2-lko-crewed", {
+            "pp59": ({"source": ALL, "states": "all"}, 3, {}),
+            "pp59mo": ({"source": ALL, "motion": "all"}, 3, {"motion": "all"})},
+            ["state cases: states=all contexts=none install=120 (",
+             "motion cases: motion=all contexts=none install=120 ("]),
+        "PP-60-part-parity-b9aero-fx.toml": ("eva2-lko-crewed", {
+            "pp60": ({"source": ALL, "fx": "all"}, 4, {"fx": "all"})},
+            ["fx cases: fx=all contexts=none install=120 ("]),
+        "PP-61-part-parity-b9aero-air.toml": ("b1-pad-craft", {
+            "pp61": (dict(AIR, source=ALL, fx="all"), 4, dict(AIR, fx="all")),
+            "pp61st": (dict(AIR, source=CHUTES, states="all"), 1, AIR),
+            "pp61mo": (dict(AIR, source=CHUTES, motion="all"), 1, dict(AIR, motion="all"))},
+            ["fx cases: fx=all contexts=air install=120 (",
+             "state cases: states=all contexts=air install=120 (",
+             "motion cases: motion=all contexts=air install=120 ("]),
+    }
+
+    def test_each_lane_sweeps_its_selections_and_pins_its_own_lines(self):
+        for name, (host, labels, counts) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-b9aero", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual("fixtures/saves/" + host, spec["fixture"]["saveTemplate"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual(list(labels), partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                required = spec["expectations"]["logContracts"]["required"]
+                for label, (selection, runs, kind) in labels.items():
+                    mine = [s for s in sweeps if s["args"]["label"] == label]
+                    self.assertEqual(dict(kind, label=label, op="reset"), mine[0]["args"])
+                    self.assertEqual(runs, len(mine[1:]), label)
+                    for step in mine[1:]:
+                        # Identical arguments: a changed one is another selection, not a resume.
+                        args = dict(step["args"])
+                        self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                        self.assertEqual(dict(selection, label=label, op="run", controls="true"),
+                                         args)
+                    line = ("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                            "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                            "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                    matched = [p for p in required if re.search(p, line)]
+                    self.assertEqual(1, len(matched), label)
+                    for bad in (line.replace("controls=ok", "controls=bad"),
+                                line.replace("crashed=0", "crashed=2")):
+                        self.assertIsNone(re.search(matched[0], bad))
+                    self.assertEqual(1, sum("partparitysweep complete label=%s " % label in p
+                                            for p in required))
+                for count in counts:
+                    self.assertEqual(1, sum(bool(re.search(p, "[Parsek][INFO][PartParity] " + count))
+                                            for p in required), count)
+                self.assertEqual(2 * len(labels) + len(counts), len(required))
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
 
 
 class PartParityStateLaneShapeTests(unittest.TestCase):
