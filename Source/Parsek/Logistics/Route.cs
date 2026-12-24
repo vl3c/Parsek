@@ -703,8 +703,8 @@ namespace Parsek.Logistics
         /// What a tick last read the cursors of a route on a launch list against: the launch that was up
         /// (-1 before the first), its UT (<see cref="CountedLaunchUT"/>) and the tick's own
         /// (<see cref="CountedUntilUT"/>). The cursors are places in that list, and a list with more launches
-        /// (a station whose orbit changed) has the same launch at a later place
-        /// (<c>RouteOrchestrator.RaiseCursorsOntoDenserSchedule</c>). Unset on every other clock and after a
+        /// or fewer (a station whose orbit changed) has the same launch at another place
+        /// (<c>RouteOrchestrator.MoveCursorsOntoChangedSchedule</c>). Unset on every other clock and after a
         /// cursor reset. Sparse in the codec (additive keys).
         /// </summary>
         public long CountedLaunch = -1;

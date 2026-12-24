@@ -860,6 +860,90 @@ namespace Parsek.Tests.Logistics
             }
         }
 
+        private static Route ListRoute(double dockUT, long first, long second)
+        {
+            Route route = LadderRoute(cursor: first);
+            route.RecordedDockUT = dockUT;
+            route.LoopAnchorUT = 0.0;
+            route.Stops[0].RecordedDockUT = dockUT;
+            route.Stops.Add(new RouteStop { RecordedDockUT = 49.0, LastFiredCycleIndex = second });
+            return route;
+        }
+
+        // catches, for a list that changes: launches put in after an unmoved one paid; a run in the air lost or paid
+        // twice, because the list has one launch fewer, because its launch or its dock moves by seconds across the
+        // tick, or because it had no launch for a while; the second stop of a run in the air left behind.
+        [Theory]
+        // The launch stays at its place and nine more follow it.
+        [InlineData(25.0, 0, 0, 1000, 0, 1900, 100, 900, 0, 1)]
+        // One launch fewer: the run in the air docks, the one that docked does not again, a backlog stays.
+        [InlineData(25.0, 17, 17, 1000, 0, 19010, 1000, 1000, 0, 1)]
+        [InlineData(25.0, 18, 18, 1000, 0, 19030, 1000, 1000, 0, 0)]
+        [InlineData(25.0, 15, 15, 1000, 0, 19030, 1000, 1000, 3, 3)]
+        // A launch moved by five seconds over the tick, in the air and docked.
+        [InlineData(25.0, 18, 18, 1000, 0, 20002, 1000, 5, 0, 1)]
+        [InlineData(25.0, 19, 19, 1000, 0, 20026, 1000, 5, 0, 0)]
+        [InlineData(25.0, 18, 18, 1000, 0, 20022, 1000, -5, 1, 1)]
+        // Back to back: the next launch has left, and the dock of the one before moved over the tick.
+        [InlineData(48.0, 18, 18, 50, 0, 1047, 50, -7, 1, 2)]
+        public void AListThatChanges_PaysTheRunInTheAirOnce(double dockUT, long first, long second,
+            double every, double shift, double ut, double then, double thenShift, int owedNow, int owedNext)
+        {
+            GhostPlaybackLogic.LoopUnit before = ListedUnit(every, shift), after = ListedUnit(then, thenShift);
+            Route route = ListRoute(dockUT, first, second);
+            RouteOrchestrator.ReconcileCursorClock(route, before, ut);
+            int OwedNow(double at)
+            {
+                int owed = 0;
+                while (RouteOrchestrator.IsWindowOwed(after, dockUT, route.LastObservedLoopCycleIndex + 1 + owed, at))
+                    owed++;
+                return owed;
+            }
+
+            RouteOrchestrator.ReconcileCursorClock(route, after, ut + 1.0);
+            Assert.Equal(owedNow, OwedNow(ut + 1.0));
+            Assert.Equal(owedNext, OwedNow(ut + 48.0));
+            Assert.Equal(first - second, route.LastObservedLoopCycleIndex - route.Stops[1].LastFiredCycleIndex);
+        }
+
+        // catches: a list without a launch yet noted as "none has left" while the cursors count the one before, so
+        // that they move on too far when it comes back and a dock is lost.
+        [Theory]
+        [InlineData(0L, 0L, 1900.0, 1990.0, 2010.0, 2026.0)]
+        [InlineData(18L, 17L, 19030.0, 19031.0, 19032.0, 20026.0)] // between its two docks
+        public void AListWithNoLaunchForAWhile_LosesNoDock(
+            long first, long second, double ut, double emptyUT, double backUT, double nextDockUT)
+        {
+            GhostPlaybackLogic.LoopUnit list = ListedUnit(1000.0), empty = ListedUnit(1000.0, 50000.0);
+            foreach (bool noted in new[] { true, false })
+            {
+                Route route = ListRoute(25.0, first, second);
+                if (noted)
+                    RouteOrchestrator.ReconcileCursorClock(route, list, ut);
+                RouteOrchestrator.ReconcileCursorClock(route, empty, emptyUT);
+                Assert.Equal(noted, route.HasCountedLaunch);
+                RouteOrchestrator.ReconcileCursorClock(route, list, backUT);
+                Assert.Equal((first, second),
+                    (route.LastObservedLoopCycleIndex, route.Stops[1].LastFiredCycleIndex));
+                Assert.Equal(1, Owed(route, list, nextDockUT));
+            }
+        }
+
+        // catches: a run between its two docks while its cursors wait to be seeded, one stop moved without the other;
+        // and a route that has fired nothing moved before its seed.
+        [Theory]
+        [InlineData(0L, -1L, 8L, 7L)]
+        [InlineData(-1L, -1L, -1L, -1L)]
+        public void AListThatChangesBeforeTheSeed_MovesBothStopsOrNone(long first, long second, long to0, long to1)
+        {
+            GhostPlaybackLogic.LoopUnit after = ListedUnit(100.0, 100.0);
+            Route route = ListRoute(25.0, first, second);
+            RouteOrchestrator.ReconcileCursorClock(route, ListedUnit(1000.0), 1030.0);
+            route.CursorSeedPending = true;
+            RouteOrchestrator.ReconcileCursorClock(route, after, 1031.0);
+            Assert.Equal((to0, to1), (route.LastObservedLoopCycleIndex, route.Stops[1].LastFiredCycleIndex));
+        }
+
         // catches: the note of the old list read against a new one after another "every N loops", a restart, or a
         // stretch on a station chain, which counts its own launches: cursors moved up that nothing asked to move.
         [Fact]

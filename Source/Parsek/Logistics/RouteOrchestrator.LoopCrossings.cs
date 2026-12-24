@@ -846,16 +846,22 @@ namespace Parsek.Logistics
                 // later change of the clock converts.
                 if (!IsStampableClock(unit))
                 {
-                    if (listed && !ReleaseCursorsParkedAtOldLaunchCap(route, unit, currentUT))
+                    // A list whose search has not come this far yet is read when it has.
+                    if (listed && unit.Launches.IsBeingWorkedOut(currentUT))
+                        return false;
+                    if (!listed)
                     {
-                        RaiseCursorsOntoDenserSchedule(route, unit, currentUT);
+                        StampCursorClock(route, unit);
+                        return false;
+                    }
+                    if (!ReleaseCursorsParkedAtOldLaunchCap(route, unit, currentUT))
+                    {
+                        MoveCursorsOntoChangedSchedule(route, unit, currentUT);
                         LowerCursorsAheadOfSchedule(route, unit, currentUT);
                     }
-                    // A list whose search has not come this far yet is read when it has.
-                    if (!listed || !unit.Launches.IsBeingWorkedOut(currentUT))
-                        StampCursorClock(route, unit);
-                    if (listed)
-                        NoteCountedLaunch(route, unit, currentUT);
+                    // No stamp to drop here, and the note outlives a list without a launch.
+                    route.BackingLaunches = null;
+                    NoteCountedLaunch(route, unit, currentUT);
                     return false;
                 }
                 ClampUnstampedCursorsToLoadClock(route, unit, currentUT);
@@ -956,84 +962,119 @@ namespace Parsek.Logistics
             return moved > 0;
         }
 
-        // What the cursors were read against at this tick (Route.CountedLaunch).
+        // What the cursors were read against at this tick (Route.CountedLaunch). A list with no launch yet leaves
+        // an older note standing, moved to this tick: the cursors still count the list it was read in.
         private static void NoteCountedLaunch(Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
         {
-            if (double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
-                || unit.Launches.IsBeingWorkedOut(currentUT))
+            if (double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0)
                 return;
-            bool launched = unit.Launches.TryGetActive(currentUT, out long up);
-            route.CountedLaunch = launched ? up : -1L;
-            route.CountedLaunchUT = launched ? unit.Launches.LaunchUT(up) : double.NaN;
-            route.CountedDock = NewestPassedCycleDockIndex(route, unit, currentUT, out _);
+            if (unit.Launches.TryGetActive(currentUT, out long up))
+            {
+                route.CountedLaunch = up;
+                route.CountedLaunchUT = unit.Launches.LaunchUT(up);
+                route.CountedDock = NewestPassedCycleDockIndex(route, unit, currentUT, out _);
+            }
+            else if (route.CountedLaunch < 0 && HighestCursor(route) >= 0)
+                return;
             route.CountedUntilUT = currentUT;
         }
 
-        /// <summary>
-        /// The mirror of <see cref="LowerCursorsAheadOfSchedule"/>, for a list with more launches than the one the
-        /// cursors were last read against (<see cref="Route.CountedLaunch"/>). Up to that tick
-        /// (<see cref="Route.CountedUntilUT"/>) only the launches of the old list flew, so every cursor moves up
-        /// by the places that list lacked: what the route owed it owes on, none of the launches between is owed,
-        /// and every launch after that tick is. A cursor of -1 counts too, it owes from the first place on. When
-        /// the launch noted is still the one up, the places are counted from it; the nearest one in time is taken as
-        /// the same, because a station read anew moves it by seconds. When another one is up instead, they are
-        /// counted from the last dock passed by that tick (<see cref="Route.CountedDock"/>), so its own docks
-        /// ahead are owed. Returns true when a cursor moved.
-        /// </summary>
-        internal static bool RaiseCursorsOntoDenserSchedule(
-            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        private static long HighestCursor(Route route)
         {
-            LaunchTimings launches = unit.Launches;
-            long counted = route.CountedLaunch;
-            double countedUT = route.CountedLaunchUT;
-            if (!route.HasCountedLaunch || double.IsNaN(currentUT)
-                || (counted >= 0 && launches.LaunchUT(counted).Equals(countedUT))
-                || launches.IsBeingWorkedOut(currentUT)
-                || !launches.TryGetActive(currentUT, out long up))
-                return false;
-            double untilUT = Math.Min(route.CountedUntilUT, currentUT);
-            long same = counted >= 0 ? NearestLaunch(launches, countedUT, up) : -1L;
-            if (!launches.TryGetActive(untilUT, out long at))
-                at = -1L;
-            at = Math.Max(at, same);
-            long places = at == same ? at - counted
-                : NewestPassedCycleDockIndex(route, unit, untilUT, out _) - route.CountedDock;
-            if (places <= 0)
-                return false;
-
-            long prevObserved = route.LastObservedLoopCycleIndex;
-            int moved = 0;
-            long Raise(long cursor)
-            {
-                if (cursor < 0 && route.CursorSeedPending)
-                    return cursor;
-                moved++;
-                return cursor + places;
-            }
-            route.LastObservedLoopCycleIndex = Raise(prevObserved);
+            long highest = route.LastObservedLoopCycleIndex;
             int stopCount = route.Stops?.Count ?? 0;
             for (int i = 0; i < stopCount; i++)
                 if (route.Stops[i] != null)
-                    route.Stops[i].LastFiredCycleIndex = Raise(route.Stops[i].LastFiredCycleIndex);
+                    highest = Math.Max(highest, route.Stops[i].LastFiredCycleIndex);
+            return highest;
+        }
+
+        /// <summary>
+        /// Carries the cursors onto <paramref name="unit"/>'s launch list when it is not the one they were last
+        /// read against (<see cref="Route.CountedLaunch"/>): a station whose orbit changed gives a list with more
+        /// launches, or fewer. Up to that tick (<see cref="Route.CountedUntilUT"/>) only the launches of the old list
+        /// flew, so every cursor moves by the same number of places
+        /// (<see cref="CaughtUpPlaceOnNewList"/>): what the route owed it owes on, no launch between is owed, and
+        /// every launch after that tick is. A cursor of -1 moves too, it owes from the first place on, unless the
+        /// route has fired nothing and its cursors are still to be seeded. Returns true when a cursor moved.
+        /// </summary>
+        internal static bool MoveCursorsOntoChangedSchedule(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            LaunchTimings launches = unit.Launches;
+            if (!route.HasCountedLaunch || double.IsNaN(currentUT)
+                || !launches.TryGetActive(currentUT, out long up))
+                return false;
+            long counted = route.CountedLaunch;
+            double untilUT = Math.Min(route.CountedUntilUT, currentUT);
+            if (!launches.TryGetActive(untilUT, out long at))
+                at = -1L;
+            if (at == counted && (at < 0 || launches.LaunchUT(at).Equals(route.CountedLaunchUT)))
+                return false;
+            double firstDockUT = FirstDockInSpanUT(route, unit);
+            if (double.IsNaN(firstDockUT))
+                return false;
+            long same = counted >= 0
+                ? SameLaunch(launches, route.CountedLaunchUT, up, firstDockUT - unit.SpanStartUT) : -1L;
+            long places = CaughtUpPlaceOnNewList(counted, route.CountedDock, same,
+                RouteLoopClock.DockCycleIndexAt(unit, firstDockUT, untilUT)) - route.CountedDock;
+            if (places == 0)
+                return false;
+
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            bool keepUnseeded = route.CursorSeedPending && HighestCursor(route) < 0;
+            int moved = 0;
+            long Move(long cursor)
+            {
+                long to = keepUnseeded ? cursor : Math.Max(-1L, cursor + places);
+                if (to != cursor)
+                    moved++;
+                return to;
+            }
+            route.LastObservedLoopCycleIndex = Move(prevObserved);
+            int stopCount = route.Stops?.Count ?? 0;
+            for (int i = 0; i < stopCount; i++)
+                if (route.Stops[i] != null)
+                    route.Stops[i].LastFiredCycleIndex = Move(route.Stops[i].LastFiredCycleIndex);
             if (moved == 0)
                 return false;
             route.WindowAnchorCycleIndex = -1;
             ParsekLog.Info(Tag,
-                $"Route cursor clock: route {ShortIdForLog(route)} its launch list has more launches than before: " +
+                $"Route cursor clock: route {ShortIdForLog(route)} its launch list has " +
+                $"{(places > 0 ? "more" : "fewer")} launches than before: " +
                 $"at ut={untilUT.ToString("R", IC)} launch {counted.ToString(IC)} was up (left at " +
-                $"{countedUT.ToString("R", IC)}) and is {at.ToString(IC)} now, " +
+                $"{route.CountedLaunchUT.ToString("R", IC)}) and is {at.ToString(IC)} now, " +
                 $"lastObserved {prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
-                $"stops={stopCount.ToString(IC)} cursorsRaised={moved.ToString(IC)} (the launches between never flew)");
+                $"stops={stopCount.ToString(IC)} cursorsMoved={moved.ToString(IC)} (the launches between never flew)");
             return true;
         }
 
-        // The launch nearest to ut among those up to `up`: one still ahead is not asked for, that would settle
-        // it early. -1 when none had left.
-        private static long NearestLaunch(LaunchTimings launches, double ut, long up)
+        /// <summary>
+        /// The place on a new launch list of a cursor that owed nothing at the last tick on the old one, where it
+        /// was <paramref name="countedDock"/>. It is <paramref name="dockPassed"/>, the newest launch of the new
+        /// list whose first dock had passed at that tick, except for the launch that was up
+        /// (<paramref name="counted"/>, now at <paramref name="same"/>, -1 when the new list has not got it): its
+        /// dock can move by seconds across that tick, so a dock paid stays paid and one still ahead stays owed. Pure.
+        /// </summary>
+        internal static long CaughtUpPlaceOnNewList(long counted, long countedDock, long same, long dockPassed)
         {
-            if (!launches.TryGetActive(ut, out long at))
-                return 0L;
-            return at < up && launches.LaunchUT(at + 1) - ut < ut - launches.LaunchUT(at) ? at + 1 : at;
+            if (same < 0)
+                return dockPassed;
+            long place = same - (counted - countedDock);
+            return countedDock >= counted ? Math.Max(dockPassed, place) : Math.Min(dockPassed, place);
+        }
+
+        // The launch of the list that is the one which left at `ut`, a station read anew having moved it by less
+        // than its flight to the first dock; -1 when there is none. Looks only at launches up to `up`: asking for
+        // one still ahead would settle it early.
+        private static long SameLaunch(LaunchTimings launches, double ut, long up, double flightSeconds)
+        {
+            if (!launches.TryGetActive(ut, out long near))
+                near = 0L;
+            else if (near < up && launches.LaunchUT(near + 1) - ut < ut - launches.LaunchUT(near))
+                near++;
+            double off = Math.Abs(launches.LaunchUT(near) - ut);
+            return off == 0.0 || off < flightSeconds ? near : -1L;
         }
 
         /// <summary>
@@ -1050,11 +1091,8 @@ namespace Parsek.Logistics
         internal static bool LowerCursorsAheadOfSchedule(
             Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
         {
-            long highest = route.LastObservedLoopCycleIndex;
+            long highest = HighestCursor(route);
             int stopCount = route.Stops?.Count ?? 0;
-            for (int i = 0; i < stopCount; i++)
-                if (route.Stops[i] != null)
-                    highest = Math.Max(highest, route.Stops[i].LastFiredCycleIndex);
             if (highest < 0 || double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
                 || !RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out long launch, out _)
                 || highest <= launch)
