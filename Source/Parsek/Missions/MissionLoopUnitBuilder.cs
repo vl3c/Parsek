@@ -653,7 +653,7 @@ namespace Parsek
 
                 // 7d-ii. A flight between a planet and its own moon is launched, and flown turned, whenever
                 //      the two stand to each other as recorded: far more often than the windows above.
-                if (TryTimeMoonTurn(
+                if (!timing.EarlierRules && TryTimeMoonTurn(
                         mission, tree, extraction, stationLock, memberWindowByIndex, committed, memberIndices,
                         dockedCuts, leadCuts, spanStartUT, spanEndUT, referenceUT, bodyInfo, cadence,
                         phaseLocked && relaunchSchedule == null && effectiveOverlapCadence < span,

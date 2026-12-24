@@ -32,7 +32,8 @@ namespace Parsek
             }
 
             /// <summary>The clock released with 1.0.5, frozen: whole-day launch windows, no room kept for a
-            /// landing's wait, no turned departure or arrival, no moon launch, no kept first leg.
+            /// landing's wait, no turned departure or arrival, no moon launch, no kept first leg, no path
+            /// turned to a moon.
             /// <paramref name="reserve"/> keeps the room, as unreleased builds did for routes.</summary>
             internal static UnitTiming Earlier(bool reserve = false)
                 => new UnitTiming(true, reserve, 0.0, null);
@@ -154,8 +155,13 @@ namespace Parsek
                 && !(fromUT <= mission.LoopAnchorUT);
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
-        /// flight between planets. Every other unit keeps the one clock it has always had. Pure.</summary>
-        private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit) => unit.ReaimPlan.HasValue;
+        /// flight between planets, and one that turns to a planet's moon. Every other unit keeps the one clock it
+        /// has always had. Pure.</summary>
+        private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.ReaimPlan.HasValue || TurnsToMoon(unit);
+
+        private static bool TurnsToMoon(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.RelaunchSchedule?.LadderGrid is MoonTurn;
 
         private static bool IsClock(in GhostPlaybackLogic.LoopUnit unit, double cadenceSeconds, double anchorUT)
             => Math.Abs(unit.CadenceSeconds - cadenceSeconds) <= SameClockSeconds
@@ -165,7 +171,7 @@ namespace Parsek
         // the pad hours from the untimed one, and a run under way would start over.
         private static bool FliesAlike(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
             => IsClock(unit, earlier.CadenceSeconds, earlier.PhaseAnchorUT)
-                && unit.ArrivalTurnSource == null && unit.MoonLaunch == null
+                && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && !TurnsToMoon(unit)
                 && unit.ReaimPlan?.KeptLeg == null
                 && unit.LaunchHoldEngaged == earlier.LaunchHoldEngaged
                 && unit.HasDescentTrigger == earlier.HasDescentTrigger

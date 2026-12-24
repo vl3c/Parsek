@@ -83,6 +83,12 @@ namespace Parsek.Tests
                 unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
         }
 
+        private static void OneAtATime(Mission mission)
+        {
+            mission.LoopTimeUnit = LoopTimeUnit.Sec;
+            mission.LoopIntervalSeconds = 5.0e6;
+        }
+
         private string Why() => string.Join("\n", lines.Where(l => l.Contains("MissionLoopUnit")));
 
         private static List<double> Launches(Loop loop, int count)
@@ -150,11 +156,7 @@ namespace Parsek.Tests
         {
             TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => bodies.RotationPeriod(b.bodyName);
             // Those that start in orbit fly several at once at Auto, and keep their windows then.
-            Loop loop = Load(fixture, tree, m =>
-            {
-                m.LoopTimeUnit = LoopTimeUnit.Sec;
-                m.LoopIntervalSeconds = fromTheGround ? 0.0 : 5.0e6;
-            });
+            Loop loop = Load(fixture, tree, fromTheGround ? (Action<Mission>)null : OneAtATime);
             MoonTurn moon = loop.Moon;
             Assert.True(moon != null, Why());
             Assert.True(MoonTrip.TryRead(
@@ -229,7 +231,7 @@ namespace Parsek.Tests
                     }
                 }
             }
-            Assert.True(orbits > 0 && samples > 0 && (ground > 0) == (trip.TouchesPlanet || trip.TouchesMoon), orbits + " " + samples + " " + ground);
+            Assert.True(orbits > 0 && samples > 0 && crossings > 0 && (ground > 0) == (trip.TouchesPlanet || trip.TouchesMoon), orbits + " " + samples + " " + ground + " " + crossings);
         }
 
         // catches: a flight that meets a station, a tilted moon, a trip to another planet or a hop between
@@ -244,7 +246,7 @@ namespace Parsek.Tests
         [InlineData("duna-ike-recorded", "")]
         public void EveryOtherFlight_KeepsItsWindows(string fixture, string why, string tree = null)
         {
-            Loop loop = Load(fixture, tree);
+            Loop loop = Load(fixture, tree, OneAtATime);
             Assert.Null(loop.Moon);
             Assert.Contains(lines, l => l.Contains(" is not turned to a moon: ") && l.Contains(why));
         }
@@ -260,6 +262,61 @@ namespace Parsek.Tests
             Assert.Null(loop.Moon);
             Assert.True(GhostPlaybackLogic.OverlapsItself(loop.Unit));
             Assert.Contains(lines, l => l.Contains("several of its flights are under way at once"));
+        }
+
+        // The loop was running when its flights began to turn: whenever the save is first loaded, the run
+        // under way is drawn to its end on the clock it was started with, then the next step is flown.
+        [Theory]
+        [InlineData("mun-orbit-recorded", null)]
+        [InlineData("mun-landing-recorded", null)]
+        [InlineData("cs-career-mun1", "e0e9ddec")]
+        public void ARunUnderWay_IsFinishedAsStarted_ThenEveryStepIsFlown(string fixture, string tree)
+        {
+            Loop loop = Load(fixture, tree, m => m.LoopAnchorUT = 1.0);
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                loop.Mission, RecordingStore.CommittedTrees.ToList(), loop.Committed, 30.0, bodies,
+                TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit old));
+            Assert.Null(old.RelaunchSchedule?.LadderGrid);
+            double span = old.SpanEndUT - old.SpanStartUT, step = loop.Moon.PeriodSeconds;
+            double first = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT);
+            double second = GhostPlaybackLogic.NextLoopLaunchUT(old, first + 1.0);
+            Assert.True(first > old.SpanEndUT + 1.0 && second > first + span, first + " " + second);
+            foreach (double load in new[]
+            {
+                0.5 * (old.SpanEndUT + first), first - 10.0, first + 10.0, first + 0.5 * span, first + span - 10.0,
+                first + span + 10.0, 0.5 * (first + span + second), second + 0.3 * span,
+            })
+            {
+                loop.Mission.LoopTrueWindowsFromUT = load;
+                Rebuild(loop);
+                Assert.NotNull(loop.Unit.EarlierRun);
+                Assert.True(loop.Moon != null, Why());
+                bool underWay = GhostPlaybackLogic.TryGetRunUnderWay(old, load, out _, out double end);
+                double until = loop.Unit.EarlierRun.UntilUT;
+                // Between two runs an announced launch still flies when it stands well before the next step.
+                double announced = GhostPlaybackLogic.NextLoopLaunchUT(old, load);
+                bool fliesAnnounced = !underWay && until > load;
+                if (fliesAnnounced)
+                {
+                    Assert.InRange(announced, load, load + step);
+                    Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(old, announced + 1.0, out _, out end));
+                }
+                Assert.Equal(underWay || fliesAnnounced ? end : load, until, 2);
+                for (int i = 0; underWay && i < 10; i++)
+                {
+                    double ut = load + (until - load - 0.01) * i / 10.0;
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(old, ut, out double was, out _));
+                    Assert.True(loop.Units.LiveAt(ut).TryGetUnitForMember(old.OwnerIndex, out GhostPlaybackLogic.LoopUnit live));
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(live, ut, out double now, out _));
+                    Assert.Equal(was, now);
+                    Assert.Null(live.RelaunchSchedule?.PathTurn);
+                }
+                double next = GhostPlaybackLogic.NextLoopLaunchUT(loop.Unit, until);
+                double steps = (next - old.SpanStartUT) / step;
+                Assert.Equal(Math.Round(steps), steps, 5);
+                Assert.InRange(next, until, Math.Max(until, loop.Unit.EarlierRun.LaunchesFromUT) + step + 1.0);
+                Assert.Equal(fliesAnnounced ? announced : next, GhostPlaybackLogic.NextLoopLaunchUT(loop.Unit, load), 3);
+            }
         }
 
         // Without a source of the moons' orbits everything stays as it was.
