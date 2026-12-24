@@ -277,11 +277,29 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## MAP-MARKER-OFF-THE-AIMED-COAST: over samples recorded on a coast that is aimed again, the map marker sits on the recorded path [FILED 2026-12-24 by the Outer Planets work, computed: 56 to 175 km off for Pol and Bop; map look, low]
+## ~~MAP-MARKER-OFF-THE-AIMED-COAST~~: over samples recorded on a coast that is aimed again, the map marker sits on the recorded path [FILED 2026-12-24 by the Outer Planets work, computed: 56 to 175 km off for Pol and Bop; FIXED 2026-12-24 (1.0.6), computed on 354 loops and routes, not looked at in the game; map look, low]
 
-Where a ghost has no orbit icon (a small burn or the few samples on the way between a planet and its moon), the flight map and the Tracking Station place its marker with `GhostMapPlacementResolver` from the committed recording, not from the aimed one the ship is drawn with (`GhostPlaybackLogic.SubstituteAimedLaunch`, `ReaimPlaybackResolver`). The map line there is hidden already. Every flight with aimed coasts has it: to and from Minmus, Gilly, Bop, Pol and Ike.
+- What the player saw: where a ghost has no orbit icon (a small burn, or the few samples on the way between a planet and its moon), its marker stood on the path of the recorded flight. On a trip round the Sun that is up to the width of a planet's orbit away from the ship.
+- Fix: `GhostMapPresence.AimedOrbitAt` gives the orbit the launch in the air flies at that time, and `GhostMapPlacementResolver.OnAimedOrbit` puts the marker on it in place of the recorded samples: the plain marker and each overlapping copy (on its own launch) in the flight map and the Tracking Station, and the stock icon's placement. A launch drawn as recorded, and a climb, burn or landing, read the samples as before.
+- A second cause, stations at Bop and Ike the loop is not timed to: past an arrival timed for a moon the ship's later pieces read a relative stretch over the ground and turn it, the marker read the recorded stretch unturned (71 and 9 km off). The marker's turn-back now does the same (`LoopTurnBack.WithLaunchTurn`).
+- Tests: `MarkerMatrixTests` holds the marker to the ship within 1 km over every row of the three situation matrices, as a loop and as a route; `GhostMapPlacementResolverTests`, `ReaimTurnedArrivalBurnTests`.
 
-**Fix:** hand the resolver the trajectory the launch in the air draws, for the plain marker and for each copy's own launch, in both scenes.
+---
+
+## ~~GHOST-FAST-ESCAPE-FROM-A-TINY-MOON~~: a ghost that leaves a very light moon fast is drawn thousands of kilometres off [FOUND by `MarkerMatrixTests` on `hale-ovok-eeloo` and FIXED 2026-12-24 (1.0.6); computed, not looked at in the game; ghosts, low]
+
+- What the player saw: from the end of the burn to the edge of the moon's space (10 s at Hale of the Outer Planets Mod) the ghost ran along a straight line to the next planet's first sample, up to 19,000 km away.
+- Cause: `TrajectoryMath.HasUsableOrbitSegmentElements` refused every orbit with a semi-major axis under 1 m. On an escape that is mu / v^2: 0.12 m at 2.1 km/s from Hale, on a path 18 km from its centre. Gilly needs 2.9 km/s for it.
+- Fix: an open orbit is measured by its periapsis distance too. The row also loses its jump at Hale (EdgeJump 506 to 9.5 spheres).
+
+---
+
+## MARKER-BESIDE-A-STATION-THAT-MOVED: beside a station that no longer stands where the recording left it, the map marker of a looped ship is not at the ship [FILED 2026-12-24 from the same comparison; map look, low; OPEN, waits for "loops line up with stations"]
+
+- The ship is drawn beside the live station; the marker (no orbit icon there) stands at the recorded place. 7 to 18,000 km apart, the angle the station is ahead or behind: `kerbin-station-long-stay`, `slate-station-long-stay`, `kerbin-station-mun-station`, `mun-two-stations`, `duna-two-stations-recorded`, `kerbin-ground-ike-station`, `minmus-station-bop-station`, `kerbin-ground-jool-station-eeloo-station` and about 15 more.
+- Not built on purpose: by the owner's ruling of 2026-12-24 a loop meets the real station only while it is where the recording left it, else a ghost of it. Both leave the marker where it is now, so the difference goes with that work. `MarkerMatrixTests` leaves the stretches beside a live station and on an approach out; take that exemption away then.
+
+---
 
 ## ~~LOOP-FROM-A-MOON-NOT-TIMED~~: looped flights from three kinds of moon to another planet leave without waiting for it [FILED 2026-12-24 from `minmus-ground-duna-orbit`, `ike-ground-kerbin-orbit`, `tekto-ground-kerbin-orbit`; FIXED 2026-12-24 (1.0.6); lanes FFL-7, FFL-8, FFL-17 and FFL-18 green; mission loops, medium]
 
@@ -396,9 +414,12 @@ Where a ghost has no orbit icon (a small burn or the few samples on the way betw
 
 ---
 
-## GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END: a ghost's map icon and line are missing for one frame where a burn ends and the orbit begins [FILED 2026-12-23 from the log of WATCH-MAP-ZOOMS-OUT-AT-SOI; read in the log, not looked at in the game; map, visual, low]
+## ~~GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END~~: a ghost's map icon and line are missing for one frame where a burn ends and the orbit begins [FILED 2026-12-23 from the log of WATCH-MAP-ZOOMS-OUT-AT-SOI; FIXED 2026-12-24 (1.0.6); map, visual, low]
 
-In the first frame past a burn's end the clock already lies in the orbit segment, while the frame is still decided as the traced path (`director-traced-path-suppress`): the path has no leg there, and the fallback marker is refused (`checkpoint-section`), so nothing draws the ghost for that frame. 17 times in an 11 minute rewatch, 26 to 120 ms each. The map focus no longer reacts to it. Next step: a test on the decision at the exact boundary UT, then let the orbit own the frame its segment starts in.
+- What the player saw: 17 times in an 11 minute rewatch, 26 to 120 ms each. The path had no leg there and the fallback marker was refused (`checkpoint-section`), so nothing drew the ghost.
+- Cause: the decision of that frame is the orbit already. The stamp of the last burn frame stays fresh for `ShadowRenderDriver.SeedFreshnessFrames` (2) frames and the readers ask for it first, so `director-traced-path-suppress` still turned the stock line and icon off. The fixes of PR 3650 (icon at the edge) and PR 3663 (holes between orbits) are other causes.
+- Fix: `ShadowRenderDriver.StampIntent`: a conic takes the traced stamp of the frames before it away. The other way round nothing has to go, since the traced stamp wins over an older seed.
+- Tests: `ShadowRenderDriverTests.StampIntent_*`, at the very instant the orbit starts and a frame past it.
 
 ---
 
@@ -414,6 +435,7 @@ In the first frame past a burn's end the clock already lies in the orbit segment
 - The end of a recording: Jeb's EVA d6b19daf ends 0.16 s after its last sample at the boarding, with no next section to draw towards. His ghost was hidden about 0.25 s until the ship he boarded took over the watch. `IsOnRowEndSeam` is the parent-anchored answer to the same case.
 - A section followed by an orbit-only one (966ee34d's sixth, 0.18 s): no sample to draw towards.
 - The Space Center scene: `ParsekKSC.SelectKscInterpolationFrames` refuses a UT outside the section's own samples (read from the code, not seen).
+- In flight the ghost holds a section's last body-fixed sample for up to a second where the next one starts late, while the map marker goes on: `jool-pol-recorded` 106 km, `eve3-landing-stock` 7 km, `depot-route-recorded` 5.5 km, `jool-laythe-bop-recorded` 1.4 km (computed 2026-12-24).
 
 ---
 

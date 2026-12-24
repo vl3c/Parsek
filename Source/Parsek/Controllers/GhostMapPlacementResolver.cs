@@ -18,6 +18,9 @@ namespace Parsek
     /// <item>the orbit tail past the last recorded point, then the slide to a late predicted
     /// tail (in a loop, a predicted path that ends on the ground turned with the planet, as
     /// the flight ghost and the Space Center ghost draw it);</item>
+    /// <item>in a loop whose launch is aimed again, the orbit that launch flies where the caller found
+    /// one (<see cref="GhostMapPresence.AimedOrbitAt"/>), in place of the samples below: they lie on
+    /// the path of the recorded flight (<see cref="OnAimedOrbit"/>);</item>
     /// <item>an orbit checkpoint stretch is refused: it is a conic phase, drawn by the stock
     /// icon; except a short one between two other sections (at most
     /// <see cref="ShortCheckpointBridgeMaxSeconds"/> across), which the samples bridge;</item>
@@ -56,6 +59,9 @@ namespace Parsek
             MeshPose,
             OrbitTail,
             TailSlide,
+            /// <summary>The orbit of a launch that is aimed again, over recorded samples
+            /// (<see cref="OnAimedOrbit"/>).</summary>
+            AimedOrbit,
             Samples,
             /// <summary>The head the polyline decide pass published this frame, on its drawn
             /// line (<see cref="TryResolvePolylineHead"/>).</summary>
@@ -154,6 +160,8 @@ namespace Parsek
 
         // Rate-limit keys composed once per recording id (and refusal), not every frame.
         private readonly Dictionary<string, string> tailKeys =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> aimedKeys =
             new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> slideKeys =
             new Dictionary<string, string>(StringComparer.Ordinal);
@@ -262,6 +270,7 @@ namespace Parsek
                 case PlacementSource.MeshPose: return "Mesh";
                 case PlacementSource.OrbitTail: return "OrbitTail";
                 case PlacementSource.TailSlide: return "TailSlide";
+                case PlacementSource.AimedOrbit: return "AimedOrbit";
                 case PlacementSource.Samples: return "Samples";
                 case PlacementSource.PolylineHead: return "Head";
                 default: return "None";
@@ -328,6 +337,38 @@ namespace Parsek
             }
             sampled.SurfaceHold = surfaceHold && sampled.Refusal == PlacementRefusal.None;
             return sampled;
+        }
+
+        /// <summary>
+        /// <paramref name="recorded"/>, the plan of the recording itself, put on
+        /// <paramref name="aimed"/>, the orbit the drawn launch flies at that time, where the recording would
+        /// place the ghost from its samples or has none. A time outside the recording and an orbit checkpoint
+        /// stay refused (the stock icon is on the aimed orbit there), and a tail stays the recording's. Pure.
+        /// </summary>
+        internal static PlacementPlan OnAimedOrbit(PlacementPlan recorded, OrbitSegment? aimed)
+        {
+            if (!aimed.HasValue || recorded.SurfaceHold)
+                return recorded;
+            switch (recorded.Refusal)
+            {
+                case PlacementRefusal.None:
+                    if (recorded.Source != PlacementSource.Samples)
+                        return recorded;
+                    break;
+                case PlacementRefusal.NoSamples:
+                case PlacementRefusal.OutsideSamples:
+                case PlacementRefusal.RelativeNotCovered:
+                case PlacementRefusal.RelativeEndpointWithoutShadow:
+                    break;
+                default:
+                    return recorded;
+            }
+            return new PlacementPlan
+            {
+                Source = PlacementSource.AimedOrbit,
+                Segment = aimed.Value,
+                BodyName = aimed.Value.bodyName,
+            };
         }
 
         /// <summary>
@@ -517,6 +558,7 @@ namespace Parsek
             switch (plan.Source)
             {
                 case PlacementSource.OrbitTail:
+                case PlacementSource.AimedOrbit:
                     return 0.0;
                 case PlacementSource.TailSlide:
                     return turnBack.ShiftFor(plan.BodyName, knobShiftSeconds);
@@ -544,7 +586,8 @@ namespace Parsek
         internal static double ResolveTailTurnSeconds(
             Recording rec, PlacementPlan plan, LoopTurnBack turnBack)
         {
-            if (plan.Source != PlacementSource.OrbitTail && plan.Source != PlacementSource.TailSlide)
+            if (plan.Source != PlacementSource.OrbitTail && plan.Source != PlacementSource.TailSlide
+                && plan.Source != PlacementSource.AimedOrbit)
                 return 0.0;
             if (!turnBack.IsActive)
                 return 0.0;
@@ -581,15 +624,17 @@ namespace Parsek
         /// on an orbit-only body is turned back by the replay offset instead
         /// (<see cref="ResolvePlacementShiftSeconds"/>), and in a loop an orbit-tail or slide
         /// placement of a predicted path that ends on the ground is turned with the planet
-        /// (owner ruling R4b, <see cref="ResolveTailTurnSeconds"/>).
+        /// (owner ruling R4b, <see cref="ResolveTailTurnSeconds"/>). <paramref name="aimedOrbit"/> is the
+        /// orbit of a launch that is aimed again (<see cref="GhostMapPresence.AimedOrbitAt"/>), null
+        /// for one drawn as recorded.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal bool TryResolve(
             Recording rec, int recordingIndex, double ut, double bodyFixedShiftSeconds,
             ref int cachedIndex, out GhostMapPlacement placement,
-            LoopTurnBack turnBack = default(LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack), OrbitSegment? aimedOrbit = null)
         {
-            PlacementPlan plan = Plan(rec, ut, ref cachedIndex);
+            PlacementPlan plan = OnAimedOrbit(Plan(rec, ut, ref cachedIndex), aimedOrbit);
             placement = new GhostMapPlacement
             {
                 Source = plan.Source,
@@ -612,6 +657,7 @@ namespace Parsek
 
             BodyFixedTurn shift = ResolvePlacementShiftSeconds(plan, bodyFixedShiftSeconds, turnBack);
             if (shift != bodyFixedShiftSeconds && plan.Source != PlacementSource.OrbitTail
+                && plan.Source != PlacementSource.AimedOrbit
                 && ParsekLog.IsVerboseEnabled)
                 GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, keyPrefix,
                     rec.RecordingId, plan.BodyName, shift.Seconds,
@@ -623,11 +669,12 @@ namespace Parsek
             switch (plan.Source)
             {
                 case PlacementSource.OrbitTail:
+                case PlacementSource.AimedOrbit:
                     if (!GhostPlaybackLogic.TryGetTailWorldPosition(
                             plan.Segment, body, turnBack.OrbitUT(ut), out world))
                         return Refused(ref placement, PlacementRefusal.TailPropagationFailed, rec, recordingIndex, ut);
                     world = tailTurn.Apply(body.position, world);
-                    LogTail(rec, ut, plan.Segment);
+                    LogTail(rec, ut, plan);
                     break;
                 case PlacementSource.TailSlide:
                     if (!GhostPlaybackLogic.TryGetTailSlideWorldPosition(
@@ -737,10 +784,30 @@ namespace Parsek
             return false;
         }
 
-        private void LogTail(Recording rec, double ut, OrbitSegment segment)
+        private void LogTail(Recording rec, double ut, PlacementPlan plan)
         {
             if (!ParsekLog.IsVerboseEnabled)
                 return;
+            OrbitSegment segment = plan.Segment;
+            if (plan.Source == PlacementSource.AimedOrbit)
+            {
+                ParsekLog.VerboseRateLimitedComposed(logTag,
+                    Key(aimedKeys, "aimed-", rec.RecordingId),
+                    new LogState
+                    {
+                        Prefix = logPrefix,
+                        RecordingId = rec.RecordingId,
+                        UT = ut,
+                        A = segment.startUT,
+                        B = segment.endUT,
+                        Text = segment.bodyName,
+                    },
+                    s => string.Format(CultureInfo.InvariantCulture,
+                        "{0} on the aimed orbit over recorded samples: rec={1} ut={2:F1} segment=[{3:F1},{4:F1}] body={5}",
+                        s.Prefix, s.RecordingId ?? "(none)", s.UT, s.A, s.B, s.Text ?? "(null)"),
+                    5.0);
+                return;
+            }
             ParsekLog.VerboseRateLimitedComposed(logTag,
                 Key(tailKeys, "tail-", rec.RecordingId),
                 new LogState
