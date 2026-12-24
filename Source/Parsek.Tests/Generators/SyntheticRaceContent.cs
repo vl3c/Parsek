@@ -146,8 +146,11 @@ namespace Parsek.Tests.Generators
                 seen.Parts.Add(new RaceSeenPart
                 {
                     Name = part.Name, Title = "The " + part.Name, Node = part.Node, EntryCost = part.EntryCost,
-                    Values = GameplayFingerprint.Read(part.Config, part.Cost),
+                    Values = GameplayFingerprint.Read(part.Config, part.Cost), Folder = RaceModCatalog.FolderOf(part.Url),
                 });
+            foreach (string module in seen.Parts.SelectMany(p => p.Values.Modules).Select(m => m.Name).Distinct())
+                seen.ModuleFolders.Add(module, module == "ModMechJeb" ? "MechJeb2" : module == "ModKrpcHook" ? "kRPC"
+                    : module == "ModRestockGlow" ? "ReStock" : "Squad");
             return seen;
         }
 

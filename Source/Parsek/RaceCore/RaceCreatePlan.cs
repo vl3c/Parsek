@@ -13,6 +13,10 @@ namespace Parsek
         internal bool AlternateSites;
         /// <summary>Null: the sets this install has (owner, 2026-12-22).</summary>
         internal string[] PartSets;
+        /// <summary>
+        /// The folders of the gameplay mods of the game (<see cref="RaceInstalledMod"/>). Null: all this install has.
+        /// </summary>
+        internal string[] Mods;
         /// <summary>UTC; null: the race never ends.</summary>
         internal DateTime? EndRealTime;
         internal bool NoRetakes;
@@ -39,6 +43,11 @@ namespace Parsek
         internal string KerbinDifference;
         internal string ParsekVersion;
         internal ConfigNode ModList;
+        /// <summary>Every mod of <c>GameData</c>, by title.</summary>
+        internal List<RaceInstalledMod> Mods = new List<RaceInstalledMod>();
+        /// <summary>The tree, the parts and the planets; asked only for a game with gameplay mods. They throw when they cannot be read.</summary>
+        internal Func<RaceContentSeen> ReadContent;
+        internal Func<RaceWorldReading> ReadWorld;
         /// <summary>Characters in the full path of the <c>saves</c> folder.</summary>
         internal int SavesRootLength;
     }
@@ -50,23 +59,31 @@ namespace Parsek
     internal sealed class RaceCreatePlan : RaceSavePlan
     {
         private readonly bool testGame;
+        private readonly string mods;
 
-        private RaceCreatePlan(RaceLink link, string saveName, string sharedFolderPath, int look, bool testGame)
+        private RaceCreatePlan(RaceLink link, string saveName, string sharedFolderPath, int look, bool testGame, string mods)
             : base(link, saveName, sharedFolderPath, look)
         {
             this.testGame = testGame;
+            this.mods = mods;
         }
 
         internal override string Action => "Create";
 
-        internal override string LogTail => " testGame=" + (testGame ? "true" : "false");
+        internal override string LogTail => " testGame=" + (testGame ? "true" : "false") + " mods=" + mods;
 
-        // race.cfg last: it is what makes the folder a race.
-        internal override KeyValuePair<string, byte[]>[] SharedFiles => new[]
+        // race.cfg last: it is what makes the folder a race, and a joiner who sees it needs the table.
+        internal override KeyValuePair<string, byte[]>[] SharedFiles
         {
-            new KeyValuePair<string, byte[]>(SharedPlayerPath, PlayerFile),
-            new KeyValuePair<string, byte[]>(RaceManifestCodec.RaceFileName, RaceFile),
-        };
+            get
+            {
+                var files = new List<KeyValuePair<string, byte[]>> { new KeyValuePair<string, byte[]>(SharedPlayerPath, PlayerFile) };
+                if (ContentFile != null)
+                    files.Add(new KeyValuePair<string, byte[]>(RaceGameTable.FileName, ContentFile));
+                files.Add(new KeyValuePair<string, byte[]>(RaceManifestCodec.RaceFileName, RaceFile));
+                return files.ToArray();
+            }
+        }
 
         /// <summary>False with a <see cref="RaceSetupReasons"/> reason.</summary>
         internal static bool TryBuild(RaceCreateRequest request, RaceInstall install, out RaceCreatePlan plan, out string reason)
@@ -90,6 +107,9 @@ namespace Parsek
             bad = CheckFolderPath(request.SharedFolderPath, out folder);
             if (bad != null)
                 return Refuse(bad, out reason);
+            List<RaceGameMod> ticked;
+            if (!TryTickMods(request.Mods, install.Mods, out ticked, out reason))
+                return false;
 
             var race = new RaceManifest
             {
@@ -114,7 +134,12 @@ namespace Parsek
                 ParsekVersion = install.ParsekVersion,
                 ModList = install.ModList,
             };
-            bad = RaceInstallCheck.Check(race, install);
+            byte[] content = null;
+            // With the shipped table first: an install that is refused whatever is ticked needs no table.
+            bad = RaceInstallCheck.CheckRules(race, install);
+            if (bad == null && ticked.Count > 0)
+                bad = TryBuildTable(race, install, ticked, out content);
+            bad = bad ?? RaceInstallCheck.Check(race, install);
             if (bad != null)
                 return Refuse(bad, out reason);
 
@@ -127,7 +152,11 @@ namespace Parsek
                 install.UtcNow, race.RaceId);
             var local = new RaceLocal { SharedFolderPath = folder, DisplayName = displayName, Look = request.Look };
             var built = new RaceCreatePlan(BuildLink(race, player, partSets),
-                request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look, race.TestGame);
+                request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look, race.TestGame,
+                RaceJoinPlan.Names(ticked.ConvertAll(m => m.Folder)))
+            {
+                ContentFile = content,
+            };
 
             // Each file has to read back through the codec every player's game uses, and say the same.
             ConfigNode node;
@@ -141,6 +170,43 @@ namespace Parsek
                 return false;
             plan = built;
             return true;
+        }
+
+        /// <summary>The mods of the game. False for one that is not here: nobody can make a game its creator cannot play.</summary>
+        private static bool TryTickMods(string[] wanted, List<RaceInstalledMod> here, out List<RaceGameMod> ticked, out string reason)
+        {
+            ticked = here.FindAll(m => wanted == null ? m.IsGameplay && !m.IsTestTool
+                : m.IsGameplay && Array.Exists(wanted, w => string.Equals(w, m.Folder, StringComparison.OrdinalIgnoreCase)))
+                .ConvertAll(m => (RaceGameMod)m);
+            List<RaceGameMod> found = ticked;
+            string[] unknown = Array.FindAll(wanted ?? new string[0], w => RaceModCatalog.Find(found, w) == null);
+            reason = unknown.Length == 0 ? null : RaceSetupReasons.With(RaceSetupReasons.ModsMissing, RaceSetupText.Few(unknown));
+            return reason == null;
+        }
+
+        /// <summary>Null once the race names its own table, which is known from here on; else why there is none.</summary>
+        private static string TryBuildTable(RaceManifest race, RaceInstall install, List<RaceGameMod> ticked, out byte[] content)
+        {
+            content = null;
+            RaceContentTable shipped;
+            if (!RaceContentTables.TryGet(race.ContentTableId, out shipped))
+                return RaceSetupReasons.ContentTableUnknown;
+            try
+            {
+                content = RaceGameTable.Build(shipped, install.ReadContent(), install.ReadWorld(), ticked);
+            }
+            catch (Exception ex)
+            {
+                // Every config a mod changed is read here.
+                ParsekLog.Error("Race", "Making the content table of the game: " + ex);
+                return RaceSetupReasons.With(RaceSetupReasons.InstallUnreadable, ex.GetType().Name);
+            }
+            string id = RaceGameTable.IdOf(content), why = content.Length > RaceGameTable.MaxBytes ? RaceReadReasons.TooLarge : null;
+            // It has to read back as every player's game will read it.
+            if (why != null || !RaceContentTables.AddGame(id, content, out why))
+                return NotReadable(RaceGameTable.FileName, why);
+            race.ContentTableId = id;
+            return null;
         }
     }
 }

@@ -24,6 +24,8 @@ namespace Parsek.Tests.Race
         private readonly List<string> log = new List<string>();
         private readonly FakeRaceSitesWorld world = new FakeRaceSitesWorld();
         private readonly RaceContentSeen seen = SyntheticRaceContent.Seen();
+        /// <summary>The gameplay mods of the lane's install; MechJeb is the automation's own (<see cref="RaceModProbe.ArmForSeam"/>).</summary>
+        private readonly List<RaceInstalledMod> mods = new List<RaceInstalledMod>();
 
         public RefusedLoadLaneLogTests()
         {
@@ -37,6 +39,8 @@ namespace Parsek.Tests.Race
             ContentProbe.ResetForTesting();
             ContentProbe.ReadForTesting = () => seen;
             ContentProbe.ReadWorldForTesting = SyntheticRaceContent.World;
+            RaceContentTables.ResetGamesForTesting();
+            RaceModProbe.ReadForTesting = () => mods;
             RaceGate.Clear(out _);
         }
 
@@ -48,6 +52,8 @@ namespace Parsek.Tests.Race
             RaceSites.WorldForTesting = null;
             RaceContentTables.ExtraForTesting = null;
             ContentProbe.ResetForTesting();
+            RaceModProbe.ResetForTesting();
+            RaceContentTables.ResetGamesForTesting();
             ParsekRaceContentGate.ResetForTesting();
             ParsekGameModeGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
@@ -58,11 +64,22 @@ namespace Parsek.Tests.Race
             => File.ReadAllText(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios", lane + ".toml"));
 
         // The lane's own overlay, as its spec names it.
-        private static RaceLink Link(string lane, out ConfigNode mark)
+        private static string Overlay(string lane)
         {
             string text = SpecText(lane);
-            return RaceOverlayTests.Link(Regex.Match(text, "from = \"fixtures/race-overlay/(.+)\"").Groups[1].Value
-                + "/slot" + Regex.Match(text, "(?m)^slot = (.+)$").Groups[1].Value, out mark);
+            return Regex.Match(text, "from = \"fixtures/race-overlay/(.+)\"").Groups[1].Value
+                + "/slot" + Regex.Match(text, "(?m)^slot = (.+)$").Groups[1].Value;
+        }
+
+        private static RaceLink Link(string lane, out ConfigNode mark) => RaceOverlayTests.Link(Overlay(lane), out mark);
+
+        private static InMemoryRaceFolder RaceFiles(string lane)
+        {
+            var folder = new InMemoryRaceFolder();
+            string files = Path.Combine(RaceOverlayTests.Root, Overlay(lane), "Race");
+            foreach (string path in Directory.GetFiles(files, "*", SearchOption.AllDirectories))
+                folder.Files[path.Substring(files.Length + 1).Replace('\\', '/')] = File.ReadAllBytes(path);
+            return folder;
         }
 
         /// <summary>As stock's Load button and the seam start a game (<c>ParsekRaceBoot.AllowsStart</c>).</summary>
@@ -72,7 +89,7 @@ namespace Parsek.Tests.Race
             RaceLink link = Link(lane, out mark);
             var game = new ParsekRaceBoot.GameFacts { HasGame = true, RaceNode = mark, ActiveGameMode = true, SaveFolder = save };
             string reason = ParsekRaceBoot.RefuseStart(game, "SPACECENTER",
-                asked => ParsekRaceContentGate.Judge(null, asked, false, true, null, out _));
+                asked => ParsekRaceContentGate.Judge(null, asked, false, true, null, RaceFiles(lane), null, out _));
             if (reason != null)
             {
                 ParsekLog.Warn("Race", "Race load refused: reason=" + reason + " path=MAINMENU->SPACECENTER save=" + save);
@@ -82,10 +99,7 @@ namespace Parsek.Tests.Race
             RaceGate.Apply(gate, out _);
             ParsekLog.Info("Race", "Gate: race save raceId=" + link.RaceId + " playerId=" + link.PlayerId + " slot=" + link.SiteSlot
                 + " scene=SPACECENTER mark=True active=" + RaceGate.IsRaceActive + " reason=" + gate.Reason);
-            var folder = new InMemoryRaceFolder();
-            string files = Path.Combine(RaceOverlayTests.Root, "sandbox", "slot0", "Race");
-            foreach (string path in Directory.GetFiles(files, "*", SearchOption.AllDirectories))
-                folder.Files[path.Substring(files.Length + 1).Replace('\\', '/')] = File.ReadAllBytes(path);
+            InMemoryRaceFolder folder = RaceFiles(lane);
             folder.Files[RaceManifestCodec.LocalFileName] = System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8
                 .GetString(folder.Files[RaceManifestCodec.LocalFileName]).Replace("${raceShared}", "D:\\ksp\\rs\\0"));
             RaceSession.Open(link, folder);
@@ -112,6 +126,8 @@ namespace Parsek.Tests.Race
                     Assert.False(Load(lane, "fresh-career"));
                     break;
                 case Unscored:
+                    mods.AddRange(RaceFixtureFolders.StockMinimalMods.Select(m =>
+                        new RaceInstalledMod { Folder = m.Folder, Title = m.Title, Version = m.Version, IsGameplay = true }));
                     seen.Nodes.RemoveAt(0);
                     Assert.False(Load(lane, "fresh-career"));
                     break;

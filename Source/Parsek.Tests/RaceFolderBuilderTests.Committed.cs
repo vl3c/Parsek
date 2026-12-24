@@ -61,6 +61,7 @@ namespace Parsek.Tests
         /// </summary>
         [Theory]
         [InlineData("enddate-between", "Ada 1/1|Bela 2/2")]
+        [InlineData("gameplay-mods", "Ana 0/0")]
         [InlineData("holder-gen1", "Ada 1/1|Bela 1/1")]
         [InlineData("holder-gen2", "Ada 1/1|Bela 2/2")]
         [InlineData("noretakes-seen-first", "Ada 1/1|Bela 2/2")]
@@ -84,8 +85,10 @@ namespace Parsek.Tests
             // A lane's own player gets a seat, and nobody has to move for it.
             RaceJoinRequest request = RaceJoinPlanTests.Request();
             request.JoinAnyway = false;
+            RaceInstall install = RaceJoinPlanTests.Install();
+            install.Mods.AddRange(view.Mods.Select(m => new RaceInstalledMod { Folder = m.Folder, Title = m.Title, Version = m.Version, IsGameplay = true }));
             RaceJoinPlan plan;
-            Assert.True(RaceJoinPlan.TryBuild(request, view, RaceJoinPlanTests.Install(), taken => false, out plan, out refused), refused);
+            Assert.True(RaceJoinPlan.TryBuild(request, view, install, taken => false, out plan, out refused), refused);
             Assert.Equal(race.Players.Count, plan.Link.SiteSlot);
             Assert.Equal(race.Players.Select((p, i) => i + " " + i), race.Players.Select(p => p.Look.SiteSlot + " " + p.Look.Look));
         }

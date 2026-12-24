@@ -158,14 +158,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// This player's join record and the race file, each only where the folder has none; the race file
-        /// last, as in a create, because it is what makes the folder a race.
+        /// This player's join record, the game's own content table and the race file, each only where the folder
+        /// has none; the race file last, as in a create, because it is what makes the folder a race.
         /// </summary>
         private static string PutMissingFiles(RaceSession session, RaceFolderUse use, IRaceFolder own,
             IRaceSharedFolder shared, ref string wrote)
         {
             string recordPath = OwnDirectory(session) + "/" + RaceManifestCodec.PlayerFileName, why;
-            byte[] record = null, race = null;
+            byte[] record = null, race = null, content = null;
             bool noRace = use != RaceFolderUse.ThisRace;
             if (noRace && (session.Manifest == null
                     || !own.TryRead(RaceManifestCodec.RaceFileName, RaceCfgText.MaxBytes, out race, out why)))
@@ -179,7 +179,18 @@ namespace Parsek
                     return RaceSetupReasons.With(OwnFilesUnreadable, RaceManifestCodec.PlayerFileName);
                 ParsekLog.Info(Tag, "Folder change: no join record to put there, reason=" + why);
             }
+            if (RaceGameTable.IsGameId(session.Link.ContentTableId)
+                && !shared.TryRead(RaceGameTable.FileName, RaceGameTable.MaxBytes, out _, out why) && why == RaceReadReasons.NotFound
+                && !(own.TryRead(RaceGameTable.FileName, RaceGameTable.MaxBytes, out content, out why)
+                    && RaceContentTables.AddGame(session.Link.ContentTableId, content, out why)))
+            {
+                content = null;
+                if (noRace)
+                    return RaceSetupReasons.With(OwnFilesUnreadable, RaceGameTable.FileName);
+                ParsekLog.Info(Tag, "Folder change: no content table to put there, reason=" + why);
+            }
             return Put(shared, recordPath, record, ref wrote)
+                ?? Put(shared, RaceGameTable.FileName, content, ref wrote)
                 ?? Put(shared, RaceManifestCodec.RaceFileName, race, ref wrote);
         }
 

@@ -60,6 +60,16 @@ namespace Parsek
         internal const string SiteTableUnknown = "site-table-unknown";
         internal const string ContentTableUnknown = "content-table-unknown";
 
+        /// <summary>
+        /// The table of a game with gameplay mods is not beside its race file, or not as that names it: still
+        /// arriving, or damaged. Of a load: neither the save nor the shared folder has it.
+        /// </summary>
+        internal const string ContentTableMissing = "content-table-missing";
+        /// <summary>This install lacks mods the creator of the game ticked. Followed by their names.</summary>
+        internal const string ModsMissing = "mods-missing";
+        /// <summary>This install has gameplay mods the creator did not tick. Followed by their names.</summary>
+        internal const string ModsNotAllowed = "mods-not-allowed";
+
         /// <summary>A mod changes Kerbin in this install. Followed by what is different.</summary>
         internal const string KerbinChanged = "kerbin-changed";
 
@@ -109,7 +119,8 @@ namespace Parsek
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,
             FolderHasRace, FolderHasPlayers, FolderNoRace, RaceUnreadable, RaceFormatNewer, DifficultyUnreadable,
             PlayersArriving, RaceFull, DisplayNameTaken, LookTaken, PlayerUnknown, PlayerUnreadable,
-            LadderUnknown, SiteTableUnknown, ContentTableUnknown, KerbinChanged,
+            LadderUnknown, SiteTableUnknown, ContentTableUnknown, ContentTableMissing, KerbinChanged,
+            ModsMissing, ModsNotAllowed,
             ContentDiffers, ContentNotConfirmed, InstallUnreadable,
             SavePathTooLong, SaveNameUnusable, SaveExists, Frozen,
             SaveNotCreated, SaveNotWritten, FolderNotWritten, SeatTaken, StartFailed,

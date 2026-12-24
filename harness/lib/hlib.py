@@ -4327,8 +4327,8 @@ UISETUP_FROM_VALUES: Tuple[str, ...] = ("startNew", "settingsCheck", "settingsFo
                                         "settingsPlayer", "settingsSync")
 UISETUP_THEN_GAME = "Game"
 UISETUP_THEN_VALUES: Tuple[str, ...] = (
-    "Closed", "StartNew", "Multiplayer", "CreateGame", "CreateRules", "JoinFolder",
-    "JoinSeat", "Continue", "ChangeFolder", "ChangePlayer", "StartOver", "Move",
+    "Closed", "StartNew", "Multiplayer", "CreateGame", "CreateMods", "CreateRules",
+    "JoinFolder", "JoinSeat", "Continue", "ChangeFolder", "ChangePlayer", "StartOver", "Move",
     "StockNewGame", UISETUP_THEN_GAME)
 UISETUP_READS: Dict[str, Tuple[str, ...]] = {
     "open": (UISETUP_FROM_KEY,), "read": (), "type": (UISETUP_LABEL_KEY, UISETUP_TEXT_KEY),
@@ -6899,8 +6899,8 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
 RACESETUP_VERB = "RaceSetup"
 RACESETUP_ACTIONS: Tuple[str, ...] = ("create", "join")
 RACESETUP_REQUIRED_KEYS: Tuple[str, ...] = ("race", "name", "folder", "mode", "preset")
-RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "unscored",
-                                            "endDate", "as", UNSCORED_CONFIRM_KEY)
+RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "mods",
+                                            "unscored", "endDate", "as", UNSCORED_CONFIRM_KEY)
 RACESETUP_START_OVER_KEY = "startOverPlayerId"
 RACESETUP_ANYWAY_KEY = "anyway"
 # Starting over (startOverPlayerId=) takes the seat's own name and look.
@@ -6914,6 +6914,8 @@ RACESETUP_ARG_KEYS: Tuple[str, ...] = (("action",) + RACESETUP_REQUIRED_KEYS
 RACESETUP_SWITCH_VALUES: Tuple[str, ...] = ("off", "on")
 RACESETUP_PART_TOKENS: Tuple[str, ...] = ("mh", "bg", "rsp")
 RACESETUP_PARTS_INSTALLED = "installed"
+# `mods=`: the gameplay mods of the game as folders under GameData, or one of these; absent is all.
+RACESETUP_MODS_VALUES: Tuple[str, ...] = ("all", "none")
 RACESETUP_ARG_INVALID_REASON = "racesetup-arg-invalid"
 RACESETUP_NOT_ACTIVE_REASON = "racesetup-not-active"
 # RaceSetupReasons.All (RaceCore/RaceSetupReasons.cs), the setup dialog's own words, in order.
@@ -6929,7 +6931,7 @@ RACESETUP_REASONS: Tuple[str, ...] = (
     "folder-no-race", "race-unreadable", "race-format-newer", "difficulty-unreadable",
     "players-arriving", "race-full", "display-name-taken", "look-taken", "player-unknown",
     "player-unreadable", "ladder-unknown", "site-table-unknown", "content-table-unknown",
-    "kerbin-changed", "content-differs", "content-not-confirmed",
+    "content-table-missing", "kerbin-changed", "mods-missing", "mods-not-allowed", "content-differs", "content-not-confirmed",
     "install-unreadable", "save-path-too-long", "save-name-unusable", "save-exists",
     "race-frozen",
     "save-not-created", "save-not-written", "folder-not-written", "seat-taken", "start-failed",
@@ -6990,6 +6992,14 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
         errors.append("%s.parts: %r must be %r or a comma list of %s; the seam answers REJECTED %s"
                       % (where, parts, RACESETUP_PARTS_INSTALLED, ", ".join(RACESETUP_PART_TOKENS),
                          RACESETUP_ARG_INVALID_REASON))
+    mods = step_args.get("mods")
+    if "mods" in read and mods is not None:
+        folders = str(mods).split(",")
+        if any(not folder.strip() for folder in folders) \
+                or (len(folders) > 1 and any(f in RACESETUP_MODS_VALUES for f in folders)):
+            errors.append("%s.mods: %r must be %s or a comma list of folders; the seam answers "
+                          "REJECTED %s" % (where, mods, " or ".join(map(repr, RACESETUP_MODS_VALUES)),
+                                           RACESETUP_ARG_INVALID_REASON))
     end = step_args.get("endDate")
     if "endDate" in read and end is not None \
             and not re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", str(end)):
@@ -12427,6 +12437,10 @@ BARRIER_STEP = "barrier"
 #   newer    gives a save without a race a mark that only a newer Parsek reads.
 #   unchanged  only looks: the run save's race mark and its files under Parsek/ are still
 #            what `[fixture.raceOverlay]` laid there. For a load the game refused.
+#   single   takes the race that `[fixture.raceOverlay]` laid over the run save out again, so
+#            that a lane whose first load is refused has a game to go on from.
+#   craft    copies the run save's own craft (its Ships/) into a save that RaceSetup made,
+#            which comes without any. It may also run while that game is on.
 #
 # `save` is the run save or an entry of the spec's `snapshotSaves`, spelled as there, so
 # a lane changes no save but its own. Refusals and the verdict are raceFolder's.
@@ -12437,7 +12451,12 @@ RACE_SAVE_ARG_KEYS: Tuple[str, ...] = (RACE_SAVE_OP_KEY, RACE_SAVE_SAVE_KEY)
 RACE_SAVE_OP_LOSE = "lose"
 RACE_SAVE_OP_NEWER = "newer"
 RACE_SAVE_OP_UNCHANGED = "unchanged"
-RACE_SAVE_OPS: Tuple[str, ...] = (RACE_SAVE_OP_LOSE, RACE_SAVE_OP_NEWER, RACE_SAVE_OP_UNCHANGED)
+RACE_SAVE_OP_CRAFT = "craft"
+RACE_SAVE_OP_SINGLE = "single"
+RACE_SAVE_OPS: Tuple[str, ...] = (RACE_SAVE_OP_LOSE, RACE_SAVE_OP_NEWER, RACE_SAVE_OP_UNCHANGED,
+                                  RACE_SAVE_OP_SINGLE, RACE_SAVE_OP_CRAFT)
+# These read the overlay of the run save.
+RACE_SAVE_OVERLAY_OPS: Tuple[str, ...] = (RACE_SAVE_OP_UNCHANGED, RACE_SAVE_OP_SINGLE)
 HARNESS_STEP_KINDS: Tuple[str, ...] = (RACE_FOLDER_STEP, BARRIER_STEP, RACE_SAVE_STEP)
 # The step-level keys a harness step may carry (no cmd / phase / expect / budget /
 # label: it writes nothing to the channel and has no response payload).
@@ -12649,12 +12668,16 @@ def race_save_args_problems(where: str, args: Any, race_declared: bool,
         errors.append("%s.args.%s: %r must be %s or an entry of fixture.%s: a lane changes "
                       "only its own saves" % (where, RACE_SAVE_SAVE_KEY, args.get(RACE_SAVE_SAVE_KEY),
                                               RUN_SAVE_TOKEN, SNAPSHOT_SAVES_KEY))
-    elif args.get(RACE_SAVE_OP_KEY) == RACE_SAVE_OP_UNCHANGED and (
+    elif args.get(RACE_SAVE_OP_KEY) in RACE_SAVE_OVERLAY_OPS and (
             race_save_step_name(spec, run_save_name, args[RACE_SAVE_SAVE_KEY]) != run_save_name
             or raceoverlay.declared_race_overlay((spec or {}).get("fixture")) is None):
-        errors.append("%s.args.%s: %r compares the run save with the spec's [fixture.%s]"
-                      % (where, RACE_SAVE_OP_KEY, RACE_SAVE_OP_UNCHANGED,
+        errors.append("%s.args.%s: %r is for the run save and the spec's [fixture.%s]"
+                      % (where, RACE_SAVE_OP_KEY, args[RACE_SAVE_OP_KEY],
                          raceoverlay.RACE_OVERLAY_TABLE))
+    elif args.get(RACE_SAVE_OP_KEY) == RACE_SAVE_OP_CRAFT and race_save_step_name(
+            spec, run_save_name, args[RACE_SAVE_SAVE_KEY]) == run_save_name:
+        errors.append("%s.args.%s: op=%s takes the craft from the run save; name another save"
+                      % (where, RACE_SAVE_SAVE_KEY, RACE_SAVE_OP_CRAFT))
     return errors
 
 
@@ -17384,7 +17407,10 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "ladder-unknown": "driver-gate",
     "site-table-unknown": "driver-gate",
     "content-table-unknown": "driver-gate",
+    "content-table-missing": "driver-gate",
     "kerbin-changed": "driver-gate",
+    "mods-missing": "driver-gate",
+    "mods-not-allowed": "driver-gate",
     "content-differs": "driver-gate",
     "content-not-confirmed": "driver-arg",
     "install-unreadable": "driver-gate",

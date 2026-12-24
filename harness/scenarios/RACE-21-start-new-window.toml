@@ -9,6 +9,7 @@ tier = "operator"
 # "MenuNavigation" lock (todo MP-START-NEW-WINDOW); fixed. LIVE-PROVEN 2026-12-23
 # (`2026-12-23_1011` at 422c41a58b, 3 of 3 cells, 64 s, 27 pictures); the checks added since have not
 # flown: the notes on Continue, which save it picks, the free drive letter, and the room beside "Check again".
+# CHANGED 2026-12-24 for the mod page (R1-28), NOT FLOWN SINCE.
 #
 # WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
 # window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
@@ -21,7 +22,8 @@ tier = "operator"
 # CREATE (R1-15), over an empty folder of the cell's own: a folder that is not there is refused
 # in words, stock's difficulty panel stands in the page's place and the page comes back, the
 # second page shows the four suits as pictures (photographs of a kerbal since 2026-12-23), what was typed is kept, and no save and no file
-# is made. STILL OWED: the same on an install without expansions, where two
+# is made. Between the two stands the page of the gameplay mods (R1-28): this install's two are listed
+# and ticked, and Next stays, naming the mod, while one is not. STILL OWED: the same on an install without expansions, where two
 # pictures show the suits worn instead.
 #
 # JOIN (R1-17), over a shared folder the cell fills with one game (only the race's own files;
@@ -32,7 +34,8 @@ tier = "operator"
 # r114-stock-new-game (does ours look like stock's: button row on the bottom edge, white
 # explanations?), r114-multiplayer, r114-continue and
 # r114-continue-end (readable rows, no note cut short; the game's name shows its angle brackets
-# as typed), r115-create-1, r115-create-2 (is it plain that this is your
+# as typed), r115-create-1, r128-create-mods and r128-create-mods-refused (are
+# names, versions and part counts readable, and is it plain what a tick does?), r115-create-2 (is it plain that this is your
 # color and suit?), r117-join-1, r117-join-2 (who has the
 # greyed suit? has "Check again" the room of the other buttons beside its text?), r117-start-over, r115-difficulty (stock's own; it may run off the screen), and
 # the -scale-1-5 / -scale-2 ones (nothing cut off).
@@ -77,10 +80,12 @@ count = { min = 0, max = 0 }
 required = [
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceSetupMenu scene=MAINMENU",
   "\\[RaceSetupMenuInGame\\] PagesOpenAndCloseCleanly: every page opened and every way out woke the menu",
-  "\\[RaceSetupMenuInGame\\] CreatePagesOpen: both pages opened, refused in words and kept what was typed",
+  "\\[RaceSetupMenuInGame\\] CreatePagesOpen: the pages opened, refused in words and kept what was typed",
   "\\[RaceSetupMenuInGame\\] JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first",
   "\\[StartNew\\] Suit pictures: Base=default_male_2/276x348 Slim=slim_male_2/276x348 Vintage=(vintage|default)_male_0/276x348 Future=(future_male_1|default_male_3)/276x348",
-  "\\[StartNew\\] Setup page: from=CreateGame to=CreateRules act=Next",
+  "\\[StartNew\\] Setup page: from=CreateGame to=CreateMods act=Next",
+  "\\[RaceSetupMenuInGame\\] mods page: rows=2 mods=CommunityTechTree,ProbesBeforeCrew\\s",
+  "\\[StartNew\\] Setup page: from=CreateMods to=CreateRules act=Next",
   "\\[StartNew\\] Setup page: from=JoinFolder to=JoinSeat act=Next",
   "\\[StartNew\\] Setup page: from=StartNew to=Closed act=Singleplayer",
   "\\[StartNew\\] Setup page: from=StartNew to=Multiplayer act=Multiplayer",

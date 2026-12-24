@@ -706,6 +706,11 @@ the updates below record how each verb arrived.
 > R1-20), `cancel` when left out. New refusals `unscored-confirm-arg-invalid`, `content-differs` and
 > `content-not-confirmed`. Contract below (`#### LoadGame and RaceSetup unscoredConfirm=`).
 
+> Update (`mods=`, 2026-12-24): no new verb. `RaceSetup action=create` takes the gameplay mods of the game
+> (multiplayer R1-28), `all` when left out. New refusals `mods-missing`, `mods-not-allowed` and
+> `content-table-missing`, new payload keys `mods` and, of a join, `gameModsChanged`. Contract in
+> `#### RaceSetup`.
+
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
 > vessel, and stock's `[` / `]` vessel cycle switched to it with `ForceSetActiveVessel`).
@@ -6522,7 +6527,9 @@ mode=<M> preset=<P>`, all required (`missing-arg <key>`; another action is `unkn
 sites, off), `noRetakes=on|off` (off), `parts=` (a comma list of `mh`, `bg`, `rsp`, or `installed`
 for the sets this install has, the dialog's first offer; left out means none, so a lane never
 depends on the install by accident), `unscored=on|off` (on: a game that differs from the race content
-table may play without scoring), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save folder>` (`<race> - <name>`). Both actions
+table may play without scoring), `mods=` (a comma list of `GameData` folders, two levels for a vendor's, `none`,
+or `all`, also when left out: every gameplay mod of this install, the dialog's first offer; MechJeb2 only when it is
+named), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save folder>` (`<race> - <name>`). Both actions
 take `unscoredConfirm=continue|cancel` (above). A bad value is `racesetup-arg-invalid <key>=<value>`.
 
 **Grammar, join.** `cmd=RaceSetup action=join folder=<absolute path> name=<display name>`, both
@@ -6561,10 +6568,12 @@ when the name is taken).
   `file-not-readable`,
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,
   `folder-not-writable`, `folder-unreadable`, `folder-has-race`, `folder-has-players`,
+  `mods-missing <names>`, `mods-not-allowed <names>` (before anything is compared, whatever `unscored` says),
   `content-differs <what differs>`, `content-not-confirmed`, `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
 - REJECTED, of a join: `folder-no-race`, `race-unreadable <why>` (still arriving, or damaged),
   `race-format-newer`, `difficulty-unreadable <key or digest>`, `ladder-unknown`,
-  `site-table-unknown`, `content-table-unknown`, `players-arriving [<player id>:<why>]` (a player folder that does not read,
+  `site-table-unknown`, `content-table-unknown`, `content-table-missing <why>` (the game's `content.cfg` has not
+  arrived, or is not the one the race names), `players-arriving [<player id>:<why>]` (a player folder that does not read,
   or the creator's not there), `race-full`, `display-name-taken <player id> [nothing-shared]` (that
   player's seat can be started over; the suffix when he has shared no flight yet), `look-taken`,
   `player-unknown`, `player-unreadable <player id>:<why>`. A folder that does not read counts as a
@@ -6575,12 +6584,13 @@ when the name is taken).
   `racesetup-not-active gate=<reason>`, and `NewGame`'s waits (`newgame-exit-timeout`,
   `newgame-returned-to-menu`, `newgame-mismatch`, `newgame-start-timeout`).
 
-OK payload: `action raceId playerId slot sites partSets contentTable unscored` (`contentTable=none`: the
-race names no table), then of a join `look startedOver late`
+OK payload: `action raceId playerId slot sites partSets contentTable mods unscored` (`contentTable=none`: the
+race names no table; `mods`: how many gameplay mods the game has), then of a join `look startedOver late`
 (somebody has shared a flight) `onlyUntouchedFirsts` (late in a race without retakes: only
 milestones nobody has count) `setsMissing modsMissing modsExtra modsChanged` (the installs'
 differences by name, at most 20 each and `+<n>`, `none` when there is none; a changed one reads
-`<mod> <creator's version> (here <own>)`), then `NewGame`'s (`mode preset save scene seed` and the
+`<mod> <creator's version> (here <own>)`) and `gameModsChanged` (the game's gameplay mods here in another
+version, the same way), then `NewGame`'s (`mode preset save scene seed` and the
 mode's pools). No path is printed: a path holds the player's PC user name.
 
 **In a spec.** `folder` takes `${raceShared}` only; `as` is required, `<runSaveName>-<suffix>`, and

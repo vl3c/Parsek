@@ -327,6 +327,8 @@ namespace Parsek.Tests
         private readonly RaceContentSeen install = SyntheticRaceContent.Seen();
         private readonly RaceWorldReading world = SyntheticRaceContent.World();
         private readonly Game game = NewGame();
+        private readonly InMemoryRaceFolder folder = new InMemoryRaceFolder(), shared = new InMemoryRaceFolder();
+        private readonly List<RaceInstalledMod> mods = new List<RaceInstalledMod>();
         private int read, started;
         private string shown;
         private Action clickContinue, clickCancel;
@@ -344,6 +346,7 @@ namespace Parsek.Tests
                 return install;
             };
             ContentProbe.ReadWorldForTesting = () => world;
+            RaceModProbe.ReadForTesting = () => mods;
             ParsekRaceContentGate.ResetForTesting();
             ParsekRaceContentGate.ShowForTesting = (text, goOn, cancel) =>
             {
@@ -358,6 +361,8 @@ namespace Parsek.Tests
             RaceGate.Clear(out _);
             RaceContentTables.ExtraForTesting = null;
             ContentProbe.ResetForTesting();
+            RaceModProbe.ResetForTesting();
+            RaceContentTables.ResetGamesForTesting();
             ParsekRaceContentGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
@@ -374,7 +379,7 @@ namespace Parsek.Tests
 
         private string Judge(RaceLink link, out bool waits, bool atMainMenu = true)
         {
-            return ParsekRaceContentGate.Judge(game, link, false, atMainMenu, () => started++, out waits);
+            return ParsekRaceContentGate.Judge(game, link, false, atMainMenu, () => started++, folder, path => shared, out waits);
         }
 
         private int Lines(string text) => log.Count(l => l.Contains("[Race] " + text));
@@ -387,7 +392,64 @@ namespace Parsek.Tests
             Assert.Null(Judge(Link(false, null), out waits));
             Assert.False(waits);
             Assert.Equal(0, read);
-            Assert.Empty(log);
+            Assert.Equal(1, Lines("Mod check: result=pass table=none"));
+            Assert.Single(log);
+        }
+
+        /// <summary>In every game, also one that lets a changed KSP play, and before anything is asked.</summary>
+        [Theory]
+        [InlineData(true, SyntheticRaceContent.TableId)]
+        [InlineData(false, SyntheticRaceContent.TableId)]
+        [InlineData(true, null)]
+        public void AGameplayModThatIsNotTheGames_RefusesTheSave(bool allow, string table)
+        {
+            MoveTree();
+            mods.AddRange(RaceModsTests.Installed());
+            bool waits;
+            string reason = Judge(Link(allow, table), out waits);
+            Assert.Equal("mods-not-allowed Community Tech Tree, MechJeb 2", reason);
+            Assert.Equal("This KSP has gameplay mods that are not in this game: Community Tech Tree, MechJeb 2. "
+                + "Remove them from GameData and restart KSP.", RaceSetupText.ForReason(reason));
+            Assert.False(waits);
+            Assert.Null(shown);
+            Assert.Equal(0, read);
+            Assert.Equal(1, Lines("Mod check: result=refuse table=" + (table ?? "none")));
+
+            mods.RemoveAll(m => m.IsGameplay);
+            Assert.NotEmpty(mods);
+            Assert.DoesNotContain("mods-", Judge(Link(allow, table), out _) ?? "");
+        }
+
+        [Fact]
+        public void ModsThatCannotBeRead_KeepNobodyOutOfHisSave()
+        {
+            RaceModProbe.ReadForTesting = () => throw new System.IO.IOException("a disk");
+            Assert.Null(Judge(Link(), out _));
+            Assert.Contains(log, l => l.Contains("[ERROR][Race] Reading the mods of this install:"));
+        }
+
+        [Fact]
+        public void AGameWithMods_NeedsThem_AndFindsItsTableBesideTheSave()
+        {
+            byte[] table = RaceGameTableTests.Bytes(install, "MechJeb2");
+            string id = RaceGameTable.IdOf(table);
+            Assert.Equal("content-table-missing not-found", Judge(Link(true, id), out _));
+
+            // Another player's file is only as good as its bytes.
+            folder.Files[RaceGameTable.FileName] = System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8.GetString(table).Replace("mumech.box", "mumech.bax"));
+            Assert.Equal("content-table-missing other-bytes", Judge(Link(true, id), out _));
+
+            folder.With("local.cfg", RaceManifestCodec.WriteLocal(new RaceLocal { SharedFolderPath = "C:\\Sync\\Race", DisplayName = "Dan", Look = 0 }));
+            shared.Files[RaceGameTable.FileName] = table;
+            Assert.Equal("mods-missing MechJeb 2", Judge(Link(true, id), out _));
+            Assert.Equal(table, folder.Files[RaceGameTable.FileName]);
+            Assert.Equal(1, Lines("Content table: taken from the shared folder, own=other-bytes putBack=true"));
+
+            // The same KSP as the creator's: nothing differs, the part of the mod counts.
+            mods.Add(new RaceInstalledMod { Folder = "mechjeb2", Title = "MechJeb 2", Version = "0", IsGameplay = true, Parts = 1 });
+            Assert.Null(Judge(Link(false, id), out _));
+            Assert.Null(shown);
+            Assert.Equal(1, Lines("Content check: result=pass table=" + id));
         }
 
         [Fact]
@@ -501,7 +563,7 @@ namespace Parsek.Tests
             ParsekRaceContentGate.StartAccepted(game, () =>
             {
                 Assert.Null(Judge(Link(), out _));
-                other = ParsekRaceContentGate.Judge(NewGame(), Link(), false, false, null, out _);
+                other = ParsekRaceContentGate.Judge(NewGame(), Link(), false, false, null, folder, null, out _);
             });
             Assert.Equal("content-not-confirmed", other);
             Assert.NotNull(Judge(Link(), out _));

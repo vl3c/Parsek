@@ -487,7 +487,7 @@ namespace Parsek
 
         /// <summary>
         /// Whether stock may start this game, asked before it does (<c>Patches.RaceLoadGatePatch</c>).
-        /// A race save that cannot have its sites, or whose race this install's tree and parts keep out,
+        /// A race save that cannot have its sites, or whose race this install's mods, tree and parts keep out,
         /// is turned back with one message: no scene of it is built, so nothing is written to it. From the main menu the player stays there; from inside a
         /// game they go there, because the scene they are in belongs to a game that is gone. A game
         /// without a race mark passes without a log line.
@@ -504,7 +504,7 @@ namespace Parsek
                     HighLogic.CurrentGame = game;
                     HighLogic.SaveFolder = folder;
                     ParsekRaceContentGate.StartAccepted(game, game.Start);
-                }, out waits));
+                }, RaceFolder.ForCurrentSave(), RaceSharedFolder.Open, out waits));
             if (waits)
             {
                 // As after a refusal: the menu goes on without a game until the player has answered.
@@ -531,7 +531,7 @@ namespace Parsek
         /// its home site is nobody can tell.
         /// </summary>
         /// <param name="content">
-        /// The tree and part check: a reason, or null. Asked on stock's own Kerbin only, and before the
+        /// The check of the mods, the tree and the parts: a reason, or null. Asked on stock's own Kerbin only, and before the
         /// sites are set up, because its question can wait for the player.
         /// </param>
         internal static string RefuseStart(GameFacts game, string scene, Func<RaceLink, string> content = null)

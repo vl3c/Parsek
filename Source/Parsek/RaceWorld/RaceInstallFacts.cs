@@ -29,6 +29,9 @@ namespace Parsek
                 KerbinDifference = difference,
                 ParsekVersion = typeof(RaceInstallFacts).Assembly.GetName().Version.ToString(3),
                 ModList = ReadMods(),
+                Mods = RaceModProbe.Read(),
+                ReadContent = ContentProbe.Seen,
+                ReadWorld = ContentProbe.World,
                 SavesRootLength = Path.GetFullPath(Path.Combine(root, "saves")).Length,
             };
         }

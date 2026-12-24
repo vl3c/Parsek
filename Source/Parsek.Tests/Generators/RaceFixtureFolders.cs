@@ -19,6 +19,7 @@ namespace Parsek.Tests.Generators
             { "campaign-rival", CampaignRival },
             { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
+            { "gameplay-mods", GameplayMods },
             { "holder-gen1", () => Holder(false) },
             { "holder-gen2", () => Holder(true) },
             { "noretakes-seen-first", NoRetakesSeenFirst },
@@ -135,6 +136,24 @@ namespace Parsek.Tests.Generators
             RaceFolderBuilder race = Race();
             race.Player("Ana");
             race.Player("Bob", site: 2);
+            return race;
+        }
+
+        /// <summary>The two gameplay mods of the harness's stock-minimal beside MechJeb, in the versions it installs.</summary>
+        internal static readonly RaceGameMod[] StockMinimalMods =
+        {
+            new RaceGameMod { Folder = "CommunityTechTree", Title = "Community Tech Tree", Version = "3.4.4" },
+            new RaceGameMod { Folder = "ProbesBeforeCrew", Title = "Probes Before Crew", Version = "2.93" },
+        };
+
+        /// <summary>
+        /// Ana made a game with those two mods (R1-28) in a KSP whose tree and parts are the made-up ones: a
+        /// stock-minimal has the mods and still differs, so it is asked, and stock-tree lacks them.
+        /// </summary>
+        private static RaceFolderBuilder GameplayMods()
+        {
+            RaceFolderBuilder race = Race().WithMods(StockMinimalMods);
+            race.Player("Ana");
             return race;
         }
 

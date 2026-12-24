@@ -43,7 +43,8 @@ namespace Parsek
             difficulty = GameParameters.GetDefaultParameters(mode, GameParameters.Preset.Normal);
             string reason;
             RaceInstall install = host.ReadInstall(mode, difficulty, out reason);
-            create = new RaceSetupForm(install != null ? install.PartSets : new string[0]);
+            create = new RaceSetupForm(install != null ? install.PartSets : new string[0],
+                install != null ? install.Mods : new List<RaceInstalledMod>());
             calendar = install != null ? install.Calendar : GameCalendar.StockKerbin;
             if (reason != null)
                 createAnswer = Problem(RaceSetupText.ForReason(reason));
@@ -79,6 +80,33 @@ namespace Parsek
             return parts;
         }
 
+        /// <summary>The gameplay mods of this install, a tick each (multiplayer plan R1-28).</summary>
+        private List<DialogGUIBase> CreateModsPage()
+        {
+            var parts = new List<DialogGUIBase> { new DialogGUILabel("Gameplay mods of the game:", true) };
+            if (create.Mods.Count == 0)
+                parts.Add(WhiteLabel(RaceSetupText.NoGameplayMods));
+            else
+            {
+                parts.Add(WhiteLabel(RaceSetupText.GameplayMods));
+                var rows = new List<DialogGUIBase>
+                {
+                    // First in the layout, as in stock's own lists.
+                    new DialogGUIContentSizer(ContentSizeFitter.FitMode.Unconstrained, ContentSizeFitter.FitMode.PreferredSize, true),
+                };
+                rows.AddRange(create.Mods.ConvertAll(mod => (DialogGUIBase)new DialogGUIToggle(create.HasMod(mod), () => create.ModLabel(mod), on =>
+                {
+                    create.SetMod(mod, on);
+                    createAnswer = " ";
+                }, RowWidth - 20f, 34f)));
+                parts.Add(new DialogGUIScrollList(new Vector2(480f, 260f), false, true,
+                    new DialogGUIVerticalLayout(10f, 100f, 4f, new RectOffset(6, 24, 10, 10), TextAnchor.UpperLeft, rows.ToArray())));
+            }
+            parts.Add(WhiteLabel(() => createAnswer));
+            parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Next", LeaveCreateMods)));
+            return parts;
+        }
+
         private List<DialogGUIBase> CreateRulesPage()
         {
             var sites = new DialogGUIToggle(create.AlternateSites, "Everyone can also launch from the other launch sites",
@@ -92,7 +120,8 @@ namespace Parsek
                 WhiteLabel("Click one. Your kerbals wear this suit, and your ships and orbits show in this color."),
                 SuitRow(create.Look, look => create.Look = look, look => null),
                 new DialogGUILabel("Parts that count:", true),
-                WhiteLabel("The base game's parts always count. A flight with parts of a set you do not tick scores nothing."),
+                WhiteLabel((create.Mods.Count == 0 ? "The base game's parts" : "The parts of the base game and of the game's mods")
+                    + " always count. A flight with parts of a set you do not tick scores nothing."),
                 new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
                     Array.ConvertAll(RacePartSets.All, set => (DialogGUIBase)new DialogGUIToggle(create.Counts(set),
                         () => create.PartSetLabel(set), on => create.SetCounts(set, on), 142f, 34f))),
@@ -114,13 +143,19 @@ namespace Parsek
 
         // ---- what the buttons do ----
 
-        /// <summary>Everything the setup would refuse, asked before anything is made.</summary>
+        /// <summary>
+        /// Everything the setup would refuse, asked before anything is made; but the mods, which are the next
+        /// page's.
+        /// </summary>
         private bool CheckCreate()
         {
             RaceCreateRequest request;
             string problem, reason;
             if (create.TryRequest(out request, out problem))
+            {
+                request.Mods = null;
                 problem = host.CheckCreate(request, mode, difficulty, out reason) ? null : RaceSetupText.ForReason(reason);
+            }
             createAnswer = problem != null ? Problem(problem)
                 : RaceSetupText.FolderReady + " " + RaceSetupText.Ends(request.EndRealTime);
             return problem == null;
@@ -132,6 +167,14 @@ namespace Parsek
                 return;
             createAnswer = " ";
             Press(RaceSetupAct.Next);
+        }
+
+        private void LeaveCreateMods()
+        {
+            string problem = create.ModsProblem();
+            createAnswer = problem == null ? " " : Problem(problem);
+            if (problem == null)
+                Press(RaceSetupAct.Next);
         }
 
         /// <param name="accepted">The warning the player has answered with Continue; null from the page.</param>

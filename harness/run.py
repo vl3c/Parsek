@@ -2640,6 +2640,23 @@ def apply_race_save_step(args: Dict, instance_dir: str, spec: Dict) -> Tuple[boo
         except (raceoverlay.RaceOverlayError, OSError, UnicodeDecodeError) as ex:
             return False, str(ex)
         return (False, "the game changed %s" % ", ".join(changed)) if changed else (True, "done")
+    if args[hlib.RACE_SAVE_OP_KEY] == hlib.RACE_SAVE_OP_SINGLE:
+        race_dir = _race_folder_entry(save, raceoverlay.RACE_SAVE_DIR)
+        path = _race_folder_entry(save, ("persistent.sfs",))
+        if race_dir is None or not os.path.isdir(race_dir) or path is None:
+            return False, "save %r has no plain %s" % (name, "/".join(raceoverlay.RACE_SAVE_DIR))
+        try:
+            with open(_io_path(path), "rb") as fh:
+                text = raceoverlay.without_race(fh.read().decode("utf-8"))
+            with open(_io_path(path), "wb") as fh:
+                fh.write(text.encode("utf-8"))
+        except (raceoverlay.RaceOverlayError, OSError, UnicodeDecodeError) as ex:
+            return False, str(ex)
+        # The template has no Parsek data (stage_race_overlay), so nothing else is lost with it.
+        return (True, "done") if _rmtree_contained(os.path.dirname(race_dir), save) \
+            else (False, "could not remove Parsek/")
+    if args[hlib.RACE_SAVE_OP_KEY] == hlib.RACE_SAVE_OP_CRAFT:
+        return _copy_craft(os.path.join(saves_dir, run_save_name), save)
     lose = args[hlib.RACE_SAVE_OP_KEY] == hlib.RACE_SAVE_OP_LOSE
     parts = [raceoverlay.RACE_SAVE_DIR + (f,)
              for f in (raceoverlay.RACE_FILE, raceoverlay.RACE_LOCAL_FILE)] if lose \
@@ -2661,6 +2678,28 @@ def apply_race_save_step(args: Dict, instance_dir: str, spec: Dict) -> Tuple[boo
     with open(_io_path(files[0]), "wb") as fh:
         fh.write(text.encode("utf-8"))
     return True, "done"
+
+
+def _copy_craft(source: str, target: str) -> Tuple[bool, str]:
+    """Every craft of the save ``source`` into the save ``target``, for ``raceSave op=craft``."""
+    copied = 0
+    for editor in ("VAB", "SPH"):
+        craft_dir = _race_folder_entry(source, ("Ships", editor))
+        if craft_dir is None or not os.path.isdir(craft_dir):
+            continue
+        for name in sorted(n for n in os.listdir(craft_dir) if n.endswith(".craft")):
+            path = _race_folder_entry(source, ("Ships", editor, name))
+            if path is None or not os.path.isfile(path):
+                return False, "Ships/%s/%s is no plain file" % (editor, name)
+            if _race_folder_entry(target, ("Ships", editor)) is None:
+                return False, "Ships/%s of the other save is no plain folder" % editor
+            os.makedirs(_io_path(os.path.join(target, "Ships", editor)), exist_ok=True)
+            to = _race_folder_entry(target, ("Ships", editor, name))
+            if to is None:
+                return False, "Ships/%s/%s of the other save is no plain file" % (editor, name)
+            shutil.copyfile(_io_path(path), _io_path(to))
+            copied += 1
+    return (True, "done") if copied else (False, "the run save has no craft")
 
 
 def harness_step_row(step: Dict, step_id: str) -> Dict:

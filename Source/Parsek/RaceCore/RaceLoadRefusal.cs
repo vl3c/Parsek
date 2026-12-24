@@ -25,7 +25,11 @@ namespace Parsek
                 return RaceSetupText.ForReason(RaceSetupReasons.KerbinChanged);
             if (reason.StartsWith(RaceSitesPlan.ReasonSetupFailed, StringComparison.Ordinal))
                 return "Its space centers could not be set up.";
-            if (reason.StartsWith(RaceSetupReasons.ContentDiffers, StringComparison.Ordinal))
+            if (reason.StartsWith(RaceSetupReasons.ContentTableMissing, StringComparison.Ordinal))
+                return "Its list of mods and parts is gone, and the shared folder does not have it.";
+            if (reason.StartsWith(RaceSetupReasons.ContentDiffers, StringComparison.Ordinal)
+                || reason.StartsWith(RaceSetupReasons.ModsMissing, StringComparison.Ordinal)
+                || reason.StartsWith(RaceSetupReasons.ModsNotAllowed, StringComparison.Ordinal))
                 return RaceSetupText.ForReason(reason);
             if (reason == RaceSetupReasons.ContentNotConfirmed)
                 return RaceSetupText.ForReason(reason) + " Open it from the main menu to choose.";

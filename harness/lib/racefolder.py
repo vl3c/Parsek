@@ -13,10 +13,10 @@ new key names it here. Allowed values are then held against what the lane's own 
 private.
 
 The lists are those of the build under test, so they judge only what that build wrote: the files
-of a player who has a save in the lane, and ``race.cfg`` when its creator has one. A rival whose
-files a fixture brought may have flown with a newer Parsek. His files are searched for private
-values all the same, but a key the lists lack is noted (``FolderReport.unjudged``), and a file of
-a newer format is noted as unread.
+of a player who has a save in the lane, and ``race.cfg`` and ``content.cfg`` when their creator
+has one. A rival whose files a fixture brought may have flown with a newer Parsek. His files are
+searched for private values all the same, but a key the lists lack is noted
+(``FolderReport.unjudged``), and a file of a newer format is noted as unread.
 
 The game is not the only one that writes into the folder. A sync program leaves its own files and
 copies of the game's under other names: neither reds by its name, both are searched. What a write
@@ -87,6 +87,7 @@ LEAK_CLASSES = (LEAK_FILE, LEAK_KEY, LEAK_MONEY, LEAK_COUNTER, LEAK_TEXT, LEAK_P
 # ---------------------------------------------------------------------------
 
 KIND_RACE = "race"
+KIND_CONTENT = "content"        # what the mods of the game are and what its parts may be
 KIND_PLAYER = "player"
 KIND_STANDING = "standing"
 KIND_TREE = "tree"
@@ -97,8 +98,8 @@ KIND_CONFLICT = "conflict"
 KIND_SYNC = "sync"
 KIND_UNKNOWN = "unknown"
 # The files the game reads. The others lie beside them.
-EXCHANGE_KINDS = frozenset((KIND_RACE, KIND_PLAYER, KIND_STANDING, KIND_TREE, KIND_TRAJECTORY,
-                            KIND_GHOST))
+EXCHANGE_KINDS = frozenset((KIND_RACE, KIND_CONTENT, KIND_PLAYER, KIND_STANDING, KIND_TREE,
+                            KIND_TRAJECTORY, KIND_GHOST))
 
 PLAYER_ID_RE = re.compile(r"^p_[0-9a-f]{32}$")
 CREATOR_SLOT = "0"              # RaceSlots.CreatorSlot
@@ -158,6 +159,8 @@ def _exchange_place(parts: Sequence[str]) -> Optional[Place]:
     """The place of a path the game itself writes and reads."""
     if list(parts) == ["race.cfg"]:
         return Place(KIND_RACE, rules=KIND_RACE)
+    if list(parts) == ["content.cfg"]:
+        return Place(KIND_CONTENT, rules=KIND_CONTENT)
     if len(parts) < 3 or parts[0] != "players" or not PLAYER_ID_RE.match(parts[1]):
         return None
     if list(parts[2:]) == ["player.cfg"]:
@@ -252,6 +255,8 @@ RACE = _allowed(
     "calendar alternateSites endRealTime noRetakes testGame siteTableId contentTableId "
     "allowUnscoredPlay parsekVersion",
     DIFFICULTY=DIFFICULTY, PART_SETS=_allowed("SET"), MOD_LIST=MOD_LIST)
+# RaceGameTable.Build, one flat list of lines.
+CONTENT = _allowed("id mod node upgrade experiment resource physics world body part values variant")
 PLAYER = _allowed("raceFormat raceId playerId displayName kind look siteSlot joinedRealTime")
 
 # StandingCodec.Write and AddStands. MILESTONES and the two lists of DISCLOSURE are the milestone and
@@ -332,8 +337,8 @@ GHOST = _allowed(SNAPSHOT_SIDECAR=_allowed(VESSEL=_allowed(
 _DECAL_RE = re.compile(r"^Flag.*(?:Active|TexturePath)$")
 
 ALLOWED_BY_KIND: Mapping[str, Allowed] = {
-    KIND_RACE: RACE, KIND_PLAYER: PLAYER, KIND_STANDING: STANDING, KIND_TREE: TREE,
-    KIND_GHOST: GHOST}
+    KIND_RACE: RACE, KIND_CONTENT: CONTENT, KIND_PLAYER: PLAYER, KIND_STANDING: STANDING,
+    KIND_TREE: TREE, KIND_GHOST: GHOST}
 
 # The newest format numbers this scan reads: RaceFormat.Current, RecordingTree
 # .CurrentTreeFormatVersion, RecordingSchema.CurrentRecordingSchemaGeneration and
@@ -876,7 +881,7 @@ class _Scan:
         for m in reversed([m for m in re.finditer(r"[^/]+", out)]):
             name = m.group(0)
             if self.places[path].kind == KIND_CONFLICT:
-                name = re.sub(r"^((?:[0-9]{6,9}|player|race|[\w-]{1,40}\.[0-9a-f]{16}(?:_ghost)?))"
+                name = re.sub(r"^((?:[0-9]{6,9}|player|race|content|[\w-]{1,40}\.[0-9a-f]{16}(?:_ghost)?))"
                               r" ?-[^/.]+(?=\.)", r"\1-(...)", name)
                 folder = _FOLDER_COPY_RE.match(name)
                 name = folder.group(1) + " (...)" if folder else name
@@ -983,7 +988,8 @@ class _Scan:
                 _id_pattern(i) for i in sorted(ids, key=lambda i: (-len(i), i)))) if ids else None
 
     def is_ours(self, player: Optional[str]) -> bool:
-        """Whether the build under test wrote the files of this player (None: ``race.cfg``)."""
+        """Whether the build under test wrote the files of this player (None: ``race.cfg`` and
+        ``content.cfg``)."""
         return player in self.saves_of if player and PLAYER_ID_RE.match(player) \
             else self.race_is_ours
 

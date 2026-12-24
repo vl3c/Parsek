@@ -4,14 +4,14 @@ using System.Runtime.CompilerServices;
 namespace Parsek
 {
     /// <summary>
-    /// The tree and part check before a race save's first scene (multiplayer plan R1-20), part of
+    /// The check of the gameplay mods (R1-28), the tree and the parts before a race save's first scene (multiplayer plan R1-20), part of
     /// <see cref="ParsekRaceBoot.AllowsStart"/>. A race that allows play without scoring asks the player
     /// in stock's confirmation dialog, which answers later: the start is turned back meanwhile and
     /// asked again on Continue. An install that could not be read is asked about whatever the race allows,
     /// and refuses no save.
     ///
     /// <para>Decompiled KSP 1.12.5: F9 and the pause menu's Load do not go through <c>Game.Start</c>, so
-    /// they never come here; and the race that runs already has its answer.</para>
+    /// they never come here; and the race that runs already has its answer: mods do not change before a restart.</para>
     /// </summary>
     internal static class ParsekRaceContentGate
     {
@@ -74,18 +74,27 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Null when nothing of the tree and the parts keeps the game from starting, else the reason.
+        /// Null when nothing of the mods, the tree and the parts keeps the game from starting, else the reason.
         /// <paramref name="waits"/>: it is no refusal yet, the player has been asked.
         /// </summary>
         /// <param name="askAgain">What Continue does.</param>
-        internal static string Judge(Game game, RaceLink link, bool bypassEntryCost, bool atMainMenu, Action askAgain, out bool waits)
+        /// <param name="folder">The save's race folder.</param>
+        /// <param name="openShared"><see cref="RaceSharedFolder.Open"/>, or a test's own.</param>
+        internal static string Judge(Game game, RaceLink link, bool bypassEntryCost, bool atMainMenu, Action askAgain, IRaceFolder folder,
+            Func<string, IRaceSharedFolder> openShared, out bool waits)
         {
             waits = false;
-            if (link.ContentTableId == null || (passFor != null && ReferenceEquals(passFor, game))
+            if ((passFor != null && ReferenceEquals(passFor, game))
                 || (RaceGate.HasRaceMark && RaceGate.SameLink(RaceGate.CurrentLink, link)))
                 return null;
-            if (!RaceContentTables.IsKnown(link.ContentTableId))
+            string missing = RaceGameTableFile.MakeKnown(link.ContentTableId, folder, openShared);
+            if (missing != null)
+                return RaceSetupReasons.With(RaceSetupReasons.ContentTableMissing, missing);
+            if (link.ContentTableId != null && !RaceContentTables.IsKnown(link.ContentTableId))
                 return RaceSetupReasons.ContentTableUnknown;
+            string mods = JudgeMods(link.ContentTableId);
+            if (mods != null || link.ContentTableId == null)
+                return mods;
             bool asked = false;
             RaceContentDiff diff = ContentProbe.DiffFor(link, bypassEntryCost);
             string reason = RaceContentCheck.Ask(link.ContentTableId, diff, link.AllowUnscoredPlay, text =>
@@ -103,6 +112,26 @@ namespace Parsek
                 return !asked;
             }, hasSave: true);
             waits = asked;
+            return reason;
+        }
+
+        /// <summary>
+        /// The gameplay mods have to be the game's, whatever it allows to be played without scoring. What cannot
+        /// be read keeps no player out of his save.
+        /// </summary>
+        private static string JudgeMods(string tableId)
+        {
+            string reason;
+            try
+            {
+                reason = RaceModCheck.CheckTable(tableId, RaceModProbe.Read());
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error(Tag, "Reading the mods of this install: " + ex);
+                return null;
+            }
+            ParsekLog.Info(Tag, "Mod check: result=" + (reason == null ? "pass" : "refuse") + " table=" + (tableId ?? "none"));
             return reason;
         }
 

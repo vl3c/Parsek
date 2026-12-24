@@ -12,7 +12,9 @@ namespace Parsek
         Multiplayer,
         /// <summary>The first page of Create: the names, the type of game, the end and the folder.</summary>
         CreateGame,
-        /// <summary>The second one: the creator's look and the rules.</summary>
+        /// <summary>The second one: the gameplay mods of the game.</summary>
+        CreateMods,
+        /// <summary>The third one: the creator's look and the rules.</summary>
         CreateRules,
         /// <summary>The first page of Join: the shared folder.</summary>
         JoinFolder,
@@ -35,7 +37,7 @@ namespace Parsek
         Create,
         JoinGame,
         Continue,
-        /// <summary>To the second page of Create or Join, once the first one holds.</summary>
+        /// <summary>To the next page of Create or Join, once this one holds.</summary>
         Next,
         /// <summary>The game of a create, a join or a start over is running.</summary>
         Started,
@@ -71,7 +73,8 @@ namespace Parsek
                 case RaceSetupAct.JoinGame:
                     return page == RaceSetupPage.Multiplayer ? RaceSetupPage.JoinFolder : page;
                 case RaceSetupAct.Next:
-                    return page == RaceSetupPage.CreateGame ? RaceSetupPage.CreateRules
+                    return page == RaceSetupPage.CreateGame ? RaceSetupPage.CreateMods
+                        : page == RaceSetupPage.CreateMods ? RaceSetupPage.CreateRules
                         : page == RaceSetupPage.JoinFolder ? RaceSetupPage.JoinSeat : page;
                 case RaceSetupAct.Started:
                     return page == RaceSetupPage.CreateRules || page == RaceSetupPage.JoinSeat ? RaceSetupPage.Closed : page;
@@ -105,8 +108,10 @@ namespace Parsek
                 case RaceSetupPage.JoinFolder:
                 case RaceSetupPage.Continue:
                     return RaceSetupPage.Multiplayer;
-                case RaceSetupPage.CreateRules:
+                case RaceSetupPage.CreateMods:
                     return RaceSetupPage.CreateGame;
+                case RaceSetupPage.CreateRules:
+                    return RaceSetupPage.CreateMods;
                 case RaceSetupPage.JoinSeat:
                     return RaceSetupPage.JoinFolder;
                 default:

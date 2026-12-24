@@ -1199,11 +1199,12 @@ Singleplayer / Multiplayer before the career type selection".
     |---|---|---|---|
     | 1 Start New Game | 190 high | Singleplayer, Multiplayer, Cancel | R1-14 |
     | 2 Multiplayer | 230 high | Create a game, Join a game, Continue a game, Back, Cancel | R1-14 |
-    | 3, 4 New Multiplayer Game (1/2), (2/2) | 460, 470 high | the creator's choices | R1-15 |
+    | 3, 4 New Multiplayer Game (1/3), (3/3) | 460, 470 high | the creator's choices | R1-15 |
+    | between them (2/3) | 460 high | the gameplay mods of the game (since 2026-12-24) | R1-28 |
     | 5, 6 Join (1/2), (2/2) | 180, 480 high and more with notes | the folder, then the race and your seat | R1-17 |
     | 7 Continue | 400 high | the saved multiplayer games | R1-26 |
 
-    Two pages for Create and for Join, because one of about 650 would leave a 1080p screen at 200%
+    More than one page for Create and for Join, because one of about 650 would leave a 1080p screen at 200%
     UI scale. A popup shows no Parsek hover text, so everything a player needs is on the page.
   - `Source/Parsek/Controllers/ParsekRaceMenu.cs` (Controllers): `[KSPAddon(Startup.MainMenu,
     false)]`; implements `IRaceSetupHost`. It adds no menu entry (owner, 2026-12-22). Pressing
@@ -2236,6 +2237,31 @@ mod part" of 2026-11-15, in every game.
   the page order, both plans, the load gate and the texts; the automation's create step takes `mods=`;
   a lane on an install with a part pack: create with it ticked, fly one of its parts for points, join
   from a second seat, a refused join without it, and a refused load with one more gameplay mod. RACE-19 and RACE-21 walk and photograph the page.
+- **As built (2026-12-24):**
+  - `RaceModCatalog` (what a folder is), `RaceModProbe` in `RaceWorld` (reads the install once per process and
+    logs one `Mods read:` line with counts and milliseconds; a file it cannot read is skipped and counted), `RaceModCheck`
+    (the one rule, called by `RaceInstallCheck` for create, join and start over and by the load gate),
+    `RaceGameTable` (`Build`, `IdOf`), `RaceContentTables.AddGame` (takes a table only under the id its bytes have) and
+    `RaceGameTableFile.MakeKnown` (the save's copy, else the shared folder's, and puts the copy back).
+  - The check comes after Kerbin's, so a changed Kerbin keeps its own reason. At a load it also holds for
+    games on the shipped table and for games with none.
+  - Patches of parts alone do not make an unknown folder a gameplay mod, because players keep small patches of
+    their own; what one changes in a counted part is found by R1-20. A patch that copies or makes a part
+    (`+PART`) does.
+  - The texts of R1-20 say "this game" where the game has a table of its own.
+  - `content.cfg` that is gone from the shared folder together with `race.cfg` is put back with it, before it
+    (`RaceSync.Heal`). One that is gone alone is not noticed; confirming the folder in Settings puts it back.
+  - **MechJeb2 while the automation is armed:** it is in every profile of the harness, so it keeps nobody out there and is
+    not on the page; `mods=MechJeb2` ticks it. In a player's game it is a gameplay mod like any other.
+  - If reading the mods fails at a load, the load goes on and the error is logged (as R1-20 does); a create or join is
+    refused with `install-unreadable`.
+  - A ticked mod that moves a part of an expansion the creator lacks changes it for the others only, so with them
+    that part does not score.
+  - Harness: `RaceSetup action=create mods=`; `raceSave op=single` and `op=craft`; the overlay
+    `career-mods-no-unscored` and the folder `gameplay-mods`; lane RACE-28 on `stock-minimal`. No profile has a
+    part pack without Kopernicus, so MechJeb2 is the mod whose parts fly. Points and a refused join on a second
+    install are not flown (its header says why); xUnit covers the join. SITES-2, RACE-17, RACE-19 and RACE-21
+    changed. Nothing has been flown since.
 - **Depends on:** R1-15, R1-17, R1-19, R1-20. **PC:** yes.
 
 ## 5. Parallel tracks

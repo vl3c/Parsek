@@ -245,6 +245,7 @@ namespace Parsek
                 {
                     step = RaceSetupReasons.SaveNotWritten;
                     if (save.RaceFolder.SafeWriteNew(RaceManifestCodec.LocalFileName, plan.LocalFile, out detail)
+                        && (plan.ContentFile == null || save.RaceFolder.SafeWriteNew(RaceGameTable.FileName, plan.ContentFile, out detail))
                         && save.RaceFolder.SafeWriteNew(RaceManifestCodec.RaceFileName, plan.RaceFile, out detail)
                         && save.RaceFolder.SafeWriteNew(RaceSession.OwnPlayerPath, plan.PlayerFile, out detail)
                         && save.Mark(plan.Link, out detail))

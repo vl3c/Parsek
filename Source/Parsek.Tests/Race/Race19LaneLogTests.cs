@@ -219,6 +219,10 @@ namespace Parsek.Tests.Race
                         field("Shared folder:", game.Create.SharedFolder), button("Check"), text(game.Answer),
                         button("Back"), button("Cancel"), button("Next") });
                     break;
+                case "CreateMods":
+                    Assert.Empty(game.Create.Mods);
+                    parts.AddRange(new[] { text(RaceSetupText.NoGameplayMods), button("Back"), button("Cancel"), button("Next") });
+                    break;
                 case "CreateRules":
                     parts.AddRange(new[] { Part(UiSetupPartKind.Choice, "No retakes", on: game.Create.NoRetakes),
                         Part(UiSetupPartKind.Choice, "Allow play without scoring", on: game.Create.AllowUnscoredPlay), text(RaceSetupText.UnscoredPlay),
@@ -312,11 +316,13 @@ namespace Parsek.Tests.Race
                         game.Answer = reason != null ? RaceSetupText.ForReason(reason) : RaceSetupText.FolderReady + " " + RaceSetupText.Ends(null);
                         if (reason != null || on == "Check")
                             break;
-                        game.Page = on == "Next" ? "CreateRules" : TestCommandUiSetup.PageClosed;
+                        game.Page = on == "Next" ? "CreateMods" : TestCommandUiSetup.PageClosed;
                         if (on == "Create")
                             Start(game, plan);
                         break;
-                    case "CreateRules Back": game.Page = "CreateGame"; break;
+                    case "CreateMods Next": Assert.Null(game.Create.ModsProblem()); game.Page = "CreateRules"; break;
+                    case "CreateMods Back": game.Page = "CreateGame"; break;
+                    case "CreateRules Back": game.Page = "CreateMods"; break;
                     case "JoinFolder Check":
                     case "JoinFolder Next":
                     case "JoinSeat Join":
@@ -355,7 +361,7 @@ namespace Parsek.Tests.Race
                 Assert.False(game.Runs);
                 game.Page = "StartNew";
                 game.Multiplayer = false;
-                game.Create = new RaceSetupForm(RaceCreatePlanTests.Install().PartSets);
+                game.Create = new RaceSetupForm(RaceCreatePlanTests.Install().PartSets, RaceCreatePlanTests.Install().Mods);
                 game.Join = new RaceJoinForm();
                 game.Answer = "";
                 return;
@@ -495,7 +501,7 @@ namespace Parsek.Tests.Race
             Assert.Equal(Regex.Matches(Spec, "^  \\{ ", RegexOptions.Multiline).Count, Steps().Count);
             string text = Fly();
             string[] required = Patterns("required"), forbidden = Patterns("forbidden");
-            Assert.Equal(17, required.Length);
+            Assert.Equal(18, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(forbidden, p => Assert.DoesNotMatch(p, text));
             Assert.DoesNotContain(SharedPath, text);
@@ -508,7 +514,7 @@ namespace Parsek.Tests.Race
             Fly(null, out Game19 game);
             Assert.Equal(game.Pictures.Count, game.Pictures.Select(p => p.Key).Distinct().Count());
             string[] seen = game.Pictures.Select(p => p.Value).Distinct().ToArray();
-            foreach (string page in new[] { "StartNew", "Multiplayer", "CreateGame", "CreateRules", "JoinFolder", "JoinSeat", "Continue",
+            foreach (string page in new[] { "StartNew", "Multiplayer", "CreateGame", "CreateMods", "CreateRules", "JoinFolder", "JoinSeat", "Continue",
                 "ChangeFolder", "ChangePlayer", "Settings advanced", "Settings basic" })
                 Assert.Contains(page, seen);
             Assert.DoesNotContain("nothing", seen);
@@ -537,6 +543,7 @@ namespace Parsek.Tests.Race
         [InlineData("a lock left by Escape", "(act=escape then=Closed page=Closed) lock=false", "$1 lock=true")]
         [InlineData("our lock under stock's window", "(page=StockNewGame) lock=false", "$1 lock=true")]
         [InlineData("a lock in the started game", "(then=Game page=Closed) lock=false", "$1 lock=true")]
+        [InlineData("a page left out", ".*then=CreateMods page=CreateMods .*", "")]
         [InlineData("the missing folder is not said", "Type the whole path of the folder", "Something is wrong")]
         [InlineData("the switch is forgotten", "picked=\\[No retakes\\|", "picked=[")]
         [InlineData("the rule is not told", " No retakes\\.", "")]

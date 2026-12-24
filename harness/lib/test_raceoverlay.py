@@ -221,6 +221,20 @@ class StageTests(unittest.TestCase):
                 self.assertIn("the game changed", row["reason"])
                 self.assertIn(named, row["reason"])
 
+    def test_the_race_is_taken_out_again(self):
+        """RACE-28: after the refused load the lane goes on from the same save, without its race."""
+        shutil.rmtree(os.path.join(self.template, "Parsek"))
+        spec = {"fixture": {"saveTemplate": self.template, "race": {"sharedFolder": "empty"},
+                            "raceOverlay": FIXTURE["raceOverlay"]}}
+        step = {"harness": "raceSave", "args": {"op": "single", "save": "${runSave}"}}
+        _, save = self._stage()
+        self._write(save, "persistent.sfs", "\ufeff" + self._read(save, "persistent.sfs"))
+        row = run.run_harness_step(step, 3, "0004", self.instance, self.logger, spec=spec)
+        self.assertTrue(row["met"], row)
+        self.assertEqual(self._tree(self.template), self._tree(save))
+        again = run.run_harness_step(step, 3, "0004", self.instance, self.logger, spec=spec)
+        self.assertFalse(again["met"])
+
     def test_a_plain_lane_is_untouched(self):
         for race in (False, True):
             ok, save = self._stage(overlay=False, race=race)

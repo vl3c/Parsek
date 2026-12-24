@@ -5,15 +5,16 @@ tier = "operator"
 # THE MULTIPLAYER SETUP SCREENS, WALKED AS A PLAYER WALKS THEM (multiplayer T-43,
 # docs/dev/plans/multiplayer/test-and-harness.md; R1-14, R1-15, R1-17, R1-18, R1-26).
 # LIVE-PROVEN 2026-12-23 at 422c41a58b (`2026-12-23_1007`, PASS, 65 s, 14 pictures). Checked since,
-# and not flown yet: Continue opens with Rita's save picked.
+# and not flown yet: Continue opens with Rita's save picked, and the page of the gameplay mods (R1-28),
+# whose list RACE-28 has.
 #
 # WHAT IT PROVES. Every page is opened, read, filled in and left through its own controls
 # (`UiAction op=setup`), never through the code behind them. RACE-1 proves what a setup writes,
 # RACE-21 photographs the pages at the main menu and at three UI scales; neither is repeated here.
 #   start new   Start New opens Parsek's window; Cancel closes it; Singleplayer reaches stock's
 #               own new game window.
-#   create      Next without a folder stays on the page and says why. A switch survives Back and
-#               Next. The game that is made is real: it is NOT a test game (R1-23).
+#   create      Next without a folder stays on the page and says why. The page of the gameplay
+#               mods says that this KSP has none. A switch survives Back and Next. The game that is made is real: it is NOT a test game (R1-23).
 #   join        A second player joins it. The page says the house rule and greys the suit the
 #               first one has.
 #   continue    Three saves: Rita's is good, Sam's lost its race files and still opens, the
@@ -113,10 +114,14 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Shared folder:", setupText = "${raceShared}" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Check", setupThen = "CreateGame" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "r19-create-1" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateMods" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-create-2-mods" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateRules" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "No retakes" }, expect = "OK" },
-  { cmd = "CaptureScreenshot", args = { label = "r19-create-2" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-create-3" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Back", setupThen = "CreateMods" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Back", setupThen = "CreateGame" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateMods" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateRules" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Create", setupThen = "Game" }, expect = "OK", budget = 300 },
 
@@ -225,8 +230,10 @@ required = [
   # ---- Create: no folder is said, the switch stays, and it is no test game ----
   "uiaction setup ok act=press on=\\[Next\\] then=CreateGame page=CreateGame [^\\n]*fields=\\[[^\\n]*Name of the game:fresh-career\\|[^\\n]*Your name:Rita\\|[^\\n]*Shared folder:\\(empty\\)[^\\n]*says=\\[[^\\n]*Type the whole path of the folder",
   "uiaction setup ok act=press on=\\[Check\\] then=CreateGame page=CreateGame [^\\n]*Shared folder:\\(path\\)[^\\n]*This folder is ready\\. The game never ends\\.",
-  "uiaction setup ok act=pick on=\\[No retakes\\] [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateGame [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateRules page=CreateRules [^\\n]*picked=\\[[^\\]\\n]*No retakes",
-  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career - Rita slot=0 look=0 mode=CAREER partSets=\\S+ contentTable=\\S+ unscored=on wrote=save,players/\\2/player\\.cfg,race\\.cfg testGame=false\\s*\\n[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?uiaction setup ok act=press on=\\[Create\\] then=Game page=Closed lock=false stockLock=false [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 lastSync=none folder=ok seats=1 [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
+  "uiaction setup ok act=pick on=\\[No retakes\\] [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateGame [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateRules page=CreateRules [^\\n]*picked=\\[[^\\]\\n]*No retakes",
+  # ---- the page of the gameplay mods: this install has none but the automation's own MechJeb ----
+  "uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods lock=true [^\\n]*says=\\[[^\\n]*This KSP has no gameplay mods, so nobody can play with one\\.",
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career - Rita slot=0 look=0 mode=CAREER partSets=\\S+ contentTable=\\S+ unscored=on wrote=save,players/\\2/player\\.cfg,race\\.cfg testGame=false mods=none\\s*\\n[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?uiaction setup ok act=press on=\\[Create\\] then=Game page=Closed lock=false stockLock=false [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 lastSync=none folder=ok seats=1 [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
 
   # ---- Settings in it ----
   "uiaction state window=settings key=raceStatus want=Not checked yet\\. after=Not checked yet\\. [\\s\\S]*?\\[Race\\] Folder checked: ok[\\s\\S]*?uiaction setup ok act=open on=\\[settingsCheck\\] then=Closed page=Closed lock=false [\\s\\S]*?uiaction state window=settings key=raceStatus want=The folder can be reached and holds this game\\. [\\s\\S]*?uiaction setup ok act=open on=\\[settingsPlayer\\] then=ChangePlayer page=ChangePlayer lock=true [^\\n]*Your name:Rita[\\s\\S]*?MISSIONMARK label=race19-rita ut=",

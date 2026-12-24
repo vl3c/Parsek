@@ -1041,6 +1041,10 @@ class RaceFolderGrammarTests(unittest.TestCase):
         self.assertIn("players=2 recordings=1 trees=1 standings=p_a:2,p_b:0 race.cfg=yes",
                       summary)
 
+    def test_the_table_of_a_game_with_mods_belongs_to_the_folder(self):
+        problems, _s, _sum = harvest.race_folder_problems(self.GOOD + ["content.cfg"])
+        self.assertEqual([], problems)
+
     def test_each_grammar_break_is_a_problem(self):
         cases = {
             "notes.txt": "not part of the shared-folder layout",

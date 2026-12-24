@@ -228,6 +228,16 @@ class GoldenFolderTests(unittest.TestCase):
         self.assertEqual(rf.STATUS_PASS, report.status, report)
 
 
+    def test_the_committed_folder_of_a_game_with_mods_is_clean(self):
+        files, problems = rp.read_save_tree(os.path.join(REPO, "harness", "fixtures", "race",
+                                                         "gameplay-mods"), skip_race=False)
+        self.assertEqual((), problems)
+        report = rf.scan_folder(files, [])
+        self.assertEqual((rf.STATUS_PASS, (), ()),
+                         (report.status, report.findings, report.unjudged))
+        self.assertEqual({"race": 1, "content": 1, "player": 1}, dict(report.files_by_kind))
+
+
 class _FolderCase(unittest.TestCase):
     """A clean folder with something put into it."""
 
@@ -969,6 +979,12 @@ class WriterSourceSyncTests(unittest.TestCase):
                 for name in path[:-1]:
                     node = node.nodes[name]
                 self.assertIn(path[-1], node.values | set(node.nodes))
+
+    def test_the_table_of_a_game_with_mods(self):
+        text = self._source("RaceCore", "RaceGameTable.cs")
+        keys = set(re.findall(r'\bAdd(?:All)?\(body, "(\w+)"', text))
+        self.assertIn('GetBytes("id = "', text)
+        self.assertEqual(rf.CONTENT.values, keys | {"id"})
 
     def test_the_race_file_and_the_join_record(self):
         keys = self._constants(self._source("RaceCore", "RaceManifest.cs"), "(?:Key|Node)")

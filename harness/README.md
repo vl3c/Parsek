@@ -4038,6 +4038,10 @@ itself and never writes to the command channel (multiplayer T-06):
   button writes it first. It needs that block and a template without Parsek data. A changed
   save reads `INVALID(harness-step)` too, with `the game changed <file>` as the reason:
   that one is Parsek's fault, not the harness's.
+  `op = "single"` takes that overlay out of the run save again, so that a lane whose first
+  load is refused has a game to go on from.
+  `op = "craft"` copies the run save's own craft into a save that `RaceSetup` made, which
+  comes with none, before a `GoToEditor craft=` there (RACE-28).
 
 ### Operator-local fixture saves (`fixtures/local-saves/`)
 

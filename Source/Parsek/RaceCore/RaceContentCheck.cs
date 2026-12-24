@@ -12,6 +12,8 @@ namespace Parsek
         internal string Node;
         internal int EntryCost;
         internal GameplayValues Values;
+        /// <summary>The mod it comes from (<see cref="RaceModCatalog.FolderOf"/>).</summary>
+        internal string Folder;
     }
 
     /// <summary>What a race content table is compared with: this install's tech tree, resources and parts.</summary>
@@ -27,6 +29,9 @@ namespace Parsek
         internal Dictionary<string, string> Resources = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>What a player calls a node, an upgrade, an experiment or a resource, by <see cref="TitleKey"/>.</summary>
         internal readonly Dictionary<string, string> Titles = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>The mod that brings each kind of part module, by the module's name; stock's own are <c>Squad</c>'s.</summary>
+        internal readonly Dictionary<string, string> ModuleFolders = new Dictionary<string, string>(StringComparer.Ordinal);
 
         internal static string TitleKey(string kind, string id) => kind + "/" + id;
 
@@ -115,6 +120,9 @@ namespace Parsek
         /// </summary>
         internal readonly HashSet<string> Changed = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>The table is a game's own (<see cref="RaceGameTable"/>), so a difference is not one from stock.</summary>
+        internal bool OfGameTable;
+
         internal bool Any => Differences.Count > 0;
 
         /// <summary>No difference was found, but not everything could be read to look for one.</summary>
@@ -160,7 +168,7 @@ namespace Parsek
         internal static RaceContentDiff Compare(RaceContentTable table, RaceContentSeen seen, string gameMode,
             bool bypassEntryCost, ICollection<string> partSets)
         {
-            var diff = new RaceContentDiff();
+            var diff = new RaceContentDiff { OfGameTable = table.Mods.Count > 0 };
             bool tree = gameMode != Sandbox, entryCosts = gameMode == Career && !bypassEntryCost;
             if (tree)
             {
@@ -256,7 +264,7 @@ namespace Parsek
             var diff = new RaceContentDiff
             {
                 TreeDiffers = content.TreeDiffers, PhysicsDiffers = here == null || physics.Count > 0,
-                PlanetsDiffer = here == null || planets.Count > 0,
+                PlanetsDiffer = here == null || planets.Count > 0, OfGameTable = table.Mods.Count > 0,
             };
             if (here == null)
                 diff.Differences.Add(new RaceContentDifference(RaceContentDifferenceKind.WorldUnreadable, "world", null));

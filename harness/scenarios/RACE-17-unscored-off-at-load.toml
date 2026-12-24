@@ -1,15 +1,16 @@
 # =====================================================================================
 # RACE-17: PLAY WITHOUT SCORING OFF, ANOTHER TECH TREE (multiplayer T-42,
 # docs/dev/plans/multiplayer/test-and-harness.md; the check is R1-20's, design case 32).
-# AUTHORED 2026-12-23, LIVE-PROVEN 2026-12-24_0045.
+# AUTHORED 2026-12-23, LIVE-PROVEN 2026-12-24_0045 against a race of KSP without mods. RE-AUTHORED
+# 2026-12-24 for the creator's list of gameplay mods (R1-28) and NOT FLOWN SINCE.
 #
-# IT NEEDS THE REAL PARTS TABLE, which is in the build. The race names `race-content-1`: a build without that table
-# refuses the load as well, but with `content-table-unknown`, and the lane is red.
-#
-# WHAT IT PROVES. The creator turned "allow play without scoring" off. On stock-minimal, whose
-# ProbesBeforeCrew and CommunityTechTree give another tree, loading Bob's save is refused without a
-# question and before its first scene: no gate opens and no site is moved. SITES-2 has the other two
-# answers on this install: such a race cannot be made, and one that allows it asks.
+# WHAT IT PROVES. The creator turned "allow play without scoring" off. The race has the two gameplay
+# mods of stock-minimal, CommunityTechTree and ProbesBeforeCrew, so the mods are right, and its table
+# lies beside the race file in Bob's save. The tree and the parts of that table are made up
+# (`RaceFolderBuilder.WithMods`), as if its creator had other settings of those mods: loading
+# Bob's save is refused without a question and before its first scene, no gate opens and no site is
+# moved. SITES-2 has a race that allows it, which asks; RACE-28 has a race without these mods, which
+# is refused by their names.
 #
 # THE SAVE IS LEFT ALONE: `raceSave op=unchanged`, as in RACE-16's header.
 #
@@ -26,7 +27,7 @@
 schema = 1
 id = "RACE-17-unscored-off-at-load"
 tier = "operator"
-description = "A save of a race that turned play without scoring off is loaded on an install with another tech tree: the load is refused without a question, the game stays at the main menu, and the race's part of the save is as it was."
+description = "A save of a race with this install's gameplay mods that turned play without scoring off is loaded where the tech tree is another one: the load is refused without a question, the game stays at the main menu, and the race's part of the save is as it was."
 instanceProfile = "stock-minimal"
 tags = ["race", "RACE-17", "refusal", "content-check", "career"]
 
@@ -39,7 +40,7 @@ craft              = []
 sharedFolder = "empty"
 
 [fixture.raceOverlay]
-from = "fixtures/race-overlay/career-no-unscored"
+from = "fixtures/race-overlay/career-mods-no-unscored"
 slot = 1
 
 [driver]
@@ -63,7 +64,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "\\[Race\\] Content check: result=refuse table=race-content-1 differences=[1-9][0-9]* [^\\n]* tree=differs [\\s\\S]*?\\[Race\\] Race load refused: reason=content-differs [\\s\\S]*? path=MAINMENU->SPACECENTER save=fresh-career[\\r\\n]",
+  "\\[Race\\] Mod check: result=pass table=(game-[0-9a-f]{16})[\\r\\n][\\s\\S]*?\\[Race\\] Content check: result=refuse table=\\1 differences=[1-9][0-9]* [^\\n]* tree=differs [\\s\\S]*?\\[Race\\] Race load refused: reason=content-differs [\\s\\S]*? path=MAINMENU->SPACECENTER save=fresh-career[\\r\\n]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

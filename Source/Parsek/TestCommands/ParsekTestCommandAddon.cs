@@ -271,6 +271,7 @@ namespace Parsek.TestCommands
                 // Before any save is loaded: a race save is marked when it arms the capture.
                 FactCapture.NoteCommandSeamArmed();
                 ParsekRaceContentGate.ArmForSeam();
+                RaceModProbe.ArmForSeam();
                 // Scene-scoped state only (no gameplay subscriptions), matching
                 // TestRunnerShortcut: the addon tracks scene transitions purely for its
                 // own safe-point gating.
