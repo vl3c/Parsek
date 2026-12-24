@@ -80,8 +80,8 @@ namespace Parsek.Tests
                 MoonWindowTurn turn = f.Unit.MoonLaunch.Turns.For(k);
                 Assert.Null(turn.Decline);
                 MoonBend.Aim a = turn.Exit.AimOf(0);
-                Assert.InRange(a.BurnMetersPerSecond, 0.0, aim.Bends.BurnLimit);
-                Assert.InRange(a.EdgeStep, 0.0, MoonBends.MaxEdgeStep);
+                Assert.InRange(a.BurnMetersPerSecond, 0.0, aim.Bends.Limit.BurnMetersPerSecond);
+                Assert.InRange(a.EdgeStep, 0.0, aim.Bends.Limit.EdgeStep);
                 // How much later than recorded everything past the moon is flown; whole laps left out before it do not count.
                 double launchShift = f.Unit.ReaimSchedule.Value.DepartureUTForWindow(k) - f.Unit.ReaimPlan.Value.RecordedDepartureUT;
                 double moonSide = turn.TurnDegrees + turn.Exit.MoonSideDegrees;
@@ -108,6 +108,128 @@ namespace Parsek.Tests
                 Assert.InRange((arriving - leaving).magnitude - a.BurnMetersPerSecond, -0.1, 0.1);
             }
             Assert.Contains(lines, l => l.Contains("[Reaim]") && l.Contains("moon turn ELIGIBLE (" + moon + ", aimed on the way ["));
+        }
+
+        // The recorder ends one orbit a physics frame before it starts the next at a sphere's edge. On an aimed or
+        // turned path the samples in that hole are not where the ship passes.
+        // catches: a map icon that jumps away for one frame at Bop's or Jool's edge (FFL-17, 2026-12-24).
+        [Theory]
+        [InlineData(FromIke)]
+        [InlineData(FromGilly)]
+        [InlineData(FromBop)]
+        [InlineData(FromPol)]
+        [InlineData("minmus-ground-duna-orbit")]
+        public void AtEverySpheresEdge_OneOrbitIsDrawnUpToTheNext(string flight)
+        {
+            LoopFlight f = Play(flight);
+            int recordedHoles = 0;
+            for (long k = 0; k < 3; k++)
+                foreach (int m in f.Unit.MemberIndices)
+                {
+                    Recording rec = f.Committed[m];
+                    List<OrbitSegment> drawn = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                        m, rec.RecordingId, rec.OrbitSegments, f.Unit.LaunchUTForCycle(k) + 10.0, f.Units, out _);
+                    recordedHoles += EdgeHoles(rec.OrbitSegments);
+                    Assert.Equal(0, EdgeHoles(drawn));
+                }
+            Assert.True(recordedHoles >= 3 * 2, "the flight has no such hole to close: " + recordedHoles);
+        }
+
+        private static int EdgeHoles(IReadOnlyList<OrbitSegment> list)
+            => Enumerable.Range(1, Math.Max(0, list.Count - 1)).Count(i =>
+                list[i].bodyName != list[i - 1].bodyName && list[i].startUT > list[i - 1].endUT);
+
+        // catches: an orbit drawn on over a burn or a wide unrecorded part, and the recording's own list changed.
+        [Fact]
+        public void OnlyAHoleOfAFrameAtASpheresEdge_IsClosed()
+        {
+            OrbitSegment Orbit(string body, double from, double to) => new OrbitSegment { bodyName = body, startUT = from, endUT = to };
+            var list = new List<OrbitSegment>
+            {
+                Orbit("Bop", 0.0, 10.0), Orbit("Bop", 10.02, 20.0), Orbit("Jool", 20.02, 30.0), Orbit("Sun", 31.0, 40.0), Orbit("Kerbin", 40.0, 50.0),
+            };
+            List<OrbitSegment> closed = TrajectoryMath.CloseEdgeHoles(list);
+            Assert.Equal(new[] { 10.0, 20.02, 30.0, 40.0, 50.0 }, closed.Select(s => s.endUT));
+            Assert.Equal(new[] { 0.0, 10.02, 20.02, 31.0, 40.0 }, closed.Select(s => s.startUT));
+            Assert.Equal(20.0, list[1].endUT);
+            Assert.Same(closed, TrajectoryMath.CloseEdgeHoles(closed));
+            Assert.Null(TrajectoryMath.CloseEdgeHoles(null));
+        }
+
+        // catches: the samples in that hole left at the recorded place, for whoever draws the ship by its samples.
+        [Fact]
+        public void TheSamplesAtTheMoonsEdge_AreOnTheAimedCoast()
+        {
+            LoopFlight f = Play(FromBop);
+            Recording ship = f.Committed.First(r => r.OrbitSegments.Any(s => s.bodyName == "Jool"));
+            TrajectoryPoint[] edge = ship.Points.Where(p => p.bodyName == "Jool").ToArray();
+            Assert.True(edge.Length >= 2);
+            TrajectoryMath.BoundaryFrame.BodyRotation jool = ((IStationGeometrySource)world.Bodies).BodyRotationOf("Jool").Value;
+            for (long k = 1; k < 4; k++)
+            {
+                AimedMoonExit exit = f.Unit.MoonLaunch.Turns.For(k).Exit;
+                OrbitSegment coast = exit.Segments(ship.RecordingId, ship.OrbitSegments).First(s => s.bodyName == "Jool");
+                Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(coast, jool.GravParameter, out TwoBodyOrbit orbit));
+                TrajectoryPoint[] drawn = exit.Points(ship.RecordingId, ship.Points).Where(p => p.bodyName == "Jool").ToArray();
+                for (int i = 0; i < edge.Length; i++)
+                {
+                    Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                        orbit.GetPositionAtUT(edge[i].ut), jool, edge[i].ut, out double lat, out double lon, out double alt));
+                    Assert.Equal((lat, lon, alt), (drawn[i].latitude, drawn[i].longitude, drawn[i].altitude));
+                }
+            }
+        }
+
+        // The windows ask Bop for every direction, and its own speed changes by a quarter on the way round: the step
+        // at its edge reaches 0.87 of the ship's speed there.
+        // catches: one launch in three from Bop to Dres left on a whole orbit, with a jump of one sphere.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void FromBopToDres_EveryLaunchIsAimed(bool fromGround)
+        {
+            LoopFlight f = PlayWith(world, FlightForge.Forge(world, ForgedFlights.FromUT,
+                fromGround ? Stop.Ground("Bop", waitSeconds: 60.0) : Stop.Orbit("Bop", 40e3, 2), Stop.Orbit("Dres", 60e3, 2)));
+            AimOf(f);
+            double most = 0.0;
+            for (long k = 0; k < 40; k++)
+            {
+                MoonWindowTurn turn = f.Unit.MoonLaunch.Turns.For(k);
+                Assert.True(turn.Decline != MoonLaunchAim.ReasonTooDear, "launch " + k + ": " + turn.Decline);
+                // From the ground launch 17 finds no flight time at all.
+                if (turn.Decline == null)
+                    most = Math.Max(most, turn.Exit.AimOf(0).EdgeStep);
+                else
+                    Assert.Equal(17, k);
+            }
+            Assert.InRange(most, MoonBends.MaxEdgeStep, MoonLaunchAim.MaxEdgeStep);
+        }
+
+        // A window without an aimed way out keeps its aimed arrival: neither path turns with the other there.
+        // catches: a landing that begins beside the path to it because the ship left its moon on a whole orbit.
+        [Fact]
+        public void AWindowOnAWholeOrbit_StillArrivesAtItsLandingPlace()
+        {
+            LoopFlight f = PlayWith(world, FlightForge.Forge(world, ForgedFlights.FromUT,
+                Stop.Orbit("Bop", 40e3, 2), Stop.Ground("Duna", waitSeconds: 60.0)));
+            AimOf(f);
+            ReaimMissionPlan plan = f.Unit.ReaimPlan.Value;
+            ReaimWindowPlanner.ReaimWindowSchedule whole = MoonLaunchPlanner.OnWholeOrbits(f.Unit.ReaimSchedule.Value);
+            whole = MoonLaunchPlanner.WithTurns(whole, whole.MoonLaunch.TurnsFrom(whole.FirstDepartureUT,
+                (ut, fixedExit) => new MoonTurnAnswer { Decline = "no-way-out" }, plan.MoonAim));
+            Recording ship = f.Committed[f.Unit.TransferMemberIndex];
+            int landings = 0;
+            for (long k = 0; k < 8; k++)
+            {
+                lines.Clear();
+                ReaimPlaybackResolver.Shared.ResetForTesting();
+                ReaimPlaybackResolver.Shared.ResolveForFrame(
+                    ReaimMemberKey.Compute(ship.RecordingId, ship.OrbitSegments, plan, whole), ship, plan, whole, k, out _);
+                Assert.Contains(lines, l => l.Contains("reason=no-way-out"));
+                Assert.DoesNotContain(lines, l => l.Contains("landing place:") && l.Contains("why=departure-"));
+                landings += lines.Count(l => l.Contains("landing place:") && l.Contains("way=arrives-later"));
+            }
+            Assert.True(landings > 0, string.Join("\n", lines));
         }
 
         // catches: committed recordings changed by a launch, and a recording that takes no part drawn from a copy.
@@ -162,8 +284,12 @@ namespace Parsek.Tests
                 Assert.Null(t.Decline);
                 Assert.InRange(asked, 1, 7);
                 Assert.Equal(Solve(whole + t.ShiftSeconds).PsiDeg, t.TurnDegrees, 9);
-                // Half an orbit of the moon from the best day at most, but for the settling.
-                Assert.InRange(Math.Abs(t.ShiftSeconds), 0.0, 0.55 * lap);
+                // Never more than half a lap from the best day: launches further apart from theirs may overlap.
+                Assert.InRange(Math.Abs(t.ShiftSeconds), 0.0, 0.5 * lap + 1.0);
+                double off = 0.3 * lap;
+                t = aim.Settle(whole, off, 0.0, Solve);
+                Assert.InRange(Math.Abs(t.ShiftSeconds + off), 0.0, 0.5 * lap + 1.0);
+                t = aim.Settle(whole, 0.0, 0.0, Solve);
                 // Pol goes round once a lap, so the launch moves with the turn; its oval makes the rest.
                 Assert.InRange(Math.Abs(OrbitArrivalTurn.Wrap180(360.0 * t.ShiftSeconds / lap - t.TurnDegrees)), 0.0, 45.0);
             }

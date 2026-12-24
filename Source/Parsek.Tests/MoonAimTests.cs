@@ -223,7 +223,7 @@ namespace Parsek.Tests
         {
             at = MoonSystemBodies.WithOuterPlanets();
             Loop loop = Fly(new MoonFlight(at, moon) { FromGround = fromGround, Lands = lands, ComesBack = true, LandsHome = fromGround });
-            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.BurnLimit ?? 0.0);
+            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.Limit.BurnMetersPerSecond ?? 0.0);
         }
 
         // A flight that begins at the moon, on its ground or in low orbit there.
@@ -235,7 +235,7 @@ namespace Parsek.Tests
             var flight = new MoonFlight(at, moon) { Lands = fromGround, ComesBack = true, LandsHome = toGround };
             Recording ship = flight.Build();
             Loop loop = Fly(flight, MoonFlight.Part(ship, "back", 77u, flight.DownUT, ship.EndUT));
-            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.BurnLimit ?? 0.0);
+            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.Limit.BurnMetersPerSecond ?? 0.0);
         }
 
         private static Recording Dropped(Recording stage)
@@ -260,7 +260,7 @@ namespace Parsek.Tests
             Loop loop = Fly(flight, ship,
                 Dropped(MoonFlight.Part(ship, "tank", 11u, flight.LeaveUT - 500.0, flight.LeaveUT - 1.0)),
                 Dropped(MoonFlight.Part(ship, "stage", 12u, parting, ship.EndUT - 3000.0)));
-            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.BurnLimit ?? 0.0);
+            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.Limit.BurnMetersPerSecond ?? 0.0);
             Assert.Equal(new[] { 4242u, 12u }, loop.Moon.Bends.All.Select(b => b.Ship).OrderByDescending(p => p));
             Assert.All(loop.Moon.Bends.All, b => Assert.True(b.StartUT >= parting));
         }
@@ -281,6 +281,38 @@ namespace Parsek.Tests
             Loop loop = Fly(flight, ship, Dropped(beside));
             Assert.Null(loop.Moon);
             Assert.Contains("cannot be aimed", Why());
+        }
+
+        // catches: the map icon of a ship on its way back drawn for one frame at the recorded edge of the moon's space.
+        [Theory]
+        [InlineData("Minmus")]
+        [InlineData("Gilly")]
+        public void AtTheMoonsEdge_OneOrbitIsDrawnUpToTheNext(string moon)
+        {
+            var flight = new MoonFlight(at, moon) { ComesBack = true };
+            Recording ship = flight.Build();
+            int holes = 0;
+            for (int i = 1; i < ship.OrbitSegments.Count; i++)
+                if (ship.OrbitSegments[i].bodyName != ship.OrbitSegments[i - 1].bodyName)
+                {
+                    // As the recorder leaves it: the older orbit ends a physics frame early.
+                    OrbitSegment before = ship.OrbitSegments[i - 1];
+                    before.endUT = ship.OrbitSegments[i].startUT - 0.02;
+                    ship.OrbitSegments[i - 1] = before;
+                    holes++;
+                }
+            Assert.True(holes >= 2);
+            Loop loop = Fly(flight, ship);
+            Assert.True(loop.Moon?.Bends != null, Why());
+            List<double> launches = Launches(loop, 6);
+            foreach (double launch in launches)
+            {
+                Assert.True(loop.Moon.TryGetAimedSegments(ship.RecordingId, ship.OrbitSegments,
+                    launch - loop.Unit.SpanStartUT, out List<OrbitSegment> drawn, out _));
+                for (int i = 1; i < drawn.Count; i++)
+                    if (drawn[i].bodyName != drawn[i - 1].bodyName)
+                        Assert.Equal(drawn[i].startUT, drawn[i - 1].endUT);
+            }
         }
 
         // catches: one launch's coasts drawn for another. Two copies of one flight are each aimed at where the
@@ -328,7 +360,7 @@ namespace Parsek.Tests
             Assert.Equal(asLoop, Launches(loop, 30));
             Assert.True(loop.Unit.Launches.TryGetEventUT(7, route.RecordedDockUT, out double dock));
             Assert.Equal(asLoop[7] + route.RecordedDockUT - loop.Unit.SpanStartUT, dock, 3);
-            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon.Bends.BurnLimit);
+            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon.Bends.Limit.BurnMetersPerSecond);
         }
 
         // catches: a lander that parted from its ship drawn on the recorded coast on the map and on the aimed

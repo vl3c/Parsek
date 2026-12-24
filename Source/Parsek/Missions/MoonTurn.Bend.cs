@@ -83,7 +83,7 @@ namespace Parsek
                 : new LoopPathTurn(shares, turn.followsMoon ? turn.OverMeanTurn : (Func<double, double>)null);
             turn.bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
-                moonReachMeters, MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed),
+                moonReachMeters, new MoonBends.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
                 turn.PlaceOnLap, out reason);
             if (turn.bends == null)
                 return null;
@@ -146,7 +146,7 @@ namespace Parsek
             {
                 moon.GetStateAtUT(bends.All[i].CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
                 if (!bends.All[i].TryAim(pathTurn, moonSideTurn, position, velocity, out result[i])
-                    || !MoonBends.Allows(result[i], bends.BurnLimit))
+                    || !bends.Limit.Allow(result[i]))
                     return null;
             }
             return result;
@@ -166,11 +166,11 @@ namespace Parsek
                 {
                     PlaceOnLap(bends.All[b].CrossingUT, share, out Vector3d position, out Vector3d velocity, out double turn);
                     edgeSteps[i] = bends.All[b].TryAim(turn, turn, position, velocity, out MoonBend.Aim aim)
-                        && MoonBends.Allows(aim, bends.BurnLimit) ? Math.Max(edgeSteps[i], aim.EdgeStep) : double.PositiveInfinity;
+                        && bends.Limit.Allow(aim) ? Math.Max(edgeSteps[i], aim.EdgeStep) : double.PositiveInfinity;
                 }
             }
             bool Allowed(int cell, double apart) => edgeSteps[cell]
-                + (touchesMoon ? 2.0 * Math.Abs(Math.Sin((apart - ahead[cell]) / 2.0)) : 0.0) <= MoonBends.MaxEdgeStep;
+                + (touchesMoon ? 2.0 * Math.Abs(Math.Sin((apart - ahead[cell]) / 2.0)) : 0.0) <= bends.Limit.EdgeStep;
             if (AnyTime)
             {
                 int good = 0;

@@ -555,7 +555,7 @@ namespace Parsek.Reaim
                 for (int s = 0; s < segments.Count; s++)
                     segs.Add(groundTailBody != null && IsGroundTailSegment(segments[s], groundTailBody)
                         ? segments[s] : TurnIfTarget(segments[s], bodies, psiDeg, launchTurnAxis));
-            result.Segments = segs;
+            result.Segments = TrajectoryMath.CloseEdgeHoles(segs);
 
             bool shift = bodyFixedTurnDeg != 0.0;
             if (sections != null && SectionsNeedTurn(sections, bodies, shift))

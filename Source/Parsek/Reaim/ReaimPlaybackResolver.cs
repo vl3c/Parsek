@@ -592,6 +592,7 @@ namespace Parsek.Reaim
                             out thrustTurn, out arrivesLaterSeconds);
                         if (built == null)
                             built = TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg);
+                        built = TrajectoryMath.CloseEdgeHoles(built);
                     }
                 }
             }

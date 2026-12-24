@@ -50,9 +50,11 @@ namespace Parsek.Reaim
                 engaged = ApplyDepartureTurn(memberId, windowIndex, plan, schedule, launchBody, targetBody,
                     departureUT, tofSeconds, prograde, usedCandidateIndex, centreTiltRepinned, ref decline,
                     ref aimed, ref transfer, ref chainDeg, ref entryUT, ref launchDeg, psiDeg);
-            // A departure this window would turn otherwise is not given up for the arrival.
+            // A departure this window would turn otherwise is not given up for the arrival. One that stays on a
+            // whole orbit of its moon turns with neither path.
             if (aimed.DepartureDecline != null && OrbitDepartureTurn.IsSwitchOn
-                && OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, windowIndex) == null)
+                && OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, windowIndex) == null
+                && schedule.MoonLaunch?.Turns?.For(windowIndex).Decline == null)
                 why = "departure-" + aimed.DepartureDecline;
             else if (decline != null)
                 why = decline;

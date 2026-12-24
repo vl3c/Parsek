@@ -33,6 +33,24 @@ namespace Parsek
         private const int JointsPerOrbit = 12;
         private const int LapSamples = 24;
 
+        /// <summary>What a launch may cost a ship: its burn on the way (m/s), and its step at the moon's edge as
+        /// a share of its speed there.</summary>
+        internal readonly struct Limits
+        {
+            public readonly double BurnMetersPerSecond;
+            public readonly double EdgeStep;
+
+            internal Limits(double burnMetersPerSecond, double edgeStep = MaxEdgeStep)
+            {
+                BurnMetersPerSecond = burnMetersPerSecond;
+                EdgeStep = edgeStep;
+            }
+
+            /// <summary>Whether a launch may fly this coast. Pure.</summary>
+            internal bool Allow(in MoonBend.Aim aim)
+                => aim.BurnMetersPerSecond <= BurnMetersPerSecond && aim.EdgeStep <= EdgeStep;
+        }
+
         /// <summary>Where the moon is when a ship passes its edge, and how far the path is turned then.</summary>
         internal delegate void PlaceOnLap(
             double crossingUT, double shareOfLap, out Vector3d position, out Vector3d velocity, out double turnRadians);
@@ -45,7 +63,7 @@ namespace Parsek
         }
 
         public IReadOnlyList<MoonBend> All => bends;
-        public double BurnLimit { get; private set; }
+        public Limits Limit { get; private set; }
 
         private readonly List<MoonBend> bends = new List<MoonBend>();
         private readonly Dictionary<string, Drawn> drawnBy = new Dictionary<string, Drawn>(StringComparer.Ordinal);
@@ -89,7 +107,7 @@ namespace Parsek
         /// </summary>
         internal static MoonBends TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double planetGravParameter,
-            Func<string, double> gravParameterOf, double moonReachMeters, double burnLimit, PlaceOnLap place,
+            Func<string, double> gravParameterOf, double moonReachMeters, Limits limit, PlaceOnLap place,
             out string reason, double clearRadius = double.PositiveInfinity)
         {
             reason = null;
@@ -108,7 +126,7 @@ namespace Parsek
             foreach (List<ShipOrbit> list in orbits.Values)
                 list.Sort((a, b) => a.Segment.startUT.CompareTo(b.Segment.startUT));
 
-            var result = new MoonBends { BurnLimit = burnLimit };
+            var result = new MoonBends { Limit = limit };
             foreach (MoonTrip.Crossing crossing in trip.ShipCrossings)
             {
                 if (result.bends.Exists(b => b.Ship == crossing.Ship
@@ -120,7 +138,7 @@ namespace Parsek
                     reason = "a ship passes the moon's edge without a recorded orbit on both sides";
                 else
                     bend = Aimed(crossing, ship, before, orbits, flown, beside, result.bends, planetGravParameter,
-                        moonReachMeters, burnLimit, place, clearRadius, out reason);
+                        moonReachMeters, limit, place, clearRadius, out reason);
                 if (bend == null)
                     return null;
                 result.bends.Add(bend);
@@ -206,7 +224,7 @@ namespace Parsek
         private static MoonBend Aimed(
             in MoonTrip.Crossing crossing, List<ShipOrbit> ship, int before,
             Dictionary<uint, List<ShipOrbit>> orbits, Dictionary<uint, List<KeyValuePair<double, double>>> flown,
-            List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, double burnLimit, PlaceOnLap place, double clearRadius, out string reason)
+            List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, Limits limit, PlaceOnLap place, double clearRadius, out string reason)
         {
             bool arrives = !ship[before].AtMoon;
             ShipOrbit atPlanet = ship[arrives ? before : before + 1], atMoon = ship[arrives ? before + 1 : before];
@@ -254,7 +272,7 @@ namespace Parsek
                     var bend = new MoonBend(crossing.Ship, arrives, crossing.UT, jointUT, gravParameter,
                         jointPosition, jointVelocity, edgePosition, edgeVelocity) { ClearRadius = clearRadius };
                     if (!bend.TryAim(0.0, 0.0, moonPosition, MoonVelocity(place, crossing.UT), out MoonBend.Aim aim)
-                        || !Allows(aim, burnLimit))
+                        || !limit.Allow(aim))
                         continue;
                     any = true;
                     int good = 0;
@@ -262,7 +280,7 @@ namespace Parsek
                     for (int k = 0; k < LapSamples; k++)
                     {
                         place(crossing.UT, k / (double)LapSamples, out Vector3d at, out Vector3d moving, out double turn);
-                        if (!bend.TryAim(turn, turn, at, moving, out aim) || !Allows(aim, burnLimit))
+                        if (!bend.TryAim(turn, turn, at, moving, out aim) || !limit.Allow(aim))
                             continue;
                         good++;
                         burns += aim.BurnMetersPerSecond;
@@ -279,7 +297,7 @@ namespace Parsek
                     break;
             }
             reason = best != null ? null
-                : "the coast to the moon cannot be aimed for " + Text(burnLimit) + " m/s or less";
+                : "the coast to the moon cannot be aimed for " + Text(limit.BurnMetersPerSecond) + " m/s or less";
             if (best != null)
                 best.DearestBurn = dearest;
             return best;
@@ -290,10 +308,6 @@ namespace Parsek
             place(crossingUT, 0.0, out _, out Vector3d velocity, out _);
             return velocity;
         }
-
-        /// <summary>Whether a launch may fly this coast. Pure.</summary>
-        internal static bool Allows(in MoonBend.Aim aim, double burnLimit)
-            => aim.BurnMetersPerSecond <= burnLimit && aim.EdgeStep <= MaxEdgeStep;
 
         // When another ship of the flight starts or ends beside this one: their paths part or meet there, so
         // this one's must still, or again, be the recorded one.

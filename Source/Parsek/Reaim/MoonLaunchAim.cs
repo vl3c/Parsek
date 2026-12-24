@@ -124,9 +124,12 @@ namespace Parsek.Reaim
         private const int SamplesPerTurn = 48;
         private const int MaxSamples = 1440;
         /// <summary>What a course change may cost, as a share of the ship's speed at the planet's edge: about 45
-        /// degrees, like the step at the moon's (<see cref="MoonBends.MaxEdgeStep"/>). The launch it stands in for
-        /// leaves the moon where the moon is not.</summary>
-        internal const double MaxBurnShare = MoonBends.MaxEdgeStep;
+        /// degrees. A window has no other launch, and the one it stands in for leaves the moon where the moon is
+        /// not, so this is far above what a flight to a moon may pay (<see cref="MoonBends.BurnLimitFor"/>).</summary>
+        internal const double MaxBurnShare = 0.75;
+        /// <summary>The step at the moon's edge, as a share of the ship's speed there: 60 degrees. From Bop to
+        /// Dres it reaches 0.87, which is Bop's own stretched orbit.</summary>
+        internal const double MaxEdgeStep = 1.0;
 
         // A path this many planet radii out is clear of the planet and of any air.
         private const double ClearRadii = 2.0;
@@ -210,7 +213,7 @@ namespace Parsek.Reaim
                 path.GetStateAtUT(crossingUT + share * lapSeconds, out position, out velocity);
             }
             MoonBends bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
-                _ => moonGravParameter, moonReachMeters, MaxBurnShare * exitVelocity.magnitude, PlaceOnLap, out reason,
+                _ => moonGravParameter, moonReachMeters, new MoonBends.Limits(MaxBurnShare * exitVelocity.magnitude, MaxEdgeStep), PlaceOnLap, out reason,
                 ClearRadii * planet.Radius);
             return bends == null ? null
                 : new MoonLaunchAim(moon, planet, moonName, lapSeconds, groundDaySeconds, moonExitUT, bends);
@@ -229,10 +232,16 @@ namespace Parsek.Reaim
             MoonTurnAnswer answer = solveAt(wholeDepartureUT);
             for (int round = 0; round < MaxRounds && Turns(answer); round++)
             {
+                // Never further than half a lap from the best day: the cadence keeps room for that much
+                // (MoonLaunchTiming.SpreadOf), and two launches further apart from theirs would overlap.
+                double from = -offBestSeconds - 0.5 * lapSeconds, to = from + lapSeconds;
                 // Two times on the lap may cost the same: after the first rounds the search stays by the one it is on.
-                bool settling = round >= 2;
-                double next = Cheapest(answer.PsiDeg, wholeShiftSeconds,
-                    settling ? shift : -offBestSeconds, settling ? lapSeconds / 24.0 : 0.5 * lapSeconds);
+                if (round >= 2)
+                {
+                    from = Math.Max(from, shift - lapSeconds / 24.0);
+                    to = Math.Min(to, shift + lapSeconds / 24.0);
+                }
+                double next = Cheapest(answer.PsiDeg, wholeShiftSeconds, from, to);
                 if (double.IsNaN(next))
                     break;
                 bool settled = Math.Abs(next - shift) < SettledSeconds;
@@ -252,33 +261,31 @@ namespace Parsek.Reaim
         private static bool Turns(in MoonTurnAnswer a)
             => a.Decline == null && !double.IsNaN(a.PsiDeg) && !double.IsInfinity(a.PsiDeg);
 
-        // The cheapest launch time within reach of near; NaN when the ships can be aimed at none.
-        private double Cheapest(double psiDeg, double wholeShift, double near, double reach)
+        // The cheapest launch time from one shift to another; NaN when the ships can be aimed at none.
+        private double Cheapest(double psiDeg, double wholeShift, double from, double to)
         {
             double turns = double.IsNaN(groundDaySeconds)
                 ? 1.0 : Math.Max(1.0, Math.Abs(lapSeconds / groundDaySeconds - 1.0));
-            int samples = (int)Math.Min(MaxSamples, Math.Ceiling(SamplesPerTurn * turns * (2.0 * reach / lapSeconds)));
+            int samples = (int)Math.Min(MaxSamples, Math.Ceiling(SamplesPerTurn * turns * ((to - from) / lapSeconds)));
             samples = Math.Max(samples, 8);
-            double step = 2.0 * reach / samples, best = double.NaN, least = double.PositiveInfinity;
-            for (int i = 0; i <= samples; i++)
+            double step = (to - from) / samples, best = double.NaN, least = double.PositiveInfinity;
+            void Try(double at)
             {
-                double at = near - reach + i * step, cost = Cost(psiDeg, wholeShift, at);
+                double cost = Cost(psiDeg, wholeShift, at);
                 if (cost < least)
                 {
                     least = cost;
                     best = at;
                 }
             }
+            for (int i = 0; i <= samples; i++)
+                Try(from + i * step);
             for (; !double.IsNaN(best) && step > 0.25 * SettledSeconds; step *= 0.5)
-                foreach (double at in new[] { best - 0.5 * step, best + 0.5 * step })
-                {
-                    double cost = Cost(psiDeg, wholeShift, at);
-                    if (cost < least)
-                    {
-                        least = cost;
-                        best = at;
-                    }
-                }
+            {
+                double middle = best;
+                Try(Math.Max(from, middle - 0.5 * step));
+                Try(Math.Min(to, middle + 0.5 * step));
+            }
             return best;
         }
 
@@ -314,7 +321,7 @@ namespace Parsek.Reaim
             moon.GetStateAtUT(Bends.All[bend].CrossingUT + shift, out Vector3d position, out Vector3d velocity);
             return Bends.All[bend].TryAim(psiDeg * Math.PI / 180.0,
                     MoonSideDegrees(psiDeg, wholeShift + shift) * Math.PI / 180.0, position, velocity, out aim)
-                && MoonBends.Allows(aim, Bends.BurnLimit);
+                && Bends.Limit.Allow(aim);
         }
 
         private double MoonSideDegrees(double psiDeg, double launchShift)
@@ -326,7 +333,8 @@ namespace Parsek.Reaim
             yield return lapSeconds;
             yield return groundDaySeconds;
             yield return exitUT;
-            yield return Bends.BurnLimit;
+            yield return Bends.Limit.BurnMetersPerSecond;
+            yield return Bends.Limit.EdgeStep;
             foreach (MoonBend b in Bends.All)
             {
                 yield return b.StartUT;
