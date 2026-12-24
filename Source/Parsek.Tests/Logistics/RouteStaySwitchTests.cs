@@ -16,7 +16,7 @@ namespace Parsek.Tests.Logistics
     /// and 162.74 s after a launch, cut run 116.02 s with docks 44.38 and 116.02 s after it.
     /// </summary>
     [Collection("Sequential")]
-    public class RouteStaySwitchTests : IDisposable
+    public partial class RouteStaySwitchTests : IDisposable
     {
         private const double Recorded = 162.74;
         private const double Cut = 116.02;

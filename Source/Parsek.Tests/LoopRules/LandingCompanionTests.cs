@@ -18,7 +18,7 @@ namespace Parsek.Tests.LoopRules
     public class LandingCompanionTests : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
-        private const uint MatePid = 2710599000u;
+        internal const uint MatePid = 2710599000u;
 
         private readonly ITestOutputHelper output;
         private readonly LoopWorld world;

@@ -50,7 +50,7 @@ namespace Parsek
                     : !LandingFits(span - GhostPlaybackLogic.TotalCutLength(cuts),
                         landing.AlignPeriodSeconds, launchHoldPeriodSeconds, effectiveCadence, roomToWaitAtTarget) ? "no-room"
                     : null;
-                if (keep == null && landing.HasDestinationCut)
+                if (keep == null && cuts.Exists(c => c.StartUT >= plan.RecordedArrivalUT))
                     GhostPlaybackLogic.DecideArrivalCutShift(cuts, plan.RecordedArrivalUT, plan.TargetBody,
                         parkingTriggerTimesArrival, true, committed, memberIndices, bodyInfo.ReferenceBodyName,
                         out double _, out keep, landingUT);
