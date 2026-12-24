@@ -15,7 +15,7 @@ install `test career` save (KSP 1.12.5), reset per the M-B3 operator checklist i
 Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject/Settings.cfg`
 (the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
 `mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack`,
-`satellite-carrier-lko`, `docked-pair-one-key-lko`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
+`satellite-carrier-lko`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
 tech beyond the mode default `start` node, all facilities at level 0, no Parsek footprint
@@ -830,6 +830,15 @@ names the leaving ship `Docked Kerbal X`. Built and drift-gated by
 `harness/tools/build_docked_pair_one_key_lko.py` (`--check`) and
 `harness/lib/test_docked_pair_one_key_lko.py`; no `AddOns/`. Host of
 `DKN-9-one-key-decouple-and-undock`.
+
+## eva2-lko-descent (GAME Mode = SANDBOX, derived from eva2-lko-crewed)
+
+The source's `Kerbal X` (pid 3620499050, 28 parts, active) and its crewless `Kerbal X Probe`
+(pid 2614652043) 60 m ahead of it, both on a 100 x 30 km ellipse on the way down: 84 km at the save
+UT 421.19, 70 km at UT 546.2. The other seat holds engineer Bill Kerman in place of Bob, with an
+empty inventory. Built and drift-gated by `harness/tools/build_eva2_lko_descent.py` (`--check`)
+and `harness/lib/test_eva2_lko_descent.py`; no `AddOns/`. Host of
+`EVA-25-cut-keeps-removed-part-off`.
 
 ## kerbin-splashdown-pod-in-air / kerbin-splashdown-pod-suborbital (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
 
