@@ -12,17 +12,18 @@ namespace Parsek
         // them from the unit.
         private static LandingTurnHold.Terms LandingHoldTerms(
             in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds, MoonLaunchTiming moonLaunch,
-            bool atAMoon, MoonArrivalAim aim, double groundDaySeconds)
+            bool atAMoon, in ClockOfTheTurn clock,
+            double firstArrivalShiftSeconds)
             => new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = hold.HoldSeconds,
                 CadenceSeconds = cadenceSeconds,
                 TargetDaySeconds = hold.AlignPeriodSeconds,
                 IsMoonOrbit = atAMoon,
-                GroundDaySeconds = groundDaySeconds,
-                FirstLaterSeconds = hold.FirstLaterSeconds,
-                ClockDegreesOf = aim == null ? (Func<double, double>)null : aim.ClockDegrees,
-                PathDegreesOf = aim == null ? (Func<double, double>)null : aim.PathDegrees,
+                GroundDaySeconds = clock.GroundDaySeconds,
+                ClockDegreesOf = clock.DegreesOf,
+                PathDegreesOf = clock.PathDegreesOf,
+                FirstArrivalShiftSeconds = firstArrivalShiftSeconds,
                 WindowOffsetSeconds = moonLaunch == null ? (Func<long, double>)null : moonLaunch.DepartureOffsetSeconds,
             };
 
@@ -45,7 +46,7 @@ namespace Parsek
             {
                 ReaimPlaybackResolver.WindowDecision d = decisionOf(window);
                 double turned = d.Reaimed || !hold.TurnsWithoutAPath ? d.OrbitArrivalTurnDeg : hold.TurnWithoutAPath(window);
-                return hold.ClockDegreesOf == null ? turned : hold.ClockDegreesOf(turned);
+                return hold.ClockDegrees(window, turned);
             };
 
         /// <summary>

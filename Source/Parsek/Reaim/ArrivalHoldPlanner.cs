@@ -51,7 +51,6 @@ namespace Parsek.Reaim
             public uint AlignAnchorPid;         // the station's anchor vessel pid (logging); 0 for rotation
             public bool IsStationOnlyFallback;  // the ground under a landing after the dock is left out: no wait suits both
             public string AmberReason;          // D8 fail-closed surface (UI arrival amber); null when none
-            public double FirstLaterSeconds;    // moon holds: the first arrival past the recorded one, before the hold
 
             // JOINT hold (D8 landing+station, the post-M4c SolveArrivalWindow wiring). When
             // IsJointHold is true the loop clock's per-loop hold stays station-lattice-exact
@@ -775,7 +774,6 @@ namespace Parsek.Reaim
             config.ConfigMoonCount = destSet.ConstrainedMoonCount;
             config.ConfigAlignedWindowHorizon = horizon;
             config.ConfigFirstWindowResidualSeconds = solve.ResidualSeconds;
-            config.FirstLaterSeconds = liveEntryUT - recordedArrivalUT;
             return config;
         }
 

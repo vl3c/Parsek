@@ -28,10 +28,6 @@ namespace Parsek.Reaim
             /// its ground does not keep step with its lap; else 0 and any turn has the ground in place.</summary>
             public double GroundDaySeconds;
 
-            /// <summary>How much later than the recorded arrival the unit's first unturned one comes, before any
-            /// wait. Only read with <see cref="GroundDaySeconds"/>.</summary>
-            public double FirstLaterSeconds;
-
             /// <summary>Only some turns have the landing place under the ship (<see cref="TurnsOntoItsGround"/>).</summary>
             internal bool GroundTurnsByItself => Usable && GroundDaySeconds != 0.0;
 
@@ -42,7 +38,7 @@ namespace Parsek.Reaim
                 var turns = new List<double>();
                 if (!GroundTurnsByItself)
                     return turns;
-                double later = LaterSeconds(window), unturned = HoldSeconds(window), lap = TargetDaySeconds;
+                double later = ArrivalShiftSeconds(window), unturned = HoldSeconds(window), lap = TargetDaySeconds;
                 int looks = (int)Math.Ceiling(Math.Max(LooksPerLap, LooksPerTurn * Math.Abs(lap / GroundDaySeconds)));
                 double from = 0.0, missFrom = MissAfter(this, 0.0);
                 for (int i = 1; i <= looks; i++)
@@ -89,9 +85,6 @@ namespace Parsek.Reaim
                 List<double> turns = GroundTurnsByItself ? TurnsOntoItsGround(window) : null;
                 return turns?.Count > 0 ? turns[0] : GroundTurn(window);
             }
-
-            private double LaterSeconds(long window)
-                => FirstLaterSeconds + window * CadenceSeconds + (WindowOffsetSeconds == null ? 0.0 : WindowOffsetSeconds(window));
 
             // How far the ground has gone round past the turn of the path, degrees either side of 0.
             private double GroundMiss(double laterSeconds, double psiDeg)
