@@ -686,7 +686,8 @@ namespace Parsek
                     mission, committed, memberIndices, launch.Reaim, launch.LoiterCuts, launch.ArrivalHold,
                     launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT),
                 earlierRun: timing.EarlierRun,
-                leavesOutBases: departureExtraction.BasesLeftOut > 0 || stationLock.BasesLeftOut > 0);
+                leavesOutBases: (departureExtraction.BasesLeftOut > 0 && departureExtraction.Constraints.Count > 0)
+                    || stationLock.BasesLeftOut > 0);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
