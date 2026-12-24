@@ -5,7 +5,8 @@ tier = "operator"
 # IR-17: A SUPPLY ROUTE FROM KERBIN'S GROUND TO A STATION ROUND MINMUS DELIVERS TWICE, AND THE FIRST
 # DOCK IS WATCHED FROM THE STATION (todo ROUTES-FINISH-1-0-6 B7, plan T5.7b).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24. First flight `2026-12-24_1042` INVALID(driver-gate): the save's flight was not sealed,
+# so no route could be made of it; the SealSlot step is the fix. No delivery has been seen yet.
 #
 # WHAT IS NEW HERE. IR-5 pins a delivery to the Mun, whose orbit is round and level. Minmus goes round
 # at a tilt of 6 degrees, 25 times slower than Kerbin turns, and no lane delivers there. The route is
@@ -17,7 +18,7 @@ tier = "operator"
 # Its full tank is emptied to 300 of 720 LiquidFuel, or no run would have room.
 #
 # THE DRIVE:
-#   1. LoadGame on the station, make and start the route, Space Center, warp to 1,357,000.
+#   1. LoadGame on the station, seal its flight, make and start the route, Space Center, warp to 1,357,000.
 #   2. Save, load on the station, 10x to 1,357,316, 1x over the dock at 1,357,327.04.
 #   3. Space Center, warp to 2,435,200, past the dock at 2,435,113.88.
 #
@@ -40,7 +41,7 @@ tier = "operator"
 #     once. 7 tight windows: recordings 16..16, cargo by `expect` reads, the counters exact. 8 tier
 #     operator (expected wall about 5 min). 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "IR-17 a supply route from Kerbin's ground to a station round Minmus delivers twice (plan T5.7b, todo ROUTES-FINISH-1-0-6 B7): on minmus-station-recorded the route is made in the game, its first dock at UT 1357327.04 is watched from the station and its second at 2435113.88 comes at warp; 60 LiquidFuel each time, to a station whose pid changed at the recorded undock. NEVER FLOWN."
+description = "IR-17 a supply route from Kerbin's ground to a station round Minmus delivers twice (plan T5.7b, todo ROUTES-FINISH-1-0-6 B7): on minmus-station-recorded the route is made in the game, its first dock at UT 1357327.04 is watched from the station and its second at 2435113.88 comes at warp; 60 LiquidFuel each time, to a station whose pid changed at the recorded undock. NOT GREEN YET."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route-delivery", "live-state", "warp", "minmus", "station", "IR-17", "pending-flight"]
 
@@ -64,6 +65,8 @@ steps = [
   { cmd = "SetSetting",             args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",             args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "3421361342", resources = "LiquidFuel", expect = "LiquidFuel:300", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  # The flight has two open rewind points, and no route is made of a flight that can be flown again.
+  { cmd = "SealSlot",               args = { tree = "bd38d22e72a24ab2ab7967b806b986c6" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand",           args = { action = "create", tree = "bd38d22e72a24ab2ab7967b806b986c6", name = "IR17 Fuel Run" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand",           args = { action = "activate", route = "IR17 Fuel Run" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",            args = { label = "ir17-active" }, expect = "OK" },
@@ -154,7 +157,7 @@ forbidden = [
 ]
 
 [runtime]
-# Two LoadGames 600 s, six warps of up to 300, two exits, two saves, a route create.
+# Two LoadGames 600 s, six warps of up to 300, two exits, two saves, a seal, a route create.
 budgetSeconds = 2700
 
 [retry]

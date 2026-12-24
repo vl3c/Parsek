@@ -40,7 +40,7 @@ tier = "operator"
 #     reads, the counters exact. 8 tier operator (expected wall about 14 min).
 #     9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT FLOWN YET. IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 96453104.49 and 97430523.76); the Duna route on every second window delivers at 111640952.17, lets 131287213.58 go and delivers at 150933474.99. Tanks exact after each step."
+description = "NOT GREEN YET. IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 96453104.49 and 97430523.76); the Duna route on every second window delivers at 111640952.17, lets 131287213.58 go and delivers at 150933474.99. Tanks exact after each step."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "mun", "IR-18", "pending-flight"]
 
