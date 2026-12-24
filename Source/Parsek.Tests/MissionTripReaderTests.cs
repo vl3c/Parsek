@@ -197,6 +197,35 @@ namespace Parsek.Tests
             Assert.Null(trip.StartStation);
         }
 
+        // A flight that begins in space and docks with a station in orbit first starts there for a loop's
+        // timing. A dock back there later is then a way back, not a stop at another station.
+        [Fact]
+        public void FromItsFirstStation_IsOnlyForAFlightThatBeginsInSpaceAndLeavesOneInOrbit()
+        {
+            MissionTrip Trip(MissionTripStart start, bool onGround = false, double undockUT = 200)
+            {
+                var trip = new MissionTrip { Start = start, Problem = "p" };
+                trip.AddStop(1u, null, 100, onGround);
+                trip.AddStop(2u, null, 300, false);
+                trip.AddStop(1u, null, 500, false);
+                trip.Stops[0].UndockUT = undockUT;
+                return trip;
+            }
+            MissionTrip read = Trip(MissionTripStart.Space), from = read.FromFirstStation();
+            Assert.Equal(MissionTripStart.Station, from.Start);
+            Assert.Equal((1u, 100.0, 200.0), (from.StartFocus.StationPid, from.StartDockFocus.DockUT, from.StartFocus.DockUT));
+            Assert.Equal((2u, 500.0), (from.DestinationFocus.StationPid, from.ReturnDockUT));
+            Assert.Equal((-1, "p"), (from.NextStationIndex, from.Problem));
+            Assert.Same(from, from.FromFirstStation());
+            Assert.Equal(3, read.Stops.Count);
+            foreach (MissionTrip same in new[]
+            {
+                Trip(MissionTripStart.Ground), Trip(MissionTripStart.Unknown), Trip(MissionTripStart.Space, onGround: true),
+                Trip(MissionTripStart.Space, undockUT: double.NaN), new MissionTrip { Start = MissionTripStart.Space },
+            })
+                Assert.Same(same, same.FromFirstStation());
+        }
+
         [Fact]
         public void DrawnUntilBeforeTheDock_HasNoStop()
         {

@@ -1180,6 +1180,30 @@ namespace Parsek.Tests
             Assert.True(GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(traj, 105.0));
         }
 
+        [Theory]
+        [InlineData(77u, true)]  // the far end of a chain as long as the tree is still reached
+        [InlineData(0u, false)]  // no loop anchor, and the parents point at each other: it must end
+        public void ShouldUseLoopAnchoredDebrisChain_WalksTheWholeTreeAndEndsOnACycle(
+            uint farLoopAnchor, bool expected)
+        {
+            var traj = MakeParentAnchoredDebrisWithRelativeSection();
+            RecordingTree tree = MakeDebrisChainTree(
+                ReferenceFrame.Relative, parentLoopAnchorVesselId: 0u);
+            // The walk follows each section's anchor: parent-rec -> loop-root-rec -> parent-rec.
+            TrackSection back = tree.Recordings["parent-rec"].TrackSections[0];
+            back.anchorRecordingId = "parent-rec";
+            tree.Recordings["loop-root-rec"] = new Recording
+            {
+                RecordingId = "loop-root-rec",
+                LoopAnchorVesselId = farLoopAnchor,
+                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                TrackSections = new List<TrackSection> { back },
+            };
+            RecordingStore.AddCommittedTreeForTesting(tree);
+
+            Assert.Equal(expected, GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(traj, 105.0));
+        }
+
         [Fact]
         public void ShouldUseLoopAnchoredDebrisChain_NonLoopParentWithLivePidRelativeSection_ReturnsFalse()
         {

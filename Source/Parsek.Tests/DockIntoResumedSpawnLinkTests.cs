@@ -392,6 +392,68 @@ namespace Parsek.Tests
             Assert.DoesNotContain("K-away", journey);
         }
 
+        // ---- the terminal spawn marks and the hold ghost ----
+
+        // The resumed recording's terminal spawn is the ship the dock absorbed. Unmarked, a rewind
+        // spawns that ship again beside the docked stack.
+        [Fact]
+        public void DockMergeAbsorbedLeaf_ResumedSpawn_MarkedOnlyWhenLinked()
+        {
+            var resumed = Rec("R-A", SpawnPid, 1000, 2000, G0);
+            resumed.SpawnedVesselPersistentId = SpawnPid;
+
+            // The mirror: a relaunch of the same craft shares the pid and has no link.
+            Assert.False(TreeCommitService.IsDockMergeAbsorbedLeaf(resumed, SpawnPid, G1, "STACK", out _));
+            LinkResume();
+            Assert.True(TreeCommitService.IsDockMergeAbsorbedLeaf(resumed, SpawnPid, G1, "STACK", out bool unique));
+            Assert.False(unique);
+            Assert.False(TreeCommitService.IsDockMergeAbsorbedLeaf(resumed, SpawnPid, GOther, "STACK", out _));
+        }
+
+        [Fact]
+        public void SupersededTerminalSpawn_ContinuedAfterAResume_MarkedOnlyWhenLinked()
+        {
+            var prior = Rec("R-A", SpawnPid, 1000, 2000, G0);
+            prior.TreeId = "tree-a";
+            prior.SpawnedVesselPersistentId = SpawnPid;
+            var continued = Rec("R-B", SpawnPid, 3000, 4000, G1);
+            continued.TreeId = "tree-b";
+            continued.TreeOrder = 1;
+
+            Assert.False(TreeCommitService.ShouldMarkSupersededTerminalSpawn(prior, continued, 3000, out _));
+            LinkResume();
+            Assert.True(TreeCommitService.ShouldMarkSupersededTerminalSpawn(
+                prior, continued, 3000, out string reason));
+            Assert.Equal("spawned-pid-match", reason);
+        }
+
+        // The held ship is the live vessel (G1); its recording (G0) already draws it.
+        [Fact]
+        public void HoldGhost_CoveredByTheResumedRecording_OnlyWhenLinked()
+        {
+            var recs = new List<Recording> { Rec("R-A", SpawnPid, 1000, 2000, G0) };
+
+            Assert.False(ClaimedVesselHoldGhost.CoveredByRecording(SpawnPid, G1, recs, 1500));
+            LinkResume();
+            Assert.True(ClaimedVesselHoldGhost.CoveredByRecording(SpawnPid, G1, recs, 1500));
+            Assert.False(ClaimedVesselHoldGhost.CoveredByRecording(SpawnPid, G1, recs, 2500));
+            Assert.False(ClaimedVesselHoldGhost.CoveredByRecording(SpawnPid, GOther, recs, 1500));
+        }
+
+        // The chain's map stand-in and the recording's own icon are the same ship.
+        [Fact]
+        public void ChainOwnRecording_ResumedSpawn_OnlyWhenLinked()
+        {
+            var chain = new GhostChain { OriginalVesselPid = SpawnPid, LaunchGuid = G1 };
+            var resumed = Rec("R-A", SpawnPid, 1000, 2000, G0);
+
+            Assert.False(ParsekFlightSpawnHost.IsChainOwnRecording(chain, null, resumed));
+            LinkResume();
+            Assert.True(ParsekFlightSpawnHost.IsChainOwnRecording(chain, null, resumed));
+            Assert.False(ParsekFlightSpawnHost.IsChainOwnRecording(
+                chain, null, Rec("R-X", SpawnPid, 1000, 2000, GOther)));
+        }
+
         // ---- helpers ----
 
         private static Recording Rec(string id, uint pid, double start, double end,

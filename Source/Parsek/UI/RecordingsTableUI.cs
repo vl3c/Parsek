@@ -526,6 +526,9 @@ namespace Parsek
 
         // Loop period editing — buffer used while text field is focused
         private int loopPeriodFocusedRi = -1;
+        // The recording the edit was opened on: a commit while the field is open can move the
+        // rows, and the typed period must never land on another recording.
+        private string loopPeriodEditRecordingId;
         private string loopPeriodEditText = "";
         private Rect loopPeriodEditRect;
 

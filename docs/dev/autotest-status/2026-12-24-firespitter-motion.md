@@ -1,0 +1,8 @@
+# Firespitter's flaps, slats, air brake and tilting engines: lanes PP-70 and PP-71
+
+PP-70 and PP-71 were authored 2026-12-24 and have not flown yet (PR 3708, todo FIRESPITTER-WINGS). The parity sweep gained a thirteenth family, `module-pose` (`design-part-ghost-parity.md` D.13), read from the recorder's own table: it presses each pose through the mod's own action. PP-70 photographs the motion, PP-71 the end poses, on `modded-planes`, source-filtered, report-only. The family is in `states=all` and `motion=all`: PP-31 plans seven more Firespitter cases on its next flight, no count pin and no armed baseline moves. A wing's duration follows the frame rate, so a duration difference there is read beside its `pose-frame-rate:` flag.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| PP-70-part-parity-firespitter-motion | operator (modded-planes, `eva2-lko-crewed`; tag `pending-flight`) | **AUTHORED 2026-12-24, NEVER FLOWN** (todo FIRESPITTER-WINGS). PP-15's shape: Firespitter's flap and slat (right and left wing), air brake, two tilting engines and stock control surfaces photographed through their motion beside their ghosts, one step. Requires a flap and an air brake case that reached its pose and wrote its event. Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
+| PP-71-part-parity-firespitter-states | operator (modded-planes, `eva2-lko-crewed`; tag `pending-flight`) | **AUTHORED 2026-12-24, NEVER FLOWN** (todo FIRESPITTER-WINGS). PP-31's shape: the end poses of PP-70's flap, slat, air brake and engines beside their ghosts, one step, the same two requirements. Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |

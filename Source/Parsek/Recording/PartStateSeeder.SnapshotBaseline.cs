@@ -206,6 +206,8 @@ namespace Parsek
             List<KeyValuePair<int, bool>> surfaceStates = null;
             bool? controlSurfaceDeployed = null;
             bool hasEarlierDeployableFamily = cargoBayClosedPosition.HasValue;
+            int firstDeployable = -1;
+            List<KeyValuePair<int, bool>> furtherDeployables = null;
 
             for (int i = 0; i < modules.Length; i++)
             {
@@ -342,11 +344,12 @@ namespace Parsek
                 // concrete subclasses (ModuleDeployableSolarPanel / Antenna / Radiator,
                 // plus any mod subclass). Match on the KEY rather than the class name so
                 // a differently-named subclass still resolves.
-                if (!baseline.deployableExtended.HasValue && !baseline.deployableBroken)
+                if (firstDeployable < 0)
                 {
                     string deployState = module.GetValue("deployState");
                     if (!string.IsNullOrEmpty(deployState))
                     {
+                        firstDeployable = i;
                         hasHandlerBesideBay = true;
                         hasEarlierDeployableFamily = true;
                         string trimmed = deployState.Trim();
@@ -370,10 +373,12 @@ namespace Parsek
                         // EXTENDING / RETRACTING remain mid-travel: no opinion, prefab stow stands.
                     }
                 }
-                else if (module.GetValue("deployState") != null)
+                else if (module.GetValue("deployState") is string furtherState)
                 {
-                    hasHandlerBesideBay = true;
-                    hasEarlierDeployableFamily = true;
+                    bool extended = string.Equals(furtherState.Trim(), "EXTENDED", StringComparison.OrdinalIgnoreCase);
+                    if (!extended && !string.Equals(furtherState.Trim(), "RETRACTED", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (furtherDeployables == null) furtherDeployables = new List<KeyValuePair<int, bool>>();
+                    furtherDeployables.Add(new KeyValuePair<int, bool>(i, extended));
                 }
             }
 
@@ -434,6 +439,13 @@ namespace Parsek
             // Several surfaces on one part: each starts where its own module was saved.
             if (!hasEarlierDeployableFamily && baseline.deployModuleStates == null && surfaceStates?.Count > 1)
                 baseline.deployModuleStates = surfaceStates;
+            // Several deployables on one part: the first under module 0, the index its events carry.
+            if (furtherDeployables != null && baseline.deployModuleStates == null && !modPosesInStockPlace)
+            {
+                if (baseline.deployableExtended.HasValue)
+                    furtherDeployables.Insert(0, new KeyValuePair<int, bool>(0, baseline.deployableExtended.Value));
+                baseline.deployModuleStates = furtherDeployables;
+            }
 
             return baseline.HasAnyBaseline ? baseline : null;
         }

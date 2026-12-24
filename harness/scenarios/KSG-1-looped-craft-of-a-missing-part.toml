@@ -1,0 +1,91 @@
+# =====================================================================================
+# KSG-1: AT THE SPACE CENTER A LOOPED CRAFT WHOSE ONLY PART IS GONE IS TRIED ONCE.
+#
+# WHAT IT PROVES (todo PAT-4, PROJECT-REVIEW-2026-12-22, fixed 2026-12-22). A recording whose
+# craft is made only of parts the install lacks (a removed part mod) can never get a ghost. Before
+# the fix the Space Center built it again on every frame of every lap. Now
+# `ParsekKSC.RememberFailedKscGhostBuild` remembers it by recording id until the committed list
+# changes or the scene reloads, and the other recordings play on.
+#
+# HOST: `gloops-airshow` (sandbox, UT 21.16) plus the `ksc-missing-part-loop` preset: two
+# recordings standing beside the Launch Pad, 8 s long, looped every 10 s from UT 22.16. "Removed
+# Mod Probe" has one part, `parsekTest.missingPart`, which no install has; "Ordinary Probe" is a
+# probe core. Neither has an end snapshot, so no real vessel comes of the first runs. 8 s in every
+# 10 keeps one ghost at a time per recording (the single-ghost path).
+#
+# TIMELINE: load into the Space Center, stay to UT 72 at 1x: laps start at 22, 32, 42, 52, 62, 72,
+# so the ordinary ghost changes laps at least three times whatever the load takes off the front.
+#
+# READ FROM THE CODE, NOT FLOWN: every token. `KscMissingPartLoop_OneProbeCannotBeBuilt_...`
+# holds the memo's line to the pattern below. GUESSED: that nothing changes the committed list
+# during the visit (a change allows one more try, by design, and would red the "twice" lines).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no host visits the Space Center with an unbuildable
+# recording; (2) one explicit-UT wait; (3) 50 s at 1x, the laps themselves; (4)(5) no flight;
+# (6) retry none; (7) counts exact; (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =====================================================================================
+schema = 1
+id = "KSG-1-looped-craft-of-a-missing-part"
+tier = "operator"
+description = "KSG-1 (todo PAT-4): two looped recordings beside the Launch Pad, one made only of a part no install has. Over several laps at the Space Center the unbuildable one is tried once and logged once, and the ordinary one's ghost is built on every lap."
+instanceProfile = "stock-minimal"
+tags = ["KSG-1", "ksc-scene", "ghost-build", "missing-part", "loop-playback", "injected-recordings", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "ksc-missing-part-loop"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },               expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ksg1-laps-${c0.count}" },                       expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "72", maxRate = "1" },                              expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ksg1-end" },                                    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "loadgame complete scene=SPACECENTER save=.* game-loaded=true expected=SpaceCenter",
+  "MISSIONMARK label=ksg1-laps-2 ",
+  # Tried once: nothing could be built, and it is remembered.
+  "Ghost build produced zero visuals for 'Removed Mod Probe' \\(parts=1\\)",
+  "Ghost #[0-9]+ \"Removed Mod Probe\" id=ksc-missing-part-loop-a: its build made no ghost \\(no part of it could be built, a removed part mod\\?\\); not built again until the committed list changes or the scene reloads; its end-of-flight vessel spawn is not affected \\(builds=1\\)",
+  # The other recording plays on: a new lap, a new ghost, three times over.
+  "(?s)MISSIONMARK label=ksg1-laps-2 (?:.*?Ghost #[0-9]+ \"Ordinary Probe\" cycle change [0-9]+.[0-9]+.*?Ghost #[0-9]+ \"Ordinary Probe\" spawned \\(engines=){3}.*?MISSIONMARK label=ksg1-end ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # THE DEFECT: built again.
+  "(?s)Ghost build produced zero visuals for 'Removed Mod Probe'.*Ghost build produced zero visuals for 'Removed Mod Probe'",
+  "(?s)\"Removed Mod Probe\" id=\\S+ its build made no ghost.*\"Removed Mod Probe\" id=\\S+ its build made no ghost",
+  "Ghost #[0-9]+ \"Removed Mod Probe\" spawned \\(",
+  "\"Ordinary Probe\" id=\\S+ its build made no ghost",
+  "Playback of one recording threw, contained",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

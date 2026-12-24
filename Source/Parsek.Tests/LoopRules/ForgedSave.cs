@@ -60,8 +60,6 @@ namespace Parsek.Tests.LoopRules
             using (LoopWorld world = World(preset))
             {
                 ForgedFlight f = Flight(preset, world);
-                if (IsOuterPlanets(preset) && f.Stations.Any(s => s.Body == "Eeloo"))
-                    throw new NotSupportedException("a live station at Eeloo, whose number the mod may change");
                 WriteSidecars(f, Path.Combine(saveDir, "Parsek", "Recordings"));
                 var tree = new ConfigNode("RECORDING_TREE");
                 f.Tree.Save(tree);
@@ -93,19 +91,25 @@ namespace Parsek.Tests.LoopRules
 
         private static void WriteSidecars(ForgedFlight f, string dir)
         {
-            Directory.CreateDirectory(dir);
             foreach (Recording r in f.Committed)
             {
-                // A ghost to look at. No vessel snapshot: the game puts no real ship at the end of a flight nobody flew.
                 bool station = f.Stations.Any(s => s.Pid == r.VesselPersistentId);
-                r.GhostVisualSnapshot = station ? StationVessel(f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
-                    : VesselSnapshotBuilder.FlatProbeLander(r.VesselName, r.VesselPersistentId).WithLaunchGuid(r.RecordedVesselGuid).Build();
-                r.GhostSnapshotMode = RecordingSidecarStore.DetermineGhostSnapshotMode(r);
-                r.FilesDirty = true;
-                string at = Path.Combine(dir, r.RecordingId);
-                if (!RecordingSidecarStore.SaveRecordingFilesToPathsForTesting(r, at + ".prec", at + "_vessel.craft", at + "_ghost.craft", incrementEpoch: false))
-                    throw new InvalidOperationException("no sidecars written for " + r.RecordingId);
+                WriteSidecars(r, station ? StationVessel(f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
+                    : VesselSnapshotBuilder.FlatProbeLander(r.VesselName, r.VesselPersistentId).WithLaunchGuid(r.RecordedVesselGuid).Build(), dir);
             }
+        }
+
+        /// <summary>One committed row's files, written by the product, with a ghost to look at. No vessel snapshot: the game puts
+        /// no real ship at the end of a flight nobody flew.</summary>
+        internal static void WriteSidecars(Recording r, ConfigNode ghost, string dir)
+        {
+            Directory.CreateDirectory(dir);
+            r.GhostVisualSnapshot = ghost;
+            r.GhostSnapshotMode = RecordingSidecarStore.DetermineGhostSnapshotMode(r);
+            r.FilesDirty = true;
+            string at = Path.Combine(dir, r.RecordingId);
+            if (!RecordingSidecarStore.SaveRecordingFilesToPathsForTesting(r, at + ".prec", at + "_vessel.craft", at + "_ghost.craft", incrementEpoch: false))
+                throw new InvalidOperationException("no sidecars written for " + r.RecordingId);
         }
 
         // ------------------------------------------------------------------ FLIGHTSTATE
@@ -162,7 +166,7 @@ namespace Parsek.Tests.LoopRules
             orbit.SetValue("LAN", o.longitudeOfAscendingNode.ToString("R", IC));
             orbit.SetValue("MNA", o.meanAnomalyAtEpoch.ToString("R", IC));
             orbit.SetValue("EPH", o.epoch.ToString("R", IC));
-            orbit.SetValue("REF", BodyIndex(s.Body).ToString(IC));
+            orbit.SetValue("REF", OuterPlanetsTable.GameNumber(s.Body).ToString(IC));
             uint k = 0;
             foreach (ConfigNode part in v.GetNodes("PART"))
             {
@@ -178,14 +182,6 @@ namespace Parsek.Tests.LoopRules
                 k++;
             }
             return v;
-        }
-
-        private static int BodyIndex(string body)
-        {
-            for (int i = 0; i < 17; i++)
-                if (SplitRuleV4.BodyNameOfIndex(i) == body) return i;
-            throw new NotSupportedException("a live station at " + body + ": a save names a body by its number in the game, and no config of "
-                + "Outer Planets Mod writes the numbers of its own bodies");
         }
     }
 }

@@ -1,0 +1,575 @@
+ActivePartPollSink                      core
+AnchorCandidateBuilder                  core
+AnchorCorrectionInterval                core
+AnchorFrameResolver                     core
+AnchorPropagator                        core
+ApplyDeliveryContext                    core
+ArcClipPlan                             core
+ArcLogState                             core
+ArrivalHoldPlanner                      cut 1
+AttemptDiscardSummary                   core
+BackgroundPartPollSink                  core
+BackgroundRecorder                      core
+BackgroundVesselState                   core
+BalanceSeries                           core
+BuildContext                            core
+ButtonEntry                             with ButtonEntry
+Cache                                   core
+CameraDrone                             core
+CaptureSequence                         core
+CareerLedgerClockCursor                 core
+CareerSlotSummary                       core
+CatchUpRuns                             core
+ChainAssembler                          core
+ChainSampler                            core
+ChainTipRouteCargo                      core
+ChainTipStaleVessel                     core
+ChangeClaim                             core
+ChapterCacheEntry                       core
+CheatTeleportDecision                   core
+ChildSlot                               core
+CirclingDeparture                       cut 1
+ClaimedPartsLookup                      core
+ClaimedVesselRemoval                    core
+ClickReservation                        core
+ClickReservationGate                    core
+ClickReservationSnapshot                core
+CoexistingTreeSiblingSpawn              core
+CommittedFutureIndex                    core
+CommittedFutureIndexCache               core
+CommittedListOptimizer                  core
+CommittedMilestoneClockCursor           cut 2
+CommittedMilestoneReach                 core
+CommittedTreeRestoreAttempt             core
+ConstructionGhostShape                  cut 2
+Contents                                cut 1
+ContractEarlyFailPatch                  core
+ContractGoalKeyReader                   core
+ContractOfferExpiredCapturePatch        core
+ContractParameterRewardCapturePatch     core
+ContractReserveInput                    core
+ContractSlotReservation                 core
+ContractTwinRule                        core
+ContractsModule                         core
+ConversionLegBinding                    core
+ConverterJumpPolicy                     core
+CrewRecoveryReservationClose            core
+CrewReservationManager                  core
+CrewSeatingTracker                      cut 2
+CrossMemberSeamStitcher                 core
+DebrisParentStateGate                   core
+DeferredContractPatch                   core
+DescentMemberEngineRender               cut 1
+DescentRenderTrace                      cut 1
+DescentTrigger                          cut 1
+DestinationArrivalSolver                cut 1
+DestinationConstraintExtractor          cut 1
+DestinationLoiterTrim                   cut 1
+DestinationLoiterTrimResult             cut 1
+DigestCacheEntry                        core
+DiscardReFlyLoadIntent                  core
+DiscardSidecarReap                      cut 3
+DockEventGraph                          core
+DockEventGraphCache                     core
+Driver                                  core
+EarlierLoopRun                          cut 1
+EffectiveState                          core
+EndpointOwner                           cut 4
+EndpointPartScope                       core
+EndpointScopedCache                     core
+EngineFxBuilder                         core
+EvenLaunches                            cut 1
+FacilitiesModule                        core
+FacilityDisplayNames                    core
+FacilityMenuUpgradeBlockPatch           with FacilityMenuUpgradeBlockPatch
+FacilityRepairCapture                   core
+FacilityStatePatcher                    core
+FacilityUpgradeCapture                  core
+FailClosedClassifier                    core
+FarWatchController                      cut 2
+FiledRecordingCommit                    core
+FinalizationLiveVesselAccess            cut 2
+FlightGlobalsBodyInfo                   core
+FlightGlobalsProvider                   core
+FlightGlobalsVesselSet                  core
+FlightRecorder                          core
+Flown                                   core
+ForeignInventoryTransfer                core
+FrameContext                            core
+FreeTechUnlockCapturePatch              core
+FundsModule                             core
+GameActionDisplay                       core
+GameStateBaseline                       core
+GameStateEvent                          core
+GameStateEventConverter                 core
+GameStateEventDisplay                   core
+GameStateFacilityRecorder               core
+GameStateRecorder                       core
+GameStateStore                          core
+GhostAttachedMeshes                     core
+GhostChainWalker                        core
+GhostCommNetDerivation                  core
+GhostCommNetManager                     core
+GhostCommNetMath                        core
+GhostIconClickPatch                     cut 2
+GhostMapPlacementResolver               core
+GhostMapPresence                        core
+GhostMapWatchHelper                     cut 2
+GhostNearVesselTrace                    cut 2
+GhostOrbitArcPatch                      core
+GhostOrbitLinePatch                     core
+GhostPlaybackEngine                     core
+GhostPlaybackLogic                      cut 1
+GhostRenderDirector                     core
+GhostRenderReconciler                   core
+GhostRenderTrace                        core
+GhostTrackingStationSelection           core
+GhostTrajectoryPolylineRenderer         core
+GhostVisualBuilder                      core
+GreyLedger                              with ButtonEntry
+GroundPartPlacement                     core
+GroupHierarchyStore                     core
+IGhostMapScene                          core
+IMergeFlowHost                          cut 2
+IParsekUIWindows                        cut 2
+IReservedFloorModule                    core
+IRouteRuntimeEnvironment                cut 4
+ISearchedLaunches                       cut 1
+ISpawnControlWindow                     cut 2
+IdentityLossClassifier                  cut 2
+InFlightRecoveryRequest                 core
+InSessionStagedStateHandoff             core
+IncompleteBallisticSceneExitFinalizer   core
+InertRecordingTrees                     core
+InheritedEngineState                    core
+InventoryPayloadItem                    with InventoryPayloadItem
+KerbalDeathRepPenalty                   core
+KerbalDismissalPatch                    with FacilityMenuUpgradeBlockPatch
+KerbalRosterFacade                      core
+KerbalsModule                           core
+KerbalsPresentation                     core
+KerbalsViewModel                        core
+KerbalsWindowUI                         core
+KscActionExpectationClassifier          core
+KscActionReconciler                     core
+KspStatePatcher                         core
+LapsBesideOtherShips                    cut 1
+LaunchIndex                             core
+LaunchPlan                              cut 1
+LaunchPlanRequest                       core
+LaunchPlanner                           core
+LaunchSettings                          core
+LaunchSiteExclusionZones                core
+LaunchSiteOnlyGhost                     core
+LaunchTimingEntry                       cut 1
+LaunchTimings                           cut 1
+Ledger                                  core
+LedgerEventIdentityRegistry             core
+LedgerHeldWindow                        cut 3
+LedgerOrchestrator                      core
+LedgerRecoveryFundsPairing              core
+LedgerRolloutAdoption                   core
+ListedLaunches                          cut 1
+LiveClaimedVesselRemovalTarget          core
+LiveDeliveryCapacityProbe               core
+LiveDeliveryWriters                     core
+LiveInventoryPickupWriter               core
+LiveOnlyIncome                          core
+LiveOriginCargoProbe                    core
+LiveOriginDebitWriters                  core
+LiveRouteRuntimeEnvironment             core
+LiveSession                             core
+LiveStationVessels                      core
+LoadReconcilePolicy                     core
+LoadTimeSweep                           cut 3
+LogTableWindowFrame                     cut 2
+LogisticsDeliveryPresentation           core
+LogisticsDormantPresentation            cut 4
+LogisticsEndpointRescan                 core
+LogisticsFlowPresentation               core
+LogisticsHoldPresentation               core
+LogisticsIntervalPresentation           cut 4
+LogisticsLinkPresentation               cut 4
+LogisticsNearMissPresentation           core
+LogisticsRejectPresentation             core
+LogisticsRoutePresentation              core
+LogisticsSortPresentation               cut 4
+LogisticsWindowUI                       core
+LoopRouteRun                            cut 4
+LoopRun                                 cut 1
+LoopSeamMarkerBuilder                   core
+LoopSeamMarkerRuntime                   cut 1
+LoopUnit                                cut 1
+LoopUnitSet                             cut 1
+LostSwitchLinkRepair                    cut 3
+LostSwitchLinkRepairContext             cut 3
+ManualFolderFoldBack                    cut 3
+MapGroupLookup                          core
+MapLineGroups                           core
+MapRenderProbe                          core
+MapRenderTrace                          core
+MapViewScene                            cut 2
+MarkerValidator                         core
+MergeDialog                             core
+MergeJournalOrchestrator                core
+MergeStateClassification                core
+Milestone                               core
+MilestoneStore                          core
+MilestonesModule                        core
+Mission                                 core
+MissionChapters                         core
+MissionControlStockUi                   with FacilityMenuUpgradeBlockPatch
+MissionCountingFlight                   core
+MissionCountingRows                     core
+MissionCrossTreeDock                    core
+MissionEventDigest                      core
+MissionGroupLink                        core
+MissionLoopUnitBuilder                  core
+MissionMemberWindows                    cut 1
+MissionPeriodicity                      cut 1
+MissionPhaseAnalyzer                    core
+MissionPresentation                     core
+MissionProfileBuilder                   core
+MissionProfileLineBuilder               core
+MissionProfileRequest                   core
+MissionProfileWindowUI                  core
+MissionRelaunchSchedule                 cut 1
+MissionStore                            core
+MissionStructureBuilder                 core
+MissionStructureListBuilder             core
+MissionTour                             cut 1
+MissionTrip                             core
+MissionTripReader                       core
+MissionTripStation                      cut 1
+MissionTripStop                         cut 1
+MissionVesselNaming                     core
+MissionVesselRowBuilder                 core
+MissionsWindowUI                        core
+ModPartModulePoll                       core
+ModPartPoses                            core
+ModProgressKeeper                       cut 3
+MoonMeeting                             cut 1
+MoonTurn                                cut 1
+NoSaveSceneExit                         cut 3
+OrbitReseed                             with OrbitReseed
+OrbitSegmentCheckpointBridge            core
+OrbitalCheckpointDensifier              core
+ParkedSplitSaveOverlay                  cut 3
+ParsekFileCollector                     cut 3
+ParsekFlight                            cut 2
+ParsekFlightGhostPositioner             cut 2
+ParsekFlightMapMarkers                  cut 2
+ParsekFlightMergeFlow                   cut 2
+ParsekFlightPlaybackHost                cut 2
+ParsekFlightPostSwitchAutoRecord        cut 2
+ParsekFlightSpawnHost                   cut 2
+ParsekFlightSplitBrancher               cut 2
+ParsekFlightSurfaceCapture              cut 2
+ParsekFlightSwitchContinuation          cut 2
+ParsekHarmony                           cut 3
+ParsekKSC                               core
+ParsekPlaybackPolicy                    core
+ParsekScenario                          cut 3
+ParsekTrackingStation                   core
+ParsekUI                                cut 2
+ParsekWindowSet                         core
+PartLoaderPrecondition                  core
+PartStatePoller                         core
+PartStateSeeder                         core
+PassAnswers                             core
+PendingCrewEvent                        core
+PendingTreeSlot                         core
+PhaseFactory                            core
+PhasingKnobConfig                       cut 1
+PhasingKnobInput                        cut 1
+PhysicsFramePatch                       core
+PickerWindowLayout                      core
+PlacementPlan                           core
+PlaybackScopeTracker                    cut 3
+PostLoadStripper                        core
+PostWalkActionReconciler                core
+PreLedgerProgressSeed                   core
+PreRewindCarveOutFilter                 core
+PreconditionCache                       core
+PredictedTakeoverLeaf                   cut 2
+ProducerSliceBook                       core
+ProductionAnchorWorldFrameResolver      core
+ProfileLabels                           core
+ProfileRowContext                       core
+ProgressSeedProbe                       core
+PurchaseOwnershipBook                   core
+PurchaseStateRule                       core
+ReFlyAnchorSelection                    core
+ReFlyAutoSealPreviewer                  core
+ReFlyAwardTagging                       core
+ReFlyConclusionRoute                    core
+ReFlyInvokeHold                         core
+ReFlyMergeDominance                     core
+ReFlyProvisionalBinding                 cut 3
+ReFlyProvisionalRetirement              core
+ReFlyRevertButtonGate                   cut 3
+ReFlyRevertDialog                       core
+ReFlySessionMarker                      core
+ReFlySettleStabilityTracker             core
+ReFlySuppressionSearchTreeCache         core
+ReFlySwitchGate                         core
+ReaimClassifier                         cut 1
+ReaimLoiterCompressor                   cut 1
+ReaimSplitSiblingDiag                   cut 1
+RecalculationEngine                     core
+ReconciliationBundle                    core
+RecordThresholdBook                     core
+RecordedDataAppend                      cut 3
+RecordedRelativeAnchorPoseResolver      core
+RecordedShipLosses                      core
+RecordedTailVelocityResolver            with OrbitReseed
+RecorderStateLog                        cut 3
+RecorderStateSnapshot                   cut 3
+RecordingChainQueries                   core
+RecordingCommitRowBuild                 core
+RecordingFileJanitor                    core
+RecordingFinalizationCacheProducer      core
+RecordingGroupStore                     core
+RecordingOptimizer                      core
+RecordingSections                       core
+RecordingSegmentLabels                  core
+RecordingSidecarStore                   core
+RecordingStore                          core
+RecordingTree                           core
+RecordingTreeContext                    core
+RecordingTreeRecordCodec                core
+RecordingTreeSplitter                   core
+RecordingVisualClassifier               core
+RecordingsTableFormatters               core
+RecordingsTableUI                       core
+RecoveryDispatchScope                   core
+RefusedResumedCopyTail                  cut 2
+RelativeAnchorCoastArc                  core
+RelativeAnchorResolver                  core
+RelativeAnchorResolverContext           core
+RenderCompositionManifest               core
+RenderCompositionRecorder               core
+RenderSessionState                      core
+ReplayedFlagCatchUp                     cut 1
+ReputationModule                        core
+ReservationExplanation                  core
+ReservedFloorPlan                       core
+ReservedFloorWalkState                  core
+ResourceTransferability                 core
+RetiredRouteCargoRow                    core
+RetiredRouteCargoStore                  core
+RevertInterceptor                       core
+RewatchSession                          cut 3
+RewindCarry                             core
+RewindContext                           core
+RewindInvokeContext                     core
+RewindInvoker                           core
+RewindLauncher                          core
+RewindPoint                             core
+RewindPointAuthor                       core
+RewindPointAuthorContext                core
+RewindPointDiskUsage                    core
+RewindPointReaper                       core
+RewindSpawnScope                        core
+RewindVesselHold                        core
+RosterRow                               core
+RosterRowSet                            core
+Route                                   cut 4
+RouteAnalysisEngine                     core
+RouteBackingMission                     core
+RouteBuildOutcome                       cut 4
+RouteBuilder                            core
+RouteCadence                            core
+RouteCandidate                          core
+RouteCandidateFinder                    core
+RouteCirclingFuel                       core
+RouteCodec                              cut 4
+RouteConnectionWindow                   with InventoryPayloadItem
+RouteCreateOutcome                      cut 4
+RouteCreationDialog                     core
+RouteCreationFormatters                 core
+RouteCreationService                    core
+RouteDeliveryPlanner                    core
+RouteDestinationCapacityCheck           core
+RouteDiscardObservability               core
+RouteDispatchEvaluator                  core
+RouteEndpointChainHold                  core
+RouteEndpointNames                      core
+RouteEndpointPartAdoption               core
+RouteEndpointPartScope                  core
+RouteEndpointResolver                   core
+RouteEndpointTransfer                   core
+RouteEvent                              core
+RouteEventLog                           core
+RouteEventRetire                        core
+RouteEventRows                          core
+RouteGhostDriverSelector                core
+RouteHarvestAnalysis                    core
+RouteHarvestCapture                     core
+RouteHarvestWindow                      with InventoryPayloadItem
+RouteHistoryBuilder                     core
+RouteIds                                cut 4
+RouteIntervalSwitch                     core
+RouteLadderChain                        cut 4
+RouteLegibility                         core
+RouteLoadReconcile                      core
+RouteLoopClock                          cut 4
+RouteLostEnd                            core
+RouteNearMiss                           core
+RouteOrchestrator                       core
+RoutePickupSourceGate                   core
+RoutePriority                           cut 4
+RouteProofCapture                       core
+RouteProofMetadata                      with InventoryPayloadItem
+RouteRewindClassifier                   core
+RouteRunCargo                           core
+RouteRunForecast                        core
+RouteRunPrompt                          core
+RouteRunRoom                            core
+RouteRunRoomReader                      core
+RouteRunTable                           core
+RouteSaveWindow                         core
+RouteSendOncePresentation               core
+RouteSplitStay                          core
+RouteStationOrbitGate                   core
+RouteStaySwitch                         core
+RouteStore                              core
+RouteTreeGuard                          core
+RouteTrimApplyContext                   core
+RouteTrimApplyOutcome                   cut 4
+RouteTrimPresentation                   core
+RouteTrimPreview                        cut 4
+RouteTrimSection                        core
+RouteTrimSectionSet                     core
+RouteTrimService                        core
+RouteTrimWindowUI                       core
+RouteWindowBasisPresentation            cut 4
+RowContext                              core
+RowDeriveContext                        core
+SaveFileLoadIntent                      cut 3
+SaveFormat                              core
+SaveFormatInfo                          core
+SavedFlightHold                         core
+SceneExitInterceptor                    cut 2
+SceneStationLiveQuery                   cut 1
+ScienceHoldingsTracker                  cut 2
+ScienceLabCreditCapture                 cut 3
+ScienceModule                           core
+SeamCrossingTracker                     core
+SeamMarkerEvent                         cut 1
+SegmentBoundaryLogic                    core
+SegmentPhaseClassifier                  core
+SessionMerger                           core
+SessionSuppressionState                 core
+SettingsWindowPresentation              cut 2
+SettingsWindowUI                        core
+ShadowRenderDriver                      core
+SidecarVersionResolution                core
+SlotInteractionSeal                     core
+SmoothingPipeline                       core
+SnapshotSidecarCodec                    core
+SpawnCollisionDetector                  core
+SpawnControlPresentation                cut 2
+SpawnControlUI                          cut 2
+SpawnWarpOutcomeWatch                   core
+SplitMutationLedger                     core
+SplitParentLinks                        core
+SplitRuleV4                             core
+SplitSnapshot                           core
+StationApproachPlanBuilder              core
+StationLadder                           cut 1
+StationLadderCoast                      cut 1
+StationLadderInput                      cut 1
+StationLaunchCommitment                 cut 1
+StationLeaveBlend                       cut 1
+StationLegOn                            cut 1
+StationLockMemo                         core
+StationLoopCancel                       core
+StationMeetingDiagnostic                core
+StationNextLock                         core
+StationOrbitMatch                       cut 1
+StationOriginLock                       core
+StationOverhead                         cut 1
+StationPhaseLock                        core
+StationsAsFlown                         core
+StatusCell                              cut 2
+StayCuts                                cut 1
+SteppedLaunches                         cut 1
+StockCurrencyClamp                      core
+StockPoolReference                      core
+StockShadowStart                        core
+StockShadowTakeBack                     core
+StockUiAstronautDecoration              with FacilityMenuUpgradeBlockPatch
+StockUiFacilityDecoration               with FacilityMenuUpgradeBlockPatch
+StockUiGreyedButton                     with ButtonEntry
+StockUiLiveSnapshot                     with FacilityMenuUpgradeBlockPatch
+StockUiOverlayController                with FacilityMenuUpgradeBlockPatch
+StockUiPartPurchase                     core
+StockUiPartUpgradePurchase              core
+StockUiReasonTooltip                    with FacilityMenuUpgradeBlockPatch
+StockUiReservationPredicates            core
+StockUiRnDDecoration                    with FacilityMenuUpgradeBlockPatch
+StopTotal                               core
+StrategyCommittedRows                   core
+StrategyDisplayNames                    core
+StrategyReservationGate                 core
+StrategyReservationPredicates           core
+StrategyStatePatcher                    core
+StructureListWindowUI                   core
+StructureLocationFormatter              core
+StructureTimeFormatter                  core
+SupersedeCommit                         core
+SuppressionGuard                        core
+SwitchSegmentAttempts                   core
+SwitchSegmentBuilder                    cut 3
+SwitchSegmentNoOpClassifier             core
+TerrainCacheBuckets                     cut 2
+TestRunnerUI                            cut 2
+TimeJumpManager                         core
+TimeJumpPlacement                       core
+TimeJumpReference                       core
+TimelineBuilder                         core
+TimelineCareerCategories                core
+TimelineEntryDisplay                    core
+TimelineRowHover                        core
+TimelineScrollTarget                    core
+TimelineWindowUI                        core
+TourAimer                               cut 1
+TourLaunch                              cut 1
+TourLaunches                            cut 1
+TourPath                                cut 1
+TourPiece                               cut 1
+TourPlan                                cut 1
+TourSearch                              cut 1
+TracedPathTreatment                     core
+TrackingStationGhostActionPresentation  core
+TrackingStationScene                    core
+TrajectorySidecarBinary                 core
+TrajectorySidecarV2                     core
+TrajectoryTextSidecarCodec              core
+TreeCommitService                       core
+TreeDiscardPurge                        core
+TreeDiscardService                      core
+TrimOfferCache                          core
+TrimOfferSearch                         core
+TripTiming                              core
+UndockStationHalf                       core
+UnfinishedFlightClassifier              core
+UnfinishedFlightSealHandler             core
+UnfinishedFlightStashHandler            core
+UnfinishedFlightsGroup                  core
+UnitTiming                              cut 1
+VesselFinalizationView                  core
+VesselGhoster                           core
+VesselLineInput                         core
+VesselNameLiveSync                      core
+VesselNameSpawn                         core
+VesselNameStore                         core
+VesselRenameWriter                      core
+VesselSpawner                           core
+WalkOrder                               core
+WarpToTimeConsumer                      core
+WarpToTimeController                    core
+WatchModeController                     cut 2
+WatchWarpCapController                  cut 2
+Work                                    cut 3
