@@ -185,7 +185,8 @@ namespace Parsek
         /// then 0: the member is drawn where it was recorded and carried from there.</summary>
         public LoopCircling Circling;
         /// <summary>True once the launch has begun to circle away from its start station
-        /// (GhostPlaybackLogic.HasCircledAwayFromStation): a Relative section is placed from its
+        /// (GhostPlaybackLogic.HasCircledAwayFromStation), and past an arrival timed for a moon
+        /// (<see cref="WithLaunchTurn"/>): a Relative section is placed from its
         /// body-fixed shadow, turned like an Absolute one.</summary>
         public bool ShadowSections;
         /// <summary>True when every conic of the replay turns with the planet
@@ -224,6 +225,10 @@ namespace Parsek
             if (turned.LaunchTurn != null && turned.LaunchTurn.PiecesTurnTheirSamples
                 && turned.LaunchTurn.IsAt(TurnedConicBodies.Planet))
                 turned.LaunchTurn = null;
+            // An arrival timed for a moon has its later pieces read over the ground
+            // (OrbitArrivalTurn.ReadRelativeOverTheGround), so their body-fixed shadows are the ship's own path.
+            if (turned.LaunchTurn != null && turned.LaunchTurn.IsArrival && !turned.LaunchTurn.PiecesTurnTheirSamples)
+                turned.ShadowSections = true;
             turned.DrawnUT = drawnUT;
             return turned;
         }
