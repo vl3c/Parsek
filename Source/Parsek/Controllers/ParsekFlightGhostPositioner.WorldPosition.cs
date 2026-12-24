@@ -627,10 +627,10 @@ namespace Parsek
 
             worldPos = Vector3d.Lerp(posBefore, posAfter, t);
             // The curve InterpolateAndPosition draws on the same pair.
-            if (coastScope.IsCoast && ReferenceEquals(bodyBefore, bodyAfter)
-                && IsCoastArcPair(coastScope, cachedIndex, before, after, bodyBefore)
+            if (coastScope.HasCurve && ReferenceEquals(bodyBefore, bodyAfter)
+                && IsCoastArcPair(coastScope, cachedIndex, before, after, bodyBefore, out CoastArcKick kick)
                 && CoastArc.TryEvaluate(posBefore, posAfter, after.ut - before.ut, t,
-                    ParsekFlight.ReadCoastArcBody(bodyBefore), out Vector3d arcPosition))
+                    ParsekFlight.ReadCoastArcBody(bodyBefore), kick, out Vector3d arcPosition))
                 worldPos = arcPosition;
             if (double.IsNaN(worldPos.x) || double.IsNaN(worldPos.y) || double.IsNaN(worldPos.z))
                 worldPos = posBefore;
