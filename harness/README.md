@@ -3345,7 +3345,7 @@ in either list is a preset by its name alone: no table here, in `hlib` or in `in
   prints the right one when a changed definition moves it, and reads every injected save back.
 - The tree reads sealed: `RouteCommand action=create` needs no `SealSlot`.
 - Host: a sandbox save with a craft on the pad and no recordings (`pad-runway-pair`; `gloops-airshow` on
-  `modded-planets`). The committed lanes are FFL-1 to FFL-8, FFL-17 and FFL-18, and their steps are flown headless by `ReplayLaneSpecTests`
+  `modded-planets`). The committed lanes are FFL-1 to FFL-8, FFL-17, FFL-18 and FFL-23, and their steps are flown headless by `ReplayLaneSpecTests`
   (loops) and `RouteTimelineLaneTests` (routes): add a new one to the list there.
 - A flight round the Outer Planets is computed from `OuterPlanetsTable`. FFL-4 holds that table to the running game;
   a lane that flies to a body FFL-4 does not read adds the body's line (a test says which are missing).

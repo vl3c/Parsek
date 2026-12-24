@@ -111,7 +111,7 @@ namespace Parsek
             }
             if (decline == null)
             {
-                cuts = ReaimLoiterCompressor.ComputeCuts(segments, bodyInfo.GravParameter);
+                cuts = KeepOneLapEach(LapsEveryShipLetsChange(request, memberIndex, segments));
                 double moonExitUT = shape.MoonExitUT;
                 // A ground launch and the moon exit both need their whole moon orbits (or the pad's day
                 // and the wait), so the parking between them is not cut.

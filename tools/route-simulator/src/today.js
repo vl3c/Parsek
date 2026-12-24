@@ -491,7 +491,7 @@ const GAME = {
     st: "Not built.",
   },
   "own-ship": {
-    st: "Not built.",
+    st: "Built: no lap is left out or added while the lander is away.",
   },
   "past-a-far-moon": {
     st: "Not built. The picture shows the path past the moon in a simple form.",

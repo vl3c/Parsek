@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Reaim;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>Which laps of a waiting ship may change beside the other ships a mission draws
+    /// (<see cref="LapsBesideOtherShips"/>). The ship goes round the Mun for forty laps from UT 0.</summary>
+    public class LapsBesideOtherShipsTests
+    {
+        private const double Mu = 6.5138398e10, Sma = 230000.0;
+        private static readonly double Lap = ReaimLoiterCompressor.OrbitalPeriod(Sma, Mu);
+
+        private readonly List<Recording> rows = new List<Recording>();
+        private readonly List<BranchPoint> branches = new List<BranchPoint>();
+
+        public LapsBesideOtherShipsTests()
+        {
+            Row("ship", 0.0, 40.0).OrbitSegments.Add(Orbit(0.0, 40.0));
+        }
+
+        private static OrbitSegment Orbit(double fromLap, double toLap, double sma = Sma, double startAnomaly = 0.0) => new OrbitSegment
+        {
+            bodyName = "Mun", startUT = fromLap * Lap, endUT = toLap * Lap, semiMajorAxis = sma, epoch = 0.0, meanAnomalyAtEpoch = startAnomaly
+        };
+
+        private Recording Row(string id, double fromLap, double toLap)
+        {
+            var r = new Recording { RecordingId = id, VesselName = id, ExplicitStartUT = fromLap * Lap, ExplicitEndUT = toLap * Lap };
+            rows.Add(r);
+            return r;
+        }
+
+        private static void Section(Recording r, SegmentEnvironment environment, double fromLap, double toLap)
+            => r.TrackSections.Add(new TrackSection { environment = environment, startUT = fromLap * Lap, endUT = toLap * Lap });
+
+        private void Branch(BranchPointType type, double lap, string[] parents, params string[] children)
+            => branches.Add(new BranchPoint
+            {
+                Id = "bp" + branches.Count, Type = type, UT = lap * Lap, ParentRecordingIds = parents.ToList(), ChildRecordingIds = children.ToList()
+            });
+
+        // The parts laps may change in, as "from..to" in laps.
+        private string Free(params int[] own)
+        {
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            for (int i = 0; i < rows.Count; i++)
+                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(rows[i].StartUT, rows[i].EndUT);
+            List<OrbitSegment> orbits = rows[0].OrbitSegments;
+            List<ReaimLoiterCompressor.LoiterRun> parts = LapsBesideOtherShips
+                .Read(rows, windows, new HashSet<int>(own.Concat(new[] { 0 })), branches, _ => Mu)
+                .FreeParts(ReaimLoiterCompressor.DetectRuns(orbits, _ => Mu), orbits);
+            Assert.All(parts, p => Assert.Equal((long)Math.Floor((p.EndUT - p.StartUT) / Lap + 1e-6), p.WholeRevs));
+            return string.Join(" ", parts.Select(p => FormattableString.Invariant($"{p.StartUT / Lap:0.##}..{p.EndUT / Lap:0.##}")));
+        }
+
+        [Fact]
+        public void Alone_EveryLapMayChange() => Assert.Equal("0..40", Free());
+
+        [Fact]
+        public void ADroppedStageAndTheShipsOwnRows_ChangeNothing()
+        {
+            Row("stage", 5.0, 20.0).IsDebris = true;
+            Row("own", 5.0, 20.0);
+            Assert.Equal("0..40", Free(2));
+        }
+
+        [Fact]
+        public void WhileALanderIsDown_NoLapMayChange()
+        {
+            Recording lander = Row("lander", 10.0, 30.0);
+            lander.OrbitSegments.Add(Orbit(10.0, 14.0));
+            Section(lander, SegmentEnvironment.ExoPropulsive, 14.0, 15.0);
+            Section(lander, SegmentEnvironment.SurfaceStationary, 15.0, 27.0);
+            Section(lander, SegmentEnvironment.ExoPropulsive, 27.0, 28.0);
+            lander.OrbitSegments.Add(Orbit(28.0, 30.0));
+            Branch(BranchPointType.Undock, 10.0, new[] { "ship" }, "lander");
+            Branch(BranchPointType.Dock, 30.0, new[] { "ship", "lander" });
+            Assert.Equal("0..10 10..14 28..30 30..40", Free());
+        }
+
+        // Standing for good is no reason to wait; standing until it lifts off is: the ground would not be back under its orbit.
+        [Fact]
+        public void ALanderThatNeverLiftsOffAgain_LetsLapsChange()
+        {
+            Recording lander = Row("lander", 10.0, 40.0);
+            Section(lander, SegmentEnvironment.ExoPropulsive, 10.0, 11.0);
+            Section(lander, SegmentEnvironment.SurfaceStationary, 11.0, 20.0);
+            Section(lander, SegmentEnvironment.SurfaceStationary, 20.0, 40.0);
+            Assert.Equal("0..10 11..40", Free());
+        }
+
+        [Fact]
+        public void ALanderWhoseLaterRecordingLiftsOff_LetsNoneChange()
+        {
+            Section(Row("lander", 10.0, 20.0), SegmentEnvironment.SurfaceStationary, 10.0, 20.0);
+            Section(Row("later", 20.0, 30.0), SegmentEnvironment.ExoPropulsive, 20.0, 30.0);
+            Branch(BranchPointType.EVA, 20.0, new[] { "lander" }, "later");
+            Assert.Equal("0..10 30..40", Free());
+        }
+
+        // A ship that is met again has to be back in its place after the laps.
+        [Theory]
+        [InlineData(1.0, true, "0..40")]
+        [InlineData(1.00001, true, "0..5")]
+        [InlineData(1.01, true, "")]
+        [InlineData(0.62996052494743658, true, "0..40")]
+        [InlineData(1.58740105196819947, true, "")]
+        [InlineData(1.01, false, "0..40")]
+        public void AShipInAnotherOrbit_CountsOnlyWhenItIsMetAgain(double size, bool met, string expected)
+        {
+            Row("other", 0.0, 40.0).OrbitSegments.Add(Orbit(0.0, 40.0, Sma * size));
+            if (met) Branch(BranchPointType.Dock, 40.0, new[] { "ship", "other" });
+            Assert.Equal(expected, Free());
+        }
+
+        [Fact]
+        public void OneOrbitRecordedInPieces_IsOneOrbit_AndAnotherAfterABurnIsNot()
+        {
+            Recording other = Row("other", 0.0, 40.0);
+            other.OrbitSegments.Add(Orbit(0.0, 10.0));
+            other.OrbitSegments.Add(Orbit(10.01, 20.0));
+            other.OrbitSegments.Add(Orbit(20.1, 40.0, startAnomaly: 0.5));
+            Branch(BranchPointType.Dock, 40.0, new[] { "ship", "other" });
+            Assert.Equal("0..20 20.1..40", Free());
+        }
+
+        // A kerbal floats beside the ship: its walk is not skipped.
+        [Fact]
+        public void AWalkInSpace_IsShownWhole()
+        {
+            Section(Row("kerbal", 5.0, 7.5), SegmentEnvironment.ExoBallistic, 5.0, 7.5);
+            Branch(BranchPointType.EVA, 5.0, new[] { "ship" }, "kerbal");
+            Branch(BranchPointType.Board, 7.5, new[] { "ship", "kerbal" });
+            Assert.Equal("0..5 7.5..40", Free());
+        }
+
+        [Fact]
+        public void ALineInTheLog_NamesTheShipAndTheParts()
+        {
+            Section(Row("kerbal", 5.0, 7.5), SegmentEnvironment.ExoBallistic, 5.0, 7.5);
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(0.0, 40.0 * Lap), [1] = new GhostPlaybackLogic.LoopUnit.MemberWindow(5.0 * Lap, 7.5 * Lap)
+            };
+            var notes = new List<string>();
+            LapsBesideOtherShips.Read(rows, windows, new HashSet<int> { 0 }, branches, _ => Mu)
+                .FreeParts(ReaimLoiterCompressor.DetectRuns(rows[0].OrbitSegments, _ => Mu), rows[0].OrbitSegments, notes);
+            string note = Assert.Single(notes);
+            Assert.StartsWith("laps round Mun 0..", note);
+            Assert.EndsWith("beside kerbal", note);
+            Assert.Contains("laps=5; ", note);
+        }
+    }
+}

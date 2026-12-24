@@ -22,6 +22,29 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP~~: a loop to another planet leaves out the lander's landing when its mother ship waits in orbit [FILED and FIXED 2026-12-24 from made-up flights (`MotherShipTests`), 1.0.6; lane FFL-23 owed; loops and routes, high]
+
+Seen in a computed flight: Kerbin to Duna, the lander lets go of its ship in the last lap before the landing, stays 1,000,000 s
+and docks with it again. Every launch left out 1,013,428 s: the landing, the stay and the climb of the lander, and the mother
+ship jumped to the dock.
+
+Cause. All ships of a launch play on one clock, and a lap left out is left out for all of them. Which laps may go was read from
+the recordings of one ship alone, the one that flew the transfer: for the mother ship the whole wait is laps of one orbit.
+
+Fix. `LapsBesideOtherShips` (`Missions/`) keeps of each run of laps only the parts in which every other drawn ship does
+nothing that would be skipped or shown twice: it is not there, it stands on the ground for good, or it goes round one orbit;
+a ship that is met again also has to be back in its place after those laps, within 100 m. A lander on the ground that lifts off
+again allows none, because the ground turns under the mother ship's orbit. Read by all four places that change laps from
+recorded orbits: the cuts of a trip between planets, the laps kept before a landing, a launch from a moon, and the laps
+added or left out to meet a station or a moon. One log line, `laps round X a..b laps=n may change only in [...] beside <ship>`.
+A mission of one ship, or whose other ships are only dropped stages, is timed as before (the rule tables did not move).
+
+Tests: `LapsBesideOtherShipsTests` (the pure rule), `MotherShipTests` (33 made-up missions at 7 bodies, four launches
+each, drawn distance against the recorded one), two flights in `ForgedMatrixTests`, example 37 of the simulator.
+
+Left as they are: a ship left behind in orbit that is never met again still steps along its orbit where laps are left out; a
+stay on the ground of a planet or a moon is not shortened when the ship flies on after it (plan-one-launch-planner 4.3, step 5).
+
 ## ~~H40-SHORT-SOURCE-TEST-FULL-STATION~~: the in-game test of a route with one empty depot failed because its station was full [FILED and FIXED 2026-12-24 from lane H40 `2026-12-24_0821`, branch `backlog-night-docs`; supply route tests, low]
 
 `MultiOrigin_OneSourceShort_HoldsNamingSource` failed (34 of 35 tests of the lane passed): the hold named `LiquidFuel` (destination full), not the empty depot. The station of the test has no room, and since PR 3557 (owner ruling 2026-12-23) a run whose cargo fits nowhere is held as "destination full" and no depot is asked. The rule is right; the test now makes room first, as its sibling tests do. Green `2026-12-24_1132`.

@@ -71,9 +71,10 @@ namespace Parsek
             // start). Rules 3/4 (anchor placement, shiftable partition) are checked inside
             // TryBuildRelaunchSchedule on the same effective constraint list the schedule
             // uses. A null input simply builds the schedule exactly as before (fail closed).
+            LaunchPlanRequest knobRequest = request;
             PhasingKnobInput knobInput = BuildPhasingKnobInput(
                 request.Committed, memberIndices, memberIndices[0], extraction, spanStartUT, spanEndUT,
-                bodyInfo, mission.Name);
+                bodyInfo, mission.Name, orbits => LapsEveryShipLetsChange(knobRequest, memberIndices[0], orbits));
             // A station-locked schedule keeps the launches the last build resolved while
             // they are still admissible under this build's reading (StationLaunchCommitment).
             if (MissionPeriodicity.TryBuildRelaunchSchedule(

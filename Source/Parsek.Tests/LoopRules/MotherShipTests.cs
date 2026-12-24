@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// Two ships of one mission that part and meet again (docs/dev/route-and-loop-rules.md, example 37): in every launch both
+    /// are drawn from the moment they part until they dock, as far from each other as they were recorded, and nothing the
+    /// lander flew is left out, wherever laps are.
+    /// </summary>
+    [Collection("Sequential")]
+    public class MotherShipTests : IDisposable
+    {
+        private const int Launches = 4;
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+        private readonly ITestOutputHelper output;
+        private readonly LoopWorld world;
+
+        public MotherShipTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+        }
+
+        public void Dispose()
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static Stop[] S(params Stop[] stops) => stops;
+        private static Stop Pad() => Stop.Ground("Kerbin", -0.0972, -74.5577);
+        private static Stop Down(string body, double stay = 60.0) => Stop.Ground(body, waitSeconds: stay);
+        private static Stop Low(string body, double altitude, double laps, double tilt = double.NaN) => Stop.Orbit(body, altitude, laps, tilt);
+
+        private const double Hour = 3600.0, Weeks = 1.0e6;
+
+        // What the ship flies, with the stay on the ground, and the stop the lander goes to.
+        private static readonly Dictionary<string, (Func<double, Stop[]> Stops, int Lander)> Trips = new Dictionary<string, (Func<double, Stop[]>, int)>
+        {
+            ["Mun"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Mun", 30e3, 3), Down("Mun", stay), Low("Mun", 30e3, 3)), 3),
+            ["Mun, no orbit round Kerbin"] = (stay => S(Pad(), Low("Mun", 30e3, 3), Down("Mun", stay), Low("Mun", 30e3, 3)), 2),
+            ["Mun, high"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Mun", 300e3, 2), Down("Mun", stay), Low("Mun", 300e3, 3)), 3),
+            ["Mun, level but backwards"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Mun", 30e3, 5, 180), Down("Mun", stay), Low("Mun", 30e3, 5, 180)), 3),
+            ["Mun, tilted"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Mun", 30e3, 5, 60), Down("Mun", stay), Low("Mun", 30e3, 5, 60)), 3),
+            ["Mun, many laps"] = (stay => S(Pad(), Low("Kerbin", 90e3, 30), Low("Mun", 30e3, 40), Down("Mun", stay), Low("Mun", 30e3, 30), Low("Kerbin", 100e3, 20), Down("Kerbin")), 3),
+            ["Mun and home"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Mun", 30e3, 3), Down("Mun", stay), Low("Mun", 30e3, 3), Down("Kerbin")), 3),
+            ["Mun, from its orbit"] = (stay => S(Low("Mun", 30e3, 3), Down("Mun", stay), Low("Mun", 30e3, 3)), 1),
+            ["Minmus"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Minmus", 20e3, 3), Down("Minmus", stay), Low("Minmus", 20e3, 3)), 3),
+            ["Minmus and home"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Minmus", 20e3, 3), Down("Minmus", stay), Low("Minmus", 20e3, 3), Down("Kerbin")), 3),
+            ["Kerbin"] = (stay => S(Pad(), Low("Kerbin", 100e3, 3), Down("Kerbin", stay), Low("Kerbin", 100e3, 3)), 2),
+            ["Ike from Duna"] = (stay => S(Low("Duna", 80e3, 2), Low("Ike", 30e3, 3), Down("Ike", stay), Low("Ike", 30e3, 3)), 2),
+            ["Gilly from Eve"] = (stay => S(Low("Eve", 150e3, 2), Low("Gilly", 10e3, 3), Down("Gilly", stay), Low("Gilly", 10e3, 3)), 2),
+            ["Duna"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 3), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
+            ["Duna, many laps"] = (stay => S(Pad(), Low("Kerbin", 90e3, 30), Low("Duna", 80e3, 40), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
+            ["Duna, tilted"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 5, 40), Down("Duna", stay), Low("Duna", 80e3, 5, 40)), 3),
+            ["Ike from Kerbin"] = (stay => S(Pad(), Low("Ike", 30e3, 3), Down("Ike", stay), Low("Ike", 30e3, 3)), 2),
+            ["Laythe"] = (stay => S(Pad(), Low("Laythe", 60e3, 3), Down("Laythe", stay), Low("Laythe", 60e3, 3)), 2),
+            // A tug: its ship waits round the planet, the moon stands for the ground.
+            ["Tug to the Mun"] = (stay => S(Pad(), Low("Kerbin", 100e3, 3), Low("Mun", 30e3, 3), Low("Kerbin", 100e3, 3), Down("Kerbin")), 2),
+            ["Tug to the Mun, many laps"] = (stay => S(Pad(), Low("Kerbin", 100e3, 30), Low("Mun", 30e3, 10), Low("Kerbin", 100e3, 20)), 2),
+            ["Tug to Minmus"] = (stay => S(Pad(), Low("Kerbin", 100e3, 3), Low("Minmus", 30e3, 3), Low("Kerbin", 100e3, 3)), 2),
+            ["Tug from Duna to Ike"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 10), Low("Ike", 30e3, 5), Low("Duna", 80e3, 3)), 3),
+        };
+
+        [Theory]
+        [InlineData("Mun", Hour, 0.02)]
+        [InlineData("Mun", Hour, 0.9)]
+        [InlineData("Mun", 120 * Hour, 0.9)]
+        [InlineData("Mun, no orbit round Kerbin", Hour, 0.9)]
+        [InlineData("Mun, high", Hour, 0.02)]
+        [InlineData("Mun, level but backwards", Hour, 0.5)]
+        [InlineData("Mun, tilted", Hour, 0.5)]
+        [InlineData("Mun, many laps", Hour, 0.5)]
+        [InlineData("Mun and home", Hour, 0.9)]
+        [InlineData("Mun and home", 120 * Hour, 0.02)]
+        [InlineData("Mun, from its orbit", Hour, 0.02)]
+        [InlineData("Minmus", Hour, 0.02)]
+        [InlineData("Minmus", 120 * Hour, 0.9)]
+        [InlineData("Minmus and home", Hour, 0.9)]
+        [InlineData("Kerbin", Hour, 0.02)]
+        [InlineData("Kerbin", 28 * Hour, 0.9)]
+        [InlineData("Ike from Duna", Hour, 0.02)]
+        [InlineData("Gilly from Eve", Hour, 0.02)]
+        [InlineData("Duna", Hour, 0.02)]
+        [InlineData("Duna", Weeks, 0.02)]
+        [InlineData("Duna", Weeks, 0.9)]
+        [InlineData("Duna, many laps", Hour, 0.5)]
+        [InlineData("Duna, many laps", Weeks, 0.02)]
+        [InlineData("Duna, many laps", Weeks, 0.98)]
+        [InlineData("Duna, tilted", Hour, 0.5)]
+        [InlineData("Ike from Kerbin", 28 * Hour, 0.02)]
+        [InlineData("Laythe", 28 * Hour, 0.02)]
+        public void ALanderAndItsMotherShip_MeetAsRecorded(string trip, double stay, double releaseShare)
+        {
+            var (stops, lander) = Trips[trip];
+            stay = MotherShip.StayToMeet(stops, lander, stay, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
+            Check(trip, stops(stay), lander, releaseShare, true, true);
+        }
+
+        // The tug's own way to a tilted moon, or to one of another planet, is aimed anew at every launch, away from its ship; at
+        // both ends of it the ship is in place.
+        [Theory]
+        [InlineData("Tug to the Mun", true)]
+        [InlineData("Tug to the Mun, many laps", true)]
+        [InlineData("Tug to Minmus", false)]
+        [InlineData("Tug from Duna to Ike", false)]
+        public void ATugAndItsMotherShip_MeetAsRecorded(string trip, bool sameWay)
+        {
+            var (stops, moon) = Trips[trip];
+            Check(trip, stops(0.0), moon, 0.5, false, sameWay);
+        }
+
+        // catches: a flight of the catalogue whose stay on the ground no longer brings the ship back over the lander.
+        [Theory]
+        [InlineData("kerbin-mun-lander-mother-ship-and-back")]
+        [InlineData("kerbin-duna-lander-mother-ship")]
+        public void AFlightOfTheCatalogue_MeetsItsShip(string name)
+        {
+            ForgedFlights.Entry entry = ForgedFlights.Get(name);
+            Stop[] With(double stay)
+            {
+                Stop[] stops = entry.Stops();
+                stops[entry.LanderStop].WaitSeconds = stay;
+                return stops;
+            }
+            double asked = entry.Stops()[entry.LanderStop].WaitSeconds;
+            output.WriteLine("stay to meet: " + MotherShip.StayToMeet(With, entry.LanderStop, asked, s => FlightForge.Forge(world, ForgedFlights.FromUT, s)).ToString("R", IC));
+            Check(name, entry.Stops(), entry.LanderStop, entry.ReleaseShare, true, true);
+        }
+
+        private void Check(string trip, Stop[] stops, int lander, double releaseShare, bool meets, bool sameWay)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops);
+            f.Name = trip;
+            MotherShip.Meeting m = MotherShip.Part(f, stops, lander, releaseShare);
+            output.WriteLine(string.Format(IC, "{0} docks {1:F0} m along the orbit from its ship, {2:F0} m in all", trip, m.Along, m.Apart));
+            if (meets) Assert.True(m.Along < 100.0, "the flight itself misses its ship by " + m.Along.ToString("F0", IC) + " m");
+            f.PutInStore();
+            var log = new List<string>();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = log.Add;
+            LoopFlight l = LoopFlight.FromStore(world, trip).Loop();
+            ParsekLog.SuppressLogging = true;
+            foreach (string s in log.Where(s => s.Contains("may change only"))) output.WriteLine(s);
+            Assert.True(l.Refusal == null, l.Refusal);
+            var probe = new ReplayProbe(l);
+
+            foreach (LaunchTable.Launch la in LaunchTable.First(l.Unit, Launches))
+            {
+                IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = LaunchTable.Cuts(l.Unit, la.Cycle).ToList();
+                string said = string.Join(" ", cuts.Select(c => string.Format(IC, "{0:F0}..{1:F0}", c.StartUT, c.EndUT)));
+                string where = string.Format(IC, "{0}, launch {1} (part {2:F0}, dock {3:F0}, left out {4})", trip, la.Cycle, m.ReleaseUT, m.DockUT, said);
+                Assert.All(cuts, c => Assert.True(c.EndUT <= m.LeavesUT + 1e-3 || c.StartUT >= m.BackUT - 1e-3, where + ": a part of the landing is left out"));
+                double from = LiveAt(l, probe, la, m.ReleaseUT + 1.0), to = LiveAt(l, probe, la, m.DockUT - 1.0);
+                double leftOut = cuts.Sum(c => Math.Max(0.0, Math.Min(c.EndUT, m.DockUT - 1.0) - Math.Max(c.StartUT, m.ReleaseUT + 1.0)));
+                Assert.True(to - from >= m.DockUT - m.ReleaseUT - 2.0 - leftOut - 1.0, where + ": only " + (to - from).ToString("F0", IC) + " s are shown");
+                double worst = 0.0, ends = 0.0;
+                const int Looks = 400;
+                for (int n = 0; n <= Looks; n++)
+                {
+                    double live = from + (to - from) * n / Looks;
+                    ProbeGhost ship = Drawn(l, probe, live, la.Cycle, false, where), lands = Drawn(l, probe, live, la.Cycle, true, where);
+                    Assert.True(Math.Abs(ship.ReplayUT - lands.ReplayUT) < 1e-3, where + ": two clocks at " + ship.ReplayUT.ToString("F0", IC));
+                    double off = Math.Abs((ship.Pos - lands.Pos).magnitude - RecordedDistance(l, probe, ship.ReplayUT));
+                    worst = Math.Max(worst, off);
+                    if (n == 0 || n == Looks) ends = Math.Max(ends, off);
+                }
+                output.WriteLine(string.Format(IC, "{0}: at most {1:F2} m off, {2:F2} m at the ends", where, worst, ends));
+                Assert.True((sameWay ? worst : ends) < 1.0, where + ": " + worst.ToString("F1", IC) + " m off the recorded distance");
+            }
+
+            foreach (RuleBreak b in Situations.Judge(l, RuleAudit.Run(l, Launches)))
+                Assert.True(b.ToString().StartsWith("Wait:", StringComparison.Ordinal), trip + ": " + b);
+        }
+
+        private static bool IsLander(Recording r) => r.VesselPersistentId == MotherShip.LanderPid;
+
+        private static ProbeGhost Drawn(LoopFlight l, ReplayProbe probe, double live, long launch, bool lander, string where)
+        {
+            var shown = new List<ProbeGhost>();
+            foreach (int i in l.Unit.MemberIndices)
+                if (IsLander(l.Committed[i]) == lander && !l.Committed[i].IsDebris)
+                    probe.Member(i, live, shown);
+            shown.RemoveAll(g => g.Cycle != launch);
+            Assert.True(shown.Count > 0, where + ": no " + (lander ? "lander" : "mother ship") + " at " + live.ToString("F0", IC));
+            ProbeGhost ghost = shown.OrderByDescending(g => l.Committed[g.Member].StartUT).First();
+            Assert.True(ghost.Placed, where + ": " + ghost.Reason);
+            return ghost;
+        }
+
+        private static double RecordedDistance(LoopFlight l, ReplayProbe probe, double ut)
+        {
+            Vector3d At(bool lander)
+            {
+                foreach (int i in l.Unit.MemberIndices)
+                    if (IsLander(l.Committed[i]) == lander && !l.Committed[i].IsDebris && l.Committed[i].StartUT <= ut && ut <= l.Committed[i].EndUT
+                        && probe.Recorded(i, ut, out ProbeGhost g))
+                        return g.Pos;
+                throw new InvalidOperationException("nothing recorded at " + ut.ToString("R", IC));
+            }
+            return (At(false) - At(true)).magnitude;
+        }
+
+        // When a launch shows a recorded instant: the first moment its clock is there.
+        private static double LiveAt(LoopFlight l, ReplayProbe probe, LaunchTable.Launch la, double ut)
+        {
+            double Clock(double live)
+            {
+                var shown = new List<ProbeGhost>();
+                foreach (int i in l.Unit.MemberIndices)
+                    if (!l.Committed[i].IsDebris) probe.Member(i, live, shown);
+                shown.RemoveAll(g => g.Cycle != la.Cycle);
+                return shown.Count == 0 ? double.NaN : shown.Max(g => g.ReplayUT);
+            }
+            double lo = la.UT, hi = la.EndUT;
+            for (int n = 0; n < 70 && hi - lo > 1e-6; n++)
+            {
+                double mid = 0.5 * (lo + hi), at = Clock(mid);
+                // Between the rows of one ship nothing is drawn for a moment: look a little earlier.
+                for (int k = 0; double.IsNaN(at) && k < 20 && mid > lo; k++) at = Clock(mid -= 0.02 * (mid - lo) + 1e-6);
+                if (at < ut) lo = mid; else hi = mid;
+            }
+            return hi;
+        }
+    }
+}

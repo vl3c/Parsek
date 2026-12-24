@@ -144,16 +144,21 @@ namespace Parsek.Tests
         internal struct Edge { internal Recording Before, After; internal double UT; internal string From, To; }
 
         /// <summary>The changes of body of the vessel that flies on through the most of them, in order.</summary>
-        internal List<Edge> Edges()
+        internal List<Edge> Edges() => MostEdges(out _);
+
+        private List<Edge> MostEdges(out List<int> flownBy)
         {
             var best = new List<Edge>();
+            flownBy = new List<int>();
             foreach (int start in Unit.MemberIndices)
             {
                 var edges = new List<Edge>();
+                var rows = new List<int>();
                 Recording rec = Committed[start], lastRec = null;
                 string body = null;
                 for (int hop = 0; hop < 64 && rec != null; hop++)
                 {
+                    rows.Add(Committed.IndexOf(rec));
                     foreach (OrbitSegment s in rec.OrbitSegments ?? new List<OrbitSegment>())
                     {
                         if (body != null && s.bodyName != body)
@@ -163,8 +168,11 @@ namespace Parsek.Tests
                     }
                     rec = GhostMapPresence.TryResolveNextRecordingOfVessel(rec, out Recording next) ? next : null;
                 }
-                if (edges.Count > best.Count)
+                if (edges.Count > best.Count || (edges.Count == best.Count && !Committed[start].IsDebris && rows.Count > flownBy.Count))
+                {
                     best = edges;
+                    flownBy = rows;
+                }
             }
             return best;
         }
@@ -206,20 +214,22 @@ namespace Parsek.Tests
         /// <summary>The rows of the vessel <see cref="Edges"/> follows, in flight order.</summary>
         internal List<int> ShipRows()
         {
-            var best = new List<int>();
-            foreach (int start in Unit.MemberIndices)
-            {
-                var rows = new List<int>();
-                Recording rec = Committed[start];
-                for (int hop = 0; hop < 64 && rec != null; hop++)
+            MostEdges(out List<int> rows);
+            return rows;
+        }
+
+        /// <summary>What the flight census says of the loop's ships, all of them too far away to be drawn: the rows whose window
+        /// the loop's clock is in.</summary>
+        internal List<FlightGhostCensusRow> RowsAt(double live)
+        {
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long _))
+                return new List<FlightGhostCensusRow>();
+            return Unit.MemberIndices.Where(i => !Committed[i].IsDebris && Committed[i].StartUT <= head && head < Committed[i].EndUT)
+                .Select(i => new FlightGhostCensusRow
                 {
-                    rows.Add(Committed.IndexOf(rec));
-                    rec = GhostMapPresence.TryResolveNextRecordingOfVessel(rec, out Recording next) ? next : null;
-                }
-                if (!Committed[start].IsDebris && rows.Count > best.Count)
-                    best = rows;
-            }
-            return best;
+                    Index = i, RecordingId = Committed[i].RecordingId, ShortId = GhostPlaybackEngine.FormatRecordingIdShort(Committed[i].RecordingId),
+                    State = FlightGhostCensusState.Hidden, Reason = FlightGhostCensus.ReasonDistance, VisibleParts = -1,
+                }).ToList();
         }
 
         /// <summary>The row of that vessel the loop shows at a live instant, -1 for none.</summary>

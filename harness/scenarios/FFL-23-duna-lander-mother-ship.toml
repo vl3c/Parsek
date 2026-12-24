@@ -1,0 +1,193 @@
+schema = 1
+id = "FFL-23-duna-lander-mother-ship"
+# =====================================================================================
+# A LOOPED MISSION OF TWO SHIPS: A LANDER LEAVES ITS MOTHER SHIP ROUND DUNA, LANDS, COMES BACK AND DOCKS WITH IT AGAIN,
+# ON THREE LAUNCHES RUNNING.
+# AUTHORED 2026-12-24, NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md, section 11, example 37 of the simulator): two ships of the same mission that part
+# and meet again stay together as recorded, and laps are added or trimmed for both at once. Until 2026-12-24 a launch left
+# out all but one lap of the mother ship's wait, 76 of 77 here, and with them the lander's landing, its stay and its climb
+# (todo LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP).
+#
+# THE FLIGHT IS MADE UP. `kerbin-duna-lander-mother-ship` of `ForgedFlights`: the pad, three laps round Kerbin, five round
+# Duna with the lander let go on the last, 56 hours on the ground, and the dock a lap after the climb. 11 rows. The preset
+# `forged-kerbin-duna-lander-mother-ship` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the
+# product's own writers.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2:
+#   1. Kerbin's edge and Duna's have no step: the way there is aimed as with one ship.
+#   2. The lander stands on the ground half way through its recorded stay while the mother ship goes round above it.
+#   3. Both are there 100 s before the dock, and after it the one ship they are.
+# The ships are read off the flight ghost census: both are far from the pad the player sits on, so it says
+# `hidden:-:distance` of a ship the loop shows. How far apart they are is held by `MotherShipTests`, to a metre.
+# A RED MEANS: on a `ground` or `dock` pattern, laps are left out while the lander is away; on `may change only`, they are
+# no longer asked for beside another ship.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the same flight,
+# flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the lines the
+# code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording has this shape; one boot, three launches.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, and the census repeats itself every 10 s.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 420 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-duna-lander-mother-ship) of a lander that leaves its mother ship round Duna, lands and docks with it again, looped for three launches running: both ships are there during the stay on the ground and at the dock, and no step at the edge of Kerbin or of Duna."
+instanceProfile = "stock-minimal"
+tags = ["FFL-23", "forged-flight", "player-loop", "loop-playback", "re-aim", "mother-ship", "seam-census", "kerbin", "duna", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-duna-lander-mother-ship"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "8f9ead7bab40467c1228db2137a69678", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "8f9ead7bab40467c1228db2137a69678" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+106796}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+106808}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+107036}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+107048}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5549966}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5549978}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5550206}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5550218}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: half way through the stay on the ground, 100 s before the dock and 300 s after it.
+  { cmd = "MissionMark", args = { label = "ffl23-ground-0" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5719626}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5719638}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl23-dock-0" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5825576}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5825588}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl23-docked-0" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5825976}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5825988}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl23-end-0" }, expect = "OK" },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "8f9ead7bab40467c1228db2137a69678" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+96355}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+96367}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+96595}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+96607}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5561511}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5561523}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5561751}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5561763}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: half way through the stay on the ground, 100 s before the dock and 300 s after it.
+  { cmd = "MissionMark", args = { label = "ffl23-ground-1" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5731172}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5731184}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl23-dock-1" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5837122}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5837134}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl23-docked-1" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5837522}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5837534}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl23-end-1" }, expect = "OK" },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "8f9ead7bab40467c1228db2137a69678" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+108363}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+108375}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+108603}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+108615}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5592897}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5592909}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5593137}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5593149}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: half way through the stay on the ground, 100 s before the dock and 300 s after it.
+  { cmd = "MissionMark", args = { label = "ffl23-ground-2" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5762558}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5762570}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl23-dock-2" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5868508}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5868520}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl23-docked-2" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5868908}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5868920}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl23-end-2" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "duna", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=8f9ead7bab40467c1228db2137a69678 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Duna via Sun; ",
+  "laps round Duna [0-9]+\\.\\.[0-9]+ laps=77 may change only in \\[[0-9]+\\.\\.[0-9]+ laps=4; [0-9]+\\.\\.[0-9]+ laps=1\\] beside 875e1858",
+  "seam-crossing pid=\\d+ recId=c9b3caaa[0-9a-f]{24} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=c9b3caaa[0-9a-f]{24} cycle=[uo]0 from=Sun to=Duna verdict=clean ",
+  "(?s)MISSIONMARK label=ffl23-ground-0 (?:(?!MISSIONMARK label=ffl23-dock-0 ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:c9b3caaa:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance);(?:[^\\r\\n]*;)?[0-9]+:b4f7ae11:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "(?s)MISSIONMARK label=ffl23-dock-0 (?:(?!MISSIONMARK label=ffl23-docked-0 ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:c9b3caaa:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance);(?:[^\\r\\n]*;)?[0-9]+:850c1137:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "(?s)MISSIONMARK label=ffl23-docked-0 (?:(?!MISSIONMARK label=ffl23-end-0 ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:dd241bd6:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "seam-crossing pid=\\d+ recId=c9b3caaa[0-9a-f]{24} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=c9b3caaa[0-9a-f]{24} cycle=[uo]1 from=Sun to=Duna verdict=clean ",
+  "(?s)MISSIONMARK label=ffl23-ground-1 (?:(?!MISSIONMARK label=ffl23-dock-1 ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:c9b3caaa:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance);(?:[^\\r\\n]*;)?[0-9]+:b4f7ae11:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "(?s)MISSIONMARK label=ffl23-dock-1 (?:(?!MISSIONMARK label=ffl23-docked-1 ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:c9b3caaa:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance);(?:[^\\r\\n]*;)?[0-9]+:850c1137:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "(?s)MISSIONMARK label=ffl23-docked-1 (?:(?!MISSIONMARK label=ffl23-end-1 ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:dd241bd6:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "seam-crossing pid=\\d+ recId=c9b3caaa[0-9a-f]{24} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=c9b3caaa[0-9a-f]{24} cycle=[uo]2 from=Sun to=Duna verdict=clean ",
+  "(?s)MISSIONMARK label=ffl23-ground-2 (?:(?!MISSIONMARK label=ffl23-dock-2 ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:c9b3caaa:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance);(?:[^\\r\\n]*;)?[0-9]+:b4f7ae11:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "(?s)MISSIONMARK label=ffl23-dock-2 (?:(?!MISSIONMARK label=ffl23-docked-2 ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:c9b3caaa:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance);(?:[^\\r\\n]*;)?[0-9]+:850c1137:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "(?s)MISSIONMARK label=ffl23-docked-2 (?:(?!MISSIONMARK label=ffl23-end-2 ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:dd241bd6:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "departure turn declined: member=",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+  "\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:(?:c9b3caaa|b4f7ae11|850c1137|dd241bd6):missing:",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
