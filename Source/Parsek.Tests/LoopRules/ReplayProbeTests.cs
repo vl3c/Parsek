@@ -340,7 +340,7 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).AsRoute();
             var probe = new ReplayProbe(f);
-            double launch = RuleAudit.LaunchTimes(f.Unit, 1)[0].UT, span = f.Unit.SpanEndUT - f.Unit.SpanStartUT, worst = 0.0;
+            double launch = LaunchTable.First(f.Unit, 1)[0].UT, span = f.Unit.SpanEndUT - f.Unit.SpanStartUT, worst = 0.0;
             int beside = 0;
             for (int n = 0; n < 1500; n++)
             {
@@ -368,6 +368,8 @@ namespace Parsek.Tests.LoopRules
             Assert.NotNull(f.Unit.StationApproach);
             foreach (AuditRow dock in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Dock))
                 Assert.True(dock.MissMeters < 100.0, "the dock misses by " + dock.MissMeters + " m"); // was 5 to 32 km
+            // The ship flies on for 25 s after its undock, less than one step of the audit's grid.
+            Assert.All(audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Undock), r => Assert.False(double.IsNaN(r.MissMeters), r.Reason));
         }
     }
 }
