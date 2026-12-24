@@ -141,6 +141,34 @@ namespace Parsek.Tests.LoopRules
             Assert.Null(Stands(bare));
         }
 
+        // catches: a dock with a station in a low orbit, or on a pass low over the ground, taken for a landing.
+        [Fact]
+        public void ADockIsOnTheGround_WhereTheShipOrTheVesselBesideItStands()
+        {
+            string Ground(TrackSection last, TerminalState end = TerminalState.Docked)
+            {
+                // The ship 100 m above the vessel beside it.
+                last.frames = last.bodyFixedFrames.Select(p => new TrajectoryPoint
+                {
+                    ut = p.ut, bodyName = p.bodyName, latitude = 0.0, longitude = 100.0, altitude = 0.0, rotation = new Quaternion(0f, 0f, 0f, 1f),
+                }).ToList();
+                TrackSection before = Recorded("Mun", 60.0, t => new Vector3d(3.0, 40.0, 800.0));
+                before.startUT = 900.0;
+                before.endUT = 1000.0;
+                before.environment = SegmentEnvironment.SurfaceStationary;
+                return MissionPeriodicity.DockedOnTheGroundOf(
+                    new Recording { TerminalStateValue = end, TrackSections = new List<TrackSection> { last, before } }, world.Bodies);
+            }
+            TrackSection onAPort = Recorded("Mun", 60.0, t => new Vector3d(3.0, 40.0, 800.0));
+            Assert.Equal("Mun", Ground(onAPort));
+            Assert.Null(Ground(onAPort, TerminalState.Orbiting));
+            Assert.Null(Ground(Orbiting("Mun", 208e3, 5.0)));
+            TrackSection drives = Recorded("Duna", 60.0, t => new Vector3d(3.0, 40.0 + 1e-3 * t, 800.0));
+            Assert.Null(Ground(drives));
+            drives.environment = SegmentEnvironment.SurfaceMobile;
+            Assert.Equal("Duna", Ground(drives));
+        }
+
         // catches: the ground of a base left out when the ship itself never came to stand there: it is recorded low over an airless
         // moon, which alone waits for no ground.
         [Theory]

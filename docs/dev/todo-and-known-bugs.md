@@ -96,11 +96,14 @@ The recorder writes one 0.04 s piece of the ship's own path about 3.3 s after an
 - Left, each named in its row: a Minmus station to a Mun base meets the station exactly and leaves Minmus 12.7 spheres behind (was 1 sphere and a wait of 1.5 days at the edge; plan step 7); a Kerbin station to a Minmus base first lines up after 14 years.
 - Tests: `GroundBaseTests` and the rows of `ForgedMatrixTests`. To fly: a landing beside a base on the Mun; no recorded flight has one.
 
-## ROUTE-ENDING-AT-A-BASE-NOT-AIMED: a supply route to a base on another planet waits at that planet's edge and comes in with a step [FILED 2026-12-24 from made-up flights (`ForgedMatrixTests`, branch `lr-next4`); computed, not looked at in the game; routes, medium]
+## ~~ROUTE-ENDING-AT-A-BASE-NOT-AIMED~~: a supply route to a base on another planet waits at that planet's edge and comes in with a step [FILED from made-up flights (`ForgedMatrixTests`) and FIXED 2026-12-24 (1.0.6); routes, medium; no flight yet]
 
-A route's run ends at its last dock, so the ship's line ends `Docked` and not `Landed`, and `OrbitArrivalTurn.LineEndsOnTargetSurface` answers `not-landing`: the way in is not turned to the ground. The route waits at the edge instead (40,900 s at Duna, 1.14 million s at Moho) and enters one sphere off. The same flight as a loop, whose line goes on to a landed end, is aimed. Rows with `Owner.BaseNoLanding`.
-
-**To fix:** a line that ends docked with a vessel on the ground of the planet is a landing there.
+- Cause: a route's run ends at its last dock, so the ship's line ends `Docked` and not `Landed`, and `OrbitArrivalTurn.LineEndsOnTargetSurface` answered `not-landing`. The same flight as a loop, whose line goes on to a landed end, was aimed.
+- Fix: a line that ends docked on the ground of the planet is a landing there. `MissionPeriodicity.DockedOnTheGroundOf` reads it from the last section of the recording: on the ground, or beside a vessel that stands there (`StandsOnTheGround`), for a ship that comes down on a port of the base. A dock in orbit is none, however low. A loop with everything after its dock left out reads the same.
+- Numbers (`RuleAudit`, routes): KSC to a Duna base 1 sphere off and 40,900 s at the edge, there and back 64,800 s, to a Moho base 1.14 million s: all five now break no rule, as their loops. A Kerbin station to a Duna base loses its 11,400 s at the edge; its step at the undock is plan step 5's.
+- A run in the air at the update finishes as it was started (`finishes-earlier-run`).
+- Left: a flight round one planet whose laps change and that docks from above on a port of a base, with nothing on the ground before the dock, is not timed as a landing by `LandingAfterLaps`.
+- Tests: `LandingTurnTests.Eligibility_ALineThatEndsDocked_IsALandingWhereItsBaseStands`, `GroundBaseTests` and the route rows of `ForgedMatrixTests`. To fly: no recorded flight ends at a base on another planet.
 
 ## LP-8-ICON-JUMP-AFTER-TS-LOAD: a looped ship's map icon jumps once, two frames after the Tracking Station opens [FILED 2026-12-24 from lane LP-8 `2026-12-24_0512` at `f4288d9b9` (PR 3631); map, loops, low]
 

@@ -219,6 +219,8 @@ namespace Parsek.Reaim
             public IReadOnlyList<int> MemberIndices;
             public LaterPieceForwardStep Forward;
             public Func<string, string> ReferenceBodyOf;
+            /// <summary><see cref="LandingEligibilityInputs.DockedOnTheGroundOf"/>.</summary>
+            public Func<Recording, string> DockedOnTheGroundOf;
             public double TargetRotationPeriodSeconds;
         }
 
@@ -248,7 +250,7 @@ namespace Parsek.Reaim
         /// landing difference). Candidates are the unit's members other than the transfer member on
         /// the same vessel line (<see cref="IsSameVesselLine"/>) with data after the recorded
         /// arrival; none gives <see cref="LaterPieceSet.None"/>. The use is
-        /// <see cref="LaterPieceUse.Landing"/> when the line ends Landed or Splashed on the target or in
+        /// <see cref="LaterPieceUse.Landing"/> when the line ends on the ground of the target or in
         /// orbit there after an air pass (<see cref="LineIsTimedToTheGround"/>),
         /// else <see cref="LaterPieceUse.ParkedRefly"/>. Every candidate, in start order, must pass
         /// (the first failure declines the whole line, its reason and piece named): later (starts
@@ -289,7 +291,7 @@ namespace Parsek.Reaim
             var candidateRecs = new List<Recording>(candidates.Count);
             for (int k = 0; k < candidates.Count; k++)
                 candidateRecs.Add(committed[candidates[k]]);
-            LaterPieceUse use = LineIsTimedToTheGround(tm, candidateRecs, target, arr)
+            LaterPieceUse use = LineIsTimedToTheGround(tm, candidateRecs, target, arr, i.DockedOnTheGroundOf)
                 ? LaterPieceUse.Landing : LaterPieceUse.ParkedRefly;
 
             HashSet<string> reached = WalkLineForward(tm.RecordingId, i.Forward, committed.Count, out string fence);

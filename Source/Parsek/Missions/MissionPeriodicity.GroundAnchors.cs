@@ -122,6 +122,25 @@ namespace Parsek
             return q < 1.0 && r * q / (2.0 - q) < radius;
         }
 
+        /// <summary>
+        /// The body on whose ground a recording ends by docking, or null: its last section is on the ground, or it is
+        /// recorded beside a vessel that stands there (<see cref="StandsOnTheGround"/>), which a ship that comes down
+        /// on a port of the base is until it docks. A line that ends here ends on the ground, like a landing. Pure.
+        /// </summary>
+        internal static string DockedOnTheGroundOf(Recording rec, IBodyInfo bodyInfo)
+        {
+            if (rec == null || rec.TerminalStateValue != TerminalState.Docked || rec.TrackSections == null || rec.TrackSections.Count == 0)
+                return null;
+            TrackSection last = rec.TrackSections[0];
+            foreach (TrackSection section in rec.TrackSections)
+                if (section.endUT >= last.endUT)
+                    last = section;
+            if (last.environment == SegmentEnvironment.SurfaceMobile || last.environment == SegmentEnvironment.SurfaceStationary)
+                return ResolveSectionBody(rec, last);
+            return last.referenceFrame == ReferenceFrame.Relative && StandsOnTheGround(last, false, bodyInfo, out string body) == true
+                ? body : null;
+        }
+
         private static bool At(TrackSection section, int sample, bool ownerIsAnchor, string body, double radius, out Vector3d at)
         {
             at = default(Vector3d);

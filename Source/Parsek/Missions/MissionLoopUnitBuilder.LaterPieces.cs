@@ -80,6 +80,7 @@ namespace Parsek
                 MemberIndices = memberIndices,
                 Forward = (string id, out string fence) => StepVesselLineForward(structure, id, out fence),
                 ReferenceBodyOf = bodies != null ? (Func<string, string>)(b => bodies.ReferenceBodyName(b)) : null,
+                DockedOnTheGroundOf = r => MissionPeriodicity.DockedOnTheGroundOf(r, bodies),
                 TargetRotationPeriodSeconds = bodies != null && !string.IsNullOrEmpty(plan.TargetBody)
                     ? bodies.RotationPeriod(plan.TargetBody) : double.NaN,
             };

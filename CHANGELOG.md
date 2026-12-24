@@ -34,6 +34,8 @@ Not released yet.
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **Loops and routes to Laythe, Vall and Tylo no longer wait far out from Jool** and jump to it: the
   ship arrives when the moon is where the flight left it. (REAIM-LANDING-ARRIVAL-TURN)
+- **Supply routes to a base on another planet no longer wait far out from it** and jump in: the ship
+  arrives when the base has come round, like a landing. (ROUTE-ENDING-AT-A-BASE-NOT-AIMED)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch

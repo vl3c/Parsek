@@ -128,6 +128,7 @@ namespace Parsek
                 LoopRiders = riders,
                 MemberIndices = memberIndices,
                 ReferenceBodyOf = bodyInfo.ReferenceBodyName,
+                DockedOnTheGroundOf = r => MissionPeriodicity.DockedOnTheGroundOf(r, bodyInfo),
                 LoiterCutEndUTs = LoiterCutEndUTs(cuts),
             };
 
