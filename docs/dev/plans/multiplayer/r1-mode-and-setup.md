@@ -2174,6 +2174,70 @@ the same space center.
 - **Size:** S. **Depends on:** R1-09, R2-04, R3E-18, T-18. **PC:** yes, in-game.
 - **Risk:** low; the move changes the mark, so the gate reports it as `Switched` (R1-04).
 
+### R1-28 The creator picks the gameplay mods of a game
+
+New 2026-12-24. Owner, in words: "when creating a multiplayer game, we need a new page with the list of
+all gameplay-altering mods with a checkbox for each so the creator can select the permitted mods for
+that game; then when another player joins they have to have those mods installed to be able to play".
+Owner, card "Let flights with ticked mods score points?", 2026-12-24: "Yes, parts and tech tree". For a
+game with a ticked mod this replaces two rulings of 2026-11-15: the stock tree first, and that only the
+base game and the counted sets score. Owner, card "What happens to a player with a gameplay mod you did
+not tick?", 2026-12-24: "Cannot play until removed". This replaces "nobody is refused for an installed
+mod part" of 2026-11-15, in every game.
+
+- **Rules:**
+  - A ticked mod is required: without it nobody joins, starts over or loads the game, whatever "Allow
+    play without scoring" says. The message names the mods.
+  - A gameplay mod that is not ticked keeps everybody out until it is removed, in both states of that
+    setting too: no create (the creator is held to the same rule), no join, no start over, no load. One
+    message names the mods, and a save is untouched. So all players of a game have the same gameplay mods.
+  - Another version of a ticked mod is allowed and named. What it changes shows as different values,
+    and those are judged as before (7.2).
+  - Parts of ticked mods score like stock's, and the tech tree, upgrades, experiments, science
+    multipliers and resources of the creator's game are the game's own.
+  - KSP's physics settings and the stock planets stay those of the shipped table; a planet a ticked mod
+    adds joins with the creator's values. The ladder does not grow: only stock worlds give points.
+  - Making History, Breaking Ground and ReStock+ stay what they are, counted sets a player may lack
+    (owner, 2026-11-15), and are not on the page.
+  - Without a ticked mod a game is compared with the shipped table, as before.
+- **The list:** the gameplay mods installed on the creator's PC, all ticked at first (as the sets are,
+  owner, 2026-12-22). A mod is a folder of `GameData`; for the vendor folders that hold several mods it
+  is the folder below. `RaceCore/RaceModCatalog.cs` (pure) says what a folder is:
+  - known as visual, as a library or as a helper that changes no flight: never listed;
+  - known as gameplay (autopilots, aerodynamics, life support, tech trees, teleport tools ...): listed;
+  - else listed when the game database holds a `PART`, `RESOURCE_DEFINITION`, `TechTree`,
+    `EXPERIMENT_DEFINITION`, `PARTUPGRADE` or Kopernicus `Body` config from it, or one of its files
+    patches the tree, a resource, an experiment or an upgrade. ModuleManager takes patches out of the
+    database, so those are read from the files;
+  - anything else is unknown: named as today (7.12), never listed.
+- **The game's table:** `RaceContentTables` ships stock's. When a mod is ticked, `RaceGameTable.Build`
+  makes one more of the same text format from the shipped one and `ContentProbe`'s reading of the
+  creator's game: his tree, upgrades, experiments, bodies and resources; every part of a ticked mod, in
+  the set `game`, which always counts; a counted stock part keeps its shipped versions, unless the
+  creator's values are none of them: then his is the only one. `mod = <folder>|<title>|<version>` lines
+  list the ticked mods. Its id is `game-` and the first 16 hex digits of the SHA-256 of the rest, so
+  the id names the contents and a changed file is not the game's.
+  - It is written as `content.cfg` beside `race.cfg` in the shared folder, before it, and as a copy in
+    the save's race folder. `contentTableId` in the race file and in the mark names it. It is read under
+    limits of its own; `race.cfg` keeps its 256 KB.
+  - Each reader gives `RaceContentTables` the bytes before it asks for the table: create, join, the load
+    gate and the session's start. A save whose copy is gone or changed takes it from the shared folder
+    again, and is refused by name when that has none either.
+- **Pages:** Create has three: the game (1/3), the mods (2/3), the rules (3/3). The mod page is a
+  scrolling list of checkboxes with title, version and how many parts, one line that says each joiner
+  needs what is ticked and nobody can play with one that is not; a row that is unticked says that the
+  creator has to remove the mod before Create works; and one line instead of the list when there is none. The Join page names the
+  game's mods, and those whose version differs.
+- **Known limits:** ReStock moves nodes and modules of a few stock parts, so where a ticked mod patches
+  one of those, a player with ReStock and one without have other values and one of them does not score
+  with that part. A library a ticked mod needs is not asked for by name. Nothing checks the creator's own
+  values, only that every player's match them.
+- **Proof:** unit tests for the catalogue, the table builder (round trip, id, a changed file), the form,
+  the page order, both plans, the load gate and the texts; the automation's create step takes `mods=`;
+  a lane on an install with a part pack: create with it ticked, fly one of its parts for points, join
+  from a second seat, a refused join without it, and a refused load with one more gameplay mod. RACE-19 and RACE-21 walk and photograph the page.
+- **Depends on:** R1-15, R1-17, R1-19, R1-20. **PC:** yes.
+
 ## 5. Parallel tracks
 
 | Track | Tasks, in order | Files it owns |
