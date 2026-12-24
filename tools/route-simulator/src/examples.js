@@ -11,7 +11,14 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
   NB = () => GD("Minmus", 0, 10),
   DS = () => OR("Duna", 60),
   DB = () => GD("Duna", 10, 40),
-  // The numbers are how the owner names a route when he gives feedback: a new one goes to the end of the last group.
+  // the loiter orbits of the recorded flight, where they are not what the rules say: with one before leaving, without one, without one on arrival
+  by = (s) => ({ ...s, dep: true }),
+  off = (s) => ({ ...s, dep: false }),
+  down = (s) => ({ ...s, arr: false }),
+  // The numbers are how the owner names a route when he gives feedback: a new one goes to the end. Third: the planet system it needs, when it
+  // cannot be flown among the stock planets. The others are there in every system. Fourth: what the Ideal view has to say about this one alone.
+  // a link to an example, as a supply route or, with "&loop", as a looped mission
+  ex = (n, more = "", say = "example " + n) => `<a href="#${n}${more}">${say}</a>`,
   EXR = [
     ["From the Space Center (KSC)"],
     ["KSC to Kerbin station", () => [ksc(), KS()]],
@@ -66,4 +73,47 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
     ["KSC, Jool station, Eeloo station", () => [ksc(), OR("Jool", 3000), OR("Eeloo", 50)]],
     ["KSC to Moho base", () => [ksc(), GD("Moho", 5, 40)]],
     ["Minmus station to Bop station", () => [NS(), OR("Bop", 30)]],
+    ["Flights players build"],
+    ["KSC to a relay station at 2,863 km, by a low orbit", () => [by(ksc()), KS(2863)]],
+    ["Minmus base to Kerbin station and back", () => [NB(), KS(), NB()]],
+    ["KSC to Mun base and back", () => [ksc(), MB(), ksc()]],
+    ["KSC to Kerbin station and back", () => [ksc(), KS(), ksc()]],
+    ["KSC to Duna base and back", () => [ksc(), DB(), ksc()]],
+    ["Kerbin station, Duna station, Ike base, Duna station", () => [KS(), DS(), GD("Ike", 0, 0), DS()]],
+    ["KSC, Laythe station, Vall station, Tylo station", () => [ksc(), OR("Laythe", 70), OR("Vall", 20), OR("Tylo", 50)]],
+    ["KSC straight to Duna base, without any orbit", () => [off(ksc()), down(DB())]],
+    ["KSC straight down to Moho base", () => [ksc(), down(GD("Moho", 5, 40))]],
+    ["Moho base straight to Kerbin station", () => [off(GD("Moho", 5, 40)), KS()]],
+    ["KSC to Ike station, by an orbit round Duna", () => [ksc(), { ...OR("Ike", 20), via: true }]],
+    ["KSC to Gilly base", () => [ksc(), GD("Gilly", 0, 30)]],
+    ["Minmus station to Mun base", () => [NS(), MB()]],
+    ["KSC to Mun station, by a low orbit", () => [by(ksc()), MS()], undefined, `Your flight circled in a low orbit first. Without that see ${ex(3)}.`],
+    ["With Outer Planets Mod", null, "opm"],
+    ["KSC to Sarnus station", () => [ksc(), OR("Sarnus", 2000)], "opm"],
+    ["KSC straight to Tekto base, without an orbit", () => [off(ksc()), down(GD("Tekto", 10, 40))], "opm"],
+    ["KSC, Slate station, Eeloo base", () => [ksc(), OR("Slate", 25), GD("Eeloo", 0, 20)], "opm"],
+    ["Jool station to Eeloo base", () => [OR("Jool", 3000), GD("Eeloo", 0, 20)], "opm"],
+    ["KSC to Tal station", () => [ksc(), OR("Tal", 8)], "opm"],
+    ["Polta base to Priax base", () => [GD("Polta", 0, 20), GD("Priax", 0, 60)], "opm"],
+    ["KSC straight to Thatmo base, without an orbit", () => [off(ksc()), down(GD("Thatmo", 0, 20))], "opm"],
+    ["Neidon station to Thatmo station", () => [OR("Neidon", 310), OR("Thatmo", 45)], "opm"],
+    ["KSC, Nissee station and back", () => [ksc(), OR("Nissee", 10), ksc()], "opm"],
+    ["Karen station to Plock base", () => [OR("Karen", 15), GD("Plock", 0, 20)], "opm"],
+    [
+      "KSC to Plock station",
+      () => [ksc(), OR("Plock", 20)],
+      "opm",
+      // from the real orbits: docs/dev/research/route-and-loop-edge-cases-2026-12-23.md, question 4
+      "Flies about as long as your flight, within 20% (proposed; not worked out here). The cheapest path takes 22 to 77 years, depending on the window.",
+    ],
+    ["Urlum station to Neidon station", () => [OR("Urlum", 380), OR("Neidon", 310)], "opm"],
+    ["Hale station to Ovok station", () => [OR("Hale", 5), OR("Ovok", 8)], "opm"],
   ];
+// ---- what the owner still has to decide, with the setups that show it. The numbers are those of docs/dev/research/route-and-loop-edge-cases-2026-12-23.md
+const ASK = [
+  ["1", "May the ship leave its low orbit at any point of a lap?", "yes", `${ex(58, "&loop")} against ${ex(3, "&loop")} as looped missions, ${ex(45)}, ${ex(45, "&two=Kerbin,g,1;Kerbin,o,100,500,0,30", "a stretched orbit")}`],
+  ["2", "A pass that hardly bent the path: leave it out?", "yes, below 5 degrees", `${ex(39)}, a normal pass, and ${ex(40)}, where Duna turns the path by only 1 degree`],
+  ["3a", "To the Mun: a ship at every line-up?", "yes, two to three times as many deliveries", `${ex(4)}, ${ex(47)}`],
+  ["3b", "At most 20 ships at once?", "yes", `${ex(65)}, ${ex(69)}`],
+  ["4", "Keep the flight time?", "yes, within 20%, for at most 10% more fuel", ex(69)],
+];

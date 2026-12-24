@@ -120,7 +120,7 @@ function oldTurned(R) {
     new Set(st).size > 1
   )
     return 0;
-  const q = Math.abs(1 / A.T - 1 / st[0].T);
+  const q = Math.abs(A.w - st[0].w) / TAU;
   return q * A.T < 1e-7 ? 0 : 1 / q;
 }
 function runsOld(R, N = 12) {
@@ -312,7 +312,7 @@ function runsOld(R, N = 12) {
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
       const aim = l === F && (hold > 1 || oldTurnsIn(F)) && !(l.c.m2 && !l.Y.g);
-      r.miss = lost(l, F, sh)
+      r.miss = lost(l, F, l === F ? sh - hold : sh)
         ? 1e9
         : l.kind == "hop" || aim
           ? 0
