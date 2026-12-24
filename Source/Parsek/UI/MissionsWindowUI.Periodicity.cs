@@ -92,7 +92,8 @@ namespace Parsek
             // A flight past several planets is one too, with IsScheduled: its launches are a list.
             public bool IsReaim;
             public double ReaimSynodicSeconds;   // the relaunch cadence (CadenceSeconds = smallest whole
-                                                 // synodic multiple >= span; NaN when not re-aim). Matches
+                                                 // synodic multiple >= span, over the number of ships;
+                                                 // NaN when not re-aim). Matches
                                                  // the T-minus countdown so the two cells agree.
             public string ReaimTargetBody;        // the interplanetary destination (null when not re-aim)
 
@@ -175,7 +176,7 @@ namespace Parsek
             result.UnitBuilt = TryResolveMissionUnit(
                 tree, committed, mission.ExcludedIntervalKeys, out GhostPlaybackLogic.LoopUnit unit);
             result.NextRelaunchUT = result.UnitBuilt
-                ? ComputeNextRelaunchUT(unit, nowUT)
+                ? ComputeNextRelaunchUT(GetLoopUnitSet(), unit, nowUT)
                 : double.NaN;
             // Zero-drift: a scheduled (drifting) unit's cadence is non-uniform -> the period cell
             // shows a "varies" RANGE off the schedule's min / max gap, not the fixed Solution.P.
@@ -204,9 +205,10 @@ namespace Parsek
             // ComputeNextRelaunchUT counts the T-minus down to, so pointing the period cell at the synodic
             // period (1.05y) while the countdown uses the cadence (e.g. 2.1y for span>synodic) would make
             // the two cells DISAGREE by the multiple. For a normal mission cadence == synodic, so the cell
-            // is unchanged.
+            // is unchanged. A flight longer than its windows has several ships, each on that cadence, and
+            // both cells are about the flight: the time between two launches of any of them.
             result.ReaimSynodicSeconds = result.IsReaim && !result.IsScheduled
-                ? unit.CadenceSeconds
+                ? LaunchIntervalSeconds(GetLoopUnitSet(), unit)
                 : double.NaN;
             result.ReaimTargetBody = unit.IsReaim ? unit.ReaimPlan.Value.TargetBody : null;
             // M4c arrival amber: carried by the unit the builder produced (same inputs as the
@@ -366,6 +368,32 @@ namespace Parsek
         /// </summary>
         internal static double ComputeNextRelaunchUT(GhostPlaybackLogic.LoopUnit unit, double nowUT)
             => GhostPlaybackLogic.NextLoopLaunchUT(unit, nowUT);
+
+        /// <summary>
+        /// The next launch of the flight <paramref name="unit"/> is the recorded one of: the earliest over
+        /// all its ships, the unit's own where it has one ship. Pure.
+        /// </summary>
+        internal static double ComputeNextRelaunchUT(
+            GhostPlaybackLogic.LoopUnitSet units, GhostPlaybackLogic.LoopUnit unit, double nowUT)
+            => TryGetShips(units, unit, out GhostPlaybackLogic.FlightShips ships)
+                ? ships.NextLaunchUT(nowUT) : ComputeNextRelaunchUT(unit, nowUT);
+
+        /// <summary>
+        /// The time between two launches of that flight: every ship launches once per cadence, so it is the
+        /// cadence over their number (the mean where the cadence is no whole multiple of it). Pure.
+        /// </summary>
+        internal static double LaunchIntervalSeconds(
+            GhostPlaybackLogic.LoopUnitSet units, GhostPlaybackLogic.LoopUnit unit)
+            => TryGetShips(units, unit, out GhostPlaybackLogic.FlightShips ships)
+                ? unit.CadenceSeconds / ships.Count : unit.CadenceSeconds;
+
+        private static bool TryGetShips(
+            GhostPlaybackLogic.LoopUnitSet units, GhostPlaybackLogic.LoopUnit unit,
+            out GhostPlaybackLogic.FlightShips ships)
+        {
+            ships = null;
+            return units?.Ships != null && units.Ships.TryGet(unit.OwnerIndex, out ships);
+        }
 
         /// <summary>
         /// The next-launch text for the four states (design doc UX); the summary line shows it when

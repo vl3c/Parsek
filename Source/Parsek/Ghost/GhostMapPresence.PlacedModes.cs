@@ -105,7 +105,7 @@ namespace Parsek
                 return false;
             var pending = new PendingMapVessel(traj, allowSoiGapStateVectorFallback, expectedSoiGapBody);
             TrackingStationGhostSource source = ResolveFlightPlacedSource(
-                idx, pending, traj, effUT, RecordingStore.CommittedRecordings, loopEpochShiftSeconds,
+                idx, pending, traj, effUT, PlaybackRows.All, loopEpochShiftSeconds,
                 out _, out _, out string skipReason, loopUnits);
             if (source != TrackingStationGhostSource.Placed)
             {
@@ -133,7 +133,7 @@ namespace Parsek
         {
             if (flightPlacedMapVessels.Count == 0)
                 return;
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             // A per-frame pass: reuse one key list instead of copying the keys into a new one every
             // frame. Taken out of the field while in use, so a re-entrant pass builds its own.
             List<int> keys = placedModePassKeys ?? new List<int>();
@@ -461,7 +461,7 @@ namespace Parsek
             double effUT, double loopEpochShiftSeconds, double currentUT,
             GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (traj == null || committed == null || newIndex < 0 || newIndex >= committed.Count)
                 return ChainRepointDecision.Create;
             Recording newRec = committed[newIndex];
@@ -564,11 +564,11 @@ namespace Parsek
             out OrbitSegment segment, out TrajectoryPoint point, out string skipReason)
         {
             bool isSuppressed = rec != null && !string.IsNullOrEmpty(rec.RecordingId)
-                && suppressed != null && suppressed.Contains(rec.RecordingId);
+                && suppressed != null && suppressed.Contains(ShipRowId.Recorded(rec.RecordingId));
             bool realVesselExists = rec != null && rec.VesselPersistentId != 0
                 && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
             bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
-                && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
+                && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(ShipRowId.Recorded(rec.RecordingId));
             int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(idx, out int cached)
                 ? cached
                 : -1;
@@ -787,7 +787,7 @@ namespace Parsek
         {
             if (rec == null || string.IsNullOrEmpty(rec.ChainId) || rec.ChainBranch != 0)
                 return ChainRepointDecision.Create;
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null)
                 return ChainRepointDecision.Create;
             int slot = -1;

@@ -237,6 +237,7 @@ namespace Parsek
             }
 
             ParsekLog.Info("KSC", "ParsekKSC starting in Space Center scene");
+            PlaybackRows.Clear(); // the last scene's; this one publishes its own with its first unit build
             // Owner default Q2a: no ghost water splash here; the reason, once per scene.
             GhostPlaybackLogic.LogGhostSplashSceneSkip(GhostSplashScene.SpaceCenter);
 
@@ -516,7 +517,9 @@ namespace Parsek
             // the per-index loop below never revisits the now out-of-range keys. Without
             // this reap the ghost hangs frozen above the pad with engines / audio running
             // until the next scene change destroys it.
-            ReapOrphanedKscGhosts(committed.Count);
+            // The rows of further ships end with the last recording: no unit build runs past the exit below.
+            if (committed.Count == 0) PlaybackRows.Publish(null);
+            ReapOrphanedKscGhosts(PlaybackRows.All.Count);
 
             if (committed.Count == 0) return;
 
@@ -537,7 +540,10 @@ namespace Parsek
             // to currentLoopUnits every frame. KSC builds from the SAME (committed, missions, trees)
             // the flight engine consumes, so member indices align with this Update()'s committed
             // index and a looped Mission renders identically in the tracking station and in flight.
+            // It publishes the rows of the flights' further ships too, which the walk below plays
+            // after the committed ones.
             DriveMissionLoopUnits(committed);
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
 
             RebuildAutoLoopLaunchScheduleCache(committed);
 
@@ -555,9 +561,9 @@ namespace Parsek
                 committed, supersedes, retirements);
             var structuralPass = new KscStructuralPassCounts();
             int failedThisFrame = 0, pausedThisFrame = 0;
-            for (int i = 0; i < committed.Count; i++)
+            for (int i = 0; i < rows.Count; i++)
             {
-                var rec = committed[i];
+                var rec = rows[i];
                 // One recording that throws stays alone (todo PAT-6): it is logged and paused, and
                 // the later recordings still get their frame and their end-of-flight spawn.
                 if (kscFailurePause.Count > 0 && IsKscRecordingPaused(rec))
@@ -567,8 +573,12 @@ namespace Parsek
                 }
                 try
                 {
-                    UpdateKscRecordingPlayback(i, rec, committed, currentUT, timelineInactiveIds,
-                        ref structuralPass, warpRate, suppressGhosts, suppressVisualFx);
+                    if (rec?.ShipRowOf != null)
+                        UpdateKscShipRow(i, rec, rows, currentUT, timelineInactiveIds,
+                            warpRate, suppressGhosts, suppressVisualFx);
+                    else
+                        UpdateKscRecordingPlayback(i, rec, rows, currentUT, timelineInactiveIds,
+                            ref structuralPass, warpRate, suppressGhosts, suppressVisualFx);
                 }
                 catch (Exception ex)
                 {
@@ -815,6 +825,37 @@ namespace Parsek
                     GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,
                     warpRate, suppressGhosts, suppressVisualFx);
             }
+        }
+
+        /// <summary>
+        /// The turn of a further ship's row (<see cref="PlaybackRows"/>): the unit clock's ghost and
+        /// nothing else. Whatever a recording does here for the career (replay latch, flags planted while
+        /// undrawn, its vessel at the end) is the recorded flight's own turn.
+        /// </summary>
+        private void UpdateKscShipRow(int i, Recording row, IReadOnlyList<Recording> rows, double currentUT,
+            Dictionary<string, TimelineInactiveReason> timelineInactiveIds,
+            float warpRate, bool suppressGhosts, bool suppressVisualFx)
+        {
+            bool underWay = currentLoopUnits.TryGetUnitForMember(i, out GhostPlaybackLogic.LoopUnit unit);
+            if (DrawsKscShipRow(row, underWay, timelineInactiveIds))
+                UpdateUnitMemberKsc(i, row, currentUT, unit, rows, warpRate, suppressGhosts, suppressVisualFx);
+            else
+                DestroyUnitMemberKscGhostIfActive(i, row);
+        }
+
+        /// <summary>
+        /// Is the row of a further ship drawn at the Space Center: its ship is under way
+        /// (<paramref name="underWay"/>, a live unit holds the row) and its recording passes every reason a
+        /// recording is not drawn for. Pure.
+        /// </summary>
+        internal static bool DrawsKscShipRow(Recording row, bool underWay,
+            Dictionary<string, TimelineInactiveReason> timelineInactiveIds)
+        {
+            return underWay && row?.ShipRowOf != null
+                && (timelineInactiveIds == null || row.ShipRowOf.RecordingId == null
+                    || !timelineInactiveIds.ContainsKey(row.ShipRowOf.RecordingId))
+                && IsKscDrawEligible(row)
+                && row.GhostVisible;
         }
 
         private void RebuildAutoLoopLaunchScheduleCache(IReadOnlyList<Recording> recordings)
@@ -1248,11 +1289,14 @@ namespace Parsek
                     $"KSC Mission loop units rebuilt (signature changed): committed={committed?.Count ?? 0} " +
                     $"routeMissions={routeMissions.Count}");
             }
+            // The further ships' rows go with the units that name them, before anything reads either.
+            PlaybackRows.Publish(cachedLoopUnits.Ships?.Rows);
+            PlaybackRows.Refresh();
             // M-A7 render-composition PLAN capture (mirrors ParsekFlight / ParsekTrackingStation).
             // Every frame so the recorder holds the live unit set; the plan RECORD is signature-deduped
             // inside NotePlan. Instant no-op when the manifest env gate is unarmed.
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
-                "KSC", signature, cachedLoopUnits, committed, unioned, routeSelectUT);
+                "KSC", signature, cachedLoopUnits, PlaybackRows.All, unioned, routeSelectUT);
             GhostPlaybackLogic.LoopUnitSet previousLoopUnits = currentLoopUnits;
             currentLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
                 "KSC", cachedLoopUnits, currentLoopUnits, routeSelectUT);
@@ -2727,7 +2771,7 @@ namespace Parsek
             LoopTurnBack loopTurnBack = recIdx >= 0
                 ? GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recIdx, targetUT - replayOffsetSeconds, targetUT,
-                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache,
+                    PlaybackRows.All, currentLoopUnits, kscLoopTurnBackCache,
                     CoastLeadClock.Plain)
                 : default(LoopTurnBack);
             if (state != null)

@@ -105,9 +105,11 @@ namespace Parsek.Tests
             string src = KscSource();
             string update = BodyOf(src, "void Update()");
             Assert.Matches(new Regex(
-                @"for \(int i = 0; i < committed\.Count; i\+\+\)\s*\{\s*var rec = committed\[i\];\s*"
+                @"for \(int i = 0; i < rows\.Count; i\+\+\)\s*\{\s*var rec = rows\[i\];\s*"
                 + @"if \(kscFailurePause\.Count > 0 && IsKscRecordingPaused\(rec\)\)\s*\{\s*pausedThisFrame\+\+;\s*continue;\s*\}\s*"
-                + @"try\s*\{\s*UpdateKscRecordingPlayback\(i, rec, committed, currentUT, timelineInactiveIds,\s*"
+                + @"try\s*\{\s*if \(rec\?\.ShipRowOf != null\)\s*UpdateKscShipRow\(i, rec, rows, currentUT, timelineInactiveIds,\s*"
+                + @"warpRate, suppressGhosts, suppressVisualFx\);\s*else\s*"
+                + @"UpdateKscRecordingPlayback\(i, rec, rows, currentUT, timelineInactiveIds,\s*"
                 + @"ref structuralPass, warpRate, suppressGhosts, suppressVisualFx\);\s*\}\s*"
                 + @"catch \(Exception ex\)\s*\{\s*failedThisFrame\+\+;\s*ContainKscRecordingFailure\(i, rec, ex\);\s*continue;\s*\}\s*"
                 + @"if \(kscFailurePause\.Count > 0\)\s*NoteKscRecordingWorked\(i, rec\);"), update);
@@ -115,6 +117,16 @@ namespace Parsek.Tests
             // The per-recording work lives in the guarded method only.
             Assert.DoesNotContain("UpdateSingleGhostKsc(", update);
             Assert.DoesNotContain("TrySpawnAtRecordingEnd(", update);
+        }
+
+        [Fact]
+        public void TheTurnOfAFurtherShip_DrawsAndDoesNothingForTheCareer()
+        {
+            string turn = BodyOf(KscSource(), "private void UpdateKscShipRow(");
+            Assert.Contains("UpdateUnitMemberKsc(", turn);
+            Assert.DoesNotContain("Spawn", turn);
+            Assert.DoesNotContain("flagCatchUp", turn);
+            Assert.DoesNotContain("replayScope", turn);
         }
 
         [Fact]

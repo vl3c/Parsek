@@ -182,7 +182,7 @@ namespace Parsek
             // Runs in the always-runs section so cycles relaunch/expire promptly. Resolves the live
             // committed list here (the rate-limited section below resolves its own copy after the
             // gate; the overlap path must run every frame).
-            RunOverlapPerInstanceSweep(currentUT, RecordingStore.CommittedRecordings, loopUnits);
+            RunOverlapPerInstanceSweep(currentUT, PlaybackRows.All, loopUnits);
 
             // 2. Map-orbit reseed for existing ProtoVessels. Rate-limited to the real-time timer, BUT
             // warp-aware: under time warp the playback head sprints through short segments (e.g. the many
@@ -239,7 +239,7 @@ namespace Parsek
                 return;
             nextMapOrbitUpdateTime = UnityEngine.Time.time + mapReseedIntervalSec;
 
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null) return;
             PruneTerminalMapRetentionLogKeys(committed);
 
@@ -264,7 +264,7 @@ namespace Parsek
             {
                 List<(int idx, TrackingStationGhostSource source, OrbitSegment segment, TrajectoryPoint point, string expectedBody, double effUT)> toCreate = null;
 
-                var committedForOverlapSkip = RecordingStore.CommittedRecordings;
+                var committedForOverlapSkip = PlaybackRows.All;
                 foreach (var kvp in flightPendingMapVessels)
                 {
                     int idx = kvp.Key;
@@ -496,7 +496,8 @@ namespace Parsek
             bool liveLaunchMatchedAnchorOfActiveMember =
                 pendingAnchorRec != null
                 && GhostPlaybackLogic.RealVesselExistsForRecording(pendingAnchorRec)
-                && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(pendingAnchorRec.RecordingId);
+                && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(
+                    ShipRowId.Recorded(pendingAnchorRec.RecordingId));
             TrackingStationGhostSource source = GhostMapPresence.ResolveMapPresenceGhostSource(
                 traj,
                 false,
@@ -1354,7 +1355,7 @@ namespace Parsek
         /// </summary>
         internal static void RemovePreviousChainMapVessel(int newIndex)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null || newIndex < 0 || newIndex >= committed.Count) return;
 
             string chainId = committed[newIndex].ChainId;
@@ -1439,7 +1440,7 @@ namespace Parsek
             // for them here. Off the gate (or for non-overlap recordings) this is byte-identical to
             // before: the per-instance path is unreachable and the legacy enqueue runs.
             {
-                var committedForOverlap = RecordingStore.CommittedRecordings;
+                var committedForOverlap = PlaybackRows.All;
                 if (committedForOverlap != null && evt.Index >= 0 && evt.Index < committedForOverlap.Count
                     && ShouldDriveOverlapPerInstance(committedForOverlap[evt.Index], evt.Index, committedForOverlap, loopUnits))
                 {
@@ -1628,11 +1629,11 @@ namespace Parsek
         internal static void HandleFlightGhostDestroyedMapPresence(
             int index, LoopGhostHide loopHide, GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             Recording rec = committed != null && index >= 0 && index < committed.Count
                 ? committed[index]
                 : null;
-            uint vesselPid = rec != null ? rec.VesselPersistentId : 0u;
+            uint vesselPid = ChainStandInPidOf(rec);
             if (loopHide != LoopGhostHide.None && rec != null
                 && TryKeepLoopMemberMapVesselOnGhostDestroyed(index, rec, loopHide, loopUnits))
                 return;
@@ -1797,7 +1798,7 @@ namespace Parsek
         {
             if (flightLoopKeptMapVessels.Count == 0)
                 return;
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             List<(int idx, string reason)> release = null;
             foreach (int idx in flightLoopKeptMapVessels)
             {
@@ -1826,14 +1827,21 @@ namespace Parsek
                         "Kept loop member map vessel entry dropped: #{0} reason={1}", idx, release[i].reason));
                     continue;
                 }
-                uint recordedPid = committed != null && idx >= 0 && idx < committed.Count && committed[idx] != null
-                    ? committed[idx].VesselPersistentId
+                uint recordedPid = committed != null && idx >= 0 && idx < committed.Count
+                    ? ChainStandInPidOf(committed[idx])
                     : 0u;
                 ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Kept loop member map vessel released: #{0} reason={1}", idx, release[i].reason));
                 HandleFlightGhostDestroyedMapPresenceCore(idx, recordedPid, release[i].reason);
             }
         }
+
+        /// <summary>
+        /// The vessel whose chain stand-in goes with a row's own ghost: the recorded vessel's, and none
+        /// for the row of a further ship, whose recorded flight still draws its own. Pure.
+        /// </summary>
+        internal static uint ChainStandInPidOf(Recording row)
+            => row == null || row.ShipRowOf != null ? 0u : row.VesselPersistentId;
 
         private static void HandleFlightGhostDestroyedMapPresenceCore(int index, uint vesselPid, string reason)
         {
@@ -1847,7 +1855,7 @@ namespace Parsek
             flightStateVectorCachedIndices.Remove(index);
 
             // Remove both recording-index and chain-based ghost map ProtoVessels
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed != null && index >= 0 && index < committed.Count
                 && !string.IsNullOrEmpty(committed[index].RecordingId))
             {
