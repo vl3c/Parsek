@@ -166,6 +166,8 @@ namespace Parsek.Tests.Race
                     Invoke = v => { if (!RaceGate.HasRaceMark) RunPatch(typeof(RaceLaunchSiteListPatch), "Postfix"); },
                 }
             },
+            { "RaceQuickloadGuardPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.Equal(true, RunPatch(typeof(RaceQuickloadGuardPatch), "Prefix", new ConfigNode()))) } },
+            { "RaceSpaceCenterLoadGuardPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.Equal(true, RunPatch(typeof(RaceSpaceCenterLoadGuardPatch), "Prefix", new ConfigNode()))) } },
             {
                 "ParsekRaceMenu.Start", new Entry
                 {

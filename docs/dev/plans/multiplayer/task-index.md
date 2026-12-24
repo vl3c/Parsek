@@ -1,6 +1,6 @@
 # Multiplayer implementation - task index
 
-In progress: work resumed on 2026-12-21. 223 tasks are merged into `multiplayer` and 11 spikes are
+In progress: work resumed on 2026-12-21. 224 tasks are merged into `multiplayer` and 11 spikes are
 flown; 17 are left, in 16 pull requests. One of the 17 is merged in part (R4-11; section A).
 Counts, waves and chains are of 2026-12-24, `multiplayer` f3c1382f7 and #3636, worked out by script from the
 rows of section A and the merged pull requests.
@@ -19,14 +19,14 @@ plan's `Depends on` lines, not from hand counting.
 | `r0b-prep-small.md` | small | 11 | 2 | 9 | 9 | 0 | 0 |
 | `r0b-prep-playback.md` | playback | 21 | 0 | 21 | 20 | 0 | 0 |
 | `r0b-prep-map-watch-codec.md` | map | 14 | 0 | 14 | 10 | 4 | 3 |
-| `r1-mode-and-setup.md` | r1 | 27 | 2 | 25 | 25 | 0 | 0 |
+| `r1-mode-and-setup.md` | r1 | 28 | 2 | 26 | 26 | 0 | 0 |
 | `r2-sites.md` | r2 | 16 | 1 | 15 | 15 | 0 | 0 |
 | `r3-export-and-exchange.md` | r3e | 30 | 1 | 29 | 28 | 1 | 1 |
 | `r3-rival-world.md` | r3w | 33 | 1 | 32 | 31 | 1 | 1 |
 | `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 22 | 2 | 2 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 12 | 1 | 1 |
 | `test-and-harness.md` | T | 60 | 7 | 53 | 52 | 1 | 1 |
-| Total | | 269 | 17 | 252 | 235 | 16 | 15 |
+| Total | | 270 | 17 | 253 | 236 | 16 | 15 |
 
 A live task is a heading that is not dropped. P2a-01 is live but is a specification with no pull
 request of its own, so it is in neither of the last three columns. 1 of the 16 tasks left lands
@@ -236,6 +236,7 @@ went.
 | R1-25 | The race freeze: nothing is written during a Mission Rewatch or while Parsek is off | S-M | R1-04, R1-06 | - | - | - | no | - | merged #3447 |
 | R1-26 | The Continue page | M | R1-14 | - | - | - | in-game | - | merged #3587 |
 | R1-27 | The later of two same-moment joiners moves | S | R1-09, R2-04, R3E-18, T-18 | - | - | r1 Q4 (answered 2026-12-22: a) | in-game | - | merged #3587 |
+| R1-29 | Only a flight that is not merged yet can be loaded | S | R1-04 | - | - | r1 Q8 (answered 2026-12-24: a) | RACE-28 | - | merged #3722 |
 
 ### A.6 `r2-sites.md` (16 tasks, 1 dropped, 15 merged, 0 pull requests left)
 
@@ -504,7 +505,7 @@ below). A chain counts pull requests, both ends included. Milestones are signed 
 | Milestone | Tasks | Merged | Pull requests left | Waves | Chain from today | Early starters |
 |---|---|---|---|---|---|---|
 | MS-1a Test bench and prepared ground | 56 | 51 | 4 | 0 to 2 | 3 | - |
-| MS-1b A race save, created and joined | 19 | 19 | 0 | - | - | - |
+| MS-1b A race save, created and joined | 20 | 20 | 0 | - | - | - |
 | MS-1c Headless skeleton: two machines, one board | 22 | 22 | 0 | - | - | - |
 | MS-1d Live skeleton: two games, one folder, one flight, one board | 35 | 35 | 0 | - | - | - |
 | MS-1e Two people, two PCs, one evening | 14 | 14 | 0 | - | - | - |
@@ -923,7 +924,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | S10b | How far a flattened stretch drifts from its... | 1 |
 | S13 | Close-out: results into the design | 2 |
 
-### F.2 MS-1b A race save, created and joined (19 tasks, all merged)
+### F.2 MS-1b A race save, created and joined (20 tasks, all merged)
 
 DO / SEE: through the seam, a race save is created into an empty shared folder and three more
 players join it; slots 0 to 3, the four looks and every refusal show in `[Race]` lines; a
@@ -954,6 +955,7 @@ lanes, green.
 | R1-12 | Register the race formats with a golden folder | merged #3467 |
 | R1-23 | The test game key in the race manifest | merged #3504 |
 | R1-24 | A race save is not the same as an active race | merged #3411 |
+| R1-29 | Only a flight that is not merged yet can be loaded | merged #3722 |
 | R1-25 | The race freeze: nothing is written during a Mission Rewatch or while Parsek is off | merged #3447 |
 | R3W-02 | `RivalFlight` value type | merged #3406 |
 | T-10 | Single-player inertness test (15.8) | merged #3448 |

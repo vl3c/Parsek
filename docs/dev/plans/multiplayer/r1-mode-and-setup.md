@@ -2174,6 +2174,35 @@ the same space center.
 - **Size:** S. **Depends on:** R1-09, R2-04, R3E-18, T-18. **PC:** yes, in-game.
 - **Risk:** low; the move changes the mark, so the gate reports it as `Switched` (R1-04).
 
+### R1-29 Only a flight that is not merged yet can be loaded
+
+New 2026-12-24, on the owner's ruling of that day (question 8 below; design 0 and 7.16). R1-28 is taken by
+the page of permitted mods, which is planned on a branch of its own.
+
+- **Built 2026-12-24** (branch `agent/project-thread-s0zvjg`, todo MP-LOAD-RULE).
+- **Rule for the player:** design 7.16 has it whole, with every case. In short: F9 and both Load windows open a
+  save only when it is of this game and player, was made in a flight, and has every merged flight of the
+  running game as a merged one.
+- **Change:** `RaceCore/RaceLoadRule.cs` (pure: the parsed save, the race link, the merged flights in; a
+  reason and the missing flight out) and `Patches/RaceSaveLoadGuardPatch.cs` (prefixes on
+  `QuickSaveLoad.onQuickloadPipelineFinished` and `KSCPauseMenu.onPipelineFinished`, and the running game's
+  merged flights: the committed trees and the missions held because this build cannot read them; while Parsek is
+  off, its node as loaded).
+- **Not taken:**
+  - a check in `ParsekRaceBoot.AllowsStart`: stock has written the loaded save over `persistent.sfs` by then;
+  - a counter or token in the save: it cannot name the missing flight, and older race saves have none;
+  - comparing with what was shared: a merged flight that waits for the sync could be taken back;
+  - "every merged flight, whatever scene it was saved in": it would let newer Space Center saves in; the owner's
+    words are the current unmerged session.
+- **Proof:** xUnit `RaceLoadRuleTests` (each case of 7.16's table over nodes the real save code writes) and
+  `Race28LaneLogTests`; in game `RaceSaveLoad` on RACE-28 (stock's own two methods with saves of the running
+  game). A row per patch in `SinglePlayerInertnessTests` and one in `GrepAuditTests.RaceGateReaders`.
+- **Registers:** README's race screen message row; `design-gui-inventory.md`; CHANGELOG; the harness registers of a
+  new lane, category and D19 value (`load-rule`).
+- **Size:** S. **Depends on:** R1-04. **PC:** yes, RACE-28.
+- **Risk:** low; a wrong refusal would cost the player his F9, so the cell first checks that the quicksave of the
+  flight in the air is let in.
+
 ## 5. Parallel tracks
 
 | Track | Tasks, in order | Files it owns |
@@ -2250,6 +2279,7 @@ Unit (xUnit, headless, `Source/Parsek.Tests/`):
 | `GameplayFingerprintTests`, `RaceContentTableTests` | R1-19: a cosmetic key changes nothing, each listed value changes the hash, nothing else does; an added module is named, a missing one is a change; the hashes are recomputed from each dump's listed values (that a table is what its dumps give byte for byte is the script's own test) |
 | `RaceContentCheckTests` | R1-20: every difference kind; what is not a difference; Sandbox parts only; `Describe` invariant; `Decide` for the setting on and off |
 | `RaceDifficultyHoldTests` | R1-21: the nine keys held, the other thirty-four free |
+| `RaceLoadRuleTests` | R1-29: which saves F9 and the Load windows open |
 | `UncountedPartsTests`, `UncountedPartsWarningTests` | R1-22: the counted sets, clamps never reported, changed parts, one warning per new name |
 | `GrepAuditTests.Race.cs` | the shared `RaceSourceScan`; no store in `RaceCore`, the one no-writer gate (with the save-lifetime writers cell), the one recorder ban: each with anti-vacuity, planted-red and mirror cells; the race log tag list |
 | arch suite | the edges whose two ends exist declared (all 71 once `RaceExport` registers); `RaceCore` headless with no leak; the loader-only cell reading `scripts/race-loader-files-allowlist.txt` |
@@ -2273,7 +2303,7 @@ green):
   in-game test is R1-19's dev tool `RaceDevTests.DumpRaceContent` (category `RaceDev`,
   MAINMENU), run by lane RACE-22-content-dump when a table is made.
 
-Harness lanes (owner's PC): R1 owns none but R1-19's tool lane RACE-22 and R1-14's RACE-21. T-13's RACE-1 (folder `${raceShared}` =
+Harness lanes (owner's PC): R1 owns none but R1-19's tool lane RACE-22, R1-14's RACE-21 and R1-29's RACE-28. T-13's RACE-1 (folder `${raceShared}` =
 `<instance>/rs/<n>`, T-03) carries the dropped R1-13's assertions (OV-02): create, gate on in
 the new save's Space Center, gate cleared at the main menu, a single-player fixture reads no
 race mark (`reason=no-mark`), reloading the race save keeps the race (same `raceId`), and a
@@ -2488,3 +2518,6 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
    "Both versions count"): yes. ReStock's and ReStock+'s versions of stock parts score like stock's
    own, and small differences such as side-mounted engines and moved attach points are accepted (Q-27,
    R1-19).
+8. **May a player load a save from before a merged flight?** Options: (a) never; (b) only when the creator allowed
+   it at Create; (c) always, as in single player. Answered (owner, 2026-12-24): (a), "only if it's done from
+   the current unmerged session"; no option (R1-29, design 7.16).
