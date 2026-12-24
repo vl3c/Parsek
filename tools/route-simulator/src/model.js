@@ -400,21 +400,60 @@ function cheapest(c, W) {
     x = Math.round(x * 100) / 100;
     if (x < 1e6) all.push([x, e, g]);
   };
+  // One end is held by its moon, `at` is the time of the other one: the cheapest path, and when that one is far from the recorded flight time
+  // also the cheapest one that is not (G7): the best of nine flight times over what is allowed, then the best one near it.
+  const free = (cost, gone, at, x0, w) => {
+    const [q, x] = best((q) => (gone(q) > 0.3 * c.tau ? cost(q) : 1e9), x0, w),
+      off = (q) => gone(q) / c.tof - 1,
+      side = gone(q + 1) > gone(q) ? 1 : -1;
+    at(q, x);
+    if (!c.tof || Math.abs(off(q)) <= NEAR) return;
+    let y = [0, Infinity];
+    for (let i = -4; i <= 4; i++) {
+      const z = q + side * c.tof * ((i / 4) * 0.99 * NEAR - off(q)),
+        v = cost(z);
+      if (v < y[1]) y = [z, v];
+    }
+    at(...best((q) => (Math.abs(off(q)) <= NEAR ? cost(q) : 1e9), y[0], (NEAR / 8) * c.tof));
+  };
   if (c.M1 && c.M2) {
     for (const g of new Set(Gs)) for (const e of Es) add(g, e, trip(c, g, e));
   } else if (c.M1)
     for (const g of new Set(Gs)) {
-      const e0 = g + c.tau + (slow1 ? near(c.a1 + c.w1 * g + Math.PI - c.a2 - c.w2 * (g + c.tau), TAU) / c.w2 : 0),
-        [e, x] = best((e) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), e0, slow1 ? Math.min(0.2 * c.tau, 0.1 * c.T2) : 0.2 * c.tau);
-      add(g, e, x);
+      const e0 = g + c.tau + (slow1 ? near(c.a1 + c.w1 * g + Math.PI - c.a2 - c.w2 * (g + c.tau), TAU) / c.w2 : 0);
+      free(
+        (e) => trip(c, g, e),
+        (e) => e - g,
+        (e, x) => add(g, e, x),
+        e0,
+        slow1 ? Math.min(0.2 * c.tau, 0.1 * c.T2) : 0.2 * c.tau,
+      );
     }
   else
     for (const e of Es) {
-      const g0 = slow2 ? W + near((c.a2 + c.w2 * e - Math.PI - c.a1) / c.w1 - W, c.T1) : e - c.tau,
-        [g, x] = best((g) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), g0, slow2 ? Math.min(0.2 * c.tau, 0.1 * c.T1) : 0.2 * c.tau);
-      add(g, e, x);
+      const g0 = slow2 ? W + near((c.a2 + c.w2 * e - Math.PI - c.a1) / c.w1 - W, c.T1) : e - c.tau;
+      free(
+        (g) => trip(c, g, e),
+        (g) => e - g,
+        (g, x) => add(g, e, x),
+        g0,
+        slow2 ? Math.min(0.2 * c.tau, 0.1 * c.T1) : 0.2 * c.tau,
+      );
     }
-  return all.sort((a, b) => a[0] - b[0] || a[1] - b[1])[0];
+  return nearFlown(c, all);
+}
+// Of the paths [extra m/s, arrives, leaves] of one window the cheapest one that takes within 20% of the recorded flight time (c.tof), G7. It may cost
+// 10% of the trip more than the cheapest of all. When it would cost more: of the paths up to there the one nearest to the recorded time. (A recorded
+// flight that was dearer than the cheapest path may be followed as far as that; on this page it never is.)
+const NEAR = 0.2,
+  DEARER = 0.1,
+  mayCost = (c, x) => x + DEARER * (c.dv + x),
+  offTime = (c, [, e, g]) => Math.abs((e - g) / c.tof - 1);
+function nearFlown(c, all) {
+  all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (!all.length || !c.tof) return all[0];
+  const ok = all.filter((q) => q[0] <= mayCost(c, all[0][0]));
+  return ok.find((q) => offTime(c, q) <= NEAR) || ok.reduce((a, b) => (offTime(c, b) < offTime(c, a) - 1e-9 ? b : a));
 }
 // no laps
 const NO = { w: 0, n: 0, Tp: 0 };

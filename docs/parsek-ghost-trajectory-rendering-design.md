@@ -322,6 +322,8 @@ This anchor source (`AnchorSource.CoBubblePeer`) was retired in v0.9.3 (PR #912)
 
 ### 7.10.1 Looped Station Dock (Live Station Approach)
 
+**Decided 2026-12-24, not built** (owner, 11:08 to 11:17Z; `docs/dev/route-and-loop-rules.md`, "Ghosts for loops, real ships for routes"): while the real station is where the recording left it, the looped ship is drawn relative to it coming, docked AND going, blended out as it is blended in, and then flies on to its end. When the station was moved or is gone the loop goes on with a ghost of it. The dock end rule and the loop stop below are what is built today.
+
 **Player rule** (owner decisions of 2026-12-10, todo LOOPED-DOCK-LIVE-STATION step 5): when a looped mission docks with a station outside the mission (another mission's station, still flying), the looped ship meets the real station and docks with it, lined up to within about 20 s; it then disappears into the station, and the recordings after the dock (the merged ship and station, anything that undocks from it) are not drawn while the real station exists. A recording made before the station-relative recorder (step 4) keeps its recorded approach path and is fixed in timing only. Map view, the Tracking Station and the Space Center are unchanged.
 
 **Trigger:** a station-locked mission loop unit (the schedule launches the mission when the live station will pass the recorded meeting point, `MissionPeriodicity` station lock, step 3) whose docking member (the carrier) has a foreign Dock branch point with the locked station. The unit carries a `LoopStationApproachPlan` (`Missions/StationApproachPlanBuilder.cs`); a unit without one is drawn exactly as before.

@@ -262,7 +262,7 @@ namespace Parsek.Tests
             {
                 if (recorded[n - 1].bodyName != "Sun" || recorded[n].bodyName != "Sun"
                     || recorded[n].startUT <= recorded[n - 1].endUT) continue;
-                Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+                Assert.True(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                     segs, recorded, "Sun", "Sun", recorded[n - 1].endUT, recorded[n].startUT));
             }
         }

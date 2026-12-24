@@ -193,8 +193,6 @@ namespace Parsek.Tests.LoopRules
         internal const string SecondStation = "ROUTE-GROUND-SECOND-STATION-NOT-TIMED";
         // The station passes over the pad twice a day, once going north and once going south; the flight fits one of them.
         internal const string OtherPass = "ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS";
-        // Ike's orbit is not round, so no turn carries it along: moon-orbit-not-round, launches on whole orbits.
-        internal const string IkeOval = "LOOP-FROM-A-MOON-NOT-TIMED";
         // The launch moves by whole days of the pad's planet, and Moho's day is 14 Kerbin days: the start is up to half a day
         // from the best one, and the departure is not turned either (launch-day).
         internal const string SlowPlanet = "LOOP-LAUNCH-FROM-A-SLOW-PLANET";

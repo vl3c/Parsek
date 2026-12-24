@@ -267,7 +267,8 @@ namespace Parsek.Tests
             }
         }
 
-        // A moon on an oval orbit goes round at an uneven pace: no turn follows it.
+        // A moon on an oval orbit goes round at an uneven pace: no turn follows it, and these bodies answer nothing
+        // about its orbit, so the ship cannot be aimed on the way either (MoonLaunchAimTests has those that can).
         // catches: any change to a unit that may not turn, and a silent one.
         [Theory]
         [InlineData(MinmusFixture)]
@@ -288,9 +289,10 @@ namespace Parsek.Tests
                 OrbitArrivalTurnFixtureTests.LoadedUnit on = Load(fixture);
                 Assert.False(on.Plan.MoonTurnEligible);
                 Assert.Null(on.Plan.MoonTurnAxis);
+                Assert.Null(on.Plan.MoonExitAim);
                 Assert.Null(on.Unit.MoonLaunch.Turns);
                 Assert.Single(lines, l => l.Contains("moon turn not eligible reason=moon-orbit-not-round at=miss=")
-                    && l.EndsWith("km: leaves Minmus on whole orbits of it", StringComparison.Ordinal));
+                    && l.EndsWith("km; not aimed: the bodies' orbits are not known: leaves Minmus on whole orbits of it", StringComparison.Ordinal));
                 Assert.Equal(today, Enumerable.Range(0, (int)Windows + 1).Select(w => Bits(on, w)));
             }
         }
@@ -565,7 +567,7 @@ namespace Parsek.Tests
             Assert.Equal(("x", "y", 0.0, 0.0), (refused.Decline, refused.Detail, refused.ShiftSeconds, refused.TurnDegrees));
             int n = 0;
             MoonWindowTurn wild = MoonLaunchTurns.Settle(5.0e6, 0.0, Orbit, ut => new MoonTurnAnswer { PsiDeg = n++ % 2 == 0 ? 10.0 : 50.0 });
-            Assert.Equal((MoonLaunchTurns.ReasonNotSettled, 0.0, 0.0), (wild.Decline, wild.ShiftSeconds, wild.TurnDegrees));
+            Assert.Equal((MoonWindowTurn.ReasonNotSettled, 0.0, 0.0), (wild.Decline, wild.ShiftSeconds, wild.TurnDegrees));
             Assert.Equal(MoonLaunchTurns.MaxRounds, n);
             Assert.NotNull(MoonLaunchTurns.Settle(5.0e6, 0.0, Orbit, ut => new MoonTurnAnswer { PsiDeg = double.NaN }).Decline);
 

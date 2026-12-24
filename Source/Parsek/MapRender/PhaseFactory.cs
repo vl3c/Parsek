@@ -84,7 +84,8 @@ namespace Parsek.MapRender
             // so guard it explicitly. Its own orbits turned with the window's launch or arrival
             // (Reaim/OrbitDepartureTurn.Pieces.cs, OrbitArrivalTurn.Pieces.cs) are no such list: the flight
             // draws the ghost on them, so the map must too. Nor are the coasts of a launch aimed at a moon on
-            // the way (MoonTurn.Bends): a lander that parted from its ship has its own, as the flight draws it.
+            // the way or from one (MoonTurn.Bends, MoonLaunchAim): a lander that parted from its ship has its
+            // own, as the flight draws it. A solved arc about the Sun is refused there too.
             // A coast-bridged list (the recorded segments plus playback-only conics over unrecorded
             // holes, CoastBridgePlayback) is a faithful member's own geometry, not a re-aim: it
             // differs from traj.OrbitSegments by reference only because it carries the bridges.
@@ -92,8 +93,10 @@ namespace Parsek.MapRender
                 orbitSegmentsOverride != null
                 && !overrideIsCoastBridge
                 && !ReferenceEquals(orbitSegmentsOverride, traj.OrbitSegments);
-            if (isReaimedMember && !overrideIsAimedOnTheWay && !string.IsNullOrEmpty(traj.ParentAnchorRecordingId)
-                && !IsOwnListTurned(orbitSegmentsOverride, traj.OrbitSegments, reaimAncestorBody))
+            if (isReaimedMember && !string.IsNullOrEmpty(traj.ParentAnchorRecordingId)
+                && !(overrideIsAimedOnTheWay
+                    ? KeepsOrbitsAbout(orbitSegmentsOverride, traj.OrbitSegments, reaimAncestorBody)
+                    : IsOwnListTurned(orbitSegmentsOverride, traj.OrbitSegments, reaimAncestorBody)))
             {
                 ParsekLog.Warn("MapRender", string.Format(CultureInfo.InvariantCulture,
                     "PhaseFactory: parent-anchored child rec={0} handed a re-aimed segment override " +
@@ -172,6 +175,24 @@ namespace Parsek.MapRender
                     return false;
             }
             return true;
+        }
+
+        /// <summary>True when the orbits about <paramref name="body"/> in <paramref name="drawn"/> are those of
+        /// <paramref name="recorded"/>, whatever the others are; with no such body, always. Pure.</summary>
+        internal static bool KeepsOrbitsAbout(
+            IReadOnlyList<OrbitSegment> drawn, IReadOnlyList<OrbitSegment> recorded, string body)
+        {
+            if (string.IsNullOrEmpty(body))
+                return true;
+            List<OrbitSegment> About(IReadOnlyList<OrbitSegment> list)
+            {
+                var own = new List<OrbitSegment>();
+                for (int i = 0; list != null && i < list.Count; i++)
+                    if (string.Equals(list[i].bodyName, body, StringComparison.Ordinal))
+                        own.Add(list[i]);
+                return own;
+            }
+            return IsOwnListTurned(About(drawn), About(recorded), body);
         }
 
         /// <summary>
