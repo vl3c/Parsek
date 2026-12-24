@@ -1881,7 +1881,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | IR-15-route-end-held-for-saved-flight | operator | rover-relay-c-recorded | seam | - | rewind-to-launch, save, warp, time-jump | - | LIVE-PROVEN 2026-12-23 |
 | IR-16-duna-route-two-deliveries-watched | operator | interbody-route-recorded | seam | Kerbin, Duna | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | IR-17-minmus-route-two-deliveries-watched | operator | minmus-station-recorded | seam | Kerbin, Minmus | reload, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
-| IR-18-routes-every-second-window | operator | interbody-route-recorded | seam | Kerbin, Mun, Duna | save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| IR-18-routes-every-second-window | operator | interbody-route-recorded | seam | Kerbin, Mun, Duna | save, warp, scene-change | - | NOT GREEN YET: first flight 2026-12-24_10... |
 | IR-2-route-stock-revert-mid-cycle | nightly | rover-route-recorded | seam | - | revert, time-jump, scene-change | - | LIVE-PROVEN 2026-10-24 |
 | IR-3-route-refly-discard-merge | nightly | rover-route-recorded | seam | - | re-fly, revert, reload, save, warp +1 | - | LIVE-PROVEN 2026-10-31 |
 | IR-5-mun-route-dispatch-delivery | nightly | interbody-route-recorded | seam | Mun | save, warp, scene-change | - | LIVE-PROVEN 2026-12-12 |

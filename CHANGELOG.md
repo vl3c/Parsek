@@ -563,8 +563,8 @@ Not released yet.
   from the ground too. Its first two docks are at the real stations. (ROUTES-FINISH-1-0-6)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
-- **Changing how often a route between orbiting stations runs no longer delivers at once:** the
-  ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
+- **Changing how often a supply route flies no longer delivers its last cargo again:** the ship on
+  its way flies on, the next one keeps the new distance. (ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN)
 - **After a rewind, a supply route waits for a station a saved flight still uses,** and says until
   when. (X1-G1)
 - **A supply route whose base or station is gone reads Broken in red,** and says what you can do.
