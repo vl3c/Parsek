@@ -179,13 +179,13 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnit recorded = plan.Recorded;
             double window = recorded.ReaimSchedule.Value.SynodicPeriodSeconds;
             // Windows from the recorded flight's own first one, always the ship's own place between its launches.
-            // A flight that ran before this timing began sends no ship into the middle of its way.
+            // While that flight still finishes a run on an earlier clock the ship may leave before it.
             long first = (long)ship * plan.Stride;
-            double fromUT = RanBefore(plan.Mission, recorded, plan.Mission.LoopTrueWindowsFromUT)
-                ? Math.Max(plan.Mission.LoopTrueWindowsFromUT, recorded.EarlierRun?.LaunchesFromUT ?? double.NegativeInfinity)
-                : double.NegativeInfinity;
-            double late = (fromUT - (recorded.PhaseAnchorUT + first * window)) / (plan.Windows * window);
-            long turns = late > 0.0 ? (long)Math.Ceiling(late) : 0;
+            double late = (ShipsLeaveFrom(plan.Mission, recorded, window) - (recorded.PhaseAnchorUT + first * window))
+                / (plan.Windows * window);
+            long turns = double.IsNaN(late) ? 0 : (long)Math.Ceiling(late);
+            if (recorded.EarlierRun == null && turns < 0)
+                turns = 0;
             first += turns * plan.Windows;
             firstLaunch = ship + turns * plan.Ships;
 
@@ -220,6 +220,26 @@ namespace Parsek
                 notBeforeUT -= off * window;
             }
             return "not at its window";
+        }
+
+        /// <summary>
+        /// The UT from which the further ships of a flight leave, NaN when it never ran on an earlier timing:
+        /// then they simply follow the recorded flight's first launch. A loop that ran before today's timing
+        /// began had one ship, so none is found in the middle of a flight it never started, and a window its
+        /// earlier clock has flown or announced is not flown again.
+        /// </summary>
+        private static double ShipsLeaveFrom(Mission mission, in GhostPlaybackLogic.LoopUnit recorded, double window)
+        {
+            double fromUT = mission.LoopTrueWindowsFromUT;
+            if (!RanBefore(mission, recorded, fromUT))
+                return double.NaN;
+            GhostPlaybackLogic.EarlierLoopRun earlier = recorded.EarlierRun;
+            if (earlier == null)
+                return fromUT;
+            double lastUT = GhostPlaybackLogic.NextLoopLaunchUT(earlier.Unit, fromUT);
+            if (!(lastUT < earlier.UntilUT))
+                GhostPlaybackLogic.TryGetRunUnderWay(earlier.Unit, fromUT, out lastUT, out _);
+            return LaunchesFrom(fromUT, lastUT, 0.5 * window);
         }
 
         private static List<RecordingTree> TreesOfShip(

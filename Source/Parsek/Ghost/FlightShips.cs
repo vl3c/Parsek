@@ -19,7 +19,8 @@ namespace Parsek
 
             /// <param name="units">Unit 0 is the recorded flight's own.</param>
             /// <param name="firstLaunch">Per unit the flight's number of its launch 0; the remainders by
-            /// the unit count are all different.</param>
+            /// the unit count are all different. Below 0 for a ship that leaves while the recorded flight
+            /// still finishes a run on an earlier clock.</param>
             internal FlightShips(LoopUnit[] units, long[] firstLaunch)
             {
                 this.units = units;
