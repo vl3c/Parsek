@@ -285,6 +285,28 @@ namespace Parsek.Tests
                     f.Ship, live, f.LastEnd + 600.0, f.Units, after), 3);
             }
             Assert.True(left > 0, "some launch changes its laps");
+
+            // The engine takes such a stage away, and its census does not expect it.
+            var engine = new GhostPlaybackEngine(null);
+            engine.SetLoopUnits(f.Units);
+            List<IPlaybackTrajectory> all = f.F.Committed.Cast<IPlaybackTrajectory>().ToList();
+            var ctx = new FrameContext
+            {
+                currentUT = f.LiveAfterWait(0, 9500.0) - f.Wait(0), warpRate = 1f, protectedIndex = -1,
+                protectedLoopCycleIndex = -1, autoLoopIntervalSeconds = 30,
+            };
+            Assert.Equal(9500.0, f.Clock(ctx.currentUT), 3);
+            Assert.True(engine.TryResolveCensusExpectedUT(stays, all, ctx, out _));
+            Assert.False(engine.TryResolveCensusExpectedUT(between, all, ctx, out _));
+            engine.DestroyGhostResourcesOverrideForTesting = _ => { };
+            var state = new GhostPlaybackState { vesselName = "stage", loopCycleIndex = 0 };
+            engine.ghostStates[between] = state;
+            bool active = true;
+            Assert.True(engine.TryUpdateLoopSyncedDebris(
+                between, all[between], default(TrajectoryPlaybackFlags), ctx, all, false, false,
+                8860.0, true, true, false, false, ref state, ref active));
+            Assert.False(engine.ghostStates.ContainsKey(between));
+            Assert.Contains(lines, l => l.Contains("dropped stage #" + between) && l.Contains("not drawn"));
         }
 
         private static int AddStage(Flight f, double start, double end, bool lands = true)

@@ -9,8 +9,8 @@ namespace Parsek
     // the launch site's own turn has every recorded place back under the ship; laps changed on the way
     // take the ground after them out of place by the time they add. So the ship waits once more, in the
     // last orbit it flew before it came down, until the place where its way down began is under it
-    // again, and from there on the flight is drawn over the ground it was recorded over. From a level
-    // orbit that is less than one lap (owner ruling 2026-12-23); from a tilted one the ship goes round
+    // again, and from there on the flight is drawn over the ground it was recorded over. From a round level
+    // orbit that is less than one lap (owner ruling 2026-12-23); from a stretched or tilted one it goes round
     // until the planet has turned the place back, at most a day of 24 hours.
     //
     // Frame: the stored element frame of StationMeetingPoint (z = the body's axis). Pure.
