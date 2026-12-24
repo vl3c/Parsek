@@ -516,7 +516,7 @@ below). A chain counts pull requests, both ends included. Milestones are signed 
 | MS-7 Looks | 7 | 7 | 0 | - | - | - |
 | MS-8 End date and no retakes | 10 | 10 | 0 | - | - | - |
 | MS-9 Sync tuning (S8, last) | 4 | 0 | 4 | 0 to 2 | 3 | 1 |
-| MS-10 Two scripted careers to the Mun (capstone) | 3 | 1 | 2 | 0 to 1 | 2 | 2 |
+| MS-10 Two scripted careers to the Mun (capstone) | 3 | 1 | 2 | 0 to 0 | 1 | 2 |
 
 MS-1a counts the P2a-01 specification, which has no pull request.
 
