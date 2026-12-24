@@ -152,7 +152,9 @@ namespace Parsek.Reaim
         private static OrbitSegment InRecordedTime(TwoBodyOrbit orbit, string root, double liveMinusRecorded, double from, double until)
         {
             orbit.Epoch -= liveMinusRecorded;
-            return BallisticExtrapolator.CreateSegmentStoredFrame(orbit, root, from, until);
+            OrbitSegment drawn = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, root, from, until);
+            drawn.aimedClockSeconds = liveMinusRecorded;
+            return drawn;
         }
 
         // Out of the last piece for good: on along the orbit the turned way out leads to, each later burn as strong and as

@@ -582,7 +582,7 @@ namespace Parsek.MapRender
         // read as the other's.
         private static Sample OnClockOf(Sample drawn, in OrbitSegment on, in OrbitSegment to)
         {
-            double moved = TrajectoryMath.IsSameOrbitAtAnotherTime(on, to) ? on.epoch - to.epoch : 0.0;
+            double moved = to.aimedClockSeconds - on.aimedClockSeconds;
             drawn.Shift += moved;
             drawn.ReadShift += moved;
             return drawn;

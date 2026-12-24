@@ -261,6 +261,150 @@ namespace Parsek.Tests.LoopRules
                     r.ParentAnchorRecordingId = first;
         }
 
+        // ------------------------------------------------------------------ what the flight scene places
+
+        private static IPlaybackTrajectory[] Slots(LoopFlight flight, List<Recording> committed)
+        {
+            IPlaybackTrajectory[] slots = committed.Cast<IPlaybackTrajectory>().ToArray();
+            ParsekFlightPlaybackHost.SubstituteLaunchPath(flight.Unit, LaunchTable.First(flight.Unit, 1)[0].UT + 30.0, slots);
+            return slots;
+        }
+
+        // The step of the engine that places a ghost, with the calls it makes.
+        private static List<string> PlacedBy(IPlaybackTrajectory slot, double ut, out bool hidden)
+        {
+            var calls = new List<string>();
+            var engine = new GhostPlaybackEngine(new UnitMemberPlaybackCharacterizationTests.InertPositioner(calls));
+            var state = new GhostPlaybackState();
+            engine.PositionInRangeGhost(0, slot, state, ut, true, out bool _);
+            hidden = state.anchorRetiredThisFrame;
+            return calls;
+        }
+
+        // A launch holds orbits and no samples: a row that has none (a climb, a landing, a stay) is drawn from its recording.
+        [Theory]
+        [InlineData(Moho, false)]
+        [InlineData(Back, false)]
+        [InlineData(Back, true)]
+        [InlineData("kerbin-duna-orbit", true)]
+        public void EveryRow_IsPlacedAsItsRecordingIs(string name, bool cameOffACarrier)
+        {
+            ForgedFlights.Make(world, name).PutInStore();
+            LoopFlight flight = LoopFlight.FromStore(world, name);
+            if (cameOffACarrier)
+                ComesOffACarrier(flight);
+            flight = flight.Loop();
+            IPlaybackTrajectory[] slots = Slots(flight, flight.Committed);
+            int withoutOrbits = 0, samples = 0;
+            foreach (int m in flight.Unit.MemberIndices)
+            {
+                Recording rec = flight.Committed[m];
+                Assert.True(!GhostPlaybackEngine.HasRenderableGhostData(rec) || GhostPlaybackEngine.HasRenderableGhostData(slots[m]), rec.RecordingId);
+                if (slots[m] is ReaimedTrajectory && rec.OrbitSegments.Count == 0)
+                    withoutOrbits++;
+                foreach (double ut in rec.TrackSections.Where(s => s.referenceFrame == ReferenceFrame.Absolute && s.frames != null)
+                    .SelectMany(s => s.frames).Select(p => p.ut))
+                {
+                    List<string> recorded = PlacedBy(rec, ut, out bool recordedHidden), placed = PlacedBy(slots[m], ut, out bool hidden);
+                    Assert.True(recordedHidden || !hidden, rec.RecordingId + " hidden at " + ut);
+                    Assert.True(recorded.Count == 0 || placed.Count > 0, rec.RecordingId + " not placed at " + ut);
+                    samples++;
+                }
+            }
+            Assert.True(samples > 10, samples + " samples");
+            Assert.True(name != Back || withoutOrbits > 0, "no row without orbits");
+        }
+
+        // Dropped in the climb and recorded beside the ship, then on its predicted fall, a moment later.
+        [Fact]
+        public void ABoosterDroppedInTheClimb_IsDrawnAsRecorded()
+        {
+            LoopFlight flight = Tour(Moho);
+            Recording ship = flight.Committed[flight.Unit.MemberIndices.OrderBy(m => flight.Committed[m].StartUT).First()];
+            double off = ship.StartUT + 80.0, last = off + 60.0;
+            var beside = new List<TrajectoryPoint>();
+            var onKerbin = new List<TrajectoryPoint>();
+            for (double ut = off; ut <= last; ut += 1.0)
+            {
+                onKerbin.Add(new TrajectoryPoint { ut = ut, bodyName = "Kerbin", longitude = -74.0, altitude = 20000.0, rotation = UnityEngine.Quaternion.identity });
+                beside.Add(new TrajectoryPoint { ut = ut, bodyName = "Kerbin", latitude = off - ut, rotation = UnityEngine.Quaternion.identity });
+            }
+            var booster = new Recording
+            {
+                RecordingId = "booster", VesselName = "booster", IsDebris = true, ParentAnchorRecordingId = ship.RecordingId,
+                LoopSyncParentIdx = flight.Committed.IndexOf(ship), TerminalStateValue = TerminalState.Destroyed,
+                ExplicitStartUT = off, ExplicitEndUT = last + 40.0,
+            };
+            booster.Points.AddRange(onKerbin);
+            booster.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative, environment = SegmentEnvironment.Atmospheric, startUT = off, endUT = last,
+                anchorRecordingId = ship.RecordingId, frames = beside, bodyFixedFrames = onKerbin,
+            });
+            booster.OrbitSegments.Add(new OrbitSegment { bodyName = "Kerbin", startUT = last, endUT = last + 40.0,
+                semiMajorAxis = 400000.0, eccentricity = 0.6, epoch = last, isPredicted = true });
+            var committed = new List<Recording>(flight.Committed) { booster };
+            IPlaybackTrajectory slot = Slots(flight, committed)[committed.Count - 1];
+            Assert.IsType<ReaimedTrajectory>(slot);
+            Assert.True(GhostPlaybackEngine.HasRenderableGhostData(slot));
+            foreach (double ut in new[] { off + 30.0, last + 20.0 })
+            {
+                IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(slot, ut);
+                Assert.False(GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(booster, ut, out _));
+                Assert.False(GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(drawn, ut, out _), "hidden at " + ut);
+            }
+        }
+
+        // The recorder lost the stage some seconds before its predicted fall starts: it is drawn across, from the last sample to
+        // the fall, both turned as the ship is.
+        [Theory]
+        [InlineData(Moho, 10.0)]
+        [InlineData(Back, 60.0)]
+        public void AGapBeforeAPredictedFall_IsDrawnAcross(string name, double gap)
+        {
+            LoopFlight flight = Tour(name);
+            int carrier = flight.Unit.MemberIndices.OrderBy(i => flight.Committed[i].StartUT)
+                .First(i => flight.Committed[i].OrbitSegments.Any(IsLongAtKerbin));
+            OrbitSegment fall = flight.Committed[carrier].OrbitSegments.First(IsLongAtKerbin);
+            double off = fall.startUT + 5.0, last = off + 20.0;
+            CelestialBody kerbin = world["Kerbin"];
+            var samples = new List<TrajectoryPoint>();
+            for (double ut = off; ut <= last; ut += 1.0)
+            {
+                world.StandAt(ut, "Kerbin");
+                Vector3d at = world.OrbitPos(fall, ut).xzy;
+                samples.Add(new TrajectoryPoint { ut = ut, bodyName = "Kerbin", latitude = kerbin.GetLatitude(at), longitude = kerbin.GetLongitude(at),
+                    altitude = kerbin.GetAltitude(at), rotation = UnityEngine.Quaternion.identity });
+            }
+            fall.isPredicted = true;
+            fall.startUT = last + gap;
+            fall.endUT = fall.startUT + 150.0;
+            var stage = new Recording
+            {
+                RecordingId = "stage", VesselName = "stage", IsDebris = true, LoopSyncParentIdx = carrier,
+                TerminalStateValue = TerminalState.Destroyed, ExplicitStartUT = off, ExplicitEndUT = fall.endUT,
+            };
+            stage.Points.AddRange(samples);
+            stage.TrackSections.Add(new TrackSection { referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoBallistic,
+                startUT = off, endUT = last, frames = samples });
+            stage.OrbitSegments.Add(fall);
+            var committed = new List<Recording>(flight.Committed) { stage };
+            var probe = new ReplayProbe(world, flight.Units, committed);
+            int seen = 0;
+            for (double live = LaunchTable.First(flight.Unit, 1)[0].UT; seen < gap + 40.0; live += 1.0)
+            {
+                ProbeGhost ship = probe.Flight(live).FirstOrDefault(g => g.Member == carrier);
+                if (ship.Body == null || ship.ReplayUT < off + 1.0)
+                    continue;
+                ProbeGhost dropped = probe.Place(committed.Count - 1, live, ship.ReplayUT, ship.Cycle,
+                    GhostPlaybackLogic.PrimaryCopyCycle, 0.0, flight.Unit.LaunchCutForCycle(ship.Cycle), default(StartStationPhase));
+                Assert.True(dropped.Placed, dropped.Reason);
+                Assert.True((dropped.Pos - ship.Pos).magnitude < 50.0 + 5.0 * gap * gap,
+                    (dropped.Pos - ship.Pos).magnitude + " m off, " + (ship.ReplayUT - last) + " s after the last sample");
+                seen++;
+            }
+        }
+
         // ------------------------------------------------------------------ the map's icon
 
         // The Director drives the icon with one conic at a time: that of the launch, the half of an arc after a cut or a
@@ -277,32 +421,34 @@ namespace Parsek.Tests.LoopRules
                     ComesOffACarrier(f);
             });
             var probe = new ReplayProbe(flight);
-            var launch = LaunchTable.First(flight.Unit, 1)[0];
             int conics = 0;
-            for (int n = 0; n < 60; n++)
-            {
-                double live = launch.UT + (EndOfFirst(flight) - launch.UT) * (n + 0.37) / 60.0;
-                foreach (ProbeGhost g in probe.Flight(live))
+            foreach (var launch in LaunchTable.First(flight.Unit, 3))
+                for (int n = 0; n < 60; n++)
                 {
-                    Recording rec = flight.Committed[g.Member];
-                    PhaseChain chain = PhaseFactory.BuildPhaseChain(rec, g.Member, 0, flight.Unit.MemberStartUT(g.Member, rec.StartUT),
-                        flight.Unit.MemberEndUT(g.Member, rec.EndUT), orbitSegmentsOverride: GhostMapPresence.ResolveEffectiveMapOrbitSegments(
-                            g.Member, rec.RecordingId, rec.OrbitSegments, live, flight.Units),
-                        reaimAncestorBody: flight.Unit.AimedRootBody, overrideIsLaunchPath: true);
-                    GhostRenderIntent intent = GhostRenderDirector.Decide(
-                        ChainSampler.Sample(chain, live, flight.Units), default(GhostRenderIntent), "x");
-                    if (!intent.Visible || !intent.Payload.HasConic)
-                        continue;
-                    OrbitSegment conic = intent.Payload.Conic;
-                    double lead = GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(g.Member, live, g.ReplayUT, flight.Units, rec);
-                    Vector3d icon = world.BodyPos(conic.bodyName, live) + world.OrbitPos(conic, g.ReplayUT + lead);
-                    Assert.True(g.Placed, g.Reason + " at " + g.ReplayUT);
-                    double off = (icon - g.Pos).magnitude;
-                    Assert.True(off < 1000.0, conic.bodyName + " at " + g.ReplayUT + ": " + off + " m off");
-                    conics++;
+                    Assert.True(flight.Unit.RelaunchSchedule.TryGetLaunchTiming(launch.Cycle, out LaunchTimingEntry timing));
+                    double live = launch.UT + timing.EffectiveSpanSeconds * (n + 0.37) / 60.0;
+                    foreach (ProbeGhost g in probe.Flight(live))
+                    {
+                        Recording rec = flight.Committed[g.Member];
+                        PhaseChain chain = PhaseFactory.BuildPhaseChain(rec, g.Member, 0, flight.Unit.MemberStartUT(g.Member, rec.StartUT),
+                            flight.Unit.MemberEndUT(g.Member, rec.EndUT), orbitSegmentsOverride: GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                                g.Member, rec.RecordingId, rec.OrbitSegments, live, flight.Units),
+                            reaimAncestorBody: flight.Unit.AimedRootBody, overrideIsLaunchPath: true);
+                        GhostRenderIntent intent = GhostRenderDirector.Decide(
+                            ChainSampler.Sample(chain, live, flight.Units), default(GhostRenderIntent), "x");
+                        if (!intent.Visible || !intent.Payload.HasConic)
+                            continue;
+                        OrbitSegment conic = intent.Payload.Conic;
+                        double lead = GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(g.Member, live, g.ReplayUT, flight.Units, rec);
+                        Vector3d icon = world.BodyPos(conic.bodyName, live) + world.OrbitPos(conic, g.ReplayUT + lead);
+                        Assert.True(g.Placed, g.Reason + " at " + g.ReplayUT);
+                        double off = (icon - g.Pos).magnitude;
+                        // A small bend leaves two orbits that the map draws as one.
+                        Assert.True(off < 5000.0, conic.bodyName + " at " + g.ReplayUT + " in launch " + g.Cycle + ": " + off + " m off");
+                        conics++;
+                    }
                 }
-            }
-            Assert.True(conics > 25, conics + " conics");
+            Assert.True(conics > 80, conics + " conics");
         }
     }
 }

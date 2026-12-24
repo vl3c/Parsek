@@ -288,7 +288,8 @@ namespace Parsek.MapRender
         /// that leg (<paramref name="shiftBefore"/> to <paramref name="shiftNow"/>: a landing that arrives later
         /// takes its whole hold at the edge). The drive reads the seed's elements on the clock stored now, so
         /// for one frame it would place the old leg's orbit by the hold away. Legs that share one clock keep
-        /// the seed, and so does a clock that moves on one orbit (a wait). The orbits are compared by
+        /// the seed, and so does a clock that moves on one orbit (a wait), but for the halves of an aimed arc, which
+        /// are read on two clocks. The orbits are compared by
         /// the rule the seed joined their recorded pieces by, never the spans or epochs: a ship that stands through a
         /// wait gets a new clock at every refresh, where a dropped seed throws its icon off for a frame.
         /// </summary>
@@ -297,7 +298,8 @@ namespace Parsek.MapRender
         {
             if (!seedByPid.TryGetValue(pid, out StockConicSeed s)
                 || !(System.Math.Abs(shiftNow - shiftBefore) > SeedClockMovedSeconds)
-                || TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(s.Seg, applied))
+                || (s.Seg.aimedClockSeconds == applied.aimedClockSeconds
+                    && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(s.Seg, applied)))
                 return false;
             DropStockConicSeedOfEarlierFrame(pid, currentFrame);
             return !seedByPid.ContainsKey(pid);

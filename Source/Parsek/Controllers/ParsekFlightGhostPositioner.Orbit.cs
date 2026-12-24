@@ -1073,7 +1073,7 @@ namespace Parsek
                 if (!GhostPlaybackEngine.TryFindPredictedOrbitTailSlide(
                         traj, targetUT, out OrbitSegment slideSegment, out _, out double slideLastPointUT))
                     return false;
-                CelestialBody slideBody = FindBodyByNameOrNull(FlightGlobals.Bodies, slideSegment.bodyName);
+                CelestialBody slideBody = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), slideSegment.bodyName);
                 // The slide ends on the turned tail start and leaves the shifted last point, as
                 // PositionGhostOnPredictedTailSlide draws it (review C2).
                 return GhostPlaybackLogic.TryGetTailSlideWorldPosition(

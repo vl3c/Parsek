@@ -475,22 +475,16 @@ namespace Parsek
         /// <paramref name="current"/>? Only two RECORDED fragments of the same orbit merge: a recorded /
         /// predicted pair keeps its boundary (a predicted tail never folds into a recorded coast), and so
         /// does a predicted / predicted pair, because the finalizer's split at atmosphere entry is the
-        /// boundary between the orbit-owned coast and the leg-owned descent.
+        /// boundary between the orbit-owned coast and the leg-owned descent. The halves of an aimed arc round a
+        /// cut or a wait stay apart too: merged, the ship would be drawn where it stood without the cut.
         /// </summary>
         internal static bool CanCoalesceOrbitFragments(OrbitSegment current, OrbitSegment next)
         {
             return !current.isPredicted
                 && !next.isPredicted
-                && !IsSameOrbitAtAnotherTime(current, next)
+                && current.aimedClockSeconds == next.aimedClockSeconds
                 && AreOrbitSegmentsEquivalentForMapDisplay(current, next);
         }
-
-        // One orbit flown on after a cut or a wait of the loop clock (Reaim.TourLaunch) keeps every element and its mean
-        // anomaly and has another epoch: merged, the ship would be drawn where it stood without the cut. The
-        // recorder never writes that: it reads both numbers off the vessel's orbit at once.
-        internal static bool IsSameOrbitAtAnotherTime(in OrbitSegment a, in OrbitSegment b)
-            => a.epoch != b.epoch && a.meanAnomalyAtEpoch == b.meanAnomalyAtEpoch
-                && a.semiMajorAxis == b.semiMajorAxis && a.eccentricity == b.eccentricity;
 
         /// <summary>
         /// Shortest angular distance in degrees between two angles, accounting for
@@ -641,6 +635,10 @@ namespace Parsek
             return true;
         }
 
+        // A time on one half of an aimed arc, as the other half (the orbit that is drawn) reads it.
+        private static double OnClockOf(in OrbitSegment drawn, in OrbitSegment half, double ut)
+            => ut + (half.aimedClockSeconds - drawn.aimedClockSeconds);
+
         private static void ExpandEquivalentOrbitWindow(
             List<OrbitSegment> segments,
             int seedFirstIndex,
@@ -666,8 +664,8 @@ namespace Parsek
                 lastVisibleIndex++;
             }
 
-            visibleStartUT = segments[firstVisibleIndex].startUT;
-            visibleEndUT = segments[lastVisibleIndex].endUT;
+            visibleStartUT = OnClockOf(segments[seedFirstIndex], segments[firstVisibleIndex], segments[firstVisibleIndex].startUT);
+            visibleEndUT = OnClockOf(segments[seedFirstIndex], segments[lastVisibleIndex], segments[lastVisibleIndex].endUT);
         }
 
         /// <summary>
@@ -764,8 +762,8 @@ namespace Parsek
                 lastVisibleIndex++;
             }
 
-            expandedStartUT = segments[firstVisibleIndex].startUT;
-            expandedEndUT = segments[lastVisibleIndex].endUT;
+            expandedStartUT = OnClockOf(segments[seedIndex], segments[firstVisibleIndex], segments[firstVisibleIndex].startUT);
+            expandedEndUT = OnClockOf(segments[seedIndex], segments[lastVisibleIndex], segments[lastVisibleIndex].endUT);
             fragmentCount = lastVisibleIndex - firstVisibleIndex + 1;
             return true;
         }

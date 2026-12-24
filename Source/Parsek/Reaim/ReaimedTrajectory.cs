@@ -62,7 +62,9 @@ namespace Parsek.Reaim
     //
     // TOUR (docs/dev/plans/plan-slingshot-missions.md): a launch of a flight past several planets has more than
     // one such stretch. Its window names the recorded stretches flown near a planet (LaunchCutClock.TurnAt)
-    // where a launch side names one; between them it has the aimed arcs alone.
+    // where a launch side names one; between them it has the aimed arcs alone. Those stretches are drawn from the
+    // recording with the launch's own orbits (asFlown), so what a replay reads across the two, such as a stage that
+    // goes from its last sample over to its predicted fall, joins up.
     internal sealed class ReaimedTrajectory : IPlaybackTrajectory, IBorrowedPayloadStart
     {
         private readonly IPlaybackTrajectory inner;
@@ -86,6 +88,8 @@ namespace Parsek.Reaim
         private readonly double aimedBurnUT;
         private readonly Quaternion aimedBurnTurn;
         private readonly LaunchCutClock tour; // the turns of a tour's launch, null on every other window
+        private readonly ReaimedTrajectory asFlown; // a tour's: this launch with the recording's samples in it
+        private readonly bool hasSamples;           // true on that one alone
         private readonly double terminalInclination = double.NaN, terminalLan, terminalArgPe; // a tour's, NaN: as recorded
         private static readonly List<TrajectoryPoint> EmptyPoints = new List<TrajectoryPoint>();
         private static readonly List<TrackSection> EmptySections = new List<TrackSection>();
@@ -183,9 +187,11 @@ namespace Parsek.Reaim
         /// samples are drawn, <paramref name="segments"/> are its orbits near the planets, turned, and the aimed arcs.
         /// </summary>
         internal ReaimedTrajectory(IPlaybackTrajectory inner, LaunchCutClock turns, List<OrbitSegment> segments,
-            List<PartEvent> events, double startUT, double endUT)
+            List<PartEvent> events, double startUT, double endUT, bool withSamples = false)
         {
             this.inner = inner;
+            hasSamples = withSamples;
+            asFlown = withSamples ? null : new ReaimedTrajectory(inner, turns, segments, events, startUT, endUT, true);
             this.segments = segments;
             partEventsOverride = events;
             tour = turns;
@@ -243,14 +249,21 @@ namespace Parsek.Reaim
         /// <summary>
         /// The trajectory that <paramref name="traj"/> is drawn from at <paramref name="ut"/>: the
         /// wrapped recording on the launch side of a re-aim window where none of its segments covers
-        /// the UT (the climb, a burn between two parking orbits), <paramref name="traj"/> itself
+        /// the UT (the climb, a burn between two parking orbits; on a tour also where a predicted one does,
+        /// which carries on from the last sample), <paramref name="traj"/> itself
         /// everywhere else and for every other trajectory. Every reader of a window at a UT that
         /// needs samples or sections (the draw, the position read, the environment tests) asks here, so
         /// they read the same samples. Where the ghost stands is more than that: past a cut parking
         /// orbit the draw and the position read also shift them (<see cref="LaunchCutClock"/>). Pure.
         /// </summary>
         internal static IPlaybackTrajectory DrawnSourceAt(IPlaybackTrajectory traj, double ut)
-            => traj is ReaimedTrajectory window && window.DrawsRecordedLaunchAt(ut) ? window.inner : traj;
+            => traj is ReaimedTrajectory window && window.DrawsRecordedLaunchAt(ut) ? window.asFlown ?? window.inner : traj;
+
+        /// <summary>The recorded trajectory whose samples <paramref name="traj"/> is drawn from somewhere, null when it
+        /// has only its own. Pure.</summary>
+        internal static IPlaybackTrajectory BorrowedSamplesOf(IPlaybackTrajectory traj)
+            => traj is ReaimedTrajectory window && !window.hasSamples && window.spanEndUT >= window.spanStartUT
+                && (window.tour != null || !double.IsNaN(window.launchSideEndUT)) ? window.inner : null;
 
         /// <summary>
         /// The recorded sections that carry samples on the launch side of a re-aim window (its own
@@ -299,16 +312,16 @@ namespace Parsek.Reaim
 
         private bool DrawsRecordedLaunchAt(double ut)
         {
-            if (!IsOnBorrowedStretch(ut))
+            if (hasSamples || !IsOnBorrowedStretch(ut))
                 return false;
             // The positioner's own coverage rule (PositionFromOrbitCore).
             for (int i = 0; i < segments.Count; i++)
             {
                 if (ut >= segments[i].startUT
                     && (ut < segments[i].endUT || (i == segments.Count - 1 && ut <= segments[i].endUT)))
-                    return false;
+                    return tour != null && segments[i].isPredicted;
             }
-            if (!launchSideTurned)
+            if (!launchSideTurned && tour == null)
                 return true;
             // The recording's own conics are not turned: a checkpoint the window's segments do not
             // carry stays undrawn rather than drawn psiD off.
@@ -371,8 +384,8 @@ namespace Parsek.Reaim
         // === Re-aimed trajectory shape (overridden) ===
         public List<OrbitSegment> OrbitSegments => segments;
         public bool HasOrbitSegments => segments.Count > 0;
-        public List<TrajectoryPoint> Points => EmptyPoints;
-        public List<TrackSection> TrackSections => EmptySections;
+        public List<TrajectoryPoint> Points => hasSamples ? inner.Points : EmptyPoints;
+        public List<TrackSection> TrackSections => hasSamples ? inner.TrackSections : EmptySections;
         public List<PartEvent> PartEvents => partEventsOverride
             ?? (inner != null ? inner.PartEvents : EmptyPartEventsFallback);
         public List<FlagEvent> FlagEvents => EmptyFlagEvents;

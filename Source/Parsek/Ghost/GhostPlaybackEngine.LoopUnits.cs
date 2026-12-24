@@ -268,8 +268,7 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f, FrameContext ctx,
             IReadOnlyList<IPlaybackTrajectory> trajectories, GhostPlaybackLogic.LoopUnit unit,
             bool suppressGhosts, bool suppressVisualFx,
-            bool hasPointData, bool hasInterpolatedPoints,
-            bool hasSurfaceData, bool hasOrbitData, ref GhostPlaybackState state, ref bool ghostActive)
+            bool hasPointData, ref GhostPlaybackState state, ref bool ghostActive)
         {
             string unitKey = "unit-" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture);
 
@@ -640,7 +639,7 @@ namespace Parsek
             try
             {
                 rendered = RenderInRangeGhost(i, traj, f, renderCtx, suppressVisualFx,
-                    hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                    hasPointData,
                     allowEarlyDestroyedDebrisCompletion: false,
                     ref state, ref ghostActive);
             }
