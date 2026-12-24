@@ -211,6 +211,8 @@ namespace Parsek
             internal long Sequence;
             internal string Id;
             internal double UT;
+            /// <summary>Facility only: the ledger tier the row reached.</summary>
+            internal int Tier;
         }
 
         private sealed class Holding
@@ -218,8 +220,14 @@ namespace Parsek
             /// <summary>The largest capture number among the charged rows that hold the item
             /// (not a facility).</summary>
             internal Holder Item;
-            /// <summary>Facility only: the level the facility is at.</summary>
+            /// <summary>Facility only: the level the facility is at, counted in the building's
+            /// own levels (<see cref="GameAction.FacilityLevelNumber"/>).</summary>
             internal int Level;
+            /// <summary>Facility only: the ledger tier it is at.</summary>
+            internal int Tier;
+            /// <summary>Facility only: <see cref="GameAction.FacilityLevelCount"/> of every row
+            /// of the run. Rows of another count are compared by tier.</summary>
+            internal int LevelCount;
             /// <summary>Facility only: the row that took the current run to each level.</summary>
             internal readonly Dictionary<int, Holder> ByLevel = new Dictionary<int, Holder>();
         }
@@ -281,15 +289,17 @@ namespace Parsek
         private static bool TryGetFacilityHolder(Holding h, GameAction action, out Holder by)
         {
             by = default(Holder);
-            int level = action.ToLevel;
-            if (action.FacilityDowngrade)
-                return h.Level == level && h.ByLevel.TryGetValue(level, out by);
-            if (level > h.Level)
+            bool byTier = action.FacilityLevelCount != h.LevelCount;
+            int level = byTier ? action.ToLevel : action.FacilityLevelNumber;
+            int heldLevel = byTier ? h.Tier : h.Level;
+            if (action.FacilityDowngrade ? level != heldLevel : level > heldLevel)
                 return false;
             int best = int.MaxValue;
             foreach (var kv in h.ByLevel)
             {
-                if (kv.Key >= level && kv.Key < best)
+                int reached = byTier ? kv.Value.Tier : kv.Key;
+                bool gives = action.FacilityDowngrade ? reached == level : reached >= level;
+                if (gives && kv.Key < best)
                 {
                     best = kv.Key;
                     by = kv.Value;
@@ -322,7 +332,10 @@ namespace Parsek
             string slot = SlotOf(kind, key);
             Holding h;
             bool exists = held.TryGetValue(slot, out h);
-            var row = new Holder { Sequence = action.CaptureSequence, Id = action.ActionId, UT = action.UT };
+            var row = new Holder
+            {
+                Sequence = action.CaptureSequence, Id = action.ActionId, UT = action.UT, Tier = action.ToLevel
+            };
 
             if (kind != PurchaseKind.FacilityLevel)
             {
@@ -338,14 +351,18 @@ namespace Parsek
                 return;
             }
 
-            bool extendsRun = exists && !action.FacilityDowngrade && action.ToLevel > h.Level;
+            int level = action.FacilityLevelNumber;
+            bool extendsRun = exists && !action.FacilityDowngrade
+                && action.FacilityLevelCount == h.LevelCount && level > h.Level;
             if (!extendsRun)
             {
                 h = new Holding();
                 held[slot] = h;
             }
-            h.Level = action.ToLevel;
-            h.ByLevel[action.ToLevel] = row;
+            h.Level = level;
+            h.Tier = action.ToLevel;
+            h.LevelCount = action.FacilityLevelCount;
+            h.ByLevel[level] = row;
         }
     }
 }
