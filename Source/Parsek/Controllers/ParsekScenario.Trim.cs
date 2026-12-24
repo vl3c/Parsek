@@ -28,6 +28,7 @@ namespace Parsek
             mutated |= TrimTrackSectionsPastUT(rec.TrackSections, cutoffUT);
             mutated |= DeltaVSnapshotList.TrimPastUT(rec.DeltaVSnapshots, cutoffUT);
             mutated |= ScienceDataMoveList.TrimPastUT(rec.ScienceDataMoves, cutoffUT);
+            mutated |= CrewSeatingList.TrimPastUT(rec.CrewSeatings, cutoffUT);
             mutated |= TrimHarvestWindowsPastUT(rec, cutoffUT);
             mutated |= ToolUseFacts.DropPastUT(rec, cutoffUT, "quickload-trim");
 

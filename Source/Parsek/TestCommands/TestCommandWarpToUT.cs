@@ -632,6 +632,14 @@ namespace Parsek.TestCommands
             => WarpLadder.ShouldSetRateInstantly(desiredIndex, currentIndex);
 
         /// <summary>
+        /// Whether the applier asks for no rung this frame: a rewatch countdown blocks the warp
+        /// raise. A clock still above 1x stays the ladder's (its down-steps go on) until the
+        /// rewatch drops it.
+        /// </summary>
+        internal static bool YieldsToRewatchCountdown(bool rewatchBlocksWarpRaise, int currentIndex)
+            => rewatchBlocksWarpRaise && currentIndex <= 0;
+
+        /// <summary>
         /// Select the rails rate INDEX to request this frame.
         ///
         /// <para>Highest index <c>i</c> in <c>[0, maxAllowedIndex]</c> such that

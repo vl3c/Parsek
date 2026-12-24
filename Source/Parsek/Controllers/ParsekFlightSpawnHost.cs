@@ -562,7 +562,8 @@ namespace Parsek
         /// for. The chain's tip and the pieces of the tip's optimizer chain from the first claim
         /// on are (the tip is the vessel's final form, a docked stack included), and so is a
         /// recording of the chain's own vessel: its pid with a launch guid that does not
-        /// conclusively differ from the chain's (a pid alone is craft-baked).
+        /// conclusively differ from the chain's, identity links read (a pid alone is craft-baked,
+        /// and a spawned ship that was resumed carries a fresh guid).
         /// </summary>
         internal static bool IsChainOwnRecording(GhostChain chain, Recording tip, Recording rec)
         {
@@ -578,7 +579,7 @@ namespace Parsek
                 return true;
             return chain.OriginalVesselPid != 0u
                 && rec.VesselPersistentId == chain.OriginalVesselPid
-                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, chain.LaunchGuid);
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, chain.LaunchGuid);
         }
 
         /// <summary>
@@ -1254,6 +1255,16 @@ namespace Parsek
                     "rewatch-spawn-refused|" + (rec?.RecordingId ?? "(none)"),
                     $"Spawn refused for #{index} ({rec?.VesselName ?? "(unknown)"}) " +
                     $"rec={rec?.RecordingId ?? "(none)"}: the rewatch is ending, no real vessel in its flight");
+                return;
+            }
+
+            // The camera is on its way from this ship to the mission's next one (14.1 rule 3): the
+            // policy holds the ghost and retries once the hand-over is done.
+            if (RewatchHooks.CallHoldsRealSpawnOf(rec?.RecordingId))
+            {
+                ParsekLog.InfoRateLimited(RewatchDecisions.Tag, "rewatch-spawn-held|" + rec.RecordingId,
+                    $"Spawn held for #{index} ({rec.VesselName ?? "(unknown)"}) " +
+                    $"rec={rec.RecordingId}: the rewatch is moving the camera to the next ship");
                 return;
             }
 

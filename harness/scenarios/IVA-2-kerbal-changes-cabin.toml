@@ -1,0 +1,144 @@
+schema = 1
+id = "IVA-2-kerbal-changes-cabin"
+# =====================================================================================
+# IVA-2: TWO KERBALS CHANGE CABINS IN A RECORDED FLIGHT, AND THE CABIN VIEW OF ITS REWATCH
+# SHOWS EACH IN THE SEAT THEY HAD AT THAT MOMENT; A VISIT WITH ONLY SUCH A MOVE IS STILL
+# DROPPED AS IDLE. AUTHORED 2026-12-24 (branch `agent/project-thread-4v7pok`, todo
+# CREW-SEATS-IN-CABIN-VIEW, designs `docs/parsek-flight-recorder-design.md` 4.15 and
+# `docs/dev/design-far-watch.md` 7.9). First flight `2026-12-24_1450`:
+# every seat and cabin right, red only on time windows that opened at the warp's target: WarpToUT
+# answers up to about 0.1 s early, so each window opens a second before it.
+# LIVE-PROVEN on the second, `2026-12-24_1459` (PASS, 211 s wall).
+#
+# THE HOST. `lab-lko-science` (LAB-2's): the LABX Orbital Lab (pid 2200110055) in low Kerbin
+# orbit at UT 355.8, Valentina in seat 0 of its one-seat Mk1 pod (part 1700069453) and Bob in
+# seat 0 of its two-seat lab (part 1700054019).
+#
+# THE FLIGHT, recorded from about 356 to 420 and committed:
+#   385  Valentina goes to the lab: the pod is empty, the lab has Bob in 0 and her in 1.
+#   400  Bob goes to the pod: the lab has nobody in seat 0 and Valentina in 1. The ship's start
+#        snapshot, or a list of names without seats, cannot show either.
+#
+# THE VISIT. CommitTree takes the flight back in place and a recorder goes on (LAB-15's visit).
+# Bob goes back to the lab at 430 and the player leaves: only seats changed, so the visit is
+# dropped (`TryAutoDiscardNoOpNoSessionCommittedResume`), as after pumping fuel.
+#
+# THE REWATCH. V to the pod's cabin with Valentina; at 385 nobody is left in it and the normal
+# view comes back; V to the lab with Bob in 0 and Valentina in 1; at 400 the same cabin with
+# Valentina alone, the view from her seat; V to Free. One picture each.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no flown lane on a ship of two
+# cabins is watched, and IVA-1's ship has one. 2 explicit-UT WarpToUT only. 3 dwells: every wait
+# holds one press or one move. 4/5 no burns, no coasts. 6 retry "none". 7 exact count 1. 8 tier
+# operator (a promotion is a separate call). 9 flight_efficiency.py owed. No mouse, no focus.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-24 (todo CREW-SEATS-IN-CABIN-VIEW). On lab-lko-science the orbiting lab ship is recorded while Valentina moves from the pod to the lab and Bob from the lab to the pod; a visit on which only Bob moves back is dropped as idle; in a Mission Rewatch the cabin view shows each of them in the seat they had at that moment, and an emptied cabin gives the normal view back."
+instanceProfile = "stock-minimal"
+tags = ["IVA-2", "iva", "cabin-view", "crew-seats", "crew-transfer", "watch-mode", "far-watch",
+        "rewatch", "watch-camera", "idle-visit", "flown", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/lab-lko-science"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",  expect = "OK" },
+  { cmd = "DiscardTree",    expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # The exit with the visit live needs autoMerge (ExitToSpaceCenter refuses `dialog-required`).
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the flight, with two moves ----
+  { cmd = "MissionMark",    args = { label = "iva2-flight" }, expect = "OK" },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "385", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CrewTransfer",   args = { kerbal = "Valentina Kerman", part = "Large.Crewed.Lab" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CrewTransfer",   args = { kerbal = "Bob Kerman", part = "mk1pod.v2" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording",  expect = "OK" },
+  { cmd = "CommitTree",     expect = "OK", budget = 120 },
+  # ---- the visit: one more move, and nothing else ----
+  { cmd = "MissionMark",    args = { label = "iva2-visit" }, expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "430", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CrewTransfer",   args = { kerbal = "Bob Kerman", part = "Large.Crewed.Lab" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "435", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "ca", expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "iva2-left-${ca.count}" }, expect = "OK" },
+  # ---- the rewatch ----
+  { cmd = "Rewatch",        args = { op = "start", tree = "${ca.rec0tree}" }, expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",       args = { ut = "372", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "iva2-watch" }, expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "378", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva2-pod-valentina" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "389", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "iva2-first-move-over" }, expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "394", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva2-lab-both" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "iva2-second-move-ahead" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "405", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva2-lab-valentina" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "iva2-second-move-over" }, expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "iva2-watched" }, expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "stop" }, expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit",   expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The flight; the visit is dropped.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # The three layouts of the flight. A seat number may come a moment later (`completed`), so the
+  # seats themselves are read off the cabins below.
+  "(?s)MISSIONMARK label=iva2-flight .*?\\[CrewSeats\\] Crew seats recorded: rec=([0-9a-f]{32}) vessel='LABX Orbital Lab' ut=3[56][0-9]\\.[0-9]+ layouts=1 crew=2 \\[Bob Kerman part=1700054019 seat=[-0-9]+; Valentina Kerman part=1700069453 seat=[-0-9]+\\].*?crewtransfer start kerbal='Valentina Kerman' .*?Crew seats recorded: rec=\\1 [^\\r\\n]*ut=38[4-7]\\.[0-9]+ layouts=2 crew=2 \\[(?:Bob|Valentina) Kerman part=1700054019 seat=[-0-9]+; (?:Bob|Valentina) Kerman part=1700054019 seat=[-0-9]+\\].*?crewtransfer start kerbal='Bob Kerman' .*?Crew seats recorded: rec=\\1 [^\\r\\n]*ut=(?:399|40[0-2])\\.[0-9]+ layouts=3 crew=2 \\[Valentina Kerman part=1700054019 seat=[-0-9]+; Bob Kerman part=1700069453 seat=[-0-9]+\\].*?MISSIONMARK label=iva2-visit ",
+  # The visit: recorded, the move noted, and dropped all the same.
+  "(?s)MISSIONMARK label=iva2-visit .*?recordingstate recording=true .*?crewtransfer start kerbal='Bob Kerman' .*?Crew seats recorded: [^\\r\\n]*ut=(?:429|43[0-2])\\.[0-9]+ .*?TryAutoDiscardNoOpNoSessionCommittedResume: no-op committed-restore resume detected dest=SPACECENTER .*?MISSIONMARK label=iva2-left-1 ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # Before the first move: two cabins, the pod's first, Valentina in it.
+  "(?s)MISSIONMARK label=iva2-watch .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=2 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_Valentina_Kerman cameraIndex=0 cameraCount=2 .*?Cabin built: [^\\r\\n]*part=mk1pod\\.v2 pid=1700069453 [^\\r\\n]*seated=1 viewer='Valentina Kerman' [^\\r\\n]*crewSeats=\\[0=Valentina Kerman\\].*?Watch mounted camera view on: .*?MISSIONMARK label=iva2-first-move-over ",
+  # She leaves: the pod's cabin is gone and the normal view comes back.
+  "(?s)MISSIONMARK label=iva2-watch .*?Watch mounted cameras read: [^\\r\\n]*cabins=1 crewSeatings=3 inForce=1 playbackUT=38[4-7]\\.[0-9]+.*?Watch mounted camera left: [^\\r\\n]*reason=camera-not-on-ship.*?MISSIONMARK label=iva2-first-move-over ",
+  # The lab with both, each in a seat of their own.
+  "(?s)MISSIONMARK label=iva2-first-move-over .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_Bob_Kerman cameraIndex=0 cameraCount=1 .*?Cabin built: [^\\r\\n]*part=Large\\.Crewed\\.Lab pid=1700054019 [^\\r\\n]*seated=2 viewer='Bob Kerman' [^\\r\\n]*crewSeats=\\[0=Bob Kerman,1=Valentina Kerman\\].*?MISSIONMARK label=iva2-second-move-ahead ",
+  # Bob leaves: the same cabin from Valentina's seat, his empty.
+  "(?s)MISSIONMARK label=iva2-second-move-ahead .*?Watch mounted cameras read: [^\\r\\n]*cabins=2 crewSeatings=3 inForce=2 playbackUT=(?:399|40[0-2])\\.[0-9]+.*?Cabin built: [^\\r\\n]*part=Large\\.Crewed\\.Lab pid=1700054019 [^\\r\\n]*seated=1 viewer='Valentina Kerman' [^\\r\\n]*crewSeats=\\[1=Valentina Kerman\\].*?MISSIONMARK label=iva2-second-move-over .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=2 .*?MISSIONMARK label=iva2-watched ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Crew seat check failed",
+  "Watch cabin view cannot be shown",
+  "\\[GhostCabin\\] No figure prefab",
+  "crewtransfer rejected",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 2400
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -209,9 +209,10 @@ allowedAnomalies = []
 count = { min = 10, max = 10 }
 
 [expectations.routes]
-# REPORT-ONLY, derived: one route of one DockingPort stop at Station B, Active, the held
+# Report-only until 2026-12-24, derived: one route of one DockingPort stop at Station B, Active, the held
 # crossing and the snapped plain-clock cycles skipped (0..22), three runs after the resume.
-gating                = false
+# ARMED 2026-12-24 (second reading) off `2026-12-23_1648`, `2026-12-24_0145`.
+gating                = true
 count                 = { min = 1, max = 1 }
 dormant               = { max = 0 }
 stops                 = { min = 1, max = 1 }

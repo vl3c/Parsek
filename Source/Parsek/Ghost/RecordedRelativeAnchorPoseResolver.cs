@@ -200,7 +200,7 @@ namespace Parsek
                 // live station rather than its recorded Mun position. The delegate
                 // is FLIGHT/MAP/TS-safe and guid-gated; null headless.
                 tryResolveLiveLaunchMatchedAnchorPose:
-                    ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver,
+                    ParsekFlight.LiveLaunchMatchedAnchorFor(focusRecording.RecordingId),
                 coastArcBodies: CoastArcBodies);
             return true;
         }

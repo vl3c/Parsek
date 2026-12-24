@@ -264,7 +264,7 @@ namespace Parsek
             return GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                 traj, seg, isReplay: true, playbackUT: ut, currentUT: Planetarium.GetUniversalTime(),
                 bodyFixedShiftSeconds: state.bodyFixedShiftSeconds,
-                pathTurn: new LoopTurnBack(0.0, state.loopTurnBackBodies).ConicTurn(seg));
+                pathTurn: new LoopTurnBack(0.0, state.loopTurnBackBodies, ut).ConicTurn(seg));
         }
 
         /// <summary>

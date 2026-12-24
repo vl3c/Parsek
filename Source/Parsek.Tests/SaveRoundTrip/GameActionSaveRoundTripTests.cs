@@ -32,7 +32,8 @@ namespace Parsek.Tests.SaveRoundTrip
         private static readonly string[] Header =
         {
             "ActionId", "UT", "Type", "RecordingId", "Sequence", "CaptureSequence", "CapturedUT",
-            "ConversionCause", "IncomeReason", "InsideReputationSeed", "ParsekAuthored", "TakeoverId", "FlightGone",
+            "ConversionCause", "AwardCorrection", "IncomeReason", "InsideReputationSeed", "ParsekAuthored", "TakeoverId",
+            "FlightGone",
         };
 
         /// <summary>Recalculation-walk outputs and in-memory dedup flags; never written by design.</summary>
@@ -77,7 +78,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ContractAccept] = new[]
             {
                 "ContractId", "ContractType", "ContractTitle", "ContractStockId", "ContractGoalKey",
-                "AdvanceFunds", "DeadlineUT", "FundsPenalty", "RepPenalty",
+                "AdvanceFunds", "AcceptFeeCharged", "DeadlineUT", "FundsPenalty", "RepPenalty",
             },
             [GameActionType.ContractComplete] = ContractOutcome.Concat(new[] { "FundsReward", "RepReward", "ScienceReward" }).ToArray(),
             [GameActionType.ContractParameterComplete] = ContractOutcome
@@ -114,7 +115,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ResourceScanUnlocked] = new[] { "ScanBodyName", "ScanBiomeName" },
             [GameActionType.ScienceLabEarning] = new[] { "ScienceAwarded", "Method", "ScanBodyName" },
             [GameActionType.StockPoolAdjustment] = new[] { "AdjustmentPool", "AdjustmentAmount", "AdjustmentCarriedFrom" },
-            [GameActionType.FacilityUpgrade] = new[] { "FacilityId", "ToLevel", "FacilityCost", "FacilityDowngrade" },
+            [GameActionType.FacilityUpgrade] = new[] { "FacilityId", "ToLevel", "FacilityCost", "FacilityDowngrade", "FacilityLevelIndex", "FacilityLevelCount" },
             [GameActionType.FacilityDestruction] = new[] { "FacilityId" },
             [GameActionType.FacilityRepair] = new[] { "FacilityId", "FacilityCost" },
             [GameActionType.StrategyActivate] = new[]

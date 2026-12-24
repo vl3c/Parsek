@@ -95,6 +95,11 @@ namespace Parsek
             return GetDescriptionCore(action, currentMode);
         }
 
+        private static string FormatScienceLegSource(GameAction action)
+        {
+            return action.AwardCorrection ? "Mod's science correction" : "Strategy exchange";
+        }
+
         private static string GetDescriptionCore(GameAction action, Game.Modes? currentMode)
         {
             switch (action.Type)
@@ -108,10 +113,10 @@ namespace Parsek
                         action.NodeId ?? "unknown", action.Cost);
 
                 case GameActionType.StrategyScienceDebit:
-                    return string.Format(IC, "Strategy exchange -{0:0.#} sci", action.Cost);
+                    return string.Format(IC, "{0} -{1:0.#} sci", FormatScienceLegSource(action), action.Cost);
 
                 case GameActionType.StrategyScienceCredit:
-                    return string.Format(IC, "Strategy exchange +{0:0.#} sci", action.ScienceAwarded);
+                    return string.Format(IC, "{0} +{1:0.#} sci", FormatScienceLegSource(action), action.ScienceAwarded);
 
                 case GameActionType.ScienceLabEarning:
                     if (!string.IsNullOrEmpty(action.ScanBodyName))
@@ -232,7 +237,7 @@ namespace Parsek
                             ? "Downgrade {0} \u2192 Lv.{1} -{2:0}"
                             : "Upgrade {0} \u2192 Lv.{1} -{2:0}",
                         FacilityDisplayNames.ResolveBuildingDisplayName(action.FacilityId),
-                        action.ToLevel, action.FacilityCost);
+                        action.FacilityLevelNumber, action.FacilityCost);
 
                 case GameActionType.FacilityDestruction:
                     return FacilityDisplayNames.ResolveBuildingDisplayName(action.FacilityId) + " destroyed";

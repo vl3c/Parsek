@@ -1023,8 +1023,9 @@ namespace Parsek
             }
         }
 
-        /// <summary>A single Unity log write longer than this is reported (todo PLAYBACK-FLAGS-STALL-UNTIMED).</summary>
-        internal const double LogWriteStallThresholdSeconds = 1.0;
+        /// <summary>A single Unity log write longer than this is reported (todos
+        /// PLAYBACK-FLAGS-STALL-UNTIMED, REWATCH-SPAWN-CHECK-ONE-SECOND-STALL).</summary>
+        internal const double LogWriteStallThresholdSeconds = 0.1;
 
         // KSP.log stamps a line when its handler receives it, inside Debug.Log; a write that then
         // blocks (the file write, a log handler, a garbage collection one of them triggers) puts

@@ -188,6 +188,8 @@ members = [
 "Parsek.TimeJumpManager::NotifyRecorder(Parsek.FlightRecorder,float64,float64)" = { count = 1, codes = ["UNREACHABLE"], audit = "A TimeJumpManager.cs:370" }
 "Parsek.TimeJumpManager::PlaceOnRailsVesselsFromOrbit(System.Collections.Generic.List`1<Vessel>,System.Collections.Generic.List`1<Vessel>,float64)" = { count = 1, codes = ["CAMERA-OK"], audit = "forward jump placement (todo LOOPED-DOCK-LIVE-STATION, LSD-2; FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS): the active vessel is read only to apply the rotating-frame threshold to the vessel that sets the frame; the drone is packed, never in the jump's on-rails list, and CollectAlreadyPackedLoadedVessels leaves it out of the already-packed list (IsGhostOrDroneVessel)" }
 "Parsek.TimeJumpManager::RunForwardJumpStepsAfterPlacement(Parsek.ForwardJumpStep[],Parsek.ForwardJumpPlacement)" = { count = 1, codes = ["CAMERA-OK"], audit = "forward jump placement: stock PostOrbitSet re-centres the floating origin and checks the reference frame on whichever vessel is active, as CameraDrone.WriteState does for the drone" }
+"Parsek.StockVesselLabelPlacer::PlaceForCurrentCamera()" = { count = 1, codes = ["CAMERA-OK"], audit = "design-far-watch.md 7.8: stock's own label step run again for a mounted camera's picture with the arguments stock passes, the active vessel (the drone in a far watch, which gets no label of its own) among them" }
+"Parsek.WatchCabinView::Place(UnityEngine.Transform,float32,UnityEngine.Vector3&,UnityEngine.Quaternion&)" = { count = 1, codes = ["CAMERA-OK"], audit = "design-far-watch.md 7.9: only a null check before stock's InternalSpace conversions, which turn the internal space with the active vessel (the drone in a far watch) as stock's interior sun does; nothing of that vessel is shown" }
 "Parsek.WatchModeController::BuildWatchFocusSummary(Parsek.GhostPlaybackState)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:640" }
 "Parsek.WatchModeController::DescribeScreenMarker(UnityEngine.UI.Graphic,UnityEngine.Canvas,float32,float32,float32,float32)" = { count = 1, codes = ["CAMERA-OK"], audit = "todo REWATCH-MARKER-OVER-KERBAL: a read-only log line says whether a stock vessel label near the watched ghost belongs to the active vessel, which during a far watch names the drone on purpose" }
 "Parsek.WatchModeController::DescribeWatchEligibilityForLogs(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:684" }
@@ -364,6 +366,7 @@ guards = [
 
 [handlers.entries]
 "Parsek.BackgroundRecorder::OnBackgroundPartDie(Part)" = { events = ["onPartDie"], status = "guard" }
+"Parsek.CrewSeatingTracker::OnVesselCrewWasModified(Vessel)" = { events = ["onVesselCrewWasModified"], status = "guard" }
 "Parsek.FlightRecorder::OnPartDie(Part)" = { events = ["onPartDie"], status = "guard" }
 "Parsek.GameStateRecorder::OnVesselRecoveryProcessingForExperience(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessing"], status = "guard" }
 "Parsek.KerbalsWindowUI::OnCrewBoardEvent(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewBoardVessel"], status = "exempt", reason = "marks the crew view dirty only; the drone has no crew and no seat" }

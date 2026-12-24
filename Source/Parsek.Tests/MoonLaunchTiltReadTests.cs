@@ -257,9 +257,14 @@ namespace Parsek.Tests
                         // The map and Tracking Station marker.
                         int markerIndex = -1;
                         Assert.True(ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(resolver, u.Committed, index, p.ut,
-                            live, set, new LoopTurnBackBodiesCache(), ref markerIndex, out GhostMapPlacementResolver.GhostMapPlacement placement),
+                            live, set, new LoopTurnBackBodiesCache(), ref markerIndex, out GhostMapPlacementResolver.GhostMapPlacement placement, GhostPlaybackLogic.PrimaryCopyCycle),
                             "refused: " + placement.Refusal);
-                        Near("map marker", placement.WorldPos);
+                        // A coast of seconds between two orbits is drawn on the aimed orbit, which its own samples
+                        // miss by a metre or two; every other place is the sample's.
+                        if (placement.Source == GhostMapPlacementResolver.PlacementSource.AimedOrbit)
+                            Assert.InRange((placement.WorldPos - want).magnitude, 0.0, 5.0);
+                        else
+                            Near("map marker", placement.WorldPos);
 
                         // A pose built from recorded samples (a station or ship another one is drawn beside).
                         object[] args =

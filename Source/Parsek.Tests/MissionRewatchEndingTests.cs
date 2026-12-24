@@ -342,6 +342,8 @@ namespace Parsek.Tests
             int gate = src.IndexOf("RewatchHooks.CallBlocksRealSpawns()", method, StringComparison.Ordinal);
             int live = src.IndexOf("GhostPlaybackLogic.ShouldRefuseLiveFlownSpawn(", method, StringComparison.Ordinal);
             Assert.True(method > 0 && gate > method && live > gate, "the rewatch spawn gate is the spawn choke's first check");
+            int hold = src.IndexOf("RewatchHooks.CallHoldsRealSpawnOf(rec?.RecordingId)", method, StringComparison.Ordinal);
+            Assert.True(hold > gate && live > hold, "a ship the camera is leaving is held before any spawn check");
         }
 
         // ------------------------------------------------------------------ restore prefilter (6.2)

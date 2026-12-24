@@ -647,7 +647,7 @@ namespace Parsek.Tests.MapRender
             bool placed = ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(
                 resolver, RecordingStore.CommittedRecordings, RecIdx, ownUT, liveUT, units,
                 new LoopTurnBackBodiesCache(), ref cached,
-                out GhostMapPlacementResolver.GhostMapPlacement placement);
+                out GhostMapPlacementResolver.GhostMapPlacement placement, GhostPlaybackLogic.PrimaryCopyCycle);
             Assert.True(placed, "refused: " + placement.Refusal);
             Assert.Equal((ownUT - 100.0) * 0.01, placement.Sampled.longitude, 6);
 

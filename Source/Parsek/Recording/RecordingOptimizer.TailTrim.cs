@@ -988,6 +988,9 @@ namespace Parsek
             DeltaVSnapshotList.ClampPastUT(rec.DeltaVSnapshots, newEndUT);
             ScienceDataMoveList.ClampPastUT(rec.ScienceDataMoves, newEndUT);
             ToolUseFacts.DropPastUT(rec, newEndUT, "tail-trim");
+            // Dropped, not moved onto the end: a kerbal who changed seats in the cut-off part never
+            // sat there while the replay shows the ship.
+            CrewSeatingList.TrimPastUT(rec.CrewSeatings, newEndUT);
 
             // Invalidate cached stats
             rec.CachedStats = null;

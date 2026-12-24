@@ -27,6 +27,10 @@ namespace Parsek.Reaim
     {
         internal const int Passes = 3;
 
+        /// <summary>The largest bend at the exit of a flight whose launch time fixes where it leaves (owner,
+        /// 2026-12-24: "at most 90 degrees", G3 line 5 of docs/dev/route-and-loop-rules.md).</summary>
+        internal const double MaxFixedExitCornerDegrees = 90.0;
+
         internal const string ReasonExitState = "exit-state";
         internal const string ReasonVinfLatitude = DepartureGates.ReasonVinfLatitude;
         internal const string ReasonSolver = "departure-solver";
@@ -246,7 +250,7 @@ namespace Parsek.Reaim
             r.ResidualDeg = AngleDeg(OrbitArrivalTurn.RotateAboutPole(i.ExitVel, r.DepartPsiDeg), vInf);
 
             double outbound = Vector3d.Dot(r.R1 - i.LaunchPos, vInf);
-            if (!(outbound > 0.0))
+            if (!(outbound > 0.0) || (i.ExitFixed && !(r.ResidualDeg <= MaxFixedExitCornerDegrees)))
                 return Decline(r, ReasonNotOutbound, "residual=" + r.ResidualDeg.ToString("F1", CultureInfo.InvariantCulture));
             double minRatio = DepartureGates.MinExitRatio(conic, conic, double.NaN, i.DepartureUT, i.TofSeconds,
                 i.LaunchPositionAtUT, exitRadius);
