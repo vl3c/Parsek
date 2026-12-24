@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
+  and comes back afterwards as you had it. (TRAJECTORIES-OFF-IN-WATCH)
 - **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
@@ -45,7 +47,7 @@ Not released yet.
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
-  launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
+  launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
@@ -80,14 +82,18 @@ Not released yet.
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
 - **A looped ship's map line no longer goes out for a moment** where two parts of its path meet.
   (LOOP-MAP-LINE-DARK-AT-JOIN)
-- **A ghost ship no longer blinks out for a frame** in flight near a ship whose own recording
-  has already ended. (GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL)
+- **A ghost ship no longer blinks out for a moment** near a ship whose own recording has ended,
+  in flight, on the map and at the Space Center. (GHOST-TAIL-LEFTOVERS)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.
   (CHAIN-STAND-IN-BESIDE-RECORDING-GHOST)
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
-- **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its
-  orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
+- **A ghost no longer bobs up and down beside a real ship,** coasting or with its engines on: it
+  follows the curve between its recorded positions. (GHOST-COAST-CHORD-BOB)
+- **A part with two folding solar panels or antennas now shows both open on its ghost,** such as
+  the double solar wing of Bluedog's Skylab. (SECOND-DEPLOYABLE-NOT-RECORDED)
+- **A flap that is open when its ship splits off now stays open to the right side** on the ghost.
+  (SPLIT-OFF-OPEN-FLAP-WRONG-SIDE)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 - **A looped replay no longer offers to become a real ship:** Warp to Spawn is greyed for it and
@@ -339,6 +345,12 @@ Not released yet.
   before the dock. (ROUTE-RETURN-TO-START-STATION-OLD-PHASE)
 - **The map icon of a looped ship beside a station now stays with the ship,** no longer up to
   1,400 km away. (LOOP-MAP-MARKER-OFF-BESIDE-A-STATION)
+- **The map icon of a loop or route ship on its way to a moon or planet now stays on the ship,**
+  not on the path it was recorded on. (MAP-MARKER-OFF-THE-AIMED-COAST)
+- **A ghost's map icon and line no longer vanish for a moment where a burn ends** and its orbit
+  begins. (GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END)
+- **A ghost that leaves a tiny moon at high speed no longer jumps far away** until it is out of that
+  moon's space. (GHOST-FAST-ESCAPE-FROM-A-TINY-MOON)
 - **Watching a looped ship from afar now follows it through its waits,** at a planet's edge and
   while it circles toward a station. (FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT)
 - **A loop that docks with a station from its own flight now docks at the real one,** not 5 to 32 km

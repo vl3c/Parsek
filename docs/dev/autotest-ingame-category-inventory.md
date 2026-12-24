@@ -1,4 +1,4 @@
-# In-game test category inventory (all 185 categories)
+# In-game test category inventory
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -17,9 +17,9 @@ Status authority for the automated-testing system as a whole is
 `docs/dev/autotest-status.md`; this file is the DETAIL it links to for the in-game
 category axis. Counts stated in both must agree.
 
-THE TABLE IS THE AUTHORITATIVE COUNT, not the headings. A heading like the title
-above is prose that a wave can leave stale; the rows are what the sync cells
-re-derive and gate. When the two disagree, read the table and fix the heading.
+THE TABLE IS THE ONLY COUNT. No total is written here: a total is one line that every
+branch adding a test must change, so two such branches always conflict. To read the totals,
+count the declarations with `hlib.parse_ingame_test_declarations`.
 
 ## What the numbers mean
 
@@ -267,6 +267,8 @@ Two limits of this table, stated so nobody over-reads it:
 | `TestRunnerIsolation` | 2 | 1 | 2 | 1 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 2 at FLIGHT - the SPACECENTER cell scene-skips) + LT-2-long-tail-spacecenter (MULTI, flown 2026-09-07, executes 1 of 2 at SPACECENTER - the in-memory-restore gate cell self-skips pending its own green run) | B |
 | `Timeline` | 1 | 1 | 1 | 1 | 0 | 1 | ST-1-storage-timeline-ingame (MULTI, authored 2026-09-25 by coverage wave 4, LIVE-PROVEN the same day: reading `2026-09-25_2043`, armed `2026-09-25_2049` PASS attempt 1, executes 1 of 1 - the whole category at FLIGHT with zero skips, pinned whole. `TimelineProjectsEffectiveLedger` is the D15 `timeline-projection` cell. Its first flight, on the pre-fix DLL (`2026-09-25_2039`), FAILED on a real defect - KerbalExperience rows rendered as raw `KerbalExperience` LegacyEvent rows (todo TIMELINE-KERBAL-EXPERIENCE-RAW-ROW, fixed in the same PR). PROMOTED to bucket **A** (A3) by the armed flight, on the promotion rule below) | A |
 | `TrackingStation` | 14 | 0 | 0 | 13 | 1 | 5 | H23 (2026-12-23, todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN: a fourteenth cell, `TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed`, flown green `2026-12-23_1431`, pinned whole `total=14 passed=13 failed=0 skipped=1`: the popup of a loop in its second run has Warp to Spawn greyed and a late press makes no vessel. Before it, 2026-12-08, map icons step 10: a thirteenth cell, `TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow`, never flown, pin `total=13` interim: a Recordings-tab loop of an 8 s orbit run has its row while it replays and, on the Tracking Station's own clock, keeps its map vessel but has no row in the pause between runs; it self-skips when the filter hides the ghost or the clock does not reach the pause; 2026-12-08, map icons step 9: a twelfth cell, `TrackingStationLandedGhostRowClick_OpensPopup`, never flown, pin `total=12` interim: a landed synthetic ghost has a Placed "Ghost: <name>" row whose click opens the ghost popup; 2026-12-05, map icons step 4: an eleventh cell, `TrackingStationGhostRowAndIconClick_OpenPopup`, flown 2026-12-07: an orbiting synthetic ghost's "Ghost: <name>" list row click, a second click on the same row, and its icon click each open the ghost popup; it self-skips when the Tracking Station filter hides the ghost's vessel type) | A |
+| `TrajectoriesTurnOn` | 1 | 1 | 0 | 0 | 0 | 1 | TRJ-1-trajectories-off-in-watch (todo TRAJECTORIES-OFF-IN-WATCH, authored 2026-12-24, not yet flown). One FLIGHT cell: with no watch the Trajectories mod, switched on, shows its line, window and live button; it stays on for `TrajectoriesWatch`. Skips without the mod | A |
+| `TrajectoriesWatch` | 1 | 1 | 0 | 0 | 0 | 1 | TRJ-1-trajectories-off-in-watch (same todo, not yet flown). One FLIGHT cell: the mod on, a watch of a ghost beside the ship, everything of it off in flight and on the map with the player's choices unwritten, on again after; it then gives back the choices from before `TrajectoriesTurnOn`. Skips without the mod | A |
 | `TrajectoryMath` | 8 | 8 | 8 | 8 | 0 | 0 | H7 | A |
 | `TreeIntegrity` | 4 | 4 | 4 | 4 | 0 | 3 | H49 (flown 2026-08-28, executes 4 of 4) | A |
 | `TreeRestoreCoroutine` | 3 | 3 | 0 | 0 | 0 | 3 | LT-5-long-tail-playback-flight (MULTI, appended 2026-11-16 by test gap audit B11 and MEASURED the same day: reading run `2026-11-16_2036`, PASS attempt 1, 122 s, `total=3 passed=3 failed=0 skipped=0` - every cell ran and passed - pinned whole. PROMOTED to bucket **A** (A3) by that run, on the promotion rule below). Was NOT DRIVEN (wave-2 refactor W8b-2, 2026-11-10, branch `refactor-w8b2-restore-pending`). Three FLIGHT cells that drive the REAL `ParsekFlight.RestoreActiveTreeFromPending` coroutine over a synthetic pending tree and put the pending slot back afterwards: the no-pending-tree skip, the unresolvable active recording (tree left in Limbo) and the 3 s give-up over a recording that shares the active vessel's pid but carries another launch guid (each guid reject logged once across the polled frames). The characterization for the coroutine's extraction into decision units; the success and fresh-rollout paths change the live session and are left to the quickload lanes. Its own category so no pinned `BATCH_COMPLETE` tally moves. Self-skips with a real pending tree, a running restore, a pending rewind invocation or a live Re-Fly session. | A |
@@ -281,9 +283,14 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-24: **187 categories / 880 declarations**.
-Buckets **A 149 categories (550 declarations)**, **B 32 categories (317 declarations)**,
-**C 6 categories (13 declarations)**: on 2026-12-24 todo HULLCAM-CAMERAS-IN-WATCH added the FLIGHT
+The last column of a row is its bucket. The paragraph below is the history of the totals up to 2026-12-24 (then 189 categories, 882 declarations); nothing is
+added to it, a new category is its table row and the entry in the branch's own file under
+`docs/dev/autotest-status/`.
+
+Buckets at that point: **A 151 categories (552 declarations)**, **B 32 categories (317 declarations)**,
+**C 6 categories (13 declarations)**: on 2026-12-24 todo TRAJECTORIES-OFF-IN-WATCH
+added the FLIGHT categories `TrajectoriesTurnOn` 1 and `TrajectoriesWatch` 1 (lane TRJ-1) in **A**.
+Before it, the same day, todo HULLCAM-CAMERAS-IN-WATCH added the FLIGHT
 category `HullcamCameras` 2 (lane HUL-1) in **A**. Before it, on 2026-12-23 todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN added
 `TrackingStation`'s fourteenth cell (lane H23), 877 -> 878 declarations. Before it, the same day,
 todo SUN-ESCAPE-RUNS-TO-THE-HORIZON added
