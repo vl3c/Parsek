@@ -163,10 +163,11 @@ namespace Parsek
         // of backdating a later sample from the deferred check frame.
         // splitCause is the BranchPoint.SplitCause the deferred check stamps
         // ("DECOUPLE"; "UNDOCK" for a docking-port undock; "BROKE_OFF" for a joint that
-        // broke under force).
-        private Dictionary<uint, (double branchUT, string recordingId, TrajectoryPoint? parentBoundaryPoint, string splitCause)>
+        // broke under force). undockedPortPid is the port whose undock parted two docked
+        // vessels, 0 for every other break (BackgroundUndockBranchType).
+        private Dictionary<uint, (double branchUT, string recordingId, TrajectoryPoint? parentBoundaryPoint, string splitCause, uint undockedPortPid)>
             pendingBackgroundSplitChecks
-                = new Dictionary<uint, (double, string, TrajectoryPoint?, string)>();
+                = new Dictionary<uint, (double, string, TrajectoryPoint?, string, uint)>();
 
         // Docking-port undock handoff for background vessels. KSP's Part.Undock fires
         // onPartUndock(part) first, then destroys part.attachJoint (the synchronous
@@ -174,8 +175,10 @@ namespace Parsek
         // The undock handler notes the part here and the joint-break handler consumes it.
         // A pre-attached (VAB-built) port's Undock goes through Part.decouple instead, which
         // fires onPartDeCouple(part) before destroying the same attachJoint; the decouple
-        // handler notes that part in the same slot.
+        // handler notes that part in the same slot, with pendingBackgroundUndockPartsDockedPair
+        // false: that port was built in place and no dock was ever recorded for it.
         private uint pendingBackgroundUndockPartPid;
+        private bool pendingBackgroundUndockPartsDockedPair;
         // Decoupled events of this call waiting for stock's decoupler fire signal.
         private readonly DecoupleFireWatch decoupleFireWatch = new DecoupleFireWatch();
         private double pendingBackgroundUndockUT = double.NaN;
@@ -390,7 +393,7 @@ namespace Parsek
             // Poll part events (always, regardless of sampling rate)
             PollPartEvents(bgVessel, state, treeRec, ut);
             RefreshFinalizationCacheForVessel(bgVessel, recordingId, FinalizationCacheOwner.BackgroundLoaded,
-                "background_periodic", force: false);
+                PeriodicFinalizationRefreshReason, force: false);
 
             // Check for environment transitions (always, regardless of sampling rate)
             HandleBackgroundEnvironmentTransition(state, bgVessel, pid, ut);

@@ -394,7 +394,8 @@ namespace Parsek.Tests
             Assert.True(TestCommandPartAction.IsTypedModuleKind(kind));
             Assert.False(TestCommandPartAction.IsEngineKind(kind));
             Assert.False(TestCommandPartAction.IsWholePartKind(kind));
-            Assert.Equal(new[] { "Deploy" }, TestCommandPartAction.EventNamesFor(kind));
+            // Stock's ModuleParachute.Deploy first, then RealChute's RealChuteModule.GUIDeploy.
+            Assert.Equal(new[] { "Deploy", "GUIDeploy" }, TestCommandPartAction.EventNamesFor(kind));
             foreach (string token in TestCommandPartAction.ButtonValues)
             {
                 Assert.Null(TestCommandPartAction.ParseButton(token, out PartActionKind k));
@@ -606,6 +607,9 @@ namespace Parsek.Tests
                 new[] { PartActionModuleReading.Chute("SEMIDEPLOYED"), PartActionModuleReading.AnimationGroup(false) }));
             Assert.Equal("chute:state=", TestCommandPartAction.FormatState(
                 new[] { PartActionModuleReading.Chute(null) }));
+            // A RealChute part: one segment per canopy.
+            Assert.Equal("chute:state=STOWED;chute:state=DEPLOYED", TestCommandPartAction.FormatState(
+                new[] { PartActionModuleReading.Chute("STOWED"), PartActionModuleReading.Chute("DEPLOYED") }));
         }
 
         [Fact]

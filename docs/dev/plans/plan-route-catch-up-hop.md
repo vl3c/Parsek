@@ -243,7 +243,7 @@ A landing after ADDED laps moves off its ground (LOOP-EXTRA-LAPS-MOVE-A-LATER-LA
 8) in `Reaim/`, for routes and loops. This track builds everything round one planet, the landing after added laps included,
 and the turned moon paths of section 10, with fuel, ledger, gates and the drawing of circling.
 
-## 10. A planet and its own moons: turned paths (ruled 2026-12-23 17:08Z, card "Yes, turned paths"; built 2026-12-24 without stations)
+## 10. A planet and its own moons: turned paths (ruled 2026-12-23 17:08Z, card "Yes, turned paths"; built 2026-12-24; stations: section 11)
 
 The player's rule: the ship leaves when launch place and moon stand to each other as in the recorded flight, and the whole
 path is turned round the planet to where the moon is now. No waiting for the moon's old place, no extra fuel, the same shape.
@@ -293,7 +293,7 @@ kept launches and docked cuts work as for any other; `MissionLoopUnitBuilder.Tim
 trajectory wrapper was needed (the map's ellipse of a stay in orbit gets the same turn as its ghost,
 `GhostTrajectoryPolylineRenderer.TurnStayOrbit`). A flight that touches nothing of its planet can leave at any time when the moon's orbit is
 round. Lines: `turns to <moon> round <planet>:` and
-`is not turned to a moon: <reason>`. Not built: circling at a moon's station, a start at a station.
+`is not turned to a moon: <reason>`. A station round the moon: section 11. Not built: a start at a station round the planet.
 
 **Tilted and oval moons (2026-12-24; owner 2026-12-23 20:02Z to 21:52Z, rules file section 16).** The turned path misses such
 a moon, so each coast between planet and moon gets one burn. `Missions/MoonBends.cs` reads the coasts of every ship from the
@@ -319,3 +319,44 @@ PR 3551, and shows them any diff in `Source/Parsek/Reaim`. What to use:
 - Orbits are not turned by that clock. A trip that is not re-aimed needs its own trajectory wrapper that hands turned
   `OrbitSegments` to flight, map, Tracking Station and Space Center (re-aimed trips have `ReaimedTrajectory`).
 - `ReaimPlaybackResolver.MoonTurnMissesTheMoon` says whether a moon can be turned about the planet's pole. The Mun first.
+
+## 11. From the ground to a station round the planet's own moon (ruled 2026-12-24 10:57Z, "yes" to leaving a low orbit at any point of the lap; built 2026-12-24)
+
+Section 10 fits the launch site and the moon, about once a day. The station is then anywhere on its orbit. The third thing
+that can move is the time the ship spends in the low orbit it flew first.
+
+**The sums.** The ship leaves `d` seconds after the recorded launch and waits `t` in the low orbit, so it arrives `D = d + t`
+later than recorded.
+1. The arrival alone is timed. The path past the low orbit is turned to where the moon is `D` later (`MoonTurn`, which any time
+   suits once the ground is out of it), aimed again on the way to a tilted or oval moon. Seen from the moon the meeting point goes round it
+   as fast as the moon goes round the planet, so `StationOverhead` gives one `D` per lap of the station, as it does for a launch site.
+2. Until the ship leaves the low orbit the path turns with the ground, by `w d` (`w` = the planet's turning). After it the path has the moon's
+   turn, `theta(D)`. The ship goes round the low orbit at rate `n` against the stars, so `(n - w) t = theta(D) - w D`, modulo a whole lap: `t` is less than one lap.
+3. `d = D - t`. A pass is dropped when the moon is out of reach, the burn on the way is too large or no wait fits.
+
+**The parts.** `Missions/LowOrbitWait.cs` finds the orbit: flown by the ship before its first change of body, round and level to
+within a gap it states, coasting to the last sample. `Missions/MoonMeeting.cs` solves the launches; `MissionLoopUnitBuilder.MoonMeeting.cs` is
+the row `moon-station` of the launch table, tried before `turned-to-moon`. The launches go through the ladder chain (`MissionRelaunchSchedule.LadderMeeting.cs`), so
+base, kept launches and "every N" of a route work as for any other. The wait is a `LadderCircling` without a burn, the clock of the 2% rule.
+`Missions/LowOrbitCompanions.cs` says what the other pieces do while the ship waits: a dropped stage in orbit is carried round with
+it; a ship left on one orbit goes on alone; a stage that comes down on the planet afterwards is left out of that launch.
+
+**Drawing.** `LoopPathTurn.From(leaveUT)` changes the turn at the wait, and `PathWait` carries the ship round while the clock stands. A head placed for the time
+after the wait is turned back into one flown at the game's time, so map lines, markers, Tracking Station and flight view ask the same `LoopTurnBack`.
+
+**A launch that has left** keeps its launch time and its wait when the station's orbit reads differently, for routes by the
+chain's base and for loops by the launches of the last build (`StationLaunchCommitment`, told from those still to come by the
+build's clock, `ILaunchClock`). Only the later launches are found again, never before now. A ship that no longer meets the moved
+station flies on to where the station would have been: it is not drawn across to it. Every load forgets a loop's launches and finds them again.
+LP-13's first flight showed the fault: every jump in time moved the loaded station along its orbit, and a ship in the air with it.
+
+**Lines.** `meets its station round <moon>: [...] firstLaunch=...` and `is not timed to a station round a moon: <reason>`.
+
+| Fixture | Before | Now |
+|---|---|---|
+| `minmus-station-recorded`, loop | missed Minmus' edge by 0.06 to 0.23 of its space | launches 1062057.7, 2139876.2, 3217694.6, waits 1325, 1295 and 1266 s, no step at the edge |
+| `interbody-route-recorded`, Mun route | launch 96298494 | launches 87672398 and 87814081, each in its own window |
+
+**Not built.** The way back from a moon's station. A flight that never flew a low orbit: the coast flown up to 5% faster or slower
+(section 1). A start docked at a station round the planet (H1 to H3 and this wait together). A base on a moon whose ground turns by itself after the station
+(Minmus). The recorded dock of the Mun route is up to 1.2 km off: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.

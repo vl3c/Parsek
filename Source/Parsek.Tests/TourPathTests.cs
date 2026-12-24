@@ -90,6 +90,9 @@ namespace Parsek.Tests
         [InlineData("kerbin-past-eve-moho")]
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
         [InlineData("kerbin-duna-and-back")]
+        [InlineData("kerbin-duna-orbit-and-back")]
+        [InlineData("kerbin-eve-orbit-duna-ground-and-back")]
+        [InlineData("kerbin-ike-ground-and-back")]
         [InlineData("kerbin-past-tylo-laythe")]
         [InlineData("kerbin-past-mun-duna")]
         [InlineData("kerbin-station-duna-station")]
@@ -131,6 +134,8 @@ namespace Parsek.Tests
         [InlineData("kerbin-past-eve-moho")]
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
         [InlineData("kerbin-duna-and-back")]
+        [InlineData("kerbin-duna-orbit-and-back")]
+        [InlineData("kerbin-eve-orbit-duna-ground-and-back")]
         [InlineData("kerbin-duna-burn-round-the-sun")]
         public void FromTheFirstMomentToTheLast_TheShipIsDrawn_AndNeverJumps(string name)
         {
@@ -185,6 +190,19 @@ namespace Parsek.Tests
                 }
             }
             Assert.True(lit > 0, "the flight has no burn round the Sun");
+        }
+
+        // A stay cuts what was flown at a planet in two: what was lit on the way in is lit at the edge, in the second half too.
+        [Fact]
+        public void ABurnLitOnTheWay_IsLitAtTheEdge_AfterAStayToo()
+        {
+            Launch("kerbin-duna-orbit-and-back");
+            Assert.NotNull(tour.Plan.Arcs[1].Stay);
+            double onTheWay = tour.Plan.Arcs[0].StartUT + 100.0, after = tour.Plan.Pieces[2].ExitUT - 5000.0;
+            Assert.True(after > tour.Plan.Pieces[2].FromUT);
+            Assert.Equal(new[] { (tour.Plan.Pieces[1].EntryUT, 2u), (after, 5u) },
+                path.EventsOf(new List<PartEvent> { E(onTheWay, PartEventType.EngineIgnited, 2), E(after, PartEventType.EngineIgnited, 5) })
+                    .Select(e => (e.ut, e.partPersistentId)));
         }
 
         private static PartEvent E(double ut, PartEventType type, uint pid = 1, float value = 0.5f)

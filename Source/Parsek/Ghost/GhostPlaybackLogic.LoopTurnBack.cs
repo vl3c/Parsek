@@ -52,7 +52,7 @@ namespace Parsek
                 && !double.IsNaN(drawnUT) && !double.IsInfinity(drawnUT))
                 offset = state.loopTurnBackLiveUT - drawnUT;
             state.loopReplayOffsetSeconds = offset;
-            return new LoopTurnBack(offset, state.loopTurnBackBodies)
+            return new LoopTurnBack(offset, state.loopTurnBackBodies, drawnUT)
             {
                 KnobShiftSeconds = state.bodyFixedShiftSeconds,
                 StartStation = state.startStationPhase,
@@ -91,7 +91,8 @@ namespace Parsek
         {
             return state == null
                 ? default(LoopTurnBack)
-                : new LoopTurnBack(state.loopReplayOffsetSeconds, state.loopTurnBackBodies)
+                : new LoopTurnBack(state.loopReplayOffsetSeconds, state.loopTurnBackBodies,
+                    state.loopTurnBackLiveUT - state.loopReplayOffsetSeconds)
                 {
                     KnobShiftSeconds = state.bodyFixedShiftSeconds,
                     StartStation = state.startStationPhase,
@@ -124,13 +125,15 @@ namespace Parsek
         /// its frames, or its checkpoints name it), the body it ended Landed, Splashed or
         /// Destroyed on, and, for a trajectory with points but no sections (nothing classifies
         /// them), every body its points name. Conservative: an unknown reads as coupled.
-        /// <paramref name="among"/>: the list the recording stands in, for the pieces it was cut from. Pure.
+        /// <paramref name="among"/>: the list the recording stands in, for the pieces it was cut from. Only
+        /// what it did after <paramref name="afterUT"/> counts. Pure.
         /// </summary>
         internal static void CollectSurfaceCoupledBodies(
-            IPlaybackTrajectory traj, HashSet<string> into, IReadOnlyList<IPlaybackTrajectory> among)
+            IPlaybackTrajectory traj, HashSet<string> into, IReadOnlyList<IPlaybackTrajectory> among,
+            double afterUT = double.NegativeInfinity)
         {
             traj = UnwrapForTurnBack(traj);
-            if (traj == null || into == null)
+            if (traj == null || into == null || !(traj.EndUT > afterUT))
                 return;
 
             List<TrackSection> sections = traj.TrackSections;
@@ -140,7 +143,8 @@ namespace Parsek
                 for (int s = 0; s < sections.Count; s++)
                 {
                     TrackSection section = sections[s];
-                    if (!MeetsTheGround(section.environment, s < risesTo || s >= fallsFrom))
+                    if (!(section.endUT > afterUT)
+                        || !MeetsTheGround(section.environment, s < risesTo || s >= fallsFrom))
                         continue;
                     AddFrameBodies(section.bodyFixedFrames, into);
                     AddFrameBodies(section.frames, into);
@@ -152,7 +156,8 @@ namespace Parsek
             else if (traj.Points != null)
             {
                 for (int p = 0; p < traj.Points.Count; p++)
-                    AddBody(traj.Points[p].bodyName, into);
+                    if (traj.Points[p].ut > afterUT)
+                        AddBody(traj.Points[p].bodyName, into);
             }
 
             TerminalState? terminal = traj.TerminalStateValue;
@@ -341,8 +346,15 @@ namespace Parsek
         {
             return units != null
                 && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
-                ? unit.Launches.PathTurn : null;
+                ? unit.Launches.PathTurnOf(trajectories != null && index >= 0 && index < trajectories.Count
+                    ? trajectories[index]?.RecordingId : null) : null;
         }
+
+        /// <summary>The wait of the launch that index <paramref name="clockIndex"/> times, with its head at
+        /// <paramref name="sampleUT"/> (<see cref="LaunchTimings.PathWait"/>). Pure.</summary>
+        internal static LoopPathTurn.Wait UnitPathWait(int clockIndex, double liveUT, double sampleUT, LoopUnitSet units)
+            => units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
+                ? unit.Launches.PathWait(liveUT, sampleUT) : default(LoopPathTurn.Wait);
 
         /// <summary>The same question for a tour (<see cref="LoopTurnBackBodies.DrawnInSpace"/>). Pure.</summary>
         internal static bool UnitDrawsEachLaunch(
@@ -550,11 +562,49 @@ namespace Parsek
                 int clockIndex = ResolveKnobClockIndex(index, trajectories, units);
                 turnBack.KnobShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
                     clockIndex, liveUT, sampleUT, units, index);
+                turnBack.PathWait = UnitPathWait(clockIndex, liveUT, sampleUT, units);
                 if (units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
                     && unit.LaunchCutVariesByCycle)
                     turnBack = turnBack.WithLaunchTurn(unit.LaunchCutAt(liveUT), sampleUT);
             }
             return turnBack;
+        }
+
+        /// <summary>
+        /// When the map reads a piece of <paramref name="index"/>'s path that begins at
+        /// <paramref name="pieceUT"/>, ahead of the head at <paramref name="headUT"/>: at the head, or,
+        /// for a way down that a wait brings back over its place
+        /// (<see cref="LaunchTimings.ExtraSecondsToGroundPiece"/>), at its own start. Before that wait
+        /// ends the head's own shift is not the one the piece is flown with, so the line would stand
+        /// beside its place and jump when the wait is over. Pure.
+        /// </summary>
+        internal static PieceClock ResolvePieceClock(
+            int index, double liveUT, double headUT, double pieceUT,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            int clockIndex = ResolveKnobClockIndex(index, trajectories, units);
+            double? extra = pieceUT > headUT && units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
+                ? unit.Launches.ExtraSecondsToGroundPiece(liveUT, headUT, clockIndex, pieceUT) : null;
+            return extra.HasValue
+                ? new PieceClock
+                {
+                    LiveUT = liveUT + (pieceUT - headUT) + extra.Value, DrawnUT = pieceUT, ExtraSeconds = extra.Value,
+                }
+                : new PieceClock { LiveUT = liveUT, DrawnUT = headUT };
+        }
+
+        /// <summary>The live and the recorded instant a piece of a drawn path is read at
+        /// (<see cref="ResolvePieceClock"/>), and how much longer than recorded the ship still takes to
+        /// it.</summary>
+        internal struct PieceClock
+        {
+            public double LiveUT;
+            public double DrawnUT;
+            public double ExtraSeconds;
+
+            /// <summary><paramref name="spinSeconds"/>, the planet's turn until the ship is there as
+            /// recorded, with the wait; none stays none. Pure.</summary>
+            internal double Spin(double spinSeconds) => spinSeconds == 0.0 ? 0.0 : spinSeconds + ExtraSeconds;
         }
 
         /// <summary>The index whose loop unit times <paramref name="index"/>: itself for a unit
@@ -588,7 +638,7 @@ namespace Parsek
             LoopTurnBackBodies bodies = cache == null || !IsUsableTurnBackOffset(offset)
                 ? null : ResolveLoopTurnBackBodies(cache, index, trajectories, units);
             LoopTurnBack turnBack = bodies == null
-                ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
+                ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies, sampleUT);
             if (trajectories != null && index >= 0 && index < trajectories.Count)
             {
                 turnBack.CoastLeadSeconds = ComputeUnitMemberCoastLeadSeconds(

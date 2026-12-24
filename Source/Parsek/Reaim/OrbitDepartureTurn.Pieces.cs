@@ -51,12 +51,14 @@ namespace Parsek.Reaim
             }
             if (ids.Count == 0)
                 return LaterPieceSet.None;
+            // The clock carries the turn whichever way the planet turns; only the length of its day is asked for.
+            double day = Math.Abs(i.LaunchDaySeconds);
             string both = turnedAtTarget != null ? ids.Find(id => turnedAtTarget(id)) : null;
             if (both != null)
                 return new LaterPieceSet(LaterPieceUse.Launch, indices.ToArray(), null, null, null, null, null,
-                    ReasonPieceNotTurnable, both, i.LaunchDaySeconds, false, null);
+                    ReasonPieceNotTurnable, both, day, false, null);
             return new LaterPieceSet(LaterPieceUse.Launch, indices.ToArray(), ids.ToArray(), indices.ToArray(),
-                ids.ToArray(), indices.ToArray(), recordings.ToArray(), null, null, i.LaunchDaySeconds,
+                ids.ToArray(), indices.ToArray(), recordings.ToArray(), null, null, day,
                 IsSwitchOn, IsSwitchOn ? new ulong[ids.Count] : null);
         }
 

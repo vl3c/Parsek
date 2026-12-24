@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -21,6 +22,10 @@ namespace Parsek.Tests.LoopRules
         internal bool TidallyLocked;
 
         internal LoopWorldBody Copy() => (LoopWorldBody)MemberwiseClone();
+
+        public override string ToString() => string.Join(" ", typeof(LoopWorldBody)
+            .GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Select(f =>
+                f.GetValue(this) is double d ? d.ToString("R", CultureInfo.InvariantCulture) : Convert.ToString(f.GetValue(this), CultureInfo.InvariantCulture)));
     }
 
     /// <summary>
@@ -58,8 +63,13 @@ namespace Parsek.Tests.LoopRules
         private readonly Func<string, CelestialBody> priorMapBody = GhostMapPresence.FindBodyByNameForTesting;
         private readonly IStationApproachLiveQuery priorLive = GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting;
         private readonly IBodyInfo priorRoutes = RouteOrchestrator.LoopUnitBodyInfoForTesting;
+        /// <summary>The game time the next loop units are built at (<see cref="LoopFlight"/> sets it).</summary>
+        internal double BuildUT = double.NaN;
         private readonly Planetarium priorClock = Planetarium.fetch;
         private Planetarium clock;
+
+        /// <summary>Every number of its bodies: the same for two worlds in which everything stands and turns alike.</summary>
+        internal string Numbers { get; }
 
         /// <summary>All 17 stock bodies.</summary>
         internal static LoopWorld Stock(double zupAngleDeg = 0.0) => new LoopWorld(StockTable(), zupAngleDeg);
@@ -113,6 +123,7 @@ namespace Parsek.Tests.LoopRules
             rowOf = table.ToDictionary(r => r.Name, StringComparer.Ordinal);
             parentAt = table.Select(r => table.FindIndex(p => p.Name == r.Parent)).ToArray();
             fromParent = new Vector3d[table.Count];
+            Numbers = zupAngleDeg.ToString("R", CultureInfo.InvariantCulture) + "\n" + string.Join("\n", table.Select(r => r.ToString()));
             try
             {
                 Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, zupAngleDeg, ref Planetarium.Zup);
@@ -358,6 +369,17 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>Every station <paramref name="seconds"/> further along its own orbit than it was.</summary>
+        internal void PushStationsAlong(double seconds)
+        {
+            foreach (Station s in stations.Where(x => !x.OnSurface))
+            {
+                OrbitSegment o = s.Orbit;
+                o.meanAnomalyAtEpoch += Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3)) * seconds;
+                s.Orbit = o;
+            }
+        }
+
         internal void RemoveStation(uint pid)
         {
             stations.RemoveAll(x => x.Pid == pid);
@@ -366,6 +388,16 @@ namespace Parsek.Tests.LoopRules
 
         internal bool HasStation(uint pid) => stations.Any(x => x.Pid == pid);
         internal IEnumerable<uint> StationPids => stations.Select(x => x.Pid);
+
+        /// <summary>Puts a station so many seconds ahead on its own orbit, as the seam's op=phase does.</summary>
+        internal void PutStationAhead(uint pid, double seconds)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.epoch -= seconds;
+            s.Orbit = o;
+        }
+
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
         internal OrbitSegment StationOrbit(uint pid) => Get(pid).Orbit;
         internal bool StationOnSurface(uint pid) => Get(pid).OnSurface;
@@ -427,8 +459,9 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ the product's body source
 
         // What FlightGlobalsBodyInfo reads from the live game, read from this world's objects.
-        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies, IMoonOrbitSource
+        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies, IMoonOrbitSource, ILaunchClock
         {
+            public double NowUT => w.BuildUT;
             private readonly LoopWorld w;
             internal readonly LiveStationIdentityCache Identities = new LiveStationIdentityCache("Test", "loop-world");
             internal Source(LoopWorld world) { w = world; }

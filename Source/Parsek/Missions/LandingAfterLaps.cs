@@ -335,6 +335,10 @@ namespace Parsek
         /// does nothing there.</summary>
         internal LandingAfterLaps Landing => knob?.Landing;
 
+        /// <summary>The flight could change its laps, but no wait would bring its landing back, so every
+        /// launch flies the recorded ones.</summary>
+        internal bool KeepsLapsForItsLanding;
+
         /// <summary><paramref name="entry"/> with the wait before the landing. Pure.</summary>
         private static LaunchTimingEntry AddLandingWait(
             LaunchTimingEntry entry, LandingAfterLaps landing, long changedLaps)
@@ -359,11 +363,20 @@ namespace Parsek
         /// </summary>
         internal double GroundRestoredSeconds(int member, double ut, long cycleIndex)
         {
+            double turned = PathTurningWaitSeconds(member, ut, cycleIndex);
+            if (turned != 0.0)
+                return turned;
             if (Landing == null || !Landing.TryFindStretch(member, ut, out GroundStretch stretch)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return 0.0;
             return ChangedSecondsBefore(timing, stretch.FromUT);
         }
+
+        /// <summary>How much later than recorded the launch <paramref name="cycleIndex"/> gets to the recorded
+        /// instant <paramref name="ut"/>, docked time left out included. Pure.</summary>
+        internal double ClockShiftAt(long cycleIndex, double ut)
+            => TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing)
+                ? ChangedSecondsBefore(timing, ut) - StayCutSecondsBefore(ut) : 0.0;
 
         // How much later than recorded a launch gets to a recorded instant, docked time left out not counted.
         private double ChangedSecondsBefore(in LaunchTimingEntry timing, double ut)
@@ -385,6 +398,8 @@ namespace Parsek
         /// </summary>
         internal bool LeavesOutDroppedStage(int index, long cycleIndex)
         {
+            if (LadderMeeting?.Companions.ComesDown(index) == true)
+                return TryGetLadderLaunch(cycleIndex, out LadderLaunch launch) && launch.Circling != null;
             if (Landing == null || !Landing.TryGetDropped(index, out DroppedStage stage)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;

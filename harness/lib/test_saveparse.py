@@ -895,6 +895,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # time; harness/tools/build_eva2_lko_contract_done.py, the L15 host). Inherits
         # the node; a ledger sidecar is not a LEDGER node.
         "eva2-lko-contract-done": True,
+        # `eva2-lko-crewed`'s Kerbal X and its probe on a 100 x 30 km descent ellipse with
+        # engineer Bill aboard (harness/tools/build_eva2_lko_descent.py, the EVA-25 host).
+        # Inherits the node.
+        "eva2-lko-descent": True,
         "eva3-pad-3crew": True,
         # `eva3-pad-3crew` plus a crewless rover clone parked 153 m off the pad, the
         # vessel list reordered to [Kerbal X, asteroid, rover] (harness/tools/
@@ -1078,13 +1082,22 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # so they carry gs2's inert node.
         "graze-high-probe-stack": True,
         "graze-low-probe-stack": True,
+        # satellite-carrier-lko is gs2-orbital-stack with four probes on radial decouplers
+        # (harness/tools/build_satellite_carrier_lko.py), so it carries gs2's inert node.
+        "satellite-carrier-lko": True,
         # kerbin-escape-probe-stack is gs2-orbital-stack with the Kerbal X stack moved
         # onto a Kerbin escape hyperbola (harness/tools/build_kerbin_escape_probe_stack.py),
         # so it carries gs2's inert node.
         "kerbin-escape-probe-stack": True,
+        # docked-pair-one-key-lko is bdock-second-dock-recorded's docked pair without its
+        # recordings (harness/tools/build_docked_pair_one_key_lko.py), with gs2's inert node.
+        "docked-pair-one-key-lko": True,
         # gs1-armed-chute-drop is gs1-two-stage-pad with the GS1 craft lifted 62 km above
         # the pad (harness/tools/build_gs1_armed_chute_drop.py), so it carries gs1's node.
         "gs1-armed-chute-drop": True,
+        # gs1-low-chute-drop: the same craft 1500 m above the pad, on its side
+        # (harness/tools/build_gs1_low_chute_drop.py).
+        "gs1-low-chute-drop": True,
         # The LABX-1 harvest (`2026-10-17_1957`, situation gate ORBITING): the LABX
         # Orbital Lab parked in LKO, SANDBOX, with the forge base's inert node (two
         # dead MILESTONE_STATE rows, the eva2 / gs2 shape) and zero recording state.
@@ -1123,12 +1136,15 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # station-trio-rcs-lko is that one with a third station 8 km behind (the STY-1 host).
         "station-trio-rcs-lko": True,
         # The four dkn-* hosts are lab-lko-sandbox with every vessel replaced
-        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-6 hosts), so they
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-7 hosts), so they
         # carry the base's node.
         "dkn-claw-lko": True,
         "dkn-drift-dock-lko": True,
         "dkn-drift-dock-descent": True,
         "dkn-drift-dock-depot": True,
+        # collision-pair-lko is the same base with one ship that splits into two
+        # (harness/tools/build_collision_pair_lko.py, the COL-1 host); it carries the node.
+        "collision-pair-lko": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,

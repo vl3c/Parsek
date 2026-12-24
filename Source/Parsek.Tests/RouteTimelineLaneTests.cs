@@ -142,7 +142,8 @@ namespace Parsek.Tests
                 MissionLoopUnitBuilder.SuppressLogging = false;
                 // What the player sees of the route: the unit the scene draws, and where its ships are.
                 LoopFlight drawn = LoopFlight.FromStore(m.World, preset ?? host);
-                drawn.NowUT = m.SwitchOnUT;
+                double boot = late ? 180.0 : 60.0;
+                drawn.NowUT = m.SwitchOnUT - 5.0 + boot; // when the steps make the route: a launch before it is not the route's
                 drawn = drawn.AsRoute();
                 Assert.True(drawn.Refusal == null, drawn.Refusal);
                 RouteStore.ResetForTesting();
@@ -153,7 +154,7 @@ namespace Parsek.Tests
                 lines.AddRange(plans);
                 ParsekLog.ResetRateLimitsForTesting();
 
-                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = late ? 180.0 : 60.0, SceneSeconds = late ? 30.0 : 4.0 };
+                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, World = m.World, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
                 foreach (ConfigNode v in m.FlightState.GetNodes("VESSEL"))
                 {
@@ -217,8 +218,9 @@ namespace Parsek.Tests
                 dry.Env.Install();
                 lines.Clear(); // what reading the fixture wrote
                 dry.Fly(steps);
-                // The window planner's own diagnostics are half the log, and no route pattern reads them.
-                return string.Join("\n", lines.Where(l => !Regex.IsMatch(l, @"\[(?:VERBOSE|INFO)\]\[(?:Reaim|Mission)"))) + "\n";
+                // The window planner's own diagnostics and the chain bases of a Mun route's 320 runs are half the log,
+                // and no route pattern reads them.
+                return string.Join("\n", lines.Where(l => !Regex.IsMatch(l, @"\[(?:VERBOSE|INFO)\]\[(?:Reaim|Mission|Route\] (?:Route ladder base|PartnerGate):)"))) + "\n";
             }
         }
 
@@ -308,6 +310,8 @@ namespace Parsek.Tests
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
+        [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
+        [InlineData("OPM-2-tekto-stations-supply-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -355,9 +359,9 @@ namespace Parsek.Tests
         [InlineData("Duna", new[] { 2, 1, 2, 1 })]
         public void ChangingEveryNLoopsOnARunningRoute_DeliversNothing(string where, int[] presses)
         {
-            // Hours after the first dock, with days to go to the next one.
+            // Hours after the first dock, with a day and more to go to the next one.
             uint pid = where == "Mun" ? MunStation : DunaStation;
-            double at = where == "Mun" ? 96480000.0 : 111660000.0;
+            double at = where == "Mun" ? 87780000.0 : 111660000.0;
             string id = where == "Mun" ? "8f644e71b1164df3bb735330127d2ee7" : "71a983a16dc04d78bc2a2b90f1d184b0";
             ReplayLaneSpecTests.Step Do(string cmd, params string[] args)
             {
@@ -408,7 +412,7 @@ namespace Parsek.Tests
                     double onUT = m.SwitchOnUT;
                     Assert.True(RouteOrchestrator.TryActivate(route, onUT));
                     GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, onUT).Value;
-                    Assert.True(unit.Launches.IsListed && unit.Launches.StationLadder == null);
+                    Assert.True(unit.Launches.IsListed);
                     Assert.True(RouteLoopClock.TryGetDockInstant(unit, route.RecordedDockUT, 1, onUT, onUT + 1.0e8,
                         out double dockUT, out _, out _));
                     double launchUT = unit.Launches.LaunchUT(1), pressUT = dockUT - beforeDock;
