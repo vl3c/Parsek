@@ -1981,13 +1981,15 @@ namespace Parsek.Logistics
 
             // A route between two orbiting stations runs the station ladder (lock plan 4.6): its
             // chain starts at the route's base, or at one derived from its cursors on the first
-            // ladder build (an existing route switches at once, owner ruling Q5).
+            // ladder build (an existing route switches at once, owner ruling Q5). A route from the ground
+            // counts its launches the same way when its first stop is a station.
+            bool fromGround = destination.Found && StationLadder.GroundLaunchesTurn && destination.StopIndex == 0
+                && (route.IsKscOrigin || route.Origin.IsSurface);
             if (originStation && destination.Found)
             {
                 CopyLadderChain(route, mission, currentUT);
             }
-            else if (destination.Found && StationLadder.GroundLaunchesTurn && route.Stops.Count == 1
-                && (route.IsKscOrigin || route.Origin.IsSurface))
+            else if (fromGround)
             {
                 CopyLadderChain(route, mission, currentUT);
                 mission.RouteLaunchesFromGround = true;
@@ -1995,7 +1997,8 @@ namespace Parsek.Logistics
 
             // The docked time the loop leaves out. Handed over only while the route runs the cut
             // run: an unswitched route keeps its recorded timing until RouteStaySwitch moves it.
-            ResolveStayCutPlan(route, mission, originStation && destination.Found ? destination.DockUT : double.NaN);
+            ResolveStayCutPlan(route, mission,
+                destination.Found && (originStation || fromGround) ? destination.DockUT : double.NaN);
             // One already on a cut run with other cuts plays those until then too.
             RouteStayCutPlan played = RouteStayCuts.PlayedBy(route.StayCutPlan, route.TransitDuration, route.RunLengthSeconds);
             IReadOnlyList<GhostPlaybackLogic.LoopCut> stayCuts = !route.HasCutRun ? null

@@ -219,6 +219,20 @@ query on such a conic goes through `GroundTurnedQueryState`.
 station route. One without (`mode=TimingOnly`) ends beside the station by its miss: up to 13.9 km on the depot route, where
 the old windows left up to about 42 km.
 
+**The heading** (2026-12-24). A pass also needs the station's velocity there to be within `StationOverhead.SlantLimit` = 0.1 of the
+turned one, as a share of its speed. A station tilted by 30 degrees met the ship 161 degrees of turn later in place and in time but
+going the other way, about 2 km/s apart: a step of 199 m in 0.1 s. Up to a tilt of 10 degrees the limit
+costs no launch.
+
+**On to a second station** (2026-12-24, `StationLegOn` in `StationLadderStay.cs`, `MissionLoopUnitBuilder.ReadGroundLegOn`). The
+meeting with B turns with the planet as well, so B has passes of its own, read by the same `StationOverhead`: each strict station of
+the ladder carries its `Passes`. For a launch `x` seconds after the recorded one, B is `leftover_B(x)` early or late, and the time
+added after A's dock counts from there: `wrap(leftover_B(x) + added, T_B)`. That is the bias of B for this launch
+(`StationLadderStrict.BiasAt`), so the search of section 7 finds the docked laps, coast laps and circling as for a run that starts
+at a station. `LadderResolveOverhead` takes the first pass of A for which such a wait exists. Orbits after the wait stay turned
+by the launch offset only. A run whose first station is not its destination, one with a stop on the ground on the way, and one
+that comes back to A keep what they had. A loop from the ground can hand in the same `StationLegOn`.
+
 Not done: the leftover (up to 5.7 s on the depot route) could be made zero, because every launch instant is valid here. A run
 under way on the old windows is dropped when a save is first loaded with this rule; the next one leaves on the next pass.
 A landing after ADDED laps moves off its ground (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING); this track owns that fix.

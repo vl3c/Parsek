@@ -164,10 +164,11 @@ namespace Parsek
         /// The same for the waits after the first dock alone, of a launch that stays on its grid
         /// step (<paramref name="onDestinationGrid"/> says whose) and flies its first coast
         /// <paramref name="firstLegSeconds"/> longer than recorded: the launch meets the
-        /// destination whatever its error is. Pure.
+        /// destination whatever its error is. <paramref name="launchOffsetSeconds"/> is that launch's UT
+        /// less the recorded one, which a run from the ground is turned by. Pure.
         /// </summary>
         internal static WaitPlanInput ToLaterWaitPlan(
-            StationLadderInput ladder, bool onDestinationGrid, double firstLegSeconds)
+            StationLadderInput ladder, bool onDestinationGrid, double firstLegSeconds, double launchOffsetSeconds = 0.0)
         {
             var places = new List<WaitPlace>
             {
@@ -180,8 +181,13 @@ namespace Parsek
             launch.ToleranceSeconds = launch.PeriodSeconds;
             var meetings = new List<WaitMeeting> { launch };
             for (int j = 0; j < ladder.Strict.Length; j++)
-                if (ladder.Strict[j].LaterPlaces > 0)
-                    meetings.Add(ToMeeting(ladder.Strict[j], ladder.Strict[j].LaterPlaces, firstLegSeconds));
+            {
+                StationLadderStrict s = ladder.Strict[j];
+                if (s.LaterPlaces == 0)
+                    continue;
+                s.BiasSeconds = s.BiasAt(launchOffsetSeconds);
+                meetings.Add(ToMeeting(s, s.LaterPlaces, firstLegSeconds));
+            }
             return new WaitPlanInput
             {
                 UT0 = ladder.UT0, Places = places, Meetings = meetings, CapSeconds = 0.0,

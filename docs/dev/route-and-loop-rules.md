@@ -267,9 +267,9 @@ is flown after all, and a landing turns its way in; round one planet the limit i
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits for a day when the station is back at its recorded place. May add up to 10 laps in the parking orbit. | Launches whenever the station passes over the launch site, with the whole flight turned. No extra fuel. The old windows stay for a second station, a stop on the ground on the way, or a flight that leaves the body. |
+| **Today** | Waits for a day when the station is back at its recorded place. May add up to 10 laps in the parking orbit. | Launches whenever the station passes over the launch site, with the whole flight turned. No extra fuel. On to a second station: see `next-station`. The old windows stay for a stop on the ground on the way, or a flight that leaves the body. |
 | **Decided** | Same as routes (12-23 21:04). Not built. | Launches whenever the station passes over the launch site, with the whole flight turned. No circling (12-23 17:13 and 17:31), confirmed on the simulator (12-23 19:17, and as example 1 at 19:59). Built. The flown path stays, also a wasteful one: the coast to the station is repeated as recorded (12-23 21:05). |
-| **Open** | Same. | A tilted station: how far the ship may be moved sideways. Today it is 2% of the station's speed, about 16 km when it is low. Proposed: keep it. Three degrees instead gains little above a tilt of 6 degrees (at 2 degrees and 250 km: every 1.2 hours instead of 2.2). |
+| **Open** | Same. | A tilted station: how far the ship may be moved sideways. Today it is 2% of the station's speed, about 16 km when it is low. Proposed: keep it. Three degrees instead gains little above a tilt of 6 degrees (at 2 degrees and 250 km: every 1.2 hours instead of 2.2). How far the station's way may be turned there: today a tenth of its speed, about 6 degrees, so that it is never met on the other side of its orbit, where it crosses the same point the other way. Up to a tilt of 10 degrees that costs no launch; at 30 degrees one comes every 11.5 hours instead of 6.9. Proposed: keep it. With 2% here too the ship would turn less at the end, but at 5 degrees a launch comes every 8.6 hours instead of 3. |
 | **Open** | Same. | A station that hardly moves over the launch site (near 2,863 km), or in a tilted or stretched orbit: straight up, the launch fits every 16 years, once in days, every 1.5 to 128 days. Proposed: when the flight circled in a low, round orbit on the way, the ship leaves that orbit at the moment that fits, so it can launch every 1.5 to 3.5 hours, or once a day for a tilted station (example 45). A flight that went straight up keeps its launch. |
 
 A flight from the ground to another place on the ground of the same body leaves at once and flies as
@@ -288,7 +288,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | As recorded. | Waits docked, or circles, until the next station is in place. |
+| **Today** | As recorded. | Waits docked, or circles, until the next station is in place: at the first station a run meets, whether it started on the ground or at a station. Later stations are flown to as recorded. So is the next one when the run comes back later to a station it was at. |
 | **Decided** | Same as routes, without circling (12-23 21:04). Not built. | Waits docked at B until C is in place (12-20 14:43). |
 
 ## 5. `orbit-to-landing`: from an orbit to a landing on the same body

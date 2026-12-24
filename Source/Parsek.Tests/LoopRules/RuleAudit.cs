@@ -147,7 +147,7 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ the ship and its events
 
         /// <summary>The recordings the mission's ship flies in order, as committed indices with their drawn windows: the
-        /// product's through-line that goes to the most bodies, the longest of equals.</summary>
+        /// product's through-line that goes to the most bodies, the longest of equals, each read on over its docks.</summary>
         internal static List<(int Member, double From, double To)> ShipLine(LoopFlight f)
         {
             var byId = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -163,6 +163,7 @@ namespace Parsek.Tests.LoopRules
                 foreach (string id in line.MemberLegIds)
                     if (byId.TryGetValue(id, out int i))
                         on.Add((i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT)));
+                GoOnFromDocks(f, structure, byId, on);
                 double Length(List<(int, double From, double To)> l) => l.Sum(m => m.To - m.From);
                 // The ship is the one that goes places: a dropped stage left in orbit can outlast it.
                 int bodies = Bodies(f, on);
@@ -172,26 +173,31 @@ namespace Parsek.Tests.LoopRules
                     bestBodies = bodies;
                 }
             }
+            return best;
+        }
+
+        private static void GoOnFromDocks(
+            LoopFlight f, MissionStructure structure, Dictionary<string, int> byId, List<(int Member, double From, double To)> line)
+        {
             // A dock ends the ship's own line at the station; it goes on in the recording that undocks from there.
             var stations = StationPids(f);
-            while (best.Count > 0 && best.Count <= f.Unit.MemberIndices.Length && stations.Contains(f.Committed[best[best.Count - 1].Item1].VesselPersistentId))
+            while (line.Count > 0 && line.Count <= f.Unit.MemberIndices.Length && stations.Contains(f.Committed[line[line.Count - 1].Item1].VesselPersistentId))
             {
-                double undock = best[best.Count - 1].Item3;
+                double undock = line[line.Count - 1].Item3;
                 var next = f.Unit.MemberIndices
                     .Select(i => (i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT)))
-                    .Where(m => Math.Abs(m.Item2 - undock) < 0.5 && m.Item3 > m.Item2 && !best.Any(b => b.Item1 == m.i)
+                    .Where(m => Math.Abs(m.Item2 - undock) < 0.5 && m.Item3 > m.Item2 && !line.Any(b => b.Item1 == m.i)
                                 && !stations.Contains(f.Committed[m.i].VesselPersistentId))
                     .OrderByDescending(m => m.Item3).ToList();
                 if (next.Count == 0)
                     break;
                 MissionThroughLine on = MissionThroughLineBuilder.Build(structure).ByHeadId.Values
                     .FirstOrDefault(l => l.MemberLegIds.Contains(f.Committed[next[0].i].RecordingId));
-                best.Add(next[0]);
+                line.Add(next[0]);
                 foreach (string id in on?.MemberLegIds.SkipWhile(x => x != f.Committed[next[0].i].RecordingId).Skip(1) ?? new string[0])
                     if (byId.TryGetValue(id, out int i))
-                        best.Add((i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT)));
+                        line.Add((i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT)));
             }
-            return best;
         }
 
         private static int Bodies(LoopFlight f, List<(int Member, double From, double To)> line)

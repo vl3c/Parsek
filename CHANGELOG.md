@@ -529,8 +529,8 @@ Not released yet.
   often within the hour, not once every few days. (ROUTE-GROUND-LAUNCH-WAITS-DAYS)
 - **A route that flies from one station to another and back picks its wait there for each trip,** so
   both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
-- **A supply route on to a third station waits docked at the second one** until the third lines up,
-  and its ship docks at each real station. (ROUTES-FINISH-1-0-6)
+- **A supply route on to another station waits docked at the one before it** until that lines up,
+  from the ground too. Its first two docks are at the real stations. (ROUTES-FINISH-1-0-6)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a route between orbiting stations runs no longer delivers at once:** the

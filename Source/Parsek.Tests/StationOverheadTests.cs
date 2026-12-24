@@ -179,6 +179,49 @@ namespace Parsek.Tests
             Assert.InRange(noLead.UsableShare, 0.01, 0.8);
         }
 
+        // catches: a pass at the right place and time taken with the station flying another way than the
+        // ship comes in. A station tilted by 30 degrees and met over the equator going north crosses the
+        // turned point again half a turn of the planet on, going south.
+        [Fact]
+        public void APassTheOtherWay_IsNoPass()
+        {
+            StationLiveOrbit s = Station(150000.0, 0.0, 30.0);
+            double n = Math.Sqrt(s.BodyGravParameter / Math.Pow(s.Elements.semiMajorAxis, 3));
+            s.Elements.meanAnomalyAtEpoch = -s.Elements.argumentOfPeriapsis * Math.PI / 180.0 - n * (MeetingUT - s.Elements.epoch);
+            StationOverhead o = Build(s);
+            bool otherWay = false;
+            for (int k = 0; k < 900; k++)
+            {
+                double offset = k * KerbinTurnSeconds / 900.0;
+                Assert.True(o.TryReadPass(offset, out _, out double miss, out double slant));
+                Assert.Equal(double.IsNaN(o.LeftoverOrNaN(offset)), miss > o.MissLimitMeters || slant > StationOverhead.SlantLimit);
+                otherWay |= miss <= o.MissLimitMeters && slant > 0.4;
+            }
+            Assert.True(otherWay);
+        }
+
+        // catches: the pass of a station of a later leg, which can be anywhere on its orbit, read on the far
+        // side or not at all: always the nearest one, at most about half a lap away.
+        [Theory]
+        [InlineData(0.0, 0.0)]
+        [InlineData(0.0, 180.0)]
+        [InlineData(0.05, 10.0)]
+        public void AStationAnywhereOnItsOrbit_IsReadAtItsNearestPass(double e, double inclination)
+        {
+            StationOverhead o = Build(Station(150000.0, e, inclination));
+            double lap = Tau * Math.Sqrt(Math.Pow(750000.0, 3) / StationMeetingPointTests.KerbinMu);
+            for (int k = 0; k < 200; k++)
+            {
+                double offset = 137.0 * k;
+                Assert.True(o.TryReadPass(offset, out double leftover, out double miss));
+                Assert.InRange(leftover, -0.55 * lap, 0.55 * lap);
+                Assert.InRange(miss, 0.0, inclination == 10.0 ? 400000.0 : 1.0);
+                double k0 = Math.Round(offset / o.PeriodSeconds);
+                if (e == 0.0 && Math.Abs(offset / o.PeriodSeconds - k0) < 0.4)
+                    Assert.Equal((offset - k0 * o.PeriodSeconds) * (lap / o.PeriodSeconds), Math.Abs(leftover) * Math.Sign(offset - k0 * o.PeriodSeconds), 0);
+            }
+        }
+
         private static PhaseConstraint Ground(string body) => new PhaseConstraint
         {
             Kind = ConstraintKind.Rotation, BodyName = body, PeriodSeconds = KerbinTurnSeconds,

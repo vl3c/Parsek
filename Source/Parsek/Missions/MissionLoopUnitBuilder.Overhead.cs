@@ -92,8 +92,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Times the unit of a supply route from the ground to one station by the station's passes
-        /// (<see cref="ReadStationOverhead"/>), its chain counted from the route's base like a
+        /// Times the unit of a supply route from the ground to a station by the station's passes
+        /// (<see cref="ReadStationOverhead"/>), and by the station it flies on to when it names one
+        /// (<see cref="ReadGroundLegOn"/>), its chain counted from the route's base like a
         /// station ladder's. A refusal (one rate-limited line names why) leaves the route its windows.
         /// </summary>
         internal static string TimeByStationOverhead(in LaunchPlanRequest request, LaunchPlan launch)
@@ -117,17 +118,19 @@ namespace Parsek
                     request.Bodies as IStationGeometrySource, out PhaseConstraint station, out refusal, out reason);
                 if (overhead != null)
                 {
+                    StationLegOn legOn = ReadGroundLegOn(request, out StationLockResult nextLock, out string legWords);
                     IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, cadence);
                     if (pins == null && mission.RouteLadderNextSet)
                         pins = new[] { mission.RouteLadderNext };
                     if (StationLadder.TryBuildOverheadSchedule(
                             station, overhead, extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
-                            pins, mission.RouteLadderBase, mission.Id, mission.RouteLadderBuildUT))
+                            pins, mission.RouteLadderBase, mission.Id, mission.RouteLadderBuildUT, next: legOn))
                     {
                         if (!double.IsNaN(mission.RouteLadderBuildUT))
                             StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);
                         launch.PhaseLocked = true;
                         launch.RelaunchSchedule = sched;
+                        launch.LaterDockLock = legOn != null ? nextLock : default;
                         launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
                         launch.CadenceSeconds = double.IsNaN(sched.MinIntervalSeconds)
                             ? Math.Max(span, cadence)
@@ -139,7 +142,7 @@ namespace Parsek
                             ParsekLog.InfoRateLimited("Mission", "station-overhead-applied|" + mission.Id + "|" + mission.RouteLadderBase,
                                 $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} turns with {extraction.LaunchBodyName}: " +
                                 $"[{overhead}] firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
-                                $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={launch.CadenceSeconds.ToString("F2", ic)}s", 60.0);
+                                $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={launch.CadenceSeconds.ToString("F2", ic)}s" + legWords, 60.0);
                         }
                         return null;
                     }
