@@ -444,11 +444,13 @@ the updates below record how each verb arrived.
 > is addressable without a Missions-window draw first. All additive; the wire token and
 > every pre-existing key are unchanged.
 
-> Update (2026-12-23): `MissionConfig` gained an optional `olderClock=<true|false>` (applied only
-> on an enable; anything else is `REJECTED older-clock-arg-invalid`, subkind `driver-arg`). `true`
-> leaves the loop as a save from before the true transfer windows holds it (no
-> `Mission.LoopTrueWindowsFromUT`), which is also what a supply route's own mission flies, so the
-> lanes that guard that clock keep a host. No player path sets it. Additive.
+> Update (2026-12-23, reworded 2026-12-24): `MissionConfig` takes an optional `olderClock=<UT|true|false>` (applied only
+> on an enable; anything else is `REJECTED older-clock-arg-invalid`, subkind `driver-arg`). A UT
+> puts the loop where the first load of an older save at that UT puts it
+> (`Mission.LoopTrueWindowsFromUT`): the run under way then is finished on the 1.0.5 clock, and
+> today's timing follows. `true` leaves the date out, as a 1.0.5 save holds the loop, so a SaveGame
+> and a LoadGame make the hand-over. The reply reads the unit that flies at the current UT. No
+> player path sets it. Additive.
 
 > Update (M-A7): one further verb, `ExportRenderManifest`, added the ADDITIVE way (never
 > in the reserved list above, like `SaveGame` and the EVA family), bringing the table to
