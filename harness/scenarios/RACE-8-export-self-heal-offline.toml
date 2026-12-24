@@ -4,10 +4,10 @@ tier = "operator"
 # =====================================================================================
 # WHAT A PLAYER SHARES WHILE THE SHARED FOLDER IS AWAY, AND WHEN HIS FILES THERE ARE DAMAGED
 # (multiplayer T-25, docs/dev/plans/multiplayer/test-and-harness.md; design
-# docs/dev/design-competitive-multiplayer.md 7.6 and 7.15). AUTHORED 2026-12-24, FLOWN ONCE.
+# docs/dev/design-competitive-multiplayer.md 7.6 and 7.15). LIVE-PROVEN `2026-12-24_0309`.
 #
-# MEASURED (`2026-12-24_0207`, 135 s, at 2d92e7061): every pattern, RaceExchange 5 of 5 and every structure
-# facet as declared; INVALID all the same, because the leak scan was armed (see [expectations.race]).
+# MEASURED (139 s, at b843d9cb0): every pattern, RaceExchange 5 of 5 and every structure facet as declared.
+# The first flight, `2026-12-24_0207`, read the same but INVALID: the leak scan was armed (see [expectations.race]).
 #
 # WHAT IT PROVES, with the real recorder and the real shared folder (`${raceShared}`):
 #   offline    Ana's flight is shared into her own mirror while the folder is away. The game says so and

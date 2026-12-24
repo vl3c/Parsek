@@ -2610,7 +2610,7 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
 - ~~`RaceCommand action=offline|online` (T-19's other half) is not built~~ Built 2026-12-23 on
   `mp/t-26-rival-lanes`; RACE-8 (T-25) and RACE-4 (T-27) use it.
 
-## MP-RACE8: the lane of a shared folder that is away and of damaged files in it, RACE-8, and the exchange check in the game [BUILT 2026-12-24, branch `mp/r3e-24-exchange-check`, FLOWN ONCE, NOT YET GREEN; multiplayer T-25, T-19 and R3E-24; test only, no player-visible change]
+## MP-RACE8: the lane of a shared folder that is away and of damaged files in it, RACE-8, and the exchange check in the game [BUILT 2026-12-24, branch `mp/r3e-24-exchange-check`, LIVE-PROVEN 2026-12-24, #3615; multiplayer T-25, T-19 and R3E-24; test only, no player-visible change]
 
 `RACE-8-export-self-heal-offline`: a flight committed while the folder is cut off is shared into the player's own mirror
 and copied out when the folder is back; a changed share, a changed join record and the flight's deleted files are put
@@ -2620,8 +2620,8 @@ folder on the disk. Contracts: `docs/dev/design-autotest-command-seam.md` (`####
 (`raceFolder`).
 
 First flight `2026-12-24_0207`: every pattern matched, INVALID on the armed leak scan, which has no rival to look for in a
-race of one player and only reports now. RACE-9 is green with its twenty-second cell (`2026-12-24_0209`). Owed: a green flight of RACE-8; the structure
-facets after a second reading run (T-21).
+race of one player and only reports now. RACE-9 is green with its twenty-second cell (`2026-12-24_0209`), RACE-8 since `2026-12-24_0309`. Its
+structure facets read as declared in both runs. Owed: arming them (T-21).
 
 ## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [FIXED 2026-12-23, branch `mp/r3e-20-heal`, #3581; found with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
 

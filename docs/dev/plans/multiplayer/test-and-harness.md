@@ -984,7 +984,7 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Registers:** catalog, D19 `export`, status.
 - **Size:** S. **Depends on:** T-19, T-21, T-06, R3E-20. **PC:** yes.
 - **Risk:** low.
-- **As built (2026-12-24, branch `mp/r3e-24-exchange-check`, flown once, `2026-12-24_0207`),** where it differs from the above:
+- **As built (#3615, green `2026-12-24_0309`),** where it differs from the above:
   - The export while offline is a flight, RACE-6's (a Flea recorded on the pad, put into orbit by the teleport and
     committed), so that files go out and not a standing alone. So it is `no (launch)`, 130 to 160 s.
   - The damage is three steps: the first share and the join record changed, the flight's files deleted. T-06's step
@@ -2299,7 +2299,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-4-isolation-whole-save | T-27 | operator | no (pad) | 300 s | 6.4 whole-save isolation (the one whole-save lane) |
 | RACE-6-two-saves-in-turn | T-39, T-28 | operator | no (launch) | 145 s (without the ghost) | Real exporter to real importer; quickload drops a shared flight |
 | RACE-7-holder-change-folder-update | T-32 | operator | yes | 90 s | Holder change and its message |
-| RACE-8-export-self-heal-offline | T-25 | operator (stock-tree) | no (launch) | 135 s | Offline export, seq continuity, self-heal |
+| RACE-8-export-self-heal-offline | T-25 | operator (stock-tree) | no (launch) | 139 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
 | RACE-12-flown-rival-campaign | T-33 | operator | no (kRPC) | 400 s | A flown rival folder fixture |
 | RACE-13-paired-copies | T-34 | operator (two slots) | yes | unestimated | Two live writers on one folder |
