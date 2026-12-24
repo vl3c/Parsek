@@ -24,6 +24,8 @@ namespace Parsek.Reaim
 
         /// <summary>A ground tie is met when the ground stands this near, degrees: a metre or so at Kerbin's equator.</summary>
         internal const double GroundExactDeg = 1e-4;
+        // How near the part of a lap flown is to the angle the pieces are turned apart by.
+        private const double PartOfALapExactSeconds = 1e-4;
 
         /// <summary>On a flight that stays at every planet on its way each arc takes its flown time to within the first of these
         /// shares, and in a window where nothing fits that way to within the next (route-and-loop-rules.md G7). Any time will
@@ -267,7 +269,7 @@ namespace Parsek.Reaim
                     yield return null;
             bool tied = false;
             for (int i = 0; i < n; i++)
-                tied |= plan.Pieces[i].Ties.Count > 0 || (i < n - 1 && plan.TurnAsOne(i));
+                tied |= plan.Pieces[i].Ties.Count > 0 || (i < n - 1 && plan.IsInOrbit(i));
             for (int round = 0; tied && round < 3; round++)
             {
                 for (int i = 0; i < n; i++)
@@ -280,12 +282,12 @@ namespace Parsek.Reaim
                         held[i] = true;
                     }
                 for (int a = 0; a < n - 1; a++)
-                    if (plan.TurnAsOne(a))
+                    if (plan.IsInOrbit(a))
                     {
                         TourAim now = aimer.Aim(times, hinges, edges);
                         if (now == null)
                             yield break;
-                        ToWholeLaps(a, times, now);
+                        ToTheLap(a, times, now);
                         held[a] = held[a + 1] = true;
                     }
                 yield return null;
@@ -306,8 +308,8 @@ namespace Parsek.Reaim
                     times = (double[])aim.AnchorUT.Clone();
                     times[i] += ToTies(i, times[i], aim.TurnDeg[i], EarliestUT(i, times, fromUT) + 1.0);
                     for (int a = 0; a < n - 1; a++)
-                        if (plan.TurnAsOne(a))
-                            ToWholeLaps(a, times, aim);
+                        if (plan.IsInOrbit(a))
+                            ToTheLap(a, times, aim);
                     foreach (TourAim part in OntoTheGround(times, aim.Hinge))
                         if ((aim = part) == null)
                             yield return null;
@@ -331,17 +333,18 @@ namespace Parsek.Reaim
         private bool Follows(int i)
         {
             bool HasGround(int piece) => plan.Pieces[piece].Ties.Exists(tie => tie.Ground);
-            if (i > 0 && plan.TurnAsOne(i - 1))
+            if (i > 0 && plan.IsInOrbit(i - 1))
                 return !HasGround(i);
-            return i < plan.Arcs.Count && plan.TurnAsOne(i) && HasGround(i + 1);
+            return i < plan.Arcs.Count && plan.IsInOrbit(i) && HasGround(i + 1);
         }
 
         // Makes stay a whole laps longer or shorter than recorded: those nearest to the time it is given, or of the laps
-        // until its moons are back those at which they stand best.
-        private void ToWholeLaps(int a, double[] times, TourAim aim)
+        // until its moons are back those at which they stand best. Out of a round orbit with the part of a lap that the pieces are
+        // turned apart by.
+        private void ToTheLap(int a, double[] times, TourAim aim)
         {
             TourStay stay = plan.Arcs[a].Stay;
-            double recorded = plan.RecordedGap(a);
+            double recorded = plan.RecordedGap(a) + plan.PartOfALapSeconds(a, aim.FurtherRoundDeg[a]);
             long least = -(long)Math.Round(stay.MostCutSeconds / stay.LapSeconds);
             long near = Math.Max(least, (long)Math.Round((times[a + 1] - times[a] - recorded) / stay.LapSeconds)), best = near;
             int moves = Follows(a) ? a : a + 1;
@@ -495,12 +498,27 @@ namespace Parsek.Reaim
                             times[i] += move;
                         break;
                     }
-                // Laps stay whole.
+                // Laps stay whole, and a part of one goes with the turns.
                 for (int a = 0; a < n - 1; a++)
-                    if (plan.TurnAsOne(a) && Follows(a))
+                {
+                    if (!plan.IsInOrbit(a))
+                        continue;
+                    if (plan.Arcs[a].Stay.Round.HasValue)
+                    {
+                        double part = plan.RecordedGap(a) + plan.PartOfALapSeconds(a, aim.FurtherRoundDeg[a]), lap = plan.Arcs[a].Stay.LapSeconds;
+                        double was = gap[a], laps = Math.Round((was - part) / lap);
+                        gap[a] = part + laps * lap;
+                        if (gap[a] < plan.LeastGap(a) - TourAimer.StayRoundsSeconds)
+                            gap[a] += lap;
+                        exact &= Math.Abs(gap[a] - was) <= PartOfALapExactSeconds;
+                        if (exact)
+                            continue;
+                    }
+                    if (Follows(a))
                         times[a] = times[a + 1] - gap[a];
-                    else if (plan.TurnAsOne(a))
+                    else
                         times[a + 1] = times[a] + gap[a];
+                }
                 yield return exact ? aim : null;
                 if (exact)
                     yield break;

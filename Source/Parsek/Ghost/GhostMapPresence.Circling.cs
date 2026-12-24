@@ -116,12 +116,18 @@ namespace Parsek
                 return false;
             LoopTurnBack turnBack = ResolveCommittedSampleLoopTurnBack(
                 committedIndex, liveUT, sampleUT, units, circlingMap.Bodies);
-            double turnSeconds = turnBack.CirclingOrbitTurn(circling.Orbit.bodyName).Seconds;
+            double turnSeconds = turnBack.CirclingOrbitTurn(circling).Seconds;
             segments = GetCirclingSegments(
-                rec.RecordingId, rec.OrbitSegments, CirclingMapSegment(circling, turnSeconds,
+                rec.RecordingId, FlownOrbits(committedIndex, rec, liveUT, units), CirclingMapSegment(circling, turnSeconds,
                     turnSeconds != 0.0 ? FindBodyByName(circling.Orbit.bodyName) : null));
             return true;
         }
+
+        // What the ship flew before the wait, on a launch of a tour turned with its part of the flight.
+        private static List<OrbitSegment> FlownOrbits(int index, Recording rec, double liveUT, GhostPlaybackLogic.LoopUnitSet units)
+            => units.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit) && unit.DrawsEachLaunch
+                ? unit.PathOf(GhostPlaybackLogic.ResolveReaimWindow(unit, liveUT))?.OrbitsOf(index, rec.OrbitSegments) ?? rec.OrbitSegments
+                : rec.OrbitSegments;
 
         private static List<OrbitSegment> GetCirclingSegments(
             string recordingId, List<OrbitSegment> recorded, in OrbitSegment segment)

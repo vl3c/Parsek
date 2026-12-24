@@ -27,6 +27,9 @@ namespace Parsek.Reaim
         internal bool[] JumpsIn;
         /// <summary>The speeds that do not fit at the edges and at the bends, all together, m/s.</summary>
         internal double SpeedMisfit;
+        /// <summary>For each stay in a round orbit how much further round the ship leaves it than recorded, degrees from 0 to
+        /// 360 the way it goes round.</summary>
+        internal readonly double[] FurtherRoundDeg;
         /// <summary>The largest corner at an edge or bend on the way, or miss of a moon, degrees.</summary>
         internal double CornerDeg;
 
@@ -42,6 +45,7 @@ namespace Parsek.Reaim
             EndPos = new Vector3d[n - 1];
             EndVel = new Vector3d[n - 1];
             Hinge = new Vector3d[n - 1];
+            FurtherRoundDeg = new double[n - 1];
             Bend = new BrokenPlaneTransfer.Legs[n - 1];
         }
     }
@@ -367,6 +371,9 @@ namespace Parsek.Reaim
                 }
                 for (int i = 0; i <= arcs; i++)
                     aim.Turn[i] = Turn(i, Into(i, arriving), OutOf(i, leaving), out aim.TurnDeg[i]);
+                for (int a = 0; a < arcs; a++)
+                    if (Plan.Arcs[a].Stay?.Round != null)
+                        TurnApart(aim, a, arriving[a - 1].Value, leaving[a + 1].Value);
             }
             if (arcs == 0)
                 aim.Turn[0] = AxisTurn.About(Pole, aim.TurnDeg[0] = TurnWithThePlanetDeg(anchors[0]));
@@ -397,12 +404,59 @@ namespace Parsek.Reaim
             TourPiece p = Plan.Pieces[piece];
             aboutPoleDeg = TurnDeg(p, arriving, leaving);
             AxisTurn aboutPole = AxisTurn.About(Pole, aboutPoleDeg);
-            if (!p.TurnsFreely)
+            if (!p.TurnsFreely || p.AtARoundOrbit)
                 return aboutPole;
             aboutPoleDeg = double.NaN;
             if (!leaving.HasValue)
                 return AxisTurn.Shortest(aboutPole.Rotate(p.EntryVel), arriving.Value).After(aboutPole);
             return TryPlaneOntoPlane(p.EntryVel, p.ExitVel, arriving.Value, leaving.Value, out AxisTurn free) ? free : aboutPole;
+        }
+
+        // Turns the two pieces with a round orbit between them: the one that something has to be in place for about the pole, the
+        // other from there about the axis of the orbit. With nothing to be in place the orbit is tipped too, so
+        // that both ways lie in it as recorded.
+        private void TurnApart(TourAim aim, int a, Vector3d arriving, Vector3d leaving)
+        {
+            TourPiece before = Plan.Pieces[a], after = Plan.Pieces[a + 1];
+            Vector3d axis = AxisOf(Plan.Arcs[a].Stay.Round.Value);
+            bool holdsAfter = after.Ties.Count > 0;
+            if (before.Ties.Count == 0 && !holdsAfter)
+                aim.Turn[a] = Tipped(aim.Turn[a], axis, before.EntryVel, after.ExitVel, arriving, leaving);
+            AxisTurn held = aim.Turn[holdsAfter ? a + 1 : a];
+            axis = held.Rotate(axis);
+            double deg = DegreesAbout(axis, held.Rotate(holdsAfter ? before.EntryVel : after.ExitVel), holdsAfter ? arriving : leaving);
+            aim.Turn[holdsAfter ? a : a + 1] = AxisTurn.About(axis, deg).After(held);
+            aim.TurnDeg[holdsAfter ? a : a + 1] = double.NaN;
+            double further = holdsAfter ? -deg : deg;
+            aim.FurtherRoundDeg[a] = further < 0.0 ? further + 360.0 : further;
+        }
+
+        // The turn that brings the way in onto the one there is and the axis to where the way out is as far from it as
+        // recorded, on the side nearer to where a turn about the pole alone (or as good) has it.
+        private static AxisTurn Tipped(AxisTurn rough, Vector3d axis, Vector3d entry, Vector3d exit, Vector3d arriving, Vector3d leaving)
+        {
+            Vector3d a = arriving.normalized, b = leaving.normalized, up = Vector3d.Cross(a, b);
+            double g = Vector3d.Dot(a, b), ca = Vector3d.Dot(axis, entry.normalized), cb = Vector3d.Dot(axis, exit.normalized);
+            if (!(up.sqrMagnitude > 1e-6))
+                return rough;
+            Vector3d flat = (a * (ca - g * cb) + b * (cb - g * ca)) / up.sqrMagnitude;
+            double left = 1.0 - flat.sqrMagnitude;
+            Vector3d high = left > 0.0 ? up * Math.Sqrt(left / up.sqrMagnitude) : Vector3d.zero, was = rough.Rotate(axis);
+            Vector3d there = (Vector3d.Dot(was, high) < 0.0 ? flat - high : flat + high).normalized;
+            AxisTurn tip = AxisTurn.Shortest(rough.Rotate(entry), arriving).After(rough);
+            return AxisTurn.About(a, DegreesAbout(a, tip.Rotate(axis), there)).After(tip);
+        }
+
+        private static double DegreesAbout(Vector3d axis, Vector3d from, Vector3d to)
+            => Math.Atan2(Vector3d.Dot(axis, Vector3d.Cross(from, to)), Vector3d.Dot(from, to) - Vector3d.Dot(axis, from) * Vector3d.Dot(axis, to))
+                * 180.0 / Math.PI;
+
+        private Vector3d AxisOf(OrbitSegment orbit)
+        {
+            BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                orbit, Bodies.Find(orbit.bodyName).Mu, out BallisticExtrapolator.TwoBodyOrbit round);
+            round.GetStateAtUT(orbit.startUT, out Vector3d position, out Vector3d velocity);
+            return Vector3d.Cross(position, velocity).normalized;
         }
 
         // A flight that only leaves its planet goes on round the root as it did when the whole of it is turned by as much as the

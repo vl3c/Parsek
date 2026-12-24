@@ -390,7 +390,7 @@ namespace Parsek.Tests
                 later.epoch += length;
                 flown[i] = later;
             }
-            flown.Insert(enters + 1, new OrbitSegment { bodyName = "Eve", semiMajorAxis = 4e7, startUT = at, endUT = at + length, epoch = at });
+            flown.Insert(enters + 1, new OrbitSegment { bodyName = "Eve", semiMajorAxis = 4e7, eccentricity = 0.05, startUT = at, endUT = at + length, epoch = at });
             TourPlan plan = TourPlan.Read(flown, new[] { Ground("Kerbin", flown[0].startUT), Ground("Eve", at + length + 100.0) }, bodies,
                 flown[0].startUT, flown[flown.Count - 1].endUT, out string reason, null, null, (from, until) => true);
             Assert.Null(reason);

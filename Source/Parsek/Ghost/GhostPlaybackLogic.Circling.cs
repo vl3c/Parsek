@@ -40,7 +40,7 @@ namespace Parsek
                 return false;
             if (!TryGetApproachCarrierCoastLead(unit, committedIndex, currentUT, loopUT, clock, out double lead))
                 lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
-            return TryCircle(insert, lead, out circling);
+            return TryCircle(unit, insert, currentUT, lead, out circling);
         }
 
         /// <summary>The same for a member drawn on the unit's plain clock, or with the lead
@@ -52,13 +52,17 @@ namespace Parsek
             circling = null;
             return TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert insert)
                 && RidesCirclingOrbit(traj, insert)
-                && TryCircle(insert, double.IsNaN(approachLeadSeconds)
+                && TryCircle(unit, insert, currentUT, double.IsNaN(approachLeadSeconds)
                     ? ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT) : approachLeadSeconds, out circling);
         }
 
-        private static bool TryCircle(in LoopInsert insert, double leadSeconds, out LoopCircling circling)
+        private static bool TryCircle(
+            in LoopUnit unit, in LoopInsert insert, double currentUT, double leadSeconds, out LoopCircling circling)
         {
-            circling = leadSeconds != 0.0 ? new LoopCircling(insert, leadSeconds) : null;
+            circling = leadSeconds != 0.0
+                ? new LoopCircling(insert, leadSeconds,
+                    unit.DrawsEachLaunch ? unit.LaunchCutAt(currentUT)?.TurnAt(insert.AtUT) : null)
+                : null;
             return circling != null;
         }
 
@@ -126,7 +130,7 @@ namespace Parsek
                 || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                     insert.Orbit, body.Value.Rotation.GravParameter,
                     out BallisticExtrapolator.TwoBodyOrbit orbit)
-                || !TryRecordedPlaceAt(traj, insert.AtUT, bodyName, body.Value.Rotation,
+                || !TryRecordedPlaceAt(LoopTurnBackBodies.Unwrap(traj), insert.AtUT, bodyName, body.Value.Rotation,
                     out Vector3d place, out double gapSeconds))
                 return false;
             double gravity = body.Value.Rotation.GravParameter / place.sqrMagnitude;

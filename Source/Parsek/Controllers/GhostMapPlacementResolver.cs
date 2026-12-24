@@ -660,7 +660,7 @@ namespace Parsek
             if (circling == null
                 || !string.Equals(circling.Orbit.bodyName, body.bodyName, StringComparison.Ordinal))
                 return world;
-            BodyFixedTurn shift = turnBack.CirclingOrbitTurn(circling.Orbit.bodyName);
+            BodyFixedTurn shift = turnBack.CirclingOrbitTurn(circling);
             var turn = default(GhostPlaybackLogic.TailPlanetTurn);
             if (!shift.IsNone
                 && !(tailTurnLookup != null

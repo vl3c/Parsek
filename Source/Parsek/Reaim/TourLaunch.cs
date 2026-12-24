@@ -45,7 +45,13 @@ namespace Parsek.Reaim
                     if (IsIn(piece, s))
                         drawn.Add(aim.Turn[i].Turn(s));
                 if (i < plan.Arcs.Count && plan.Arcs[i].Stay != null)
-                    AddStay(plan.Arcs[i].Stay, aim.AnchorUT[i + 1] - aim.AnchorUT[i] - plan.RecordedGap(i), cuts, waits);
+                {
+                    double longer = aim.AnchorUT[i + 1] - aim.AnchorUT[i] - plan.RecordedGap(i);
+                    double part = plan.PartOfALapSeconds(i, aim.FurtherRoundDeg[i]);
+                    if (part > LeastStayChangeSeconds)
+                        waits.Add(PartOfALap(plan.Arcs[i].Stay, part));
+                    AddStay(plan.Arcs[i].Stay, longer - part, cuts, waits);
+                }
                 else if (i < plan.Arcs.Count)
                     AddArc(plan, aim, i, cuts, waits, drawn);
             }
@@ -79,10 +85,27 @@ namespace Parsek.Reaim
             if (Math.Abs(longer) < LeastStayChangeSeconds)
                 return;
             if (longer < 0.0)
-                cuts.Add(new LoopCut { StartUT = stay.OnTheGround ? stay.AtUT + 0.5 * longer : stay.FromUT, LengthSeconds = -longer });
+                // The laps of a round orbit are left out a little after the clock stood there, so that it is before them then.
+                cuts.Add(new LoopCut { StartUT = stay.OnTheGround ? stay.AtUT + 0.5 * longer : stay.FromUT + (stay.Round.HasValue ? 0.5 * stay.LapSeconds : 0.0),
+                    LengthSeconds = -longer });
             else
                 waits.Add(new LoopInsert { AtUT = stay.AtUT, Seconds = longer, LapSeconds = stay.LapSeconds, Holds = stay.OnTheGround });
         }
+
+        // The clock stands where the piece before ends, and the ship goes on round from there to where the piece after
+        // begins.
+        private static LoopInsert PartOfALap(TourStay stay, double seconds)
+        {
+            OrbitSegment circle = stay.Round.Value;
+            double lap = circle.endUT - circle.startUT;
+            circle.startUT -= InThePieceBeforeSeconds;
+            circle.endUT = circle.startUT + seconds;
+            return new LoopInsert { AtUT = circle.startUT, Seconds = seconds, LapSeconds = lap, Holds = true, Circling = true, Orbit = circle };
+        }
+
+        // While the clock stands the ship is drawn with the piece before, also when the clock's own sums come out a little
+        // late: a centimetre or two of its way.
+        private const double InThePieceBeforeSeconds = 1e-5;
 
         // A stay as recorded comes out of late game times a little off.
         private const double LeastStayChangeSeconds = 1e-3;

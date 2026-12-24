@@ -171,7 +171,7 @@ namespace Parsek.Tests
         }
 
         // Out to Duna, some laps there and home.
-        private List<OrbitSegment> ThereAndBack(double lapsSeconds, out int round)
+        private List<OrbitSegment> ThereAndBack(double lapsSeconds, out int round, double eccentricity = 0.05)
         {
             double leave = 5.0e6, there = leave + 6.5e6, back = there + lapsSeconds + 6.0e6;
             Assert.True(bodies.Find("Duna") != null);
@@ -183,7 +183,7 @@ namespace Parsek.Tests
                 flown[i] = Later(flown[i], lapsSeconds);
             OrbitSegment leaves = Later(From(pass, mid), lapsSeconds);
             flown[enters] = Until(pass, mid);
-            flown.Insert(enters + 1, Orbit("Duna", 400000.0, 0.0, mid, mid + lapsSeconds));
+            flown.Insert(enters + 1, Orbit("Duna", 400000.0, eccentricity, mid, mid + lapsSeconds));
             flown.Insert(enters + 2, leaves);
             round = enters + 1;
             return flown;
@@ -233,6 +233,39 @@ namespace Parsek.Tests
             Assert.False(plan.Pieces[2].TurnsFreely);
         }
 
+        // A round orbit is left at any point of a lap, so its two halves are turned apart, unless both have something to meet.
+        [Theory]
+        [InlineData(0.0, false, false, true)]
+        [InlineData(0.019, false, false, true)]
+        [InlineData(0.021, false, false, false)]
+        [InlineData(0.0, true, false, true)]
+        [InlineData(0.0, false, true, true)]
+        public void ARoundOrbit_IsLeftAtAnyPointOfALap(double eccentricity, bool groundBefore, bool groundAfter, bool any)
+        {
+            List<OrbitSegment> flown = ThereAndBack(10 * Day, out int round, eccentricity);
+            var grounds = new List<KeyValuePair<string, double>>();
+            if (groundBefore)
+                grounds.Add(Ground("Duna", flown[round].startUT - 60.0));
+            if (groundAfter)
+                grounds.Add(Ground("Duna", flown[round].endUT + 60.0));
+            TourPlan plan = Read(flown, (from, until) => true, null, grounds.ToArray());
+            TourStay stay = plan.Arcs[1].Stay;
+            Assert.True(plan.IsInOrbit(1));
+            Assert.Equal(any, stay.Round.HasValue);
+            Assert.Equal(!any, plan.TurnAsOne(1));
+            Assert.Equal(!groundBefore && !groundAfter, plan.Pieces[1].TurnsFreely && plan.Pieces[2].TurnsFreely);
+            // Without the part of a lap each half keeps the speeds of its own edge.
+            Assert.Equal(any, plan.Pieces[1].ExitVel == Vector3d.zero);
+            if (!any)
+                return;
+            double mu = bodies.Find("Duna").Mu;
+            BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(flown[round], mu, out BallisticExtrapolator.TwoBodyOrbit orbit);
+            BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(stay.Round.Value, mu, out BallisticExtrapolator.TwoBodyOrbit circle);
+            Assert.InRange((orbit.GetPositionAtUT(stay.AtUT) - circle.GetPositionAtUT(stay.AtUT)).magnitude, 0.0, 0.1);
+            Assert.Equal(90.0 / 360.0 * circle.Period, plan.PartOfALapSeconds(1, 90.0), 3);
+            Assert.Equal(orbit.GetPositionAtUT(stay.AtUT).magnitude, circle.GetPositionAtUT(stay.AtUT + 0.3 * circle.Period).magnitude, 1);
+        }
+
         // Less than 5 degrees is left out; a burn on the way past is a reason to have been there.
         [Theory]
         [InlineData(4.9, 1.0, true)]
@@ -277,8 +310,9 @@ namespace Parsek.Tests
         [InlineData("a pass")]
         public void AStayThatHasToBeAsRecorded_IsNone(string why)
         {
-            List<OrbitSegment> flown = why == "a pass" ? TourForge.EveThenDuna(bodies) : ThereAndBack(10 * Day, out _);
-            OrbitSegment at = flown.Find(s => s.bodyName == "Duna" && s.eccentricity == 0.0);
+            int round = 0;
+            List<OrbitSegment> flown = why == "a pass" ? TourForge.EveThenDuna(bodies) : ThereAndBack(10 * Day, out round);
+            OrbitSegment at = flown[round];
             var grounds = why == "ground on both sides"
                 ? new[] { Ground("Duna", at.startUT - 60.0), Ground("Duna", at.endUT + 60.0) } : new KeyValuePair<string, double>[0];
             TourPlan plan = Read(flown, (from, until) => why != "another ship is flown then", null, grounds);

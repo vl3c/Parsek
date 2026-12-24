@@ -25,9 +25,16 @@ namespace Parsek.Reaim
         /// <summary>How much of a stay on the ground is always shown ("Landed and idle: about 10 seconds").</summary>
         internal const double KeptOnTheGroundSeconds = 10.0;
 
+        /// <summary>The most a round orbit is stretched.</summary>
+        internal const double RoundEccentricity = 0.02;
+
         /// <summary>True: the ship stands on the ground, which goes on turning, so the two pieces turn each by its own
-        /// angle. False: it goes round an orbit, which stands in space: whole laps, and one angle for both.</summary>
+        /// angle. False: it goes round an orbit, which stands in space.</summary>
         internal bool OnTheGround;
+        /// <summary>The orbit a ship leaves at any point of a lap: a round one looks the same after a turn about its own
+        /// axis, so the pieces may be turned apart by that and a part of a lap joins them. It is flown on this circle, through
+        /// the place the stay begins at. Of any other orbit a launch flies whole laps, with one angle for both pieces.</summary>
+        internal OrbitSegment? Round;
         /// <summary>The recorded time in which nothing else happens.</summary>
         internal double FromUT, UntilUT;
         /// <summary>One lap of the orbit; on the ground a stretch of standing there, which may be shown again.</summary>
@@ -57,7 +64,7 @@ namespace Parsek.Reaim
         /// <summary>The recorded times at the edge; NaN where the flight starts or ends in the piece.</summary>
         internal double EntryUT = double.NaN, ExitUT = double.NaN;
         /// <summary>The recorded state against the planet at the edge. The speeds are those of the whole of what turns as
-        /// one: a piece before laps in an orbit has the speed out of the piece after them, and that one the speed in.</summary>
+        /// one: a piece before whole laps in an orbit has the speed out of the piece after them, and that one the speed in.</summary>
         internal Vector3d EntryPos, EntryVel, ExitPos, ExitVel;
         internal readonly List<TourTie> Ties = new List<TourTie>();
         /// <summary>The whole laps a launch leaves out of the piece, in recorded order.</summary>
@@ -73,7 +80,9 @@ namespace Parsek.Reaim
 
         /// <summary>A pass that touches no ground and no moon: nothing holds it to its planet's pole, so it may be
         /// tipped as well as turned. The ends of a flight are not, their orbits keep their tilt.</summary>
-        internal bool TurnsFreely => ComesIn && GoesOut && Ties.Count == 0 && !TurnsWithATie;
+        internal bool TurnsFreely => (ComesIn && GoesOut || AtARoundOrbit) && Ties.Count == 0 && !TurnsWithATie;
+        /// <summary>True when a round orbit joins it to the other piece at its planet (<see cref="TourStay.Round"/>).</summary>
+        internal bool AtARoundOrbit;
 
         /// <summary>The recorded time a launch is counted from in this piece: the entry, the exit of a first piece.</summary>
         internal double AnchorUT => HasEntry ? EntryUT : ExitUT;
@@ -163,12 +172,19 @@ namespace Parsek.Reaim
         }
 
         /// <summary>True when the pieces before and after link <paramref name="i"/> turn as one.</summary>
-        internal bool TurnAsOne(int i) => Arcs[i].Stay != null && !Arcs[i].Stay.OnTheGround;
+        internal bool TurnAsOne(int i) => IsInOrbit(i) && !Arcs[i].Stay.Round.HasValue;
+
+        /// <summary>True when link <paramref name="i"/> is laps in an orbit.</summary>
+        internal bool IsInOrbit(int i) => Arcs[i].Stay != null && !Arcs[i].Stay.OnTheGround;
 
         /// <summary>The time from the anchor of the piece before stay <paramref name="i"/> to that of the piece after it
         /// with the stay as it was recorded, but for the laps left out elsewhere.</summary>
         internal double RecordedGap(int i)
             => Pieces[i].PlayedSinceAnchor(Arcs[i].Stay.AtUT) - Pieces[i + 1].PlayedSinceAnchor(Arcs[i].Stay.AtUT);
+
+        /// <summary>How long the ship goes on round the round orbit of stay <paramref name="i"/> for a part of a lap.</summary>
+        internal double PartOfALapSeconds(int i, double furtherRoundDeg)
+            => Arcs[i].Stay.Round is OrbitSegment circle ? furtherRoundDeg / 360.0 * (circle.endUT - circle.startUT) : 0.0;
 
         internal double LeastGap(int i) => RecordedGap(i) - Arcs[i].Stay.MostCutSeconds;
 
@@ -263,8 +279,7 @@ namespace Parsek.Reaim
                             return null;
                     }
                     if (stay != null && !stay.OnTheGround)
-                        pieces[pieces.Count - 1].TurnsWithATie = pieces[pieces.Count - 2].TurnsWithATie =
-                            pieces[pieces.Count - 1].Ties.Count + pieces[pieces.Count - 2].Ties.Count > 0;
+                        Join(pieces[pieces.Count - 2], pieces[pieces.Count - 1], stay);
                 }
                 at = end;
             }
@@ -508,8 +523,30 @@ namespace Parsek.Reaim
                     FromUT = laps.StartUT, UntilUT = end, LapSeconds = laps.PeriodSeconds,
                     MostCutSeconds = (laps.WholeRevs - 1) * laps.PeriodSeconds,
                 };
+                if (TryCircleAt(run, laps.StartUT, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))
+                    stay.Round = circle;
             }
             return stay;
+        }
+
+        // The circle through the place the ship is at, in the plane of its orbit. False when that orbit is not round.
+        private static bool TryCircleAt(List<OrbitSegment> run, double ut, double mu, out OrbitSegment circle)
+        {
+            circle = default;
+            foreach (OrbitSegment s in run)
+            {
+                if (!(ut >= s.startUT && ut < s.endUT))
+                    continue;
+                if (!(s.eccentricity <= TourStay.RoundEccentricity) || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s, mu, out TwoBodyOrbit orbit))
+                    return false;
+                orbit.GetStateAtUT(ut, out Vector3d position, out Vector3d velocity);
+                Vector3d along = Vector3d.Cross(Vector3d.Cross(position, velocity), position).normalized * Math.Sqrt(mu / position.magnitude);
+                if (!TwoBodyOrbit.TryCreate(position, along, mu, ut, out TwoBodyOrbit round))
+                    return false;
+                circle = BallisticExtrapolator.CreateSegmentStoredFrame(round, s.bodyName, ut, ut + round.Period);
+                return true;
+            }
+            return false;
         }
 
         private static IEnumerable<TourPiece> SplitAt(TourPiece whole, TourStay stay)
@@ -520,12 +557,21 @@ namespace Parsek.Reaim
                 EntryUT = whole.EntryUT, EntryPos = whole.EntryPos, EntryVel = whole.EntryVel };
             var after = new TourPiece { Planet = whole.Planet, FromUT = stay.AtUT, UntilUT = whole.UntilUT,
                 ExitUT = whole.ExitUT, ExitPos = whole.ExitPos, ExitVel = whole.ExitVel };
-            if (!stay.OnTheGround)
-            {
-                before.ExitVel = whole.ExitVel;
-                after.EntryVel = whole.EntryVel;
-            }
             return new[] { before, after };
+        }
+
+        // The two pieces with an orbit between them turn as one, or about its axis against each other: then one of them may
+        // have nothing that has to be in place.
+        private static void Join(TourPiece before, TourPiece after, TourStay stay)
+        {
+            before.TurnsWithATie = after.TurnsWithATie = before.Ties.Count + after.Ties.Count > 0;
+            if (before.Ties.Count > 0 && after.Ties.Count > 0)
+                stay.Round = null;
+            before.AtARoundOrbit = after.AtARoundOrbit = stay.Round.HasValue;
+            if (stay.Round.HasValue)
+                return;
+            before.ExitVel = after.ExitVel;
+            after.EntryVel = before.EntryVel;
         }
 
         private static List<OrbitSegment> Between(List<OrbitSegment> run, TourPiece part)

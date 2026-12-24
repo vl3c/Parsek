@@ -57,8 +57,9 @@ namespace Parsek.Tests.LoopRules
             Assert.DoesNotContain(broken, b => b.Rule != LoopRule.EdgeJump);
             Assert.All(audit.Of(LoopEventKind.Edge), r => Assert.InRange(r.SphereFraction, 0.0, r.Event.Body == "Ike" ? 0.03 : 1e-4));
             Assert.All(audit.Of(LoopEventKind.Edge), r => Assert.InRange(r.CornerDeg, 0.0, 10.0));
-            // Laps and a stay on the ground are as long as the way on needs.
-            Assert.All(audit.Launches.SelectMany(l => l.Waits).Where(w => w.Where != WaitWhere.Laps && w.Where != WaitWhere.Landed),
+            // Laps, with a part of one, and a stay on the ground are as long as the way on needs.
+            Assert.All(audit.Launches.SelectMany(l => l.Waits)
+                    .Where(w => w.Where != WaitWhere.Laps && w.Where != WaitWhere.Circling && w.Where != WaitWhere.Landed),
                 w => Assert.Equal("Sun", w.Body));
         }
 
