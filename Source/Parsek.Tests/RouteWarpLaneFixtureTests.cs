@@ -408,7 +408,7 @@ namespace Parsek.Tests
 
         // Rover B's stored parts as the lane stages them: the save's own, and the three clones its
         // `fill = { part = "evaChute,DeployedCentralStation", slots = 3 }` adds.
-        private static List<InventoryPayloadItem> RoverBStock()
+        internal static List<InventoryPayloadItem> RoverBStock()
         {
             ConfigNode save = FixtureCorpus.LoadTextNode(System.IO.Path.Combine(
                 FixtureCorpus.HarnessSavesRoot(), "rover-relay-c-recorded", "persistent.sfs"));
