@@ -248,6 +248,7 @@ namespace Parsek.Tests
                 "eve-orbit-recorded early=21401 short=88558 seconds=0",
                 "eve3-landing-stock early=21525 short=82324 seconds=0",
                 "ike-first-station early=21157 short=54632 seconds=0",
+                "ike-station-recorded early=21157 short=54632 seconds=0",
                 "interbody-route-recorded early=21157 short=54632 seconds=0",
             }.Concat(new[] { "bop", "laythe-bop", "laythe", "orbit", "pol", "tour", "tylo", "vall" }
                 .Select(m => "jool-" + m + "-recorded early=21181 short=18354 seconds=0")));

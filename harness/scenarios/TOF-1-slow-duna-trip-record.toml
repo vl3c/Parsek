@@ -5,7 +5,7 @@ tier = "operator"
 # TOF-1: A SLOW TRIP TO DUNA, 1.6 TURNS ROUND THE SUN
 # (plan-one-launch-planner.md section 4.4 step 6; plan-reaim-two-arc-trips.md step 6).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1051` PASS on attempt 1 (1,537 s), harvested.
 #
 # WHY. The re-aimed loop does not fly arcs of more than one and a half turns, and no committed
 # recording holds one. Harvest it as `duna-slow-trip-recorded`:
@@ -29,11 +29,11 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST: (1) no host flies it; (2) node and hold are explicit UTs; (3-4) the 60 s
 # park dwell; (5) 21 million s at 100,000x are about 4 min; (6) the machine's named give-ups; (7)
-# wide counts until the first green flight; (8) about 15 min of wall expected.
+# exact count; (8) about 15 min of wall expected.
 # =====================================================================================
-description = "TOF-1: a nuclear ship leaves an orbit round Kerbin on a computed burn and takes 1.6 turns round the Sun to reach Duna, where it goes into orbit. A fixture producer: the first recorded trip of more than one and a half turns. NEVER FLOWN."
+description = "TOF-1: a nuclear ship leaves an orbit round Kerbin on a computed burn and takes 1.6 turns round the Sun to reach Duna, where it goes into orbit. A fixture producer: the first recorded trip of more than one and a half turns."
 instanceProfile = "stock-minimal"
-tags = ["orbit-start", "duna", "slow-transfer", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "pending-flight", "TOF-1"]
+tags = ["orbit-start", "duna", "slow-transfer", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "flown", "TOF-1"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-park-nerv-duna"
@@ -121,8 +121,8 @@ D14 = ["kerbin", "duna", "warp-rails", "warp-high", "scene-flight", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# B33 to B35 read 3 for an orbit start with one SOI hop; this one has two. Pinned after flight 1.
-count = { min = 1, max = 10 }
+# B33 to B35 read 3 for an orbit start with one SOI hop; this one flew as one.
+count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required = [
