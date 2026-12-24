@@ -176,8 +176,17 @@ namespace Parsek.Tests.LoopRules
             return Build();
         }
 
+        /// <summary>The same loop built again at <paramref name="ut"/> in the same game, as when its station's orbit reads
+        /// differently.</summary>
+        internal LoopFlight BuildAgain(double ut)
+        {
+            NowUT = ut;
+            return Build();
+        }
+
         private LoopFlight Build()
         {
+            World.BuildUT = NowUT;
             Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
             Refusal = Units == null || Units.Count != 1 ? "the builder made " + (Units?.Count ?? 0) + " loop units" : null;
             if (Refusal == null)

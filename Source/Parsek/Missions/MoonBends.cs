@@ -95,6 +95,18 @@ namespace Parsek
             }
         }
 
+        /// <summary>When the first ship leaves the recorded path.</summary>
+        internal double FirstStartUT
+        {
+            get
+            {
+                double first = double.PositiveInfinity;
+                for (int i = 0; i < bends.Count; i++)
+                    first = Math.Min(first, bends[i].StartUT);
+                return first;
+            }
+        }
+
         /// <summary>The most a burn on the way to a moon tilted by <paramref name="inclinationDegrees"/>
         /// and moving at <paramref name="moonSpeed"/> may cost (m/s). Pure.</summary>
         internal static double BurnLimitFor(double inclinationDegrees, double moonSpeed)

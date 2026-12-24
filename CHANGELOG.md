@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
+  and comes back afterwards as you had it. (TRAJECTORIES-OFF-IN-WATCH)
 - **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
@@ -32,6 +34,8 @@ Not released yet.
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
+- **A looped lander no longer skips its landing while its mother ship waits in orbit,** and docks
+  with it again on every launch. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
 - **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
   the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
 - **A loop that docks at a base on the ground keeps its launch time,** and a route flown straight
@@ -45,7 +49,7 @@ Not released yet.
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
-  launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
+  launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
@@ -110,6 +114,8 @@ Not released yet.
   elsewhere round the planet. (LOOP-FALL-DISTANCE-READ-UNTURNED)
 - **A looped ship that docks with your station now also meets it on the map** and in the Tracking
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
+- **A ship that undocks from a station is now recorded beside that station,** also when you stay
+  with the ship. New recordings only. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**
@@ -337,6 +343,12 @@ Not released yet.
   before the dock. (ROUTE-RETURN-TO-START-STATION-OLD-PHASE)
 - **The map icon of a looped ship beside a station now stays with the ship,** no longer up to
   1,400 km away. (LOOP-MAP-MARKER-OFF-BESIDE-A-STATION)
+- **The map icon of a loop or route ship on its way to a moon or planet now stays on the ship,**
+  not on the path it was recorded on. (MAP-MARKER-OFF-THE-AIMED-COAST)
+- **A ghost's map icon and line no longer vanish for a moment where a burn ends** and its orbit
+  begins. (GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END)
+- **A ghost that leaves a tiny moon at high speed no longer jumps far away** until it is out of that
+  moon's space. (GHOST-FAST-ESCAPE-FROM-A-TINY-MOON)
 - **Watching a looped ship from afar now follows it through its waits,** at a planet's edge and
   while it circles toward a station. (FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT)
 - **A loop that docks with a station from its own flight now docks at the real one,** not 5 to 32 km
@@ -477,9 +489,17 @@ Not released yet.
   it,** and not an old ship that comes back at the end of its flight. (X2-G2)
 - **Sending science from a lab counts as a real visit,** so a rewind no longer pays it twice.
   (S3-G1)
+- **After two rewinds a reward is counted once and never taken back by mistake,** also when the
+  second one goes to a launch from before the first.
 
 ### Rewind
 
+- **The fee a contract pack charges for accepting a contract is held back once after a rewind,**
+  not twice, and the Timeline names it. (MOD-CONTRACT-ACCEPT-FEE-NOT-HELD-BACK)
+- **DMagic's own figure for asteroid science goes with the flight that earned it** after a rewind
+  or a Re-Fly. (DMAGIC-ASTEROID-CORRECTION-UNTAGGED)
+- **A building level you bought later comes back after a rewind** also with a mod that changes how
+  many levels buildings have, such as CustomBarnKit.
 - **A ship lost under time warp at the Space Center stays lost** after a later rewind.
   (SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED)
 - **A mod you installed after a launch now works after you rewind to that launch,** or re-fly it,

@@ -367,7 +367,7 @@ namespace Parsek.Tests
             int cached = -1;
             ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(
                 resolver, committed, 0, 250.0, 7450.0, GhostPlaybackLogic.LoopUnitSet.Empty, cache,
-                ref cached, out GhostMapPlacementResolver.GhostMapPlacement flight);
+                ref cached, out GhostMapPlacementResolver.GhostMapPlacement flight, GhostPlaybackLogic.PrimaryCopyCycle);
             Assert.Equal(new List<double> { -7200.0 }, requested);
             Assert.Contains(logLines, l => l.Contains("[TrackingStation]")
                 && l.Contains("loop tail turned with the planet") && l.Contains("rec=loop-crash")
@@ -399,14 +399,14 @@ namespace Parsek.Tests
             int liveCached = -1;
             ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(
                 resolver, committed, 0, 250.0, 250.0, GhostPlaybackLogic.LoopUnitSet.Empty, cache,
-                ref liveCached, out _);
+                ref liveCached, out _, GhostPlaybackLogic.PrimaryCopyCycle);
             Assert.Empty(requested);
 
             // No recording at the index: refused, nothing asked.
             int missingCached = -1;
             Assert.False(ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(
                 resolver, committed, 3, 250.0, 7450.0, GhostPlaybackLogic.LoopUnitSet.Empty, cache,
-                ref missingCached, out GhostMapPlacementResolver.GhostMapPlacement missing));
+                ref missingCached, out GhostMapPlacementResolver.GhostMapPlacement missing, GhostPlaybackLogic.PrimaryCopyCycle));
             Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.RecordingNull, missing.Refusal);
             Assert.Empty(requested);
         }

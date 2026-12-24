@@ -86,6 +86,7 @@ planet-to-planet loop kerbin-dres-orbit: LeavingEdge=17932 EveryWindow=2
 planet-to-planet loop kerbin-duna-airbrake-station: LeavingEdge=18559
 planet-to-planet loop kerbin-duna-direct-base: LeavingEdge=18601
 planet-to-planet loop kerbin-duna-direct-landing: LeavingEdge=18612
+planet-to-planet loop kerbin-duna-lander-mother-ship: LeavingEdge=18961
 planet-to-planet loop kerbin-duna-landing: LeavingEdge=18963
 planet-to-planet loop kerbin-duna-orbit: LeavingEdge=18944
 planet-to-planet loop kerbin-duna-tilted-orbit-landing: LeavingEdge=18955
