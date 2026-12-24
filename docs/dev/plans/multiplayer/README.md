@@ -91,7 +91,7 @@ Counts and waves as of 2026-12-23; a wave counts from today (section 5).
 | MS-5 Messages and the finished window | 6 (4) | 0 to 1 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
 | MS-6 Scoring rules | 13 (6) | 0 to 3 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41) |
 | MS-7 Looks | 7 (7) | - | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; R5-11's single-player half on RACE-20 (its log contract) |
-| MS-8 End date and no retakes | 10 (6) | 0 to 4 | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RCA-3r to RCA-3f and RCB-3r to RCB-3f (T-56, stage S4) |
+| MS-8 End date and no retakes | 10 (6) | 0 to 4 | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RACE-25 to RACE-27 (T-56, stage S4) |
 | MS-9 Sync tuning (S8, last) | 4 (0) | 2 to 4 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
 | MS-10 Two scripted careers to the Mun (capstone) | 3 (0) | 1 to 4 | Both scripted players fly their whole careers to the Mun in one race from two sites, and the board oracle agrees at every stage. | RCA-1 to RCA-5 and RCB-1 to RCB-5 on two slots (T-57, stage S5), with the board oracle (T-51) |
 | unanchored | 8 | 0 to 4 | P3b-01 to P3b-04, R3W-26 and R5-06 wait for the Watch camera; R2-16 and R5-05 are merged | - |
@@ -110,7 +110,7 @@ merged tasks):
 - **MS-2:** R1-27 and the lanes T-42 (in review), T-46 and the lane T-36. SITES-2 is green (2026-12-24).
 - **MS-3:** R3E-19 (#3565) and R3E-29 (#3568) are merged; R3E-20, then R3E-24 and the lanes.
 - **MS-8:** R3E-21, R6-02, R6-03, R6-04, R6-07 and R6-08 are merged (#3568, #3574); R6-11 (#3582) is
-  too, and T-37 (#3610); then the lanes T-40 (in review; not flown) and T-56.
+  too, and T-37 (#3610); then the lanes T-40 (in review; not flown) and T-56 (in review; not flown).
 - **MS-9, MS-10:** T-51 (MS-10) is merged (#3619), nothing else of them; S8 (MS-9) comes after T-28.
 - **MS-4:** the lanes T-27 and T-33. Owed flight: RACE-24, green.
 - **MS-5:** the lane T-32 is in (#3622); the camera half of R4-11 is deferred.

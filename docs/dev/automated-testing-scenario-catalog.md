@@ -151,6 +151,9 @@ report; headline values only here.
   newer share takes a first this player held, while the Space Center is open.
   RACE-14 (T-40) claims `scoring-marks`: test tools, uncounted parts, another tech tree, a debug
   button, a retake, an unshared flight and a share after the end, on the final board of a normal race.
+  RACE-25 (T-56) claims `retake`: an orbit flown after a rewind to an earlier launch takes a rival's two
+  firsts. RACE-26 claims `no-retakes`: the same flight against the house rule takes neither. RACE-27
+  claims `refly`: a shared flight is flown again, and the rival gets the replacement with the merge.
   RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the
   shared folder, and the orbit stock paid in it reaches the other board) and `quickload-drop` (both leave
   the race when their player loads a save from before the flight and plays on).

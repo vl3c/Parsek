@@ -1,0 +1,213 @@
+schema = 1
+id = "RACE-27-refly-seen-by-rival"
+tier = "operator"
+# =====================================================================================
+# A RIVAL SEES A RE-FLY ONCE IT IS MERGED (multiplayer T-56, docs/dev/plans/multiplayer/test-and-harness.md;
+# design docs/dev/design-competitive-multiplayer.md 7.5). AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHAT IT PROVES, with two players' saves in one session. Ana shares a flight in which a probe is let go on
+# the pad. Cora joins and has it, with every file. Ana flies it again from the separation:
+#   hidden   while the Re-Fly runs nothing is shared, and the log says why.
+#   merged   the merge is shared under a new number. The flight that was replaced is in no share of Ana's any
+#            more (the facet `supersededShared`), and nothing says that a flight left the game.
+#   seen     Cora's game has the new share with every file: as many flights as Ana's own count.
+#
+# THE HOST is RCI-4's: `cs-career-mun4` as Ana's save, the folder `campaign-rival` with three flights of
+# Bob's, and the Re-Fly of RW-6 on the pad. RCI-3 and RCI-4 have the player's own side of a Re-Fly, with its
+# ledger; this lane has the rival's.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. RaceRetakeLaneLogTests (xUnit) plays the steps with both
+# saves through the game's own join, exchange, import, board and seam formatters; the Re-Fly's own
+# lines are typed there, from RW-6.
+#
+# PRE-REGISTERED READINGS:
+#   - `not-in-flight` at InvokeRewind: the load did not enter the flight Ana's save was left in.
+#   - `ownFlights` the same before and after the merge: the attempt was retired as unflown, or the merge
+#     did not split the flight at the separation (RW-6 has both lines). Not a finding about the race.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RCI-4 has one save, RACE-6 no Re-Fly; (2) waits of 6
+# and 12 s from a mark; (3)-(5) no burns or coasts; (6) every step is deterministic, retry none; (7)
+# recordings: the host's 34, the flight and its stand, the part cut off and the attempt (RW-6); (8)
+# operator, as every race lane; (9) flight_efficiency.py is owed after a flight. EXPECTED about 150 s.
+# =====================================================================================
+description = "A Re-Fly as a rival sees it (multiplayer T-56): Cora has a flight of Ana's; while Ana flies it again nothing is shared, and after the merge Cora has the new flight in place of the old one."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-27", "career", "new-game", "two-saves", "refly", "refly-merge", "supersede", "stash", "controlled-child", "editor"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+snapshotSaves = ["${runSave}-cora"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/campaign-rival"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/cs-career"
+slot = 0
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+
+  # ---- Ana's flight: a probe let go on the pad, shared ----
+  { cmd = "WarpToUT", args = { ut = "185800", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "CS Flea Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "g", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "PartAction", args = { button = "decouple", part = "radialDecoupler" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race27-split" }, label = "split", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${split.ut+12}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "rewindpoints" }, label = "handles", expect = "OK" },
+  { cmd = "StashSlot", args = { rp = "${handles.rp0}", slot = "0" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race27-a-shared" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+
+  # ---- Cora joins and has it ----
+  { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Cora", as = "cs-career-mun4-cora" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race27-c-has-it" }, expect = "OK" },
+
+  # ---- Ana's save again, in the flight: the same flight flown again. Only the merge shares it ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "rewindpoints" }, label = "again", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race27-armed" }, expect = "OK" },
+  { cmd = "InvokeRewind", args = { rp = "${again.rp0}", slot = "0" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race27-refly" }, label = "refly", expect = "OK" },
+  { cmd = "PartAction", args = { button = "experiment", part = "mk1pod.v2" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${refly.ut+6}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race27-flown" }, expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" }, expect = "OK", budget = 240 },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race27-merged" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+
+  # ---- Cora's save again: the flight that stands now ----
+  { cmd = "LoadGame", args = { save = "cs-career-mun4-cora", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race27-c-sees" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["rewind-to-separation"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["refly", "two-saves"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 38, max = 38 }
+
+[expectations.race]
+gating = true
+
+# Report-only until its reading runs (T-21).
+[expectations.race.structure]
+gating = false
+players = 3
+
+[[expectations.race.structure.player]]
+slot = 0
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+supersededShared = 0
+
+[[expectations.race.structure.player]]
+slot = 2
+latestSeq = 3
+latestComplete = 3
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+
+[[expectations.race.structure.player]]
+slot = 1
+latestSeq = 1
+latestComplete = 1
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+
+[expectations.logContracts]
+required = [
+  # ---- Ana at the stock site; Cora takes the free one ----
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_1{32} slot=0 [\\s\\S]*?\\[Race\\] Join: raceId=\\S+ playerId=p_[0-9a-f]{32} save=cs-career-mun4-cora slot=1 ",
+  # ---- the flight is shared and Cora has it, file for file ----
+  "\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s[\\s\\S]*?MISSIONMARK label=race27-a-shared ut=",
+  "racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=([1-9]\\d*) (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race27-a-shared ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ [^\\n]*p_1{32},\\1,\\2,([1-9]\\d*)/\\3\\s[\\s\\S]*?MISSIONMARK label=race27-c-has-it ut=",
+  # ---- flown again, and shared only by the merge ----
+  "MISSIONMARK label=race27-armed ut=[\\s\\S]*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke: [\\s\\S]*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=0 [\\s\\S]*?MISSIONMARK label=race27-refly ut=",
+  "MISSIONMARK label=race27-armed ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=re-fly\\s[\\s\\S]*?MISSIONMARK label=race27-flown ut=",
+  "MISSIONMARK label=race27-flown ut=[\\s\\S]*?Added [1-9][0-9]* supersede relations for subtree rooted at [\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s[\\s\\S]*?MISSIONMARK label=race27-merged ut=",
+  # ---- a new number, and the replacement beside what was kept of the flight ----
+  "racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=([1-9]\\d*) (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race27-a-shared ut=[\\s\\S]*?MISSIONMARK label=race27-flown ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(?!\\1 )\\d+ ownFlights=(?!\\2 )[1-9]\\d* [\\s\\S]*?MISSIONMARK label=race27-merged ut=",
+  # ---- Cora has that share ----
+  "racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=([1-9]\\d*) (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race27-merged ut=[\\s\\S]*?rival\\'s standing applied: player=p_1{32} seq=\\1 flights=\\2 [\\s\\S]*?racecommand sync: lastSync=\\S+ [^\\n]*p_1{32},\\1,\\2,([1-9]\\d*)/\\3\\s[\\s\\S]*?MISSIONMARK label=race27-c-sees ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+  "\\[RaceSync\\] Message posted: [^\\n]*left the game",
+  "listhandles kind=rivals [^\\n]*lane=(?:no-race|stopped)",
+  "invokerewind refused",
+  "stashslot (?:refused|rejected)",
+  "answermergedialog (?:refused|failed)",
+  "End reason=concluded-no-supersede",
+  "outcome=retired-empty-provisional",
+  # Nothing leaves the game while the Re-Fly runs.
+  "MISSIONMARK label=race27-armed ut=(?:(?!MISSIONMARK label=race27-flown )[\\s\\S])*\\[RaceSync\\] exported seq=",
+]
+
+[runtime]
+budgetSeconds = 3900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

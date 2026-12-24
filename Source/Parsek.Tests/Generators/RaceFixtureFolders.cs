@@ -15,6 +15,7 @@ namespace Parsek.Tests.Generators
         internal static readonly SortedDictionary<string, Func<RaceFolderBuilder>> All =
             new SortedDictionary<string, Func<RaceFolderBuilder>>(StringComparer.Ordinal)
         {
+            { "campaign-noretakes", CampaignNoRetakes },
             { "campaign-rival", CampaignRival },
             { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
@@ -134,6 +135,18 @@ namespace Parsek.Tests.Generators
             RaceFolderBuilder race = Race();
             race.Player("Ana");
             race.Player("Bob", site: 2);
+            return race;
+        }
+
+        /// <summary>
+        /// The same race with "No retakes" (T-56): Ana reached space and the orbit on day 3, about when she did in
+        /// <c>flown-orbit</c>, and Bob, who has not flown, can still be earlier.
+        /// </summary>
+        internal static RaceFolderBuilder CampaignNoRetakes()
+        {
+            RaceFolderBuilder race = CampaignStart().NoRetakes();
+            race.Players[0].Fly(ToOrbit(0, "ana-orbit", 43560, 49560, "Ana Orbiter")).Reaches("ReachedSpace", 43720, "ana-orbit")
+                .Reaches("Kerbin/Orbit", 43760, "ana-orbit").Share("2026-12-22T18:30:00Z");
             return race;
         }
 

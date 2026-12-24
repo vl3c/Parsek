@@ -845,8 +845,10 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # arrives while the Space Center is open and takes a first this player held; the board, one message.
 # `scoring-marks` (multiplayer T-40, claimed by RACE-14-scoring-marks): what keeps a date from scoring
 # in a normal race, each named on the final board and in the window.
+# `retake`, `no-retakes` and `refly` (multiplayer T-56, claimed by RACE-25, RACE-26 and RACE-27): an earlier
+# first after a rewind, the same against the house rule, and a Re-Fly as a rival sees it.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",
           "rival-ghosts", "isolation", "campaign", "integration", "holder-change",
-          "scoring-marks"]
+          "scoring-marks", "retake", "no-retakes", "refly"]

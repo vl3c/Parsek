@@ -78,6 +78,8 @@ class CleanFolderTests(_Base):
         # (slot, standings, latestSeq, latestComplete, links, behind, brokenLinks, unusable)
         want = {
             # Two have joined and nobody has shared a flight.
+            # Ana has flown once, Bob not yet.
+            "campaign-noretakes": [(0, 1, 1, 1, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],
             # Bob has flown three times, Ana not yet.
             "campaign-rival": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 3, 3, 3, 2, 0, 0, 0)],
             "campaign-start": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],

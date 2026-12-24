@@ -1,0 +1,246 @@
+schema = 1
+id = "RACE-25-retake-by-rewind"
+tier = "operator"
+# =====================================================================================
+# AN EARLIER FIRST AFTER A REWIND (multiplayer T-56, docs/dev/plans/multiplayer/test-and-harness.md;
+# design docs/dev/design-competitive-multiplayer.md 7.8, 7.12). AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHAT IT PROVES, on a ship that is really flown. Ana was the first in space and in orbit, on day 3. Bob's
+# clock is past that already when he goes back to his own launch of day 2 and flies to orbit:
+#   retake   both firsts are Bob's, by the dates of the game's clock. Each change is written once.
+#   money    before the rewind the debug menu gave Bob money (day 3). The rewind keeps the money for when
+#            the clock comes there again (RW-28), and so the save's mark stays: it is dated after his
+#            orbit, which counts. While the clock is before the mark nothing is held against his game,
+#            and once it is past it again his later dates would not count.
+#
+# THE HOST is RCB-1's: `cs-career-mc1` as Bob's save at site 2, the ship "CS Orbiter" and the mission
+# `b4_reentry_career` with RCB-1's numbers. The folder is `flown-orbit`, what Ana's lane RCA-1 left.
+#
+# NOT IN IT: an earlier date without a rewind is RCB-1; "No retakes" is RACE-26.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. RaceRetakeLaneLogTests (xUnit) plays these steps over the
+# committed save and folder through the game's own exchange, board and seam formatters; stock's and the
+# rewind's lines are typed there, from RW-28 and RCB-1.
+#
+# PRE-REGISTERED READINGS:
+#   - MISSION-FLAKE or ASSERT-FAIL: the ship did not fly. Not a finding about the race.
+#   - Ana still holds a row at `race25-shared`: read Bob's date in the row's marks first.
+#   - `saveMark=none` at `race25-shared`: the rewind lost the money's row, or the export does not read it.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RCB-1 has no rewind, and one here would change what the
+# campaign's next lane starts from; (2) warps by explicit UT; (3)-(5) the mission is CS-4's; (6) retry once,
+# as every lane with an autopilot; (7) recordings: RCB-1's 7 and the short flight; (8) operator, as every
+# race lane; (9) flight_efficiency.py is owed after a flight. EXPECTED about 1,050 s: RCB-1's 985 without
+# its ground truth, and a short flight, a rewind and a warp more.
+# =====================================================================================
+description = "An earlier first after a rewind (multiplayer T-56): Bob's clock is past Ana's orbit of day 3 when he goes back to his launch of day 2, flies to orbit and takes both firsts; money from the debug menu, given on day 3, marks his save from then on and not before."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-25", "career", "rewind", "rewind-to-launch", "editor", "mechjeb", "orbit", "reentry", "recovery", "board"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mc1"
+injectedRecordings = "none"
+craft = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/flown-orbit"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/cs-career"
+slot = 2
+
+[driver]
+kind = "autopilot"
+mission = "b4_reentry_career"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race25-synced" }, expect = "OK" },
+
+  # ---- a short flight of his own on day 2, to go back to ----
+  { cmd = "KscAction", args = { action = "research-node", node = "engineering101" }, expect = "OK", budget = 60 },
+  { cmd = "KscAction", args = { action = "research-node", node = "survivability" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "21960" }, expect = "OK", budget = 180 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "hop", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "21990" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${hop.pid}" }, expect = "OK", budget = 60 },
+
+  # ---- on to day 3, past Ana's orbit, where the debug menu gives money ----
+  { cmd = "WarpToUT", args = { ut = "44400" }, expect = "OK", budget = 180 },
+  { cmd = "KscAction", args = { action = "cheat-currency", pool = "funds", amount = "60000" }, expect = "OK", budget = 60 },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race25-late" }, expect = "OK" },
+
+  # ---- back to day 2, and to orbit ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "race25-rewound" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "CS Orbiter" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "orbiter", expect = "OK", budget = 180 },
+  { phase = "mission", expect = "MISSION-OK", budget = 2100 },
+  { cmd = "Recover", args = { pid = "${orbiter.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "CommitTree", expect = "REJECTED" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race25-shared" }, expect = "OK" },
+
+  # ---- the clock comes to the money again, on the pad as in RCB-1 ----
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "probe", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "44500" }, expect = "OK", budget = 180 },
+  { cmd = "Recover", args = { pid = "${probe.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race25-crossed" }, expect = "OK" },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+# RCB-1's, which are CS-4's.
+[driver.missionParams]
+targetApoapsisMeters = 80000
+targetPeriapsisMeters = 80000
+apoErrorMeters = 5000
+periErrorMeters = 5000
+ascentTimeoutSeconds = 420
+circularizeTimeoutSeconds = 300
+deorbitPeriapsisMeters = 25000
+retroSettleSeconds = 10
+warpAboveAltMeters = 70000
+warpHopSeconds = 120
+chuteDeployAltMeters = 12000
+reentryStageCount = 1
+deorbitTimeoutSeconds = 600
+reentryTimeoutSeconds = 3600
+descentTimeoutSeconds = 900
+landedSituations = ["LANDED", "SPLASHED"]
+circularizeMode = "native"
+circTargetPeriapsisMeters = 75000
+circPeriapsisDebounceFrames = 2
+circStartVerticalSpeedMps = 30
+circPitchGainDegPerMps = 0.5
+circPitchMinDeg = -10
+circPitchMaxDeg = 45
+headingDeg = 90
+circIgniteFrames = 20
+mjEngageConfirmFrames = 20
+autostageLimit = 2
+skipCircularization = true
+ascentType = 0
+
+[dimensionsCovered]
+D9 = ["rewind-to-launch"]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["retake"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 8, max = 8 }
+
+[expectations.race]
+gating = true
+
+# Report-only until its reading runs (T-21).
+[expectations.race.structure]
+gating = false
+players = 2
+
+[[expectations.race.structure.player]]
+slot = 0
+latestSeq = 3
+latestComplete = 3
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+
+[[expectations.race.structure.player]]
+slot = 2
+latestSeq = { min = 3 }
+latestComplete = { min = 3 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+
+[expectations.race.board]
+gating = false
+readings = ["race25-synced", "race25-late", "race25-shared", "race25-crossed"]
+
+[expectations.logContracts]
+required = [
+  # ---- Bob, at his own site ----
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_2{32} slot=2 ",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=2 ",
+  # ---- Ana holds both firsts, also when his clock is past them ----
+  "racecommand sync: lastSync=\\S+ [^\\n]*rivals=1 rival1=p_1{32},3,7,([1-9]\\d*)/\\1\\s[\\s\\S]*?listhandles kind=board count=2 [^\\n]* players=2 held=2\\s[\\s\\S]*?listhandles board row index=0 id=ReachedSpace holders=p_1{32} names='Ana' ut=43742\\.[^\\n]*[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=43820\\.[^\\n]*[\\s\\S]*?MISSIONMARK label=race25-synced ut=",
+  "MISSIONMARK label=race25-synced ut=[\\s\\S]*?listhandles kind=board count=2 [^\\n]* players=2 held=2\\s[\\s\\S]*?listhandles board row index=0 id=ReachedSpace holders=p_1{32} names='Ana' ut=43742\\.[^\\n]*[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=43820\\.[^\\n]*[\\s\\S]*?MISSIONMARK label=race25-late ut=",
+  # ---- the money, and the mark it leaves ----
+  "MISSIONMARK label=race25-synced ut=[\\s\\S]*?kscaction action=cheat-currency target=funds applied=true [\\s\\S]*?racecommand status: [^\\n]* notScoring=true saveMark=(debug-progression@44[0-9.]+) debugCompleted=0\\s[\\s\\S]*?MISSIONMARK label=race25-late ut=",
+  # ---- back to his launch, and the money waits for its day ----
+  "MISSIONMARK label=race25-late ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?Load classified: early=PlainRewind refined=PlainRewind [\\s\\S]*?MISSIONMARK label=race25-rewound ut=219[0-9]{2}\\.",
+  "MISSIONMARK label=race25-late ut=[\\s\\S]*?\\[LiveOnlyIncome\\] Time-travel load kind=PlainRewind loadedUT=\\S+: kept 1 cheat row\\(s\\) after it, re-applied when the clock reaches them: FundsEarning@44[\\s\\S]*?MISSIONMARK label=race25-rewound ut=",
+  # ---- stock pays him both, and he shares them ----
+  "MISSIONMARK label=race25-rewound ut=[\\s\\S]*?Game state: MilestoneAchieved 'ReachedSpace'[\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit'[\\s\\S]*?MISSIONMARK label=race25-shared ut=",
+  "MISSIONMARK label=race25-rewound ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s[\\s\\S]*?MISSIONMARK label=race25-shared ut=",
+  # ---- both are his, each told once ----
+  "MISSIONMARK label=race25-rewound ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race25-shared ut=",
+  "MISSIONMARK label=race25-rewound ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race25-shared ut=",
+  "MISSIONMARK label=race25-rewound ut=[\\s\\S]*?listhandles kind=board count=2 [^\\n]* players=2 held=2\\s[\\s\\S]*?listhandles board player index=\\d id=p_1{32} name='Ana' [^\\n]* held=0\\s[\\s\\S]*?listhandles board player index=\\d id=p_2{32} name='Bob' [^\\n]* held=2\\s[\\s\\S]*?listhandles board row index=0 id=ReachedSpace holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*[\\s\\S]*?MISSIONMARK label=race25-shared ut=",
+  # ---- the mark is still there, later than his orbit ----
+  "racecommand status: [^\\n]* saveMark=(debug-progression@44[0-9.]+) debugCompleted=0\\s[\\s\\S]*?MISSIONMARK label=race25-late ut=[\\s\\S]*?racecommand status: [^\\n]* notScoring=false saveMark=\\1 debugCompleted=0\\s[\\s\\S]*?MISSIONMARK label=race25-shared ut=[\\s\\S]*?racecommand status: [^\\n]* notScoring=true saveMark=\\1 debugCompleted=0\\s[\\s\\S]*?MISSIONMARK label=race25-crossed ut=",
+  "MISSIONMARK label=race25-shared ut=[\\s\\S]*?listhandles kind=board count=2 [^\\n]* players=2 held=2\\s[\\s\\S]*?listhandles board row index=0 id=ReachedSpace holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*[\\s\\S]*?MISSIONMARK label=race25-crossed ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+  "\\[RaceSync\\] Message posted: [^\\n]*left the game",
+  "listhandles kind=rivals [^\\n]*lane=(?:no-race|stopped)",
+  "Time-travel load kind=PlainRewind loadedUT=\\S+: dropped [1-9]",
+  "FundsSpending NOT affordable",
+  "invokerewindtolaunch refused",
+  "\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit ",
+  "\\[RaceBoard\\] Holder changed: milestone=ReachedSpace [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=ReachedSpace ",
+]
+
+[runtime]
+budgetSeconds = 6600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

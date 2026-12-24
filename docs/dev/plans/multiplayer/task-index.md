@@ -434,7 +434,7 @@ went.
 | T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | M | T-48, T-59, T-19, T-30, R4-04, T-50, T-60 | - | T-20 (`kind=rivals` steps), R4-07 (holder-change line) | - | flight | - | 2 |
 | T-54 | Paired lanes in the parallel runner | M | T-03, T-06 | - | - | - | lanes (one pair) | - | merged #2685 |
 | T-55 | Race integration variants (lanes RCI-1 to RCI-9) | M | T-48, T-50, T-21, T-19 | - | T-20 | - | flight | - | 2 |
-| T-56 | Retake, no retakes, Re-Fly against a rival (stage S4) | M | T-53, R6-02, R4-07, T-20 | - | T-51 (the oracle, report-only once it exists) | - | flight | - | 3 |
+| T-56 | Retake, no retakes, Re-Fly against a rival (stage S4) | M | T-53, R6-02, R4-07, T-20 | - | T-51 (the oracle, report-only once it exists) | - | flight | - | 3 (in review, branch `mp/t-56-retake-lanes`; not flown) |
 | T-57 | Both careers to the Mun (stage S5) | S | T-49, T-50, T-51, T-56, R2-12, T-60 | - | R6-03 (the end-date step) | - | flight (about 2.24 h on two slots, whole machine) | - | 4 |
 | T-58 | True new race from the seam and an accept-by-type selector (optional) | S | T-50, R1-10, R1-11 | - | - | optional | flight | - | 2 |
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | S | T-03, T-05 | - | T-21 (chain facets) | - | no | - | merged #2672 |
@@ -1307,8 +1307,8 @@ rule after the end; a scripted player retakes by rewind and flies a Re-Fly again
 Exit proof: `NoRetakesTests` (R6-02); `RaceFinalTests` (R6-03, R6-04); `KeepRuleTests`
 (R3E-21); R6-11's generator-built tests; the changed-file scenario with the keep rule after the
 end date (T-37); `RaceMessagesTests` end rows (R6-08); lane RACE-14-scoring-marks with the
-header rows of R6-07 through `UiAction op=state` (T-40); lanes RCA-3r to RCA-3f and RCB-3r to
-RCB-3f (T-56, stage S4).
+header rows of R6-07 through `UiAction op=state` (T-40); lanes RACE-25, RACE-26 and RACE-27
+(T-56, stage S4).
 
 | Id | Title | Wave |
 |---|---|---|
@@ -1316,7 +1316,7 @@ RCB-3f (T-56, stage S4).
 | R6-02 | No retakes | merged #3568 |
 | R6-03 | The end date and the final board | merged #3568 |
 | R6-04 | Arrived late | merged #3574 |
-| T-56 | Retake, no retakes, Re-Fly against a rival (stage S4) | 3 |
+| T-56 | Retake, no retakes, Re-Fly against a rival (stage S4) | in review; not flown |
 | R6-07 | The window at the end and its header | merged #3568 |
 | R6-08 | End-of-race messages | merged #3568 |
 | R6-11 | No retakes and the end date on generator-bu... | merged #3582 |

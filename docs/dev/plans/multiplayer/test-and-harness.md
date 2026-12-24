@@ -1951,6 +1951,22 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
 - **Registers:** catalog, D19 `retake`, `no-retakes`, `refly`, status, tag `race`.
 - **Size:** M. **Depends on:** T-53, R6-02, R4-07, T-20. **PC:** yes.
 - **Risk:** medium; the rewind and the Re-Fly are the paths most likely to find a defect.
+- **As built (2026-12-24, branch `mp/t-56-retake-lanes`), what changed from the plan:**
+  - Three single lanes and not six stages of the campaign: `RACE-25-retake-by-rewind`,
+    `RACE-26-no-retakes-rewind` and `RACE-27-refly-seen-by-rival`. The rival's side of the first two is
+    a committed folder, so only the player who goes back has to fly.
+  - Around Kerbin and not around the Mun: the rows are ReachedSpace and Kerbin/Orbit, with RCB-1's ship and
+    mission (16 minutes and not 30). The rewind, the dates and the rule are the same code for every row.
+  - RACE-25 flies against `flown-orbit`, the folder RCA-1 left. Bob's clock is past Ana's orbit when he
+    goes back. The funds of the debug menu are given after her orbit and not between, so the save's mark is
+    read three times: before the rewind, after his orbit (kept, and not counting yet) and once the clock
+    is past it again.
+  - RACE-26 needs a folder of its own, `campaign-noretakes`: a race has one house rule for good, and a
+    flight with the mark "test tools" cannot show "seen first" (only a date that scores is marked), so
+    Ana's flight there is built and clean.
+  - RACE-27 is seam-only, on CS Flea Probe's pad split: Ana's save, Cora's save (she joins in the lane),
+    Ana's again and Cora's again. A Re-Fly is started from the flight scene, as the `InvokeRewind` verb wants.
+  - Dry-checked by `RaceRetakeLaneLogTests`, with the exchange, the board and the driver's "re-fly" hold.
 
 ### T-57 Both careers to the Mun (stage S5)
 
@@ -2101,9 +2117,9 @@ The schedule is the knob (design 15.10: "difficulty is the schedule"). A Kerbin 
 |---|---|---|---|---|---|
 | ReachedSpace, Kerbin/Orbit | CS-4 | B (2), A (3) | B | the first change of hands; A sees "B took" on its next sync | RCA-1, RCB-1, RCA-2 (T-53) |
 | Mun/Flyby | CS-5 | A (5), B (7) | A | the holder swings back | RCA-2, RCB-2 (T-57) |
-| Mun/Orbit | CS-6 | A (9); B on day 10 rewinds to a day-8 launch and re-flies | B, by rewind | retake by rewind (RW-15's shape on a ladder row) | RCA-3r, RCB-3r (T-56) |
-| Mun/Orbit, a second race with `noRetakes = on` | CS-6 | as above | A (B "seen first") | no retakes | RCA-3n, RCB-3n (T-56) |
-| Mun/ReturnFromOrbit | CS-6 | B opens a Re-Fly of the return after A's sync | by dates | nothing exported during a Re-Fly; a merge replaces a shared flight | RCB-3f, RCA-3f (T-56) |
+| Mun/Orbit | CS-6 | A (9); B on day 10 rewinds to a day-8 launch and re-flies | B, by rewind | retake by rewind (RW-15's shape on a ladder row) | RACE-25 (T-56) |
+| Mun/Orbit, a second race with `noRetakes = on` | CS-6 | as above | A (B "seen first") | no retakes | RACE-26 (T-56) |
+| Mun/ReturnFromOrbit | CS-6 | B opens a Re-Fly of the return after A's sync | by dates | nothing exported during a Re-Fly; a merge replaces a shared flight | RACE-27 (T-56) |
 | Mun/Landing, surface EVA and flag, Mun/ReturnFromSurface | CS-7 | A only (B stops at CS-6c) | A | a rival flag and leftover; keeps B off the flakiest stage | RCA-5 (T-57) |
 
 T-57's full race, KSC-only stages folded into the next flight lane: RCA-1 (CS-4, day 3),
@@ -2186,7 +2202,7 @@ in every campaign stage.
 RF-21-refly-sibling-crosses-mun-soi, once listed here, is dropped: its host
 `gs2-orbital-stack` is a Sandbox save on `stock-minimal`, so it cannot carry a career race
 overlay, and no lane on a `cs-career` fixture re-flies a sibling across an SOI. Re-Fly against
-a rival stays covered by RCI-3, RCI-4 and T-56's `RCB-3f` / `RCA-3f`.
+a rival stays covered by RCI-3, RCI-4 and T-56's RACE-27.
 
 ### Blockers and the task that removes each
 
@@ -2340,7 +2356,8 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
 | RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | 63 s | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
-| RCA-3r, RCB-3r, RCA-3n, RCB-3n, RCB-3f, RCA-3f | T-56 | operator | no (kRPC) | unestimated | Retake by rewind, no retakes, Re-Fly against a rival |
+| RACE-25-retake-by-rewind, RACE-26-no-retakes-rewind | T-56 | operator | no (kRPC) | about 1050 s and 950 s | A retake by rewind, and the same against No retakes |
+| RACE-27-refly-seen-by-rival | T-56 | operator | no (launch) | about 150 s | A Re-Fly of a shared flight, as the rival gets it |
 | RCA-1 to RCA-5, RCB-1 to RCB-5 (the full race) | T-57 | operator | no (kRPC) | 8076 s (2.24 h) on two slots to RCA-5's end, then RCB-5 | Both careers to the Mun under the board oracle |
 | RCA-0, RCB-0 (optional) | T-58 | operator | no | unestimated | A campaign from a race created by the seam |
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |

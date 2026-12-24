@@ -41,6 +41,8 @@ namespace Parsek.Tests.Generators
             // RCA-k and RCB-k, the race campaign: they say what its first folder, campaign-start, says.
             { "cs-career/slot0", () => Files(RaceFixtureFolders.CampaignStart(), 0) },
             { "cs-career/slot2", () => Files(RaceFixtureFolders.CampaignStart(), 2) },
+            // RACE-26: Bob's save of the same race with "No retakes".
+            { "cs-career-noretakes/slot2", () => Files(RaceFixtureFolders.CampaignNoRetakes(), 2) },
             // RACE-15: no part set but the base game's counts.
             { "sandbox/slot0", () => Files(Race("SANDBOX", true), 0) },
         };

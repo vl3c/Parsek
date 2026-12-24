@@ -27,7 +27,10 @@ namespace Parsek.Tests.Race
         private RaceSession session;
         private bool inFlight;
         private string career;
-        private readonly List<Recording> flown = new List<Recording>();
+        // What was flown in the save, and the rows of its ledger that a load brings back.
+        private List<Recording> flown = new List<Recording>();
+        private List<GameAction> rows = new List<GameAction>();
+        private readonly Dictionary<string, Action> otherSaves = new Dictionary<string, Action>();
 
         /// <summary>The lane's id; a class that plays several names each before its patterns are read.</summary>
         protected string Spec;
@@ -134,14 +137,48 @@ namespace Parsek.Tests.Race
             Assert.True(RaceJoinView.TryRead(RaceSharedFolder.Open(SharedPath), out view, out reason), reason);
             Assert.True(RaceJoinPlan.TryBuild(new RaceJoinRequest { DisplayName = name, StartOverPlayerId = startOver, SharedFolderPath = SharedPath, SaveName = saveName },
                 view, install, n => false, out plan, out reason), reason);
+            LeaveSave();
             boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
             link = plan.Link;
             save = saveName;
+            career = null;
+            flown = new List<Recording>();
+            rows = new List<GameAction>();
             var made = new DiskSave { Directory = SaveDirectory, BeforeStart = Load };
             Assert.True(ParsekRaceSetup.Run(plan, made, RaceSharedFolder.Open(SharedPath), out reason), reason);
             Scene(false, true);
             ParsekLog.Info(Seam, TestCommandNewGame.FormatCompleteLine(TestCommandRaceSetup.BuildCompletePayload(plan,
                 TestCommandNewGame.BuildCompletePayload(NewGameMode.Career, NewGamePreset.Normal, saveName, "SPACECENTER", 1, 25000, 0, 0)), 11.0));
+        }
+
+        private void LeaveSave()
+        {
+            if (save == null)
+                return;
+            LeaveScene();
+            session = null;
+            string wasSave = save, wasCareer = career;
+            RaceLink wasLink = link;
+            List<Recording> wasFlown = flown;
+            List<GameAction> wasRows = rows;
+            otherSaves[save] = () =>
+            {
+                save = wasSave;
+                career = wasCareer;
+                link = wasLink;
+                flown = wasFlown;
+                rows = wasRows;
+            };
+        }
+
+        /// <summary><c>LoadGame playerLoad=true</c> of the other save of the lane.</summary>
+        /// <param name="flight">Into the flight that save was left in, else the Space Center.</param>
+        protected void LoadOther(string name, bool flight = false)
+        {
+            LeaveSave();
+            boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
+            otherSaves[name]();
+            Scene(flight, true);
         }
 
         /// <summary>
@@ -188,6 +225,26 @@ namespace Parsek.Tests.Race
             Assert.True(Ledger.LoadFromNode(FixtureCorpus.LoadTextNode(Path.Combine(career, "Parsek", "GameState", "ledger.pgld"))));
             foreach (Recording rec in flown)
                 CommitFlown(rec);
+            foreach (GameAction row in rows)
+                Ledger.AddAction(row);
+        }
+
+        /// <summary>Stock pays the last hop for a milestone, as its commit books it.</summary>
+        protected void Reaches(string milestone, double ut)
+        {
+            Book(new GameAction { Type = GameActionType.MilestoneAchievement, MilestoneId = milestone, UT = ut, RecordingId = flown[flown.Count - 1].RecordingId });
+        }
+
+        /// <summary><c>KscAction action=cheat-currency pool=funds</c>: the row the debug menu leaves.</summary>
+        protected void CheatFunds(double ut)
+        {
+            Book(new GameAction { Type = GameActionType.FundsEarning, UT = ut, FundsAwarded = 60000, IncomeReason = LiveOnlyIncome.CheatReason });
+        }
+
+        private void Book(GameAction row)
+        {
+            rows.Add(row);
+            Ledger.AddAction(row);
         }
 
         /// <summary>With the hashes a load gives a recording that has none yet.</summary>
@@ -202,22 +259,27 @@ namespace Parsek.Tests.Race
 
         private void CommitFlown(Recording rec)
         {
-            var tree = new RecordingTree { Id = rec.TreeId, TreeName = rec.VesselName, RootRecordingId = rec.RecordingId };
+            RecordingTree tree = RecordingStore.CommittedTrees.Find(t => t.Id == rec.TreeId);
+            if (tree == null)
+            {
+                tree = new RecordingTree { Id = rec.TreeId, TreeName = rec.VesselName, RootRecordingId = rec.RecordingId };
+                RecordingStore.AddCommittedTreeInternal(tree);
+            }
             tree.AddOrReplaceRecording(rec);
-            RecordingStore.AddCommittedTreeInternal(tree);
             Commit(rec);
         }
 
         /// <summary><c>CommitTree</c>: a short hop is flown and committed.</summary>
         /// <param name="letGoOnThePad">It ends as a probe that was let go there: with an orbit of no size.</param>
-        protected void CommitHop(double startUT, bool letGoOnThePad = false)
+        /// <param name="sameMission">In the mission of the hop before it, as the flight a Re-Fly is merged with.</param>
+        protected void CommitHop(double startUT, bool letGoOnThePad = false, bool sameMission = false, int seconds = 5)
         {
             string id = "rec_" + flown.Count.ToString("x32");
             string file = Path.Combine(SaveDirectory, "Parsek", "Recordings", id);
             var rec = new Recording
             {
-                RecordingId = id, TreeId = "tree_" + flown.Count.ToString("x32"), VesselName = "Jumping Flea", ExplicitStartUT = startUT,
-                ExplicitEndUT = startUT + 5, MergeState = MergeState.Immutable,
+                RecordingId = id, TreeId = sameMission ? flown[flown.Count - 1].TreeId : "tree_" + flown.Count.ToString("x32"), VesselName = "Jumping Flea", ExplicitStartUT = startUT,
+                ExplicitEndUT = startUT + seconds, MergeState = MergeState.Immutable,
             };
             if (letGoOnThePad)
             {
@@ -227,7 +289,7 @@ namespace Parsek.Tests.Race
                 rec.TerminalOrbitInclination = 90.0973405621808;
                 rec.TerminalOrbitEpoch = rec.ExplicitEndUT;
             }
-            for (int i = 0; i <= 5; i++)
+            for (int i = 0; i <= seconds; i++)
                 rec.Points.Add(new TrajectoryPoint { ut = startUT + i, altitude = 70, bodyName = "Kerbin" });
             TrajectorySidecarV2.Write(file + ".prec", rec, 1);
             SnapshotSidecarCodec.Write(file + "_ghost.craft", VesselSnapshotBuilder.FleaRocket("Jumping Flea", "Jebediah Kerman", 7).Build());
@@ -388,11 +450,12 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary><c>RaceCommand action=status</c>.</summary>
-        protected void Status()
+        /// <param name="ut">The clock of the game.</param>
+        protected void Status(double ut = 0)
         {
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark,
                 RaceGate.IsRaceActive, RaceGate.CurrentReason, RaceGate.CurrentLink, session, session.Runtime.ReadStatus(false),
-                ParsekRaceBoot.OwnDisclosure(0))));
+                ParsekRaceBoot.OwnDisclosure(ut))));
         }
 
         /// <summary>
@@ -451,6 +514,12 @@ namespace Parsek.Tests.Race
                 ParsekLog.Info(RivalFlight.LogTag, string.Format("map vessel built player={0} rec={1} pid={2} place={3} body={4} ut={5:F1}",
                     flight.Header.PlayerId, flight.Header.RecordingId, 1000 + onMap.Count, place.PlaceKind, body, ut));
             return true;
+        }
+
+        /// <summary>A line of stock, of the recorder or of a verb that the stage does not play, as the game writes it.</summary>
+        protected void Typed(string tag, string text)
+        {
+            ParsekLog.Info(tag, text);
         }
 
         // ------------------------------------------------------------------ the lane's patterns

@@ -1,0 +1,78 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T18:30:00Z
+	frontierUT = 49560
+	LOOK
+	{
+		displayName = Ana
+		look = 0
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ana-orbit
+			tree = tree-ana-orbit
+			startUT = 43560
+			endUT = 49560
+			prec = 2d74f9aa6075becf
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ana-orbit
+			hash = 3eff429e4f24b2b7
+			proof = f2963d416904ef1c3d90eae1f82139dfffac28836e8ec68fc65d5a4adccb7882
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 43760
+			recordingId = ana-orbit
+			since = 1
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 43720
+			recordingId = ana-orbit
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ana-orbit
+			fromUT = 49560
+			untilUT = 
+			vtype = Probe
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ana-orbit
+			name = Ana Orbiter
+		}
+		MISSION
+		{
+			id = tree-ana-orbit
+			name = Ana Orbiter
+		}
+	}
+}
+// parsek-proof 1017 61ef597dcdb6884613cab59117f15b33abfbf5a1f66589a03220203bdd618e16
