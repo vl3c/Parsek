@@ -106,7 +106,7 @@ namespace Parsek.Tests
         [InlineData("duna-direct-landing-recorded", -1, -1, -1, -1, 21, null)]
         [InlineData("duna-one-recorded", -1, -1, -1, -1, 21, null)]
         [InlineData("eve3-landing-stock", 129, 11, 30, 30, 19, null)]
-        [InlineData("moho-orbit-recorded", 104, 38, 68, 12, 10, null)]
+        [InlineData("moho-orbit-recorded", 104, 38, 66, 2, 6, null)]
         [InlineData("eeloo-orbit-recorded", 169, 10, 52, 39, 14, null)]
         [InlineData("jool-orbit-recorded", -1, -1, -1, -1, 16, null)]
         [InlineData("dres-orbit-recorded", 119, 39, -1, -1, 6, "18 departure-vinf-latitude")]

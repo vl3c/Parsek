@@ -427,7 +427,8 @@ namespace Parsek.Tests
             "duna-ike-recorded-replay-scope ccb5e4af ELIGIBLE",
             "duna-long-park-landing-recorded 5d738093 ELIGIBLE",
             "duna-one-recorded 1ccdb192 ELIGIBLE",
-            "duna-park-recorded ced78481 solar-park",
+            "duna-park-recorded ced78481 ELIGIBLE",
+            "duna3-landing-stock 3b58b100 ELIGIBLE",
             "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",
             "eve-gilly-recorded 16af6b5e launch-moon", // 54 minutes inside the Mun's SOI on the way out
             "eve-orbit-recorded 16af6b5e launch-moon", // the same flight
@@ -442,16 +443,19 @@ namespace Parsek.Tests
             "jool-tour-recorded 6ec68e87 ELIGIBLE",
             "jool-tylo-recorded 6ec68e87 ELIGIBLE",
             "jool-vall-recorded 6ec68e87 ELIGIBLE",
+            "kerbin-return-recorded 6c0002fe ELIGIBLE", // leaves Jool
             "minmus-duna-recorded d06940fe launch-moon", // straight from Minmus
             "minmus-ground-duna-recorded 6a3e28e5 launch-moon", // from the ground of Minmus
             "minmus-kpark-duna-recorded 3f264913 launch-moon", // started at Minmus, went by a Kerbin park
             "moho-orbit-recorded da917056 ELIGIBLE",
+            "moho2-landing-stock c173a690 ELIGIBLE",
             "mun-duna-recorded 8ce4f418 launch-moon", // straight from the Mun
         };
 
-        /// <summary>The committed fixtures with a mission whose departures may turn.</summary>
+        /// <summary>The committed fixtures with a mission that leaves Kerbin and whose departures may turn.</summary>
         internal static IEnumerable<string> EligibleFixtures()
-            => Census.Where(r => r.EndsWith(" ELIGIBLE", StringComparison.Ordinal)).Select(r => r.Split(' ')[0]).Distinct();
+            => Census.Where(r => r.EndsWith(" ELIGIBLE", StringComparison.Ordinal)
+                && !r.StartsWith("kerbin-return-recorded ", StringComparison.Ordinal)).Select(r => r.Split(' ')[0]).Distinct();
 
         /// <summary>
         /// Every re-aimed unit the committed fixtures build, with its departure turn decision and the
@@ -462,6 +466,7 @@ namespace Parsek.Tests
         public void EveryCommittedReaimUnit_DepartureTurnDecision_IsPinned_AndLoggedOnce()
         {
             var rows = new List<string>();
+            using (new StockReaimBodies())
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 OptimizerRepeatPassSweepTests.Reset();
@@ -493,7 +498,7 @@ namespace Parsek.Tests
                     string line = Assert.Single(lines);
                     Assert.Contains("[INFO][Reaim]", line);
                     Assert.Contains(plan.DepartureTurnEligible
-                        ? "departure turn ELIGIBLE (Kerbin->"
+                        ? "departure turn ELIGIBLE (" + plan.LaunchBody + "->"
                         : "departure turn not eligible reason=" + plan.DepartureTurnDecline + " ", line);
                     rows.Add(fx + " " + tree.Id.Substring(0, 8) + " " + (plan.DepartureTurnDecline ?? "ELIGIBLE"));
                 }

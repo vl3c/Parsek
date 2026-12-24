@@ -13,9 +13,7 @@ namespace Parsek
         /// arrival, the holds and the launch side are settled, and a loop that cannot must keep today's clock
         /// and segments bit for bit, so the unit is first worked out unseen on copies of the values
         /// <see cref="ApplyReaim"/> would move and read there. One Info line per build of such a flight says
-        /// what was decided and why; no other flight is touched. Only a loop switched on since the true transfer
-        /// windows (<see cref="Mission.LoopFliesTrueWindows"/>) is asked: an older loop is under way on today's
-        /// clock, and a supply route has announced its deliveries on it. Changes nothing itself.
+        /// what was decided and why; no other flight is touched. Changes nothing itself.
         /// </summary>
         private static bool KeepsFirstLeg(
             Mission mission, MissionStructure structure, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo,
@@ -26,15 +24,9 @@ namespace Parsek
             double phaseAnchorUT, double effectiveCadence, double effectiveOverlapCadence)
         {
             if (KeptFirstLeg.OffForTesting || !OrbitDepartureTurn.IsSwitchOn || forceFaithful
-                || !TryFindKeptFirstLeg(committed, memberIndices, bodyInfo, out KeptFirstLeg found, out string foundId))
+                || !FindsKeptFirstLeg(committed, memberIndices, bodyInfo))
                 return false;
-            if (!mission.LoopFliesTrueWindows)
-            {
-                if (!SuppressLogging)
-                    ParsekLog.Info("Reaim", KeptFirstLeg.FormatLoopLine(
-                        mission.Name, foundId, found, KeptFirstLeg.ReasonNotAsked, -1));
-                return false;
-            }
+            UnitTiming timing = default;
             MissionRelaunchSchedule relaunch = null;
             ReaimMissionPlan? plan = null;
             ReaimWindowPlanner.ReaimWindowSchedule? schedule = null;
@@ -52,7 +44,7 @@ namespace Parsek
             {
                 ApplyReaim(
                     mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode,
-                    false, true, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
+                    false, true, timing, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
                     ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, ref relaunch, ref plan,
                     ref schedule, ref cuts, ref hold, ref retimedForUT, ref launchHold, ref holdPeriod, ref holdUT, ref descent,
                     ref deorbitUT, ref descentEnd, ref descentDay, ref descentLoiter, ref descentShift, ref conicEnd,
@@ -60,7 +52,7 @@ namespace Parsek
                 if (plan.HasValue)
                     plan = StampDepartureTurn(
                         mission, tree, committed, memberIndices, departureExtraction, bodyInfo, plan.Value,
-                        transferMember, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, schedule, launchHold);
+                        transferMember, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, schedule, launchHold, timing);
             }
             // Another member flew an ordinary transfer: that one is aimed, as today.
             if (!plan.HasValue || plan.Value.KeptLeg == null)
@@ -92,21 +84,16 @@ namespace Parsek
         internal static List<GhostPlaybackLogic.LoopCut> OutsideTheStay(List<GhostPlaybackLogic.LoopCut> cuts, KeptFirstLeg leg)
             => leg == null ? cuts : cuts.FindAll(c => !(c.EndUT > leg.ExitUT && c.StartUT < leg.BurnUT));
 
-        private static bool TryFindKeptFirstLeg(
-            IReadOnlyList<Recording> committed, List<int> memberIndices, IBodyInfo bodyInfo,
-            out KeptFirstLeg leg, out string recordingId)
+        private static bool FindsKeptFirstLeg(
+            IReadOnlyList<Recording> committed, List<int> memberIndices, IBodyInfo bodyInfo)
         {
-            leg = null;
-            recordingId = null;
             for (int m = 0; m < memberIndices.Count; m++)
             {
                 int index = memberIndices[m];
                 Recording r = index >= 0 && index < committed.Count ? committed[index] : null;
                 if (r?.OrbitSegments == null || r.OrbitSegments.Count == 0)
                     continue;
-                leg = ReaimClassifier.Classify(r.OrbitSegments, bodyInfo, keepFirstLeg: true).KeptLeg;
-                recordingId = r.RecordingId;
-                if (leg != null)
+                if (ReaimClassifier.Classify(r.OrbitSegments, bodyInfo, keepFirstLeg: true).KeptLeg != null)
                     return true;
             }
             return false;

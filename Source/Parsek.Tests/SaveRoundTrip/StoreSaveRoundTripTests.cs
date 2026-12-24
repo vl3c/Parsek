@@ -128,7 +128,9 @@ namespace Parsek.Tests.SaveRoundTrip
                             "RouteCarriesLaunchChain", "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred",
                             "RouteLadderBuildUT")
                         .NotPersisted("supply route launched from the ground, set by BuildMission on a route-owned Mission that is never stored",
-                            "RouteLaunchesFromGround"),
+                            "RouteLaunchesFromGround")
+                        .NotPersisted("clock the route's cursors count, copied from the route by BuildMission on a route-owned Mission that is never stored",
+                            "EarlierCadenceSeconds", "EarlierPhaseAnchorUT"),
                 },
             },
             new StoreCase

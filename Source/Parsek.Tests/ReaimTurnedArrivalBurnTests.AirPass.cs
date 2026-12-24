@@ -78,9 +78,19 @@ namespace Parsek.Tests
             logLines.Clear();
             var mission = new Mission("m-air", tree.Id, "Aerocapture")
             { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
-            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), TransitedBodyRotationMode.Loose, false,
-                out GhostPlaybackLogic.LoopUnit built));
+            GhostPlaybackLogic.LoopUnit built;
+            // On the true windows this landing's wait needs all six revolutions, so nothing is cut: on whole days
+            // it has the cut parking orbit these tests are about.
+            MissionLoopUnitBuilder.KeepsWholeDaysForTesting = flight == AirFlight.ParkThenLands;
+            try
+            {
+                Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
+                    new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), TransitedBodyRotationMode.Loose, false, out built));
+            }
+            finally
+            {
+                MissionLoopUnitBuilder.KeepsWholeDaysForTesting = false;
+            }
             foreach (string l in logLines.Where(l => l.Contains("[Reaim]"))) output.WriteLine(l);
             foreach (Recording r in committed)
                 output.WriteLine(string.Format(IC, "row {0} {1:F0}..{2:F0} segs=[{3}] sections=[{4}] end={5}", r.RecordingId,

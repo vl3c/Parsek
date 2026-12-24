@@ -1,15 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Parsek.Logistics;
 using Parsek.Reaim;
 using Xunit;
 
 namespace Parsek.Tests
 {
     /// <summary>
-    /// How a loop knows it flies the true transfer windows (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): the optional
-    /// MISSION key written when the loop is switched on. A loop from before the key keeps the windows it flies.
+    /// The date a loop's launch timing counts from (Mission.LoopTrueWindowsFromUT): the switch-on, or the load
+    /// that first read an older loop, which finishes the run under way then (LoopTimingHandOverTests).
     /// </summary>
     [Collection("Sequential")]
     public class MissionTrueWindowsTests : IDisposable
@@ -34,80 +33,78 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SwitchingALoopOn_AsksForTheTrueWindows_AndTheSaveKeepsIt()
+        public void SwitchingALoopOn_StampsTheDate_AndTheSaveKeepsIt()
         {
             var m = new Mission("m", "t", "Duna run");
-            Assert.False(m.LoopFliesTrueWindows);
             Assert.Null(Saved(m).GetValue("loopTrueWindowsFromUT"));
             const double ut = 123456789.12345679;
             MissionStore.SetLoopEnabled(m, true, ut);
-            Assert.True(m.LoopFliesTrueWindows);
+            Assert.Equal(ut, m.LoopTrueWindowsFromUT);
             Mission back = Mission.Load(Saved(m));
-            Assert.True(back.LoopFliesTrueWindows);
             Assert.Equal(ut, back.LoopTrueWindowsFromUT);
             Assert.Empty(back.UnknownValues);
             Assert.Single(Saved(back).GetValues("loopTrueWindowsFromUT"));
-            Assert.True(m.Clone("copy").LoopFliesTrueWindows);
+            Assert.Equal(ut, m.Clone("copy").LoopTrueWindowsFromUT);
         }
 
-        // catches: an existing loop that jumps to other launch times on load.
+        // The first load that reads a loop from before the date gives it the clock, once: the next load of
+        // the save it then writes keeps it, however much later.
+        // catches: a run under way cut short on every load, and a hand-over that moves with each one.
         [Fact]
-        public void ALoopSavedBeforeTheKey_KeepsItsWindows_AndItsSavedBytes()
+        public void ALoopSavedBeforeTheDate_GetsTheClockOfTheFirstLoad_Once()
         {
             var node = new ConfigNode("MISSION");
-            var m = new Mission("m", "t", "Duna run") { LoopPlayback = true, LoopAnchorUT = 5000.0 };
-            m.Save(node);
-            Assert.Null(node.GetValue("loopTrueWindowsFromUT"));
-            Mission back = Mission.Load(node);
-            Assert.True(back.LoopPlayback);
-            Assert.False(back.LoopFliesTrueWindows);
-            Assert.Equal(node.ToString(), Saved(back).ToString());
-            // Switched off and on again, it is a new loop.
-            MissionStore.SetLoopEnabled(back, false, 6000.0);
-            Assert.False(back.LoopFliesTrueWindows);
-            MissionStore.SetLoopEnabled(back, true, 7000.0);
-            Assert.True(back.LoopFliesTrueWindows);
+            new Mission("m", "t", "Duna run") { LoopPlayback = true, LoopAnchorUT = 5000.0 }.Save(node);
+            Mission m = Mission.Load(node);
+            Assert.True(double.IsNaN(m.LoopTrueWindowsFromUT));
+            var off = new Mission("off", "u", "not looping") { LoopAnchorUT = 5000.0 };
+            Store(m, off);
+            Assert.Equal(0, MissionStore.RestampLoopsAheadOfClock(9000.0, false, "test"));
+            Assert.Equal(9000.0, m.LoopTrueWindowsFromUT);
+            Assert.Equal(5000.0, m.LoopAnchorUT);
+            Assert.True(double.IsNaN(off.LoopTrueWindowsFromUT));
+
+            Mission later = Mission.Load(Saved(m));
+            Store(later);
+            Assert.Equal(0, MissionStore.RestampLoopsAheadOfClock(12000.0, false, "test"));
+            Assert.Equal(9000.0, later.LoopTrueWindowsFromUT);
         }
 
         // An older build carries the key along and writes its own anchor when the loop is switched on again
-        // there; the loop it then flies is the whole-day one, so that one is kept.
+        // there: that run was started on the older clock.
         [Fact]
-        public void ALoopAnOlderBuildSwitchedOnAgain_IsAnOldLoop()
+        public void ALoopAnOlderBuildSwitchedOnAgain_IsStampedAnew()
         {
             var m = new Mission("m", "t", "Duna run");
             MissionStore.SetLoopEnabled(m, true, 1000.0);
             ConfigNode node = Saved(m);
             node.SetValue("loopAnchorUT", "2000");
-            Assert.False(Mission.Load(node).LoopFliesTrueWindows);
+            Mission back = Mission.Load(node);
+            Store(back);
+            MissionStore.RestampLoopsAheadOfClock(3000.0, false, "test");
+            Assert.Equal(new[] { 2000.0, 3000.0 }, new[] { back.LoopAnchorUT, back.LoopTrueWindowsFromUT });
         }
 
-        // An F9, a revert or a rewind to before the switch-on moves the loop's start back with the clock.
-        // catches: the loop dropping to an old loop's look (its cadence and its copies change) after an F9.
+        // An F9, a revert or a rewind to before the switch-on moves the loop's start back with the clock, and
+        // one to between the switch-on and the hand-over moves the hand-over alone.
         [Fact]
-        public void ALoopWhoseStartGoesBackWithTheClock_KeepsItsWindows()
+        public void TheDatesOfALoop_GoBackWithTheClock()
         {
             var now = new Mission("now", "a", "new loop");
             var old = new Mission("old", "b", "old loop") { LoopPlayback = true, LoopAnchorUT = 5000.0 };
-            var ahead = new Mission("ahead", "c", "on again in an older build")
-                { LoopPlayback = true, LoopAnchorUT = 5000.0, LoopTrueWindowsFromUT = 4000.0 };
             var before = new Mission("before", "d", "ticked before the clock");
+            var handed = new Mission("handed", "e", "handed over after the clock")
+                { LoopPlayback = true, LoopAnchorUT = 3000.0, LoopTrueWindowsFromUT = 6000.0 };
             MissionStore.SetLoopEnabled(now, true, 5000.0);
             MissionStore.SetLoopEnabled(before, true, 3000.0);
-            Store(now, old, ahead, before);
-            Assert.Equal(3, MissionStore.RestampLoopsAheadOfClock(4700.0, false, "test"));
-            Assert.Equal(new[] { 4700.0, 4700.0, 4700.0, 3000.0 },
-                new[] { now, old, ahead, before }.Select(m => m.LoopAnchorUT));
-            Assert.Equal(new[] { true, false, false, true },
-                new[] { now, old, ahead, before }.Select(m => m.LoopFliesTrueWindows));
-            Assert.Null(Saved(old).GetValue("loopTrueWindowsFromUT"));
-            // Every other way a loop is carried on keeps it too.
-            Assert.True(Mission.Load(Saved(now)).LoopFliesTrueWindows);
-            Assert.True(now.Clone("copy").LoopFliesTrueWindows);
-            MissionStore.RenameMission(now, "renamed");
-            Assert.True(now.LoopFliesTrueWindows);
+            Mission[] all = { now, old, before, handed };
+            Store(all);
+            Assert.Equal(2, MissionStore.RestampLoopsAheadOfClock(4700.0, false, "test"));
+            Assert.Equal(new[] { 4700.0, 4700.0, 3000.0, 3000.0 }, all.Select(m => m.LoopAnchorUT));
+            Assert.Equal(new[] { 4700.0, 4700.0, 3000.0, 4700.0 }, all.Select(m => m.LoopTrueWindowsFromUT));
             // A rewatch goes back on purpose and moves nothing.
             Assert.Equal(0, MissionStore.RestampLoopsAheadOfClock(1000.0, true, "test"));
-            Assert.True(now.LoopFliesTrueWindows);
+            Assert.Equal(new[] { 4700.0, 4700.0, 3000.0, 4700.0 }, all.Select(m => m.LoopTrueWindowsFromUT));
         }
 
         private static void Store(params Mission[] all)
@@ -131,24 +128,21 @@ namespace Parsek.Tests
             Assert.Equal(pad.DeltaSeconds + 0.001, now.DeltaSeconds, 6);
         }
 
-        // catches: a supply route whose deliveries move, and a loop that keeps its old unit after the switch.
         [Fact]
-        public void ARoutesOwnMission_NeverAsks_AndTheBuilderSeesTheKey()
+        public void TheBuildersSignature_MovesWithTheHandOver_AndOnlyThen()
         {
-            Mission route = RouteBackingMission.BuildMission(
-                new Route { Id = "r", BackingMissionTreeId = "t", LoopAnchorUT = 1000.0 }, 1000.0);
-            Assert.NotNull(route);
-            Assert.True(double.IsNaN(route.LoopTrueWindowsFromUT));
-            Assert.False(route.LoopFliesTrueWindows);
-
             string Signature(Mission m) => MissionLoopUnitBuilder.BuildSignature(
                 new List<Mission> { m }, new List<RecordingTree>(), new List<Recording>(), 30.0);
             var a = new Mission("m", "t", "x") { LoopPlayback = true, LoopAnchorUT = 1000.0 };
             string before = Signature(a);
             a.LoopTrueWindowsFromUT = 1000.0;
-            Assert.NotEqual(before, Signature(a));
-            a.LoopTrueWindowsFromUT = 999.0;
             Assert.Equal(before, Signature(a));
+            a.LoopTrueWindowsFromUT = 2000.0;
+            string handed = Signature(a);
+            Assert.NotEqual(before, handed);
+            a.EarlierCadenceSeconds = 10.0;
+            a.EarlierPhaseAnchorUT = 20.0;
+            Assert.NotEqual(handed, Signature(a));
         }
     }
 }

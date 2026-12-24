@@ -357,72 +357,7 @@ namespace Parsek
         /// infinity) falls back to the anchor itself.
         /// </summary>
         internal static double ComputeNextRelaunchUT(GhostPlaybackLogic.LoopUnit unit, double nowUT)
-        {
-            // Zero-drift: a scheduled unit relaunches at NON-UNIFORM UTs, so the next relaunch is the
-            // schedule's next launch strictly after now (NaN if the safety cap was reached - the cell
-            // then reads "not aligned"). The uniform phaseAnchor + n*cadence below would be wrong for a
-            // non-uniform schedule.
-            if (unit.RelaunchSchedule != null)
-                return unit.RelaunchSchedule.NextLaunchAfter(nowUT);
-
-            double anchor = unit.PhaseAnchorUT;
-            if (double.IsNaN(anchor) || double.IsInfinity(anchor))
-                return double.NaN;
-
-            // A flight that starts at a moon launches at whole moon orbits, not on the even step.
-            if (unit.MoonLaunch != null)
-                return unit.MoonLaunch.NextLaunchUT(anchor, nowUT);
-
-            double span = GhostPlaybackLogic.PlayedSpanSeconds(unit);
-            // The engine overlaps the whole mission with itself when the overlap cadence is shorter
-            // than the span (relaunch on the overlap cadence); otherwise there is a single span
-            // instance that relaunches once per span-clock cadence. Mirror that exact choice.
-            double interval = unit.OverlapCadenceSeconds < span
-                ? unit.OverlapCadenceSeconds
-                : unit.CadenceSeconds;
-            if (double.IsNaN(interval) || double.IsInfinity(interval) || interval <= 0.0)
-                return anchor; // degenerate cadence: the anchor is the only launch we can name
-
-            // n = ceil((now - anchor) / interval), clamped at 0 so a future-snapped anchor (loop
-            // parked, now < anchor) reports the anchor itself rather than a negative cycle.
-            double n = System.Math.Ceiling((nowUT - anchor) / interval - 1e-9);
-            if (n < 0.0)
-                n = 0.0;
-            double next = anchor + n * interval;
-            // Floating-point guard: keep the result at or after now (and not a whole interval past).
-            if (next < nowUT - 1e-6)
-                next += interval;
-
-            // Per-loop launch alignment (borrow-at-launch / repay-at-SOI-exit + boundary-overlap launch render):
-            // when the unit's launch alignment is engaged the ghost launches delta_N EARLIER than the nominal
-            // window L_N (the launch-body rotates back under the recorded path), so the actual launch instant the
-            // engine RENDERS is L_N - ComputeBoundaryOverlapAdvanceSeconds(...): on an already-aligned (slack>0)
-            // loop this equals the OLD capped advance (no change); on a zero-slack residual-seam loop the boundary
-            // overlap uses the FULL raw delta (uncapped) - the launch realigns fully and the secondary renders, so
-            // the navigable warp-to must point at the EARLIER (uncapped) launch the ghost actually lifts off at.
-            // Using the capped advance here would point a few hours too LATE on the engaged loops (the cap-truncated
-            // launch the engine no longer uses). This returns the ACTUAL launch instant L_N - boundaryOverlapAdvance:
-            // subtract the advance for window n; if that advanced launch already passed, fall forward to window n+1's
-            // advanced launch. The 15 s warp lead is NOT applied here - it is applied ONCE at the warp site by
-            // TimeJumpManager.ApplyJumpLead(relaunchUT, ...) in ShowMissionWarpToWindowConfirmation, so the warp lands
-            // the player on the pad just before lift-off (applying it here too would double-lead the warp ~30 s
-            // early). No-op when the launch alignment is not engaged (a degenerate T_sid yields delta_N == 0).
-            // PhaseAnchorUT / cadence / the window index are untouched (targeting is unchanged) - only the displayed
-            // launch time shifts.
-            if (unit.LaunchHoldEngaged)
-            {
-                long win = (long)System.Math.Round((next - anchor) / interval);
-                // Window 0 borrows from before the anchor, floored at the recorded span's end, the same
-                // advance the clock launches instance 0 with.
-                next -= GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, win, interval);
-                if (next < nowUT - 1e-6)
-                {
-                    double deltaNext = GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, win + 1, interval);
-                    next = anchor + (win + 1) * interval - deltaNext;
-                }
-            }
-            return next;
-        }
+            => GhostPlaybackLogic.NextLoopLaunchUT(unit, nowUT);
 
         /// <summary>
         /// The next-launch text for the four states (design doc UX); the summary line shows it when

@@ -53,9 +53,9 @@ namespace Parsek.Tests
                 .Select(m => Regex.Replace(m.Groups[1].Value, @"\\(.)", "$1")).ToList();
         }
 
-        // trueWindows: the loop as a lane switches it on (MissionConfig loop=true), not as an older save holds it.
+        // The loop as a lane switches it on. earlierRules: the clock a loop from before 1.0.6 had.
         internal static GhostPlaybackLogic.LoopUnit Unit(string fixture, double loopAnchorUT, out Recording transfer,
-            Action<Recording> edit = null, bool trueWindows = false)
+            Action<Recording> edit = null, bool earlierRules = false)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -73,13 +73,15 @@ namespace Parsek.Tests
                 {
                     LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0,
                 };
-                if (loopAnchorUT > 0.0)
-                    mission.LoopAnchorUT = loopAnchorUT;
-                if (trueWindows)
-                    mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = Math.Max(1.0, loopAnchorUT);
-                if (MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
-                        new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true), TransitedBodyRotationMode.Loose, false,
-                        out GhostPlaybackLogic.LoopUnit unit) && unit.IsReaim)
+                mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = Math.Max(1.0, loopAnchorUT);
+                var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
+                GhostPlaybackLogic.LoopUnit unit;
+                if ((earlierRules
+                        ? MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                            mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit)
+                        : MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                            mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit))
+                    && unit.IsReaim)
                 {
                     transfer = committed[unit.TransferMemberIndex];
                     return unit;
@@ -125,7 +127,7 @@ namespace Parsek.Tests
             List<string> required = Patterns(spec, "required"), forbidden = Patterns(spec, "forbidden");
             using (new StockReaimBodies())
             {
-                GhostPlaybackLogic.LoopUnit unit = Unit(fixture, loopAnchorUT, out Recording transfer, trueWindows: SwitchesTheLoopOn(spec));
+                GhostPlaybackLogic.LoopUnit unit = Unit(fixture, loopAnchorUT, out Recording transfer);
                 List<string> engaged = required.Where(p => p.StartsWith("departure turn engaged ", StringComparison.Ordinal)).ToList();
                 Assert.Equal(windows, engaged.Count);
                 // The arrival's own lines: one arc or two, and the turn the first solve printed.
@@ -196,7 +198,7 @@ namespace Parsek.Tests
             string spec = ReadSpec(specName);
             Assert.True(SwitchesTheLoopOn(spec));
             lines.Clear();
-            Unit(fixture, loopAnchorUT, out _, trueWindows: true);
+            Unit(fixture, loopAnchorUT, out _);
             // The piece count is the game's alone: its load adds a one-point row this one does not (V3L2's header).
             List<string> pins = Patterns(spec, "required").Where(p => (p.Contains("MissionLoopUnit: ") && !p.Contains("later pieces")) || p.StartsWith("synodic=", StringComparison.Ordinal)
                 || p.StartsWith("cadence=", StringComparison.Ordinal)).ToList();
@@ -253,7 +255,7 @@ namespace Parsek.Tests
             string spec = ReadSpec("V3L-eve3-landing-loop.toml");
             using (new StockReaimBodies())
             {
-                GhostPlaybackLogic.LoopUnit unit = Unit("eve3-landing-stock", 149661400.0, out Recording transfer, trueWindows: SwitchesTheLoopOn(spec));
+                GhostPlaybackLogic.LoopUnit unit = Unit("eve3-landing-stock", 149661400.0, out Recording transfer);
                 double Live(int window, double loopUT)
                 {
                     double from = unit.ReaimSchedule.Value.DepartureUTForWindow(window) + 1.0;

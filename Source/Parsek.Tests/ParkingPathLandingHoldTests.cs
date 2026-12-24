@@ -235,7 +235,7 @@ namespace Parsek.Tests
         {
             Landing l = Build(StockDunaOrbitPeriodSeconds, lowerOrbit: false);
             Assert.True(l.Unit.HasDescentTrigger);
-            Assert.Equal(17652.0, l.Unit.ArrivalHoldSeconds, 0);
+            Assert.Equal(27310.0, l.Unit.ArrivalHoldSeconds, 0);
             Assert.Equal(l.DunaDay, l.Unit.ArrivalAlignPeriodSeconds);
             Assert.Single(l.Unit.LoiterCuts);
             Assert.DoesNotContain(logLines, x => x.Contains("arrival hold given up"));
