@@ -27,7 +27,7 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
   orbits stands almost upright when they are half a lap apart. The bend counts as a corner and as speed
   that does not fit, like an edge. It is up to about 6 degrees on the way to Moho, else 0 to 4.
 - **What ties a piece to a time**: the ground it takes off from or lands on (the planet's, or a moon's
-  own), the moons it goes to or passes, later the stations it docks with. Turned by `psi`, each has to stand
+  own), the moons it goes to or passes, the stations it leaves or docks with ("Docks" below). Turned by `psi`, each has to stand
   `psi` further round than it did. For ground that is `t = tRecorded + psi / 360 * day`, whole days
   free, the day negative on a body that spins backwards. A moon is read at its real place at `t`, because
   some moon orbits are stretched or tilted. The ground is exact or the launch is not offered; what a moon
@@ -65,8 +65,30 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
 
 The ship may have come with another: a stage that flies home from Duna has the flight there before it, and the one it left
 stays in its piece, though its recording goes on. Refused, with one log line, and played as today: two ships of the mission that are on the arcs
-at once (coverage case 3, line 9), a dock in a piece (needs the station tie, which routes need: next after the
-loops fly), a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
+at once (coverage case 3, line 9), a dock that "Docks" below leaves out, a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
+
+### Docks
+
+A station the flight leaves, or docks with round a planet, is a tie like the ground: exact, or the launch is not offered.
+`MissionLoopUnitBuilder.TourStations.cs` reads it with the readers the flights between two planets have
+(`StationsAsFlown.DocksOf`, `TryReadStartStation`, `StationLap`), so which station counts is the same rule everywhere: a loop meets
+the real one while it is on its orbit and else goes on with a ghost of it, a route holds.
+
+- **The turn is about the station's own axis when the pole will not do.** Turned about the planet's pole, the way in follows a level
+  station; one on a tilted orbit it would miss. The whole piece is then turned about the normal of the station's orbit
+  (`TourPiece.Axis`): the station stands `psi` further round its own orbit at `t = tRecorded + psi / 360 * lap`, laps free. What this
+  tips the way in and out by is a corner at the edges, counted like any other.
+- **Docking and undocking are two ties of one station**, so the time between them is as recorded and a stay is chosen only before
+  or after it. A base on the ground needs no tie of its own: the ground of the landing holds it.
+- **The last stretch** before each dock and the first after an undock are drawn against the live station
+  (`ApproachesOfTheTour`, `GuideOntoTheStation`), as in every other loop.
+- **A station that is pushed** changes the launches after the run under way, never that run: launches that have left are kept by
+  flight, whatever the stations do since (`toursFlown`, `TourLaunches`), and the search goes on after them. After a load the
+  launches are searched again from the start of the loop, so a run under way at the save is drawn as if the station had
+  always been where it is now.
+- **Left out**, each with one log line, and played as before: docked time taken out by a route's Trim; a station together with a
+  landing or another station in one piece, or one on a tilted orbit together with a moon (`a-station-and-more-in-one-piece`); a
+  station round the Sun (`a-station-round-no-planet`) or round a moon of a planet on the way.
 
 ## 2. The search, once per launch
 
@@ -178,7 +200,7 @@ code for a single transfer window runs. Readers ask one of three questions:
 | Are the body-fixed samples shifted by the launch's own turns? | `TakesLaunchCut`, `LaunchCutForCycle` |
 
 - **Who takes it**: the row `tour` of `MissionLoopUnitBuilder.LaunchMethods`, before the whole periods, which would time such a
-  flight by its first part alone. It refuses a flight between two planets and no further (`direct`) unless its path round the Sun was open, one that meets a station, a
+  flight by its first part alone. It refuses a flight between two planets and no further (`direct`) unless its path round the Sun was open, one with a dock it cannot time ("Docks"), a
   run that finishes on earlier rules and a "faithful" loop; those go on to the rows after it, as before.
 - **The launches found are shared** by every scene and window of the session, by flight, start and interval
   (`tourLaunches`). They are not saved: after a load they are searched again from the start of the loop, one after the other.
@@ -203,7 +225,9 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
 7. A moon of the first planet passed on the way out (`TourPlanTests.AMoonAtHome_IsMetOutOfItsLowOrbit`,
    `TourReplayTests.PastTheMun_EveryWindowHasALaunchThatMeetsIt`).
 
-After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); docks and routes.
+8. Docks, for loops and routes (`TourDockTests`, `ForgedMatrixTests`), lane `FFL-91`.
+
+After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); the docks left out in "Docks".
 
 ## 5. Measured
 
