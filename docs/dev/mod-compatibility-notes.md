@@ -510,6 +510,9 @@ Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), r
 
 **Status:** xUnit-proven (`WatchMountedCameraTests`), in-game cells `HullcamCameras` (2, FLIGHT, skip without the mod); lanes HUL-1, PP-51 and PP-52 on the `modded-parts` install, green 2026-12-24.
 
+## Cockpit mods in the cabin (IVA) view of a Watch
+Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
+
 ## Trajectories - off in Watch and Rewatch
 Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026-12-24 from its source (GPLv3: nothing of it is copied).
 
