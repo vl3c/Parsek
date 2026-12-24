@@ -48,6 +48,41 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>When launch <paramref name="launch"/> has played its recorded flight to the end, its
+        /// waits and cuts counted; NaN when there is no such launch. An early departure does not move it:
+        /// what it borrows is waited out on the way.</summary>
+        internal abstract double EndUT(long launch);
+
+        /// <summary>The launch up at <paramref name="ut"/> and by how much time it misses the station it
+        /// docks at: the one it is timed to, or the one its way back ends at
+        /// (<paramref name="laterDock"/>). False when the launch meets no station there, which costs
+        /// nothing to ask without a list.</summary>
+        internal virtual bool TryGetActiveStationLeftover(
+            double ut, bool laterDock, out long launch, out double leftoverSeconds)
+        {
+            launch = 0;
+            leftoverSeconds = double.NaN;
+            return false;
+        }
+
+        /// <summary>The real station the launches start from, with where the recording had it on its orbit
+        /// (<c>MissionRelaunchSchedule.TryGetLadderStartStation</c>). False without one.</summary>
+        internal virtual bool TryGetStartStation(out uint pid, out double biasSeconds, out double periodSeconds)
+        {
+            pid = 0u;
+            biasSeconds = periodSeconds = double.NaN;
+            return false;
+        }
+
+        /// <summary>
+        /// How much later than recorded the launch up at <paramref name="ut"/> plays recorded time
+        /// <paramref name="loopUT"/>, which is how long the planet has turned on under what is fixed to it.
+        /// 0 for a launch flown as recorded, unless <paramref name="onStationClock"/>: a ship drawn on a
+        /// station approach's clock is off its recorded place by the skew there too. Always 0 without a
+        /// list: there the shift belongs to each member (<c>LoopUnit.LaunchCutForCycle</c>).
+        /// </summary>
+        internal virtual double PlanetTurnSeconds(double ut, double loopUT, bool onStationClock) => 0.0;
+
         /// <summary>True when every launch is turned with the planet it starts from.</summary>
         internal virtual bool TurnsWithGround => false;
 
@@ -65,10 +100,14 @@ namespace Parsek
     internal sealed class ListedLaunches : LaunchTimings
     {
         private readonly MissionRelaunchSchedule schedule;
+        private readonly double spanStartUT;
+        private readonly double spanSeconds;
 
-        internal ListedLaunches(MissionRelaunchSchedule schedule)
+        internal ListedLaunches(MissionRelaunchSchedule schedule, double spanStartUT, double spanEndUT)
         {
             this.schedule = schedule;
+            this.spanStartUT = spanStartUT;
+            spanSeconds = spanEndUT - spanStartUT;
         }
 
         internal override bool IsListed => true;
@@ -92,6 +131,39 @@ namespace Parsek
             timing = default;
             return schedule.TryResolveActiveLaunch(ut, out _, out launch)
                 && schedule.TryGetLaunchTiming(launch, out timing);
+        }
+
+        internal override double EndUT(long launch)
+        {
+            if (!(spanSeconds > 0.0) || launch < 0 || !schedule.TryGetLaunchUT(launch, out double launchUT))
+                return double.NaN;
+            return launchUT + (schedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing)
+                ? GhostPlaybackLogic.EffectiveLaunchSpanSeconds(timing, spanSeconds) : spanSeconds);
+        }
+
+        internal override bool TryGetActiveStationLeftover(
+            double ut, bool laterDock, out long launch, out double leftoverSeconds)
+        {
+            leftoverSeconds = double.NaN;
+            return schedule.TryResolveActiveLaunch(ut, out _, out launch)
+                && (laterDock
+                    ? schedule.TryGetLaterStationLeftoverSeconds(launch, out leftoverSeconds)
+                    : schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds));
+        }
+
+        internal override bool TryGetStartStation(out uint pid, out double biasSeconds, out double periodSeconds)
+            => schedule.TryGetLadderStartStation(out pid, out biasSeconds, out periodSeconds);
+
+        internal override double PlanetTurnSeconds(double ut, double loopUT, bool onStationClock)
+        {
+            if (!schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch))
+                return 0.0;
+            bool retimed = schedule.LaunchRetimesCoast(launch);
+            if (!retimed && !onStationClock)
+                return 0.0;
+            double shift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
+                schedule, ut, launchUT, loopUT, spanStartUT);
+            return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
 
         internal override bool TurnsWithGround => schedule.TurnsWithGround;

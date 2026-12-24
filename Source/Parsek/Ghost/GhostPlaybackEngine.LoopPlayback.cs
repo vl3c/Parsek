@@ -241,7 +241,7 @@ namespace Parsek
                             state = null;
                             ghostActive = false;
                         }
-                        if (parentUnit.RelaunchSchedule == null)
+                        if (!parentUnit.Launches.IsListed)
                             launchCutUnit = parentUnit;
                         landingRiderBody = GhostPlaybackLogic.ResolveLandingTurnRiderBody(
                             parentUnit.ArrivalTurnSource, traj.RecordingId, parentCycle);

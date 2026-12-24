@@ -146,39 +146,12 @@ namespace Parsek
 
         /// <summary>
         /// The live UT at which cycle <paramref name="cycle"/> of the unit reaches the timing span's
-        /// end, the instant every fall past it starts. Mirrors the span clock
-        /// (<see cref="ComputeSpanLoopFrame"/>): the per-launch effective span of a schedule, the
-        /// compressed span plus that cycle's arrival hold otherwise; the launch alignment borrows and
-        /// repays inside the cycle, so it does not move this instant. False when the cycle has no
-        /// launch. Pure apart from the arrival hold's rate-limited diagnostics.
+        /// end (<see cref="LaunchTimings.EndUT"/>), the instant every fall past it starts. False when the
+        /// cycle has no launch. Pure apart from the arrival hold's rate-limited diagnostics.
         /// </summary>
         internal static bool TryComputeCycleSpanEndLiveUT(in LoopUnit unit, long cycle, out double liveUT)
         {
-            liveUT = double.NaN;
-            double span = unit.SpanEndUT - unit.SpanStartUT;
-            if (span <= 0.0 || cycle < 0)
-                return false;
-
-            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            if (schedule != null)
-            {
-                if (!schedule.TryGetLaunchUT(cycle, out double launchUT))
-                    return false;
-                double effSpan = span;
-                if (schedule.TryGetLaunchTiming(cycle, out LaunchTimingEntry timing))
-                    effSpan = EffectiveLaunchSpanSeconds(timing, span);
-                liveUT = launchUT + effSpan;
-                return true;
-            }
-
-            double cadence = UnitLaunchCadenceSeconds(unit);
-            ResolveSpanLoopHoldsAndSlack(
-                span, cadence, cycle, unit.PhaseAnchorUT, unit.SpanStartUT, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, out double compressedSpan, out double hold,
-                unit.ArrivalTurnSource);
-            liveUT = unit.PhaseAnchorForCycle(cycle) + cycle * cadence + compressedSpan + hold;
+            liveUT = unit.Launches.EndUT(cycle);
             return !double.IsNaN(liveUT) && !double.IsInfinity(liveUT);
         }
 

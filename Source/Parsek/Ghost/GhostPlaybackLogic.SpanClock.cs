@@ -256,10 +256,10 @@ namespace Parsek
                     : null;
                 arrivalTurnClocks = arrivalOrbitTurnOf != null || launchOrbitTurnOf != null
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
-                Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule)
+                Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule, spanStartUT, spanEndUT)
                     : MoonLaunch != null ? new MoonLaunches(MoonLaunch, phaseAnchorUT, cadenceSeconds)
                     : (LaunchTimings)new EvenLaunches();
-                (Launches as EvenLaunches)?.Bind(this);
+                (Launches as SteppedLaunches)?.Bind(this);
             }
 
             /// <summary>When this unit launches, whichever schedule times it. A new reader asks this,
@@ -1088,7 +1088,7 @@ namespace Parsek
         /// </summary>
         internal static double ComputeFirstLoopInstanceStartUT(in LoopUnit unit)
         {
-            if (!unit.LaunchHoldEngaged || unit.RelaunchSchedule != null)
+            if (!unit.LaunchHoldEngaged || unit.Launches.IsListed)
                 return unit.PhaseAnchorUT;
             double advance = ComputeFirstInstanceLaunchAdvanceSeconds(
                 unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT,
@@ -1111,7 +1111,7 @@ namespace Parsek
         /// </summary>
         internal static double ComputeLoopInstanceLaunchAdvanceSeconds(in LoopUnit unit, long instance, double cadence)
         {
-            if (!unit.LaunchHoldEngaged || unit.RelaunchSchedule != null)
+            if (!unit.LaunchHoldEngaged || unit.Launches.IsListed)
                 return 0.0;
             return instance <= 0
                 ? ComputeFirstInstanceLaunchAdvanceSeconds(
@@ -1735,21 +1735,13 @@ namespace Parsek
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit))
                 return 0.0;
-            MissionRelaunchSchedule sched = unit.RelaunchSchedule;
-            if (sched == null)
+            if (!unit.Launches.IsListed)
                 return unit.LaunchCutAt(currentUT)?.ForIndex(riderIndex >= 0 ? riderIndex : committedIndex)
                     .ShiftAt(loopUT) ?? 0.0;
-            if (!sched.TryResolveActiveLaunch(currentUT, out double launchUT, out long launchCycle))
-                return 0.0;
-            bool retimed = sched.LaunchRetimesCoast(launchCycle);
             // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),
             // so its body-fixed samples turn back by the skew on a launch flown as recorded too.
-            bool approachCarrier = unit.StationApproachOf(committedIndex) != null;
-            if (!retimed && !approachCarrier)
-                return 0.0;
-            double shift = ComputeScheduledBodyFixedShiftSeconds(
-                sched, currentUT, launchUT, loopUT, unit.SpanStartUT);
-            return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
+            return unit.Launches.PlanetTurnSeconds(
+                currentUT, loopUT, onStationClock: unit.StationApproachOf(committedIndex) != null);
         }
 
         /// <summary>
@@ -2621,12 +2613,12 @@ namespace Parsek
         /// one loop time, so the lead is what tells them apart. Pure.
         /// </summary>
         internal static LoopApproachTimeline ResolveLaunchApproachTimeline(
-            MissionRelaunchSchedule schedule, long cycleIndex, double currentUT, double launchUT,
+            LaunchTimings launches, double currentUT,
             double spanStartUT, double spanEndUT, double loopUT, double coastLeadSeconds = 0.0)
         {
-            if (schedule == null
-                || !schedule.TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
+            if (!launches.TryGetActiveTiming(currentUT, out long launch, out LaunchTimingEntry timing))
                 return LoopApproachTimeline.Recorded;
+            double launchUT = launches.LaunchUT(launch);
             double span = spanEndUT - spanStartUT;
             if (!(span > 0.0) || double.IsNaN(currentUT) || double.IsNaN(launchUT))
                 return LoopApproachTimeline.Recorded;
@@ -4249,7 +4241,7 @@ namespace Parsek
             in LoopUnit unit, double currentUT, double targetLoopUT, out double liveUT)
         {
             liveUT = double.NaN;
-            if (unit.RelaunchSchedule != null
+            if (unit.Launches.IsListed
                 || double.IsNaN(currentUT) || double.IsInfinity(currentUT)
                 || double.IsNaN(targetLoopUT) || double.IsInfinity(targetLoopUT))
                 return false;

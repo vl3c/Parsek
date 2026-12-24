@@ -45,6 +45,10 @@ namespace Parsek.Tests
                 Assert.Equal(n, launch);
                 Assert.True(G.TryComputeUnitLoopUT(unit, up, out _, out long cycle));
                 Assert.Equal(n, cycle);
+                // Played to the end when it says, waits and cuts counted: the clock is there then.
+                Assert.True(G.TryComputeUnitLoopUT(unit, t.EndUT(n) - 0.5, out double nearEnd, out cycle));
+                Assert.Equal(n, cycle);
+                Assert.Equal(unit.SpanEndUT - 0.5, nearEnd, 3);
             }
         }
 
@@ -71,8 +75,12 @@ namespace Parsek.Tests
 
             Agree(unit, s.LadderFirstCycle, 20);
             Assert.True(double.IsNaN(unit.Launches.LaunchUT(s.LadderFirstCycle - 1)));
+            Assert.True(double.IsNaN(unit.Launches.EndUT(s.LadderFirstCycle - 1)));
+            Assert.Equal(s.TryGetLadderStartStation(out uint pid, out double bias, out double period),
+                unit.Launches.TryGetStartStation(out uint startPid, out double startBias, out double startPeriod));
+            Assert.Equal((pid, bias, period), (startPid, startBias, startPeriod));
 
-            int timed = 0;
+            int timed = 0, asRecorded = 0;
             for (long n = s.LadderFirstCycle; n < s.LadderFirstCycle + 20; n++)
             {
                 bool expected = s.TryGetLaunchTiming(n, out LaunchTimingEntry entry);
@@ -81,8 +89,25 @@ namespace Parsek.Tests
                 Assert.Equal(n, launch);
                 Assert.Same(entry.Inserts, timing.Inserts);
                 timed += expected ? 1 : 0;
+
+                // The station error is this launch's own, and the planet has turned on by its waits.
+                double at = unit.Launches.LaunchUT(n), end = unit.Launches.EndUT(n) - 1.0;
+                Assert.Equal(s.TryGetStationLeftoverSeconds(n, out double leftover),
+                    unit.Launches.TryGetActiveStationLeftover(at + 1.0, false, out launch, out double got));
+                Assert.Equal(n, launch);
+                Assert.Equal(leftover, got);
+                double waited = end + 1.0 - at - (unit.SpanEndUT - unit.SpanStartUT);
+                Assert.Equal(waited, unit.Launches.PlanetTurnSeconds(end, unit.SpanEndUT - 1.0, false), 6);
+                if (s.LaunchRetimesCoast(n))
+                    continue;
+                // Flown as recorded: only a ship drawn beside the clock is off, by that much.
+                asRecorded++;
+                double loopUT = unit.SpanEndUT - 1.0;
+                Assert.Equal(0.0, unit.Launches.PlanetTurnSeconds(end, loopUT - 90.0, false));
+                Assert.Equal(90.0, unit.Launches.PlanetTurnSeconds(end, loopUT - 90.0, true), 6);
             }
             Assert.True(timed > 0);
+            Assert.Equal(20, timed + asRecorded);
         }
 
         // catches: the early departure of a held launch lost or taken off twice, and a moon launch put
@@ -104,6 +129,10 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(t.MinIntervalSeconds) && double.IsNaN(t.LaunchUT(-1)));
             Assert.False(t.TryGetActiveTiming(t.LaunchUT(3) + 1.0, out _, out _));
             Assert.False(t.TryGetRecheckUT(0.0, out _, out _));
+            Assert.True(double.IsNaN(t.EndUT(-1)));
+            Assert.False(t.TryGetActiveStationLeftover(t.LaunchUT(3) + 1.0, false, out _, out _));
+            Assert.False(t.TryGetStartStation(out _, out _, out _));
+            Assert.Equal(0.0, t.PlanetTurnSeconds(t.LaunchUT(3) + 1.0, unit.SpanStartUT, true));
         }
 
         // A mission that overlaps itself launches on its own step; the span clock, which the scenes
@@ -124,7 +153,7 @@ namespace Parsek.Tests
         [Fact]
         public void AListWithNoLaunchYet_SaysWhenItLooksAgain()
         {
-            LaunchTimings t = new ListedLaunches(StationPhaseBiasTests.StrictSchedule(8, 0.0));
+            LaunchTimings t = new ListedLaunches(StationPhaseBiasTests.StrictSchedule(8, 0.0), 0.0, 100.0);
 
             Assert.True(double.IsNaN(t.NextLaunchUT(0.0)));
             Assert.True(t.TryGetRecheckUT(0.0, out double recheck, out double searchedUntil));

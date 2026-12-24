@@ -105,7 +105,7 @@ is theirs.
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
 | 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
-| 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 and 2 of 6 BUILT 2026-12-24 |
+| 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 3 of 6 BUILT 2026-12-24 |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in (part C, 2026-12-24) |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | open, the largest one |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
@@ -352,6 +352,9 @@ with a `MoonLaunchTiming` when it starts at a moon) or an even step. A reader ou
 | when does launch n leave | `LaunchUT` |
 | when is the next launch, or when is the search for one resumed | `NextLaunchUT`, `TryGetRecheckUT` |
 | what does the launch that is up wait and cut | `TryGetActiveTiming` |
+| when has launch n played to its end | `EndUT` |
+| how much later than recorded does it play this moment, so how far has the planet turned | `PlanetTurnSeconds` |
+| by how much does it miss its station, and which one does it start from | `TryGetActiveStationLeftover`, `TryGetStartStation` |
 | what holds for all of them | `IsListed`, `TurnsWithGround`, the gaps, `AllWithinTolerance` |
 
 Today three adapters answer from the old schedules: `ListedLaunches`, `EvenLaunches`, `MoonLaunches`
@@ -381,7 +384,9 @@ The PRs, each without a change in any time until the last:
    in place of 19 calls that copied the unit's settings; a source gate keeps it to one copy. The ghost
    census and the route clock left out the moon launch and now have it (no route starts at a moon yet,
    so no route time moves). BUILT 2026-12-24.
-3. The turn of launch n, its station leftover and how long it plays, each worked out in one place.
+3. The turn of launch n, its station leftover and how long it plays, each worked out in one place. The
+   flight ghost and the map had their own copy of the turn. The scenes ask the launches for all three.
+   BUILT 2026-12-24.
 4. Logistics: the dock time of launch n, its extra seconds and its circling fuel.
 5. `LaunchTimingEntry` holds launch, waits, cuts, turn and extra fuel for a window too, filled by the
    planner of step 2; the adapters go.

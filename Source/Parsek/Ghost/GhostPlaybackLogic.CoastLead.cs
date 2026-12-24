@@ -39,11 +39,7 @@ namespace Parsek
         {
             if (!TryGetActiveCoastHolds(unit, currentUT, out _))
                 return 0.0;
-            double span = unit.SpanEndUT - unit.SpanStartUT;
-            if (!(span > 0.0))
-                return 0.0;
-            SpanLoopFrame frame = ComputeScheduledSpanLoopFrame(
-                currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, span, unit.RelaunchSchedule, null, 0.0);
+            SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
             return frame.Resolved && Math.Abs(frame.LoopUT - loopUT) <= CoastLeadAgreeSeconds
                 ? frame.CoastLeadSeconds : 0.0;
         }
@@ -65,9 +61,7 @@ namespace Parsek
                 || UnitMemberOverlaps(unit)
                 || !TryGetActiveCoastHolds(unit, currentUT, out _))
                 return false;
-            SpanLoopFrame span = ComputeScheduledSpanLoopFrame(
-                currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT - unit.SpanStartUT,
-                unit.RelaunchSchedule, null, 0.0);
+            SpanLoopFrame span = ComputeUnitLoopFrame(unit, currentUT);
             if (!span.Resolved)
                 return false;
             double drawnUT;

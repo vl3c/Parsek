@@ -255,10 +255,10 @@ namespace Parsek.Tests
             // The timeline the approach reads plays the clock's loopUT; any other loopUT (a
             // member drawn at another loop time) falls back to the recorded axis.
             GhostPlaybackLogic.LoopApproachTimeline tl = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
-                s, 0, launch + 8640.0, launch, unit.SpanStartUT, unit.SpanEndUT, 7115.21);
+                unit.Launches, launch + 8640.0, unit.SpanStartUT, unit.SpanEndUT, 7115.21);
             Assert.False(tl.Active); // 7115.21 is the rounded reading, off by more than 1 ms
             tl = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
-                s, 0, launch + 8640.0, launch, unit.SpanStartUT, unit.SpanEndUT, Clock(unit, launch + 8640.0).LoopUT);
+                unit.Launches, launch + 8640.0, unit.SpanStartUT, unit.SpanEndUT, Clock(unit, launch + 8640.0).LoopUT);
             Assert.True(tl.Active);
             Assert.Equal(unit.SpanStartUT + 8640.0, tl.NowUT, 6);
 

@@ -593,17 +593,11 @@ namespace Parsek
             // the descent would be double-shifted off the recorded site. Gate it off for descent members (the
             // resolver path applies no such shift either, so this keeps engine/map parity).
             double bodyFixedShift = 0.0;
-            if (!descentMember && unit.RelaunchSchedule != null
-                && unit.RelaunchSchedule.TryResolveActiveLaunch(
-                    ctx.currentUT, out double knobLaunchUT, out long knobLaunchCycle)
-                && unit.RelaunchSchedule.LaunchRetimesCoast(knobLaunchCycle))
-            {
-                bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
-                    unit.RelaunchSchedule, ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
-            }
-            // A re-aimed loop has no schedule; past its cut parking orbit the same derotation keeps
+            if (!descentMember && unit.Launches.IsListed)
+                bodyFixedShift = unit.Launches.PlanetTurnSeconds(ctx.currentUT, spanLoopUT, onStationClock: false);
+            // A re-aimed loop has no list; past its cut parking orbit the same derotation keeps
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
-            else if (!descentMember && unit.RelaunchSchedule == null)
+            else if (!descentMember)
                 bodyFixedShift = LaunchCutShift(i, traj, unit, spanLoopUT, unitCycle);
             LaunchCutClock launchCut = launchCutScope;
             // (5d) The station approach carrier is drawn at its skewed recorded UT: the body-fixed
@@ -1338,7 +1332,7 @@ namespace Parsek
             // The slot's trajectory is the continuing instance N's window; this ghost flies N+1's.
             traj = CopyTrajectory(index, traj, secondaryCycle);
             // Its own place on the launch side, which can already be past the cut parking orbit.
-            double launchCutShift = unit.RelaunchSchedule == null
+            double launchCutShift = !unit.Launches.IsListed
                 ? LaunchCutShift(index, traj, unit, secondaryLoopUT, secondaryCycle, secondGhost: true) : 0.0;
 
             // Warp suppression: the secondary is the in-SOI launching ghost (moving), so hide its MESH at high warp

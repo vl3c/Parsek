@@ -422,8 +422,7 @@ namespace Parsek
                     continue;
                 if (unit.StationApproach == null)
                     continue;
-                if (unit.RelaunchSchedule != null
-                    && unit.RelaunchSchedule.TryGetLadderStartStation(out uint startPid, out _, out _))
+                if (unit.Launches.TryGetStartStation(out uint startPid, out _, out _))
                     MapLockedStation(startPid, built, map);
                 for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
                     MapApproachStation(plan, built, trajectories, map);
