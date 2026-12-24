@@ -51,8 +51,7 @@ namespace Parsek
                     mission.Name, committed[trial.TransferMemberIndex].RecordingId, decided.KeptLeg, reason,
                     reason == null && trial.ReaimSchedule.HasValue
                         ? ReaimPlaybackResolver.CountRefusedKeptLaunches(
-                            ReaimFlightRows.BuiltFrom(decided.FlightRows, committed[trial.TransferMemberIndex].RecordingId,
-                                committed[trial.TransferMemberIndex].OrbitSegments), decided, trial.ReaimSchedule.Value,
+                            committed[trial.TransferMemberIndex].OrbitSegments, decided, trial.ReaimSchedule.Value,
                             KeptFirstLeg.LaunchesAskedAtBuild)
                         : -1,
                     keepsPlace, TurnsInPlace(decided)));
@@ -76,8 +75,7 @@ namespace Parsek
                 if (ReaimClassifier.Classify(r.OrbitSegments, bodyInfo, keepFirstLeg: true).KeptLeg != null)
                     return true;
             }
-            return TryReadCutTransfer(committed, memberIndices, bodyInfo, true, out ReaimMissionPlan cut, out _, out _)
-                && cut.KeptLeg != null;
+            return false;
         }
 
         /// <summary>True on a plan whose launch side turns where it stands: no launch moves, nothing waits.</summary>

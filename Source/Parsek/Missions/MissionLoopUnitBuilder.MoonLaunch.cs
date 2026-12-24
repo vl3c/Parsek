@@ -92,15 +92,14 @@ namespace Parsek
             var segments = new List<OrbitSegment>(committed[memberIndex].OrbitSegments);
             segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             ReaimMissionPlan moonPlan = ownPlan ? plan : shape.Plan;
-            var orbits = new MoonOrbits(bodyInfo.OrbitPeriod(shape.LaunchMoon),
-                shape.OuterMoon == null ? 0.0 : bodyInfo.OrbitPeriod(shape.OuterMoon));
+            double moonPeriod = bodyInfo.OrbitPeriod(shape.LaunchMoon);
             bool groundLaunch = false, needsPadDay = false;
             if (decline == null)
                 decline = MoonLaunchPlanner.DecideDecline(
                     spanStartUT, lineStartUT,
                     shape.LaunchMoon, moonPlan.LaunchBody, moonPlan.TargetBody,
-                    orbits.InnerSeconds, bodyInfo.RotationPeriod(shape.LaunchMoon),
-                    extraction.Constraints, bodyInfo.ReferenceBodyName, out groundLaunch, out needsPadDay, shape.OuterMoon)
+                    moonPeriod, bodyInfo.RotationPeriod(shape.LaunchMoon),
+                    extraction.Constraints, bodyInfo.ReferenceBodyName, out groundLaunch, out needsPadDay)
                     ?? arrivalRefusal;
             MoonPadWait pad = null;
             if (decline == null && needsPadDay)
@@ -120,7 +119,7 @@ namespace Parsek
                 double cutBeforeMoonExit = shape.MoonExitUT
                     - GhostPlaybackLogic.CompressSpanUT(shape.MoonExitUT, cuts);
                 sched = MoonLaunchPlanner.Plan(
-                    shape.LaunchMoon, orbits,
+                    shape.LaunchMoon, moonPeriod,
                     bodyInfo.OrbitPeriod(moonPlan.LaunchBody), bodyInfo.OrbitPeriod(moonPlan.TargetBody),
                     moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
                     cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
@@ -288,7 +287,6 @@ namespace Parsek
             string detail = null;
             LaunchTurnAxis axis = null;
             string decline = !OrbitDepartureTurn.IsSwitchOn ? "switch-off"
-                : timing.Orbits.OuterSeconds > 0.0 ? MoonLaunchPlanner.DeclineTwoMoons
                 : OrbitDepartureTurn.DecideEligibility(inputs, out detail);
             if (decline == null)
                 decline = ReaimPlaybackResolver.MoonTurnMissesTheMoon(

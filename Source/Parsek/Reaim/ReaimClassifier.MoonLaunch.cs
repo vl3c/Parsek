@@ -8,9 +8,8 @@ namespace Parsek.Reaim
     {
         /// <summary>
         /// Reads a vessel line's recorded orbit segments as a moon launch: a run at a moon, then that
-        /// moon's planet, then a flight <see cref="Classify"/> supports from the planet. From a moon of a moon the
-        /// run also holds the way out past the outer one (<see cref="MoonLaunchShape.OuterMoon"/>).
-        /// Refused with a reason: a moon deeper than that, a return to the launch moon, another moon before the
+        /// moon's planet, then a flight <see cref="Classify"/> supports from the planet.
+        /// Refused with a reason: a moon of a moon, a return to the launch moon, another moon before the
         /// Sun leg, and every reason the planet flight itself refuses with. A flight that does not start
         /// at a moon answers Found = false with a null reason. Pure.
         /// </summary>
@@ -32,15 +31,7 @@ namespace Parsek.Reaim
             string star = string.IsNullOrEmpty(planet) ? null : bodyInfo.ReferenceBodyName(planet);
             if (string.IsNullOrEmpty(planet) || string.IsNullOrEmpty(star))
                 return shape; // starts at a planet (or the star): not a moon launch
-            string above = bodyInfo.ReferenceBodyName(star), outer = null;
-            if (!string.IsNullOrEmpty(above))
-            {
-                outer = planet;
-                planet = star;
-                star = above;
-            }
             shape.LaunchMoon = moon;
-            shape.OuterMoon = outer;
             shape.Planet = planet;
             // The first other body the ship reaches after its leg round the star: where it flew to.
             bool sunSeen = false;
@@ -49,17 +40,17 @@ namespace Parsek.Reaim
                 string b = segs[i].bodyName;
                 if (b == star)
                     sunSeen = true;
-                else if (sunSeen && b != planet && b != moon && b != outer && shape.FlownTo == null)
+                else if (sunSeen && b != planet && b != moon && shape.FlownTo == null)
                     shape.FlownTo = b;
             }
             if (!string.IsNullOrEmpty(bodyInfo.ReferenceBodyName(star)))
             {
-                shape.Reason = "starts at a moon deeper than a moon of a moon";
+                shape.Reason = "starts at a moon of a moon";
                 return shape;
             }
 
             int first = 0;
-            while (first < segs.Count && (segs[first].bodyName == moon || segs[first].bodyName == outer))
+            while (first < segs.Count && segs[first].bodyName == moon)
                 first++;
             if (first >= segs.Count || segs[first].bodyName != planet)
             {
@@ -72,7 +63,7 @@ namespace Parsek.Reaim
                 string b = segs[i].bodyName;
                 if (b == star)
                     sunSeen = true;
-                if (b == moon || b == outer)
+                if (b == moon)
                 {
                     shape.Reason = "comes back to the launch moon";
                     return shape;

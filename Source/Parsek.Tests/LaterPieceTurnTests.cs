@@ -182,32 +182,6 @@ namespace Parsek.Tests
             Assert.True(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.ParkedRefly));
         }
 
-        // catches: the last orbit of a flight, cut off as a row of its own, that stays where it was recorded while the way in
-        // turns; and a ship flown again with samples, whose switch waits for a recorded flight.
-        [Fact]
-        public void ALaterRowOfOrbitsAlone_TurnsWithoutTheReflySwitch()
-        {
-            List<Recording> line = ReflyLine(out Recording tm);
-            LaterPieceSet set = Identify(line, tm);
-            Assert.Equal(LaterPieceUse.ParkedRefly, set.Use);
-            Assert.True(OrbitArrivalTurn.IsPieceSwitchOn(set));
-            Assert.True(MissionLoopUnitBuilder.SettleLaterPieces("m", set, true, false).SwitchOn);
-            Assert.False(MissionLoopUnitBuilder.SettleLaterPieces("m", set, false, false).SwitchOn);
-            Assert.Single(MissionLoopUnitBuilder.OrbitTurnLinePieces(set, line, out bool accepted));
-            Assert.True(accepted);
-
-            line[1].Points.Add(new TrajectoryPoint { ut = 5500.0, bodyName = "Duna", altitude = 100000.0 });
-            Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(Identify(line, tm)));
-            line[1].Points.Clear();
-            line[1].TrackSections.Add(new TrackSection
-            {
-                startUT = 5400.0, endUT = 5500.0, referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoPropulsive,
-            });
-            Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(Identify(line, tm)));
-            Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceSet.None));
-            Assert.False(OrbitArrivalTurn.IsPieceSwitchOn((LaterPieceSet)null));
-        }
-
         // ================================================================== identification
 
         [Fact]

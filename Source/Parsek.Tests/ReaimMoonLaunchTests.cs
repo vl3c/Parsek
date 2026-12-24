@@ -761,7 +761,7 @@ namespace Parsek.Tests
             // What the first flights hit (V49K 2026-12-22_2059): the star's own name read as its parent.
             MoonLaunchShape first = ReaimClassifier.ClassifyMoonLaunch(FourLegs(moon, target), new GameBodies(raw: true));
             Assert.False(first.Found);
-            Assert.Equal("starts at a moon deeper than a moon of a moon", first.Reason);
+            Assert.Equal("starts at a moon of a moon", first.Reason);
         }
 
         /// <summary>The stock tables the re-aim tests share answer every body the live reader answers,

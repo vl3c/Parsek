@@ -126,9 +126,6 @@ namespace Parsek.Reaim
             /// <summary>A flight aimed from a burn round the Sun (<see cref="KeptFirstLeg"/>): nothing else of
             /// the unit may be round the Sun, where only the transfer member turns.</summary>
             public bool KeepsFirstLeg;
-            /// <summary>The recordings that share the transfer member's flight round the Sun, null when it is in
-            /// one: each has its own window, so they turn with it.</summary>
-            public ReaimFlightRows FlightRows;
             /// <summary>A member or loop rider is drawn past the timing span.</summary>
             public bool FallsPastSpan;
             public Recording TransferMember;
@@ -191,11 +188,9 @@ namespace Parsek.Reaim
                 return ReasonLaunchDataAfterExit;
             string sun = i.CommonAncestor;
             double from = i.SpanStartUT, arrival = i.RecordedArrivalUT;
-            ReaimFlightRows flight = i.FlightRows;
             // A stage that leaves the target for the Sun is none of the first leg's: it stays where every aimed
             // landing's does. A member there may be the way home, which this loop does not aim.
             if (i.KeepsFirstLeg && AnyRecording(i, r => !ReferenceEquals(r, tm)
-                    && !(flight != null && flight.Holds(r.RecordingId))
                     && !(r.IsDebris && r.StartUT >= arrival) && OrbitArrivalTurn.AnyBodyAfter(
                     r, from, b => string.Equals(b, sun, StringComparison.Ordinal)), out detail))
                 return KeptFirstLeg.ReasonOtherAtSun;
