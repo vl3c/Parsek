@@ -202,7 +202,7 @@ namespace Parsek
                     // The spin is one state per part, so one module reports it.
                     if (spinFound) entry.spin = null;
                     spinFound |= entry.spin != null;
-                    if (entry.clips != null && !HoldsPartClips(names, m, stockDeploy))
+                    if (entry.clips != null && ClipHolder(names, stockDeploy) != m)
                     {
                         ParsekLog.VerboseRateLimited(logTag, "mod-part-clips-second-module-" + p.persistentId + "-" + m,
                             $"Mod part clips of {row.moduleName} on '{p.partInfo?.name ?? "unknown"}' " +
@@ -221,17 +221,18 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: whether this module's <see cref="ModPartModuleRow.clips"/> are the part's. A
+        /// Pure: the module whose <see cref="ModPartModuleRow.clips"/> are the part's, or -1. A
         /// <see cref="PartEventType.ModuleClipPlayed"/> event carries the part and the slot but no
-        /// module, so one module per part records clips: the first deploy module, the one the ghost
-        /// builder takes them from.
+        /// module, so one module per part records clips: the first deploy module that has any. The
+        /// ghost builder takes its clips from the same one.
         /// </summary>
-        internal static bool HoldsPartClips(IList<string> moduleNames, int moduleIndex, bool stockDeploy)
+        internal static int ClipHolder(IList<string> moduleNames, bool stockDeploy)
         {
-            for (int i = 0; i < moduleIndex; i++)
+            for (int i = 0; i < moduleNames.Count; i++)
                 if (ModPartModuleTable.TryGetOwningRow(
-                    moduleNames, i, ModPartStateFamily.Deploy, stockDeploy, out _)) return false;
-            return true;
+                        moduleNames, i, ModPartStateFamily.Deploy, stockDeploy, out ModPartModuleRow row)
+                    && row.clips != null) return i;
+            return -1;
         }
 
         /// <summary>The transforms the named shroud's config names, on the live model; null for a
@@ -613,7 +614,7 @@ namespace Parsek
         }
 
         /// <summary>The slot and limit of each held clip of the part whose level the module saves; null
-        /// for none. At most one module of the part has clips (<see cref="HoldsPartClips"/>).</summary>
+        /// for none. At most one module of the part has clips (<see cref="ClipHolder"/>).</summary>
         internal static List<KeyValuePair<int, float>> SavedClipLimits(Part p)
         {
             List<ModPartModuleEntry> entries = FindDeployEntries(p);

@@ -58,14 +58,12 @@ namespace Parsek
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return;
             BindModPartStowedObjects(partNode, modelRoot, modelNode, cloneMap, persistentId, partName, deployable, row);
-            // The slots of the first module that has any: a recorded slot names no module.
-            List<string> names = ModPartModulePoll.ModuleNames(prefab);
-            for (int m = 0; row.clips == null && m < names.Count; m++)
+            int holder = ModPartModulePoll.ClipHolder(
+                ModPartModulePoll.ModuleNames(prefab), FlightRecorder.StockPosesDeploy(prefab));
+            if (holder >= 0 && row.clips == null)
             {
-                if (!ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Deploy, out ModPartModuleRow other)
-                    || other.clips == null) continue;
-                module = prefab.Modules[m];
-                row = other;
+                module = prefab.Modules[holder];
+                ModPartModuleTable.TryGetRow(module.moduleName, ModPartStateFamily.Deploy, out row);
             }
             if (!row.startMarked && row.clips == null) return;
 

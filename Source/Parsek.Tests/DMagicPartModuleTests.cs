@@ -555,10 +555,11 @@ namespace Parsek.Tests
         [Fact]
         public void TheClipHolder_IsTheModuleTheGhostTakesItsClipsFrom()
         {
-            var names = new List<string> { "ModuleCommand", "PlanetaryModule", "DMModuleScienceAnimate" };
-            Assert.True(ModPartModulePoll.HoldsPartClips(names, 1, false));
-            Assert.False(ModPartModulePoll.HoldsPartClips(names, 2, false));
-            Assert.True(ModPartModulePoll.HoldsPartClips(new List<string> { "ModuleCommand", "DMBioDrill" }, 1, false));
+            // A module without clips of its own holds none, wherever it sits.
+            var names = new List<string> { "ModuleCommand", "PlanetaryModule", "DMModuleScienceAnimate", "DMBioDrill" };
+            Assert.Equal(2, ModPartModulePoll.ClipHolder(names, false));
+            Assert.Equal(-1, ModPartModulePoll.ClipHolder(names, true));
+            Assert.Equal(-1, ModPartModulePoll.ClipHolder(new List<string> { "ModuleCommand", "PlanetaryModule" }, false));
         }
 
         [Theory]
