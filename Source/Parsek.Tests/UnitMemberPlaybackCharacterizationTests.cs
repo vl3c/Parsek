@@ -193,7 +193,7 @@ namespace Parsek.Tests
             {
                 bool member = engine.UpdateUnitMemberPlaybackForTesting(
                     i, traj, Flags(traj.RecordingId, traj.EndUT), ctx, trajs, suppressGhosts, true,
-                    hasPoints, hasPoints && traj.Points.Count > 1, false, false,
+                    hasPoints,
                     ref state, ref ghostActive);
                 transcript.Add("RET member=" + member + " active=" + ghostActive + " state=" + Describe(state));
             }

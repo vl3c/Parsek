@@ -7,6 +7,8 @@ namespace Parsek
 {
     internal sealed partial class FlightGlobalsBodyInfo : ITourBodies
     {
+        string ITourBodies.HomeName => HomeWorld.HomeBodyName;
+
         TourBody ITourBodies.Find(string bodyName)
         {
             CelestialBody body = Find(bodyName);
