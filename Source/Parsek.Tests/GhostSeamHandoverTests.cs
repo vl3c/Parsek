@@ -267,8 +267,9 @@ namespace Parsek.Tests
             // moho2-landing-stock adds six handing-over seams (58 before it), duna-direct-landing-recorded five,
             // minmus-kpark-duna-recorded one (its only cut, at the Kerbin capture burn),
             // minmus-ground-duna-recorded two (ground to climb, climb to space), duna-aerocapture-recorded three
-            // (the last into Duna's air), duna-long-park-landing-recorded five.
-            Assert.True(found == "none=80 predecessor-has-ending=6 time-gap=2 time-overlap=2", found);
+            // (the last into Duna's air), duna-long-park-landing-recorded five, minmus-first-station four
+            // (MDK-0's flight from the pad to Minmus).
+            Assert.True(found == "none=84 predecessor-has-ending=6 time-gap=2 time-overlap=2", found);
         }
 
         // ---- the transfer in the engine ----

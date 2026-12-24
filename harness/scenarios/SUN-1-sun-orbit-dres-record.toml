@@ -94,7 +94,8 @@ flybyWarpFactor            = 3
 flybyMaxWarpFactor         = 4
 nodeArrivalMarginSeconds   = 15
 flipPhysicsWarpFactor      = 1
-targetPeriapsisFloorMeters = 50000
+# Above the ground, where parkMinPeriapsisMeters is above sea level: Dres's highest ground is about 5.7 km.
+targetPeriapsisFloorMeters = 44000
 captureEnabled             = true
 capturePlanTimeoutSeconds  = 300
 captureBurnTimeoutSeconds  = 400000

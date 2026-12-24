@@ -2,8 +2,7 @@ schema = 1
 id = "LP-7-mun-landing-v4-three-launches"
 # =====================================================================================
 # A LOOPED MUN LANDING CUT BY SPLIT RULE 4 COMES DOWN ON ITS RECORDED GROUND, THREE LAUNCHES. AUTHORED
-# 2026-12-24, FLOWN ONCE (`2026-12-24_0522`: loop and far watch as wanted, red on two pins of this file, since
-# corrected; re-flight owed). THE FIRST LANE THAT LOOPS A VERSION 4 LANDING.
+# 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0559` PASS (79e77a840). THE FIRST LANE THAT LOOPS A VERSION 4 LANDING.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6, a planet and its own moon, and the design rule: a landing
 # stays on its ground):
@@ -37,12 +36,12 @@ id = "LP-7-mun-landing-v4-three-launches"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "FLOWN ONCE, ITS PINS CORRECTED, RE-FLIGHT OWED. Loops B12's Mun landing as split rule 4 cuts it (mun-landing-recorded-v4) for three launches: on launch 0 and 2 a far watch follows the lander over its row boundary down to the recorded ground."
+description = "Loops B12's Mun landing as split rule 4 cuts it (mun-landing-recorded-v4) for three launches: on launch 0 and 2 a far watch follows the lander over its row boundary down to the recorded ground."
 instanceProfile = "stock-minimal"
-tags = ["LP-7", "player-loop", "loop-playback", "zero-drift", "landing", "far-watch", "seam-census", "split-rule-v4", "kerbin", "mun", "map-render", "pending-flight"]
+tags = ["LP-7", "player-loop", "loop-playback", "zero-drift", "landing", "far-watch", "seam-census", "split-rule-v4", "kerbin", "mun", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-landing-recorded-v4"
@@ -140,7 +139,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
