@@ -446,6 +446,7 @@ namespace Parsek.Tests
             "duna-one-recorded 1ccdb192 ELIGIBLE",
             "duna-park-recorded ced78481 ELIGIBLE",
             "duna-second-station 3daf0cff ELIGIBLE", // duna-depot-undocked's flight again
+            "duna-slow-trip-recorded bdb939d1 ELIGIBLE",
             "duna-station-ike-recorded 3daf0cff ELIGIBLE", // the same flight, on to Ike
             "duna-station-landing-recorded 3daf0cff ELIGIBLE", // the same flight, landed at Duna
             "duna-two-stations-recorded 3daf0cff ELIGIBLE", // the same flight, on to a second station
