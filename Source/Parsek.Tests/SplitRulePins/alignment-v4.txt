@@ -178,6 +178,28 @@ line 3daf0cff159d413794c626137cd81002/d23e453bc982482b850ce717ba83bffd rows=4 sp
   edge 72314305.6 Transfer > Orbit miss
   edge 72353218.8 Orbit > Docked row
   edge 72353267.2 Docked > Orbit row
+# harness/fixtures/saves/ike-station-recorded edges=12 on-row=7
+line 3daf0cff159d413794c626137cd81002/1331a21bddfb49418be6ebec99dabf98 rows=9 span=[72353267.2,72365470.1]
+  edge 72356949.6 Orbit > Transfer row
+  edge 72365179.1 Transfer > Orbit row
+  edge 72365415.3 Orbit > Docked row
+  edge 72365455.0 Docked > Orbit row
+  off-edge 72353312.5
+  off-edge 72353500.0
+  off-edge 72360255.5
+  off-edge 72365363.4
+line 3daf0cff159d413794c626137cd81002/3700f40e66c84ff79ce5197b362cf937 rows=1 span=[72353179.5,72353218.8]
+  edge 72353218.8 Orbit > Docked miss
+line 3daf0cff159d413794c626137cd81002/5122a1f90ee64228896c72b06b7e38ac rows=1 span=[72365455.0,72365470.1]
+line 3daf0cff159d413794c626137cd81002/5ca48c99fa55435e8cf8547a6ef27a39 rows=1 span=[63828957.5,72353497.1]
+line 3daf0cff159d413794c626137cd81002/d23e453bc982482b850ce717ba83bffd rows=4 span=[63825684.6,72353276.3]
+  edge 63825685.5 Prelaunch > Ascent miss
+  edge 63825858.8 Ascent > Circularization row
+  edge 63826283.9 Circularization > Orbit miss
+  edge 63828953.5 Orbit > Transfer miss
+  edge 72314305.6 Transfer > Orbit miss
+  edge 72353218.8 Orbit > Docked row
+  edge 72353267.2 Docked > Orbit row
 # harness/fixtures/saves/miner-launch-recorded edges=2 on-row=2
 line e7f855565a644118b4ba71f36f23bf99/1c5d890385d340dcb44bbb7c51ddc40e rows=1 span=[1840.1,1849.9]
 line e7f855565a644118b4ba71f36f23bf99/30f79907f66749e48e5c3d50505996bf rows=3 span=[31.6,1850.0]

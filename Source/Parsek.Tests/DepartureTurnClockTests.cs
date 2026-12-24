@@ -727,7 +727,8 @@ namespace Parsek.Tests
             // 157 since ike-first-station (the flight to Ike with a station beside the ship).
             // 158 since sun-orbit-dres-recorded (it starts round the Sun: no planet to leave, so neither).
             // 159 since duna-slow-trip-recorded (it starts in orbit and is not aimed: neither).
-            Assert.Equal("159 units, 18 pad-snapped (uniform 2), 10 held",
+            // 160 since ike-station-recorded (pad-snapped, turns).
+            Assert.Equal("160 units, 19 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
@@ -827,11 +828,11 @@ namespace Parsek.Tests
                     rows.Add(on[i].Name);
                 }
             }
-            Assert.Equal(28, rows.Count);
+            Assert.Equal(29, rows.Count);
             Assert.Equal(turns == null ? MoonFixtures.Length : 0, moonTurned); // it needs the stock moons to turn
             if (turns == null)
             {
-                Assert.Equal(28 * ((int)Windows + 1), asked);
+                Assert.Equal(29 * ((int)Windows + 1), asked);
                 Assert.Equal(asked, turned); // with one arc Dres window 18 declines; its fold turns it
             }
         }
@@ -1001,7 +1002,8 @@ namespace Parsek.Tests
                 "duna-ike-recorded-career ccb5e4af 13.5", "duna-ike-recorded-replay-scope ccb5e4af 13.5", "duna-long-park-landing-recorded 5d738093 13.5",
                 "duna-one-recorded 1ccdb192 13.5", "duna-second-station 3daf0cff 13.5", "duna-station-ike-recorded 3daf0cff 13.5",
                 "duna-station-landing-recorded 3daf0cff 13.5", "duna-two-stations-recorded 3daf0cff 13.5",
-                "eve3-landing-stock 2361705a 23.7", "ike-first-station 3daf0cff 13.5", "interbody-route-recorded 54c5efe5 13.5", "interbody-route-recorded 3daf0cff 13.5",
+                "eve3-landing-stock 2361705a 23.7", "ike-first-station 3daf0cff 13.5", "ike-station-recorded 3daf0cff 13.5",
+                "interbody-route-recorded 54c5efe5 13.5", "interbody-route-recorded 3daf0cff 13.5",
                 "moho-orbit-recorded da917056 -113.2",
             }, rows);
         }

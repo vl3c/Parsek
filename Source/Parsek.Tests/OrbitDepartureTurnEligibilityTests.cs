@@ -455,6 +455,7 @@ namespace Parsek.Tests
             "eve-orbit-recorded 16af6b5e launch-moon", // the same flight
             "eve3-landing-stock 2361705a ELIGIBLE",
             "ike-first-station 3daf0cff ELIGIBLE", // duna-station-ike-recorded's flight again
+            "ike-station-recorded 3daf0cff ELIGIBLE", // that flight, docked at the station round Ike
             "interbody-route-recorded 54c5efe5 ELIGIBLE",
             "interbody-route-recorded 3daf0cff ELIGIBLE", // docks at its depot at Duna, not at Kerbin
             "jool-bop-recorded 6ec68e87 ELIGIBLE",

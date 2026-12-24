@@ -2,7 +2,7 @@ schema = 1
 id = "LP-12-sun-orbit-dres-three-launches"
 # =====================================================================================
 # A LOOPED FLIGHT THAT STARTS ROUND THE SUN REACHES DRES WITH NO STEP ON THREE LAUNCHES RUNNING. AUTHORED
-# 2026-12-24, not flown.
+# 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1136` PASS on attempt 1, Dres 0 m off on each launch.
 #
 # RULES (docs/dev/route-and-loop-rules.md): the flight has no planet to leave, so no path is aimed for it; it
 # leaves once per Dres period and flies its recorded path, which finds Dres where it was. No lane has looped a
@@ -36,7 +36,7 @@ id = "LP-12-sun-orbit-dres-three-launches"
 tier = "operator"
 description = "Loops the recorded flight that starts on an orbit round the Sun (sun-orbit-dres-recorded) for three launches running, one Dres period (5.2 Kerbin years) apart, and stops round the Sun and on both sides of Dres's edge: each launch reaches the planet with no step."
 instanceProfile = "stock-minimal"
-tags = ["LP-12", "player-loop", "loop-playback", "phase-lock", "seam-census", "orbit-start", "sun", "dres", "map-render", "pending-flight"]
+tags = ["LP-12", "player-loop", "loop-playback", "phase-lock", "seam-census", "orbit-start", "sun", "dres", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/sun-orbit-dres-recorded"

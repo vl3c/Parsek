@@ -4311,6 +4311,25 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
             "schemaGeneration": 4,
         },
+        # PROVENANCE: ike-station-recorded <- DSI-2-ike-station-dock-record, run 2026-12-24_1129
+        # attempt 1: the flight above goes on, docks with a station round Ike and leaves it.
+        "ike-station-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 22,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 3, "Orbiting": 7},
+            "branchPoints": {"Dock": 2, "JointBreak": 6, "Launch": 1, "Undock": 2,
+                             "VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 60,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "e20bd4f72c2743118d5508dbc2061140",
+                             "d2b057503c054cbdaafbff96d0d3dce2",
+                             "356bdcceba0b4fabb02298ef6f9326ba",
+                             "5122a1f90ee64228896c72b06b7e38ac",
+                             "4b0c4fb172294818b6ef79ba71887f38"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
         # DSI-2's host: the save above with an Ike station on the ship's free port
         # (tools/build_second_station.py, gated by lib/test_second_station.py).
         "ike-first-station": {

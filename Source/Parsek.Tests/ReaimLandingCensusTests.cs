@@ -77,6 +77,7 @@ namespace Parsek.Tests
             "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False landingTurn=-",
             "eve3-landing-stock 2361705a direct trig=False T=80500 fence=- cad=14687035 reserved=False landingTurn=debris-unlinked",
             "ike-first-station 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=debris-unlinked",
+            "ike-station-recorded 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=debris-unlinked",
             "interbody-route-recorded 54c5efe5 direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "interbody-route-recorded 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
             "jool-bop-recorded 6ec68e87 direct trig=False T=544507.43 fence=- cad=30272707 reserved=False landingTurn=moon-off-the-turn:the moons' orbits are not known",
@@ -356,7 +357,8 @@ namespace Parsek.Tests
             // other 148 read cbaad3b11f98115a unchanged.
             // 150 units since the flown sun-orbit-dres-recorded; without it the other 149 read d1cb1358fd0addba unchanged.
             // 151 units since the flown duna-slow-trip-recorded; without it the other 150 read 054bc22d844791d6 unchanged.
-            Assert.Equal("151 units digest=998f6863f69c6960", Got(0));
+            // 152 units since the flown ike-station-recorded; without it the other 151 read 998f6863f69c6960 unchanged.
+            Assert.Equal("152 units digest=9887ae62b282699b", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).
