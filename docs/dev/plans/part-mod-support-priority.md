@@ -181,3 +181,18 @@ https://github.com/KSP-CKAN/CKAN-meta/blob/master/download_counts.json . They ar
 totals, so older mods rank higher than their current use. A library installed as a dependency
 (Firespitter, Interstellar Fuel Switch, Community Resource Pack) counts every mod that needs
 it, and manual installs from SpaceDock or CurseForge are not counted.
+
+## 8. Popular mods on none of the three lists (2026-12-24)
+
+Found while checking the README against CKAN's download totals of 2026-12-24. No test install has them
+and none was tried; the last column is a guess from what each mod does, not a reading of its code. Not
+ranked: the owner has not picked any.
+
+| Mods | CKAN downloads | Guess |
+| --- | --- | --- |
+| Kerbal Engineer Redux, Kerbal Alarm Clock, Trajectories, Docking Port Alignment Indicator, Chatterer, PlanetShine, RasterPropMonitor, FreeIva | 0.68M to 2.08M | Displays, sound and cabins: probably nothing to build, one check together |
+| B9 Aerospace, SXT Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 1.19M | Part packs: measure like rank 6 |
+| USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Parts with modules of their own: measure, then likely rows of `ModPartModuleTable` |
+| Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | Replays follow the recorded path; Ferram's own control surfaces would stand still, and the predicted fall of an abandoned stage reads stock drag |
+| RealPlume | 1.10M | SmokeScreen plumes on replays: to measure |
+| RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
