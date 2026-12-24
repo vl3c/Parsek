@@ -206,15 +206,17 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # part packs, operator lanes PP-30 to PP-35 only), modded-discovery (stock-minimal plus
 # ResearchBodies, operator lane RBD-1 only), modded-procedural (modded-restock plus the
 # procedural part mods, operator lanes PP-49 / PP-50 only), modded-b9aero (B9 Aerospace, SXT
-# Continued and Ven's Stock Revamp, operator lanes PP-58 to PP-61 only) and modded-stations
+# Continued and Ven's Stock Revamp, operator lanes PP-58 to PP-61 only), modded-stations
 # (modded-restock plus the station, shuttle and surface part packs, operator lanes PP-62 to
-# PP-65 only) are last.
+# PP-65 only) and stock-nofixes (no KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only)
+# are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
                                            "modded-sites", "modded-planes", "modded-rockets",
                                            "modded-bluedog", "modded-discovery",
-                                           "modded-procedural", "modded-b9aero", "modded-stations")
+                                           "modded-procedural", "modded-b9aero", "modded-stations",
+                                           "stock-nofixes")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

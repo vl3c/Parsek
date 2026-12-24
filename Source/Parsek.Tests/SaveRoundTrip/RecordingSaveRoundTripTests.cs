@@ -190,9 +190,13 @@ namespace Parsek.Tests.SaveRoundTrip
         internal static FieldSpec ScienceDataMoveSpec() => new FieldSpec(typeof(ScienceDataMove))
             .Fill("Raw", () => null);
 
+        // Likewise: CrewSeatingTests pins a held LAYOUT node.
+        internal static FieldSpec CrewSeatingSpec() => new FieldSpec(typeof(CrewSeating))
+            .Fill("Raw", () => null);
+
         internal static FieldSpec[] All() => new[]
         {
-            Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(),
+            Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(), CrewSeatingSpec(),
         };
     }
 
@@ -208,6 +212,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(RouteProofCodec))]
     [SaveRoundTripCovers(typeof(DeltaVSnapshotCodec))]
     [SaveRoundTripCovers(typeof(ScienceDataMoveCodec))]
+    [SaveRoundTripCovers(typeof(CrewSeatingCodec))]
     [SaveRoundTripCovers(typeof(RecordingStore))]
     [SaveRoundTripCovers(typeof(SurfacePosition))]
     public class RecordingSaveRoundTripTests : IDisposable
