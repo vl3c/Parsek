@@ -71,7 +71,7 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The largest step between two instants of the flight, beyond the ship's own speed and a step the
         /// recording has there, away from the edges, and where.</summary>
         internal double WorstJumpMeters;
-        internal double WorstJumpUT = double.NaN;
+        internal double WorstJumpUT = double.NaN, WorstJumpReplayUT = double.NaN;
         /// <summary>Recorded parts no copy showed (from, to), whole laps left out not counted.</summary>
         internal List<(double From, double To)> Missing = new List<(double, double)>();
         /// <summary>Recorded parts the launch comes to but has no place for, so the ship is not seen there.</summary>
@@ -109,11 +109,11 @@ namespace Parsek.Tests.LoopRules
             var sb = new StringBuilder();
             foreach (AuditLaunch l in Launches)
             {
-                sb.AppendLine(string.Format(ic, "launch {0} at {1:F1} to {2:F1} jump={3:F1} m at {4:F1}{5}{6}{7}", l.Cycle, l.LaunchUT, l.EndUT,
+                sb.AppendLine(string.Format(ic, "launch {0} at {1:F1} to {2:F1} jump={3:F1} m at {4:F1} (recorded {8:F1}){5}{6}{7}", l.Cycle, l.LaunchUT, l.EndUT,
                     l.WorstJumpMeters, l.WorstJumpUT, l.Missing.Count > 0 ? " MISSING " + string.Join(" ", l.Missing.Select(m =>
                         string.Format(ic, "[{0:F1}..{1:F1}]", m.From, m.To))) : "", (l.Unplaced.Count > 0 ? " UNPLACED " + string.Join(" ", l.Unplaced.Select(m => string.Format(ic, "[{0:F1}..{1:F1}] {2}", m.From, m.To, m.Why))) : "")
                         + (l.OutOfOrder ? " OUT OF ORDER" : ""),
-                    l.Reason != null ? " " + l.Reason : ""));
+                    l.Reason != null ? " " + l.Reason : "", l.WorstJumpReplayUT));
                 foreach (AuditWait w in l.Waits)
                     sb.AppendLine(string.Format(ic, "    waits {0:F1} s {1} {2} at {3:F1} (recorded {4:F1})", w.Seconds, w.Where, w.Body, w.LiveUT, w.ReplayUT));
                 foreach (AuditRow r in Rows.Where(r => r.Launch == l.Cycle))
@@ -635,12 +635,12 @@ namespace Parsek.Tests.LoopRules
                 {
                     case LoopEventKind.Liftoff:
                     case LoopEventKind.Landing:
-                        row.MissMeters = (g.Pos - f.World.SurfacePos(e.Body, e.Lat, e.Lon, e.Alt, row.LiveUT)).magnitude;
+                        row.MissMeters = FromGround(e, g, row.LiveUT);
                         break;
                     case LoopEventKind.Dock:
                     case LoopEventKind.Undock:
                         if (e.OnGround)
-                            row.MissMeters = (g.Pos - f.World.SurfacePos(e.Body, e.Lat, e.Lon, e.Alt, row.LiveUT)).magnitude;
+                            row.MissMeters = FromGround(e, g, row.LiveUT);
                         else if (!f.World.TryFindStation(e.StationPid, e.StationGuid, out uint pid))
                             row.Reason = "the station is gone";
                         else if (double.IsNaN(e.StationDistance))
@@ -653,6 +653,16 @@ namespace Parsek.Tests.LoopRules
                         break;
                 }
                 return row;
+            }
+
+            // Drawn beside a live base, only the ship's distance from the base is known, not its side.
+            private double FromGround(LoopEvent e, in ProbeGhost g, double live)
+            {
+                Vector3d ground = f.World.SurfacePos(e.Body, e.Lat, e.Lon, e.Alt, live);
+                if (g.Beside == 0)
+                    return (g.Pos - ground).magnitude;
+                Vector3d b = f.World.StationPos(g.Beside, live);
+                return Math.Abs((g.Pos - b).magnitude - (ground - b).magnitude);
             }
 
             // From the last instant in the old sphere, waited out, to the first one in the new.
@@ -724,13 +734,23 @@ namespace Parsek.Tests.LoopRules
                 return true;
             }
 
-            // Every change in the track and the middle of every even stretch, looked at with its own speed before and after.
+            // Every uneven step of the track and every joint of the recording, looked at with its own speed before and after.
             private void WorstJump(List<LoopEvent> events, AuditLaunch launch, List<Shown> track)
             {
-                for (int n = 1; n < track.Count; n++)
+                List<(Shown A, Shown B)> steps = Enumerable.Range(1, track.Count - 1).Select(n => (A: track[n - 1], B: track[n]))
+                    .Where(s => s.A.Any && s.B.Any && !Even(s.A, s.B)).ToList();
+                // Where samples over the ground meet an orbit the clock runs on evenly and the place may not.
+                foreach ((int m, double from, double to) in line)
+                    foreach (double ut in Joints(f.Committed[m], from, to))
+                        if (WhenShown(track, ut, m, out double live, out _))
+                        {
+                            Shown a = At(launch.Cycle, live - StepSeconds), b = At(launch.Cycle, live + StepSeconds);
+                            if (a.Any && b.Any)
+                                steps.Add((a, b));
+                        }
+                foreach ((Shown a, Shown b) in steps)
                 {
-                    Shown a = track[n - 1], b = track[n];
-                    if (!a.Any || !b.Any || Even(a, b) || b.Live - a.Live > StepSeconds * 2.0
+                    if (b.Live - a.Live > StepSeconds * 2.0 + 1e-6
                         || events.Any(e => e.Kind == LoopEventKind.Edge && e.UT >= a.ReplayUT - 1.0 && e.UT <= b.ReplayUT + 1.0))
                         continue;
                     // A step the recording itself has there is part of the flight.
@@ -739,8 +759,14 @@ namespace Parsek.Tests.LoopRules
                         continue;
                     launch.WorstJumpMeters = jump;
                     launch.WorstJumpUT = b.Live;
+                    launch.WorstJumpReplayUT = b.ReplayUT;
                 }
             }
+
+            private static IEnumerable<double> Joints(Recording rec, double from, double to)
+                => (rec.TrackSections ?? new List<TrackSection>()).SelectMany(s => new[] { s.startUT, s.endUT })
+                    .Concat((rec.OrbitSegments ?? new List<OrbitSegment>()).SelectMany(s => new[] { s.startUT, s.endUT }))
+                    .Where(ut => ut > from + 1.0 && ut < to - 1.0).Distinct();
 
             // The step the recording has where a launch goes from a to b: over a part left out, at either end of it.
             private double RecordedStep(Shown a, Shown b)
@@ -766,6 +792,10 @@ namespace Parsek.Tests.LoopRules
                 if (!Ship(cycle, from - D, out ProbeGhost g0) || !Ship(cycle, from, out ProbeGhost g1) || !Ship(cycle, to, out ProbeGhost g2)
                     || !Ship(cycle, to + D, out ProbeGhost g3) || !g0.Placed || !g1.Placed || !g2.Placed || !g3.Placed)
                     return double.NaN;
+                // Where it takes its place beside a station, or gives it up, what is known is how far it is from there.
+                uint pid = g1.Beside != 0 ? g1.Beside : g2.Beside;
+                if (g1.Beside != g2.Beside)
+                    return Math.Abs((g2.Pos - f.World.StationPos(pid, to)).magnitude - (g1.Pos - f.World.StationPos(pid, from)).magnitude);
                 return Step(g0, g1, g2, g3, D, to - from);
             }
 

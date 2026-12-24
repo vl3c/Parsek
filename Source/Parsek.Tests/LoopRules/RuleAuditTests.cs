@@ -1,19 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Parsek.Tests.LoopRules
 {
+    /// <summary>What <see cref="RuleAudit"/> measures is what was flown, and what <see cref="Situations.Judge"/> makes of it
+    /// is what the rules file says.</summary>
     [Collection("Sequential")]
     public class RuleAuditTests : IDisposable
     {
-        private readonly ITestOutputHelper output;
-        private LoopWorld world;
+        private readonly LoopWorld world;
 
-        public RuleAuditTests(ITestOutputHelper output)
+        public RuleAuditTests()
         {
-            this.output = output;
             LoopFlight.ResetProduct();
             world = LoopWorld.Stock();
         }
@@ -22,86 +22,87 @@ namespace Parsek.Tests.LoopRules
         {
             world.Dispose();
             LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
         }
 
+        // plan-reaim-moon-launch.md, the flight of 2026-12-23 in the game: turn 56.248 degrees, Minmus's edge at 0.0047 of its
+        // sphere (10,471 m), Kerbin's at 0.0002, Duna's at 0.0008; over all windows 0.0005 to 0.0091.
+        // catches: an audit that has drifted away from what the game shows.
+        [Fact]
+        public void TheEdges_AreAsTheFlightInTheGameHadThem()
+        {
+            AuditResult audit = RuleAudit.Run(LoopFlight.Fixture(world, "minmus-ground-duna-recorded").Loop());
+            List<AuditRow> minmus = audit.Of(LoopEventKind.Edge).Where(r => r.Event.Body == "Minmus").ToList();
+            Assert.Equal(5, minmus.Count);
+            Assert.InRange(minmus[0].MissMeters, 9500.0, 11500.0);
+            Assert.InRange(minmus.Max(r => r.SphereFraction), 0.0085, 0.0095);
+            Assert.All(audit.Of(LoopEventKind.Edge).Where(r => r.Event.Body != "Minmus"), r => Assert.InRange(r.SphereFraction, 0.0, 0.001));
+            Assert.InRange(minmus.Max(r => r.CornerDeg), 0.1, 9.5);
+        }
+
+        // One made-up launch that breaks one thing at a time.
         [Theory]
-        [InlineData("mun-landing-recorded", false)]
-        [InlineData("station-direct-recorded", false)]
-        [InlineData("station-direct-recorded", true)]
-        [InlineData("depot-route-recorded", true)]
-        [InlineData("duna-direct-landing-recorded", false)]
-        [InlineData("minmus-duna-recorded", false)]
-        [InlineData("mun-orbit-recorded", false)]
-        [InlineData("minmus-orbit-recorded", false)]
-        [InlineData("mun-minmus-recorded", false)]
-        [InlineData("mun-duna-recorded", false)]
-        [InlineData("minmus-ground-duna-recorded", false)]
-        [InlineData("duna-long-park-landing-recorded", false)]
-        [InlineData("moho2-landing-stock", false)]
-        [InlineData("duna-ike-recorded", false)]
-        [InlineData("jool-laythe-recorded", false)]
-        [InlineData("jool-tour-recorded", false)]
-        [InlineData("laythe-tylo-recorded", false)]
-        [InlineData("vall-transfer-recorded", false)]
-        [InlineData("kerbin-return-recorded", false)]
-        [InlineData("station-phasing-recorded", true)]
-        [InlineData("station-stay-recorded", true)]
-        [InlineData("station-trio-recorded", true)]
-        [InlineData("rover-route-recorded", true)]
-        [InlineData("bdock-recorded", true)]
-        [InlineData("bdock-redock-transfer-recorded", true)]
-        [InlineData("interbody-route-recorded", true)]
-        public void Look(string fixture, bool route)
+        [InlineData("nothing", null)]
+        [InlineData("landing 6 m off", LoopRule.Ground)]
+        [InlineData("dock 6 m off", LoopRule.Dock)]
+        [InlineData("dock never shown", LoopRule.Seen)]
+        [InlineData("a part with no place", LoopRule.Seen)]
+        [InlineData("a launch with no ship", LoopRule.Seen)]
+        [InlineData("leaving 2% of the sphere off", LoopRule.EdgeJump)]
+        [InlineData("leaving 2% of the sphere off, corner 120", LoopRule.EdgeJump)]
+        [InlineData("arriving 2% of the sphere off", LoopRule.EdgeJump)]
+        [InlineData("arriving 2% of the sphere off, corner 120", null)]
+        [InlineData("5 h at the edge it leaves", null)]
+        [InlineData("7 h at the edge it leaves", LoopRule.EdgeWait)]
+        [InlineData("1 min at the edge it comes to", LoopRule.EdgeWait)]
+        [InlineData("1 min on the ground", LoopRule.Wait)]
+        [InlineData("9 h of circling", null)]
+        [InlineData("a part left out", LoopRule.Parts)]
+        [InlineData("backwards", LoopRule.Parts)]
+        [InlineData("a jump of 200 m", LoopRule.Jump)]
+        [InlineData("19 years", null)]
+        [InlineData("21 years", LoopRule.Rare)]
+        public void TheJudge_NamesTheRuleThatIsBroken(string what, object rule)
         {
-            LoopFlight f = LoopFlight.Fixture(world, fixture);
-            if (route) f.AsRoute(); else f.Loop();
-            Assert.True(f.Refusal == null, f.Refusal);
-            output.WriteLine(f.Trip()?.ToString());
-            output.WriteLine("line " + string.Join(" ", RuleAudit.ShipLine(f).Select(l => l.ToString())));
-            output.WriteLine(RuleAudit.Run(f, 3).Table());
-        }
-
-        [Fact]
-        public void Survey()
-        {
-            string only = Environment.GetEnvironmentVariable("SURVEY");
-            foreach (string item in only.Split(','))
-                foreach (bool route in new[] { false, true })
-                {
-                    LoopFlight.ResetProduct();
-                    world.Dispose();
-                    world = LoopWorld.Stock();
-                    string[] at = item.Split('/');
-                    var clock = System.Diagnostics.Stopwatch.StartNew();
-                    try
-                    {
-                        LoopFlight f = LoopFlight.Fixture(world, at[0], at.Length > 1 && at[1] != "" ? at[1] : null);
-                        if (route) f.AsRoute(); else f.Loop();
-                        if (at.Length > 2 && route != (at[2] == "R")) continue;
-                        if (f.Refusal != null) { output.WriteLine(item + (route ? " ROUTE " : " LOOP ") + "refused: " + f.Refusal); continue; }
-                        AuditResult a = RuleAudit.Run(f, 5);
-                        output.WriteLine(item + (route ? " ROUTE " : " LOOP ") + Situations.Of(f, a) + " in " + clock.ElapsedMilliseconds + " ms, spacing " + (a.LongestSpacing / Situations.YearSeconds).ToString("F3") + " y " + a.Launches.Count + " launches");
-                        if (Environment.GetEnvironmentVariable("SURVEY_TABLE") != null) output.WriteLine(f.Trip() + "\n" + string.Join(" ", RuleAudit.ShipLine(f).Select(l => l.ToString())) + "\n" + a.Table());
-                        foreach (RuleBreak b in Situations.Judge(f, a)) output.WriteLine("      " + b);
-                    }
-                    catch (Exception e) { output.WriteLine(item + (route ? " ROUTE " : " LOOP ") + "THREW " + e.ToString().Substring(0, Math.Min(600, e.ToString().Length))); }
-                }
-        }
-
-        [Fact]
-        public void Dbg()
-        {
-            LoopFlight f = LoopFlight.Fixture(world, "duna-park-recorded").Loop();
-            var p = new ReplayProbe(f);
-            double Lon(Vector3d v) => Math.Atan2(v.y, v.x) * 180 / Math.PI;
-            foreach (double dt in new[] { -30000.0, -1000.0, -800, -700, -600, -500, -400, -300, -200, -170, -100, -50, -10, -1, -0.1, 0, 0.1, 1, 10, 1000 })
-                foreach (ProbeGhost g in p.Flight(2609810964.2 + dt).Where(g => g.Body == "Duna"))
-                {
-                    p.Recorded(g.Member, g.ReplayUT, out ProbeGhost r);
-                    Vector3d now = g.Pos - world.BodyPos("Duna", 2609810964.2 + dt), was = r.Pos - world.BodyPos("Duna", g.ReplayUT);
-                    TrackSection s = f.Committed[g.Member].TrackSections[TrajectoryMath.FindTrackSectionForUT(f.Committed[g.Member].TrackSections, g.ReplayUT)];
-                    output.WriteLine(dt + " m" + g.Member + " " + g.ReplayUT + " turned by " + (Lon(now) - Lon(was)) + " r " + now.magnitude + " was " + was.magnitude + " " + s.referenceFrame + " " + s.startUT + ".." + s.endUT);
-                }
+            LoopFlight f = LoopFlight.Fixture(world, "duna-direct-recorded").Loop();
+            var first = new AuditLaunch { LaunchUT = 0.0 };
+            var second = new AuditLaunch { Cycle = 1, LaunchUT = Situations.YearSeconds };
+            var audit = new AuditResult { Launches = { first, second } };
+            void Row(LoopEventKind kind, double miss, bool entering = false, double corner = 0.0)
+            {
+                string body = entering ? "Duna" : "Kerbin";
+                var e = new LoopEvent { Kind = kind, Body = body, Entering = entering };
+                audit.Events.Add(e);
+                audit.Rows.Add(new AuditRow { Event = e, MissMeters = miss, SphereFraction = miss / world.Row(body).Soi, CornerDeg = corner });
+            }
+            void Wait(WaitWhere where, double seconds, bool leaving = false)
+                => first.Waits.Add(new AuditWait { Where = where, Seconds = seconds, Body = "Kerbin", Leaving = leaving });
+            double soi = world.Row("Kerbin").Soi;
+            switch (what)
+            {
+                case "nothing": Row(LoopEventKind.Landing, 1.0); Row(LoopEventKind.Edge, 1.0); break;
+                case "landing 6 m off": Row(LoopEventKind.Landing, 6.0); break;
+                case "dock 6 m off": Row(LoopEventKind.Dock, 6.0); break;
+                case "dock never shown": Row(LoopEventKind.Dock, double.NaN); break;
+                case "a part with no place": first.Unplaced.Add((10.0, 20.0, "refused")); break;
+                case "a launch with no ship": first.Reason = "no ship"; break;
+                case "leaving 2% of the sphere off": Row(LoopEventKind.Edge, 0.02 * soi); break;
+                case "leaving 2% of the sphere off, corner 120": Row(LoopEventKind.Edge, 0.02 * soi, false, 120.0); break;
+                case "arriving 2% of the sphere off": Row(LoopEventKind.Edge, 0.02 * world.Row("Duna").Soi, true); break;
+                case "arriving 2% of the sphere off, corner 120": Row(LoopEventKind.Edge, 0.02 * world.Row("Duna").Soi, true, 120.0); break;
+                case "5 h at the edge it leaves": Wait(WaitWhere.Edge, 5 * 3600.0, true); break;
+                case "7 h at the edge it leaves": Wait(WaitWhere.Edge, 7 * 3600.0, true); break;
+                case "1 min at the edge it comes to": Wait(WaitWhere.Edge, 60.0); break;
+                case "1 min on the ground": Wait(WaitWhere.Ground, 60.0); break;
+                case "9 h of circling": Wait(WaitWhere.Circling, 9 * 3600.0); break;
+                case "a part left out": first.Missing.Add((10.0, 20.0)); break;
+                case "backwards": first.OutOfOrder = true; break;
+                case "a jump of 200 m": first.WorstJumpMeters = 200.0; break;
+                case "19 years": second.LaunchUT = 19.0 * Situations.YearSeconds; break;
+                case "21 years": second.LaunchUT = 21.0 * Situations.YearSeconds; break;
+                default: throw new ArgumentException(what);
+            }
+            Assert.Equal(rule == null ? new LoopRule[0] : new[] { (LoopRule)rule }, Situations.Judge(f, audit).Select(b => b.Rule));
         }
     }
 }

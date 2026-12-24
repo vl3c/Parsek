@@ -125,6 +125,15 @@ namespace Parsek.Tests.LoopRules
             return this;
         }
 
+        /// <summary>Plays another unit than the product's, to see what a wrong one looks like.</summary>
+        internal void SetUnit(GhostPlaybackLogic.LoopUnit unit)
+        {
+            Unit = unit;
+            Units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+        }
+
         internal MissionTrip Trip()
         {
             var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();

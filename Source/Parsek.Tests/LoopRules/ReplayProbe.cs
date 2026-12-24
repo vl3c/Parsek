@@ -24,6 +24,9 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Why it has no place: never a guess.</summary>
         internal string Reason;
         internal StationApproachStretch Approach;
+        /// <summary>The live station it is drawn beside, 0 when on its own place: then only its distance from the station is
+        /// known, not the side it is on (<see cref="ReplayProbe.StationAttitude"/>).</summary>
+        internal uint Beside;
         /// <summary>The early next copy a unit draws beside the running one.</summary>
         internal bool NextCopy;
 
@@ -325,6 +328,7 @@ namespace Parsek.Tests.LoopRules
             }
             double lead = startStation.IsSet && startStation.Pid == pid ? startStation.LeadSeconds(g.ReplayUT, live) : 0.0;
             Vector3d station = world.StationPos(pid, live + lead) + world.BodyPos(g.Body, live) - world.BodyPos(g.Body, live + lead);
+            g.Beside = pid;
             g.Pos = station + ((Vector3d)(StationAttitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy;
             return true;
         }
@@ -388,6 +392,7 @@ namespace Parsek.Tests.LoopRules
                 g.Reason = "the approach has no recorded offset";
                 return;
             }
+            g.Beside = pid;
             Vector3d origin = world.BodyPos(g.Body, live);
             LoopStationAnchor.ResolveLiveAnchoredPose((world.StationPos(pid, live) - origin).xzy, StationAttitude, offset, rot,
                 out Vector3d onStation, out _);

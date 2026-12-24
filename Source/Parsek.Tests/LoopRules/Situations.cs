@@ -140,7 +140,7 @@ namespace Parsek.Tests.LoopRules
                 foreach (var m in l.Unplaced.Where(m => m.To - m.From > PartSeconds))
                     Break(LoopRule.Seen, string.Format(ic, "launch {0} has no place for {1:F1} s from {2:F1}: {3}", l.Cycle, m.To - m.From, m.From, m.Why));
                 if (l.WorstJumpMeters > JumpMeters)
-                    Break(LoopRule.Jump, string.Format(ic, "launch {0} jumps {1:F0} m at {2:F1}", l.Cycle, l.WorstJumpMeters, l.WorstJumpUT));
+                    Break(LoopRule.Jump, string.Format(ic, "launch {0} jumps {1:F0} m at {2:F1} (recorded {3:F1})", l.Cycle, l.WorstJumpMeters, l.WorstJumpUT, l.WorstJumpReplayUT));
             }
             foreach (AuditWait w in audit.Launches.SelectMany(l => l.Waits).OrderByDescending(w => w.Seconds))
             {

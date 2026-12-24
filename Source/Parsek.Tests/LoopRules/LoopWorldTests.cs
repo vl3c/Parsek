@@ -173,8 +173,12 @@ namespace Parsek.Tests.LoopRules
                                 worst[p.bodyName] = (o.n + 1, Math.Max(o.metres, miss), miss > o.metres ? deg : o.deg);
                             }
                 }
+            Assert.Equal(17, worst.Count); // every stock body has a witness
             foreach (var kv in worst)
+            {
+                Assert.True(kv.Value.n >= 5 && Math.Abs(kv.Value.deg) <= 0.002, kv.Key + ": " + kv.Value);
                 output.WriteLine(string.Format(IC, "{0}: {1} places, worst {2:F1} m, {3:F4} deg", kv.Key, kv.Value.n, kv.Value.metres, kv.Value.deg));
+            }
         }
 
         // The recorded places over the ground, never a Relative section's offsets.
