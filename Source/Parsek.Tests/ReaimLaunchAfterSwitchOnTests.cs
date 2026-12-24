@@ -71,8 +71,11 @@ namespace Parsek.Tests
             return list;
         }
 
-        [Fact]
-        public void EveryCommittedReaimLoop_SwitchedOnAtAnyTime_LaunchesItsFirstCopyAfterThat()
+        // Every second time of the census in each case: all of them in one take over 10 s.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void EveryCommittedReaimLoop_SwitchedOnAtAnyTime_LaunchesItsFirstCopyAfterThat(int half)
         {
             var bad = new List<string>();
             int units = 0, early = 0;
@@ -92,7 +95,7 @@ namespace Parsek.Tests
                         units++;
                         double day = Math.Abs(new OrbitArrivalTurnFixtureTests.RotatingStockBodies().RotationPeriod(probe.ReaimPlan.Value.LaunchBody));
                         double synodic = probe.ReaimSchedule.Value.SynodicPeriodSeconds;
-                        List<double> anchors = Anchors(probe);
+                        List<double> anchors = Anchors(probe).Where((_, i) => i % 2 == half).ToList();
                         int before = 0, moved = 0;
                         double worst = 0.0;
                         foreach (double anchor in anchors)
