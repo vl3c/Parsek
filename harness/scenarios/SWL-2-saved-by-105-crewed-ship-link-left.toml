@@ -78,9 +78,10 @@ allowedAnomalies = []
 # The host's own two recordings: the load neither drops nor adds one.
 count = { min = 2, max = 2 }
 
-# REPORT-ONLY until the reading run: the host holds no rewind point, supersede row or tombstone.
+# Report-only until 2026-12-24: the host holds no rewind point, supersede row or tombstone.
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-24 (second reading) off `2026-12-18_1944`, `2026-12-24_1214`.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

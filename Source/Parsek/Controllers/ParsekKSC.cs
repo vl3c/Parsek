@@ -600,6 +600,7 @@ namespace Parsek
             double currentUT, Dictionary<string, TimelineInactiveReason> timelineInactiveIds,
             ref KscStructuralPassCounts structuralPass, float warpRate, bool suppressGhosts, bool suppressVisualFx)
         {
+            PlaybackEntryFailurePause.ThrowIfArmedForTesting(rec.RecordingId);
             // BUG-B: maintain the replay-scope latch every frame and decide whether
             // this committed recording is purely historical (the player progressed
             // past it in normal forward time and never rewound to replay it). Gates

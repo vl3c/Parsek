@@ -109,8 +109,8 @@ namespace Parsek.Tests
             // follows the last grammar token.
             var reasons = TestCommandPartParitySweep.Reasons.ToList();
             Assert.Equal(reasons.IndexOf("contexts-arg-invalid") + 1, reasons.IndexOf("fx-arg-invalid"));
-            // P9 put its interim burst-dust-runs-not-built between the two (PartParityBurstContractTests).
-            Assert.Equal(reasons.IndexOf("maxseconds-arg-invalid") + 2, reasons.IndexOf("no-active-vessel"));
+            // settleProbe= and P9's interim burst-dust-runs-not-built sit between the two (PartParityBurstContractTests).
+            Assert.Equal(reasons.IndexOf("maxseconds-arg-invalid") + 3, reasons.IndexOf("no-active-vessel"));
             Assert.DoesNotContain("fx-runs-not-built", reasons);
             Assert.Contains("fx", TestCommandPartParitySweep.ArgKeys);
         }

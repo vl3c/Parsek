@@ -16,6 +16,9 @@ namespace Parsek.TestCommands
     /// target list and, for a name that is not in it, fall back to the ACTIVE VESSEL
     /// (decompiled KSP 1.12.5), which in the Tracking Station is null.</para>
     ///
+    /// <para>A <c>recording=</c> request targets that recording's ghost map vessel
+    /// (<c>Vessel.mapObject</c>), one launch of several when the loop overlaps itself.</para>
+    ///
     /// <para>A <c>hold=</c> request keeps the head for that many WALL-CLOCK seconds after the
     /// settle (the poll's own <c>now</c>), then reads the camera back and answers OK; the
     /// settle itself gets the budget minus the hold, so the two never outrun it.</para>
@@ -40,8 +43,10 @@ namespace Parsek.TestCommands
                     if (bodies[i] != null) bodyNames.Add(bodies[i].bodyName);
 
             string focusRaw = ArgOrNull(cmd, TestCommandMapCamera.FocusKey);
+            string recordingRaw = ArgOrNull(cmd, TestCommandMapCamera.RecordingKey);
+            string copyRaw = ArgOrNull(cmd, TestCommandMapCamera.CopyKey);
             if (!TestCommandMapCamera.TryParse(
-                    focusRaw,
+                    focusRaw, recordingRaw, copyRaw,
                     ArgOrNull(cmd, TestCommandMapCamera.PitchKey),
                     ArgOrNull(cmd, TestCommandMapCamera.HeadingKey),
                     ArgOrNull(cmd, TestCommandMapCamera.DistanceKey),
@@ -49,6 +54,7 @@ namespace Parsek.TestCommands
                     bodyNames, out MapCameraRequest request, out string reject))
             {
                 ParsekLog.Warn(Tag, $"mapcamera rejected reason={reject} focus={focusRaw ?? string.Empty} "
+                    + $"recording={recordingRaw ?? "(none)"} copy={copyRaw ?? "(none)"} "
                     + $"pitch={ArgOrNull(cmd, TestCommandMapCamera.PitchKey) ?? "(none)"} "
                     + $"heading={ArgOrNull(cmd, TestCommandMapCamera.HeadingKey) ?? "(none)"} "
                     + $"distance={ArgOrNull(cmd, TestCommandMapCamera.DistanceKey) ?? "(none)"} "
@@ -74,8 +80,28 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            CelestialBody body = FlightGlobals.GetBodyByName(request.Focus);
-            MapObject target = body != null ? body.MapObject : null;
+            MapObject target;
+            if (request.RecordingId != null)
+            {
+                Vessel ghost = PickGhostMapVessel(request, out long cycle, out int copies);
+                if (ghost == null)
+                {
+                    ParsekLog.Warn(Tag, $"mapcamera rejected reason={TestCommandMapCamera.NoGhostVesselReason} "
+                        + $"recording={request.RecordingId}");
+                    SetExecResult("REJECTED", null,
+                        $"{TestCommandMapCamera.NoGhostVesselReason} recording={request.RecordingId}");
+                    return;
+                }
+                target = ghost.mapObject;
+                request.Focus = ghost.vesselName;
+                TestCommandMapCamera.LogGhostFocus(request.RecordingId, request.OldestCopy, cycle,
+                    ghost.persistentId, copies, ghost.vesselName);
+            }
+            else
+            {
+                CelestialBody body = FlightGlobals.GetBodyByName(request.Focus);
+                target = body != null ? body.MapObject : null;
+            }
             if (target == null)
             {
                 ParsekLog.Error(Tag, $"mapcamera: focus={request.Focus} has no MapObject");
@@ -116,6 +142,21 @@ namespace Parsek.TestCommands
                 + $"hold={request.HoldSeconds.ToString("R", ic)} "
                 + $"frame={Time.frameCount}");
             SetExecResult(PendingVerdict, null, null);
+        }
+
+        /// <summary>
+        /// The ghost map vessel a <c>recording=</c> request names right now, or null. The live
+        /// vessels come from <see cref="GhostMapPresence"/>, never from the committed list: the
+        /// verb moves the camera onto what the map shows.
+        /// </summary>
+        private static Vessel PickGhostMapVessel(MapCameraRequest request, out long cycle, out int copies)
+        {
+            Dictionary<long, Vessel> live = GhostMapPresence.CollectMapVesselsForRecordingId(
+                request.RecordingId, TestCommandMapCamera.SingleGhostCycle);
+            copies = live.Count;
+            return TestCommandMapCamera.TryPickCopy(live.Keys, request.OldestCopy, out cycle)
+                ? live[cycle]
+                : null;
         }
 
         private void TryCompleteMapCamera(double now)
