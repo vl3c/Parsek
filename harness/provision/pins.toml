@@ -717,6 +717,18 @@ downloadUrl = "https://github.com/ihsoft/KAS/releases/download/1.12/KAS_v1.12.zi
 sha256 = "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6"
 gamedataFolders = ["KAS"]
 
+[hullcamvds]
+# HullcamVDS Continued 0.2.2.6 (linuxgurugamer, GPLv3): cameras mounted on parts, and a NavCam on
+# stock's docking ports (todo HULLCAM-CAMERAS-IN-WATCH). It needs ModuleManager (dev install).
+# Nothing of it is committed here. The owner approved the download on 2026-12-24.
+# 6842498 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.2.2.6"
+downloadUrl = "https://github.com/linuxgurugamer/HullcamVDSContinued/releases/download/0.2.2.6/HullcamVDSContinued-1.12.5-0.2.2.6.zip"
+sha256 = "0b2ff0a51113c04db6a97e13581ad270dd4881ed230cc135341340631a3cdfa0"
+gamedataFolders = ["HullCameraVDS"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.
