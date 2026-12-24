@@ -413,10 +413,9 @@ namespace Parsek.Tests
         {
             Relay relay = LoadRelay();
             relay.Rec(LastLeg).OrbitSegments.Add(Orbit(350.0, 360.0));
-            // As recorded, the way off rover A is placed beside A, a ship of another mission: the loop
-            // reads that as a meeting it cannot time and has no launch window to move.
-            Assert.Null(relay.Build(relay.NewMission(300.0)).LoiterCuts);
-            Assert.Contains(logLines, l => l.Contains("stay cuts refused: no-launch-window"));
+            // As recorded, the way off rover A is placed beside A, a ship of another mission that stands on
+            // the ground: the loop is timed by that ground, so it has a launch window to move.
+            Assert.Equal(2, relay.Build(relay.NewMission(300.0)).LoiterCuts.Count);
             foreach (Recording rec in relay.Tree.Recordings.Values)
                 rec.TrackSections.RemoveAll(s => s.referenceFrame == ReferenceFrame.Relative);
             Mission recorded = relay.NewMission(300.0);

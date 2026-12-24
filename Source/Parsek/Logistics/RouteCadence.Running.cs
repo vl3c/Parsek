@@ -128,10 +128,7 @@ namespace Parsek.Logistics
                 return true;
             }
             // The builds asked for here must not decide which launches the running clock keeps.
-            MissionRelaunchSchedule list = unit.RelaunchSchedule;
-            if (list != null && list.IsStationLocked)
-                StationLaunchCommitment.Publish(
-                    RouteBackingMission.MissionIdFor(route), list.MinSpacingSeconds, list.ResolvedStationLaunches);
+            unit.Launches.KeepStationLaunches(RouteBackingMission.MissionIdFor(route));
             return false;
         }
 

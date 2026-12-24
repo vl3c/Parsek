@@ -351,6 +351,9 @@ namespace Parsek.Logistics
             double interval = saved.ClockIntervalSeconds;
             kept.FlownIntervalSeconds = interval.Equals(kept.DispatchInterval) ? double.NaN : interval;
             kept.FlownIntervalTriedLaunchUT = double.NaN;
+            ParsekLog.Verbose("Route",
+                $"Route reconcile: route {RouteIds.Short(kept.Id)} interval changed after the save: its clock runs the save's " +
+                $"{interval.ToString("R", IC)} until the run there is over, then {kept.DispatchInterval.ToString("R", IC)}");
             return true;
         }
 

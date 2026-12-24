@@ -56,6 +56,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         "ForgotLaunchChain")
                     .NotPersisted("looked at once per loaded route: a load must look again",
                         "OldLaunchCapChecked")
+                    .NotPersisted("asked once for each launch: a load may ask again",
+                        "FlownIntervalTriedLaunchUT")
                     .NotPersisted("the loaded clock: a load must count the hand-over from its own",
                         "TrueWindowsFromUT")
                     .NotPersisted("lives from a run's gate to its dispatch, inside one tick",

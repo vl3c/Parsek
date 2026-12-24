@@ -231,7 +231,7 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.Tick(1150.0, env);
             ConfigNode at1200 = SaveNow();
             RouteOrchestrator.Tick(1350.0, env);
-            Live().CadenceMultiplier = 2;
+            Live().TransitDuration -= 50.0;
 
             RouteLoadReconcile.ReconcileAtInSessionLoad(LoadKind.QuickloadFlight, 1200.0, 1200.0, at1200);
 

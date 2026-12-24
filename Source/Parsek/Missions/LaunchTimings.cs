@@ -99,6 +99,12 @@ namespace Parsek
         /// asks.</summary>
         internal virtual string RefuseStayCuts(IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts) => null;
 
+        /// <summary>Makes the launches of a station-timed list the ones the mission's next build keeps
+        /// (<see cref="StationLaunchCommitment"/>), after a build that was only asked a question.</summary>
+        internal virtual void KeepStationLaunches(string missionId)
+        {
+        }
+
         /// <summary>The list when it is a station ladder, whose launches a supply route numbers and keeps
         /// over a rebuild (its saved base); null for every other kind.</summary>
         internal virtual MissionRelaunchSchedule StationLadder => null;
@@ -206,6 +212,12 @@ namespace Parsek
         }
 
         internal override bool IsListed => true;
+
+        internal override void KeepStationLaunches(string missionId)
+        {
+            if (schedule.IsStationLocked)
+                StationLaunchCommitment.Publish(missionId, schedule.MinSpacingSeconds, schedule.ResolvedStationLaunches);
+        }
 
         internal override bool TryGetActive(double ut, out long launch)
             => schedule.TryResolveActiveLaunch(ut, out _, out launch);
