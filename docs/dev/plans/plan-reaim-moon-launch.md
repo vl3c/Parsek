@@ -856,8 +856,14 @@ the inner one exactly, the outer one as near as whole rounds of the inner one br
 - A launch stays within half a round of Wal of the best way home, as a launch from Wal itself does.
 - Laps round Wal between the two exits are flown out, never cut: a lap cut there moves the ship off Tal's place as it
   leaves. Laps round Tal before them are cut as from any moon.
-- No turn of the way out runs (`starts-at-a-moon-of-a-moon`): both turn about one orbit. Left: a step at Wal's edge and
-  one at Urlum's.
+- No turn follows both rounds (`starts-at-a-moon-of-a-moon`), so the ship is aimed on the way out, as in section 18,
+  twice: from Tal's edge to Wal's and from there to Urlum's (`MoonLaunchAim.Around`). For the outer aim Wal is the moon
+  and Tal's place round it is its ground: what was flown round Wal turns by where Tal stands. The launch is the one, at
+  most half a round of Wal and half a round of Tal from the best way home, where both course changes together cost
+  least. Such times come once per round of Tal and are short, so the search follows every low sample down, not only the
+  lowest. Measured: burns up to 12.4 m/s after Tal and 6.2 m/s after Wal, no step above 3 m at any of the three edges.
+- Every ship is aimed, also one that leaves Tal after the first has left Wal's space.
+- Not aimed: a flight that also touched the ground or the air of Wal (no known flight needs it).
 - A start deeper than that is refused by name; no known pack has one.
 
 ## 18. From a moon no turn carries along (2026-12-24)

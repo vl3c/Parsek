@@ -194,7 +194,7 @@ namespace Parsek
                 string laterPieceTransferRecordingId = null,
                 IReadOnlyList<OrbitSegment> laterPieceTransferSegments = null,
                 double launchCutShiftEndUT = double.NaN,
-                Func<double, LaunchSideTurn> launchSideTurnOf = null,
+                Func<Parsek.Reaim.MoonWindowTurn, LaunchSideTurn> launchSideTurnOf = null,
                 Func<long, LaunchSideTurn> arrivalOrbitTurnOf = null,
                 Func<long, LaunchSideTurn> launchOrbitTurnOf = null,
                 int[] launchSideMemberIndices = null,
