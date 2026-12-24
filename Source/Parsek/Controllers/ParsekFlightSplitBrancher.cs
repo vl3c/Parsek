@@ -441,8 +441,22 @@ namespace Parsek
 
             // Add to tree
             host.activeTree.BranchPoints.Add(bp);
-            host.activeTree.AddOrReplaceRecording(activeChild);
-            host.activeTree.AddOrReplaceRecording(bgChild);
+            bool stationIsBackground = false;
+            if (branchType == BranchPointType.Undock)
+            {
+                UndockStationHalf.Decision station = UndockStationHalf.Decide(
+                    host.activeTree,
+                    parentRecording,
+                    new UndockStationHalf.Half { Snapshot = activeSnapshot, MassTonnes = ReadVesselMass(activeVessel) },
+                    new UndockStationHalf.Half { Snapshot = bgSnapshot, MassTonnes = ReadVesselMass(backgroundVessel) },
+                    parentRecording?.StartDockedOriginRootPartUId ?? 0u);
+                stationIsBackground = station.SecondIsStation;
+                ParsekLog.Info("Flight",
+                    $"CreateSplitBranch: undock station half bp={bp.Id} focused={(stationIsBackground ? "ship" : "station")} " +
+                    UndockStationHalf.FormatDecision(
+                        station, activeChild.VesselPersistentId, bgChild.VesselPersistentId));
+            }
+            AddSplitChildren(host.activeTree, activeChild, bgChild, stationIsBackground);
 
             // Set active recording
             host.activeTree.ActiveRecordingId = activeChild.RecordingId;
@@ -503,6 +517,21 @@ namespace Parsek
                 TryAuthorRewindPointForSplit(bp, branchType, activeVessel, activeChild, backgroundVessel, bgChild);
             }
         }
+
+        /// <summary>
+        /// Adds the two children of a focused split. The one added first gets the lower tree
+        /// order, and only that one can be the anchor the other is recorded against, so the
+        /// station half of an undock goes first (<see cref="UndockStationHalf"/>).
+        /// </summary>
+        internal static void AddSplitChildren(
+            RecordingTree tree, Recording activeChild, Recording bgChild, bool backgroundFirst)
+        {
+            tree.AddOrReplaceRecording(backgroundFirst ? bgChild : activeChild);
+            tree.AddOrReplaceRecording(backgroundFirst ? activeChild : bgChild);
+        }
+
+        private static double ReadVesselMass(Vessel vessel)
+            => vessel != null ? vessel.GetTotalMass() : 0.0;
 
         internal void CreateSplitBranchFromBackgroundParent(
             string parentRecordingId,

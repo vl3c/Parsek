@@ -203,6 +203,8 @@ namespace Parsek
             // both inputs. Read only when the parent is alive, matching the gate the
             // helper applies to the continuation itself.
             string liveParentGuid;
+            string stationChildId = ReserveStationHalfOrder(
+                bp, parentRec, parentPid, parentVessel, newVesselInfos, childRecordings);
             parentContRec = BuildBackgroundSplitParentContinuation(
                 bp, parentRec, parentPid, branchUT, parentVessel, out liveParentGuid);
 
@@ -239,7 +241,8 @@ namespace Parsek
             string anchorParentRecordingId = parentContRec != null
                 ? parentContRec.RecordingId
                 : parentRecordingId;
-            RegisterChildRecordingsFromSplit(childRecordings, newVesselInfos, branchUT, anchorParentRecordingId, parentEngineState);
+            RegisterChildRecordingsFromSplit(childRecordings, newVesselInfos, branchUT, anchorParentRecordingId, parentEngineState,
+                stationChildId);
 
             ParsekLog.Info("BgRecorder",
                 $"Background split branch complete: bp={bp.Id} type={branchType} " +
@@ -302,6 +305,59 @@ namespace Parsek
                     parentPid, AnchorDetector.TryReadLiveVesselGuid(parentVessel), parentSnapshot,
                     newVesselInfos[0].pid, AnchorDetector.TryReadLiveVesselGuid(other), snapshots[1],
                     "BgRecorder");
+        }
+
+        /// <summary>
+        /// A background undock whose NEW vessel is the station (<see cref="UndockStationHalf"/>):
+        /// adds that child to the tree before the parent continuation, so it has the lower tree
+        /// order and the continuation, the ship, can be recorded against it. Returns the child's
+        /// id, null when the parent vessel is the station, is gone, or the split is no undock into
+        /// one recordable vessel.
+        /// </summary>
+        private string ReserveStationHalfOrder(
+            BranchPoint bp,
+            Recording parentRec,
+            uint parentPid,
+            Vessel parentVessel,
+            List<(uint pid, string name, bool hasController)> newVesselInfos,
+            List<Recording> childRecordings)
+        {
+            if (!string.Equals(bp.SplitCause, "UNDOCK", StringComparison.Ordinal)
+                || parentVessel == null || childRecordings.Count != 1 || !newVesselInfos[0].hasController)
+                return null;
+            Vessel childVessel = FlightRecorder.FindVesselByPid(newVesselInfos[0].pid);
+            if (childVessel == null)
+                return null;
+
+            UndockStationHalf.Decision station = UndockStationHalf.Decide(
+                tree,
+                parentRec,
+                new UndockStationHalf.Half
+                {
+                    Snapshot = FlightRecorder.TryBackupSnapshot(parentVessel),
+                    MassTonnes = parentVessel.GetTotalMass()
+                },
+                new UndockStationHalf.Half
+                {
+                    Snapshot = FlightRecorder.TryBackupSnapshot(childVessel),
+                    MassTonnes = childVessel.GetTotalMass()
+                },
+                parentRec.StartDockedOriginRootPartUId);
+            ParsekLog.Info("BgRecorder",
+                $"Background undock station half: bp={bp.Id} parent={(station.SecondIsStation ? "ship" : "station")} " +
+                UndockStationHalf.FormatDecision(station, parentPid, newVesselInfos[0].pid));
+            return station.SecondIsStation ? AddStationChildFirst(tree, childRecordings[0]) : null;
+        }
+
+        /// <summary>
+        /// Adds the station child before the parent continuation exists and takes the parent-anchor
+        /// contract off it: two halves anchored to each other would close a circle.
+        /// </summary>
+        internal static string AddStationChildFirst(RecordingTree tree, Recording stationChild)
+        {
+            stationChild.ParentAnchorRecordingId = null;
+            tree.AddOrReplaceRecording(stationChild);
+            return stationChild.RecordingId;
         }
 
         /// <summary>
@@ -921,7 +977,8 @@ namespace Parsek
             List<(uint pid, string name, bool hasController)> newVesselInfos,
             double branchUT,
             string parentRecordingId,
-            InheritedEngineState? inherited = null)
+            InheritedEngineState? inherited = null,
+            string stationChildId = null)
         {
             // Capture vessel snapshots so ghosts can be built during playback
             // (without snapshots, GhostVisualBuilder returns null → no ghost appears).
@@ -937,7 +994,8 @@ namespace Parsek
                 // the same parent-anchor surface while close to the parent.
                 bool hasController = newVesselInfos[i].hasController;
                 child.IsDebris = !hasController;
-                Recording.ApplyParentAnchorContract(child, parentRecordingId);
+                if (!string.Equals(child.RecordingId, stationChildId, StringComparison.Ordinal))
+                    Recording.ApplyParentAnchorContract(child, parentRecordingId);
                 if (!string.IsNullOrEmpty(child.ParentAnchorRecordingId))
                 {
                     string population = child.IsDebris ? "debris" : "controlled-child";

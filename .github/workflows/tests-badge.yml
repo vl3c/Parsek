@@ -1,0 +1,60 @@
+# Writes the README's tests badge: badges/tests.json on the `metrics` branch, which shields.io draws
+# (https://shields.io/badges/endpoint-badge). GitHub's own badge and shields.io's workflow badge fix
+# their greens, and neither is the one the other README badges use.
+#
+# Runs after every finished `tests` run, but acts only on a push to main. It reads no code and no
+# input of a pull request, and it is apart from tests.yml so that nothing here can fail a change.
+# A commit is made only when passing turns to failing or back.
+name: tests badge
+
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: tests-badge-${{ github.event.workflow_run.head_branch }}-${{ github.event.workflow_run.event }}
+  cancel-in-progress: false
+
+jobs:
+  badge:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: metrics
+      FILE: badges/tests.json
+    steps:
+      # The newest finished run of main decides, not the one that started this job: runs of
+      # back-to-back merges can finish out of order, and a queued badge run can be cancelled.
+      # A cancelled run says nothing about the code, so it is passed over.
+      - name: Write the badge
+        run: |
+          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=main&event=push&status=completed&per_page=20" \
+            --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped")] | max_by(.run_number) | .conclusion // ""')
+          case "$conclusion" in
+            "") echo "no finished run of main"; exit 0 ;;
+            success) message=passing; color=green ;;
+            *) message=failing; color=red ;;
+          esac
+          want=$(jq -cn --arg m "$message" --arg c "$color" '{schemaVersion: 1, label: "tests", message: $m, color: $c}')
+          for attempt in 1 2 3 4; do
+            # A missing file answers 404 and leaves both values empty.
+            old=$(gh api "repos/$GITHUB_REPOSITORY/contents/$FILE?ref=$BRANCH" 2>/dev/null) || old='{}'
+            sha=$(jq -r '.sha // ""' <<< "$old")
+            have=$(jq -r '.content // ""' <<< "$old" | base64 -d)
+            if [ "$have" = "$want" ]; then echo "already $message"; exit 0; fi
+            # Rejected when another job pushed to the branch meanwhile: read again and retry.
+            if gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$FILE" --silent \
+                -f branch="$BRANCH" -f message="badge: tests $message" \
+                -f content="$(printf '%s\n' "$want" | base64 -w0)" ${sha:+-f sha="$sha"}; then
+              echo "wrote $message"; exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not write $FILE"; exit 1
