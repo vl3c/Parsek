@@ -1,5 +1,5 @@
 schema = 1
-id = "LP-15-ike-station-three-launches"
+id = "LP-17-ike-station-three-launches"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN TO A STATION ROUND IKE DOCKS WITH THE REAL STATION ON THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24, NOT FLOWN YET.
@@ -40,7 +40,7 @@ id = "LP-15-ike-station-three-launches"
 tier = "operator"
 description = "NOT FLOWN YET. Loops the recorded flight from Kerbin to a station round Ike (ike-station-recorded) for three launches running: no step at the edges of Kerbin and Duna, and the docked ship within 100 m of the real station each time, where it used to be 183 to 380 km beside it."
 instanceProfile = "stock-minimal"
-tags = ["LP-15", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "station", "far-watch", "kerbin", "duna", "ike", "map-render", "pending-flight"]
+tags = ["LP-17", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "station", "far-watch", "kerbin", "duna", "ike", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/ike-station-recorded"
@@ -75,11 +75,11 @@ steps = [
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+8564704}", maxRate = "5" }, expect = "OK", budget = 300 },
-  { cmd = "MissionMark", args = { label = "lp15-dock0" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lp17-dock0" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+8564738}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
-  { cmd = "MissionMark", args = { label = "lp15-end0" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lp17-end0" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # The next launch.
@@ -99,11 +99,11 @@ steps = [
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+8563257}", maxRate = "5" }, expect = "OK", budget = 300 },
-  { cmd = "MissionMark", args = { label = "lp15-dock1" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lp17-dock1" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+8563291}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
-  { cmd = "MissionMark", args = { label = "lp15-end1" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lp17-end1" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # And the one after it.
@@ -123,11 +123,11 @@ steps = [
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+8591021}", maxRate = "5" }, expect = "OK", budget = 300 },
-  { cmd = "MissionMark", args = { label = "lp15-dock2" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lp17-dock2" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+8591055}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
-  { cmd = "MissionMark", args = { label = "lp15-end2" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lp17-end2" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -162,9 +162,9 @@ required = [
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Duna verdict=clean ",
   # The docked ship beside the real station.
-  "(?s)MISSIONMARK label=lp15-dock0 (?:(?!MISSIONMARK label=lp15-end0 ).)*?\\[GhostNearVessel\\] sample ghostRec=d2b057503c054cbdaafbff96d0d3dce2 vesselPid=4009586475 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
-  "(?s)MISSIONMARK label=lp15-dock1 (?:(?!MISSIONMARK label=lp15-end1 ).)*?\\[GhostNearVessel\\] sample ghostRec=d2b057503c054cbdaafbff96d0d3dce2 vesselPid=4009586475 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
-  "(?s)MISSIONMARK label=lp15-dock2 (?:(?!MISSIONMARK label=lp15-end2 ).)*?\\[GhostNearVessel\\] sample ghostRec=d2b057503c054cbdaafbff96d0d3dce2 vesselPid=4009586475 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
+  "(?s)MISSIONMARK label=lp17-dock0 (?:(?!MISSIONMARK label=lp17-end0 ).)*?\\[GhostNearVessel\\] sample ghostRec=d2b057503c054cbdaafbff96d0d3dce2 vesselPid=4009586475 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
+  "(?s)MISSIONMARK label=lp17-dock1 (?:(?!MISSIONMARK label=lp17-end1 ).)*?\\[GhostNearVessel\\] sample ghostRec=d2b057503c054cbdaafbff96d0d3dce2 vesselPid=4009586475 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
+  "(?s)MISSIONMARK label=lp17-dock2 (?:(?!MISSIONMARK label=lp17-end2 ).)*?\\[GhostNearVessel\\] sample ghostRec=d2b057503c054cbdaafbff96d0d3dce2 vesselPid=4009586475 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
