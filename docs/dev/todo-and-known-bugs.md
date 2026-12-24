@@ -2636,7 +2636,7 @@ and a load gives it an end orbit too. **Fix:** a piece without an ending counts 
 fly the vessel on (`StandWindowQuery.GoesOnInItsMission`). Gate:
 `RaceExportSourceTests.TheEndOrbitOfAPieceWithoutAnEnding_IsSharedOnlyWhenItIsTheLast`.
 
-## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; SECOND FORM (T-28) BUILT 2026-12-24, its new steps owe a flight]
+## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; SECOND FORM (T-28) BUILT AND LIVE-PROVEN 2026-12-24]
 
 `RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana
 commits a flight in which stock pays her the first orbit of Kerbin, Bob joins, receives it and has her date on
@@ -2648,7 +2648,7 @@ its files copied already (`files=0 of=3`): the lane takes both, and the first mu
 She gets to orbit by `CheatTeleport op=orbit-direct`, 10 s instead of the ten minutes of a flown ascent. The price: the
 date carries the teleport's mark, so nobody holds the row and it gives no points.
 
-**Flown:** `2026-12-24_0014` PASS, with every structure facet at its declared value.
+**Flown:** `2026-12-24_0014` PASS, with every structure facet at its declared value; with the rewatch `2026-12-24_0450` PASS.
 
 **The second form (T-28).** What it asked for, and where each part is held now:
 

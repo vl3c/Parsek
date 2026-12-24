@@ -4,8 +4,8 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` HEADSHA) 220 tasks are merged and
-11 spikes flown; 20 are left, in 19 pull requests, 9 of them deferred, conditional or optional.
+`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` 479b4ef9a) 221 tasks are merged and
+11 spikes flown; 19 are left, in 18 pull requests, 9 of them deferred, conditional or optional.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
 multiplayer only (owner, 2026-11-15); single-player fixes ship from main as 1.0.x.
@@ -82,7 +82,7 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 | MS-1a Test bench and prepared ground | 56 (51) | 0 to 2 | The race test bench runs headless and the prepared ground is in; single-player Parsek is unchanged; the spike answers are in the design. | T-01, T-02, T-05 and T-38 cells; RACE-0 (T-07); `--tag race` (T-45); the campaign runner's replay (T-49); the prerefactor lanes; S13's reports |
 | MS-1b A race save, created and joined | 19 (19) | - | Through the seam, a race save is created and three players join it at slots 1 to 3; a test game says so; a single-player save stays byte-identical. | RACE-1 (T-13); RACE-9, its own race at slot 1 (T-29); RACE-20 and the inertness test (T-44, T-10); the format and race grep gates; the race overlay's validator and staging cells (T-48; first flown by T-53) |
 | MS-1c Headless skeleton: two machines, one board | 22 (22) | - | In xUnit alone, N simulated machines exchange standings through a fake synced folder and compute byte-equal boards in any arrival order. | `RaceFolderBuilderTests` (T-16), `RaceSyncSimulatorTests` (T-18), same files same board (T-31), the import and board tests (R3E-18, R4-04 with T-52) |
-| MS-1d Live skeleton: two games, one folder, one flight, one board | 35 (34) | 0 | Two real saves share one folder: A flies and exports, B syncs and sees A's ghost and A's row; the two scripted players trade a first and see each other's ghosts. | RACE-6 (T-28, T-39), RACE-3 (T-26), RACE-2 (T-24), RACE-10 (T-35); the P2b lanes; RCA-1, RCB-1, RCA-2 to its sync head (T-53), flown under a lease (T-60) |
+| MS-1d Live skeleton: two games, one folder, one flight, one board | 35 (35) | - | Two real saves share one folder: A flies and exports, B syncs and sees A's ghost and A's row; the two scripted players trade a first and see each other's ghosts. | RACE-6 (T-28, T-39), RACE-3 (T-26), RACE-2 (T-24), RACE-10 (T-35); the P2b lanes; RCA-1, RCB-1, RCA-2 to its sync head (T-53), flown under a lease (T-60) |
 | MS-1e Two people, two PCs, one evening | 14 (14) | - | From Start New two friends create and join a game through screens that look like stock KSP, fly from the stock space center, see each other's ghosts, read the Space Race window and continue the next evening. | RACE-19 (T-43); the R1 form and model tests; the R4 presentation and claim tests; then the owner's play test, which gates nothing |
 | MS-2 The four sites | 18 (18) | - | Each player's space center sits at the player's site; launches, recoveries and the editor follow it; stock Kerbin comes back after a race; scripted player B flies from slot 2. | SITES-1 to SITES-3 (R2-12 to R2-14); RACE-11 (T-36); RACE-16, RACE-17 (T-42); the R2-12 / T-50 schedule row (stage S3, flown with or after T-53, wave 2) |
 | MS-3 Edit evidence and self-heal | 7 (6) | 0 | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9 and RACE-8 (T-25); RCI-1 to RCI-9 (T-55) |
@@ -91,20 +91,19 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 | MS-6 Scoring rules | 13 (13) | - | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41) |
 | MS-7 Looks | 7 (7) | - | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; R5-11's single-player half on RACE-20 (its log contract) |
 | MS-8 End date and no retakes | 10 (9) | 0 | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RCA-3r to RCA-3f and RCB-3r to RCB-3f (T-56, stage S4) |
-| MS-9 Sync tuning (S8, last) | 4 (0) | 1 to 3 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
+| MS-9 Sync tuning (S8, last) | 4 (0) | 0 to 2 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
 | MS-10 Two scripted careers to the Mun (capstone) | 3 (1) | 0 to 1 | Both scripted players fly their whole careers to the Mun in one race from two sites, and the board oracle agrees at every stage. | RCA-1 to RCA-5 and RCB-1 to RCB-5 on two slots (T-57, stage S5), with the board oracle (T-51) |
 | unanchored | 8 | 0 to 4 | P3b-01 to P3b-04, R3W-26 and R5-06 wait for the Watch camera; R2-16 and R5-05 are merged | - |
 
 What each milestone still misses:
 
 - **MS-1a:** the spikes S10a (the owner's saves), S10b and S12, the close-out S13.
-- **MS-1d:** the rest of RACE-6 (T-28): a held row with its points, the other player's ghost, the ledger check and
-  a refused share during a Mission Rewatch. Owed flights: the lanes of P2b.
+- **MS-1d:** no task. Owed flights: five of the 24 lanes of P2b (S1.7, W1, LT-1, GS-12, TP-1).
 - **MS-1e:** the owner's evening with a second person.
 - **MS-3:** only the optional T-34 (two games at the same moment).
 - **MS-5:** the camera half of R4-11, deferred.
 - **MS-8:** T-56, the lanes of a retake and of a Re-Fly against a rival.
-- **MS-9:** S8, which comes after T-28, then R6-10 and R3E-23.
+- **MS-9:** S8, which runs last, then R6-10 and R3E-23.
 - **MS-10:** T-57, after T-56; T-58 is optional.
 - **MS-1b, MS-1c, MS-2, MS-4, MS-6, MS-7:** nothing.
 
@@ -497,7 +496,7 @@ The review of 2026-12-22 and the owner's rulings of that day changed these:
 
 ## 5. What starts first
 
-`task-index.md` puts the 19 pull requests that are left (20 tasks) into 5 waves: a task is in
+`task-index.md` puts the 18 pull requests that are left (19 tasks) into 5 waves: a task is in
 wave 0 when everything it needs is merged, and in wave N when everything it needs is in a lower
 wave. A wave is not a week; it only says what can run side by side. The milestones (section 2) say
 what to take first.
@@ -506,9 +505,9 @@ what to take first.
 
 | Track | Free now | Then | Why |
 |-------|-----|------|-----|
-| Lanes | T-28 (the rest of RACE-6), T-56 | T-57 | they close MS-1d, MS-8 and MS-10 |
+| Lanes | T-56 | T-57 | they close MS-8 and MS-10 |
 | Spikes | S10a (the owner's saves), S12 | S10b, S13 | they close MS-1a |
-| Last | - | S8a after T-28, S8b, R6-10, R3E-23 | the poll numbers (MS-9) |
+| Last | S8a, when everything else is in | S8b, R6-10, R3E-23 | the poll numbers (MS-9) |
 
 Merge one pull request at a time and regenerate the pin files after each; two tracks that edit the
 same file do not run side by side (C.2 names them). At most 6 agents build at once.
@@ -527,7 +526,7 @@ task that needs the PC, by wave. In short:
   after the second (owed), a representative set of 18 lanes and three more after the third (owed;
   question Q-05, answered 2026-11-14); the full run of every lane happens once, at release time.
 - **The race lanes:** every one tier operator with the tag `race`, flown on a leased copy
-  (`run.py --lease --tag race`). All but those of T-28, T-34, T-56, T-57 and T-58 have flown green.
+  (`run.py --lease --tag race`). All but those of T-34, T-56, T-57 and T-58 have flown green.
   T-56 takes about half an hour; the two scripted careers to the Mun (T-57, MS-10) take
   about 2.24 hours on two slots to player A's last lane, or about 3.7 hours in turn on one leased
   copy (T-60). `task-index.md` D.4 has the time per milestone.
