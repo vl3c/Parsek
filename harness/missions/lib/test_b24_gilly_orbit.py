@@ -418,7 +418,6 @@ class V15CalibrationSeedTests(unittest.TestCase):
     # The recording's own bytes, which are what the jump table is derived FROM.
     UT0 = 15_764_033.04501527          # explicitStartUT
     SPAN_END = 15_879_393.931458754    # explicitEndUT
-    SAVE_UT = 15_879_396.751458691     # the produced save's FLIGHTSTATE UT
     SEAM = 15_879_012.441954412        # the Eve->Gilly ORBIT_SEGMENT body change
     SEG0_START = 15_764_035.545015214  # segment 0, the WRONG offset base
 
@@ -427,9 +426,15 @@ class V15CalibrationSeedTests(unittest.TestCase):
         cls.m = _spec("V15M-gilly-player-loop.toml")
         cls.t = _spec("V15T-gilly-ts-arrival.toml")
 
-    def _jump_uts(self, spec):
-        return [float(s["args"]["ut"]) for s in spec["driver"]["steps"]
-                if s.get("cmd") == "TimeJump"]
+    def _jumps(self, spec):
+        """(launch label, seconds after that launch) of every TimeJump."""
+        jumps = []
+        for step in spec["driver"]["steps"]:
+            if step.get("cmd") == "TimeJump":
+                ut = re.fullmatch(r"\$\{(\w+)\.relaunchUt\+(\d+)\}", step["args"]["ut"])
+                self.assertIsNotNone(ut, step)
+                jumps.append((ut.group(1), int(ut.group(2))))
+        return jumps
 
     def test_both_specs_name_the_committed_tree(self):
         # The calibration pass's first substitution, checked against the FIXTURE
@@ -453,24 +458,17 @@ class V15CalibrationSeedTests(unittest.TestCase):
         return re.search(r"\bid = (\w{32})", text[i:]).group(1)
 
     def test_the_jump_table_is_derived_from_the_recordings_own_bytes(self):
-        """THE CALIBRATION, re-run. Every jump UT is the anchor plus a fixed
-        offset, and the anchor is `NextWindow(UT0, P, referenceUT)`. If the
-        fixture is ever re-harvested this reds with the arithmetic in hand."""
-        period = 2.0 * math.pi * math.sqrt(A_GILLY ** 3 / MU_EVE)
-        reference = max(self.SAVE_UT, self.SPAN_END)
-        k = math.ceil((reference - self.UT0) / period - 1e-9)
-        self.assertEqual(1, k)
-        anchor = self.UT0 + k * period
+        """Every jump is a fixed number of seconds after its launch, read off the
+        recording. If the fixture is ever re-harvested this reds with the
+        arithmetic in hand. The launch itself is the run's own (the moon turn)."""
         seam_off = self.SEAM - self.UT0
         span = self.SPAN_END - self.UT0
-        # The quantized cadence: smallest k*P >= the raw cadence, floored at the span.
-        self.assertLess(span, period)          # => k = 1, cadence = exactly one P
-        uts = self._jump_uts(self.m)
-        for got, want in zip(uts[:3], (seam_off - 180.0, seam_off - 60.0,
-                                       seam_off + 140.0)):
-            self.assertAlmostEqual(got, round(anchor + want), delta=0.5)
+        jumps = self._jumps(self.m)
         park_off = seam_off + 0.707 * (span - seam_off)
-        self.assertAlmostEqual(uts[3], round(anchor + park_off), delta=0.5)
+        for (label, got), want in zip(jumps[:4], (seam_off - 180.0, seam_off - 60.0,
+                                                  seam_off + 140.0, park_off)):
+            self.assertEqual("slp", label)
+            self.assertAlmostEqual(got, want, delta=1.0)
 
     def test_the_offset_base_is_the_explicit_start_not_segment_zero(self):
         # The V6M convention, and the trap it names: this fixture reproduces the
@@ -484,36 +482,31 @@ class V15CalibrationSeedTests(unittest.TestCase):
         # jump answers REJECTED and is only a WARN, so a non-monotonic seed set
         # would green while dwelling nowhere. (Both specs FORBID the token too;
         # this cell catches the error before a KSP boot is spent.)
-        uts = self._jump_uts(self.m)
-        self.assertEqual(8, len(uts))
-        self.assertEqual(sorted(uts), uts)
-        self.assertEqual(len(set(uts)), len(uts))
+        jumps = self._jumps(self.m)
+        self.assertEqual(["slp"] * 4 + ["slp2"] * 4, [label for label, _ in jumps])
+        # Cycle 2 leaves after cycle 1 has ended.
+        self.assertLess(jumps[3][1], self.SPAN_END - self.UT0)
+        for cycle in (jumps[:4], jumps[4:]):
+            offsets = [offset for _, offset in cycle]
+            self.assertEqual(sorted(set(offsets)), offsets)
 
-    def test_the_v15m_cycle_two_bracket_is_cycle_one_plus_one_gilly_period(self):
-        # The cadence claim, as arithmetic: the MEASURED span 115,360.886 s is
-        # 0.297 of P, so QuantizeCadenceToMultipleOfP takes k = 1 and
-        # cycle N = A1 + (N-1)*P.
-        period = 2.0 * math.pi * math.sqrt(A_GILLY ** 3 / MU_EVE)
-        uts = self._jump_uts(self.m)
-        for cycle1, cycle2 in zip(uts[:4], uts[4:]):
-            self.assertAlmostEqual(cycle2 - cycle1, period, delta=1.5,
-                                   msg="the cycle-2 seeds are not one Gilly "
-                                       "period past the cycle-1 seeds")
+    def test_the_v15m_cycle_two_bracket_is_the_cycle_one_bracket(self):
+        jumps = self._jumps(self.m)
+        self.assertEqual([offset for _, offset in jumps[:4]],
+                         [offset for _, offset in jumps[4:]])
 
     def test_the_v15m_bracket_offsets_are_v14ms_minus180_minus60_plus140(self):
-        uts = self._jump_uts(self.m)
-        seam = uts[0] + 180.0
-        self.assertEqual([-180.0, -60.0, 140.0], [u - seam for u in uts[:3]])
-        self.assertEqual([-180.0, -60.0, 140.0], [u - (uts[4] + 180.0)
-                                                  for u in uts[4:7]])
+        offsets = [offset for _, offset in self._jumps(self.m)]
+        for cycle in (offsets[:3], offsets[4:7]):
+            self.assertEqual([-180, -60, 140], [o - (cycle[0] + 180) for o in cycle])
 
     def test_v15t_reuses_v15ms_third_cycle_one_bracket_jump(self):
         # The pair's whole point is that the two lanes observe the SAME instant
         # from the two scenes; if the seeds drift apart that stops being true and
         # nothing else notices.
-        t_jumps = self._jump_uts(self.t)
+        t_jumps = self._jumps(self.t)
         self.assertEqual(1, len(t_jumps))
-        self.assertEqual(self._jump_uts(self.m)[2], t_jumps[0])
+        self.assertEqual(self._jumps(self.m)[2], t_jumps[0])
 
     def test_both_specs_point_at_the_same_pending_fixture(self):
         self.assertEqual(self.m["fixture"]["saveTemplate"],
@@ -569,7 +562,7 @@ class V15CalibrationSeedTests(unittest.TestCase):
         pass on a log carrying them on three different lines. All three were
         grepped against the reading runs' own bytes before being armed."""
         want = ("PhaseLock APPLIED: mission=.*method=single-orbital"
-                ".*zeroDrift=no")
+                ".*zeroDrift=yes")
         for spec in (self.m, self.t):
             req = spec["expectations"]["logContracts"]["required"]
             self.assertIn(want, req)
