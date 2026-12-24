@@ -93,6 +93,8 @@ namespace Parsek
         internal string layerField;
         /// <summary>Deploy rows: the config field with the clip's playing speed. Null for 1.</summary>
         internal string speedField;
+        /// <summary>Start-marked rows: how fast the clip runs back, as a multiple of its speed out.</summary>
+        internal float retractSpeed = 1f;
         /// <summary>Deploy rows: a config bool; True means the module only ever plays its clip once and
         /// never deploys, so the clip is no deploy pose.</summary>
         internal string oneWayField;
@@ -489,6 +491,22 @@ namespace Parsek
             },
             FirespitterEngineRow(FirespitterEngineModuleName),
             FirespitterEngineRow(FirespitterRotorModuleName),
+            // USITools (USI Exploration Pack, Karbonite). isDeployed flips at the press. An airbag
+            // empties four times slower than it fills. A float's clip is played to its buoyancy
+            // slider at its pump's speed; the ghost plays it whole at full speed.
+            InflatableRow("ModuleAirbag", "Deploy", retractSpeed: 0.25f),
+            InflatableRow("FloaterModule", "Deploy", retractSpeed: 1f),
+            InflatableRow("LifeBoat", "InflatePod", retractSpeed: 1f),
+            new ModPartModuleRow
+            {
+                moduleName = "USIAnimation", family = ModPartStateFamily.Deploy, stateField = "isDeployed",
+                clipField = "deployAnimationName", clipName = "Deploy", layerField = "PrimaryLayer",
+                startMarked = true, ownClip = true,
+                clips = new[]
+                {
+                    new ModClipRow { kind = ModClipKind.DeployLoop, clipField = "secondaryAnimationName" },
+                },
+            },
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -617,6 +635,14 @@ namespace Parsek
             onValue = "EXTENDING|EXTENDED", offValue = "RETRACTED",
             clipField = "animationName", speedField = "animSpeed", startMarked = true, ownClip = true,
         };
+
+        private static ModPartModuleRow InflatableRow(string moduleName, string clip, float retractSpeed)
+            => new ModPartModuleRow
+            {
+                moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "isDeployed",
+                clipField = "deployAnimationName", clipName = clip, retractSpeed = retractSpeed,
+                startMarked = true, ownClip = true,
+            };
 
         private static ModPartModuleRow FirespitterEngineRow(string moduleName) => new ModPartModuleRow
         {

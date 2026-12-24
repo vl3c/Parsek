@@ -680,7 +680,7 @@ namespace Parsek
             float startFraction = info.transitionActive
                 ? ComputeDeployableTransitionFraction(
                     evt.ut, info.transitionStartUT, info.transitionStartFraction,
-                    info.transitionTargetFraction, info.clipLengthSeconds, out _)
+                    info.transitionTargetFraction, MotionClipSeconds(info), out _)
                 : info.deployFraction;
 
             info.transitionActive = true;

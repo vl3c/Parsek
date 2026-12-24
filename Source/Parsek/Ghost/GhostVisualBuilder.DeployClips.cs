@@ -313,6 +313,7 @@ namespace Parsek
         private static void StampStartMarkedDeploy(DeployableGhostInfo info, ModPartModuleRow row, PartModule module)
         {
             info.clipLengthSeconds = ResolveModPartClipSeconds(info.clipLengthSeconds, row.speedField, 1f, module);
+            if (row.retractSpeed != 1f) info.retractClipSeconds = info.clipLengthSeconds / row.retractSpeed;
             info.startSeedSnaps = true;
         }
 

@@ -398,6 +398,9 @@ namespace Parsek
         // GhostPlaybackLogic.ClampDeployableClipSeconds. Unreadable clip -> the 3 s default, which
         // still animates rather than snapping.
         public float clipLengthSeconds = 3f;
+        /// <summary>The clip's length on the way back, for a module that folds at another speed; NaN
+        /// when it is <see cref="clipLengthSeconds"/>.</summary>
+        public float retractClipSeconds = float.NaN;
         /// <summary>The second clip of a module that deploys two (null for one), and the part of the
         /// motion each takes.</summary>
         public string secondClip;
