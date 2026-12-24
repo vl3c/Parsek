@@ -309,6 +309,8 @@ namespace Parsek.Reaim
                 for (int i = 0; i <= arcs; i++)
                     aim.Turn[i] = Turn(i, i > 0 ? arriving[i - 1] : (Vector3d?)null, i < arcs ? leaving[i] : (Vector3d?)null, out aim.TurnDeg[i]);
             }
+            if (arcs == 0)
+                aim.Turn[0] = AxisTurn.About(Pole, aim.TurnDeg[0] = TurnWithThePlanetDeg(anchors[0]));
             for (int a = 0; a < arcs; a++)
             {
                 aim.SpeedMisfit += (aim.Bend[a].HingeVelOut - aim.Bend[a].HingeVelIn).magnitude;
@@ -340,6 +342,15 @@ namespace Parsek.Reaim
             if (!leaving.HasValue)
                 return AxisTurn.Shortest(aboutPole.Rotate(p.EntryVel), arriving.Value).After(aboutPole);
             return TryPlaneOntoPlane(p.EntryVel, p.ExitVel, arriving.Value, leaving.Value, out AxisTurn free) ? free : aboutPole;
+        }
+
+        // A flight that only leaves its planet goes on round the root as it did when the whole of it is turned by as much as the
+        // planet has gone round since.
+        private double TurnWithThePlanetDeg(double anchorUT)
+        {
+            Planets[0].StateAt(anchorUT, out Vector3d now, out _);
+            Planets[0].StateAt(Plan.Pieces[0].AnchorUT, out Vector3d recorded, out _);
+            return Wrap180(BearingDeg(now) - BearingDeg(recorded));
         }
 
         private static readonly Vector3d Pole = new Vector3d(0.0, 0.0, 1.0);

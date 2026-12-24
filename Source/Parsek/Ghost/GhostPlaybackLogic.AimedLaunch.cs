@@ -34,12 +34,10 @@ namespace Parsek
         /// <summary>True when the unit's launches have orbits of their own: what is drawn is not measured
         /// against the recorded ones.</summary>
         internal static bool DrawsOwnOrbits(in LoopUnit unit)
-            => unit.IsReaim || unit.Launches.AimsItsCoasts;
+            => unit.FliesAimedOrbits || unit.Launches.AimsItsCoasts;
 
-        /// <summary>True when the member's launches are aimed on the way to a moon or from one. Pure.</summary>
-        internal static bool AimsItsCoasts(LoopUnitSet units, int memberIndex)
-            => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
-                && (unit.IsReaim ? unit.ReaimPlan?.MoonExitAim != null : DrawsOwnOrbits(unit));
+        internal static bool DrawsOwnOrbits(LoopUnitSet units, int memberIndex)
+            => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && DrawsOwnOrbits(unit);
 
         /// <summary>
         /// Puts the aimed coasts of the launch in the air into <paramref name="trajectories"/>, for the

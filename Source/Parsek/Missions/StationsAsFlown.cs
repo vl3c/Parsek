@@ -26,7 +26,7 @@ namespace Parsek
     /// meets in orbit is answered as live while the live one matches every meeting the loop is timed by,
     /// else as recorded (<see cref="StationLiveOrbit.AsRecorded"/>). Any other vessel is answered as live.
     /// </summary>
-    internal sealed class StationsAsFlown : IBodyInfo, IStationGeometrySource, IMoonOrbitSource, IBodyOrbitLimitsSource
+    internal sealed class StationsAsFlown : IBodyInfo, IStationGeometrySource, IMoonOrbitSource, IBodyOrbitLimitsSource, Reaim.ITourBodies
     {
         // The orbits tried from the newest back, each a search round the orbit.
         private const int MaxOrbitsTried = 64;
@@ -441,6 +441,10 @@ namespace Parsek
             limits = default(BodyOrbitLimits);
             return bodies is IBodyOrbitLimitsSource source && source.TryGetOrbitLimits(bodyName, out limits);
         }
+
+        // Null, as for a source that is none itself.
+        Reaim.TourBody Reaim.ITourBodies.Find(string name) => (bodies as Reaim.ITourBodies)?.Find(name);
+        string Reaim.ITourBodies.HomeName => (bodies as Reaim.ITourBodies)?.HomeName;
 
         public double RotationPeriod(string bodyName) => bodies.RotationPeriod(bodyName);
         public double OrbitPeriod(string bodyName) => bodies.OrbitPeriod(bodyName);

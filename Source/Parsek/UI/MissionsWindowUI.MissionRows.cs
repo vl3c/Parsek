@@ -224,7 +224,8 @@ namespace Parsek
                     periodicity.NextRelaunchUT,
                     periodicity.NowUT,
                     periodicity.IsReaim,
-                    periodicity.IsScheduled);
+                    periodicity.IsScheduled,
+                    periodicity.LaunchBeingWorkedOut);
                 // The countdown, only when one exists (T1.2).
                 string nextLaunch = BuildSummaryNextLaunchText(
                     cellText, periodicity.UnitBuilt, periodicity.NextRelaunchUT, periodicity.NowUT);
@@ -296,7 +297,7 @@ namespace Parsek
         private static string NextLaunchWarningText(MissionPeriodicityDisplay periodicity)
         {
             bool amber = ShouldTintTMinusAmber(
-                periodicity.IsPhaseLockedConstrained,
+                periodicity.IsPhaseLockedConstrained || (periodicity.IsReaim && periodicity.IsScheduled),
                 periodicity.IsScheduled,
                 periodicity.ScheduleAllLaunchesWithinTolerance,
                 periodicity.Solution.WithinTolerance,

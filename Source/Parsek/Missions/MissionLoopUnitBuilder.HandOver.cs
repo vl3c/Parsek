@@ -104,7 +104,9 @@ namespace Parsek
             {
                 double announcedUT = GhostPlaybackLogic.NextLoopLaunchUT(earlier, fromUT);
                 if (BuildUnseen(UnitTiming.From(launchesFromUT), out GhostPlaybackLogic.LoopUnit next)
-                    && GhostPlaybackLogic.NextLoopLaunchUT(next, launchesFromUT) - announcedUT > nearSeconds
+                    // The launches of a tour take a search, so whether one is near is not known: it flies what it announced.
+                    && (next.DrawsEachLaunch
+                        || GhostPlaybackLogic.NextLoopLaunchUT(next, launchesFromUT) - announcedUT > nearSeconds)
                     && TryGetRunUnderWay(
                         earlier, announcedUT + SameClockSeconds, out lastLaunchUT, out double announcedEndUT))
                 {
@@ -275,10 +277,10 @@ namespace Parsek
                 && !(fromUT <= mission.LoopAnchorUT);
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
-        /// flight between planets, one that turns to a planet's moon, a loop its stations time, and one whose
+        /// flight between planets or past several of them, one that turns to a planet's moon, a loop its stations time, and one whose
         /// changed laps are followed by a landing. Every other unit keeps the one clock it has always had. Pure.</summary>
         private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.ReaimPlan.HasValue || TurnsToMoon(unit) || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
+            => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit) || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
 
         // Its run waits before the way down, or flies its recorded laps alone; the earlier rules do neither.
         private static bool IsTimedForItsLanding(in GhostPlaybackLogic.LoopUnit unit)
@@ -300,7 +302,7 @@ namespace Parsek
         // the pad hours from the untimed one, and a run under way would start over.
         private static bool FliesAlike(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
             => IsClock(unit, earlier.CadenceSeconds, earlier.PhaseAnchorUT)
-                && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && !TurnsToMoon(unit)
+                && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && !unit.DrawsEachLaunch && !TurnsToMoon(unit)
                 && !IsTimedByItsStations(unit) && !IsTimedForItsLanding(unit)
                 && unit.ReaimPlan?.KeptLeg == null
                 && unit.LaunchHoldEngaged == earlier.LaunchHoldEngaged

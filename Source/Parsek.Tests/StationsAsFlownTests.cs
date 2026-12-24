@@ -328,5 +328,14 @@ namespace Parsek.Tests
             Assert.False(BuildBacking(f, route).IsStationAsRecorded(D.StationPid));
             Assert.True(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
         }
+
+        // A method that asks the bodies of a build for one more thing finds nothing when this source lacks it, and
+        // then declines without a word.
+        [Fact]
+        public void AnswersEverythingTheGamesBodiesAnswer()
+        {
+            foreach (System.Type asked in typeof(FlightGlobalsBodyInfo).GetInterfaces())
+                Assert.True(asked.IsAssignableFrom(typeof(StationsAsFlown)), asked.Name);
+        }
     }
 }
