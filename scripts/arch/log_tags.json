@@ -251,17 +251,17 @@
   "Anchor": {
    "levels": {
     "INFO": 15,
-    "VERBOSE": 21,
+    "VERBOSE": 22,
     "WARN": 14
    },
    "modules": {
-    "Controllers": 10,
+    "Controllers": 11,
     "Ghost": 3,
     "Recording": 35,
     "Rendering": 1,
     "Rewind": 1
    },
-   "sites": 50
+   "sites": 51
   },
   "AutoHireReservation": {
    "levels": {
@@ -352,16 +352,16 @@
   "CameraFollow": {
    "levels": {
     "ERROR": 2,
-    "INFO": 145,
+    "INFO": 146,
     "VERBOSE": 63,
     "WARN": 30
    },
    "modules": {
-    "Controllers": 224,
+    "Controllers": 225,
     "Ghost": 13,
     "Patches": 3
    },
-   "sites": 240
+   "sites": 241
   },
   "CareerSettings": {
    "levels": {
@@ -977,6 +977,17 @@
    },
    "sites": 8
   },
+  "DMagicScience": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 1,
+    "WARN": 1
+   },
+   "modules": {
+    "Patches": 3
+   },
+   "sites": 3
+  },
   "DecoupleFx": {
    "levels": {
     "VERBOSE": 6
@@ -1401,13 +1412,13 @@
   "Funds": {
    "levels": {
     "INFO": 3,
-    "VERBOSE": 26,
+    "VERBOSE": 27,
     "WARN": 1
    },
    "modules": {
-    "GameActions": 30
+    "GameActions": 31
    },
-   "sites": 30
+   "sites": 31
   },
   "FxEmissionProbe": {
    "levels": {
@@ -1480,16 +1491,16 @@
   },
   "GameStateRecorder": {
    "levels": {
-    "INFO": 45,
-    "VERBOSE": 102,
+    "INFO": 46,
+    "VERBOSE": 103,
     "WARN": 30
    },
    "modules": {
-    "GameActions": 168,
+    "GameActions": 170,
     "Patches": 7,
     "Rewind": 2
    },
-   "sites": 177
+   "sites": 179
   },
   "GameStateStore": {
    "helperSites": 3,
@@ -2102,13 +2113,13 @@
    "helperSites": 6,
    "levels": {
     "INFO": 61,
-    "VERBOSE": 76,
+    "VERBOSE": 77,
     "WARN": 80
    },
    "modules": {
-    "GameActions": 217
+    "GameActions": 218
    },
-   "sites": 217
+   "sites": 218
   },
   "LaunchIdentity": {
    "levels": {
@@ -2474,17 +2485,17 @@
   },
   "Mission": {
    "levels": {
-    "INFO": 46,
-    "VERBOSE": 64,
+    "INFO": 47,
+    "VERBOSE": 66,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 77,
+    "Missions": 80,
     "UI": 44
    },
-   "sites": 125
+   "sites": 128
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2497,16 +2508,16 @@
   },
   "MissionPeriodicity": {
    "levels": {
-    "INFO": 20,
+    "INFO": 21,
     "VERBOSE": 36,
     "WARN": 8
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 62,
+    "Missions": 63,
     "UI": 1
    },
-   "sites": 64
+   "sites": 65
   },
   "MissionRewatchTest": {
    "levels": {
@@ -2958,18 +2969,18 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 55,
+    "INFO": 56,
     "VERBOSE": 21,
-    "WARN": 3
+    "WARN": 4
    },
    "modules": {
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 41,
+    "Missions": 43,
     "Reaim": 22
    },
-   "sites": 79
+   "sites": 81
   },
   "ReaimArrival": {
    "levels": {
@@ -3098,16 +3109,16 @@
     "ERROR": 4,
     "INFO": 75,
     "VERBOSE": 161,
-    "WARN": 32,
+    "WARN": 33,
     "mixed": 9
    },
    "modules": {
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 257
+    "Recording": 258
    },
-   "sites": 281
+   "sites": 282
   },
   "Recording": {
    "levels": {
@@ -3373,13 +3384,13 @@
   "RewindContext": {
    "levels": {
     "INFO": 5,
-    "VERBOSE": 9,
+    "VERBOSE": 10,
     "WARN": 1
    },
    "modules": {
-    "Rewind": 15
+    "Rewind": 16
    },
-   "sites": 15
+   "sites": 16
   },
   "RewindFile": {
    "helperSites": 1,
@@ -3657,6 +3668,15 @@
    },
    "sites": 37
   },
+  "ShipRows": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "Recording": 1
+   },
+   "sites": 1
+  },
   "Snapshot": {
    "levels": {
     "VERBOSE": 2,
@@ -3724,15 +3744,15 @@
     "ERROR": 14,
     "INFO": 66,
     "VERBOSE": 88,
-    "WARN": 53
+    "WARN": 54
    },
    "modules": {
-    "Controllers": 170,
+    "Controllers": 171,
     "Core": 18,
     "Ghost": 8,
     "Recording": 25
    },
-   "sites": 221
+   "sites": 222
   },
   "SplashFx": {
    "levels": {
@@ -4048,12 +4068,12 @@
     "ERROR": 180,
     "INFO": 475,
     "VERBOSE": 50,
-    "WARN": 441
+    "WARN": 442
    },
    "modules": {
-    "TestCommands": 1146
+    "TestCommands": 1147
    },
-   "sites": 1146
+   "sites": 1147
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4398,7 +4418,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13122,
-  "tags": 374
+  "sites": 13142,
+  "tags": 376
  }
 }
