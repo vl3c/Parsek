@@ -33,7 +33,7 @@ tier = "operator"
 # (3-4) the 60 s park dwell; (5) B19's Dres approach leads; (6) the machine's named give-ups;
 # (7) wide counts until the first green flight; (8) about 15 min of wall expected.
 # =====================================================================================
-description = "SUN-1: a nuclear ship put on a round Sun orbit between Duna and Dres is recorded from there through its burn, the coast and the capture into a Dres orbit. A fixture producer: the first recorded flight that starts round the Sun. NEVER FLOWN."
+description = "SUN-1: a nuclear ship put on a round Sun orbit between Duna and Dres is recorded from there through its burn, the coast and the capture into a Dres orbit. A fixture producer: the first recorded flight that starts round the Sun."
 instanceProfile = "stock-minimal"
 tags = ["orbit-start", "dres", "sun", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "flown", "SUN-1"]
 
@@ -124,8 +124,8 @@ D14 = ["dres", "warp-rails", "warp-high", "scene-flight", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# B33 to B35 read 3 for the same shape. Pinned after the first flight.
-count = { min = 1, max = 8 }
+# As flown: the wait, the burn and the coast, the orbit round Dres.
+count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required = [
