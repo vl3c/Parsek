@@ -2,44 +2,40 @@ schema = 1
 id = "FFL-20-forged-minmus-base-route"
 tier = "operator"
 # =====================================================================================
-# A SUPPLY ROUTE FROM THE PAD TO A STATION THAT STANDS STILL OVER KERBIN'S GROUND DOCKS ON TWO LAUNCHES.
-# AUTHORED 2026-12-24, LIVE-PROVEN
-# the same day: `2026-12-24_0612` PASS (79e77a840, first flight).
+# A SUPPLY ROUTE FROM THE PAD TO A BASE ON THE GROUND OF MINMUS DELIVERS ON TWO LAUNCHES RUNNING.
+# AUTHORED 2026-12-24. NOT FLOWN YET.
 #
-# RULES (docs/dev/route-and-loop-rules.md): a route leaves when its station is where it was. This station goes
-# round as fast as Kerbin turns, so it stands over the pad as recorded at every launch: the ship leaves every
-# second day (43,098.9 s; the flight takes 27,083) and never waits. The one case where the turn of the ground
-# and the station ask for the same launch.
+# RULES (docs/dev/route-and-loop-rules.md): a route leaves when the ground, the moon and the stop stand as recorded. The
+# base turns with Minmus, so it asks for nothing of its own: the route leaves on the launches of FFL-19, the same flight as
+# a loop, and ends at the dock. Until 2026-12-24 the ship missed Minmus by 20.2 of its spheres on the way (todo
+# LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT).
 #
-# THE FLIGHT IS MADE UP. `kerbin-ground-synchronous-station` of `ForgedFlights`: pad, climb, orbit 2,863 km up,
-# dock, 10 LiquidFuel left. No recording of ours docks above 1,000 km. The preset
-# `forged-kerbin-ground-minmus-base` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair`
-# through the product's own writers and stands the station in the save: pid 2710512000, a tank of 660 of 720
-# LiquidFuel, a port and a probe core, on the recorded orbit. The route is made here, by the player's own steps.
+# THE FLIGHT IS MADE UP. `kerbin-ground-minmus-base` of `ForgedFlights`: pad, climb, straight to Minmus, docked at the
+# base, 10 LiquidFuel left. The preset `forged-kerbin-ground-minmus-base` (`LoopRules/ForgedSave.cs`) writes it into
+# `pad-runway-pair` and stands the base in the save: pid 2710512000, a tank of 660 of 720 LiquidFuel. The route is made
+# here, by the player's own steps.
 #
-# THE DRIVE: the player sits on the station, makes and starts the route, and is there at both docks.
+# THE DRIVE: the player stays on the pad, makes and starts the route, and reads the base's tank after both docks. The base
+# is never loaded: it is made up at the height of the flight, not of Minmus's ground, and would fall or be buried.
 #
-# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 143098.85 and
-# 186197.70, docks 170182.05 and 213280.90; the drawn ship is at the port, 0 m off.
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 475261.78 and 651175.99,
+# docks 647101.63 and 823015.84.
 #
-# WHAT IT PROVES: 1. a made-up flight loads and becomes a route in the real game. 2. The drawn ship reaches the
-# live station twice (`dock reached ... ghostToStation=` under 100 m). 3. 10 LiquidFuel arrive each time.
-# A RED MEANS: at `create`, the game refuses the made-up flight, read that first; at `dock reached`, the ship is
-# drawn off the live station; at the tank, a lost, doubled or part delivery.
-#
-# FIRST-FLIGHT WATCH ITEM: the station is built out of parts cloned from a committed save. A vessel that breaks
-# up or explodes at the load is the preset's fault, not a rule of routes.
+# WHAT IT PROVES: 1. a dock at a base makes a route. 2. The route is timed to Kerbin's ground and to Minmus (the launch
+# times above). 3. 10 LiquidFuel arrive in the unloaded base at each dock, once.
+# A RED MEANS: at `create`, the game refuses the base as a stop; at `turns to Minmus` or a FIRED time, the route lost its
+# timing; at the tank, a lost, doubled or part delivery.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
-#   1 reuse: LSD-19 docks a pad route at 100 km; no host has a station this high.
-#   2 explicit-UT waits only.                  3 dwells: 90 s at 1x to each dock (the live approach's stretch).
-#   4 85,000 game s at 1000x (about 90 s wall). 5 no burn, no coast.
+#   1 reuse: SRF routes end at a base on Kerbin; no route of ours ends at one on a moon.
+#   2 explicit-UT waits only.                  3 dwells: 230 and 250 game s at 10x round each dock.
+#   4 550,000 game s at 10000x (about 60 s wall). 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 360 s. 9 flight_efficiency.py owed.
+#   8 tier operator; expected wall about 240 s. 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "A made-up flight (preset forged-kerbin-ground-minmus-base) from the pad to a station in a synchronous orbit of Kerbin, run as a supply route: it leaves every second day, the drawn ship docks at the live station on two launches running while the player watches from it, and each leaves 10 LiquidFuel."
+description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-ground-minmus-base) from the pad to a base on the ground of Minmus, run as a supply route: it leaves when Kerbin's ground and Minmus stand as recorded, and leaves 10 LiquidFuel in the unloaded base on two launches running."
 instanceProfile = "stock-minimal"
-tags = ["FFL-1", "forged-flight", "logistics", "route", "ground-launch", "synchronous-orbit", "station", "docking", "flown"]
+tags = ["FFL-20", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "minmus", "docking", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
@@ -54,21 +50,20 @@ steps = [
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0", expect = "OK" },
-  { cmd = "RouteCommand", args = { action = "create", tree = "07a560e7eff6639b2f12a9c9ae4e47f1", name = "FFL1 Fuel Run" }, expect = "OK", budget = 120 },
-  { cmd = "RouteCommand", args = { action = "activate", route = "FFL1 Fuel Run" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "ffl1-active" }, expect = "OK" },
-  # The first run: launch 143098.85, dock 170182.05.
-  { cmd = "WarpToUT", args = { ut = "170095", maxRate = "1000" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "170186", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "MissionMark", args = { label = "ffl1-docked1" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "07a560e7eff6639b2f12a9c9ae4e47f1", name = "FFL20 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL20 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl20-active" }, expect = "OK" },
+  # The first run: launch 475261.78, dock 647101.63.
+  { cmd = "WarpToUT", args = { ut = "646900", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "647130", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl20-docked1" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
-  # The second: launch 186197.70, dock 213280.90.
-  { cmd = "WarpToUT", args = { ut = "213194", maxRate = "1000" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "213285", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "MissionMark", args = { label = "ffl1-docked2" }, expect = "OK" },
+  # The second: launch 651175.99, dock 823015.84.
+  { cmd = "WarpToUT", args = { ut = "822800", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "823050", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl20-docked2" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2", expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -76,30 +71,27 @@ steps = [
 
 [dimensionsCovered]
 D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
-D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+D14 = ["kerbin", "minmus", "sandbox", "scene-flight", "warp-rails"]
 
 [expectations]
 allowedAnomalies = []
 
 [expectations.recordings]
 # The rows of the injected flight; this lane records nothing.
-count = { min = 6, max = 6 }
+count = { min = 8, max = 8 }
 
 [expectations.logContracts]
 required = [
-  "routecommand complete action=create tree=07a560e7eff6639b2f12a9c9ae4e47f1 route=[^ \\r\\n]+ name='FFL1 Fuel Run' status=Paused ",
-  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL1 Fuel Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
-  # The two clocks of this launch, the ground and the station, are one.
-  "PhaseLock APPLIED: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1 [^\\r\\n]* fixedCadenceWithinTol=yes zeroDrift=yes firstLaunch=143098\\.[0-9]+ minInterval=43098\\.[0-9]+ scheduleWithinTol=yes ",
-  "MissionLoopUnit: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1 station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=127083\\.20 ",
-  "(?s)MISSIONMARK label=ffl1-active (?:(?!MISSIONMARK label=ffl1-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=17018[0-3]\\.[0-9]+",
-  "(?s)MISSIONMARK label=ffl1-active (?:(?!MISSIONMARK label=ffl1-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station A pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
-  "(?s)MISSIONMARK label=ffl1-active (?:(?!MISSIONMARK label=ffl1-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=127083\\.20 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
-  "(?s)MISSIONMARK label=ffl1-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL1 Fuel Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=ffl1-docked1 (?:(?!MISSIONMARK label=ffl1-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=21328[0-2](?:\\.[0-9]+)?",
-  "(?s)MISSIONMARK label=ffl1-docked1 (?:(?!MISSIONMARK label=ffl1-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station A pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
-  "(?s)MISSIONMARK label=ffl1-docked1 (?:(?!MISSIONMARK label=ffl1-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=127083\\.20 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
-  "(?s)MISSIONMARK label=ffl1-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL1 Fuel Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+  "routecommand complete action=create tree=07a560e7eff6639b2f12a9c9ae4e47f1 route=[^ \\r\\n]+ name='FFL20 Fuel Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL20 Fuel Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "MissionLoopUnit: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1 turns to Minmus round Kerbin: ",
+  "PhaseLock APPLIED: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1 [^\\r\\n]*zeroDrift=yes firstLaunch=47526[12]\\.[0-9]+ [^\\r\\n]*scheduleWithinTol=yes ",
+  "(?s)MISSIONMARK label=ffl20-active (?:(?!MISSIONMARK label=ffl20-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=64710[12](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl20-active (?:(?!MISSIONMARK label=ffl20-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Minmus Base pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=unloaded ",
+  "(?s)MISSIONMARK label=ffl20-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL20 Fuel Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl20-docked1 (?:(?!MISSIONMARK label=ffl20-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=82301[56](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl20-docked1 (?:(?!MISSIONMARK label=ffl20-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Minmus Base pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 capacity=720 path=unloaded ",
+  "(?s)MISSIONMARK label=ffl20-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL20 Fuel Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -111,8 +103,8 @@ forbidden = [
   "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
   "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
   "cycle=cycle-2 FIRED",
-  "StationApproach\\] station lost mid-cycle",
-  "ghostToStation=[0-9]{3,}\\.",
+  "UnsupportedRendezvous",
+  "PhaseLock SKIPPED: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1",
 ]
 
 [runtime]
