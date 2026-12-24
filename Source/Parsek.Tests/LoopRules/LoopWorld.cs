@@ -329,7 +329,13 @@ namespace Parsek.Tests.LoopRules
             this[s.Orbit.bodyName].GetHashCode();
             stations.RemoveAll(x => x.Pid == s.Pid);
             stations.Add(s);
+            ReadVessels();
         }
+
+        // The stations as the product's identity rule reads them, in the same order.
+        private List<TestLiveVessel> vessels = new List<TestLiveVessel>();
+
+        private void ReadVessels() => vessels = stations.Select(s => TestLiveVessel.Of(s.Pid, s.Guid)).ToList();
 
         /// <summary>The same stations as a save written at <paramref name="ut"/> holds them: each orbit told from that time on.</summary>
         internal void TellStationsAnewAt(double ut)
@@ -344,7 +350,12 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        internal void RemoveStation(uint pid) => stations.RemoveAll(x => x.Pid == pid);
+        internal void RemoveStation(uint pid)
+        {
+            stations.RemoveAll(x => x.Pid == pid);
+            ReadVessels();
+        }
+
         internal bool HasStation(uint pid) => stations.Any(x => x.Pid == pid);
         internal IEnumerable<uint> StationPids => stations.Select(x => x.Pid);
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
@@ -358,8 +369,7 @@ namespace Parsek.Tests.LoopRules
         internal bool TryFindStation(uint pid, string launchGuid, out uint livePid)
         {
             livePid = 0;
-            LiveStationMatch m = TestLiveVesselSet.Resolve(source.Identities.For(pid, launchGuid),
-                stations.Select(s => TestLiveVessel.Of(s.Pid, s.Guid)).ToList(), out int index, out _);
+            LiveStationMatch m = TestLiveVesselSet.Resolve(source.Identities.For(pid, launchGuid), vessels, out int index, out _);
             if (m == LiveStationMatch.None)
                 return false;
             livePid = stations[index].Pid;

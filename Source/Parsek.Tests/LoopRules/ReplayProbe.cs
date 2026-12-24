@@ -128,6 +128,9 @@ namespace Parsek.Tests.LoopRules
 
         private bool clockOnly;
 
+        private static ProbeGhost Unasked(int i, double ut, long cycle)
+            => new ProbeGhost { Member = i, Cycle = cycle, ReplayUT = ut, Reason = NoPlaceAsked };
+
         /// <summary>One member's ghosts: none, the running copy, the early next one, or both.</summary>
         internal void Member(int i, double live, List<ProbeGhost> shown)
         {
@@ -224,6 +227,8 @@ namespace Parsek.Tests.LoopRules
         // The running copy, steps (4a') to (6) of the engine's method.
         private ProbeGhost Running(int i, double live, double loopUT, long cycle, bool descent, LoopStationApproachFrame approach)
         {
+            if (clockOnly)
+                return Unasked(i, approach.IsActive ? approach.PositionUT : loopUT, cycle);
             double shift = 0.0;
             LaunchCutClock cut = null;
             if (!descent && unit.RelaunchSchedule != null
@@ -265,16 +270,13 @@ namespace Parsek.Tests.LoopRules
         private ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
             StartStationPhase startStation, double approachLead = double.NaN)
         {
+            if (clockOnly)
+                return Unasked(i, ut, cycle);
             IPlaybackTrajectory drawn = Trajectory(i, live, copyCycle);
             var g = new ProbeGhost { Member = i, Cycle = cycle, ReplayUT = ut, Body = BodyAt(committed[i], ut) };
             if (g.Body == null)
             {
                 g.Reason = "no recorded body at " + ut.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-                return g;
-            }
-            if (clockOnly)
-            {
-                g.Reason = NoPlaceAsked;
                 return g;
             }
             world.StandAt(live, g.Body);

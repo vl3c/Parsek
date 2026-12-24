@@ -38,6 +38,7 @@ namespace Parsek.Tests.LoopRules
             VesselNameStore.ResetForTesting();
             VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
             GhostPlaybackLogic.ResetForTesting();
+            GhostMapPresence.NoteMapLoopUnits(null); // a probe notes its own
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
