@@ -54,6 +54,7 @@ namespace Parsek
         private readonly IReadOnlyList<Recording> committed;
         private readonly List<Station> stations = new List<Station>();
         private readonly Mission mission;
+        private readonly MissionTrip read;
         private readonly bool betweenStations;
         private double readUT;
 
@@ -68,6 +69,7 @@ namespace Parsek
             this.committed = committed;
             this.bodies = bodies;
             this.live = live;
+            this.read = read;
             // The meetings the build times the loop by. The destination's first: where one orbit cannot be on
             // all of them, that is the one it is taken from.
             betweenStations = trip != null;
@@ -194,7 +196,7 @@ namespace Parsek
 
         private Station Add(in StationMeetingCandidate candidate, uint pid, string guid)
         {
-            if (pid == 0 || StationLoopCancel.IsGroundMeeting(candidate)
+            if (pid == 0 || StationLoopCancel.IsGroundMeeting(candidate) || IsBase(pid, guid)
                 || !StationMeetingDiagnostic.TryReadMeetingPoint(candidate, live.BodyRotationOf, out StationMeetingPoint meeting))
                 return null;
             Station station = Find(pid, guid);
@@ -209,6 +211,12 @@ namespace Parsek
             station.Meetings.Add(meeting);
             return station;
         }
+
+        // A base the ship comes straight down onto, or lifts off from, is met in the air: its trip knows that it stood on
+        // the ground. It has no orbit to be off, so its real one is never "moved".
+        private bool IsBase(uint pid, string guid)
+            => read != null && read.Stops.Exists(s => s.OnGround && s.Station.Is(pid, guid))
+                && !read.Stops.Exists(s => !s.OnGround && s.Station.Is(pid, guid));
 
         private void AddRecordings(uint pid, string guid, in StationMeetingCandidate dock)
             => Find(pid, guid)?.Candidates.Add(dock);

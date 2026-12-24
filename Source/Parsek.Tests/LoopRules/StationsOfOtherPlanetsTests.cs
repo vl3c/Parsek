@@ -99,6 +99,46 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // Stations a player has: a little off a circle, or steep.
+        // catches: a flight that leaves on whole laps alone and jumps across the planet's whole space at the edge on more than
+        // half of its launches; and an arrival thrown off its turn where the path that comes later is refused.
+        [Theory]
+        [InlineData("Kerbin", 200e3, 0.0, 0.006, "Duna", 100e3, 0.0)]
+        [InlineData("Kerbin", 200e3, 0.0, 0.012, "Duna", 100e3, 0.0)]
+        [InlineData("Kerbin", 200e3, 10.0, 0.02, "Duna", 100e3, 0.0)]
+        [InlineData("Kerbin", 200e3, 45.0, 0.0, "Duna", 100e3, 0.0)]
+        [InlineData("Kerbin", 200e3, 60.0, 0.0, "Duna", 100e3, 0.0)]
+        [InlineData("Kerbin", 200e3, 150.0, 0.01, "Duna", 100e3, 30.0)]
+        [InlineData("Kerbin", 200e3, 170.0, 0.0, "Duna", 100e3, 0.0)]
+        [InlineData("Kerbin", 200e3, 180.0, 0.0, "Duna", 100e3, 0.0)]
+        [InlineData("Duna", 100e3, 30.0, 0.0, "Kerbin", 200e3, 40.0)]
+        [InlineData("Kerbin", 200e3, 0.0, 0.0, "Duna", 100e3, 60.0)]
+        public void NoLaunch_JumpsAtAnEdge(string from, double alt, double tilt, double stretch, string to, double toAlt, double toTilt)
+        {
+            LoopFlight f = Fly(false, Station("K", from, alt, tilt, stretch), Station("D", to, toAlt, toTilt, 0.0));
+            AuditResult audit = Audit(f, 8);
+            Assert.InRange(audit.Worst(LoopEventKind.Undock), 0.0, 5.0);
+            Assert.InRange(audit.Worst(LoopEventKind.Dock), 0.0, 5.0);
+            Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, string.Join(" ", audit.Of(LoopEventKind.Edge).Select(r =>
+                r.Launch + ":" + r.Event.Name + "=" + (r.MissMeters / 1000.0).ToString("F0", IC) + "km/" + r.CornerDeg.ToString("F0", IC) + "deg")));
+        }
+
+        // The ground turns about the pole alone, so a flight that comes down past a tilted or stretched station cannot have both.
+        // catches: a ship that brakes in the air first then turned to neither, with a jump across the planet's space at every
+        // launch, where it met the ground before stations were timed.
+        [Theory]
+        [InlineData(20.0, 0.0)]
+        [InlineData(0.0, 0.03)]
+        public void PastAStationNoTurnFollows_TheShipStillComesDownOnItsPlace_WithoutAJump(double tilt, double stretch)
+        {
+            LoopFlight f = Fly(false, Station("K", "Kerbin", 200e3, 0.0, 0.0), Stop.AirBrake("Duna", 15e3, 2000e3),
+                Station("D", "Duna", 100e3, tilt, stretch), Stop.Ground("Duna"));
+            AuditResult audit = Audit(f);
+            Assert.Equal(0u, f.Unit.ReaimPlan.Value.ArrivalStationPid);
+            Assert.InRange(audit.Worst(LoopEventKind.Landing), 0.0, 5.0);
+            Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, "jumps at an edge: " + audit.WorstEdgeFraction.ToString("F4", IC) + " spheres");
+        }
+
         // The ship brakes in the planet's air first, or goes on down to its ground after the dock.
         // catches: the pass or the way down read as a landing the station cannot have a say in, so that the ship waits at the
         // edge and jumps across the whole planet's space; and a landing beside its place.
@@ -193,6 +233,59 @@ namespace Parsek.Tests.LoopRules
             Assert.NotEqual(0u, f.Unit.ReaimPlan.Value.ArrivalStationPid);
             Change(world.StationPids.Single(p => world.StationBody(p) == "Duna"), true);
             Assert.Equal(0u, Again(f).Unit.ReaimPlan?.ArrivalStationPid ?? 0u);
+        }
+
+        // Two stations round the same planet: the flight is locked to neither, and timed to the first.
+        // catches: a route whose launches stay timed to where that station was, or go on when it was moved.
+        [Fact]
+        public void ARoute_WithTwoStopsRoundThePlanet_IsRebuiltByTheFirst_AndHoldsForIt()
+        {
+            LoopFlight f = Fly(true, Stop.Ground("Kerbin", -0.0972, -74.5577), Station("D", "Duna", 100e3, 0.0, 0.0), Station("E", "Duna", 300e3, 0.0, 0.0));
+            uint pid = f.Unit.ReaimPlan.Value.ArrivalStationPid;
+            Assert.NotEqual(0u, pid);
+            string before = Signature(f);
+            Assert.Equal(before, Signature(f));
+            Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(f.Route, f.Mission.Id, out _, out _, out _));
+            OrbitSegment there = world.StationOrbit(pid), later = there;
+            later.meanAnomalyAtEpoch -= 0.7;
+            world.AddStation(pid, null, "later", later);
+            Assert.NotEqual(before, Signature(f));
+            Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(f.Route, f.Mission.Id, out _, out _, out _));
+            world.AddStation(pid, null, "back", there);
+            Change(pid, true);
+            Assert.NotEqual(before, Signature(f));
+            Again(f);
+            Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(f.Route, f.Mission.Id, out _, out int stop, out _));
+            Assert.Equal(0, stop);
+        }
+
+        // A station near the player is read from its physics, which never gives the same numbers twice.
+        // catches: the launch the player waits for lost, and the next one years away, because its orbit was read a hair differently.
+        [Theory]
+        [InlineData(true, 3600.0)]
+        [InlineData(true, 40000.0)]
+        [InlineData(false, 1000.0)]
+        public void AStationReadAHairDifferently_ShortlyBeforeALaunch_TheLaunchStillGoes(bool fromTheGround, double before)
+        {
+            LoopFlight f = Fly(false, fromTheGround ? Stop.Ground("Kerbin", -0.0972, -74.5577) : Station("K", "Kerbin", 200e3, 0.0, 0.0),
+                Station("D", "Duna", 200e3, 0.0, 0.001));
+            double next = LaunchTable.First(f.Unit, 3)[1].UT, now = next - before;
+            double mid = next + 0.5 * (f.Unit.SpanEndUT - f.Unit.SpanStartUT);
+            int member = f.Unit.MemberIndices.First(i => Drawn(f, i, mid).Shown);
+            Again(f, now);
+            uint pid = world.StationPids.Single(p => world.StationBody(p) == "Duna");
+            OrbitSegment noisy = world.StationOrbit(pid);
+            noisy.eccentricity += 1e-6;
+            noisy.semiMajorAxis *= 1.0 + 1e-7;
+            noisy.argumentOfPeriapsis += 0.01;
+            noisy.meanAnomalyAtEpoch -= 0.01 * Math.PI / 180.0;
+            world.AddStation(pid, null, "noisy", noisy);
+
+            LoopFlight after = Again(f, now);
+
+            var (shown, at, _) = Drawn(after, member, mid);
+            Assert.True(shown, "the launch is lost, the next one goes " + ((LaunchTable.First(after.Unit, 1).Single().UT - now) / 21600.0).ToString("F0", IC) + " days later");
+            Assert.InRange(at, Drawn(f, member, mid).UT - 60.0, Drawn(f, member, mid).UT + 60.0);
         }
 
         // catches: a unit kept as it was built although one of the two stations is no longer where it was then.

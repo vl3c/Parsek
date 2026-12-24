@@ -130,6 +130,8 @@ namespace Parsek.Reaim
                     h = Mix(h, station.LateSeconds);
                     h = Mix(h, station.UndockUT);
                     h = Mix(h, station.WholeLapsOnly);
+                    foreach (double number in station.Lap.TellsApart)
+                        h = Mix(h, number);
                     h = Mix(h, schedule.MoonLaunch.FirstExitShiftSeconds);
                 }
                 if (schedule.MoonLaunch.Orbits.OuterSeconds > 0.0)

@@ -82,6 +82,7 @@ planet-to-planet loop interbody-route-recorded/3daf0cff: LeavingEdge=19642
 planet-to-planet loop jool-orbit-recorded: LeavingEdge=13301 EveryWindow=3
 planet-to-planet loop kerbin-dres-orbit: LeavingEdge=17932 EveryWindow=2
 planet-to-planet loop kerbin-duna-airbrake-station: LeavingEdge=18559
+planet-to-planet loop kerbin-duna-airbrake-station-landing: LeavingEdge=18595
 planet-to-planet loop kerbin-duna-direct-base: LeavingEdge=18601
 planet-to-planet loop kerbin-duna-direct-landing: LeavingEdge=18612
 planet-to-planet loop kerbin-duna-lander-mother-ship: LeavingEdge=18961
@@ -108,6 +109,7 @@ planet-to-planet route duna-station-landing-recorded: LeavingEdge=19642
 planet-to-planet route duna-two-stations-recorded: LeavingEdge=19642
 planet-to-planet route interbody-route-recorded/3daf0cff: LeavingEdge=19642
 planet-to-planet route kerbin-duna-airbrake-station: LeavingEdge=18559
+planet-to-planet route kerbin-duna-airbrake-station-landing: LeavingEdge=18577
 planet-to-planet route kerbin-duna-base-and-back: LeavingEdge=19327
 planet-to-planet route kerbin-duna-direct-base: LeavingEdge=18559
 planet-to-planet route kerbin-ground-duna-base: LeavingEdge=18928

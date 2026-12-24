@@ -158,16 +158,19 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(0.0, 0.0, false, false)]
         [InlineData(30.0, 0.0, false, true)]
-        [InlineData(0.0, 0.03, true, false)]
-        [InlineData(150.0, 0.0, true, false)]
-        public void AStart_TurnsWithARoundOrbit_AndLeavesOnWholeLapsOfAnyOther(
+        [InlineData(0.0, 0.02, false, true)]
+        [InlineData(0.0, 0.06, true, false)]
+        [InlineData(150.0, 0.0, false, true)]
+        [InlineData(180.0, 0.0, false, false)]
+        public void AStart_TurnsWithANearlyRoundOrbit_AndLeavesOnWholeLapsOfAnyOther(
             double tilt, double stretch, bool wholeLaps, bool aboutItsOwnOrbit)
         {
             LaunchStation station = LaunchStation.TryRead(7u, "g", "Depot", Orbit(tilt, stretch), Planet, Lap, PassUT - 12.0, PassUT);
             Assert.Equal(wholeLaps, station.WholeLapsOnly);
             Assert.Equal(aboutItsOwnOrbit, station.Axis != null);
+            Assert.Equal(tilt == 0.0 && stretch == 0.0, station.GoesRoundEvenly);
             Assert.Equal(12.0, station.LateSeconds, 9);
-            Assert.Equal(wholeLaps && stretch > 0.0, station.MissShare > LaunchStation.MaxMissShare);
+            Assert.Equal(wholeLaps && stretch > 0.0, station.Lap.MissShare > StationLap.MaxMissShare);
         }
 
         [Fact]
@@ -219,6 +222,33 @@ namespace Parsek.Tests
             MoonWindowTurn turn = MoonLaunchTurns.Settle(1e6, 0.0, lap, Solve);
             Assert.Null(turn.Decline);
             Assert.InRange(Math.Abs(OrbitArrivalTurn.Wrap180(turn.ShiftSeconds / lap * 360.0 - Solve(1e6 + turn.ShiftSeconds).PsiDeg)), 0.0, 0.01);
+        }
+
+        // catches: a window off a steep station given up where the rounds run off or begin where nothing solves, and a ship that
+        // no turn brings round then launched on a whole lap, whatever is left to turn there.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ALaunchTurn_IsLookedForAllTheWayRound_ElseTheLeastBendIsTaken(bool noneMeets)
+        {
+            const double lap = 3000.0, best = 400.0;
+            StationLap round = StationLap.TryRead(Orbit(0.0, 0.0), Planet, PassUT);
+            // What is left to turn at a share of a lap: from -20 to 100 degrees and back, or never under 10.
+            double Left(double share) => 40.0 + (noneMeets ? 30.0 : 60.0) * Math.Cos(2.0 * Math.PI * share);
+            MoonTurnAnswer Solve(double ut)
+            {
+                double share = (ut - 1e6) / lap;
+                return Math.Abs(OrbitArrivalTurn.Wrap180(360.0 * share)) < 10.0
+                    ? new MoonTurnAnswer { Decline = "not-outbound" } : new MoonTurnAnswer { PsiDeg = 360.0 * share + Left(share) };
+            }
+            MoonWindowTurn turn = MoonLaunchTurns.SettleAnywhere(1e6, best, lap, Solve, round, ut => default(MoonTurnAnswer));
+            Assert.Null(turn.Decline);
+            Assert.Equal(noneMeets, turn.ExitFixed);
+            Assert.InRange(Math.Abs(turn.ShiftSeconds + best), 0.0, 0.5 * lap + 1.0);
+            Assert.InRange(Math.Abs(OrbitArrivalTurn.Wrap180(turn.TurnDegrees - 360.0 * turn.ShiftSeconds / lap)), 0.0, 0.01);
+            Assert.InRange(Math.Abs(Left(turn.ShiftSeconds / lap)), 0.0, noneMeets ? 11.0 : 0.01);
+            Assert.Equal(MoonWindowTurn.ReasonNotSettled, MoonLaunchTurns.SettleAnywhere(
+                1e6, best, lap, ut => new MoonTurnAnswer { Decline = "not-outbound" }, round, ut => default(MoonTurnAnswer)).Decline);
         }
 
         // catches: a window off a station with no launch at all, or one off its laps, where no turn follows the station.

@@ -93,7 +93,9 @@ namespace Parsek.Reaim
             }
             transferOrbit = turn.Transfer;
             departureTurnDeg = exitFixed ? withTheMoon : axis == null ? turn.DepartPsiDeg
-                : moon?.Turns != null ? withTheMoon : withTheMoon + turn.DepartPsiDeg;
+                : moon?.Turns != null ? withTheMoon
+                // About an axis that points down, what is left to turn about the pole goes the other way.
+                : withTheMoon + (axis.Normal.z < 0.0 ? -turn.DepartPsiDeg : turn.DepartPsiDeg);
             bool arrivalTurned = turn.Solve.ArrivalTurned;
             arriveDecline = arrivalTurned ? null : oneArcDecline;
             arrivalTurnDeg = turn.ArrivePsiDeg;
