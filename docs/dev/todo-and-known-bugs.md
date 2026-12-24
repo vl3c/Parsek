@@ -22,6 +22,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SHIPS-VANISH-NEAR-VERY-LIGHT-BODIES~~: a replayed ship is gone for minutes at a planet or moon a few kilometres across [FILED 2026-12-24 from `MinorPlanetsMatrixTests`; Minor Planets Expansion; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-s45err`; lanes OPM-10 and OPM-12 to fly]
+
+- What the player saw: from the edge of the sphere of Edas, Lint Mikey, Geito, Kal or Flake to the first burn there, and from the last burn to the edge on the way home, no ship and no line; 295 s at Edas.
+- Cause: `TrajectoryMath.HasUsableOrbitSegmentElements` refused an orbit whose semi-major axis is under 1 m, as a broken one. On an escape path the axis is mu / v^2: 0.89 m at Edas, 0.7 mm at Lint Mikey, at any speed a ship arrives with.
+- Fix: the 1 m floor holds for closed orbits only; an escape path (negative axis, eccentricity over 1) of any size is one. No body of the stock game or of Outer Planets Mod is light enough to meet this.
+- Tests: `OrbitSegmentUsabilityTests.SmaUnderAMetre_IsUsableOnAnEscapePathOnly`, the rows of `MinorPlanetsMatrixTests`.
+
 ## KER-SWITCH-TO-TARGET-SKIPS-GATES: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; not tried in game; mod support, low]
 
 - What it does: the mod's Target Selector readout has a "Switch to Target" button (`TargetSelector.DrawTarget` -> `FlightEngineerCore.SwitchToVessel`), and the next `Update` calls `FlightGlobals.SetActiveVessel(vessel)`. Parsek's rules sit at the stock controls, not in `SetActiveVessel` (`ReFlySwitchGate`), so this path meets none of `MapFocusObjectOnSelectPatch.PrepareOwnedVesselSwitch`: during a Re-Fly it can leave the re-flown vessel, and with a recording running the merge / discard step before the switch does not run and no switch intent is armed.
@@ -288,12 +295,12 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT: a looped trip home from Plock loses its path at the fourth launch [FILED 2026-12-24 from `plock-ground-kerbin-orbit`; computed, not looked at in the game; Outer Planets Mod, low; OPEN]
+## LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT: a looped trip home from Plock loses its path at the fourth launch [FILED 2026-12-24 from `plock-ground-kerbin-orbit`; computed, not looked at in the game; Outer Planets Mod and Minor Planets Expansion, low; OPEN]
 
 - What the player sees: three launches, 24 years apart, are aimed. By the fourth Plock is much farther from the Sun than on the recorded date, the ship would need a path out of the Sun's system to be home in the recorded time, and the window falls back to the recorded path: 1,700 spheres off.
 - Cause: the time of a trip is held within 6 to 20% of the recorded one, by how oval the TARGET's orbit is. The start is not looked at, and a trip that takes longer is not drawn later either: letting the start widen the band moves the jump from Plock to Kerbin and closes nothing.
 - Needs the owner's rule on how much longer than flown a trip may take; within it only the windows in which the flown time fits would be launched.
-- Row: `OvalPlanet` in `OuterPlanetsMatrixTests`.
+- Rows: `OvalPlanet` in `OuterPlanetsMatrixTests` and in `MinorPlanetsMatrixTests`. In the second the TARGET is the odd one: Geito (stretched by 0.967, going round backwards), Crokslev (tilted 23 degrees) and Ervo (stretched by 0.4), from the first or a later launch on.
 
 ---
 
@@ -1028,11 +1035,12 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request; Outer Planets Mod (rank 1) and calendar mods (rank 2) DONE 2026-12-22; the rest waits for the owner; mods, medium]
+## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request; Outer Planets Mod (rank 1) and calendar mods (rank 2) DONE 2026-12-22; Minor Planets Expansion (rank 1) BUILT 2026-12-24, lanes OPM-10 to OPM-13 to fly; the rest waits for the owner; mods, medium]
 
 What: the ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model.
 
 - Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system; a few "Kerbin" fallbacks remain.
+- Minor Planets Expansion (owner request 2026-12-24, with loops and routes): install `modded-minor-planets`, `MinorPlanetsTable`, 46 made-up flights (`MinorPlanetsFlights`, `MinorPlanetsMatrixTests`); what the mod is and its own faults are in the plan, section 3.
 - Read what RSS DateTimeFormatter prints.
 - Not flown: a recording made around a body of the pack.
 - Found and not fixed for Outer Planets Mod (rows and stored points only, no replay stands wrong): `SplitRuleV4.BodyOf` / `IsParentOf` (`Recording/SplitRuleV4.Facts.cs`) read a frozen stock table, so a burn around a body of the pack is never cut and an SOI change into or out of one does not count; the same table keeps Eeloo as a planet of the Sun. A fix is a new rule version.

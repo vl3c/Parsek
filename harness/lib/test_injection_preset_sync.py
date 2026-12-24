@@ -87,10 +87,14 @@ class ForgedPresetFamilyTests(unittest.TestCase):
         return set(re.findall(r"(?m)^\s+Add\(\"([a-z0-9-]+)\"", text))
 
     def test_every_forged_lane_names_a_flight_of_its_install(self):
-        stock, packed = self._flights("ForgedFlights.cs"), self._flights("OuterPlanetsFlights.cs")
-        self.assertTrue(stock and packed)
-        self.assertFalse([n for n in stock if n.startswith("opm-")],
-                         "a stock flight named opm-... cannot be told from an Outer Planets one")
+        stock = self._flights("ForgedFlights.cs")
+        # prefix -> (flights, install)
+        packs = {"forged-opm-": (self._flights("OuterPlanetsFlights.cs"), "modded-planets"),
+                 "forged-mpe-": (self._flights("MinorPlanetsFlights.cs"), "modded-minor-planets")}
+        self.assertTrue(stock and all(flights for flights, _ in packs.values()))
+        for prefix in packs:
+            self.assertFalse([n for n in stock if ("forged-" + n).startswith(prefix)],
+                             "a stock flight cannot be told from one named %s..." % prefix)
         lanes = 0
         folder = os.path.join(_HARNESS, "scenarios")
         for name in sorted(os.listdir(folder)):
@@ -101,9 +105,14 @@ class ForgedPresetFamilyTests(unittest.TestCase):
             lanes += 1
             preset = m.group(1)
             self.assertTrue(hlib.is_forged_preset(preset), preset)
-            opm = preset.startswith("forged-opm-")
-            self.assertIn(preset[len("forged-opm-" if opm else "forged-"):], packed if opm else stock, name)
-            self.assertEqual(opm, 'instanceProfile = "modded-planets"' in text, name)
+            install = re.search(r"(?m)^instanceProfile\s*=\s*\"([^\"]*)\"", text).group(1)
+            prefix = next((p for p in packs if preset.startswith(p)), "forged-")
+            flights, needs = packs.get(prefix, (stock, None))
+            self.assertIn(preset[len(prefix):], flights, name)
+            if needs:
+                self.assertEqual(needs, install, name)
+            else:
+                self.assertNotIn(install, [n for _, n in packs.values()], name)
         self.assertGreater(lanes, 0)
 
     def test_the_family_is_known_on_every_surface(self):

@@ -154,6 +154,9 @@ namespace Parsek.Tests
                                 Follow();
                                 now = from;
                             }
+                            // At 1x the game draws the ship all the way, so an edge inside the stretch is read as it is crossed.
+                            for (double ut = now + 1.0; s.Args["maxRate"] == "1" && ut < to; ut += 1.0)
+                                MoveTo(ut, "a warp");
                             MoveTo(to, "a warp");
                             break;
                         case "RunTests":
@@ -242,6 +245,9 @@ namespace Parsek.Tests
         [InlineData("FFL-13-kerbin-jool-burn-round-the-sun.toml")]
         [InlineData("FFL-14-opm-tal-kerbin-orbit.toml")]
         [InlineData("FFL-15-opm-tal-orbit-kerbin-orbit.toml")]
+        [InlineData("OPM-10-kerbin-edas-landing.toml")]
+        [InlineData("OPM-11-havous-kiki-landing.toml")]
+        [InlineData("OPM-12-lintmikey-ground-kerbin-orbit.toml")]
         public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -323,24 +329,26 @@ namespace Parsek.Tests
                 b.Ecc, b.IncDeg, b.LanDeg, b.ArgPeDeg, b.MeanAnomalyAtEpoch, b.Epoch));
         }
 
-        // The first Outer Planets lane holds the install to the table every made-up flight there is computed with. A number that
+        // The first lane of a planet pack holds the install to the table every made-up flight there is computed with. A number that
         // is off by one part in a hundred thousand moves a crossing by hundreds of metres: it has to red.
-        [Fact]
-        public void TheNumbersOfEveryBodyTheLanesFlyTo_AreHeldToTheTable()
+        [Theory]
+        [InlineData(ForgedSave.OuterPlanetsPrefix)]
+        [InlineData(ForgedSave.MinorPlanetsPrefix)]
+        public void TheNumbersOfEveryBodyTheLanesFlyTo_AreHeldToTheTable(string pack)
         {
-            LoopWorldBody[] table = OuterPlanetsTable.StockAndOuterPlanets();
+            LoopWorldBody[] table = Table(pack);
             var touched = new HashSet<string>(StringComparer.Ordinal);
             string[] lanes = Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
-                .Select(f => SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Where(s => Forged(s) != null && ForgedSave.IsOuterPlanets(Forged(s))).ToArray();
+                .Select(f => SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Where(s => Forged(s) != null && Forged(s).StartsWith(pack, StringComparison.Ordinal)).ToArray();
             Assert.NotEmpty(lanes);
-            using (LoopWorld world = OuterPlanetsTable.World())
+            using (LoopWorld world = ForgedSave.World(pack))
                 foreach (string lane in lanes)
                 {
                     foreach (Recording r in ForgedSave.Flight(Forged(lane), world).Committed)
                         touched.UnionWith(r.Points.Select(p => p.bodyName).Concat(r.OrbitSegments.Select(o => o.bodyName)));
                     LoopFlight.ResetStores();
                 }
-            touched.IntersectWith(OuterPlanetsTable.Names);
+            touched.IntersectWith(OuterPlanetsTable.Names.Concat(MinorPlanetsTable.Names));
             string[] pins = lanes.SelectMany(s => DepartureTurnLaneSyncTests.Patterns(s, "required")).Where(p => p.Contains("body: name=")).ToArray();
             var wrong = new List<string>();
             foreach (string name in touched)
@@ -353,7 +361,7 @@ namespace Parsek.Tests
                 }
                 bool Fits(Action<LoopWorldBody> change)
                 {
-                    LoopWorldBody[] bodies = OuterPlanetsTable.StockAndOuterPlanets();
+                    LoopWorldBody[] bodies = Table(pack);
                     change(bodies.Single(b => b.Name == name));
                     return Regex.IsMatch(string.Join("\n", BodyLines(bodies)), pin);
                 }

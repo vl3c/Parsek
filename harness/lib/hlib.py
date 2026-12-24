@@ -141,12 +141,15 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
 # Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
 # PP-65 (todo STATION-PACKS).
+# modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
+# OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
-                                      "modded-procedural", "modded-stations")
+                                      "modded-procedural", "modded-stations",
+                                      "modded-minor-planets")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -671,10 +674,12 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # OPM-1-outer-planets-replays.
                                         "outer-planets")
 
-# The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list and
-# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only), both written into the
-# host save by the xUnit fact `InjectForgedFlight` (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in
-# either list needs no preset here. test_injection_preset_sync.py holds every committed spec's name to the lists.
+# The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list,
+# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only) and
+# `forged-mpe-<flight>` one of `MinorPlanetsFlights` (Minor Planets Expansion on top of it,
+# `modded-minor-planets` only), all written into the host save by the xUnit fact `InjectForgedFlight`
+# (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in any list needs no preset here.
+# test_injection_preset_sync.py holds every committed spec's name to the lists.
 FORGED_PRESET_RE = re.compile(r"^forged-[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 

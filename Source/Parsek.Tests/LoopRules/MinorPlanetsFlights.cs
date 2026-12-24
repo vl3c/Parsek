@@ -45,7 +45,7 @@ namespace Parsek.Tests.LoopRules
             Add("geito-ground-orbit", "ground-to-orbit", Down("Geito"), Low("Geito", 5e3, 2));
             Add("vant-ground-station", "ground-to-station", Down("Vant"), At("A", "Vant", 40e3));
             Add("ervo-ground-station-tilted", "ground-to-station", Down("Ervo"), At("A", "Ervo", 80e3, 30));
-            Add("vant-two-stations", "station-to-station", At("A", "Vant", 40e3), At("B", "Vant", 150e3));
+            Add("zore-two-stations", "station-to-station", At("A", "Zore", 40e3), At("B", "Zore", 150e3));
             Add("flake-two-stations", "station-to-station", At("A", "Flake", 3e3), At("B", "Flake", 9e3));
             Add("zore-three-stations", "next-station", At("A", "Zore", 40e3), At("B", "Zore", 100e3), At("C", "Zore", 250e3));
             Add("ervo-orbit-landing", "orbit-to-landing", Low("Ervo", 70e3, 2), Place("Ervo", 0.0, 40.0));

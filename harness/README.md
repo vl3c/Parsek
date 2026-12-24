@@ -1784,7 +1784,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-stations 50380; copy k uses
+modded-procedural 50320, modded-stations 50380, modded-minor-planets 50440; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2115,7 +2115,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
   PP-50 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
-  packs, operator lanes PP-62 to PP-65 only); inside that, spec file order. A test pins that every
+  packs, operator lanes PP-62 to PP-65 only), then `modded-minor-planets` (modded-planets plus
+  Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -3335,8 +3336,9 @@ an entry to `fixtures/saves/README.md` in the same commit.
 
 A preset of this family writes a computed flight into the host save, so a shape no save holds can be looped, run as a
 route and looked at. `forged-NAME` is the flight NAME of `Source/Parsek.Tests/LoopRules/ForgedFlights.cs` (stock
-bodies); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only. A new entry
-in either list is a preset by its name alone: no table here, in `hlib` or in `inject-recordings.ps1` names flights.
+bodies); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
+`forged-mpe-NAME` one of `MinorPlanetsFlights.cs`, for `instanceProfile = "modded-minor-planets"` only. A new entry
+in any list is a preset by its name alone: no table here, in `hlib` or in `inject-recordings.ps1` names flights.
 
 - What the save gets: the tree, its sidecars and its mission entry (loop off), written by the product; the clock 100 s
   past the flight's end; and each station the flight docks at as a live vessel, `Forged Station A` (pid 2710512000) and
@@ -3349,7 +3351,8 @@ in either list is a preset by its name alone: no table here, in `hlib` or in `in
   `modded-planets`). The committed lanes are FFL-1 to FFL-8, FFL-17 and FFL-18, and their steps are flown headless by `ReplayLaneSpecTests`
   (loops) and `RouteTimelineLaneTests` (routes): add a new one to the list there.
 - A flight round the Outer Planets is computed from `OuterPlanetsTable`. FFL-4 holds that table to the running game;
-  a lane that flies to a body FFL-4 does not read adds the body's line (a test says which are missing).
+  a lane that flies to a body FFL-4 does not read adds the body's line (a test says which are missing). OPM-10 does the
+  same for the bodies of Minor Planets Expansion (`MinorPlanetsTable`), on its own install.
 
 ### Per-spec live endpoint state (`[[fixture.liveState]]`)
 

@@ -344,6 +344,32 @@ class PartPackProfileTests(unittest.TestCase):
             self.assertNotIn("TweakScale", folders)
 
 
+class ModdedMinorPlanetsProfileTests(unittest.TestCase):
+    """modded-minor-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lanes OPM-10 to OPM-13) is
+    modded-planets plus EXACTLY Minor Planets Expansion, appended last, so a red lane there can
+    only be about its bodies."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_the_minor_planets_pin(self):
+        pl = self._load("modded-planets.toml")
+        mp = self._load("modded-minor-planets.toml")
+        n = len(pl["optionalMods"])
+        self.assertEqual(pl["optionalMods"], mp["optionalMods"][:n])
+        self.assertEqual([("MinorPlanetsExpansion", "minorplanetsexpansion", True)],
+                         [(o["name"], o["pin"], o["required"]) for o in mp["optionalMods"][n:]])
+
+    def test_it_matches_modded_planets_everywhere_else(self):
+        pl = self._load("modded-planets.toml")
+        mp = self._load("modded-minor-planets.toml")
+        self.assertEqual("modded-minor-planets", mp["name"])
+        self.assertEqual("automation/modded-minor-planets", mp["instanceDir"])
+        for key in (set(pl) | set(mp)) - {"name", "instanceDir", "optionalMods"}:
+            self.assertEqual(pl.get(key), mp.get(key), key)
+
+
 class ModdedPlanetsProfileTests(unittest.TestCase):
     """modded-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lane OPM-1) is modded-compat plus
     EXACTLY the pinned planet pack and calendar mod, appended after modded-compat's own optional mods, so a

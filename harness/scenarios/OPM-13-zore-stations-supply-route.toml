@@ -1,0 +1,138 @@
+schema = 1
+id = "OPM-13-zore-stations-supply-route"
+tier = "operator"
+# =====================================================================================
+# MINOR PLANETS: A SUPPLY ROUTE BETWEEN TWO STATIONS ROUND ZORE, A PLANET 69 KM ACROSS, DOCKS AND DELIVERS TWICE.
+# AUTHORED 2026-12-24, NOT FLOWN YET. The first supply route at a body of Minor Planets Expansion (V, 2026-12-24: support
+# for the mod includes routes and loops).
+#
+# RULES (docs/dev/route-and-loop-rules.md): between two stations round one body the ship leaves docked, circles
+# on its way until the next one is in place, and docks at the live station on every launch.
+#
+# THE FLIGHT IS MADE UP. `zore-two-stations` of `MinorPlanetsFlights`: undock at 40 km, climb, dock at 150 km,
+# 10 LiquidFuel moved. The preset `forged-mpe-zore-two-stations` (`LoopRules/ForgedSave.cs`) writes it into
+# `gloops-airshow` and stands both stations in the save, pids 2710512000 (40 km) and 2710513000 (150 km), each a
+# tank of 660 of 720 LiquidFuel, a port and a probe core. A save names a body by its number in the game: Zore
+# is 19, worked out by Kopernicus' own rule (`MinorPlanetsTable.InGameOrder`). OPM-10 pins that number: read it first.
+# NOT AT VANT: its config lists seven warp limits where stock reads eight, and the warp verb asks stock for the highest
+# rate at an altitude (`TimeWarp.GetMaxRateForAltitude`), which then fails; the lane would sit at 1x.
+#
+# THE DRIVE: make and start the route on the low station and see the ship leave; a save, and the same save
+# loaded at the high station; its docks of the first two launches, the player beside it.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches
+# 111434.86 and 132804.48, docks 127901.48 and 148722.25, with extra laps on the way; the drawn ship is at the
+# port, 0 m off. The first launch is 3,600 s after the load, so a slow load does not move it.
+#
+# WHAT IT PROVES: 1. a route is made and started at a planet the mod adds. 2. The ship leaves the low station
+# itself. 3. The drawn ship reaches the live high station twice. 4. 10 LiquidFuel move each time.
+# A RED MEANS: a station that is not at Zore, the body numbers of the install have changed; no `sample` at the
+# launch, the ship is not drawn at its own start; no `dock reached`, it is drawn off the live station; a wrong
+# tank, the route's books. OPM-2 is the same drive at Tekto: green there and red here is this mod's body.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no other lane on this install flies a route.   2 explicit-UT waits only.
+#   3 dwells: 38 s at 1x at the launch, 97 s to each dock (the live approach's stretch).
+#   4 40,900 game s at up to 1000x. 5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 480 s. 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-mpe-zore-two-stations) between two stations round Zore, a planet of Minor Planets Expansion, run as a supply route: the ship is seen leaving the low station, and it docks at the live high station on two launches running, 10 LiquidFuel each time."
+instanceProfile = "modded-minor-planets"
+tags = ["OPM-13", "pending-flight", "forged-flight", "planet-pack", "outer-planets", "minor-planets", "modded-minor-planets", "logistics", "route", "station", "docking"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "forged-mpe-zore-two-stations"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "b98416163ba08e3724c8c9cc43a5a1b5", name = "OPM13 Zore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "OPM13 Zore Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "opm13-active" }, expect = "OK" },
+  # The first launch, 111434.9, seen from the low station.
+  { cmd = "WarpToUT", args = { ut = "111426", maxRate = "1000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "111464", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Its dock, 127901.5, seen from the high one.
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "opm13-under-way" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "opm13-under-way", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "opm13-high" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "127808", maxRate = "1000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "127906", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "opm13-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # The second: launch 132804.5, dock 148722.3.
+  { cmd = "WarpToUT", args = { ut = "148629", maxRate = "1000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "148727", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "opm13-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:640", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=b98416163ba08e3724c8c9cc43a5a1b5 route=[^ \\r\\n]+ name='OPM13 Zore Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='OPM13 Zore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # The station alone times it, and the ship circles on its way (rung 3).
+  "MissionLoopUnit: mission='[^']*' tree=b98416163ba08e3724c8c9cc43a5a1b5 station ladder: ",
+  "MissionLoopUnit: mission='[^']*' tree=b98416163ba08e3724c8c9cc43a5a1b5 station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=107080\\.[0-9]+ ",
+  "(?s)MISSIONMARK label=opm13-active (?:(?!MISSIONMARK label=opm13-high ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=2710512000 ",
+  "(?s)MISSIONMARK label=opm13-high (?:(?!MISSIONMARK label=opm13-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=(?:127899|12790[0-3])(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=opm13-high (?:(?!MISSIONMARK label=opm13-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station B pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=opm13-high (?:(?!MISSIONMARK label=opm13-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=107080\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=opm13-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='OPM13 Zore Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=opm13-docked1 (?:(?!MISSIONMARK label=opm13-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=14872[0-4](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=opm13-docked1 (?:(?!MISSIONMARK label=opm13-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station B pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=opm13-docked1 (?:(?!MISSIONMARK label=opm13-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=107080\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=opm13-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='OPM13 Zore Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "no station ladder: constraints=",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

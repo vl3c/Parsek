@@ -69,7 +69,7 @@ namespace Parsek.Tests.LoopRules
                 ForgedFlight f = Flight(preset, world);
                 if (IsOuterPlanets(preset) && f.Stations.Any(s => s.Body == "Eeloo"))
                     throw new NotSupportedException("a live station at Eeloo, whose number the mod may change");
-                WriteSidecars(f, Path.Combine(saveDir, "Parsek", "Recordings"));
+                WriteSidecars(preset, f, Path.Combine(saveDir, "Parsek", "Recordings"));
                 var tree = new ConfigNode("RECORDING_TREE");
                 f.Tree.Save(tree);
                 Mission entry = f.AsLoopMission();
@@ -81,7 +81,7 @@ namespace Parsek.Tests.LoopRules
                 foreach (string file in files.Select(n => Path.Combine(saveDir, n)).Where(File.Exists))
                 {
                     string host = File.ReadAllText(file);
-                    string staged = SetStage(writer.InjectIntoSave(host), f, ClockUT(f));
+                    string staged = SetStage(preset, writer.InjectIntoSave(host), f, ClockUT(f));
                     File.WriteAllText(file, host.Contains("\r\n") ? staged.Replace("\n", "\r\n") : staged);
                 }
             }
@@ -98,14 +98,14 @@ namespace Parsek.Tests.LoopRules
             return dir;
         }
 
-        private static void WriteSidecars(ForgedFlight f, string dir)
+        private static void WriteSidecars(string preset, ForgedFlight f, string dir)
         {
             Directory.CreateDirectory(dir);
             foreach (Recording r in f.Committed)
             {
                 // A ghost to look at. No vessel snapshot: the game puts no real ship at the end of a flight nobody flew.
                 bool station = f.Stations.Any(s => s.Pid == r.VesselPersistentId);
-                r.GhostVisualSnapshot = station ? StationVessel(f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
+                r.GhostVisualSnapshot = station ? StationVessel(preset, f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
                     : VesselSnapshotBuilder.FlatProbeLander(r.VesselName, r.VesselPersistentId).WithLaunchGuid(r.RecordedVesselGuid).Build();
                 r.GhostSnapshotMode = RecordingSidecarStore.DetermineGhostSnapshotMode(r);
                 r.FilesDirty = true;
@@ -119,7 +119,7 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The save with its clock and the live stations set, its lines ended by LF. <paramref name="save"/> may hold
         /// both line ends: on Windows <see cref="ScenarioWriter"/> writes CRLF into a host save that has LF.</summary>
-        internal static string SetStage(string save, ForgedFlight f, double clock)
+        internal static string SetStage(string preset, string save, ForgedFlight f, double clock)
         {
             save = save.Replace("\r\n", "\n");
             int state = save.IndexOf("\tFLIGHTSTATE", StringComparison.Ordinal);
@@ -134,13 +134,13 @@ namespace Parsek.Tests.LoopRules
             int end = save.IndexOf(close, last, StringComparison.Ordinal) + close.Length;
             var nodes = new StringBuilder();
             foreach (ForgedStation s in f.Stations)
-                ScenarioWriter.WriteNode(nodes, StationVessel(s, clock), "VESSEL", 2);
+                ScenarioWriter.WriteNode(nodes, StationVessel(preset, s, clock), "VESSEL", 2);
             return save.Insert(end, nodes.ToString().Replace("\r\n", "\n"));
         }
 
         /// <summary>The station as a vessel on rails: the parts of <see cref="StationDonor"/>, the flight's own ids, on the
         /// flight's orbit told at <paramref name="ut"/>.</summary>
-        private static ConfigNode StationVessel(ForgedStation s, double ut)
+        private static ConfigNode StationVessel(string preset, ForgedStation s, double ut)
         {
             ConfigNode v = FixtureCorpus.LoadTextNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), StationDonorSave, "persistent.sfs"))
                 .GetNode("GAME").GetNode("FLIGHTSTATE").GetNodes("VESSEL").Single(n => n.GetValue("name") == StationDonor);
@@ -169,7 +169,7 @@ namespace Parsek.Tests.LoopRules
             orbit.SetValue("LAN", o.longitudeOfAscendingNode.ToString("R", IC));
             orbit.SetValue("MNA", o.meanAnomalyAtEpoch.ToString("R", IC));
             orbit.SetValue("EPH", o.epoch.ToString("R", IC));
-            orbit.SetValue("REF", BodyIndex(s.Body).ToString(IC));
+            orbit.SetValue("REF", (IsMinorPlanets(preset) ? MinorPlanetsTable.GameNumber(s.Body) : BodyIndex(s.Body)).ToString(IC));
             uint k = 0;
             foreach (ConfigNode part in v.GetNodes("PART"))
             {

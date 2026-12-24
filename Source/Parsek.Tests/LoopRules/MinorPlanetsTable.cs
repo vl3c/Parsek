@@ -54,7 +54,35 @@ namespace Parsek.Tests.LoopRules
             Add("Archae", "Ervo", 1486000, 0.03, 1.2, 130, 30, 25, 6, 55000, 0.06, 0);
             Add("Soden", "Sun", 7200000000000, 0.84123, 11.929, 144.32, 311.53, 358.04, 6, 61000, 0.1, 230, 45000);
             Add("Lon", "Soden", 1462950, 0.2, 9.8, 124, 7, 123, 6, 5000, 0.002, 5, 14000);
-            return table.Values.ToArray();
+            return InGameOrder(table.Values.ToArray());
+        }
+
+        /// <summary>The bodies in the order the game numbers them (<c>flightGlobalsIndex</c>), which a save's ORBIT REF names. No
+        /// config writes the numbers. Kopernicus works them out (<c>Loader.PostApply</c>, <c>AssignFlightGlobalsIndices</c>): stock's
+        /// keep 0 to 16, and the others follow from 17 on, planet by planet and each planet's moons after it, nearest highest point
+        /// first. Lane OPM-10 pins the number of a body where a forged save stands a station.</summary>
+        internal static LoopWorldBody[] InGameOrder(LoopWorldBody[] bodies)
+        {
+            var order = Enumerable.Range(0, StockBodies).Select(i => bodies.Single(b => b.Name == SplitRuleV4.BodyNameOfIndex(i))).ToList();
+            void Below(string parent)
+            {
+                foreach (LoopWorldBody b in bodies.Where(b => b.Parent == parent).OrderBy(b => b.Sma * (1.0 + b.Ecc)))
+                {
+                    if (!order.Contains(b)) order.Add(b);
+                    Below(b.Name);
+                }
+            }
+            Below("Sun");
+            return order.ToArray();
+        }
+
+        private const int StockBodies = 17;
+
+        /// <summary>The number the game gives a body with both mods in.</summary>
+        internal static int GameNumber(string body)
+        {
+            int n = Array.FindIndex(StockOuterAndMinorPlanets(), b => b.Name == body);
+            return n >= 0 ? n : throw new ArgumentException("the game has no number for " + body);
         }
 
         /// <summary>The bodies the mod adds.</summary>

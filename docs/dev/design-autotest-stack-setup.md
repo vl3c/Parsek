@@ -244,7 +244,7 @@ on drift or partial failure.
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
-  `modded-procedural` and `modded-stations`.
+  `modded-procedural`, `modded-stations` and `modded-minor-planets`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -528,6 +528,14 @@ Planetside Exploration Technologies 1.0.2, Shuttle Orbiter Construction Kit 1.1.
 Storage 2 4.0.4, plus the dev install's own Waterfall, which the thrusters and spotlights of the first
 and third draw with. Zips 0.46 GB, about 0.96 GB unpacked. `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC
 port base 50380. Lanes PP-62 to PP-65.
+
+`modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
+one pinned optional mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
+0.33 GB; configs and textures, no plugin), and its own `instanceDir`
+(`automation/modded-minor-planets`); every other key is modded-planets', which
+`test_provlib.ModdedMinorPlanetsProfileTests` asserts key for key. It is a profile of its own because
+the mod adds 15 bodies to every save flown on it, five of them on other orbits when Outer Planets Mod
+is there, and replaces the ground of Eeloo. kRPC port base 50440. Lanes OPM-10 to OPM-13.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -951,7 +959,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-stations 50380) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-stations 50380, modded-minor-planets 50440) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

@@ -42,7 +42,20 @@ namespace Parsek.Tests.LoopRules
         public void TheOtherBodies_AreThoseOfOuterPlanetsMod()
         {
             string[] others = MinorPlanetsTable.StockOuterAndMinorPlanets().Select(b => b.Name).Except(MinorPlanetsTable.Names).ToArray();
-            Assert.Equal(OuterPlanetsTable.StockAndOuterPlanets().Select(b => b.Name), others);
+            Assert.Equal(OuterPlanetsTable.StockAndOuterPlanets().Select(b => b.Name).OrderBy(n => n, StringComparer.Ordinal), others.OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        // The order lane FFL-4 printed on the install with Outer Planets Mod alone (`2026-12-24_0723`).
+        // catches: a rule that is not the game's: a forged station would stand at another body.
+        [Fact]
+        public void TheRuleForTheNumbers_GivesTheOrderTheGamePrintedForOuterPlanetsMod()
+        {
+            Assert.Equal(new[]
+            {
+                "Sun", "Kerbin", "Mun", "Minmus", "Moho", "Eve", "Duna", "Ike", "Jool", "Laythe", "Vall", "Bop", "Tylo", "Gilly", "Pol", "Dres",
+                "Eeloo", "Sarnus", "Hale", "Ovok", "Slate", "Tekto", "Urlum", "Polta", "Priax", "Wal", "Tal", "Neidon", "Thatmo", "Nissee", "Plock", "Karen",
+            }, MinorPlanetsTable.InGameOrder(OuterPlanetsTable.StockAndOuterPlanets()).Select(b => b.Name));
+            Assert.Equal(19, MinorPlanetsTable.GameNumber("Zore"));
         }
 
         // Geito goes round the Sun backwards and almost falls into it; its angle is given in hundreds of radians.
