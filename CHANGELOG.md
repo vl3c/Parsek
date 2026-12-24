@@ -62,8 +62,8 @@ Not released yet.
   planet that bent their way.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
   to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
-- **A looped flight to another planet flown much faster than usual now meets both planets** at every
-  transfer window. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A looped flight to another planet flown much faster than usual now meets both planets** at its
+  transfer windows. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
   or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is

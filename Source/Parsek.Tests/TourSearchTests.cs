@@ -132,7 +132,7 @@ namespace Parsek.Tests
             }
         }
 
-        // So fast that the ship would leave the Sun for good: aimed anew it is as fast, and leaves with the ground in place at every window.
+        // So fast that the ship would leave the Sun for good: aimed anew it is as fast, and leaves with the ground in place at the window after each arrival.
         [Fact]
         public void AnOpenPathRoundTheSun_IsFlownAgainAtEveryWindow()
         {
@@ -150,6 +150,25 @@ namespace Parsek.Tests
                 Assert.InRange((aim.AnchorUT[1] - aim.AnchorUT[0]) / plan.Arcs[0].Seconds, 0.8, 1.2);
                 Assert.InRange(double.IsNaN(last) ? window : aim.AnchorUT[0] - last, 0.7 * window, 1.3 * window);
                 last = aim.AnchorUT[0];
+            }
+        }
+
+        // So fast a trip can bring the landing place round at no time of one window: the loop then waits for the next.
+        [Fact]
+        public void AWindowWithNoLaunchAtAll_IsNotTheEndOfTheLoop()
+        {
+            string[] way = { "Kerbin", "Moho" };
+            const double Trip = 5.3e5;
+            double window = TourGrid.Synodic(bodies.Find("Kerbin").LapSeconds, bodies.Find("Moho").LapSeconds);
+            double leaves = Enumerable.Range(0, 1000).Select(i => 2e7 + i * window / 1000).OrderBy(t => TourForge.Burnt(bodies, way, new[] { t, t + Trip })).First();
+            List<OrbitSegment> flown = TourForge.Fly(bodies, way, new[] { leaves, leaves + Trip });
+            double end = flown[flown.Count - 1].endUT;
+            var search = new TourSearch(Plan(flown, Ground("Moho", end)), bodies);
+            foreach (double windows in new[] { 2.31, 2.52, 2.73 })
+            {
+                double from = end + windows * window;
+                TourAim aim = search.Next(from, search.WaitSeconds(Year));
+                Assert.InRange(aim?.AnchorUT[0] ?? double.NaN, from, from + 3.0 * window);
             }
         }
 
