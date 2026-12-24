@@ -173,6 +173,27 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[StationApproach]") && l.Contains("coast to the station: rec=ship") && l.Contains("on time"));
         }
 
+        [Theory]
+        [InlineData(3.0)]
+        [InlineData(10.0)]
+        [InlineData(-10.0)]
+        public void AStationTheFlightItselfPushedAfterTheDock_IsReachedOnTheOrbitItHasNow(double push)
+        {
+            station.GetStateAtUT(Dock + 100.0, out Vector3d p, out Vector3d v);
+            Assert.True(TwoBodyOrbit.TryCreate(p, v + push * v.normalized, Kerbin.GravParameter, Dock + 100.0, out TwoBodyOrbit now));
+            StationApproachCoast coasts = Build(now, out string reason);
+            Assert.True(coasts != null, reason);
+            StationApproachCoast.Launch launch = coasts.ForLaunch(50000.0, turns: false, leftoverSeconds: 0.0);
+            Assert.True(launch != null && launch.OnTime);
+
+            Assert.True(StationOrbitMatch.TryNearestPoint(now, At(Meeting), out double at, out _, out _));
+            double pass = StationOrbitMatch.PassUTNearest(now, at, Meeting);
+            Recording ship = Ship();
+            IPlaybackTrajectory aimed = launch.AimedTrajectory(ship, 50000.0);
+            Vector3d recorded = coast.GetPositionAtUT(CoastEnd) - station.GetPositionAtUT(CoastEnd);
+            Assert.True((PlaceAt(aimed.OrbitSegments, CoastEnd) - now.GetPositionAtUT(pass + CoastEnd - Meeting) - recorded).magnitude < 1.0);
+        }
+
         [Fact]
         public void TheRecordingItselfIsNeverChanged()
         {

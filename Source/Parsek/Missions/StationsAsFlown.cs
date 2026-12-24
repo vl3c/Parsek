@@ -145,7 +145,7 @@ namespace Parsek
 
         private void AddUndock(MissionTrip trip)
         {
-            StationLockResult start = StationOriginLock.ReadMeeting(trip, tree, live.BodyRotationOf);
+            StationLockResult start = StationOriginLock.ReadMeeting(trip, tree, windows, live.BodyRotationOf);
             if (start.HaveMeeting)
                 Add(start.Candidate);
         }
@@ -155,7 +155,7 @@ namespace Parsek
         private Station Add(in StationMeetingCandidate candidate, uint pid, string guid)
         {
             if (pid == 0 || StationLoopCancel.IsGroundMeeting(candidate)
-                || !StationMeetingDiagnostic.TryReadMeetingPoint(candidate, live.BodyRotationOf, out StationMeetingPoint meeting))
+                || !StationMeetingDiagnostic.TryReadMeetingPoint(candidate, tree, windows, live.BodyRotationOf, out StationMeetingPoint meeting))
                 return null;
             Station station = Find(pid, guid);
             if (station == null)

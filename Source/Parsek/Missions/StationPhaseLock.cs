@@ -226,7 +226,7 @@ namespace Parsek
             }
 
             result.HaveMeeting = StationMeetingDiagnostic.TryReadMeetingPoint(
-                candidate, source.BodyRotationOf, out StationMeetingPoint meeting);
+                candidate, tree, timingWindows, source.BodyRotationOf, out StationMeetingPoint meeting);
             if (!result.HaveMeeting)
             {
                 result.State = StationLockState.NoMeetingPoint;
