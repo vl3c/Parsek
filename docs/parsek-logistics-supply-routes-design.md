@@ -1229,8 +1229,8 @@ Status 2026-12-23: built. Sums, drawing and tests: `docs/dev/plans/plan-route-ca
 1. The ship leaves whenever its launch place and the moon stand to each other as in the recorded flight: from the ground of Kerbin to the Mun every 25,504 s (7 hours). It is the first such moment after the last run has ended, or after the interval the player asked for.
 2. The whole recorded flight is turned about the planet's axis by one angle, about 66 degrees more at each of those moments. Its shape, its length and its fuel do not change.
 3. Every place it stood on stays exactly in place: the planet's because the path turns with its ground, the moon's because such a moon always shows its planet the same side.
-4. What qualifies is read from the numbers of the two bodies, never from their names: the moon must be within a fifth of the reach of its gravity from its place on the turned path, at a quarter of the launches or more. Launches at which it is not are left out.
-5. A run under way when the timing changed is finished on the clock it was started with.
+4. What qualifies is read from the numbers of the two bodies, never from their names: the moon must be within a fifth of the reach of its gravity from its place on the turned path, at a quarter of the launches or more, for the next hundred years of the game. Launches at which it is not are left out.
+5. A run under way when the timing changed is finished on the clock it was started with. A changed interval counts from the next launch: a ship already in the air delivers at its own time, also when the player goes back in time over the change.
 6. Everything else keeps its windows: a flight that meets or leaves a station in orbit, a tilted moon (Minmus, Gilly, Bop, Pol), a moon whose ground turns by itself, and flights from orbit where a whole lap of the moon fits exactly (Ike).
 
 Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` section 10.

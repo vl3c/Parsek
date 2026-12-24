@@ -1004,6 +1004,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LadderNextWaits):
                 case nameof(Route.LadderNextCircling):
                 case nameof(Route.HasLadderBase):
+                case nameof(Route.CountsLaunchChain):
                 case nameof(Route.HasLadderNext):
                 case nameof(Route.IsLoopRoute):
                     return RouteTrimFieldClass.Definition;
