@@ -46,9 +46,9 @@ modules = [
     { name = "Display", headless = false, methods = 393, reachMethods = 92, directMethods = 72, instructions = 34868, reachInstructions = 16782, directInstructions = 14733 },
     { name = "UI", headless = false, methods = 2460, reachMethods = 878, directMethods = 556, instructions = 138231, reachInstructions = 78103, directInstructions = 56223 },
     { name = "Ghost", headless = false, methods = 4927, reachMethods = 1693, directMethods = 1168, instructions = 375530, reachInstructions = 212583, directInstructions = 165953 },
-    { name = "Controllers", headless = false, methods = 5459, reachMethods = 2296, directMethods = 1545, instructions = 405124, reachInstructions = 256751, directInstructions = 190424 },
+    { name = "Controllers", headless = false, methods = 5477, reachMethods = 2300, directMethods = 1547, instructions = 405828, reachInstructions = 256900, directInstructions = 190492 },
     { name = "Config", headless = false, methods = 123, reachMethods = 45, directMethods = 20, instructions = 4018, reachInstructions = 2643, directInstructions = 510 },
-    { name = "Patches", headless = false, methods = 1304, reachMethods = 858, directMethods = 633, instructions = 58519, reachInstructions = 46289, directInstructions = 37671 },
+    { name = "Patches", headless = false, methods = 1309, reachMethods = 860, directMethods = 634, instructions = 58601, reachInstructions = 46319, directInstructions = 37698 },
 ]
 
 [coupling]
