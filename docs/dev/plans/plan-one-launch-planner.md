@@ -214,8 +214,11 @@ miner launched from the pad (T5.0e, for T5.11).
 Lanes, each after the step it proves:
 
 - T5.7a to T5.7d: a Duna route with a real delivery, a Minmus depot, a Duna or Ike station, a career
-  twin. After steps 3 and 4. T5.8: a linked pair that takes turns.
-- T5.9: route lanes on the modded installs. T5.10: Rewind and Re-Fly through a running orbital route.
+  twin. After steps 3 and 4 (T5.7a has IR-16 on today's windows, authored 2026-12-24). T5.8: a linked pair that takes turns
+  (IR-16 too, two routes from Kerbin; a pair there and back needs a recording).
+- T5.9: route lanes on the modded installs. T5.10: Rewind and Re-Fly through a running orbital route
+  (LSD-20 and LSD-21, authored 2026-12-24). LSD-22, authored the same day: the third and fourth
+  delivery of one orbital route, its station moved, under one long warp.
 - T5.14: GUI-26 and V18M. T5.15: a live claw route, `ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
   `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`.
 - Row S2: a controlled child, the re-fly half of a later piece, Moho, the parking path. Row S11: what

@@ -118,7 +118,7 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 
 ## ROUTE-GROUND-SECOND-STATION-NOT-TIMED: a supply route from the ground to one station and on to a second one misses the second by up to 1,941 km [FILED 2026-12-24 from `kerbin-ground-two-stations`; computed, not looked at in the game; supply routes, high; OPEN]
 
-- What the player sees: the first dock is right, the second is made in empty space. The cargo is still delivered on time.
+- What the player sees: the first dock is right, the second is made in empty space.
 - Cause: a launch from the ground has two things to time, the turn of the ground and one station, and both go to the first station. A route that starts at a station waits docked until the next one is in place; this one does not.
 - Rows: `SecondStation` in `ForgedMatrixTests`.
 
@@ -143,7 +143,7 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 
 ## ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS: a supply route from the ground to a tilted station also launches when the station passes the other way [FILED 2026-12-24 from `kerbin-ground-station-tilted`; computed, not looked at in the game; supply routes, low; OPEN]
 
-- What the player sees: every second launch the ship steps 199 m on the way up. A tilted orbit passes over the pad twice a day, once going north and once south; the recorded climb fits one of them.
+- What the player sees: on some launches the ship steps 199 m. A tilted orbit passes over the pad twice a day, once going north and once south; the recorded climb fits one of them.
 - Rows: `OtherPass` in `ForgedMatrixTests`.
 
 ---
@@ -594,10 +594,10 @@ Green today: rover routes on Kerbin (RVR lanes, with the middle-stop render RVR-
 - B2. A route that holds when its station is moved and resumes when the station is back, start station and destination both.
 - B4. The Trim window itself: Apply (RVR-30) and Create Paused (RVR-26) are pressed and green; GUI-26 owes a re-flight.
 - B6. The route ship docking on screen as the cargo arrives, with the destination loaded (A2).
-- B7. A planet-to-planet route (Duna) flown through real warp to a real delivery, as a gated lane. Its launch windows are gated by an in-game cell only (H34); IR-5's early flights saw the KSC to Duna route fire and deliver, unpinned. The remainder of FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH (a Minmus depot route, a Duna or Ike station route, a career twin of the inter-body fixture) is part of this item. Proposed order (index, "Build order"): after the trajectory solver's W1 landing step, which moves delivery times, and after REAIM-S4-DELIVERY-OFFSET-COLD-CACHE.
-- B8. A linked round-trip pair actually dispatching in turn.
+- B7. A planet-to-planet route (Duna) flown through real warp to a real delivery, as a gated lane. Its launch windows are gated by an in-game cell only (H34); IR-5's early flights saw the KSC to Duna route fire and deliver, unpinned. The remainder of FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH (a Minmus depot route, a Duna or Ike station route, a career twin of the inter-body fixture) is part of this item. Proposed order (index, "Build order"): after the trajectory solver's W1 landing step, which moves delivery times, and after REAIM-S4-DELIVERY-OFFSET-COLD-CACHE. Lane IR-16 authored 2026-12-24, never flown: two deliveries of the save's Duna route, the first watched from the station; headless (`RouteTimelineLaneTests`) both land whole at whole turns of the station, and the drawn ship is about 21 m from the live station at the dock (5 m as recorded, the rest a steady 0.03 s of the wait round Duna, which has no approach plan to take it up).
+- B8. A linked round-trip pair actually dispatching in turn. Lane IR-16 (authored 2026-12-24, never flown) links the Duna and the Mun route of one save and has each fly twice, in turn; headless they do. Owed: a true pair, A to B and B back to A, and "every N loops" live. No fixture holds two flights between the same two stations in opposite directions, so it needs a recording.
 - B9. Routes on the modded installs beyond MC-6, and on the copy of the owner's own game.
-- B10. Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route; every such lane today is a surface route. F9 and cold load: lane LSD-17 green 2026-12-23; Rewind and Re-Fly open.
+- B10. Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route; every such lane today is a surface route. F9 and cold load: lane LSD-17 green 2026-12-23. Rewind to Launch: lane LSD-20 authored 2026-12-24, never flown; headless (`RouteTimelineLaneTests`) the later deliveries come again once, at the same instants, for a launch in a wait and in a run. Re-Fly and merge: lane LSD-21 authored 2026-12-24, never flown; the same headless cells pass.
 - B11. Still owed from the trim build (ROUTE-LOOP-TRIM): the clamp half of the mining start (a launched miner that delivers more than it mined gets only the mined part), which waits for a fixture of a pad-launched miner recorded under Parsek.
 
 Old test-program entries to re-read against this list before anyone works on them, because part of each is already done: INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER, HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND, FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS, FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH (IR-5 flew the Mun half), FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING, FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING. Also open in this area: LOOPED-DOCK-LIVE-STATION (leftovers), and the cleanups and reviews of section D. ROUTE-LOOP-TRIM was closed on 2026-12-17; its owed lanes are B1 (LSD-5), B4 (a lane that applies a trim through the window) and B11 (the mining-start clamp).

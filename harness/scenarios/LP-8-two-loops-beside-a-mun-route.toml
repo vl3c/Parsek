@@ -25,9 +25,9 @@ id = "LP-8-two-loops-beside-a-mun-route"
 #   2. In the Tracking Station loop A meets the Mun (`clean` or, today, `phase-locked`), and a ghost is drawn
 #      round the Sun at the same time (loop B).
 # READ, NOT GATED: the third and later runs (the station has room for 780 LiquidFuel, so the third is a part
-# load and the next are held); the route to Duna, which the save holds active for one run: it should launch at
-# 103110287 and dock about 111640000. No lane has seen it deliver (V26T and B32 found it unfired); `lp8-past-
-# duna-dock` lists it.
+# load and the next are held); the route to Duna, which the save holds active for one last run: headless it
+# delivers at 92009059, before the first mark, and pauses, so both lists show it Paused with one run. IR-16
+# switches it on again and pins its deliveries (launch 103110287, dock 111640952).
 #
 # WHAT WILL CHANGE IT: `plan-one-launch-planner.md` steps 2 and 5 (the path to the Mun is turned) move the
 # launches of loop A and of the route, and step 3 (true windows for routes) the route to Duna.
@@ -83,7 +83,7 @@ steps = [
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+16702703}", maxRate = "5" }, expect = "OK", budget = 300 },
-  # On past the dock of the route to Duna, which the save holds active (launch 103110287, dock about 111640000).
+  # On past the next dock the route to Duna would make if it were still on (IR-16: 111640952).
   { cmd = "WarpToUT", args = { ut = "112300000", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "MissionMark", args = { label = "lp8-past-duna-dock" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },

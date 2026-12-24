@@ -65,7 +65,7 @@ namespace Parsek.Tests
         internal GhostPlaybackLogic.LoopUnit RouteUnit(string routeId, double activateUT, out Route route)
         {
             route = Route.DeserializeFrom(Named(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")), "ROUTE", routeId));
-            Assert.True(RouteOrchestrator.TryActivate(route, activateUT));
+            Assert.True(route.Status == RouteStatus.Active || RouteOrchestrator.TryActivate(route, activateUT));
             Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(RouteBackingMission.BuildMission(route, activateUT),
                 RecordingStore.CommittedTrees.ToList(), Committed, 30.0, World.Bodies, TransitedBodyRotationMode.Loose, false,
                 out GhostPlaybackLogic.LoopUnit unit));

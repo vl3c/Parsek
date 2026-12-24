@@ -104,11 +104,11 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
             var probe = new ReplayProbe(f);
-            double launch = RuleAudit.LaunchTimes(f.Unit, 1)[0].UT;
+            double launch = LaunchTable.First(f.Unit, 1)[0].UT;
             Assert.True(probe.Flight(launch + 30.0).First(x => !x.NextCopy).Placed); // the climb
             double At(double recorded)
             {
-                double lo = launch, hi = RuleAudit.LaunchTimes(f.Unit, 2)[1].UT;
+                double lo = launch, hi = LaunchTable.First(f.Unit, 2)[1].UT;
                 for (int i = 0; i < 80; i++)
                 {
                     double mid = 0.5 * (lo + hi);
@@ -168,8 +168,8 @@ namespace Parsek.Tests.LoopRules
         {
             using (var old = new ReplayLaneModel("duna-one-recorded"))
             {
-                Assert.Equal(old.Bodies.RotationPeriod("Duna"), old.Unit.ArrivalAlignPeriodSeconds);
-                Assert.True(old.Bodies.OrbitPeriod("Ike") - old.Unit.ArrivalAlignPeriodSeconds > 0.003);
+                Assert.Equal(old.World.Bodies.RotationPeriod("Duna"), old.Unit.ArrivalAlignPeriodSeconds);
+                Assert.True(old.World.Bodies.OrbitPeriod("Ike") - old.Unit.ArrivalAlignPeriodSeconds > 0.003);
                 Assert.True(old.SwitchOnUT > 5.0e9);
                 Assert.InRange(old.Cross(old.Edges().Single(e => e.To == "Ike"), 0).Ratio, 0.07, 0.09);
             }

@@ -55,9 +55,9 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private sealed class Step { internal string Cmd, Label; internal Dictionary<string, string> Args; }
+        internal sealed class Step { internal string Cmd, Label; internal Dictionary<string, string> Args; }
 
-        private static List<Step> Steps(string spec)
+        internal static List<Step> Steps(string spec)
         {
             string body = Regex.Match(spec, @"\nsteps = \[\n(.*?)\n\]", RegexOptions.Singleline).Groups[1].Value;
             return Regex.Matches(body, @"(?m)^  \{ cmd = ""(\w+)""(.*)$").Cast<Match>().Select(m => new Step

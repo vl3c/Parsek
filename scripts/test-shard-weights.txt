@@ -71,3 +71,14 @@ Parsek.Tests.SpawnCarryLongGapTests	0.594
 Parsek.Tests.GameEventStaticHandlerIlGateTests	0.575
 Parsek.Tests.SharedStyleConsistencyTests	0.544
 Parsek.Tests.LoopedDockLeadDerotationTests	0.540
+Parsek.Tests.LoopRules.ForgedMatrixTests	113.557
+Parsek.Tests.LoopRules.OuterPlanetsMatrixTests	109.915
+Parsek.Tests.LoopRules.SituationMatrixTests	58.472
+Parsek.Tests.RouteTimelineLaneTests	41.043
+Parsek.Tests.LoopRules.FlightForgeTests	13.940
+Parsek.Tests.LoopRules.OuterPlanetsFlightsTests	9.644
+Parsek.Tests.LoopRules.ReplayProbeTests	9.112
+Parsek.Tests.LoopRules.ReloadTests	7.680
+Parsek.Tests.LoopRules.LoopDefectPinsTests	2.899
+Parsek.Tests.ReplayLaneSpecTests	1.976
+Parsek.Tests.LoopRules.RuleAuditTests	0.769
