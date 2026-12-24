@@ -97,6 +97,21 @@ namespace Parsek.Tests.LoopRules
             return Said(() => ForgedFlights.Play(world, f, route));
         }
 
+        // catches: a launch that has none of the few turns with a high station in place in reach, and docks with
+        // empty space although the log calls the flight timed.
+        [Theory]
+        [InlineData(600e3)]
+        [InlineData(450e3)]
+        public void AHighStation_IsStillAtTheDock_WhereNoTurnIsInReach(double height)
+        {
+            LoopFlight l = Played(new[] { Pad, Stop.Orbit("Duna", 60e3, 2), Stop.Station("A", "Ike", height) }, false);
+            AuditResult audit = Audit(l);
+            Assert.Null(l.Unit.ArrivalAmberReason);
+            List<AuditRow> docks = Docks(audit, world.StationPids.Single());
+            Assert.Equal(10, docks.Count);
+            Assert.All(docks, r => Assert.True(r.MissMeters < 5.0, r.Event.Name + " misses by " + r.MissMeters.ToString("F0", IC) + " m"));
+        }
+
         [Fact]
         public void ARoute_IsTimedToIt_LikeALoop()
             => Meets(Played(new[] { Pad, Stop.Orbit("Ike", 30e3, 2), Stop.Station("A", "Ike", 45e3) }, true), world.StationPids.Single(), "Ike", 0);
