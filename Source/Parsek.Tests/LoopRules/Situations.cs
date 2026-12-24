@@ -166,6 +166,7 @@ namespace Parsek.Tests.LoopRules
                             Break(LoopRule.Wait, wait);
                         break;
                     // Circling is the route's own wait and goes on until the station is there: its bound is fuel, not time.
+                    // Flying on is no wait: the way round the Sun takes that much longer.
                 }
             }
             double years = audit.Events.Any(e => e.Body == "Eeloo") ? 30.0 : 20.0;

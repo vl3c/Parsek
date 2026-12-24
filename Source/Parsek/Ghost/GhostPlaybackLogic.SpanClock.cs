@@ -2127,8 +2127,12 @@ namespace Parsek
             double afterSoi = ApplyArrivalHoldToPhase(clampedPhase, soiExitPhasePos, effectiveLaunchAdvance);
             double cutPhase = ApplyArrivalHoldToPhase(afterSoi, holdPhasePos, hold);
             loopUT = RecordedUTPastArrivalHold(cutPhase, holdPhasePos, hold, arrivalHoldAtUT, spanStartUT, loiterCuts);
+            double coastLead = 0.0;
+            TryFlyThroughArrivalHold(
+                afterSoi, holdPhasePos, hold, arrivalHoldAtUT, arrivalTurnSource, cycleIndex, ref loopUT, ref coastLead);
             isInInterCycleTail = (phaseFromLaunch >= effectiveSpan);
-            return new SpanLoopFrame(true, loopUT, cycleIndex, isInInterCycleTail, hasSecondary, secondaryLoopUT, secondaryCycleIndex);
+            return new SpanLoopFrame(
+                true, loopUT, cycleIndex, isInInterCycleTail, hasSecondary, secondaryLoopUT, secondaryCycleIndex, coastLead);
         }
 
         /// <summary>
@@ -4399,9 +4403,18 @@ namespace Parsek
 
         internal static bool TryComputeUnitLoopUT(in LoopUnit unit, double ut, out double loopUT, out long cycle)
         {
-            return TryComputeSpanLoopUT(
+            SpanLoopFrame frame = ComputeUnitSpanLoopFrame(unit, ut);
+            loopUT = frame.LoopUT;
+            cycle = frame.CycleIndex;
+            return frame.Resolved;
+        }
+
+        /// <summary>The unit's own clock at <paramref name="ut"/>. Pure.</summary>
+        internal static SpanLoopFrame ComputeUnitSpanLoopFrame(in LoopUnit unit, double ut)
+        {
+            return ComputeSpanLoopFrame(
                 ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                out loopUT, out cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
+                unit.RelaunchSchedule, unit.LoiterCuts,
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
