@@ -163,7 +163,7 @@ namespace Parsek.Tests
             {
                 s.TryGetLaunchTiming(k, out LaunchTimingEntry t);
                 waited += s.Landing.WaitSeconds(t.KeptRevs - 4) > 1.0 ? 1 : 0;
-                Assert.False(GhostPlaybackLogic.LeavesOutDroppedStage(unit, 1, k));
+                Assert.False(unit.Launches.LeavesOutDroppedStage(1, k));
                 // Before, in and after the wait, and into the second piece.
                 double from = LiveAtEnd(s, k, hold);
                 double start = from - s.Landing.WaitSeconds(t.KeptRevs - 4) - 100.0;

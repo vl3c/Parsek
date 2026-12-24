@@ -75,7 +75,7 @@ namespace Parsek
             if (traj == null)
                 return false;
             if (state == null)
-                state = GroundTurnedQueryState(index);
+                state = GroundTurnedQueryState(index, playbackUT);
             // A re-aim window's climb and launch burns are drawn from its recording.
             traj = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(state, unstampedCut, playbackUT);
@@ -310,10 +310,12 @@ namespace Parsek
         /// <summary>
         /// The stamps a read with no ghost state needs of a loop that turns whole
         /// (<see cref="LoopTurnBackBodies.TurnsWithGround"/>): without them its orbits would be read
-        /// where they were recorded, up to a planet's width away. Null for every other recording,
-        /// whose stateless read is unchanged.
+        /// where they were recorded, up to a planet's width away. The same on a way down that turns
+        /// with the ground after changed laps (<see cref="LoopTurnBackBodies.ConicsTurnFromUT"/>), where
+        /// nothing is shifted any more. Null for every other recording and time, whose stateless read is
+        /// unchanged.
         /// </summary>
-        private GhostPlaybackState GroundTurnedQueryState(int index)
+        private GhostPlaybackState GroundTurnedQueryState(int index, double playbackUT)
         {
             GhostPlaybackLogic.LoopUnitSet units = host?.cachedLoopUnits;
             if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
@@ -321,7 +323,7 @@ namespace Parsek
             // The set the engine draws it with says which anchors turn along; before its first frame there
             // is only how the path turns.
             LoopTurnBackBodies bodies = host.engine?.LoopTurnBackBodiesOf(index);
-            if (bodies?.PathTurn == null)
+            if (bodies?.PathTurn == null && !(playbackUT >= bodies?.ConicsTurnFromUT))
             {
                 LoopPathTurn turn = GhostPlaybackLogic.UnitPathTurn(index, null, units);
                 if (turn == null)

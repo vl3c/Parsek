@@ -349,15 +349,8 @@ namespace Parsek
         {
             int member = ResolveKnobClockIndex(index, trajectories, units);
             return units != null && units.TryGetUnitForMember(member, out LoopUnit unit)
-                ? unit.RelaunchSchedule?.Landing?.ConicsTurnFromUT(member) : null;
+                ? unit.Launches.ConicsTurnFromUT(member) : null;
         }
-
-        /// <summary>True when the launch <paramref name="launch"/> of <paramref name="unit"/> does not draw
-        /// the dropped stage <paramref name="index"/>
-        /// (<see cref="MissionRelaunchSchedule.LeavesOutDroppedStage"/>). The flight scene is the only
-        /// one that draws a dropped stage on its parent's loop clock. Pure.</summary>
-        internal static bool LeavesOutDroppedStage(in LoopUnit unit, int index, long launch)
-            => unit.RelaunchSchedule != null && unit.RelaunchSchedule.LeavesOutDroppedStage(index, launch);
 
         /// <summary>
         /// True when index <paramref name="i"/> is drawn on a loop clock: a Mission loop unit

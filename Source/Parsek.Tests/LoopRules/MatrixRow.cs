@@ -174,8 +174,7 @@ namespace Parsek.Tests.LoopRules
             S5FromMoon = "step 5.5", S5Stay = "step 5.6", S5Ground = "step 5.7", S5MoonToMoon = "step 5.9", S5Landing = "step 5.12", S6 = "step 6", S7 = "step 7";
 
         // Entries of docs/dev/todo-and-known-bugs.md.
-        internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN",
-            MovedLanding = "LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING";
+        internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
 
         // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
         internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";

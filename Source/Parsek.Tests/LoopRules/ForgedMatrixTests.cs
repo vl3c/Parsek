@@ -44,8 +44,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Route, "kerbin-ground-synchronous-station").Meets(),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-station-100-500").Gap(S2, Dock(1240)).Gap(GoneAtDock, Parts(680), Seen(10)),
             Row(Situations.GroundToStation, Route, "kerbin-ground-station-100-500").Gap(S5Ground, Dock(116), Parts(6.08)),
-            Row(Situations.GroundToStation, Loop, "kerbin-ground-orbit-station-landing").Gap(S2, Dock(81.5)).Gap(GoneAtDock, Parts(4010), Seen(15))
-                .Gap(MovedLanding, Seen(15)),
+            Row(Situations.GroundToStation, Loop, "kerbin-ground-orbit-station-landing").Gap(S2, Dock(81.5)).Gap(GoneAtDock, Parts(4010), Seen(15)),
             Row(Situations.GroundToStation, Route, "kerbin-ground-orbit-station-landing").Meets(),
             Row(Situations.GroundToStation, Loop, "mun-ground-station").Gap(GoneAtDock, Parts(660), Seen(10)),
             Row(Situations.GroundToStation, Route, "mun-ground-station").Refused("UndockedStartOrigin"),
@@ -78,7 +77,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.OrbitToLanding, Route, "mun-ground-to-ground").Refused("MissingRouteProof"),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-orbit").Gap(S5Moon, EdgeJump(0.902)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-orbit").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-landing").Gap(MovedLanding, Ground(1.68e5), Jump(1.93e5)).Gap(S5Moon, EdgeJump(0.0183)),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-landing").Gap(S5Moon, EdgeJump(0.0183), Jump(854)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-direct-landing").Gap(S5Moon, EdgeJump(0.0192), Jump(813)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-direct-landing").Refused("MissingRouteProof"),
@@ -215,7 +214,8 @@ namespace Parsek.Tests.LoopRules
         public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Check(AllRows.Single(r => r.Key == key));
 
         // A loop never shows its ship again after a dock, so its rows cannot say where a later landing is. This one shows it: the
-        // laps added in the parking orbit to meet the station (4, 2, 0, 4 and 2 of them) turn the landing with them.
+        // laps added in the parking orbit to meet the station (4, 2, 0, 4 and 2 of them) turn the landing with them, and the
+        // launch does not wait for a landing it hides. As a route, which shows it, the same flight comes down on its place.
         // Its jump, at the undock, comes from showing the docked pair where it was recorded and not beside the live station.
         private static readonly MatrixRow AfterTheDock = new MatrixRow
         {
@@ -227,10 +227,10 @@ namespace Parsek.Tests.LoopRules
                     p.HiddenAfterDockMembers = new int[0];
                 return f;
             },
-        }.Gap(MovedLanding, Ground(1.08e6)).Gap(S2, Dock(81.5), Parts(17.8)).Gap(GoneAtDock, Jump(38600));
+        }.Gap(S2, Dock(81.5), Parts(17.8)).Gap(GoneAtDock, Ground(1.08e6), Jump(38600));
 
         [Fact]
-        public void ALandingAfterADockWithAddedLaps_IsBesideItsPlace() => Check(AfterTheDock);
+        public void ALandingHiddenAfterTheDock_IsNotWaitedFor() => Check(AfterTheDock);
 
         // catches: a forged flight that no row holds to the rules, or one held under a section it was not made for, a route the
         // rules want that the product does not offer, and one it offers of a flight that delivers nothing.

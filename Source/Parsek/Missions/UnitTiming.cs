@@ -21,7 +21,7 @@ namespace Parsek
 
         /// <summary>The clock released with 1.0.5, frozen: whole-day launch windows, no room kept for a
         /// landing's wait, no turned departure or arrival, no moon launch, no kept first leg, no path
-        /// turned to a moon.
+        /// turned to a moon, no wait before a landing.
         /// <paramref name="reserve"/> keeps the room, as unreleased builds did for routes.</summary>
         internal static UnitTiming Earlier(bool reserve = false)
             => new UnitTiming(true, reserve, 0.0, null, false);
