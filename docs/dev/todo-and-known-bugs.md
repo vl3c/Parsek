@@ -502,7 +502,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## STATION-GROUND-STATION: a flight from one station by the ground to another round the same body jumped up to 987 km [FILED and BUILT 2026-12-24 (1.0.6), found by the forged flight matrix; mission loops and supply routes, medium; no lane flown]
+## STATION-GROUND-STATION: a flight from one station by the ground to another round the same body jumped up to 987 km [FILED and BUILT 2026-12-24 (1.0.6), found by the forged flight matrix; mission loops and supply routes, medium; lane FFL-41 written, not flown]
 
 - What the player saw: the loop was timed by nothing (`more-than-two-stations-to-meet`) and missed Station B by up to 1,220 km; the route waited for whole turns of the ground and jumped 170 to 987 km as it left Station A, and round Duna it missed B by 1,237 km.
 - Built: row `ground-between-stations` of the launch table (`MissionLoopUnitBuilder.GroundBetweenStations.cs`). A launch stands on a pass of Station A over the recorded ground, so all of the flight up to the climb is flown over that ground and the landing is exact. After the climb the ship goes on round its first round, level orbit until B is in place (`LowOrbitLaunch` with a start station).
@@ -510,7 +510,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - On the made-up flights both stations, the landing and the lift-off are met within 2 m (`GroundBetweenStationsTests`, rows `*-station-ground-*station` of `ForgedMatrixTests`).
 - OPEN, small: a Station A on a slightly stretched orbit passes the recorded place higher or lower (569 m at an eccentricity of 0.002), one tilted 10 degrees up to 870 m beside it. The ship steps by that much at the undock when nothing was recorded beside the station (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP).
 - OPEN: a landing after B, in a loop, ends its wait up to 4 km beside its way down when the last orbit is stretched (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP). Laps flown before the landing are kept, however many (plan step 5.12).
-- OPEN: not timed when the flight meets a third station or one of the two twice. Owed: a recording of the shape and its lane, and the simulator's "Today's game".
+- OPEN: not timed when the flight meets a third station or one of the two twice. Owed: the flight of FFL-41, a loop on a made-up flight round the Mun (no recorded flight has the shape); as a supply route it is proven by the made-up flights only. The simulator's "Today's game" flies such a trip since 2026-12-24.
 
 ---
 

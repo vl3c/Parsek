@@ -105,10 +105,17 @@ namespace Parsek.Tests
             private void SitOn(uint station)
             {
                 docks.Clear();
-                if (m.Unit.StationApproach?.StationPid != station) return;
+                if (!Approaches().Any(p => p.StationPid == station)) return;
                 AuditResult seen = RuleAudit.Run(drawn, 3);
                 Assert.True(seen.WorstJump < 5.0, seen.Table());
                 docks.AddRange(seen.Of(LoopEventKind.Dock).Where(d => d.Event.StationPid == station && m.Unit.StationApproachOf(d.Event.Member) != null));
+            }
+
+            // The stations the loop follows; one it starts at comes first.
+            private IEnumerable<LoopStationApproachPlan> Approaches()
+            {
+                for (LoopStationApproachPlan p = m.Unit.StationApproach; p != null; p = p.Next)
+                    yield return p;
             }
 
             private void NoteWaits(double ut)
@@ -244,7 +251,7 @@ namespace Parsek.Tests
                     double hold = l.LaunchUT + low.LowOrbit.LeaveUT - m.Unit.SpanStartUT, wait = l.Circling?.Seconds ?? 0.0;
                     o.Append("\n  u").Append(c).Append(" launch ").Append(l.LaunchUT.ToString("F2", IC)).Append(", in its low orbit from +").Append((hold - l.LaunchUT).ToString("F1", IC))
                         .Append(" to +").Append((hold + wait - l.LaunchUT).ToString("F1", IC));
-                    LoopStationApproachPlan plan = m.Unit.StationApproach;
+                    LoopStationApproachPlan plan = Approaches().FirstOrDefault(p => !p.IsStartDock);
                     if (plan != null)
                         o.Append(", at the station from +").Append((m.LiveAt(c, plan.MeetingUT) - l.LaunchUT).ToString("F1", IC)).Append(", dock +")
                             .Append((m.LiveAt(c, plan.DockUT) - l.LaunchUT).ToString("F1", IC));
