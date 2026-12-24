@@ -263,7 +263,7 @@ namespace Parsek.Tests.LoopRules
 
             LoopFlight looped = l.Loop(m => m.ExcludedIntervalKeys.UnionWith(f.AsLoopMission().ExcludedIntervalKeys));
             Assert.True(looped.Refusal == null, "loop: " + looped.Refusal);
-            string line = name + ": loopable rows " + loopable + ", loop " + Kind(looped.Unit);
+            string line = name + ": loopable rows " + loopable + ", loop " + LaunchTable.Kind(looped.Unit);
             CheckTrip(f, looped.Trip());
 
             ReaimMissionPlan c = Classify(f.Committed, f.Tree);
@@ -282,7 +282,7 @@ namespace Parsek.Tests.LoopRules
                 Assert.Null(refusal);
                 CheckTrip(f, route.Trip());
             }
-            output.WriteLine(line + ", route " + (refusal == null ? Kind(route.Unit) : "no (" + refusal.Trim() + ")"));
+            output.WriteLine(line + ", route " + (refusal == null ? LaunchTable.Kind(route.Unit) : "no (" + refusal.Trim() + ")"));
         }
 
         private static void CheckTrip(ForgedFlight f, MissionTrip trip)
@@ -307,10 +307,6 @@ namespace Parsek.Tests.LoopRules
             return ReaimClassifier.Classify(rows.Where(r => r.TreeId == tree.Id && !r.IsDebris && !stations.Contains(VesselLaunchIdentity.NormalizeGuid(r.RecordedVesselGuid)))
                 .OrderBy(r => r.StartUT).SelectMany(r => r.OrbitSegments).ToList(), world.Bodies);
         }
-
-        private static string Kind(GhostPlaybackLogic.LoopUnit u)
-            => u.IsReaim ? "reaim" : u.RelaunchSchedule == null ? "plain" : u.RelaunchSchedule.IsStationLadder ? "ladder"
-                : u.RelaunchSchedule.IsStationLocked ? "station" : "schedule";
 
         private static Stop Pad() => Stop.Ground("Kerbin", -0.0972, -74.5577);
 
@@ -343,7 +339,7 @@ namespace Parsek.Tests.LoopRules
                 l = asRoute ? l.AsRoute() : l.Loop();
                 Assert.True(l.Refusal == null, l.Name + ": " + l.Refusal);
                 MissionTrip t = l.Trip();
-                return (asRoute ? "route " : "loop ") + Kind(l.Unit) + ", classify " + Classify(l.Committed, l.Tree).Supported
+                return (asRoute ? "route " : "loop ") + LaunchTable.Kind(l.Unit) + ", classify " + Classify(l.Committed, l.Tree).Supported
                     + ", from " + t.Start + ", stops " + string.Join(" ", t.Stops.Select(s => s.OnGround ? "ground" : "station")) + ", problem " + (t.Problem ?? "none");
             }
 

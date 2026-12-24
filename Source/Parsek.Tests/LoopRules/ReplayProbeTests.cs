@@ -125,7 +125,7 @@ namespace Parsek.Tests.LoopRules
             Assert.Null(f.Refusal);
             Assert.Empty(Broken(f, out _));
             CelestialBody kerbin = world["Kerbin"];
-            double recorded = f.Unit.SpanStartUT, live = RuleAudit.LaunchTimes(f.Unit, 1)[0].UT;
+            double recorded = f.Unit.SpanStartUT, live = LaunchTable.First(f.Unit, 1)[0].UT;
             // A day that is shorter by so much that the ground stands as recorded then and half a degree on at the first launch.
             double turns = (live - recorded) / kerbin.rotationPeriod;
             double period = kerbin.rotationPeriod * turns / (turns + 0.5 / 360.0);
@@ -168,7 +168,7 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
             var probe = new ReplayProbe(f);
-            var at = RuleAudit.LaunchTimes(f.Unit, 2);
+            var at = LaunchTable.First(f.Unit, 2);
             int both = 0;
             double worst = 0.0;
             string where = "";

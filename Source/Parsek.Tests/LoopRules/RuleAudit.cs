@@ -140,8 +140,9 @@ namespace Parsek.Tests.LoopRules
         private const int GridPerLaunch = 240;
         private const double WaitFloorSeconds = 1.0;
 
-        internal static AuditResult Run(LoopFlight flight, int launches = 5)
-            => new Runner(flight).Run(launches);
+        /// <summary>Plays the first launches, or the first ones after <paramref name="afterUT"/>.</summary>
+        internal static AuditResult Run(LoopFlight flight, int launches = 5, double afterUT = double.NegativeInfinity)
+            => new Runner(flight).Run(launches, afterUT);
 
         // ------------------------------------------------------------------ the ship and its events
 
@@ -376,14 +377,11 @@ namespace Parsek.Tests.LoopRules
                     place[line[i].Member] = i;
             }
 
-            internal AuditResult Run(int launches)
+            internal AuditResult Run(int launches, double afterUT)
             {
                 var result = new AuditResult { Events = ReadEvents(f) };
-                List<(long Cycle, double UT)> at = LaunchTimes(f.Unit, launches + 1);
-                bool overlaps = GhostPlaybackLogic.UnitMemberOverlaps(f.Unit);
-                for (int k = 0; k < at.Count && k < launches; k++)
-                    Launch(result, at[k].Cycle, at[k].UT, overlaps ? at[k].UT + f.Unit.SpanEndUT - f.Unit.SpanStartUT + 1.0
-                        : k + 1 < at.Count ? at[k + 1].UT : at[k].UT + f.Unit.CadenceSeconds);
+                foreach (LaunchTable.Launch at in LaunchTable.First(f.Unit, launches, afterUT))
+                    Launch(result, at.Cycle, at.UT, at.EndUT);
                 return result;
             }
 
@@ -421,8 +419,7 @@ namespace Parsek.Tests.LoopRules
                 var launch = new AuditLaunch { Cycle = cycle, LaunchUT = launchUT };
                 result.Launches.Add(launch);
                 // An early next copy lifts off up to one turn of the launch body before its slot.
-                double from = launchUT - (f.Unit.LaunchHoldEngaged ? f.Unit.LaunchBodyRotationPeriodSeconds + 1.0 : 1.0);
-                double to = nextUT + (f.Unit.LaunchHoldEngaged ? f.Unit.LaunchBodyRotationPeriodSeconds : 0.0) - 1e-3;
+                double slack = LaunchTable.SlotSlackSeconds(f.Unit), from = launchUT - slack - 1.0, to = nextUT + slack - 1e-3;
                 List<Shown> track = Track(cycle, from, to);
                 if (!track.Any(s => s.Any))
                 {
@@ -570,12 +567,8 @@ namespace Parsek.Tests.LoopRules
             // station stands there.
             private bool Cut(long cycle, double from, double to)
             {
-                IEnumerable<GhostPlaybackLogic.LoopCut> cuts = f.Unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>();
-                if (f.Unit.RelaunchSchedule != null
-                    && f.Unit.RelaunchSchedule.TryGetLaunchTiming(cycle, out LaunchTimingEntry own) && own.Cuts != null)
-                    cuts = own.Cuts; // the unit's own among them
                 double left = to - from;
-                foreach (GhostPlaybackLogic.LoopCut c in cuts)
+                foreach (GhostPlaybackLogic.LoopCut c in LaunchTable.Cuts(f.Unit, cycle))
                     left -= Math.Max(0.0, Math.Min(to, c.EndUT) - Math.Max(from, c.StartUT));
                 foreach ((int m, double start, double end) in line)
                     if (stations.Contains(f.Committed[m].VesselPersistentId))
@@ -805,30 +798,6 @@ namespace Parsek.Tests.LoopRules
                 Vector3d before = (g1.Pos - g0.Pos) / d, after = (g3.Pos - g2.Pos) / d;
                 return Math.Min((g2.Pos - g1.Pos - before * t).magnitude, (g2.Pos - g1.Pos - after * t).magnitude);
             }
-        }
-
-        /// <summary>The first <paramref name="count"/> launches of a unit: the launch schedule's, else one per cadence.</summary>
-        internal static List<(long Cycle, double UT)> LaunchTimes(GhostPlaybackLogic.LoopUnit unit, int count)
-        {
-            var at = new List<(long, double)>();
-            if (unit.RelaunchSchedule == null)
-            {
-                bool overlaps = GhostPlaybackLogic.UnitMemberOverlaps(unit);
-                for (long k = 0; k < count; k++)
-                    at.Add((k, overlaps ? unit.PhaseAnchorUT + k * unit.OverlapCadenceSeconds : unit.LaunchUTForCycle(k)));
-                return at;
-            }
-            double ut = unit.RelaunchSchedule.FirstLaunchUT;
-            while (at.Count < count && !double.IsNaN(ut) && !double.IsInfinity(ut)
-                && unit.RelaunchSchedule.TryResolveActiveLaunch(ut + 1e-3, out double launchUT, out long cycle))
-            {
-                at.Add((cycle, launchUT));
-                double next = unit.RelaunchSchedule.NextLaunchAfter(launchUT + 1.0);
-                if (!(next > launchUT + 1.0))
-                    break;
-                ut = next;
-            }
-            return at;
         }
     }
 }
