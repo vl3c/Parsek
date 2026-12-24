@@ -14,6 +14,8 @@ Not released yet.
   and comes back afterwards as you had it. (TRAJECTORIES-OFF-IN-WATCH)
 - **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
+- **V also puts you in the cockpit of a crewed ship you watch, in the first kerbal's seat,** with
+  the flight outside the windows and on the navball. (IVA-VIEW-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit; a stage that cannot is not drawn. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
@@ -22,8 +24,8 @@ Not released yet.
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home.** From the pad it lifts
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
-- **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it.**
-  From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
+- **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it,**
+  and leave Moho without a jump at the hour that suits them best. (LOOP-CUT-TRANSFER-NEVER-AIMED)
 - **Looped flights to and from a moon of a moon, such as Tal of the Outer Planets Mod,** now meet
   what they fly to and do not jump on the way. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
@@ -38,8 +40,8 @@ Not released yet.
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **A looped lander no longer skips its landing while its mother ship waits in orbit,** nor a tug or
   spacewalk its trip between two stations. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
-- **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
-  the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
+- **Loops and routes to moons of other planets arrive when the moon is in place,** also down to the
+  ground of Gilly or Minmus; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
