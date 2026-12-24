@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-24, Trajectories in a watch (owner request, todo TRAJECTORIES-OFF-IN-WATCH,
+`docs/dev/mod-compatibility-notes.md` "Trajectories"): only with that mod. While a watch or a rewatch
+runs, the mod's own toolbar button is in stock's greyed state and its lines, window and navball marks
+are hidden. Nothing drawn by Parsek, no text.
+
 SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-CAMERAS-IN-WATCH,
 `docs/dev/design-far-watch.md` 7.8): wording only, and only with the HullcamVDS Continued mod. The Watching
 box's mode label reads the name of the ship's camera on screen (`[NavCam]`) in place of `[Free]` /
