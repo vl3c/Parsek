@@ -80,6 +80,9 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Loop, "eve3-landing-stock").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "interbody-route-recorded", "3daf0cff").Gap(S5Real, EdgeJump(0.98), Seen(35)).Gap(S5Waits, EdgeWait(4460)),
             Row(Situations.PlanetToPlanet, Route, "interbody-route-recorded", "3daf0cff").Gap(S5Real, EdgeJump(0.98), Seen(40)).Gap(S5Waits, EdgeWait(4240)),
+            Row(Situations.PlanetToPlanet, Loop, "duna-two-stations-recorded").Gap(S5Real, EdgeJump(0.98), Seen(35), Dock(1.1e6), Jump(1.11e6)).Gap(Leaving, Jump(8.78e5)).Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToPlanet, Route, "duna-two-stations-recorded").Gap(S5Real, EdgeJump(0.98), Seen(35), Dock(1.02e6)).Gap(SecondStation, Dock(1.02e6)).Gap(S5Stay, Wait(48.5)).Gap(Leaving, Jump(8.78e5))
+                .Gap(NobodyRecorded, Parts(188)),
             Row(Situations.MoonToPlanet, Loop, "mun-duna-recorded").Meets(),
             Row(Situations.MoonToPlanet, Loop, "minmus-duna-recorded").Meets(),
             Row(Situations.MoonToPlanet, Loop, "minmus-kpark-duna-recorded").Meets(),
@@ -105,6 +108,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.LongWait, Route, "station-stay-recorded").Gap(S5Stay, Wait(1970)).Gap(Return, Jump(6540)).Gap(Leaving, Jump(6540)),
             Row(Situations.LongWait, Route, "station-trio-recorded").Gap(S5Stay, Wait(1970)).Gap(Leaving, Jump(10900)),
             Row(Situations.PlanetToTiltedMoon, Loop, "minmus-orbit-recorded").Gap(S5Moon, EdgeJump(0.098)),
+            Row(Situations.PlanetToTiltedMoon, Loop, "minmus-dock-ship-recorded").Gap(S5Moon, EdgeJump(0.098)),
             Row(Situations.PlanetToTiltedMoon, Loop, "gilly-orbit-recorded").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "bop-orbit-recorded").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "pol-orbit-recorded").Gap(S5Moon, EdgeJump(0.0263)),

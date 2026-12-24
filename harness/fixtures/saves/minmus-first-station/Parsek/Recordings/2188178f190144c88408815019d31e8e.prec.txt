@@ -1,0 +1,673 @@
+version = 2
+recordingSchemaGeneration = 4
+recordingId = 2188178f190144c88408815019d31e8e
+sidecarEpoch = 2
+sectionAuthoritative = True
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 2104924005
+	type = 4
+	part = HeatShield2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 235925713
+	type = 4
+	part = liquidEngineMainsail.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 3703308415
+	type = 4
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 3105750609
+	type = 4
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 48626980
+	type = 4
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 2502517217
+	type = 4
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 2909057254
+	type = 4
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 3684832787
+	type = 4
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 1696482355
+	type = 0
+	part = launchClamp1
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 4218587858
+	type = 0
+	part = launchClamp1
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 2448645546
+	type = 0
+	part = launchClamp1
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 3560278526
+	type = 0
+	part = radialDecoupler1-2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 1837294693
+	type = 0
+	part = radialDecoupler1-2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 3467718280
+	type = 0
+	part = radialDecoupler1-2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 104415233
+	type = 0
+	part = radialDecoupler1-2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 3089190462
+	type = 0
+	part = radialDecoupler1-2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 2520489354
+	type = 0
+	part = radialDecoupler1-2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 2923926328
+	type = 0
+	part = Decoupler.2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 1592830016
+	type = 4
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 48626980
+	type = 6
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 235925713
+	type = 6
+	part = liquidEngineMainsail.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 1592830016
+	type = 6
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 2502517217
+	type = 6
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 2909057254
+	type = 6
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 3105750609
+	type = 6
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 3684832787
+	type = 6
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 3703308415
+	type = 6
+	part = liquidEngine2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 279428.62003756932
+	pid = 1170199082
+	type = 9
+	part = mediumDishAntenna
+	value = 0
+	midx = 0
+}
+TRACK_SECTION
+{
+	env = 2
+	ref = 0
+	startUT = 279428.62003756932
+	endUT = 279488.28841466608
+	sampleRate = 0.351945221
+	minAlt = 40819.69
+	maxAlt = 40822.05
+	POINT
+	{
+		ut = 279428.62003756932
+		lat = -0.58195664614195619
+		lon = -126.91230946433581
+		alt = 40819.689866598259
+		rotX = 0.246039465
+		rotY = 0.217189282
+		rotZ = 0.7071454
+		rotW = 0.6262897
+		body = Minmus
+		velX = 20.9186077
+		velY = 16.4907284
+		velZ = -113.723663
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279431.69634799456
+		lat = -0.552568584388592
+		lon = -126.70628193797855
+		alt = 40819.816367539795
+		rotX = 0.246017292
+		rotY = 0.217192769
+		rotZ = 0.7071523
+		rotW = 0.6262895
+		body = Minmus
+		velX = 21.3276768
+		velY = 16.4960175
+		velZ = -113.646706
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279434.73634799517
+		lat = -0.52406335663387693
+		lon = -126.50650754885493
+		alt = 40819.943061570506
+		rotX = 0.246007487
+		rotY = 0.217180327
+		rotZ = 0.707154751
+		rotW = 0.6262949
+		body = Minmus
+		velX = 21.73165
+		velY = 16.5009785
+		velZ = -113.569244
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279437.77634799579
+		lat = -0.4955499905765538
+		lon = -126.30673580436884
+		alt = 40820.069669937293
+		rotX = 0.246026888
+		rotY = 0.217181027
+		rotZ = 0.707148731
+		rotW = 0.6262937
+		body = Minmus
+		velX = 22.1353531
+		velY = 16.5056763
+		velZ = -113.490379
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279440.81634799641
+		lat = -0.46702892687845626
+		lon = -126.10696659586428
+		alt = 40820.196318848306
+		rotX = 0.246014148
+		rotY = 0.217185631
+		rotZ = 0.7071531
+		rotW = 0.6262923
+		body = Minmus
+		velX = 22.53878
+		velY = 16.51011
+		velZ = -113.410118
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279443.85634799703
+		lat = -0.43850061514884503
+		lon = -125.90719980981615
+		alt = 40820.322955099968
+		rotX = 0.24601303
+		rotY = 0.217183173
+		rotZ = 0.707153141
+		rotW = 0.6262935
+		body = Minmus
+		velX = 22.94193
+		velY = 16.5142841
+		velZ = -113.328453
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279446.89634799765
+		lat = -0.40996550269886783
+		lon = -125.70743533464803
+		alt = 40820.449578325759
+		rotX = 0.2460123
+		rotY = 0.217182919
+		rotZ = 0.7071533
+		rotW = 0.626293659
+		body = Minmus
+		velX = 23.3447952
+		velY = 16.5181923
+		velZ = -113.245392
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279449.93634799827
+		lat = -0.381424037605026
+		lon = -125.5076730572024
+		alt = 40820.576183517231
+		rotX = 0.24601315
+		rotY = 0.217184186
+		rotZ = 0.707153261
+		rotW = 0.626292944
+		body = Minmus
+		velX = 23.7473717
+		velY = 16.52184
+		velZ = -113.160934
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279452.97634799889
+		lat = -0.35287666605383655
+		lon = -125.30791286618717
+		alt = 40820.702780293432
+		rotX = 0.246013284
+		rotY = 0.21718353
+		rotZ = 0.7071532
+		rotW = 0.626293242
+		body = Minmus
+		velX = 24.1496544
+		velY = 16.5252228
+		velZ = -113.075073
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279456.01634799951
+		lat = -0.32432383604663828
+		lon = -125.10815464883291
+		alt = 40820.82936242102
+		rotX = 0.2460126
+		rotY = 0.217183456
+		rotZ = 0.707153261
+		rotW = 0.6262934
+		body = Minmus
+		velX = 24.5516357
+		velY = 16.5283432
+		velZ = -112.987831
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279459.05634800013
+		lat = -0.29576599186838348
+		lon = -124.9083982840985
+		alt = 40820.953326042509
+		rotX = 0.24601303
+		rotY = 0.2171838
+		rotZ = 0.707153141
+		rotW = 0.6262933
+		body = Minmus
+		velX = 24.9533138
+		velY = 16.5312
+		velZ = -112.899185
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279462.09634800075
+		lat = -0.26720358707070729
+		lon = -124.70864366613328
+		alt = 40821.079869593173
+		rotX = 0.24601312
+		rotY = 0.217183709
+		rotZ = 0.707153261
+		rotW = 0.6262932
+		body = Minmus
+		velX = 25.3546829
+		velY = 16.5337925
+		velZ = -112.809151
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279465.13634800137
+		lat = -0.23863706679050106
+		lon = -124.5088906838906
+		alt = 40821.20639263156
+		rotX = 0.246012911
+		rotY = 0.21718356
+		rotZ = 0.707153261
+		rotW = 0.626293242
+		body = Minmus
+		velX = 25.7557373
+		velY = 16.5361233
+		velZ = -112.717728
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279468.176348002
+		lat = -0.21006687868046339
+		lon = -124.30913922477166
+		alt = 40821.3328907689
+		rotX = 0.246013
+		rotY = 0.217183754
+		rotZ = 0.707153141
+		rotW = 0.6262934
+		body = Minmus
+		velX = 26.1564732
+		velY = 16.53819
+		velZ = -112.624916
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279471.21634800261
+		lat = -0.18149347173467228
+		lon = -124.10938917583485
+		alt = 40821.459363297108
+		rotX = 0.24601306
+		rotY = 0.2171838
+		rotZ = 0.7071532
+		rotW = 0.626293242
+		body = Minmus
+		velX = 26.5568829
+		velY = 16.5399952
+		velZ = -112.530708
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279474.23153232923
+		lat = -0.15349754564476617
+		lon = -123.9136962356904
+		alt = 40821.581798401035
+		rotX = 0.246013045
+		rotY = 0.217183545
+		rotZ = 0.7071533
+		rotW = 0.6262932
+		body = Minmus
+		velX = 26.953701
+		velY = 16.541523
+		velZ = -112.435905
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279477.2484146558
+		lat = -0.12535346919875712
+		lon = -123.71698469880182
+		alt = 40821.68255360586
+		rotX = 0.246012986
+		rotY = 0.217183739
+		rotZ = 0.7071532
+		rotW = 0.6262932
+		body = Minmus
+		velX = 27.3504219
+		velY = 16.542799
+		velZ = -112.339714
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279480.24841465859
+		lat = -0.0971491854968414
+		lon = -123.51986624195628
+		alt = 40821.782920644633
+		rotX = 0.246012956
+		rotY = 0.217183679
+		rotZ = 0.707153261
+		rotW = 0.6262932
+		body = Minmus
+		velX = 27.74459
+		velY = 16.54381
+		velZ = -112.242706
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279483.24841466139
+		lat = -0.068943476647279414
+		lon = -123.32274861549091
+		alt = 40821.883255565641
+		rotX = 0.246013016
+		rotY = 0.2171836
+		rotZ = 0.707153261
+		rotW = 0.626293242
+		body = Minmus
+		velX = 28.1384258
+		velY = 16.5445652
+		velZ = -112.144356
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279486.24841466418
+		lat = -0.040736772708621506
+		lon = -123.12563171111034
+		alt = 40821.983557221727
+		rotX = 0.246013016
+		rotY = 0.2171837
+		rotZ = 0.707153261
+		rotW = 0.626293242
+		body = Minmus
+		velX = 28.5319214
+		velY = 16.545063
+		velZ = -112.044655
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 279488.28841466608
+		lat = -0.021555865626368576
+		lon = -122.99159257318502
+		alt = 40822.051742175739
+		rotX = 0.2460131
+		rotY = 0.2171836
+		rotZ = 0.7071534
+		rotW = 0.6262931
+		body = Minmus
+		velX = 28.7993011
+		velY = 16.5452538
+		velZ = -111.976089
+		funds = 0
+		science = 0
+		rep = 0
+	}
+}
+TRACK_SECTION
+{
+	env = 2
+	ref = 0
+	startUT = 279488.28841466608
+	endUT = 279489.1684146669
+	sampleRate = 0
+	minAlt = 40822.05
+	maxAlt = 40822.05
+	POINT
+	{
+		ut = 279488.3084146661
+		lat = -0.021367816663626721
+		lon = -122.99027846530019
+		alt = 40822.05241064755
+		rotX = 0.2460131
+		rotY = 0.2171836
+		rotZ = 0.7071534
+		rotW = 0.6262931
+		body = Minmus
+		velX = 28.8019218
+		velY = 16.5452557
+		velZ = -111.97541
+		funds = 0
+		science = 0
+		rep = 0
+	}
+}
