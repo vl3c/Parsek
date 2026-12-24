@@ -229,6 +229,7 @@ namespace Parsek.Tests
         [InlineData("FFL-8-minmus-orbit-duna-landing.toml")]
         [InlineData("FFL-17-bop-ground-kerbin-orbit.toml")]
         [InlineData("FFL-18-gilly-orbit-duna-orbit.toml")]
+        [InlineData("FFL-27-moho-ground-kerbin-orbit.toml")]
         [InlineData("FFL-4-opm-polta-priax.toml")]
         [InlineData("FFL-5-opm-neidon-thatmo-orbit.toml")]
         [InlineData("FFL-6-opm-kerbin-tal-landing.toml")]
