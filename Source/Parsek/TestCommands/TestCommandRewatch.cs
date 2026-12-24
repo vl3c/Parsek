@@ -80,6 +80,9 @@ namespace Parsek.TestCommands
         PartMenuBlocked,
         /// <summary>The V key's body on the watched ghost (WatchModeController.ToggleCameraMode): Free / Horizon.</summary>
         VKey,
+        /// <summary>The head's turn in a cabin (IVA) view, as far as it goes: target up, down, left,
+        /// right, or ahead (straight again).</summary>
+        Look,
         /// <summary>
         /// The mod notice hiding (design 16): stock's own <c>ScreenMessages.PostScreenMessage</c>
         /// with BetterTimeWarp's "Disabling EC Usage" text, then whether stock handed back a
@@ -204,7 +207,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
-        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice", "science-notice" };
+        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "look", "mod-notice", "science-notice" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
         internal const string GateRewatch = "rewatch";
@@ -231,11 +234,11 @@ namespace Parsek.TestCommands
             internal string Vessel;
         }
 
-        /// <summary>The checks that name a target (a body name, or a vessel's persistent id).</summary>
+        /// <summary>The checks that name a target (a body name, a vessel's persistent id, or a direction to look).</summary>
         internal static bool CheckNeedsTarget(RewatchProbeCheck check)
         {
             return check == RewatchProbeCheck.MapFocus || check == RewatchProbeCheck.MapMenu
-                || check == RewatchProbeCheck.Switch;
+                || check == RewatchProbeCheck.Switch || check == RewatchProbeCheck.Look;
         }
 
         /// <summary>Pure: a gate's reason as the probe's token.</summary>
@@ -755,6 +758,7 @@ namespace Parsek.TestCommands
                 case "leaveconfirm": args.Check = RewatchProbeCheck.LeaveConfirm; break;
                 case "part-menu-blocked": args.Check = RewatchProbeCheck.PartMenuBlocked; break;
                 case "vkey": args.Check = RewatchProbeCheck.VKey; break;
+                case "look": args.Check = RewatchProbeCheck.Look; break;
                 case "mod-notice": args.Check = RewatchProbeCheck.ModNotice; break;
                 case "science-notice": args.Check = RewatchProbeCheck.ScienceNotice; break;
                 case "switch": args.Check = RewatchProbeCheck.Switch; break;

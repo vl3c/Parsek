@@ -941,3 +941,21 @@ Of 7,200 launches of 48 flights (Gilly, Bop, Pol and Ike to every planet and the
 four find no flight time (`tof-candidate`) and two, from Gilly's ground to Dres, no coast; they leave on a whole orbit. Gilly's cost is the
 recorded coast time: Gilly stands 14 to 48 million metres from Eve, and the ship covers the rest in the same time.
 Tests `MoonLaunchAimTests`, rows in the loop rule matrices. Lanes FFL-17 (Bop's ground) and FFL-18 (Gilly's orbit).
+
+## 19. From the ground of a planet with a long day (2026-12-24, todo LOOP-LAUNCH-FROM-A-SLOW-PLANET)
+
+A start on the ground of Moho has the shape of a start on a moon: its climb is drawn over ground that turns with the
+clock (once in 14 Kerbin days), so the launch time says where the ship leaves. `MoonLaunchTiming.Ground` (`GroundLaunch`)
+puts the planet and its day in the place of the moon and its round; everything drawn up to the planet's edge turns by
+the ground's own angle, and nothing waits there. It is asked for only where the turn with a wait is refused for the
+length of the day (`launch-day`), so Kerbin, Duna, Eve and Plock keep theirs.
+
+Different from a moon: a whole turn would put the launch up to half a day (28 Kerbin days) from the window's best hour,
+where the path round the Sun is dear or does not exist. So the exit is held where the ground points it (`ExitFixed`)
+and the rest stays as a corner of at most 90 degrees, the owner's limit. `GroundLaunch.Settle` asks 31 hours, up to
+0.3 of a day either side of the best one, and takes the one whose path changes course least: at both edges and at the
+fold together (`OrbitDepartureTurn.BendMetersPerSecond`). The first hour that solves would not do: a window near half a
+round of the Sun has hours whose path is tilted far out of the planets' plane. The cadence keeps 0.6 of a day free.
+
+Measured on `moho-ground-kerbin-orbit`, launches 0 to 4: no jump at either edge (before: one sphere at Moho each time),
+corners at Moho of 41, 14, 26, 33 and 63 degrees, one launch per window. `GroundLaunchTests`, lane FFL-27.
