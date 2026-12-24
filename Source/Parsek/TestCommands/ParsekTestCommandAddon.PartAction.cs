@@ -308,8 +308,10 @@ namespace Parsek.TestCommands
                     }
                     if (parachuteKind)
                     {
-                        // Only the parachute module's "Deploy Chute".
-                        if (!(module is ModuleParachute)) continue;
+                        // Only the parachute module's "Deploy Chute": stock's, or RealChute's
+                        // on a part that mod converted.
+                        if (!(module is ModuleParachute)
+                            && !RealChuteLiveRead.IsRealChuteModuleType(module.GetType())) continue;
                         parachuteModules++;
                     }
                     if (converterName != null)
@@ -796,6 +798,13 @@ namespace Parsek.TestCommands
                     readings.Add(PartActionModuleReading.Engine(eng.EngineIgnited));
                 else if (module is ModuleParachute chute)
                     readings.Add(PartActionModuleReading.Chute(chute.deploymentState.ToString()));
+                else if (module != null && RealChuteLiveRead.IsRealChuteModuleType(module.GetType()))
+                {
+                    var canopies = new List<string>();
+                    RealChuteLiveRead.TryReadCanopyStates(module, canopies, out _);
+                    foreach (string canopy in canopies)
+                        readings.Add(PartActionModuleReading.Chute(canopy));
+                }
                 else if (TestCommandPartAction.IsServoModuleName(module?.moduleName)
                     && module.Fields != null && module.Fields["targetAngle"] != null
                     && module.Fields["targetAngle"].GetValue(module) is float target)
