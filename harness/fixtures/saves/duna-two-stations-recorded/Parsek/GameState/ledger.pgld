@@ -1,0 +1,257 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+allowNegativeLocked = 0
+GAME_ACTION
+{
+	ut = 0
+	type = 21
+	actionId = act_773a0630d76a4d61bb12b4ebca9ed05c
+	initialScience = 0
+}
+GAME_ACTION
+{
+	ut = 0
+	type = 22
+	actionId = act_157a8cec85304ba3a2c4fa8f32e2434a
+	initialReputation = 0
+}
+GAME_ACTION
+{
+	ut = 63825684.638367742
+	type = 11
+	actionId = act_7c14c50c2a0649b1aa3d1eb0300c8519
+	recordingId = d23e453bc982482b850ce717ba83bffd
+	seq = 1
+	kerbalName = Hayfal Kerman
+	kerbalRole = Pilot
+	startUT = 63825684
+	endUT = 6.382586E+07
+	endState = 2
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 72353179.479751408
+	type = 11
+	actionId = act_962adea78ecd4695b8a6a51c895b8db3
+	recordingId = 3700f40e66c84ff79ce5197b362cf937
+	seq = 1
+	kerbalName = Elnard Kerman
+	kerbalRole = Pilot
+	startUT = 72353176
+	endUT = 7.235322E+07
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 72353218.8197432
+	type = 11
+	actionId = act_042d08602030465a8f090729a6475131
+	recordingId = caa6190c37f74e928bfcdc8652ef3910
+	seq = 1
+	kerbalName = Elnard Kerman
+	kerbalRole = Pilot
+	startUT = 7.235322E+07
+	endUT = 7.235326E+07
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 72353218.8197432
+	type = 11
+	actionId = act_7fd58af232594485a40ca958b6f480c1
+	recordingId = caa6190c37f74e928bfcdc8652ef3910
+	seq = 2
+	kerbalName = Hayfal Kerman
+	kerbalRole = Pilot
+	startUT = 7.235322E+07
+	endUT = 7.235326E+07
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 72353267.2397331
+	type = 11
+	actionId = act_38180603e6994637be946e21795a1135
+	recordingId = fca32e436af249d593a096422b247fc9
+	seq = 1
+	kerbalName = Elnard Kerman
+	kerbalRole = Pilot
+	startUT = 7.235326E+07
+	endUT = 7.235328E+07
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 72353267.2597331
+	type = 11
+	actionId = act_15cc3c196004443da1a210f0317445ca
+	recordingId = 1331a21bddfb49418be6ebec99dabf98
+	seq = 1
+	kerbalName = Hayfal Kerman
+	kerbalRole = Pilot
+	startUT = 7.235326E+07
+	endUT = 7.235331E+07
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 63825858.83231353
+	type = 11
+	actionId = act_b8840a5ea2a94438a3ceaa2ac21b9f59
+	recordingId = 36c7688b8e5141f7809e2d4dbe9dc094
+	seq = 1
+	kerbalName = Hayfal Kerman
+	kerbalRole = Pilot
+	startUT = 6.382586E+07
+	endUT = 7.235322E+07
+	endState = 0
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 72353500.039999992
+	type = 4
+	actionId = act_e92a586dd1da4ec7af31efefb1743779
+	recordingId = 93f19261-3488-4752-aad5-40280a29be74
+	seq = 1
+	cseq = 1
+	milestoneId = Duna/Rendezvous
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+}
+GAME_ACTION
+{
+	ut = 72353500.039999992
+	type = 43
+	actionId = act_21916ca86eb940be9dbfadc3583287b1
+	recordingId = 93f19261-3488-4752-aad5-40280a29be74
+	seq = 2
+	cseq = 2
+	milestoneId = Duna/Rendezvous
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 72353500.039999992
+	type = 43
+	actionId = act_56eaf78c8cfb4976b4493c52d89b69b4
+	recordingId = 93f19261-3488-4752-aad5-40280a29be74
+	seq = 3
+	cseq = 3
+	milestoneId = Duna/Orbit
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 72353551.159989327
+	type = 4
+	actionId = act_44e35abf17d2417e881fd511fba678a2
+	recordingId = 93f19261-3488-4752-aad5-40280a29be74
+	seq = 4
+	cseq = 4
+	milestoneId = Duna/StationConstruction
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+	milestoneVesselName = Duna Supply 1
+	milestoneVesselFlag = Squad/Flags/default
+}
+GAME_ACTION
+{
+	ut = 72353551.159989327
+	type = 43
+	actionId = act_5f6611379779447d90ff72935591cadc
+	recordingId = 93f19261-3488-4752-aad5-40280a29be74
+	seq = 5
+	cseq = 5
+	milestoneId = Duna/StationConstruction
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 72353551.159989327
+	type = 4
+	actionId = act_ac0d1ea5394c42579d5ef98eefc9f924
+	recordingId = 93f19261-3488-4752-aad5-40280a29be74
+	seq = 6
+	cseq = 6
+	milestoneId = Duna/Docking
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+}
+GAME_ACTION
+{
+	ut = 72353551.159989327
+	type = 43
+	actionId = act_fce1a052e83c42d9bf593461c22a2068
+	recordingId = 93f19261-3488-4752-aad5-40280a29be74
+	seq = 7
+	cseq = 7
+	milestoneId = Duna/Docking
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 72353500.039999992
+	type = 11
+	actionId = act_6ae179661c944eafa62c1f72c2fd8a7f
+	recordingId = 93f19261-3488-4752-aad5-40280a29be74
+	seq = 1
+	cseq = 8
+	kerbalName = Grapond Kerman
+	kerbalRole = Pilot
+	startUT = 7.23535E+07
+	endUT = 7.235355E+07
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 72353551.159989327
+	type = 11
+	actionId = act_81f5048b5e4e4712bce4483769e9385b
+	recordingId = acf1f6b703574877b9f2789b5f9cdd57
+	seq = 1
+	cseq = 9
+	kerbalName = Grapond Kerman
+	kerbalRole = Pilot
+	startUT = 7.235355E+07
+	endUT = 7.235359E+07
+	endState = 3
+	xpGained = 0
+}
+GAME_ACTION
+{
+	ut = 72353590.1399812
+	type = 11
+	actionId = act_b94b3e9b505d4595abc657c7ff6e1abf
+	recordingId = 2e0abdee916b420695edbb1a8671d885
+	seq = 1
+	cseq = 10
+	kerbalName = Grapond Kerman
+	kerbalRole = Pilot
+	startUT = 7.235359E+07
+	endUT = 7.235361E+07
+	endState = 0
+	xpGained = 0
+}
+PROGRESS_SEED
+{
+	captured = True
+	node = Duna/Orbit
+	node = Kerbin/Orbit
+	node = Mun/Orbit
+	node = Sun/Orbit
+}
