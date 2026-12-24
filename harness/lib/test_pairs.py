@@ -332,10 +332,11 @@ class CommittedPairSpecTests(unittest.TestCase):
             else ([], [])
         self.assertEqual(len(added), 1 if self.paired else 0)
 
-    def test_the_pair_handshake_lanes_are_committed(self):
+    def test_the_paired_lanes_are_committed(self):
         ids = {s.get("id") for s in self.paired}
         self.assertEqual({"PAIR-1a-shared-folder-handshake",
-                          "PAIR-1b-shared-folder-handshake"}, ids)
+                          "PAIR-1b-shared-folder-handshake",
+                          "RACE-13a-paired-copies", "RACE-13b-paired-copies"}, ids)
 
     def test_the_handshake_fixture_has_the_entry_both_halves_name(self):
         by_id = {s["id"]: s for s in self.paired}

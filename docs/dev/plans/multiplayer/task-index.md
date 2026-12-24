@@ -412,7 +412,7 @@ went.
 | T-31 | "Same files, same board" (early half; T-37 is the late half) | M | T-16, T-18, R4-04 | - | each scoring task extends its generator | - | no | - | merged #3568 |
 | T-32 | Lane RACE-7-holder-change-folder-update | S | T-17, T-19, T-30, T-06, R4-07 | - | - | - | flight | - | merged #3622 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | S | R1-10, T-21, R3E-16, T-59 | - | - | - | flight | - | merged #3621 |
-| T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | S | T-54, T-21, T-30 | - | - | T Q3 (assumed a); optional | flight (whole machine) | - | 1 |
+| T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | S | T-54, T-21, T-30 | - | - | T Q3 (assumed a); optional | flight (whole machine) | - | 1 (written, branch `mp/t-34-paired-copies`; not flown) |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | merged #3607 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | merged #3607 |
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | merged #3610 |
@@ -1171,7 +1171,7 @@ machine).
 | R3E-19 | Witness log, chain, receipts and the neutra... | merged #3565 |
 | R3E-29 | The own shared history comes back from the folder | merged #3568 |
 | R3E-20 | Self-heal of the own subfolder | 0 |
-| T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | 1 |
+| T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | written; not flown |
 | R3E-24 | In-game exchange check | merged #3615 |
 | T-25 | Lane RACE-8-export-self-heal-offline | merged #3615 |
 | T-55 | Race integration variants (lanes RCI-1 to RCI-9) | 2 |

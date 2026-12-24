@@ -847,8 +847,10 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # arrives while the Space Center is open and takes a first this player held; the board, one message.
 # `scoring-marks` (multiplayer T-40, claimed by RACE-14-scoring-marks): what keeps a date from scoring
 # in a normal race, each named on the final board and in the window.
+# `paired-copies` (multiplayer T-34, claimed by RACE-13a and RACE-13b): two games that run at the same time
+# share into one folder and read each other's files there.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",
           "rival-ghosts", "isolation", "campaign", "integration", "holder-change", "export",
-          "scoring-marks"]
+          "scoring-marks", "paired-copies"]

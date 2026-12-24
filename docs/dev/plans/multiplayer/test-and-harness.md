@@ -1248,6 +1248,15 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Size:** S. **Depends on:** T-54, T-21, T-30. Optional (question 3, assumed (a)).
   **PC:** yes (two slots).
 - **Risk:** medium; it is the only proof of two live writers short of two PCs.
+- **As built (2026-12-24, branch `mp/t-34-paired-copies`; not flown),** where it differs from the above:
+  - Ana's half creates the race and Bob's joins it, instead of two race overlays: with the seats taken in the game the
+    lane also has a join while the other player's game runs, and needs no new fixture.
+  - Each has a real flight to share, RACE-6's, and not a standing alone. The barrier `flown` holds both in the flight
+    scene, so both copies of it go out in the same seconds. Then one poll takes the other's in and one finds nothing.
+  - Each half pins both dates in its own board row; that the two rows are equal is compared by eye in the first
+    flight, because a lane reads its own log only. The dry check compares them.
+  - `Race13LaneLogTests` has one game, so it plays the halves by turns between the barriers. Real concurrency is what
+    the flight is for.
 
 ### T-35 Lane RACE-10-flight-batch (the FLIGHT host)
 
@@ -2347,7 +2356,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-8-export-self-heal-offline | T-25 | operator (stock-tree) | no (launch) | 139 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
 | RACE-12-flown-rival-campaign | T-33 | operator | no (launch) | 200 s | A flown rival folder (RCA-1's) in another player's game: staging, orbit, reentry, recovery |
-| RACE-13-paired-copies | T-34 | operator (two slots) | yes | unestimated | Two live writers on one folder |
+| RACE-13a-paired-copies, RACE-13b-paired-copies | T-34 | operator (two slots) | no (launch) | 120 s | Two live writers on one folder |
 | RACE-14-scoring-marks | T-40 | operator | yes | 49 s | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 32) |

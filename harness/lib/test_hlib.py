@@ -11393,6 +11393,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # THE FIRST PAIRED LANES (multiplayer T-54), 2026-11-17.
         "PAIR-1a-shared-folder-handshake.toml": "tier=operator by MECHANISM, NOT debt: half A of the pair PAIR-1, which needs two stock-minimal install copies started together by the parallel runner (`provision.py --profile stock-minimal --copy 2`), which no scheduled tier assumes. AUTHORED 2026-11-17, NEVER FLOWN; owed: its first paired flight (with PAIR-1b), then the ordinary promotion call",
         "PAIR-1b-shared-folder-handshake.toml": "tier=operator by MECHANISM, NOT debt: half B of the pair PAIR-1 (see PAIR-1a). AUTHORED 2026-11-17, NEVER FLOWN; owed: its first paired flight (with PAIR-1a), then the ordinary promotion call",
+        "RACE-13a-paired-copies.toml": "tier=operator by MECHANISM, NOT debt: half A of the pair RACE-13 (multiplayer T-34), which needs two stock-tree install copies started together by the parallel runner with no copy lease live: two games fly and share on one race folder at the same time. AUTHORED 2026-12-24, NEVER FLOWN; owed: its first paired flight (with RACE-13b), then the ordinary promotion call",
+        "RACE-13b-paired-copies.toml": "tier=operator by MECHANISM, NOT debt: half B of the pair RACE-13 (see RACE-13a). AUTHORED 2026-12-24, NEVER FLOWN; owed: as RACE-13a",
         # THE REWIND / FAST-FORWARD CAREER CYCLES, 2026-11-30 (V's go, rewind-ff-state-checks).
         "RFF-1-c1-one-cycle.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `parsek-c1` (V's career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). One career-start rewind and fast-forward compared save to save (careerCompare) plus the Tracking Station ghost count before and after. LIVE-PROVEN 2026-11-30",
         "RFF-2-c1-three-cycles.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host and cycle, three times in a row, each save compared with the one reference. LIVE-PROVEN 2026-11-30",
@@ -33885,6 +33887,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                          "RACE-7-holder-change-folder-update.toml",
                          "RACE-14-scoring-marks.toml",
+                         "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
                          "RACE-12-flown-rival-campaign.toml",
                          "RACE-19-setup-screens.toml",
                          "SITES-1-four-sites.toml", "SITES-2-sites-restore.toml",
@@ -33909,7 +33912,8 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                 spec = load_toml(os.path.join(SCENARIOS_DIR, name))
                 if name in self.RACE_FOLDER_SPECS:
                     self.assertIn("race", spec["tags"])
-                    self.assertFalse(hlib.spec_uses_pair_folder(spec))
+                    self.assertEqual(name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS,
+                                     hlib.spec_uses_pair_folder(spec))
                     self.assertIsNotNone(hlib.spec_race_fixture(spec))
                     # A race laid over the save names the folder in its own local.cfg.
                     self.assertTrue("raceOverlay" in spec["fixture"]
@@ -34159,6 +34163,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
+                            "RACE-13a-paired-copies.toml": 1, "RACE-13b-paired-copies.toml": 1,
                             "RACE-12-flown-rival-campaign.toml": 1,
                             "RACE-19-setup-screens.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
@@ -34412,9 +34417,11 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
         self.assertIsNone(parallel.exclusive_reason(spec))
 
     # The committed specs that carry a pair-folder harness step: the paired-lane proof
-    # pair (multiplayer T-54), whose raceFolder and barrier steps are its subject.
+    # pair (multiplayer T-54), whose raceFolder and barrier steps are its subject, and the
+    # paired race lane RACE-13 (T-34).
     HARNESS_STEP_SPECS = {"PAIR-1a-shared-folder-handshake.toml",
-                          "PAIR-1b-shared-folder-handshake.toml"}
+                          "PAIR-1b-shared-folder-handshake.toml",
+                          "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml"}
     # The committed specs that spoil a race save of their own, or look whether a refused load
     # left it alone (`raceSave`).
     RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml", "RACE-16-refused-load-modded-kerbin.toml",
@@ -34456,11 +34463,13 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-7 (T-32): first flown, armed and green, 2026-12-24_0311.
     # RCA-1, RCB-1, RCA-2 (T-50): authored 2026-12-23, green 2026-12-24. RCI-1 to RCI-9 (T-55): authored and first flown 2026-12-24.
     # RACE-12 (T-33): first flown, armed and green, 2026-12-24_0232.
+    # RACE-13a, RACE-13b (T-34): authored 2026-12-24, never flown.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",
                              "RACE-14-scoring-marks.toml",
+                             "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
                              "RACE-12-flown-rival-campaign.toml",
                              "RACE-9-sc-batch.toml", "RCA-1-first-orbit.toml",
                              "RCA-2-mun-flyby.toml", "RCB-1-earlier-orbit.toml",
@@ -34702,11 +34711,11 @@ class RaceParseRowSpecTests(unittest.TestCase):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             with self.subTest(spec=name):
-                if name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS:
-                    self.assertTrue(hlib.spec_uses_pair_folder(spec))
-                elif name in self.RACEPARSE_ARMED_SPECS:
+                if name in self.RACEPARSE_ARMED_SPECS:
                     self.assertIsNotNone(hlib.spec_race_fixture(spec))
                     continue
+                if name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS:
+                    self.assertTrue(hlib.spec_uses_pair_folder(spec))
                 elif name in self.RACEPARSE_REPORT_ONLY_SPECS:
                     self.assertIsNotNone(hlib.spec_race_fixture(spec))
                 else:

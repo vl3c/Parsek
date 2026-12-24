@@ -1,0 +1,167 @@
+schema = 1
+id = "RACE-13b-paired-copies"
+tier = "operator"
+# =====================================================================================
+# TWO GAMES RUN AT ONCE ON ONE SHARED FOLDER: BOB'S HALF
+# (multiplayer T-34). AUTHORED 2026-12-24, NEVER FLOWN. RACE-13a's header says what the pair proves, how it is
+# started, what its barriers mean and how to read a red one; this half differs in two things alone. Bob joins
+# the race that Ana's half made, after the barrier `created`, and takes in what is there before he shares
+# anything himself (`reason=first-import`).
+# =====================================================================================
+description = "Two games at once on one shared folder, Bob's half (multiplayer T-34, group RACE-13): he joins the race that Ana's half creates, both fly at the same time and share in the same seconds, and each ends with the other's flight, all its files and both dates on the board."
+instanceProfile = "stock-tree"
+tags = ["race", "pair", "RACE-13", "career", "new-game", "editor", "teleport", "milestone", "board"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "pair"
+
+[pair]
+group = "RACE-13"
+role = "B"
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame and RaceSetup 300 each, GoToEditor 120, LaunchFromEditor and StartRecording 180 each, 2 WarpToUT,
+# CommitTree and ExitToSpaceCenter 120 each, 4 RaceCommand sync 60 each = 1800, and the barriers' 600 + 5 x 400;
+# runtime 4500 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+
+  # ---- one race, two seats ----
+  { harness = "barrier",      args = { name = "created", timeout = 600 } },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race13-in" },                                expect = "OK" },
+  { harness = "barrier",      args = { name = "joined", timeout = 400 } },
+
+  # ---- both fly at once: a few seconds on the pad, into orbit, committed ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race13-on-pad" },     label = "pad",         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+3}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "700000" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race13-in-orbit" },   label = "orbit",       expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${orbit.ut+10}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { harness = "barrier",      args = { name = "flown", timeout = 400 } },
+
+  # ---- they leave together, so both shares go out in the same seconds ----
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race13-out" },                               expect = "OK" },
+  { harness = "barrier",      args = { name = "out", timeout = 400 } },
+
+  # ---- both shares are whole in the folder: each takes in the other's ----
+  { cmd = "RaceCommand",      args = { action = "sync", now = "true" },                      expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race13-met" },                               expect = "OK" },
+  { harness = "barrier",      args = { name = "met", timeout = 400 } },
+
+  # ---- nothing new: nobody shares again ----
+  { cmd = "RaceCommand",      args = { action = "sync", now = "true" },                      expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race13-quiet" },                             expect = "OK" },
+  { harness = "barrier",      args = { name = "quiet", timeout = 400 } },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "paired-copies"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+# Report-only until its reading runs (T-21). Each half reads the whole folder; the save it can compare with is its
+# own alone.
+[expectations.race.structure]
+gating = false
+players = 2
+[[expectations.race.structure.player]]
+slot = 0
+standings = { min = 2 }
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
+links = { min = 1 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+[[expectations.race.structure.player]]
+slot = 1
+standings = { min = 2 }
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
+links = { min = 1 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+
+[expectations.logContracts]
+required = [
+  # ---- he is the second player, and takes in what is there before he shares anything ----
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=p_[0-9a-f]{32} save=fresh-career-b slot=1 [\\s\\S]*?\\[RaceSync\\] not shared: reason=first-import\\s[\\s\\S]*?rival's standing applied: player=(p_[0-9a-f]{32}) seq=1 flights=0 [\\s\\S]*?copied out seq=1 files=0 of=0\\s[\\s\\S]*?racecommand sync: lastSync=\\d{4}-\\S+Z ownSeq=1 ownFlights=0 rivals=1 rival1=\\1,1,0,0/0\\s[\\s\\S]*?MISSIONMARK label=race13-in ut=",
+
+  # ---- the flight goes out with every file. A second share from the Space Center finds the files there ----
+  "MISSIONMARK label=race13-on-pad ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\2 rivals=1 [\\s\\S]*?MISSIONMARK label=race13-out ut=",
+
+  # ---- the other's flight is here with all its files ----
+  "rival's standing applied: player=(p_[0-9a-f]{32}) seq=(\\d+) flights=([1-9]\\d*) [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[1-9]\\d* rivals=1 rival1=\\1,\\2,\\3,([1-9]\\d*)/\\4\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race13-met ut=",
+
+  # ---- and stays out of the save's own list ----
+  "MISSIONMARK label=race13-out ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=([1-9]\\d*) rivals=1 (?:(?!racecommand sync: )[\\s\\S])*?listhandles kind=committed count=\\1 [\\s\\S]*?MISSIONMARK label=race13-met ut=",
+
+  # ---- both are on the board, under the numbers of that poll ----
+  "\\[Race\\] Join: raceId=\\S+ playerId=(p_[0-9a-f]{32}) [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=[1-9]\\d* rivals=1 rival1=(p_[0-9a-f]{32}),(\\d+),(?:(?!racecommand sync: )[\\s\\S])*?listhandles kind=board [^\\n]* players=2 (?=(?:(?!MISSIONMARK)[\\s\\S])*?listhandles board player index=\\d id=\\1 name='Bob' seq=\\2 )(?=(?:(?!MISSIONMARK)[\\s\\S])*?listhandles board player index=\\d id=\\3 name='Ana' seq=\\4 )[\\s\\S]*?MISSIONMARK label=race13-met ut=",
+
+  # ---- stock pays the first orbit, and the row has both dates, each with its flight's mark ----
+  "MISSIONMARK label=race13-on-pad ut=[\\s\\S]*?Tool used in this flight: kind=CheatTeleport [\\s\\S]*?cheatteleport direct: [^\\n]* from=Kerbin to=Kerbin [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32})@[0-9.]+:tool:CheatTeleport (?!\\1)p_[0-9a-f]{32}@[0-9.]+:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race13-met ut=",
+
+  # ---- the last poll finds nothing to do ----
+  "ownSeq=(\\d+) (ownFlights=[1-9]\\d* rivals=1 rival1=\\S+)\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race13-met ut=[\\s\\S]*?Sync now requested[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\1 \\2\\s[\\s\\S]*?MISSIONMARK label=race13-quiet ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Nobody loads an older save, so no flight leaves.
+  "left the game\\s",
+  # Neither game takes a file that is being written for a changed one, its own or the other's.
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's (?:standing withdrawn|file is wrong): ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+  "\\[RaceSync\\] (?:put back into the shared folder|own standings renumbered|sharing stopped, two computers )",
+  # Nothing new is shared once both have met.
+  "MISSIONMARK label=race13-met ut=[\\s\\S]*\\[RaceSync\\] exported seq=",
+]
+
+[runtime]
+budgetSeconds = 4500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
