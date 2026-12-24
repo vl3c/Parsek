@@ -1,62 +1,4 @@
-const TAU = 2 * Math.PI,
-  KD = 21600,
-  KY = 426 * KD;
-// name: [parent, gm, radius m, air m, orbit radius m, longitude at start (deg), sphere of influence m, low height km, middle height km]
-const B = {
-  Sun: [null, 1.1723328e18, 2.616e8, 6e5, 0, 0, 1e13, 1e6, 2.5e6],
-  Moho: ["Sun", 1.6860938e11, 2.5e5, 7e3, 5263138304, 265, 9646663, 30, 200],
-  Eve: ["Sun", 8.1717302e12, 7e5, 9e4, 9832684544, 195, 85109365, 110, 500],
-  Gilly: ["Eve", 8289449.8, 1.3e4, 7e3, 31.5e6, 141.6, 126123, 10, 30],
-  Kerbin: ["Sun", 3.5316e12, 6e5, 7e4, 13599840256, 180, 84159286, 100, 500],
-  Mun: ["Kerbin", 6.5138398e10, 2e5, 8e3, 12e6, 97.4, 2429559, 20, 200],
-  Minmus: ["Kerbin", 1.7658e9, 6e4, 6e3, 47e6, 167.6, 2247428, 15, 60],
-  Duna: ["Sun", 3.0136321e11, 3.2e5, 5e4, 20726155264, 315.5, 47921949, 60, 300],
-  Ike: ["Duna", 1.8568369e10, 1.3e5, 1.3e4, 3.2e6, 97.4, 1049599, 20, 100],
-  Dres: ["Sun", 2.1484489e10, 1.38e5, 6e3, 40839348203, 190, 32832840, 20, 150],
-  Jool: ["Sun", 2.82528e14, 6e6, 2e5, 68773560320, 57.7, 2455985200, 250, 3000],
-  Laythe: ["Jool", 1.962e12, 5e5, 5e4, 27184000, 180, 3723646, 70, 400],
-  Vall: ["Jool", 2.074815e11, 3e5, 8e3, 43152000, 51.6, 2406401, 20, 250],
-  Tylo: ["Jool", 2.82528e12, 6e5, 1.3e4, 68500000, 180, 10856518, 25, 500],
-  Bop: ["Jool", 2.4868349e9, 6.5e4, 2.2e4, 128500000, 86.6, 1221061, 30, 70],
-  Pol: ["Jool", 7.2170208e8, 4.4e4, 5e3, 179890000, 68.6, 1042139, 10, 40],
-  Eeloo: ["Sun", 7.4410815e10, 2.1e5, 4e3, 90118820000, 130, 119082940, 15, 200],
-};
-const NAMES = Object.keys(B),
-  o = (n) => {
-    const b = B[n];
-    return {
-      n,
-      par: b[0],
-      mu: b[1],
-      R: b[2],
-      atm: b[3],
-      a: b[4],
-      l0: (b[5] * TAU) / 360,
-      soi: b[6],
-      lo: b[7],
-      mid: b[8],
-      T: b[0] ? TAU * Math.sqrt(b[4] ** 3 / B[b[0]][1]) : 0,
-    };
-  },
-  O = {};
-NAMES.forEach((n) => (O[n] = o(n)));
-// A station in an orbit round the Sun, between Kerbin and Duna: a body without a pull of its own, which always shows its
-// dock the same way. It is not in NAMES, so no list of planets offers it.
-const DOT = "Sun station";
-O[DOT] = { n: DOT, par: "Sun", mu: 1e3, R: 1, atm: 0, a: 17.2e9, l0: 1, soi: 1e3, lo: 0, mid: 0, T: TAU * Math.sqrt(17.2e9 ** 3 / B.Sun[1]) };
-const the = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "the " + n : n),
-  The = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "The " + n : n);
-const hmin = (n) => Math.ceil(O[n].atm / 1e3 + (O[n].atm > 2e4 ? 10 : 3)),
-  hmax = (n) => {
-    const k = NAMES.filter((m) => O[m].par == n).map((m) => O[m].a);
-    return Math.floor(Math.min(n == "Sun" ? 1e13 : 0.5 * O[n].soi, ...k.map((a) => 0.8 * a)) / 1e3 - O[n].R / 1e3);
-  };
-const per = (mu, a) => TAU * Math.sqrt((a * a * a) / mu),
-  mod = (x, m) => ((x % m) + m) % m,
-  near = (x, m) => {
-    const e = mod(x, m);
-    return e > m / 2 ? e - m : e;
-  };
+// ---- one trip between two places, and the next launch that fits. The bodies: bodies.js
 const TOL = 1 / 120,
   LIM = 0.02;
 // ---- both stations round one body. A, Bo: [lowest, highest] km. The ship leaves A at A's lowest point D and meets B at M,
@@ -136,10 +78,9 @@ function places(c) {
 }
 // la: the laps a place allows, each burn changing the speed by half the limit, on an orbit that stays out of the air. As in
 // the game, a body without air has no lower limit but its ground.
-const AIR = ["Sun", "Eve", "Kerbin", "Duna", "Jool", "Laythe"];
 function reach(c, p) {
   const f = (v) => per(c.mu, 1 / (2 / p.r - (v * v) / c.mu)),
-    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (AIR.includes(c.body) ? c.atm : 0))));
+    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (O[c.body].air ? c.atm : 0))));
   p.la = [f(Math.max(p.lo - c.max / 2, Math.min(low, p.lo))), f(p.hi + c.max / 2)];
   return p;
 }
@@ -239,11 +180,6 @@ function sameExact(c, due, ph) {
   return null;
 }
 // ---- stations round two bodies
-const up = (n) => {
-  const l = [n];
-  while (O[n].par) l.push((n = O[n].par));
-  return l;
-};
 // laps that fill a wait: w = d + j*T seconds, laps between lo and hi seconds long
 function fit(T, lo, hi, d) {
   d = mod(d, T);
@@ -534,27 +470,3 @@ function mean(c, f, N = 8) {
   const R = chain((d) => f(c, d, c.kind == "same" ? c.tau + 0.37 * c.TB : 0.37 * c.TB), N);
   return R.length < 2 ? Infinity : (R[R.length - 1].dock - R[0].dock) / (R.length - 1);
 }
-// ---- the ground: seconds per turn of each body
-const TROT = {
-  Sun: 432000,
-  Moho: 1210000,
-  Eve: 80500,
-  Gilly: 28255,
-  Kerbin: 21549.425,
-  Mun: 138984.4,
-  Minmus: 40400,
-  Duna: 65517.859,
-  Ike: 65517.862,
-  Dres: 34800,
-  Jool: 36000,
-  Laythe: 52980.88,
-  Vall: 105962.09,
-  Tylo: 211926.36,
-  Bop: 544507.43,
-  Pol: 901902.62,
-  Eeloo: 19460,
-  [DOT]: O[DOT].T,
-};
-const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
-  rot = (b) => (locked(b) ? O[b].T : TROT[b]),
-  hasGround = (b) => b != "Sun" && b != "Jool";

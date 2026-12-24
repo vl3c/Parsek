@@ -1,5 +1,4 @@
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
-const RAD = Math.PI / 180;
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
 // wl, only at the start: the laps this recording waited in a low orbit before it flew up to a station round the same body.
 const keyOf = (s) => (s.g ? `${s.b} g ${s.lat} ${s.lon}` : `${s.b} o ${s.h}`);
@@ -142,18 +141,11 @@ function build(stops, back, wl = waits(stops), at = null) {
 // Which legs are flown on a turned path: the whole leg is turned round the axis of its planet to where the moon, or the
 // ground, is now. A trip between a planet and its own moon, when that moon's orbit is round and not tilted; and a trip
 // round one body with an end on the ground. Two stations round one body circle instead (the 2% rule).
-const EVEN = { Mun: 1, Ike: 1, Laythe: 1, Vall: 1, Tylo: 1 };
 const turns = (l) =>
-  l.kind == "same" ? !!(l.X.g || l.Y.g) : l.kind == "cross" && !l.c.turn && !!(EVEN[l.c.k1 || l.c.k2] || TILT[l.c.k1]);
-// Moons on a tilted orbit. The ship moves into the moon's plane on the way, or out of it on the way back. The page draws
-// every orbit round, also the stretched ones of Gilly, Bop and Pol.
-const TILT = {
-  Minmus: { inc: 6 * RAD, lan: 78 * RAD },
-  Gilly: { inc: 12 * RAD, lan: 80 * RAD },
-  Bop: { inc: 15 * RAD, lan: 10 * RAD },
-  Pol: { inc: 4.25 * RAD, lan: 2 * RAD },
-};
-const tilt = (l) => (l.kind == "cross" && !l.c.turn && TILT[l.c.k1 || l.c.k2]) || null,
+  l.kind == "same" ? !!(l.X.g || l.Y.g) : l.kind == "cross" && !l.c.turn && !(l.c.k2 && O[l.c.k2].steep);
+// Moons on a tilted orbit (steep, see bodies.js). The ship moves into the moon's plane on the way, or out of it on the way
+// back.
+const tilt = (l) => (l.kind == "cross" && !l.c.turn && O[l.c.k1 || l.c.k2].steep) || null,
   tilts = (l) => !!tilt(l) && !l.c.k1;
 // what the change of plane costs at its cheapest place on the way. th: how far the moon is then from the line where the two
 // planes cross

@@ -24,7 +24,9 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 
 | File | What it holds |
 |---|---|
-| `src/model.js` | The bodies, the trips and the 2% circling rule for one pair of places |
+| `src/bodies.json` | Size, orbit and turning of every body of the stock system and of Outer Planets Mod, read from the installed game |
+| `src/bodies.js` | The bodies as the page draws them, and what the rules ask about a body (ground, air, always the same side, steep orbit) with every limit in one place |
+| `src/model.js` | The trips and the 2% circling rule for one pair of places |
 | `src/ground.js` | From the ground to a station of any shape and tilt round the same body |
 | `src/route.js` | Whole routes: the recorded flight and the ideal rules |
 | `src/today.js` | All of "Today's game": its launches, the words about them, and the routes it is not worked out for |
@@ -33,6 +35,7 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 | `src/routes-view.js` | The list of stops, the animation and the timelines of a route |
 | `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies |
 | `src/pairs.json` | The table of all pairs of bodies, written by `node check/pairs.js` |
+| `check/orbits.js` | The real orbits, tilted and stretched, with the cheapest path between two bodies: for numbers that the flat page cannot give |
 | `check/rules.js` | Loads `src/` for the other checks |
 | `check/examples.js` | Every numbered example, both views, against `check/examples.json`; `--write` after a change that was meant |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |

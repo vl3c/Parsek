@@ -23,6 +23,8 @@ def build():
         "src:url(data:font/woff2;base64," + font + ") format('woff2')}\n"
     )
     script = "\n".join([
+        "const BODIES = " + text("bodies.json").strip() + ";",
+        text("bodies.js"),
         text("model.js"),
         text("ground.js"),
         "const PAIRS = " + text("pairs.json").strip() + ";",

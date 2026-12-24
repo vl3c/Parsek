@@ -64,26 +64,6 @@ function path(r1, r2, from, to, pr) {
   }
   return d;
 }
-const COL = {
-  [DOT]: "var(--s2)",
-  Sun: "#e8b32c",
-  Moho: "#8a6f63",
-  Eve: "#8d62c4",
-  Gilly: "#a08b74",
-  Kerbin: "#3f86c9",
-  Mun: "#8f9298",
-  Minmus: "#7cc4ad",
-  Duna: "#c4552f",
-  Ike: "#7d7f86",
-  Dres: "#a79f97",
-  Jool: "#6fa83c",
-  Laythe: "#4d76b8",
-  Vall: "#8fb3c4",
-  Tylo: "#b3aa9a",
-  Bop: "#8a705c",
-  Pol: "#c2b06a",
-  Eeloo: "#a9b4bd",
-};
 const dot = (id, col, l, r = 8) =>
   `<g id="${id}"><circle r="${r}" fill="${col}" stroke="var(--bg)" stroke-width="2"/><text y="${-r - 5}" text-anchor="middle" class="tg">${l}</text></g>`;
 let V, PL, PR, LA, LB;
@@ -129,7 +109,7 @@ function drawSame() {
   };
   const D = V.pr([c.rD, 0]),
     M = V.pr([-c.rM, 0]);
-  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(4, k * c.R)}" fill="${COL[c.body]}"/><path d="${ring((u) => V.pr(posB(c, c.TB * u), c.tilt))}" class="ob"/><path d="${path(c.rD, 2 * c.aA - c.rD, 0, TAU, (p) => V.pr(p))}" class="oa"/><path d="${path(c.rD, c.rM, 0, Math.PI, (p) => V.pr(p))}" class="plan"/><path id="cir" class="cir"/>`;
+  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(4, k * c.R)}" fill="${O[c.body].col}"/><path d="${ring((u) => V.pr(posB(c, c.TB * u), c.tilt))}" class="ob"/><path d="${path(c.rD, 2 * c.aA - c.rD, 0, TAU, (p) => V.pr(p))}" class="oa"/><path d="${path(c.rD, c.rM, 0, Math.PI, (p) => V.pr(p))}" class="plan"/><path id="cir" class="cir"/>`;
   s += `<g stroke="var(--ink)" stroke-width="2"><path d="M${D[0] - 7} ${D[1]}h14M${M[0] - 7} ${M[1]}h14"/></g><text x="${D[0] + 10}" y="${D[1] + 17}" class="pt">D</text><text x="${M[0] - 10}" y="${M[1] + 17}" text-anchor="end" class="pt">M</text>`;
   if (Math.abs(c.rD - c.rM) * k < 14 && !til)
     s += `<text x="280" y="514" text-anchor="middle">At true scale both orbits fall on almost one line</text>`;
@@ -150,7 +130,7 @@ function drawPad() {
     k = 236 / R;
   V = { k, p3: ([x, y, z]) => [W / 2 + k * x, H / 2 - k * (y * Math.sin(SEE) + z * Math.cos(SEE))] };
   if (!c.tiltD) V.p3 = ([x, y]) => [W / 2 + k * x, H / 2 - k * y];
-  let s = `<circle cx="${W / 2}" cy="${H / 2}" r="${k * c.R}" fill="${COL[c.body]}"/><path d="${ring((u) => V.p3(in3(c, posB(c, c.TB * u))))}" class="ob"/><path id="plan" class="plan"/><path id="cir" class="cir" style="stroke-width:4"/>`;
+  let s = `<circle cx="${W / 2}" cy="${H / 2}" r="${k * c.R}" fill="${O[c.body].col}"/><path d="${ring((u) => V.p3(in3(c, posB(c, c.TB * u))))}" class="ob"/><path id="plan" class="plan"/><path id="cir" class="cir" style="stroke-width:4"/>`;
   s +=
     dot("ga", "var(--a)", "Launch site") +
     dot("gb", "var(--b)", "B") +
@@ -176,11 +156,11 @@ function drawCross() {
     cx = 280,
     cy = H / 2 + 4;
   V = { k, cx, cy };
-  let s = `<text x="4" y="18" class="hd">The trip, around ${the(c.anc)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(c.anc == "Sun" ? 6 : 4, k * O[c.anc].R)}" fill="${COL[c.anc]}"/>`;
+  let s = `<text x="4" y="18" class="hd">The trip, around ${the(c.anc)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(c.anc == "Sun" ? 6 : 4, k * O[c.anc].R)}" fill="${O[c.anc].col}"/>`;
   s += `<circle cx="${cx}" cy="${cy}" r="${k * c.r1}" fill="none" stroke="${c.k1 ? "var(--soft)" : "var(--a)"}" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${k * c.r2}" fill="none" stroke="${c.k2 ? "var(--soft)" : "var(--b)"}" stroke-width="1.5"/><path id="arc" class="plan"/><path id="done" class="cir" style="stroke-width:4"/>`;
   s +=
-    dot("g1", c.k1 ? COL[c.k1] : "var(--a)", c.k1 || "A", c.k1 || k * c.r1 > 30 ? 7 : 4.5) +
-    dot("g2", c.k2 ? COL[c.k2] : "var(--b)", c.k2 || "B", c.k2 || k * c.r2 > 30 ? 7 : 4.5) +
+    dot("g1", c.k1 ? O[c.k1].col : "var(--a)", c.k1 || "A", c.k1 || k * c.r1 > 30 ? 7 : 4.5) +
+    dot("g2", c.k2 ? O[c.k2].col : "var(--b)", c.k2 || "B", c.k2 || k * c.r2 > 30 ? 7 : 4.5) +
     dot("gt", "var(--ship)", "Ship", 6);
   const pane = (x, b, l, g) =>
     `<g transform="translate(${x} 346)"><rect width="272" height="250" fill="var(--sea)" opacity=".35"/><text x="8" y="18" class="hd">${l}, around ${the(b)}</text><g id="${g}"></g></g>`;
@@ -203,7 +183,7 @@ function pane(g, b, r, T, Tp, st, ship, col, l, hold) {
     cx = Tp && r2 > r ? 136 + ((r2 - r) / 2) * k : Tp && r2 < r ? 136 - ((r - r2) / 2) * k * 0 : 136,
     cy = 136,
     pr = (p) => [cx + k * p[0], cy - k * p[1]];
-  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(3, k * q.R)}" fill="${COL[b]}"/><circle cx="${cx}" cy="${cy}" r="${k * r}" fill="none" stroke="${col}" stroke-width="2"/>`;
+  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(3, k * q.R)}" fill="${O[b].col}"/><circle cx="${cx}" cy="${cy}" r="${k * r}" fill="none" stroke="${col}" stroke-width="2"/>`;
   if (Tp) s += `<path d="${path(r, r2, 0, TAU, pr)}" class="cir"/>`;
   const P = (p, cl, n, rr) =>
     `<g transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="${rr}" fill="${cl}" stroke="var(--bg)" stroke-width="2"/><text y="${n == "Ship" ? 19 : -12}" text-anchor="middle" class="tg">${n}</text></g>`;
@@ -747,16 +727,6 @@ $("mx").onclick = (e) => {
   top_();
 };
 // ---- choosing
-const GR = [
-  ["Sun"],
-  ["Moho"],
-  ["Eve", "Gilly"],
-  ["Kerbin", "Mun", "Minmus"],
-  ["Duna", "Ike"],
-  ["Dres"],
-  ["Jool", "Laythe", "Vall", "Tylo", "Bop", "Pol"],
-  ["Eeloo"],
-];
 const s2h = (b, v) => {
     const a = hmin(b),
       z = hmax(b),
@@ -776,7 +746,7 @@ for (const [k, l] of [
   ["Z", "Station B: the ship delivers here"],
 ]) {
   $("p" + k).innerHTML =
-    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
+    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${O[n].col}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
       ["h", "Height"],
       ["g", "Highest point"],
       ...(k == "Z"

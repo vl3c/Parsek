@@ -248,7 +248,7 @@ function draw() {
     cy = H / 2,
     pr = (v) => [cx + k * v[0], cy - k * v[1]],
     far = 290 / k;
-  let s = `<text x="4" y="18" class="hd">Around ${the(b)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(b == "Sun" ? 6 : 4, k * O[b].R)}" fill="${COL[b]}"/>`,
+  let s = `<text x="4" y="18" class="hd">Around ${the(b)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(b == "Sun" ? 6 : 4, k * O[b].R)}" fill="${O[b].col}"/>`,
     top = "";
   const D = (pts) =>
     pts
@@ -265,7 +265,7 @@ function draw() {
   for (const n of bodiesIn())
     if (O[n].par == b && O[n].a < far * 1.02) {
       s += `<circle cx="${cx}" cy="${cy}" r="${k * O[n].a}" fill="none" stroke="var(--soft)" stroke-width="1.3" opacity=".7"/>`;
-      top += mark(pol(O[n].a, bang(n, T)), COL[n], n, k * O[n].a > 30 ? 7 : 4.5, -13);
+      top += mark(pol(O[n].a, bang(n, T)), O[n].col, n, k * O[n].a > 30 ? 7 : 4.5, -13);
     }
   R.ob.forEach((o, j) => {
     if (o.b != b) return;

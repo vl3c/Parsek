@@ -54,7 +54,7 @@ function situation(l, i) {
   if (c.anc == "Sun")
     return c.m1 && c.m2 ? "moon-to-far-moon" : c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
   if (c.turn) return "moon-to-moon";
-  return EVEN[c.k1 || c.k2] ? "planet-to-own-moon" : "planet-to-tilted-moon";
+  return tilt(l) ? "planet-to-tilted-moon" : "planet-to-own-moon";
 }
 // what a loiter orbit switch of a stop changes on the trip there or the trip on
 const SWITCHED = {
