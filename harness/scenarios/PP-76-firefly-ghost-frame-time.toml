@@ -1,0 +1,79 @@
+schema = 1
+id = "PP-76-firefly-ghost-frame-time"
+tier = "operator"
+# =====================================================================================
+# WHAT FIREFLY'S FLAMES, SPARKS AND SMOKE COST ON GHOSTS (todo FIREFLY-ON-GHOSTS,
+# docs/dev/design-part-ghost-parity.md "Firefly's flames on ghosts"). GFR-1's rig and host on the
+# one install that has Firefly.
+#
+# THE MEASUREMENT. The in-game category `FireflyGhostCost`, one cell: 1 and 4 ghosts of GFR-1's 94
+# meshes each at 60, 500 and 2000 m, first dark, then burning at full strength once the smoke has
+# filled its 11 s trail; 240 frames each, twice, uncapped. One line per case:
+#   [FireflyGhost] Firefly ghost cost: burning=<n> dist=<m>m offMs= onMs= fireMs= p95=(off,on)
+#     cpuMs= drawn= particles=
+# fireMs is the whole effect's share of a frame, cpuMs what Parsek's own code spends of it. Set it
+# beside GFR-1's fireFullMs (the stock-style fire) to see what the change costs.
+#
+# GATES. What was drawn (the cell fails when a ghost in reach has no flames, or nothing smokes) and
+# one line per case. No millisecond gates: they are the machine's.
+#
+# REACHABILITY OF THE SKIPS. gloops-airshow's active vessel stands on Kerbin in a flight scene and
+# this install has Firefly: 1 / 0 predicted.
+#
+# FAST-LANE CHECKLIST (harness/README.md): 1 its own lane because the cell lifts the frame cap and
+# wants the PC quiet. 2 no waits. 3 the dwell is the timed frames and the filling trail: 6 cases x 2
+# x about 20 s, 4 to 5 min. 6 every step expects OK. 7 one cell, six cases. 8 tier operator (a
+# measurement a person reads). 9 flight_efficiency.py after the first green flight.
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+# =====================================================================================
+description = "AUTHORED 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS): frame time of the mod Firefly's flames, sparks and smoke on 1 and 4 ghosts at 60, 500 and 2000 m against the same ghosts with no fire."
+instanceProfile = "modded-bluedog"
+tags = ["ingame-batch", "ghost-fx", "reentry-fx", "performance", "modded-bluedog", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "FireflyGhostCost" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # INTERIM: total= exact, the split regexed until the first flight (1 / 0 predicted).
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FireflyGhostCost scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[ReentryFx\\] Ghosts draw Firefly's own flames \\(.*\\): particleSystems=[1-9][0-9]* ",
+  "\\[FireflyGhost\\] Firefly ghost cost: burning=1 dist=60m .* drawn=1 particles=[1-9]",
+  "\\[FireflyGhost\\] Firefly ghost cost: burning=1 dist=2000m .* drawn=1 particles=[1-9]",
+  "\\[FireflyGhost\\] Firefly ghost cost: burning=4 dist=60m .* drawn=4 particles=[1-9]",
+  "\\[FireflyGhost\\] Firefly ghost cost: burning=4 dist=2000m .* drawn=4 particles=[1-9]",
+]
+forbidden = [
+  "Firefly is installed but its flames cannot be drawn on ghosts",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 1020
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

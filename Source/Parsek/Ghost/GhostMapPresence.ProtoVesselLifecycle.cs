@@ -2416,14 +2416,7 @@ namespace Parsek
         }
 
         /// <summary>True for an object on the flight camera's own rig (its pivot and below).</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool IsUnderFlightCamera(Transform t)
-        {
-            FlightCamera cam = FlightCamera.fetch;
-            if (t == null || cam == null) return false;
-            Transform pivot = cam.GetPivot();
-            return t.IsChildOf(pivot != null ? pivot : cam.transform);
-        }
+        internal static bool IsUnderFlightCamera(Transform t) => GhostNotHull.IsUnderFlightCamera(t);
 
         internal static void LogGhostVesselMadeInert(
             uint pid, string vesselName, int parts, int colliders, int renderers, string logContext)

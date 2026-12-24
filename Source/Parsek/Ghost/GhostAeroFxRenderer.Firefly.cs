@@ -250,9 +250,9 @@ namespace Parsek
                 }
                 if (mesh == null || r.gameObject.layer == 1) continue;
                 Transform t = r.transform;
-                if (GhostVisualBuilder.IsUnderWaterfallFx(t, g.root)) continue;
+                if (GhostNotHull.IsUnderWaterfallFx(t, g.root)) continue;
                 // A watched ghost carries the flight camera, and mods hang helper quads on it.
-                if (GhostMapPresence.IsUnderFlightCamera(t)) continue;
+                if (GhostNotHull.IsUnderFlightCamera(t)) continue;
                 Transform part = PartRootOf(t, g.root, out string partName);
                 bool envelope = GhostFireflyFx.IsEnvelopeName(r.name);
                 bool wearsNone = FireflyPartWearsNoFlame(partName, out bool isWheel);

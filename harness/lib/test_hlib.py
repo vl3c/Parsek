@@ -5249,9 +5249,15 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # HUL-1-hull-cameras-watch-rewatch ENTERED on 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH: the new
     # HullcamCameras category, `total=2` literal with the split regexed; every cell skips without
     # the mod). Not an H-series id. LEFT the same day (`_1258`), pinned whole.
+    # PP-73-firefly-flames-beside-real and PP-76-firefly-ghost-frame-time ENTERED on 2026-12-24 (todo
+    # FIREFLY-ON-GHOSTS: the new FireflyGhost and FireflyGhostCost categories, `total=4` and
+    # `total=1` literals with the split regexed; every cell skips without Firefly). Not H-series
+    # ids. Each leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FFL-4-opm-polta-priax",
         "FGV-1-fairing-ghost-visual",
+        "PP-73-firefly-flames-beside-real",
+        "PP-76-firefly-ghost-frame-time",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -11494,6 +11500,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-33-part-parity-rockets-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-rockets (todo PART-PACK-SUPPORT): the parts of Tantares, TantaresLV, TantaresSP, TantaresSAF, SpaceY, Tundra Exploration and Kerbal Reusability Expansion in every orbit state case beside their Parsek ghosts in LKO over five resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0401)",
         "PP-34-part-parity-bluedog-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-28's shape on modded-bluedog with PP-18's one-filter labels (todo PART-PACK-SUPPORT): the parts of Bluedog Design Bureau with special modules by name and every twentieth case of the whole mod, stowed beside their Parsek ghosts in LKO over nine PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0602)",
         "PP-35-part-parity-bluedog-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-bluedog (todo PART-PACK-SUPPORT): every sixth orbit state case of Bluedog Design Bureau beside its Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0817)",
+        "PP-73-firefly-flames-beside-real.toml": "tier=operator by PURPOSE, NOT debt: the FireflyGhost cells on modded-bluedog, the one install with Firefly (todo FIREFLY-ON-GHOSTS): a real ship and its ghost burning side by side; its product is pictures a person looks at. AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight (tag `pending-flight`)",
+        "PP-74-firefly-reentry-replay.toml": "tier=operator by PURPOSE, NOT debt: FXC-1's flight and rig on the install with Firefly (todo FIREFLY-ON-GHOSTS), pictures report-only. AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight (tag `pending-flight`)",
+        "PP-75-part-parity-bluedog-apollo-firefly.toml": "tier=operator by PURPOSE, NOT debt: PP-34's shape over Bluedog's Apollo parts with Firefly installed (todo FIREFLY-ON-GHOSTS); its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight (tag `pending-flight`)",
+        "PP-76-firefly-ghost-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (Firefly's flames and smoke on 1 and 4 ghosts, todo FIREFLY-ON-GHOSTS); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight (tag `pending-flight`)",
         "PP-49-part-parity-procedural-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-procedural (todo PROCEDURAL-PART-SUPPORT): the parts of Procedural Parts, Procedural Fairings and B9 Procedural Wings as placed and reshaped beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-62-part-parity-stations-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-stations (todo STATION-PACKS): the parts of HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 stowed in every skin beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
@@ -22595,7 +22605,7 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
         no_parts = {"CommunityResourcePack", "NearFutureProps", "999_Scale_Redist.dll",
                     "SimpleAdjustableFairings", "KSPCommunityPartModules",
                     "DMagicScienceAnimate", "DeployableEngines", "SystemHeat", "Waterfall",
-                    "HabTechProps"}
+                    "HabTechProps", "Firefly", "FireflyAPI"}
         base = self._pinned_folders("modded-restock", pins)
         installed, swept = set(), {True: set(), False: set()}
         for _name, (profile, states, labels) in self.LANES.items():
@@ -22629,6 +22639,71 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
                                             for p in required))
                 counts = [p for p in required if "state cases:" in p]
                 self.assertEqual(1 if states else 0, len(counts), required)
+
+
+class FireflyLanesShapeTests(unittest.TestCase):
+    """PP-73 to PP-76 (todo FIREFLY-ON-GHOSTS): the four lanes that need Firefly, on the one
+    install that has it."""
+
+    LANES = ("PP-73-firefly-flames-beside-real.toml", "PP-74-firefly-reentry-replay.toml",
+             "PP-75-part-parity-bluedog-apollo-firefly.toml", "PP-76-firefly-ghost-frame-time.toml")
+    USED = ("[Parsek][INFO][ReentryFx] Ghosts draw Firefly's own flames (flight scene): "
+            "particleSystems=6 strengthBase=3500 lengthMult=1.00 effectsOn=True bowshockOff=False "
+            "particlesOff=False")
+    FALLBACK = ("[Parsek][WARN][ReentryFx] Firefly is installed but its flames cannot be drawn on "
+                "ghosts (flight scene): no field x; ghosts draw stock-style flames")
+
+    def test_the_install_has_firefly_after_its_api(self):
+        path = os.path.join(HARNESS_ROOT, "provision", "profiles", "modded-bluedog.toml")
+        pins = [m.get("pin") for m in load_toml(path)["optionalMods"]]
+        self.assertLess(pins.index("fireflyapi"), pins.index("firefly"))
+
+    def test_each_lane_flies_there_and_validates(self):
+        for name in self.LANES:
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-bluedog", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+
+    def test_a_fall_back_to_stock_flames_reds_every_fire_lane(self):
+        for name in self.LANES:
+            if name.startswith("PP-75"):
+                continue
+            with self.subTest(lane=name):
+                contracts = load_spec(name)["expectations"]["logContracts"]
+                self.assertEqual(1, sum(bool(re.search(p, self.USED)) for p in contracts["required"]))
+                self.assertTrue(any(re.search(p, self.FALLBACK) for p in contracts["forbidden"]))
+
+    def test_the_replay_lane_flies_the_steps_of_the_stock_one(self):
+        stock, firefly = (load_spec(n) for n in ("FXC-1-reentry-splash-stock.toml", self.LANES[1]))
+        for key in ("fixture", "driver"):
+            self.assertEqual(stock[key], firefly[key])
+        for kind in ("required", "forbidden"):
+            missing = (set(stock["expectations"]["logContracts"][kind])
+                       - set(firefly["expectations"]["logContracts"][kind]))
+            self.assertEqual(set(), missing)
+
+    def test_the_cells_lines_match_their_pins(self):
+        lines = {
+            self.LANES[0]: [
+                "[Parsek][INFO][FireflyGhost] Firefly real beside ghost: subject=%s shot=%s strength=2600 "
+                "state=1.00 realLight=14.20 ghostLight=13.90 realParticles=410 ghostParticles=402" % pair
+                for pair in (("ship", "mach"), ("ship", "entry"), ("ship", "trail"), ("apollo", "entry"))] + [
+                "[Parsek][INFO][FireflyGhost] Firefly smoke life: burning=380 afterMove=378 "
+                "afterRestart=0 again=120 systemsAfterFire=0",
+                "[Parsek][INFO][FireflyGhost] Firefly flame shapes: part=bluedog.Apollo.CrewPod "
+                "onGhost=1 drawnAsHull=0"],
+            self.LANES[3]: [
+                "[Parsek][INFO][FireflyGhost] Firefly ghost cost: burning=%d dist=%dm offMs=3.100 "
+                "onMs=3.900 fireMs=0.800 p95=(3.400,4.400) cpuMs=0.210 drawn=%d particles=950" % (n, d, n)
+                for n in (1, 4) for d in (60, 2000)],
+        }
+        for name, samples in lines.items():
+            required = load_spec(name)["expectations"]["logContracts"]["required"]
+            for line in samples:
+                with self.subTest(lane=name, line=line):
+                    self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
 
 
 class PartParityStationMovingLanesShapeTests(unittest.TestCase):

@@ -1,0 +1,82 @@
+schema = 1
+id = "PP-75-part-parity-bluedog-apollo-firefly"
+tier = "operator"
+# BLUEDOG'S APOLLO PARTS, STOWED, BESIDE THEIR GHOSTS WITH FIREFLY INSTALLED (todo
+# FIREFLY-ON-GHOSTS, docs/dev/design-part-ghost-parity.md "Firefly's flames on ghosts").
+# PP-34's host and steps over one name group its subset left out.
+#
+# WHY. Bluedog Design Bureau gives some Apollo parts a mesh called `atmofx_envelope`: the shape
+# Firefly wraps its flames round. Firefly hides it on a real ship and the part prefab still has it
+# on, so a ghost built from the prefab drew it as a second hull. The sweep photographs each part
+# beside its ghost: a drawn envelope is a silhouette difference on that part. PP-73's
+# `FlameShapesAreNotHull` gates the same thing over every loaded part; this lane has the pictures.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
+# verdicts are REPORT-ONLY, as PP-34's: a difference is a finding for the todo file.
+#
+# SIZING. The group is at most about 100 parts at 0.5 to 0.85 s each at the base skin. If the run
+# step answers `done=false` the run reads INVALID(parity-incomplete): add a run step.
+#
+# FAST-LANE CHECKLIST: PP-34's answers hold.
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+description = "AUTHORED 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS): part ghost parity of Bluedog Design Bureau's Apollo parts, stowed, with Firefly installed: the flame shapes some of them carry for Firefly must not show as a second hull on their ghosts (part verdicts report-only)."
+instanceProfile = "modded-bluedog"
+tags = ["part-parity", "ghost-visual", "modded-bluedog", "pending-flight", "PP-75"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp75", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp75", op = "run", filter = "bluedog.Apollo.*", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line, then the seam applier's OK line.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp75 op=run ok=true label=pp75 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp75 elapsed=[0-9.]+s label=pp75 done=(true|false) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets (LoadGame 300, the warp 120, the reset 120, the run 300) come to 840 s; the
+# rest is the slower boot of the modded install.
+budgetSeconds = 1140
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

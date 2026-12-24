@@ -1,4 +1,4 @@
-# In-game test category inventory (all 185 categories)
+# In-game test category inventory (all 189 categories)
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -122,6 +122,8 @@ Two limits of this table, stated so nobody over-reads it:
 | `FarWatch` | 11 | 11 | 0 | 0 | 0 | 10 | FW-20-far-watch-ingame-category (authored 2026-11-28, branch `far-watch-ingame`; pin `total=11 passed=9 failed=0 skipped=2` predicted 2026-12-08, re-flight owed). Eleven FLIGHT cells of the far watch's camera drone (design-far-watch.md 17.3), each starting its own watch through `FarWatchController.TryStart` on a ghost the scene offers: hold watches (drone focus and hand-back, a 600-tick hold with every loaded vessel packed, no presence, `Game.Updated()` strip at the hand-over out / Following / hand-back, the camera net off an unowned ghost), follow watches on a ghost past 300 km (camera survives a skip-restore watch exit plus the ghost's retire, warp read at the ghost, navball speed), a far landed ghost's terrain, the contract fence patch points, and the completion belt refusing a mod-like parameter on the drone (`ModParameterCannotCompleteOnTheDrone`, 2026-12-08). Every cell but `ContractFencesResolve` self-skips without its ghost; on FW-20's host `TerrainUnderGhost` is expected to skip | A |
 | `FinalizeBackfill` | 8 | 8 | 0 | 0 | 0 | 0 | H10 (the eighth cell, TERMINAL-ORBIT-OLDER-THAN-LAST-BURN, added 2026-12-08, flown green `2026-12-08_1958`) | A |
 | `FinalizeLimbo` | 2 | 2 | 0 | 0 | 0 | 2 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
+| `FireflyGhost` | 4 | 4 | 0 | 0 | 0 | 4 | PP-73-firefly-flames-beside-real (FLIGHT, operator tier, `modded-bluedog`), authored 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS), interim pin `total=4`. The mod Firefly's flames on a ghost: the active ship and Bluedog's Apollo pod burned through Firefly's own override beside their ghosts in one frame (added light within half and double, particles within 0.7 and 1.4), the smoke's life on a moving ghost, no flame shape drawn as hull. Every cell skips without Firefly | A |
+| `FireflyGhostCost` | 1 | 1 | 0 | 0 | 0 | 1 | PP-76-firefly-ghost-frame-time (FLIGHT, operator tier, `modded-bluedog`), authored 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS), interim pin `total=1`. Frame time of 1 and 4 ghosts burning with Firefly's flames and a full smoke trail at 60, 500 and 2000 m against the same ghosts dark. Its own category because it lifts the frame cap. Skips without Firefly | A |
 | `Flight` | 2 | 2 | 0 | 0 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `FlightGhostPosition` | 3 | 3 | 0 | 0 | 0 | 3 | GPOS-1-kerbalx-ascent-ghost-position (FLIGHT), wired 2026-11-20 (test-gap Batch 3, todo FLIGHT-GHOST-POSITION-LANES-2026-11-20, branch `test-gaps-b3-ghost-pos`) and LIVE-PROVEN on its first flight `2026-11-20_2302` (`total=3 passed=2 failed=0 skipped=1`, pinned whole), and GPOS-2-eva-chute-relative-ghost-position (FLIGHT), wired 2026-11-21 (branch `test-gaps-gpos2`, never flown, interim pin) as the host for the `relative-anchor` cell GPOS-1 skips (EVA-4's EVA kerbal on its anchor-local Relative section). V23M-mun-landing-player-loop carried the step too until 2026-11-21, when it was dropped by owner ruling (its host's stock wheel NRE storm aborts a three-cell batch). Three FLIGHT cells, one per recorded surface (`absolute`, `parent-anchored`, `relative-anchor`), that resolve each live flight ghost at the UT the engine plays it at and compare its rendered root with the recorded body-fixed place through `RouteGhostPlacement`'s comparator (pure core `FlightGhostPosition`, xUnit `FlightGhostPositionTests`). Its own category so no other pinned `BATCH_COMPLETE` tally moves. Each cell self-skips when it compared nothing, which each driving lane reds by requiring `passed=` of at least 1 and the compared summary of the surface it flies. Bucket **A** on the interim standing | A |
 | `FlightIntegration` | 5 | 5 | 0 | 0 | 0 | 0 | H17 (pinned whole `total=5 passed=5` since 2026-12-08: the EVA construction pick-up scope cell, todo SEALED-FATE-RULINGS-2026-11-30) | A |
@@ -281,9 +283,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-24: **187 categories / 880 declarations**.
-Buckets **A 149 categories (550 declarations)**, **B 32 categories (317 declarations)**,
-**C 6 categories (13 declarations)**: on 2026-12-24 todo HULLCAM-CAMERAS-IN-WATCH added the FLIGHT
+Totals, re-derived from the table on 2026-12-24: **189 categories / 885 declarations**.
+Buckets **A 151 categories (555 declarations)**, **B 32 categories (317 declarations)**,
+**C 6 categories (13 declarations)**: on 2026-12-24 todo FIREFLY-ON-GHOSTS added the FLIGHT categories
+`FireflyGhost` 4 (lane PP-73) and `FireflyGhostCost` 1 (lane PP-76) in **A** (A 149 -> 151 categories,
+550 -> 555 declarations), 187 -> 189 categories, 880 -> 885 declarations. Before it, the same day, todo HULLCAM-CAMERAS-IN-WATCH added the FLIGHT
 category `HullcamCameras` 2 (lane HUL-1) in **A**. Before it, on 2026-12-23 todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN added
 `TrackingStation`'s fourteenth cell (lane H23), 877 -> 878 declarations. Before it, the same day,
 todo SUN-ESCAPE-RUNS-TO-THE-HORIZON added

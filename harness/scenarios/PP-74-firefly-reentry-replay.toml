@@ -1,0 +1,125 @@
+schema = 1
+id = "PP-74-firefly-reentry-replay"
+tier = "operator"
+# =====================================================================================
+# A FLOWN REENTRY AND ITS REPLAY WITH FIREFLY INSTALLED (todo FIREFLY-ON-GHOSTS,
+# docs/dev/design-part-ghost-parity.md "Firefly's flames on ghosts"): FXC-1's flight, rig, clock
+# and steps on the one install that has Firefly. Read FXC-1's header for what each step does; only
+# the differences are written here.
+#
+# WHAT IT ANSWERS. PP-73 burns a still ghost at a chosen strength. Here a heat-shielded probe
+# really enters at 2.2 km/s with Firefly's own flames on it, and its replay is photographed at the
+# same moments from the same poses: does the ghost flame and smoke as strongly, for as long, and
+# does the trail hold together behind a ghost that moves at Mach 7 while the world shifts under it.
+# The third leg watches the same entry at 100x, the most the atmosphere allows.
+#
+# WHAT DIFFERS FROM FXC-1.
+# - Firefly draws the real ship's fire, so the rig leaves the stock aero FX quality alone
+#   (`aero fx quality left at`) and adds the picture `tA`, the trail from 900 m, to every aero mark.
+# - The isolation frames B and C switch STOCK's fire off, which does nothing to a real ship under
+#   Firefly: the real leg's layer split and both aero controls carry no meaning here.
+# - ReStock and Waterfall are installed, so the engine flame is Waterfall's.
+#
+# REPORT-ONLY pictures, as FXC-1. Gated: the rig finishes both legs, the ghosts use Firefly, their
+# sparks and smoke start, and nothing falls back to the stock-style flames.
+#   [ReentryFx] Ghosts draw Firefly's own flames (flight scene): particleSystems= strengthBase= ...
+#   [ReentryFx] Firefly sparks and smoke started on ghost '...': systems=
+#
+# FAST-LANE CHECKLIST (harness/README.md): FXC-1's answers hold. Budget 1800 s for the modded boot.
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+# =====================================================================================
+description = "AUTHORED 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS): FXC-1's steep Kerbin entry on an install with Firefly, the real probe against its replay at 8 marks with a picture of the smoke trail from 900 m, then the same entry watched at 100x (pictures report-only)."
+instanceProfile = "modded-bluedog"
+tags = ["screenshots", "ghost-visual", "reentry", "part-parity", "modded-bluedog", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+# The fixture's asteroid (as the SMK rig specs and PPS-20c).
+[[fixture.liveState]]
+pid    = 2774188063
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The real leg.
+  { cmd = "MissionMark", args = { label = "fxc1-real" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "395", maxRate = "1" }, expect = "OK", budget = 300 },
+  # The replay: rewind to the launch, reload (PPS-20c's order), the pad host active.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "fxc1-rw1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "fxc1-rw1" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The ghost leg, same clock.
+  { cmd = "MissionMark", args = { label = "fxc1-ghost" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "395", maxRate = "1" }, expect = "OK", budget = 300 },
+  # ---- the third leg: the same near watch at 100x (FXC-1's NEAR GHOSTS AT WARP) ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "fxc1-rw1" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "14", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "latest" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "nearwarp-start" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "330", maxRate = "100" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "nearwarp-end" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# FXC-1's window.
+count = { min = 3, max = 60 }
+
+[expectations.logContracts]
+# The rig finished both legs and wrote the full index; nothing about the pictures is gated.
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[ReentryFx\\] Ghosts draw Firefly's own flames \\(.*\\): particleSystems=[1-9][0-9]* ",
+  # The replayed probe burned with Firefly's flames and trailed its smoke.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[ReentryFx\\] Firefly sparks and smoke started on ghost ",
+  "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] REAL DONE shots=[1-9][0-9]*",
+  "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] GHOST DONE captured=[1-9][0-9]*",
+  "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] index written: Screenshots/fxc1-index\\.fxc\\.json",
+  # The third leg: the dropped booster stays drawn beside the watched probe between 50x and 100x.
+  "(?s)nearwarp-start.*?near ghosts at warp: near=1 limit=3 range=[0-9]+m kept drawn warp=[0-9.]+x",
+]
+forbidden = [
+  "Firefly is installed but its flames cannot be drawn on ghosts",
+  "\\[Parsek\\]\\[WARN\\]\\[FxFlightCompare\\] (real|ghost): ABORT",
+  # One return is real geometry (the booster passes 425 m from the probe at UT 73.5); a strobe
+  # flips back and forth, so a second return is the strobe.
+  "(?s)nearwarp-start.*?near ghosts at warp: near=1 .*?near ghosts at warp: near=0 .*?near ghosts at warp: near=1 .*?near ghosts at warp: near=0 .*?near ghosts at warp: near=1 ",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

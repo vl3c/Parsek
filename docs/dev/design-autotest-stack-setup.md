@@ -505,7 +505,11 @@ and not one, so that no install carries 6 GB of packs and a fix re-flies one gro
   them, so an engine plume picture on it is reference and never judged. The bundled B9PartSwitch
   2.20.0 stays in the zip because the dev install's 2.21.0.4 is newer, and so does `BD_Extras`. Zip
   1.0 GB, 2.6 GB unpacked; its boot is the slowest of all the profiles, so the boot-stall watchdog
-  gives it 600 s to the main menu. Lanes PP-34 and PP-35.
+  gives it 600 s to the main menu. Lanes PP-34 and PP-35. Since 2026-12-24 (todo FIREFLY-ON-GHOSTS)
+  also Firefly 1.0.6 with FireflyAPI 1.0.0.0, zip 1.4 MB, about 2 MB unpacked: the one install with
+  Firefly, chosen because Bluedog's Apollo carries flame shapes made for it. Lanes PP-73 to PP-76.
+  Firefly turns the stock aero FX quality down to 0 there, so a stock reentry fire is not to be
+  photographed on it.
 
 All three provisioned and flown 2026-12-23. The D17 registry dimension stays `modded-compat`'s.
 

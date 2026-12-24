@@ -1,0 +1,96 @@
+schema = 1
+id = "PP-73-firefly-flames-beside-real"
+tier = "operator"
+# =====================================================================================
+# FIREFLY'S FLAMES ON A GHOST BESIDE A REAL SHIP (owner 2026-12-24: "lets build it and see how
+# it behaves, i like the long smoke trails"; todo FIREFLY-ON-GHOSTS,
+# docs/dev/design-part-ghost-parity.md "Firefly's flames on ghosts"), on the one install that
+# has Firefly (harness/provision/profiles/modded-bluedog.toml).
+#
+# WHAT IT DOES. The in-game category `FireflyGhost`, four FLIGHT cells in low Kerbin orbit:
+#   RealShipAndGhostBurnAlike    burns the active Kerbal X through Firefly's own override and
+#                                its ghost through Parsek at the same direction and strength,
+#                                60 m apart, both in one frame: Mach effects, full entry, the
+#                                smoke trail from 900 m;
+#   ApolloPodAndGhostBurnAlike   the same with Bluedog's Apollo pod, which wears a flame shape
+#                                of Firefly's own (an `atmofx_envelope` mesh);
+#   SmokeFollowsTheGhostAndEnds  the smoke travels with the ghost through a jump of the frame,
+#                                is dropped at a restart, dies out after the fire;
+#   FlameShapesAreNotHull        no loaded part's flame shape is drawn as hull on a ghost.
+#
+# READING IT. One line per picture, and the pictures `firefly-<ship|apollo>-<mach|entry|trail>.png`
+# in results/<runId>_shots/ (the real ship on the left, its ghost on the right):
+#   [FireflyGhost] Firefly real beside ghost: subject= shot= strength= state= realLight= ghostLight=
+#     realParticles= ghostParticles=
+# The cells hold the added light within half and double and the particles within 0.7 and 1.4.
+#
+# REACHABILITY OF THE SKIPS. Every cell skips without Firefly, the Apollo cells without Bluedog
+# Design Bureau; this install has both, and the host is in orbit round Kerbin (an atmosphere),
+# where the pod can be spawned beside it. 4 / 0 predicted.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 PP-34's host and steps.
+# 2 the one wait is an explicit-UT WarpToUT on rails (FGV-1's sunlit window). 3 the dwells are
+# the smoke's own life (10 s) and the settling of each picture. 4/5 no burns, no coasts. 6 every
+# step expects OK. 7 one batch, zero recordings. 8 tier operator: its product is pictures a
+# person looks at. 9 flight_efficiency.py after the first green flight.
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+# =====================================================================================
+description = "AUTHORED 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS): the mod Firefly's flames, sparks and smoke on a ghost beside a real ship burning at the same strength, the Kerbal X and Bluedog's Apollo pod in one frame each, the smoke's life on a moving ghost, and no flame shape drawn as hull."
+instanceProfile = "modded-bluedog"
+tags = ["ingame-batch", "ghost-fx", "reentry-fx", "screenshots", "modded-bluedog", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # The spawned pod may not start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "FireflyGhost" }, expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # INTERIM: total= exact, the split regexed until the first flight (4 / 0 predicted).
+  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FireflyGhost scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[ReentryFx\\] Ghosts draw Firefly's own flames \\(.*\\): particleSystems=[1-9][0-9]* ",
+  "\\[FireflyGhost\\] Firefly real beside ghost: subject=ship shot=mach ",
+  "\\[FireflyGhost\\] Firefly real beside ghost: subject=ship shot=entry ",
+  "\\[FireflyGhost\\] Firefly real beside ghost: subject=ship shot=trail ",
+  "\\[FireflyGhost\\] Firefly real beside ghost: subject=apollo shot=entry ",
+  "\\[FireflyGhost\\] Firefly smoke life: burning=[1-9][0-9]* afterMove=[1-9][0-9]* ",
+  "\\[FireflyGhost\\] Firefly flame shapes: part=\\S+ onGhost=[1-9][0-9]* drawnAsHull=0",
+]
+forbidden = [
+  "Firefly is installed but its flames cannot be drawn on ghosts",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

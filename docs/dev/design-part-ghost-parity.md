@@ -5225,6 +5225,47 @@ As built:
   `NearGhostWarpKeepTests`, `NearGhostWatchClockTests` (two ghosts side by side up to 9500 m/s at 40,
   60 and 120 fps), `GhostFireReachTimingTests`.
 
+Firefly's flames on ghosts (built 2026-12-24, todo FIREFLY-ON-GHOSTS; not flown yet, lanes PP-73 to
+PP-76). Owner, 2026-12-24, on the card "Build Firefly's flames for ghosts?": "Flames, sparks and smoke",
+the full version, and in words: "lets build it and see how it behaves, i like the long smoke trails; we
+can remove effects depending on speed of warp if needed; we're limited to 100x max in atmo anyway". It
+replaces the ruling of 2026-12-02 (stock-style flames on ghosts while Firefly draws the real ship)
+wherever the installed Firefly can be used; the stock-style fire stays the fallback.
+
+The rule, as a player meets it: with Firefly installed a ghost burns as a real ship does, in its own
+direction and strength, with the bow shock, streaks, sparks, debris and the smoke that hangs for up to
+10 s behind it. The rules above still say which ghosts: the 4 nearest within about 2.3 km, the faint
+glow beyond, at every warp a ghost is drawn at.
+
+As built:
+- Nothing of Firefly is in Parsek. `FireflyBinding` (`FireflyCompat.cs`) reads the loaded assembly by
+  reflection: its settings, body configs, part colours, loaded shader material and particle prefabs.
+  One missing member refuses the whole binding with its name; there is no half effect.
+- One more partial of the renderer that draws the stock-style sheath (`GhostAeroFxRenderer.Firefly.cs`):
+  same offers, reach, cap of 4, glow and cost line. A ghost that wins a full fire gets a copy of the
+  material, an airstream depth map of its own hull and a command buffer on the flight camera at
+  `AfterForwardAlpha`, where Firefly draws a real vessel's. Every global the shader reads is set before
+  the first draw, so a real ship's buffer and a ghost's cannot leak into each other.
+- Strength (`GhostFireflyFx.TargetStrength`) is Firefly's own sum from stock's scalar BEFORE its clamp:
+  stock lets it go down to -0.2 in thin air and Firefly's dynamic pressure term cancels exactly that. A
+  clamped scalar would light every ghost above Mach 2.5 at a fifth of full strength. It is smoothed as
+  on a real vessel, two steps a frame, and carried across a seam hand-over.
+- Smoke and sparks live in a frame that travels with the ghost and never turns. Firefly itself runs
+  them in the world and adds the vessel's speed against the active one, which holds only while nothing
+  but the origin moves; a ghost also moves by warp, by jumps and by origin shifts. The picture is the
+  same and no particle is moved by hand. After the fire the smoke goes on following the ghost until the
+  last puff is gone; a jump in time, a loop starting over or a hidden ghost drops it at once.
+- Meshes come from the ghost as drawn, and a mesh that is hidden, shown or folded out makes the buffer
+  be recorded again (`FoldVisibility`). Parts Firefly leaves bare (parachutes, decals, radial drills,
+  a wheel's flare) stay bare; `GhostPartTag` carries the part's name for that and for per-part colours.
+- Flame shapes (`atmofx_envelope`), which Firefly hides on a real vessel: a ghost was built from the
+  part prefab with them on, a second hull on the shuttles and Bluedog's Apollo. They are hidden on
+  every ghost and only the flames use them.
+- Warp. Nothing is dropped with speed yet; the owner allows it if the flights ask for it. PP-74's third
+  leg watches an entry at 100x, the most the atmosphere allows.
+- Tests: `GhostFireflyFxTests` (the numbers, the refusal of a changed Firefly, the picture measure), the
+  in-game categories `FireflyGhost` (4) and `FireflyGhostCost` (1).
+
 Condensation as built (2026-11-28, branch `p9-condensation`, no flight; xUnit
 `GhostAeroCondensationTests`). The white condensation of a fast craft in dense air needed no new
 draw path: Y1 already draws it.
