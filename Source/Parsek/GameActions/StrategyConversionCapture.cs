@@ -27,6 +27,10 @@ namespace Parsek
         /// repair: one debit, one row per destroyed building). Null takes the query's cause.
         /// </summary>
         public string Cause;
+
+        /// <summary>A mod's correction of the award in <see cref="Cause"/> or the query's cause
+        /// (<see cref="GameAction.AwardCorrection"/>), not a strategy's share.</summary>
+        public bool IsAwardCorrection;
     }
 
     /// <summary>
@@ -472,6 +476,31 @@ namespace Parsek
             }
 
             return legs;
+        }
+
+        /// <summary>
+        /// Pure: the legs of a query whose own science input is a mod's correction of the award
+        /// being paid (<see cref="ConversionCauseScope.IsCorrection"/>). The recorder files no
+        /// ScienceChanged event for it, so one science leg carries all of the pool's move: the
+        /// input and whatever a strategy added to it. Legs of other currencies are kept.
+        /// </summary>
+        internal static List<StrategyConversionLeg> WithAwardCorrection(
+            List<StrategyConversionLeg> legs, StrategyConversionQuery q)
+        {
+            var result = new List<StrategyConversionLeg>();
+            double moved = q.InputScience + q.DeltaScience;
+            if (System.Math.Abs(moved) >= MinCaptureMagnitude)
+                result.Add(new StrategyConversionLeg
+                {
+                    Currency = StrategyConversionCurrency.Science,
+                    Delta = moved,
+                    IsAwardCorrection = true
+                });
+            if (legs != null)
+                for (int i = 0; i < legs.Count; i++)
+                    if (legs[i].Currency != StrategyConversionCurrency.Science)
+                        result.Add(legs[i]);
+            return result;
         }
 
         /// <summary>

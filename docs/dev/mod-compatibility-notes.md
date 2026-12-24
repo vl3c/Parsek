@@ -76,9 +76,9 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
   move. Parsek reads the spawn points (`LiveHomeSpaceCenter`).
 - **Opening a site is paid as a cheat.** Kerbal Konstructs charges `OpenCost` with
   `Funding.AddFunds(-cost, TransactionReasons.Cheating)`. Parsek files that as a pink Cheat row, which
-  a rewind keeps, while the mod's own record of the open site rolls back with the save: after a rewind
-  to before the purchase the site is closed and opening it again is paid a second time (todo
-  KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND). Sandbox games and sites with cost 0 are not affected.
+  a rewind keeps and charges again at its date. The site itself stays open through a rewind: the mod
+  reads its scenario node only on the first load after the main menu (`KerbalKonstructsSettings.OnLoad`
+  returns while `KerbalKonstructs.gameTime` is set). So it is paid once, and is open a little early.
 - **Hangars are not supported** (owner ruling 2026-12-16): a stored ship leaves the world without an
   event Parsek could record.
 
@@ -147,9 +147,9 @@ itself is refused the same way. If a load still happens, `GhostVesselLoadedInert
 the part, turns off its colliders and renderers. Not checked on a modded install yet.
 
 ## CustomBarnKit
-CustomBarnKit modifies facility upgrade costs and tier counts. Parsek's FacilitiesModule stores facility levels as integers from KSP's normalized values. The dynamic slot limit mapping in LedgerOrchestrator assumes stock 3-tier progression (levels 0/1/2). CustomBarnKit compatibility requires verifying that the normalized-to-integer level conversion still produces correct values with non-standard tier counts.
+CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. The Mission Control and Administration slot limits still read the 1..3 tier.
 
-**Status:** Not tried in game. Guarded since 1.0.6 (2026-12-22): on a building without three levels a recalculation never undoes a paid level (`FacilityStatePatcher`). Left: a level bought later on the timeline does not come back by itself after a rewind on such a building.
+**Status:** Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`); not run in the game.
 
 ## Strategia
 Strategia completely replaces the stock strategy system. StrategiesModule tracks strategy activate/deactivate actions and applies contract reward transforms. If Strategia uses different strategy IDs or transform mechanics, the module may produce incorrect results.
@@ -343,7 +343,7 @@ Not replayed: the needles and rotors of `DMEnviroSensor` (a live sensor value); 
 
 Known conflicts, both outside Parsek: CKAN marks the mod as conflicting with ForScience; and its soil moisture sensor is reported to crash the VAB with KSPCommunityFixes 1.41.x (the getter above).
 
-Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. Its asteroid science correction is booked, untagged (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED).
+Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. For recovered asteroid science the mod replaces what stock paid with its own figure (`DMRecoveryWatcher.RecoveryWatcher`, more or less science). `Patches/DMagicScienceCorrectionPatch.cs` names the subject around that call, so the correction is a row of the same flight, bound to the award: it shrinks or goes with it (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED, `ScienceAwardCorrectionTests`).
 
 **Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-27, run `2026-12-22_0423`), and PP-26 (run `2026-12-22_0358`) finds no difference on the stowed parts. The mod runs there beside KSPCommunityFixes 1.41.1.
 
