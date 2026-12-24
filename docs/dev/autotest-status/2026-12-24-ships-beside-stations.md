@@ -5,3 +5,6 @@
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | LSD-24-looped-ship-docked-and-leaving | operator by the calibration discipline (stock-minimal, `minmus-station-recorded`; tag `pending-flight`) | **RED ONCE BY ITS OWN DRIVE, CORRECTED, TO FLY AGAIN** (todo LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH). The looped flight to the station round Minmus, watched from it: `docked hold start` at 2.97 m from the port, held 40 s, `docked hold end`, `station leave turned round: ... stretch=279579.93..279595.09` and `station leave drawn beside the live station`. Expected wall about 5 min. | D14 minmus, sandbox, scene-flight |
+| LSD-14 (as committed) | operator | **GREEN 2026-12-24_2322 at e1794d4bf** (281 s): the docked hold in a round trip. | unchanged |
+| IR-17 (as committed) | operator | **GREEN 2026-12-24_2326 at e1794d4bf** (200 s): two deliveries round Minmus with the ship held on the port. | unchanged |
+| LSD-1-looped-dock-live-station | operator | **RED 2026-12-24_2330 by its new map check alone, corrected, to fly again**: the dock (2.94 m) and the docked hold were right. The check wanted no ghost map vessel after the dock; the docked ship keeps one with its icon hidden, and the flight's probe, left in its own orbit, keeps its icon (`DockedHoldTests.Lane_Lsd1_TheMapKeepsOnlyTheProbeLeftInOrbit`). | unchanged |

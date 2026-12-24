@@ -186,6 +186,21 @@ namespace Parsek.Tests.LoopRules
             Assert.Contains(patterns, p => p.Contains("docked hold start") && p.Contains("offset=2\\.9") && offset.magnitude >= 2.9 && offset.magnitude < 3.0);
         }
 
+        // Lane LSD-1's map check flown dry: while the ship is docked the map keeps the icon of the probe it left in orbit, and
+        // no other.
+        [Fact]
+        public void Lane_Lsd1_TheMapKeepsOnlyTheProbeLeftInOrbit()
+        {
+            LoopFlight f = LoopFlight.Fixture(world, "bdock-relative-recorded", "55111233").Loop();
+            LoopStationApproachPlan plan = f.Unit.StationApproach;
+            double dock = RuleAudit.Run(f, 1).Rows.First(r => r.Event.Kind == LoopEventKind.Dock).LiveUT;
+            var probe = new ReplayProbe(f);
+            Assert.True(probe.Map(plan.CarrierIndex, dock - 1.0, out _));
+            for (double after = 0.2; after < 3.0; after += 0.4)
+                Assert.Equal("58843aab", Assert.Single(f.Unit.MemberIndices.Where(i => probe.Map(i, dock + after, out _))
+                    .Select(i => f.Committed[i].RecordingId.Substring(0, 8))));
+        }
+
         // On the map the ship is not drawn while docked: the live station has its own icon there.
         [Fact]
         public void TheMap_ShowsNoDockedShip()
