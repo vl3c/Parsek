@@ -175,9 +175,7 @@ namespace Parsek.Tests
                 dry.Near = ut => events.Any(e => Math.Abs(e - ut) < 60.0) ? ShipsNear(m.World, probe, m.Committed, dry.Loaded, ut) : Enumerable.Empty<string>();
                 dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to
                     && RouteStore.CommittedRoutes[0].Stops.Any(x => x.Endpoint.VesselPersistentId == d.Event.StationPid && dry.Env.Pid(x.Endpoint) == dry.Loaded)
-                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => "dock reached: member=#" + d.Event.Member.ToString(IC) + " \"ship\" cycle="
-                        + d.Launch.ToString(IC) + " mode=" + drawn.Unit.StationApproachOf(d.Event.Member).Mode + " origin=window-end dockUT=" + d.Event.UT.ToString("F2", IC)
-                        + " positionUT=0 ghostToStation=" + (d.MissMeters + d.Event.StationDistance).ToString("F2", IC) + "m recorded=" + d.Event.StationDistance.ToString("F2", IC) + "m ");
+                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => RouteLaneDryFlight.DockLine(d, drawn.Unit));
                 dry.Env.Install();
                 dry.Fly(steps);
                 return string.Join("\n", lines) + "\n";

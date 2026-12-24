@@ -14,14 +14,16 @@ namespace Parsek
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, MissionRelaunchSchedule schedule)
         {
+            // The ramp lies on one side of the wait: across it the clock would read the launch before it has waited.
+            LowOrbitWait wait = (schedule.LadderGrid as LowOrbitMeeting)?.LowOrbit;
+            if (plan != null && wait != null)
+                plan.RampStartUT = Math.Max(plan.RampStartUT, wait.LeaveUT);
             if (plan == null || plan.AsRecorded || !stationLock.HaveMeeting || !(bodyInfo is IStationGeometrySource source)
                 || !windows.TryGetValue(plan.CarrierIndex, out GhostPlaybackLogic.LoopUnit.MemberWindow window))
                 return;
             TrajectoryMath.BoundaryFrame.BodyRotation? body = source.BodyRotationOf(stationLock.Meeting.BodyName);
             // The low orbit a launch is turned in stays as it was flown.
-            double fromUT = window.StartUT;
-            if (schedule.LadderGrid is LowOrbitLaunch low)
-                fromUT = Math.Max(fromUT, low.LowOrbit.LeaveUT);
+            double fromUT = wait != null ? Math.Max(window.StartUT, wait.LeaveUT) : window.StartUT;
             string reason = "the body is not known";
             if (body.HasValue)
                 plan.Coast = StationApproachCoast.TryBuild(
