@@ -1,0 +1,5577 @@
+version = 2
+recordingSchemaGeneration = 4
+recordingId = b6e30ff8b2b546369dd60ed0c86882ca
+sidecarEpoch = 1
+sectionAuthoritative = True
+PART_EVENT
+{
+	ut = 72359525.327050388
+	pid = 3649531525
+	type = 6
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359621.6270303
+	pid = 3331952099
+	type = 36
+	part = HighGainAntenna5.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359621.6270303
+	pid = 4183879789
+	type = 36
+	part = HighGainAntenna5.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359689.44701615
+	pid = 3649531525
+	type = 5
+	part = liquidEngine2-2.v2
+	value = 0.001094732
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359689.467016146
+	pid = 3649531525
+	type = 6
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359689.487016141
+	pid = 3649531525
+	type = 5
+	part = liquidEngine2-2.v2
+	value = 0.00251947436
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359689.507016137
+	pid = 3649531525
+	type = 6
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359689.587016121
+	pid = 3649531525
+	type = 5
+	part = liquidEngine2-2.v2
+	value = 0.00574653
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359689.627016112
+	pid = 3649531525
+	type = 6
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359689.647016108
+	pid = 3649531525
+	type = 5
+	part = liquidEngine2-2.v2
+	value = 0.007730175
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359690.007016033
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.0587946475
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359690.407015949
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.007128122
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359690.467015937
+	pid = 3649531525
+	type = 6
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359690.6270159
+	pid = 3649531525
+	type = 5
+	part = liquidEngine2-2.v2
+	value = 0.006410094
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359690.6470159
+	pid = 3649531525
+	type = 6
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359691.007015824
+	pid = 3649531525
+	type = 5
+	part = liquidEngine2-2.v2
+	value = 0.00963261351
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359691.287015766
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.0682051
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359691.407015741
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.134967387
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359691.50701572
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.187779516
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359691.6270157
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.246440545
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359691.74701567
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.302735239
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359691.867015645
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.353588253
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359692.0470156
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.4043116
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359692.5870155
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.455557376
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359696.687014639
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.5061122
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359703.747013167
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.556165457
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359709.967011869
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.6065787
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359713.407011151
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.6571611
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359714.427010939
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.707798839
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359715.267010763
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.758556843
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359715.867010638
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.8085795
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359717.24701035
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.858857751
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359720.3870097
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.467008427
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.467008427
+	pid = 3838195362
+	type = 18
+	part = RCSBlock.v2
+	value = 0.00772501342
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.467008427
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.467008427
+	pid = 3393134840
+	type = 18
+	part = RCSBlock.v2
+	value = 0.007488763
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.467008427
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.467008427
+	pid = 2097602476
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0133790607
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.467008427
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.467008427
+	pid = 118622775
+	type = 18
+	part = RCSBlock.v2
+	value = 0.007983811
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.487008423
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 56
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.487008423
+	pid = 2553040170
+	type = 18
+	part = mk1-3pod
+	value = 0.0253668837
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.487008423
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.507008418
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 60
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.507008418
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.527008414
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.527008414
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.527008414
+	pid = 3980191006
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0159040522
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.54700841
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.54700841
+	pid = 860613904
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0167870857
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.5870084
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.5870084
+	pid = 1765660080
+	type = 18
+	part = RCSBlock.v2
+	value = 0.01739903
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.6070084
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.6070084
+	pid = 2023666243
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0186299384
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.687008381
+	pid = 2553040170
+	type = 20
+	part = mk1-3pod
+	value = 0.0770395249
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.727008373
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.05
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.927008331
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 252
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.927008331
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 14
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.927008331
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 11
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.927008331
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 13
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.927008331
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 7
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.927008331
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 13
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.927008331
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 11
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.927008331
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 14
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359726.927008331
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 7
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.147008285
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 204
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.147008285
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.147008285
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.147008285
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.147008285
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.147008285
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.147008285
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.147008285
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.147008285
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.227008268
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 207
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.227008268
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 11
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.227008268
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 13
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.227008268
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 7
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.227008268
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 11
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.227008268
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 14
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.227008268
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 7
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.227008268
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 13
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.247008264
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 14
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.387008235
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 195
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.387008235
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.387008235
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.387008235
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.387008235
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.387008235
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.387008235
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.387008235
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.407008231
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359727.927008122
+	pid = 2553040170
+	type = 20
+	part = mk1-3pod
+	value = 0.0268526487
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.0470081
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.0670081
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 67
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.0670081
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 4
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.0670081
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.0670081
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 8
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.0670081
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 4
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.0670081
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 8
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.107008085
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.107008085
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.22700806
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.307008043
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 195
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.307008043
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.787007943
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359728.887007922
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.0270079
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 193
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.167007864
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.247007847
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.868862033
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.267007843
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 195
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.307007834
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 243
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.307007834
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 3
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.307007834
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 3
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.307007834
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 3
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.307007834
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 13
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.307007834
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 11
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.32700783
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 4
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.32700783
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 8
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.32700783
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 14
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.347007826
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 11
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.367007822
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 251
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.407007813
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.8100972
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.4470078
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.7485116
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.4870078
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.6819241
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.4870078
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.4870078
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.4870078
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 4
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.4870078
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 8
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.4870078
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.5070078
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.527007788
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.616055548
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.527007788
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 59
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.527007788
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.527007788
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.527007788
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.527007788
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 13
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.527007788
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.527007788
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.547007784
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.547007784
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.56700778
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.552239835
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.607007772
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.4914863
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.647007763
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.434572965
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.687007755
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.3817819
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.687007755
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 51
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.707007751
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 59
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.707007751
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 11
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.707007751
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 7
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.707007751
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 11
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.707007751
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 14
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.727007747
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 63
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.727007747
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 7
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.727007747
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 13
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.747007743
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.3104207
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.787007734
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.787007734
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.80700773
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.248269185
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.867007717
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.194842368
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.867007717
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.867007717
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.867007717
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.867007717
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.887007713
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 60
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.887007713
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.887007713
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.9470077
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.136141524
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.9470077
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 3
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.9470077
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 7
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.9470077
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 11
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.9470077
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 7
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.9670077
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 252
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.9670077
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 13
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.9670077
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 14
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.987007692
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 14
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359729.987007692
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 13
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.04700768
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.08083148
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.107007667
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 193
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.107007667
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.107007667
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.107007667
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.107007667
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.127007663
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 195
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.127007663
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 9
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.127007663
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.127007663
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 6
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.127007663
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.127007663
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 10
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.127007663
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 5
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.207007647
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.0273294356
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.8870075
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.9270075
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 193
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.9270075
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.9270075
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 4
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.947007492
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 8
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.947007492
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 8
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.967007488
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 4
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359730.987007484
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.00700748
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.07874427
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.047007471
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.127007455
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 192
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.327007413
+	pid = 1765660080
+	type = 19
+	part = RCSBlock.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.347007409
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.131316423
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.3670074
+	pid = 2023666243
+	type = 19
+	part = RCSBlock.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.427007392
+	pid = 860613904
+	type = 19
+	part = RCSBlock.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.427007392
+	pid = 3980191006
+	type = 19
+	part = RCSBlock.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.507007375
+	pid = 2553040170
+	type = 19
+	part = mk1-3pod
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.707007334
+	pid = 3838195362
+	type = 19
+	part = RCSBlock.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.707007334
+	pid = 3393134840
+	type = 19
+	part = RCSBlock.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.707007334
+	pid = 2097602476
+	type = 19
+	part = RCSBlock.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359731.707007334
+	pid = 118622775
+	type = 19
+	part = RCSBlock.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359732.047007263
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.1816724
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359736.527006328
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.131617233
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359739.387005731
+	pid = 3649531525
+	type = 7
+	part = liquidEngine2-2.v2
+	value = 0.118827842
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.187005356
+	pid = 3649531525
+	type = 6
+	part = liquidEngine2-2.v2
+	value = 0
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 2553040170
+	type = 48
+	part = mk1-3pod
+	value = 12
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 2553040170
+	type = 18
+	part = mk1-3pod
+	value = 0.0479745865
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 1765660080
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 1765660080
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0236263033
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 3838195362
+	type = 48
+	part = RCSBlock.v2
+	value = 8
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 3838195362
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0144738723
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 2023666243
+	type = 48
+	part = RCSBlock.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 2023666243
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0236222968
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 3393134840
+	type = 48
+	part = RCSBlock.v2
+	value = 4
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 3393134840
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0153004145
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 860613904
+	type = 48
+	part = RCSBlock.v2
+	value = 1
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 860613904
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0236199237
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 2097602476
+	type = 48
+	part = RCSBlock.v2
+	value = 8
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 2097602476
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0198463984
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 3980191006
+	type = 48
+	part = RCSBlock.v2
+	value = 2
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 3980191006
+	type = 18
+	part = RCSBlock.v2
+	value = 0.0236237664
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 118622775
+	type = 48
+	part = RCSBlock.v2
+	value = 4
+	midx = 0
+}
+PART_EVENT
+{
+	ut = 72359741.727005243
+	pid = 118622775
+	type = 18
+	part = RCSBlock.v2
+	value = 0.01893393
+	midx = 0
+}
+TRACK_SECTION
+{
+	env = 0
+	ref = 0
+	startUT = 72359525.327050388
+	endUT = 72359741.807005227
+	sampleRate = 0.8869181
+	minAlt = 2377.19556
+	maxAlt = 49990.1563
+	POINT
+	{
+		ut = 72359525.327050388
+		lat = -0.654296283743266
+		lon = 90.028832705122582
+		alt = 49990.156492826063
+		rotX = -0.672769
+		rotY = -0.5689641
+		rotZ = 0.222073644
+		rotW = -0.41754663
+		body = Duna
+		velX = -799.6994
+		velY = 3.56582546
+		velZ = -458.555634
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359525.547050342
+		lat = -0.65428541590937062
+		lon = 90.058712157041
+		alt = 49927.546003247611
+		rotX = -0.6728452
+		rotY = -0.568911731
+		rotZ = 0.221848875
+		rotW = -0.417614728
+		body = Duna
+		velX = -799.6194
+		velY = 3.571357
+		velZ = -458.995178
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359525.7670503
+		lat = -0.65427435166187564
+		lon = 90.088602133747969
+		alt = 49864.937858595164
+		rotX = -0.67292124
+		rotY = -0.5688593
+		rotZ = 0.221624032
+		rotW = -0.417682976
+		body = Duna
+		velX = -799.539
+		velY = 3.57689023
+		velZ = -459.434845
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359525.98705025
+		lat = -0.65426309091836921
+		lon = 90.118502640238745
+		alt = 49802.332078517531
+		rotX = -0.672997236
+		rotY = -0.5688067
+		rotZ = 0.221399233
+		rotW = -0.4177513
+		body = Duna
+		velX = -799.458435
+		velY = 3.582425
+		velZ = -459.8746
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359526.2070502
+		lat = -0.65425163332534642
+		lon = 90.1484136812094
+		alt = 49739.728682166489
+		rotX = -0.673073232
+		rotY = -0.568754137
+		rotZ = 0.2211743
+		rotW = -0.41781953
+		body = Duna
+		velX = -799.377563
+		velY = 3.587962
+		velZ = -460.314484
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359526.427050158
+		lat = -0.65423997879652251
+		lon = 90.1783352617303
+		alt = 49677.127689305285
+		rotX = -0.6731491
+		rotY = -0.5687017
+		rotZ = 0.220949367
+		rotW = -0.417887747
+		body = Duna
+		velX = -799.296448
+		velY = 3.59350061
+		velZ = -460.754456
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359526.647050112
+		lat = -0.65422812707872
+		lon = 90.208267386524057
+		alt = 49614.5291194247
+		rotX = -0.673225
+		rotY = -0.568649054
+		rotZ = 0.220724314
+		rotW = -0.417956084
+		body = Duna
+		velX = -799.215
+		velY = 3.59904075
+		velZ = -461.19455
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359526.867050067
+		lat = -0.65421607799811
+		lon = 90.23821006041689
+		alt = 49551.932991854323
+		rotX = -0.6733007
+		rotY = -0.5685965
+		rotZ = 0.220499158
+		rotW = -0.4180245
+		body = Duna
+		velX = -799.133362
+		velY = 3.60458279
+		velZ = -461.634766
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359527.087050021
+		lat = -0.65420383139051863
+		lon = 90.268163288268966
+		alt = 49489.339326390822
+		rotX = -0.6733765
+		rotY = -0.568543851
+		rotZ = 0.220274061
+		rotW = -0.4180928
+		body = Duna
+		velX = -799.051453
+		velY = 3.61012673
+		velZ = -462.075073
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359527.307049975
+		lat = -0.6541913870144378
+		lon = 90.2981270748627
+		alt = 49426.748142629222
+		rotX = -0.6734521
+		rotY = -0.568491161
+		rotZ = 0.22004889
+		rotW = -0.418161184
+		body = Duna
+		velX = -798.969238
+		velY = 3.61567235
+		velZ = -462.5155
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359527.527049929
+		lat = -0.65417874465925552
+		lon = 90.328101424955378
+		alt = 49364.159460117866
+		rotX = -0.6735276
+		rotY = -0.56843853
+		rotZ = 0.2198236
+		rotW = -0.4182297
+		body = Duna
+		velX = -798.8868
+		velY = 3.62121964
+		velZ = -462.956024
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359527.747049883
+		lat = -0.654165904216949
+		lon = 90.358086343290566
+		alt = 49301.57329920202
+		rotX = -0.673603
+		rotY = -0.568385839
+		rotZ = 0.219598308
+		rotW = -0.4182981
+		body = Duna
+		velX = -798.8041
+		velY = 3.62676859
+		velZ = -463.396667
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359527.967049837
+		lat = -0.65415286538245054
+		lon = 90.3880818344009
+		alt = 49238.989679408551
+		rotX = -0.673678458
+		rotY = -0.568333
+		rotZ = 0.219372958
+		rotW = -0.418366551
+		body = Duna
+		velX = -798.721069
+		velY = 3.63231945
+		velZ = -463.837433
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359528.187049791
+		lat = -0.65413962806146841
+		lon = 90.418087903145874
+		alt = 49176.408620766015
+		rotX = -0.673753738
+		rotY = -0.568280339
+		rotZ = 0.219147548
+		rotW = -0.418435037
+		body = Duna
+		velX = -798.637756
+		velY = 3.637872
+		velZ = -464.278259
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359528.847049654
+		lat = -0.65409872297650129
+		lon = 90.508169620811216
+		alt = 48988.681013813941
+		rotX = -0.673979461
+		rotY = -0.56812185
+		rotZ = 0.218470961
+		rotW = -0.418640584
+		body = Duna
+		velX = -798.3863
+		velY = 3.65454
+		velZ = -465.601471
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359529.067049608
+		lat = -0.65408468961735855
+		lon = 90.538218045801841
+		alt = 48926.110401862068
+		rotX = -0.6740546
+		rotY = -0.5680688
+		rotZ = 0.2182453
+		rotW = -0.4187092
+		body = Duna
+		velX = -798.3019
+		velY = 3.66009951
+		velZ = -466.042725
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359529.287049562
+		lat = -0.654070456728293
+		lon = 90.568277071199432
+		alt = 48863.542452132213
+		rotX = -0.674129665
+		rotY = -0.5680158
+		rotZ = 0.2180196
+		rotW = -0.4187778
+		body = Duna
+		velX = -798.2172
+		velY = 3.66566062
+		velZ = -466.4841
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359529.507049516
+		lat = -0.65405602413802422
+		lon = 90.598346701528683
+		alt = 48800.977185076161
+		rotX = -0.674204648
+		rotY = -0.5679629
+		rotZ = 0.217793882
+		rotW = -0.418846339
+		body = Duna
+		velX = -798.1323
+		velY = 3.6712234
+		velZ = -466.9256
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359529.72704947
+		lat = -0.654041391618319
+		lon = 90.628426941188167
+		alt = 48738.414621683012
+		rotX = -0.6742795
+		rotY = -0.56791
+		rotZ = 0.217568025
+		rotW = -0.4189149
+		body = Duna
+		velX = -798.0471
+		velY = 3.676788
+		velZ = -467.367157
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359529.947049424
+		lat = -0.65402655900252571
+		lon = 90.658517794645618
+		alt = 48675.854782392795
+		rotX = -0.6743543
+		rotY = -0.567856967
+		rotZ = 0.2173421
+		rotW = -0.418983728
+		body = Duna
+		velX = -797.9616
+		velY = 3.68235421
+		velZ = -467.808868
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359530.167049378
+		lat = -0.65401152606808988
+		lon = 90.688619266269015
+		alt = 48613.2976875364
+		rotX = -0.67442894
+		rotY = -0.567804039
+		rotZ = 0.217116222
+		rotW = -0.4190524
+		body = Duna
+		velX = -797.875854
+		velY = 3.68792224
+		velZ = -468.250641
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359530.387049332
+		lat = -0.65399629268871751
+		lon = 90.718731360423334
+		alt = 48550.743358348904
+		rotX = -0.6745037
+		rotY = -0.5677509
+		rotZ = 0.216890141
+		rotW = -0.4191211
+		body = Duna
+		velX = -797.789734
+		velY = 3.693492
+		velZ = -468.692535
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359530.607049286
+		lat = -0.653980858616213
+		lon = 90.748854081389226
+		alt = 48488.19181542407
+		rotX = -0.6745784
+		rotY = -0.5676977
+		rotZ = 0.2166641
+		rotW = -0.41918993
+		body = Duna
+		velX = -797.7034
+		velY = 3.699063
+		velZ = -469.134521
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359530.82704924
+		lat = -0.65396522370198384
+		lon = 90.7789874335875
+		alt = 48425.643079753558
+		rotX = -0.6746529
+		rotY = -0.567644536
+		rotZ = 0.216437966
+		rotW = -0.419258624
+		body = Duna
+		velX = -797.61676
+		velY = 3.704636
+		velZ = -469.5766
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359531.0470492
+		lat = -0.65394938767177357
+		lon = 90.809131421134978
+		alt = 48363.097172078269
+		rotX = -0.6747275
+		rotY = -0.5675914
+		rotZ = 0.216211751
+		rotW = -0.419327378
+		body = Duna
+		velX = -797.529846
+		velY = 3.7102108
+		velZ = -470.018768
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359531.267049149
+		lat = -0.65393335036028744
+		lon = 90.839286048401959
+		alt = 48300.55411366804
+		rotX = -0.674802
+		rotY = -0.5675382
+		rotZ = 0.215985522
+		rotW = -0.419396162
+		body = Duna
+		velX = -797.4427
+		velY = 3.71578717
+		velZ = -470.46106
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359531.4870491
+		lat = -0.65391711158863852
+		lon = 90.869451319600884
+		alt = 48238.01392534998
+		rotX = -0.674876332
+		rotY = -0.567485
+		rotZ = 0.2157593
+		rotW = -0.419465
+		body = Duna
+		velX = -797.355164
+		velY = 3.72136521
+		velZ = -470.903442
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359531.707049057
+		lat = -0.65390067116230965
+		lon = 90.899627238773746
+		alt = 48175.476628844219
+		rotX = -0.6749507
+		rotY = -0.5674316
+		rotZ = 0.2155329
+		rotW = -0.419533938
+		body = Duna
+		velX = -797.2674
+		velY = 3.726945
+		velZ = -471.345917
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359534.727048427
+		lat = -0.65365449915492113
+		lon = 91.314938785785671
+		alt = 47317.313799767348
+		rotX = -0.675964
+		rotY = -0.56669724
+		rotZ = 0.212420091
+		rotW = -0.420481622
+		body = Duna
+		velX = -796.032654
+		velY = 3.80370355
+		velZ = -477.429443
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359537.7470478
+		lat = -0.65336977707837363
+		lon = 91.732267539984861
+		alt = 46459.756734990689
+		rotX = -0.6769649
+		rotY = -0.5659564
+		rotZ = 0.209296972
+		rotW = -0.4214343
+		body = Duna
+		velX = -794.7402
+		velY = 3.88075829
+		velZ = -483.5293
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359540.767047167
+		lat = -0.65304599193199786
+		lon = 92.1516219107968
+		alt = 45602.865546320332
+		rotX = -0.6779527
+		rotY = -0.5652096
+		rotZ = 0.20616366
+		rotW = -0.422391921
+		body = Duna
+		velX = -793.3862
+		velY = 3.95809031
+		velZ = -489.64325
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359543.787046537
+		lat = -0.65268262977388858
+		lon = 92.573008843022777
+		alt = 44746.703265160555
+		rotX = -0.6789278
+		rotY = -0.564456046
+		rotZ = 0.203020319
+		rotW = -0.423354834
+		body = Duna
+		velX = -791.9684
+		velY = 4.03568554
+		velZ = -495.769653
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359546.8070459
+		lat = -0.65227917496239263
+		lon = 92.996434391015711
+		alt = 43891.334498049051
+		rotX = -0.679889858
+		rotY = -0.563695431
+		rotZ = 0.199867457
+		rotW = -0.424323529
+		body = Duna
+		velX = -790.4848
+		velY = 4.11353254
+		velZ = -501.907349
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359549.827045277
+		lat = -0.65183511125914173
+		lon = 93.421903945193776
+		alt = 43036.824849495955
+		rotX = -0.6808384
+		rotY = -0.562927842
+		rotZ = 0.196705163
+		rotW = -0.4252981
+		body = Duna
+		velX = -788.934143
+		velY = 4.19162226
+		velZ = -508.0553
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359552.847044647
+		lat = -0.65134992189986407
+		lon = 93.849422143885192
+		alt = 42183.241000050388
+		rotX = -0.681773663
+		rotY = -0.5621521
+		rotZ = 0.1935345
+		rotW = -0.426279515
+		body = Duna
+		velX = -787.3143
+		velY = 4.26993942
+		velZ = -514.2119
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359555.867044017
+		lat = -0.65082309104215808
+		lon = 94.278991882811084
+		alt = 41330.652516860515
+		rotX = -0.6826947
+		rotY = -0.561367452
+		rotZ = 0.190356568
+		rotW = -0.42726925
+		body = Duna
+		velX = -785.62
+		velY = 4.34845352
+		velZ = -520.373657
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359558.887043387
+		lat = -0.6502541077960885
+		lon = 94.710612597549513
+		alt = 40479.1348864389
+		rotX = -0.683601439
+		rotY = -0.560573
+		rotZ = 0.187172964
+		rotW = -0.428268
+		body = Duna
+		velX = -783.8445
+		velY = 4.42712164
+		velZ = -526.5357
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359561.907042757
+		lat = -0.64964246658135028
+		lon = 95.144280589282218
+		alt = 39628.768349556951
+		rotX = -0.684493244
+		rotY = -0.5597677
+		rotZ = 0.183984876
+		rotW = -0.429277
+		body = Duna
+		velX = -781.9832
+		velY = 4.5059123
+		velZ = -532.6945
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359564.927042127
+		lat = -0.6489876680297989
+		lon = 95.579989741750254
+		alt = 38779.636077149713
+		rotX = -0.685369849
+		rotY = -0.558950365
+		rotZ = 0.180793971
+		rotW = -0.430297971
+		body = Duna
+		velX = -780.032
+		velY = 4.584794
+		velZ = -538.846741
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359567.9470415
+		lat = -0.64828922020960122
+		lon = 96.017731476274491
+		alt = 37931.823894149042
+		rotX = -0.6862308
+		rotY = -0.5581194
+		rotZ = 0.177602351
+		rotW = -0.43133232
+		body = Duna
+		velX = -777.9865
+		velY = 4.663734
+		velZ = -544.988953
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359570.967040867
+		lat = -0.64754663999397022
+		lon = 96.4574946339619
+		alt = 37085.4201335368
+		rotX = -0.6870753
+		rotY = -0.557273448
+		rotZ = 0.174411759
+		rotW = -0.432382256
+		body = Duna
+		velX = -775.8426
+		velY = 4.742697
+		velZ = -551.1174
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359573.987040237
+		lat = -0.64675945489963094
+		lon = 96.899265281588313
+		alt = 36240.515608585905
+		rotX = -0.6879032
+		rotY = -0.5564107
+		rotZ = 0.171224773
+		rotW = -0.433449656
+		body = Duna
+		velX = -773.595459
+		velY = 4.821644
+		velZ = -557.2279
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359577.0070396
+		lat = -0.64592720505929435
+		lon = 97.343026401153111
+		alt = 35397.203777060087
+		rotX = -0.688713849
+		rotY = -0.555529
+		rotZ = 0.168044224
+		rotW = -0.434536636
+		body = Duna
+		velX = -771.24
+		velY = 4.900532
+		velZ = -563.31604
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359580.027038977
+		lat = -0.64504944559120314
+		lon = 97.788757458657429
+		alt = 34555.581073927344
+		rotX = -0.6895066
+		rotY = -0.554626763
+		rotZ = 0.164872348
+		rotW = -0.435645431
+		body = Duna
+		velX = -768.7707
+		velY = 4.97931147
+		velZ = -569.376648
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359583.047038347
+		lat = -0.64412574741218975
+		lon = 98.236435058221488
+		alt = 33715.745175608783
+		rotX = -0.6902815
+		rotY = -0.553701639
+		rotZ = 0.161711767
+		rotW = -0.4367784
+		body = Duna
+		velX = -766.1856
+		velY = 5.057957
+		velZ = -575.4073
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359586.067037717
+		lat = -0.64315569372297055
+		lon = 98.6860348913145
+		alt = 32877.791062910052
+		rotX = -0.6910376
+		rotY = -0.5527517
+		rotZ = 0.158565626
+		rotW = -0.437937975
+		body = Duna
+		velX = -763.483337
+		velY = 5.136444
+		velZ = -581.4057
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359589.087037086
+		lat = -0.6421388862331785
+		lon = 99.13752956184814
+		alt = 32041.814856017183
+		rotX = -0.6917748
+		rotY = -0.5517749
+		rotZ = 0.15543595
+		rotW = -0.4391263
+		body = Duna
+		velX = -760.6566
+		velY = 5.21470642
+		velZ = -587.365051
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359592.107036456
+		lat = -0.64107495563682149
+		lon = 99.590884824629427
+		alt = 31207.920078132942
+		rotX = -0.692492843
+		rotY = -0.550769
+		rotZ = 0.152325571
+		rotW = -0.4403457
+		body = Duna
+		velX = -757.6918
+		velY = 5.292633
+		velZ = -593.273438
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359595.127035826
+		lat = -0.63996357439783325
+		lon = 100.04605580145453
+		alt = 30376.223351260531
+		rotX = -0.6931915
+		rotY = -0.5497314
+		rotZ = 0.149237335
+		rotW = -0.4415987
+		body = Duna
+		velX = -754.569946
+		velY = 5.370068
+		velZ = -599.114258
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359598.1470352
+		lat = -0.63880446944696456
+		lon = 100.5029839189388
+		alt = 29546.858179145027
+		rotX = -0.6938699
+		rotY = -0.5486599
+		rotZ = 0.146174788
+		rotW = -0.44288823
+		body = Duna
+		velX = -751.268433
+		velY = 5.44682264
+		velZ = -604.8672
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359601.167034566
+		lat = -0.63759743802182234
+		lon = 100.96159385878391
+		alt = 28719.9782493721
+		rotX = -0.6945284
+		rotY = -0.547551632
+		rotZ = 0.143140331
+		rotW = -0.444216818
+		body = Duna
+		velX = -747.75946
+		velY = 5.5226593
+		velZ = -610.507141
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359604.187033936
+		lat = -0.63634236436201885
+		lon = 101.42179003821681
+		alt = 27895.761038915312
+		rotX = -0.6951665
+		rotY = -0.5464029
+		rotZ = 0.1401383
+		rotW = -0.445588231
+		body = Duna
+		velX = -744.0111
+		velY = 5.597298
+		velZ = -616.004456
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359607.2070333
+		lat = -0.6350392384722926
+		lon = 101.88345364916252
+		alt = 27074.409926666645
+		rotX = -0.6957839
+		rotY = -0.545209944
+		rotZ = 0.137172908
+		rotW = -0.447006345
+		body = Duna
+		velX = -739.9882
+		velY = 5.670421
+		velZ = -621.3257
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359610.227032676
+		lat = -0.63368817469862815
+		lon = 102.34644016105692
+		alt = 26256.155065505474
+		rotX = -0.6963804
+		rotY = -0.543969333
+		rotZ = 0.134247109
+		rotW = -0.4484748
+		body = Duna
+		velX = -735.6534
+		velY = 5.74167538
+		velZ = -626.4342
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359613.247032046
+		lat = -0.63228942966239987
+		lon = 102.81057745456229
+		alt = 25441.252839587629
+		rotX = -0.69695574
+		rotY = -0.5426778
+		rotZ = 0.131364346
+		rotW = -0.44999662
+		body = Duna
+		velX = -730.9682
+		velY = 5.810684
+		velZ = -631.290955
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359616.267031416
+		lat = -0.63084341913066166
+		lon = 103.27566473949689
+		alt = 24629.983796111424
+		rotX = -0.697510958
+		rotY = -0.541332245
+		rotZ = 0.128525808
+		rotW = -0.451573968
+		body = Duna
+		velX = -725.8947
+		velY = 5.87705469
+		velZ = -635.855835
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359619.287030786
+		lat = -0.629350730878853
+		lon = 103.74147248236602
+		alt = 23822.648816716741
+		rotX = -0.698046446
+		rotY = -0.539931357
+		rotZ = 0.125730544
+		rotW = -0.453207731
+		body = Duna
+		velX = -720.397339
+		velY = 5.940394
+		velZ = -640.0892
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359622.307030156
+		lat = -0.62781212761480121
+		lon = 104.2077464569839
+		alt = 23019.558409007208
+		rotX = -0.6985641
+		rotY = -0.538476467
+		rotZ = 0.122981347
+		rotW = -0.454892337
+		body = Duna
+		velX = -714.4851
+		velY = 6.00066471
+		velZ = -643.9898
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359625.327029526
+		lat = -0.62622827232443623
+		lon = 104.6742881150381
+		alt = 22220.896000040229
+		rotX = -0.6990628
+		rotY = -0.5369636
+		rotZ = 0.120258525
+		rotW = -0.456639081
+		body = Duna
+		velX = -708.2444
+		velY = 6.058477
+		velZ = -647.6262
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359628.3470289
+		lat = -0.62460012398586862
+		lon = 105.14083983401117
+		alt = 21426.917991919618
+		rotX = -0.699546456
+		rotY = -0.5353988
+		rotZ = 0.117568225
+		rotW = -0.458432972
+		body = Duna
+		velX = -701.516235
+		velY = 6.112367
+		velZ = -650.8446
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359631.367028266
+		lat = -0.62292893965552132
+		lon = 105.60708779432595
+		alt = 20637.939059634868
+		rotX = -0.700016
+		rotY = -0.533784032
+		rotZ = 0.114899814
+		rotW = -0.460272133
+		body = Duna
+		velX = -694.28064
+		velY = 6.162013
+		velZ = -653.6142
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359634.387027636
+		lat = -0.62121617004272345
+		lon = 106.072698401403
+		alt = 19854.266452939482
+		rotX = -0.7004733
+		rotY = -0.532121956
+		rotZ = 0.112243637
+		rotW = -0.46215257
+		body = Duna
+		velX = -686.5221
+		velY = 6.207116
+		velZ = -655.9072
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359637.407027
+		lat = -0.61946349202054463
+		lon = 106.53731155875809
+		alt = 19076.209719796549
+		rotX = -0.700919569
+		rotY = -0.5304142
+		rotZ = 0.109587036
+		rotW = -0.464072526
+		body = Duna
+		velX = -678.1852
+		velY = 6.246998
+		velZ = -657.6561
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359640.427026376
+		lat = -0.61767304002807166
+		lon = 107.0004847073163
+		alt = 18304.16920663265
+		rotX = -0.7013565
+		rotY = -0.5286643
+		rotZ = 0.106922157
+		rotW = -0.4660268
+		body = Duna
+		velX = -669.125366
+		velY = 6.28012
+		velZ = -658.7036
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359643.447025746
+		lat = -0.61584755061043606
+		lon = 107.4616653554704
+		alt = 17538.670432263403
+		rotX = -0.7017857
+		rotY = -0.5268735
+		rotZ = 0.104241431
+		rotW = -0.468011767
+		body = Duna
+		velX = -659.212769
+		velY = 6.30499554
+		velZ = -658.8998
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359646.467025116
+		lat = -0.61399034412859976
+		lon = 107.92020674472099
+		alt = 16780.327250049624
+		rotX = -0.7022084
+		rotY = -0.5250426
+		rotZ = 0.1015358
+		rotW = -0.470025867
+		body = Duna
+		velX = -648.349548
+		velY = 6.32036829
+		velZ = -658.120239
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359649.487024486
+		lat = -0.6121052834053119
+		lon = 108.37538731992923
+		alt = 16029.80264957319
+		rotX = -0.7026257
+		rotY = -0.5231701
+		rotZ = 0.09879686
+		rotW = -0.472069323
+		body = Duna
+		velX = -636.470459
+		velY = 6.3252306
+		velZ = -656.267944
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359652.507023856
+		lat = -0.61019671161900257
+		lon = 108.82643135316229
+		alt = 15287.77190769359
+		rotX = -0.7030386
+		rotY = -0.5212543
+		rotZ = 0.09601546
+		rotW = -0.4741434
+		body = Duna
+		velX = -623.5429
+		velY = 6.31884575
+		velZ = -653.275
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359655.527023226
+		lat = -0.60826937799079028
+		lon = 109.27253004840102
+		alt = 14554.8891728546
+		rotX = -0.703447461
+		rotY = -0.519292235
+		rotZ = 0.09318356
+		rotW = -0.4762502
+		body = Duna
+		velX = -609.565369
+		velY = 6.30075169
+		velZ = -649.1026
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359658.5470226
+		lat = -0.606328350241979
+		lon = 109.71286236319197
+		alt = 13831.75852157292
+		rotX = -0.703852952
+		rotY = -0.517279863
+		rotZ = 0.09029353
+		rotW = -0.478393048
+		body = Duna
+		velX = -594.565369
+		velY = 6.27076149
+		velZ = -643.74054
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359661.567021966
+		lat = -0.60437891918030417
+		lon = 110.14661479358274
+		alt = 13118.910279272997
+		rotX = -0.704255044
+		rotY = -0.515212
+		rotZ = 0.087337926
+		rotW = -0.480576456
+		body = Duna
+		velX = -578.596069
+		velY = 6.228946
+		velZ = -637.2054
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359664.587021336
+		lat = -0.60242650145065757
+		lon = 110.57299942839455
+		alt = 12416.783098192769
+		rotX = -0.704654038
+		rotY = -0.5130838
+		rotZ = 0.08430798
+		rotW = -0.482804269
+		body = Duna
+		velX = -561.7323
+		velY = 6.175614
+		velZ = -629.5376
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359667.6070207
+		lat = -0.60047654212386881
+		lon = 110.99126966186454
+		alt = 11725.712025355897
+		rotX = -0.7050501
+		rotY = -0.510888934
+		rotZ = 0.08119598
+		rotW = -0.485081732
+		body = Duna
+		velX = -544.0658
+		velY = 6.111272
+		velZ = -620.7978
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359670.627020076
+		lat = -0.59853445446253339
+		lon = 111.40072654684737
+		alt = 11045.933199266554
+		rotX = -0.70544225
+		rotY = -0.5086208
+		rotZ = 0.07799227
+		rotW = -0.487415045
+		body = Duna
+		velX = -525.678345
+		velY = 6.036341
+		velZ = -611.037
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359673.647019446
+		lat = -0.59660564887587231
+		lon = 111.80070661071345
+		alt = 10377.618521027965
+		rotX = -0.7058311
+		rotY = -0.506272256
+		rotZ = 0.0746900141
+		rotW = -0.489808649
+		body = Duna
+		velX = -506.640381
+		velY = 5.95113039
+		velZ = -600.2947
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359676.667018816
+		lat = -0.594695470197068
+		lon = 112.1905889244655
+		alt = 9720.8778017823934
+		rotX = -0.706216037
+		rotY = -0.503836
+		rotZ = 0.07128016
+		rotW = -0.4922678
+		body = Duna
+		velX = -487.0417
+		velY = 5.856188
+		velZ = -588.6339
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359679.687018186
+		lat = -0.5928090905378568
+		lon = 112.56981079966593
+		alt = 9075.7469787871814
+		rotX = -0.7065965
+		rotY = -0.5013038
+		rotZ = 0.06775277
+		rotW = -0.49479863
+		body = Duna
+		velX = -466.987335
+		velY = 5.75227547
+		velZ = -576.1388
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359682.707017556
+		lat = -0.5909514153024219
+		lon = 112.93787981473253
+		alt = 8442.1821497536148
+		rotX = -0.7069715
+		rotY = -0.498667419
+		rotZ = 0.06409687
+		rotW = -0.497407049
+		body = Duna
+		velX = -446.592224
+		velY = 5.64032
+		velZ = -562.909058
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359685.727016926
+		lat = -0.58912700507888
+		lon = 113.29438205099019
+		alt = 7820.0588445393951
+		rotX = -0.70734024
+		rotY = -0.495917261
+		rotZ = 0.06030169
+		rotW = -0.5000997
+		body = Duna
+		velX = -425.975647
+		velY = 5.521359
+		velZ = -549.0547
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359688.7470163
+		lat = -0.5873400149935547
+		lon = 113.6389868116775
+		alt = 7209.1754280093592
+		rotX = -0.707701445
+		rotY = -0.4930436
+		rotZ = 0.0563563
+		rotW = -0.5028825
+		body = Duna
+		velX = -405.256958
+		velY = 5.39650154
+		velZ = -534.6914
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359691.767015666
+		lat = -0.58559534528562174
+		lon = 113.97116004795224
+		alt = 6609.7802834404283
+		rotX = -0.7080355
+		rotY = -0.4900324
+		rotZ = 0.052219782
+		rotW = -0.5057937
+		body = Duna
+		velX = -382.856171
+		velY = 5.24650764
+		velZ = -517.6423
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359693.687015265
+		lat = -0.58452288465083846
+		lon = 114.17257015703393
+		alt = 6240.4314559812192
+		rotX = -0.708196163
+		rotY = -0.4879189
+		rotZ = 0.0492690131
+		rotW = -0.5079036
+		body = Duna
+		velX = -359.866455
+		velY = 5.045354
+		velZ = -494.539124
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359695.48701489
+		lat = -0.58355550254158706
+		lon = 114.35180535504439
+		alt = 5907.136738925823
+		rotX = -0.7084891
+		rotY = -0.486034662
+		rotZ = 0.0468292832
+		rotW = -0.509529769
+		body = Duna
+		velX = -338.224854
+		velY = 4.847873
+		velZ = -472.394745
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359697.187014535
+		lat = -0.58267816300184394
+		lon = 114.51248643051696
+		alt = 5603.854715081281
+		rotX = -0.708701849
+		rotY = -0.484051138
+		rotZ = 0.0441774577
+		rotW = -0.511355639
+		body = Duna
+		velX = -317.704865
+		velY = 4.65312243
+		velZ = -451.01123
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359698.8070142
+		lat = -0.581876563563478
+		lon = 114.65774935981008
+		alt = 5325.30084091716
+		rotX = -0.7089045
+		rotY = -0.482038558
+		rotZ = 0.041494444
+		rotW = -0.5131973
+		body = Duna
+		velX = -298.457581
+		velY = 4.466825
+		velZ = -430.717438
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359700.427013859
+		lat = -0.58110834732219119
+		lon = 114.79560215107887
+		alt = 5056.4040406648419
+		rotX = -0.709105253
+		rotY = -0.479913145
+		rotZ = 0.0386705436
+		rotW = -0.51512897
+		body = Duna
+		velX = -280.066681
+		velY = 4.28665352
+		velZ = -411.302856
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359701.947013542
+		lat = -0.58041823421291883
+		lon = 114.91829490135923
+		alt = 4812.7142908117967
+		rotX = -0.7092731
+		rotY = -0.477776945
+		rotZ = 0.0358202234
+		rotW = -0.517085969
+		body = Duna
+		velX = -262.879639
+		velY = 4.11454058
+		velZ = -392.836
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359703.387013242
+		lat = -0.57979257942368778
+		lon = 115.02852723093896
+		alt = 4589.6951803107513
+		rotX = -0.709436238
+		rotY = -0.475644231
+		rotZ = 0.0329936966
+		rotW = -0.5190129
+		body = Duna
+		velX = -246.594727
+		velY = 3.94755721
+		velZ = -374.9972
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359704.707012966
+		lat = -0.57924399297563267
+		lon = 115.1243385569699
+		alt = 4392.2276091903914
+		rotX = -0.70958
+		rotY = -0.4735746
+		rotZ = 0.030258799
+		rotW = -0.5208723
+		body = Duna
+		velX = -231.432831
+		velY = 3.7872057
+		velZ = -357.96936
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359705.907012716
+		lat = -0.57876707729621246
+		lon = 115.20692876089934
+		alt = 4218.8964057217236
+		rotX = -0.709708035
+		rotY = -0.471587658
+		rotZ = 0.0276437
+		rotW = -0.522642851
+		body = Duna
+		velX = -217.298019
+		velY = 3.63267636
+		velZ = -341.6508
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359707.047012478
+		lat = -0.57833402694415437
+		lon = 115.2813056500392
+		alt = 4059.9719056148315
+		rotX = -0.7098437
+		rotY = -0.469611883
+		rotZ = 0.02507077
+		rotW = -0.52436465
+		body = Duna
+		velX = -203.939392
+		velY = 3.48319244
+		velZ = -325.977631
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359708.147012249
+		lat = -0.57793494821252012
+		lon = 115.34931127098204
+		alt = 3911.9731674902141
+		rotX = -0.709972143
+		rotY = -0.4675997
+		rotZ = 0.0224602912
+		rotW = -0.5261044
+		body = Duna
+		velX = -191.230759
+		velY = 3.337567
+		velZ = -310.870636
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359709.187012032
+		lat = -0.57757483791504927
+		lon = 115.41022358304103
+		alt = 3776.9224974412355
+		rotX = -0.7100828
+		rotY = -0.46558103
+		rotZ = 0.0198429246
+		rotW = -0.527847648
+		body = Duna
+		velX = -179.3443
+		velY = 3.198153
+		velZ = -296.5321
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359710.187011823
+		lat = -0.57724452994160758
+		lon = 115.46569977451207
+		alt = 3651.5928341477411
+		rotX = -0.710182369
+		rotY = -0.463528067
+		rotZ = 0.0171884969
+		rotW = -0.5296106
+		body = Duna
+		velX = -168.0539
+		velY = 3.06290269
+		velZ = -282.71402
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359711.127011627
+		lat = -0.57694849564789852
+		lon = 115.51507668561364
+		alt = 3537.9180818138993
+		rotX = -0.7102659
+		rotY = -0.461485833
+		rotZ = 0.0145523995
+		rotW = -0.531358242
+		body = Duna
+		velX = -157.451416
+		velY = 2.93268418
+		velZ = -269.49057
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359712.007011443
+		lat = -0.57668432589509055
+		lon = 115.55883874330237
+		alt = 3435.2722797181341
+		rotX = -0.710338652
+		rotY = -0.459466815
+		rotZ = 0.0119560724
+		rotW = -0.5330726
+		body = Duna
+		velX = -147.536728
+		velY = 2.8080647
+		velZ = -256.890228
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359712.847011268
+		lat = -0.57644398789668327
+		lon = 115.59838547333452
+		alt = 3340.7753757790197
+		rotX = -0.710410357
+		rotY = -0.457439363
+		rotZ = 0.009365924
+		rotW = -0.5347698
+		body = Duna
+		velX = -138.2404
+		velY = 2.6891098
+		velZ = -244.92572
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359713.6470111
+		lat = -0.5762257716971555
+		lon = 115.6340615850247
+		alt = 3253.925585140998
+		rotX = -0.710476041
+		rotY = -0.455408126
+		rotZ = 0.00678329077
+		rotW = -0.5364525
+		body = Duna
+		velX = -129.5731
+		velY = 2.57598519
+		velZ = -233.642166
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359714.407010943
+		lat = -0.576028259867566
+		lon = 115.66615093120711
+		alt = 3174.3427186139743
+		rotX = -0.7105178
+		rotY = -0.4533588
+		rotZ = 0.004173974
+		rotW = -0.5381569
+		body = Duna
+		velX = -121.287483
+		velY = 2.46471429
+		velZ = -222.614685
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359715.127010792
+		lat = -0.57585009952920807
+		lon = 115.69491533053113
+		alt = 3101.674967021565
+		rotX = -0.710554838
+		rotY = -0.4513168
+		rotZ = 0.00158712047
+		rotW = -0.539835751
+		body = Duna
+		velX = -113.518143
+		velY = 2.35829544
+		velZ = -212.106247
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359715.807010651
+		lat = -0.57568991884645981
+		lon = 115.72061580585694
+		alt = 3035.5468457756215
+		rotX = -0.710580945
+		rotY = -0.4492823
+		rotZ = -0.0009827316
+		rotW = -0.54149735
+		body = Duna
+		velX = -106.1935
+		velY = 2.255388
+		velZ = -202.006271
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359716.427010521
+		lat = -0.575550854629395
+		lon = 115.74279032366933
+		alt = 2977.4651433735271
+		rotX = -0.710592449
+		rotY = -0.44732067
+		rotZ = -0.00345618022
+		rotW = -0.543093741
+		body = Duna
+		velX = -99.49085
+		velY = 2.15881515
+		velZ = -192.567169
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359717.0070104
+		lat = -0.57542689632959576
+		lon = 115.76243430683137
+		alt = 2925.1184098043013
+		rotX = -0.710597038
+		rotY = -0.445387751
+		rotZ = -0.00588434376
+		rotW = -0.5446533
+		body = Duna
+		velX = -93.23564
+		velY = 2.06672788
+		velZ = -183.594086
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359717.567010283
+		lat = -0.57531289421504483
+		lon = 115.78038742003258
+		alt = 2876.4523686669418
+		rotX = -0.7105984
+		rotY = -0.443425
+		rotZ = -0.008337937
+		rotW = -0.5462185
+		body = Duna
+		velX = -87.24463
+		velY = 1.9766736
+		velZ = -174.857346
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359718.107010171
+		lat = -0.57520825750626581
+		lon = 115.7967621705177
+		alt = 2831.2918582175625
+		rotX = -0.710598
+		rotY = -0.4414362
+		rotZ = -0.0108115831
+		rotW = -0.547784567
+		body = Duna
+		velX = -81.5884
+		velY = 1.89012766
+		velZ = -166.509354
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359718.627010062
+		lat = -0.575112398253804
+		lon = 115.8116712299061
+		alt = 2789.4516191619332
+		rotX = -0.710589349
+		rotY = -0.439419419
+		rotZ = -0.0133117056
+		rotW = -0.54936
+		body = Duna
+		velX = -76.22839
+		velY = 1.80626237
+		velZ = -158.4854
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359719.107009962
+		lat = -0.57502820685396527
+		lon = 115.82468844783331
+		alt = 2752.28771885467
+		rotX = -0.710568
+		rotY = -0.4374549
+		rotZ = -0.01574352
+		rotW = -0.550888956
+		body = Duna
+		velX = -71.32569
+		velY = 1.72768855
+		velZ = -151.020874
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359719.567009866
+		lat = -0.57495142731521864
+		lon = 115.83649172507673
+		alt = 2718.0163093957817
+		rotX = -0.710534453
+		rotY = -0.4354703
+		rotZ = -0.0181959439
+		rotW = -0.552426934
+		body = Duna
+		velX = -66.6726
+		velY = 1.65146971
+		velZ = -143.816757
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359720.007009774
+		lat = -0.57488159444834386
+		lon = 115.84716519181842
+		alt = 2686.4979315843666
+		rotX = -0.710490644
+		rotY = -0.4334693
+		rotZ = -0.0206627548
+		rotW = -0.5539681
+		body = Duna
+		velX = -62.257122
+		velY = 1.577518
+		velZ = -136.858124
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359720.407009691
+		lat = -0.57482119810700394
+		lon = 115.85634340550038
+		alt = 2658.9452184576658
+		rotX = -0.7104351
+		rotY = -0.431560874
+		rotZ = -0.023013236
+		rotW = -0.5554347
+		body = Duna
+		velX = -58.2212029
+		velY = 1.50803053
+		velZ = -130.350815
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359720.74700962
+		lat = -0.574772380684103
+		lon = 115.86371600856025
+		alt = 2636.475652673922
+		rotX = -0.710361063
+		rotY = -0.429834932
+		rotZ = -0.0251463261
+		rotW = -0.556773663
+		body = Duna
+		velX = -54.43786
+		velY = 1.43899739
+		velZ = -123.914307
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359721.067009553
+		lat = -0.5747286632270513
+		lon = 115.87027427788772
+		alt = 2616.2037985972129
+		rotX = -0.7102796
+		rotY = -0.428124219
+		rotZ = -0.0272571761
+		rotW = -0.5580948
+		body = Duna
+		velX = -50.91733
+		velY = 1.37439549
+		velZ = -117.835686
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359721.367009491
+		lat = -0.57468962881577879
+		lon = 115.87608826935586
+		alt = 2597.981405983679
+		rotX = -0.7102108
+		rotY = -0.426455557
+		rotZ = -0.02929952
+		rotW = -0.559355
+		body = Duna
+		velX = -47.6531868
+		velY = 1.31375325
+		velZ = -112.117882
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359721.647009432
+		lat = -0.57465489669075132
+		lon = 115.88122342367978
+		alt = 2581.6665257679997
+		rotX = -0.7101514
+		rotY = -0.4248314
+		rotZ = -0.0312739573
+		rotW = -0.56055814
+		body = Duna
+		velX = -44.6392441
+		velY = 1.25671744
+		velZ = -106.763885
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359721.927009374
+		lat = -0.57462181267859092
+		lon = 115.88607807380912
+		alt = 2566.0296312010614
+		rotX = -0.710090339
+		rotY = -0.423128635
+		rotZ = -0.033334773
+		rotW = -0.5618032
+		body = Duna
+		velX = -41.6580276
+		velY = 1.19906366
+		velZ = -101.392265
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359722.18700932
+		lat = -0.57459257949182418
+		lon = 115.89033541649351
+		alt = 2552.1249794543255
+		rotX = -0.710027
+		rotY = -0.4214647
+		rotZ = -0.0353431478
+		rotW = -0.5630099
+		body = Duna
+		velX = -38.9204865
+		velY = 1.14489293
+		velZ = -96.38774
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359722.42700927
+		lat = -0.57456687854734279
+		lon = 115.89405166115486
+		alt = 2539.8229042884777
+		rotX = -0.709959865
+		rotY = -0.419848233
+		rotZ = -0.0372906961
+		rotW = -0.5641756
+		body = Duna
+		velX = -36.42119
+		velY = 1.09431744
+		velZ = -91.75325
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359722.66700922
+		lat = -0.57454242160305835
+		lon = 115.89756335668201
+		alt = 2528.0393044321681
+		rotX = -0.709882
+		rotY = -0.418145269
+		rotZ = -0.0393394753
+		rotW = -0.5653978
+		body = Duna
+		velX = -33.94989
+		velY = 1.04318523
+		velZ = -87.103714
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359722.887009174
+		lat = -0.57452110511520682
+		lon = 115.90060317835406
+		alt = 2517.699112213566
+		rotX = -0.709799945
+		rotY = -0.416499645
+		rotZ = -0.0413163
+		rotW = -0.566573262
+		body = Duna
+		velX = -31.7104931
+		velY = 0.995821
+		velZ = -82.827774
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359723.107009128
+		lat = -0.57450085185817246
+		lon = 115.90347201636287
+		alt = 2507.80616242165
+		rotX = -0.709705651
+		rotY = -0.4147647
+		rotZ = -0.0433979072
+		rotW = -0.567807138
+		body = Duna
+		velX = -29.49733
+		velY = 0.9479842
+		velZ = -78.5379639
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359723.327009082
+		lat = -0.5744816696570072
+		lon = 115.90617034547081
+		alt = 2498.3664700890658
+		rotX = -0.709597766
+		rotY = -0.4129306
+		rotZ = -0.0455947556
+		rotW = -0.569105
+		body = Duna
+		velX = -27.3119221
+		velY = 0.8996769
+		velZ = -74.23364
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359723.547009036
+		lat = -0.57446356605931126
+		lon = 115.90869867855277
+		alt = 2489.3864023764618
+		rotX = -0.7094746
+		rotY = -0.41098547
+		rotZ = -0.04792085
+		rotW = -0.57047385
+		body = Duna
+		velX = -25.1559811
+		velY = 0.8508942
+		velZ = -69.91412
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359723.76700899
+		lat = -0.57444654811906248
+		lon = 115.91105756878422
+		alt = 2480.8727055417839
+		rotX = -0.7093341
+		rotY = -0.408916175
+		rotZ = -0.0503910445
+		rotW = -0.5719211
+		body = Duna
+		velX = -23.0314026
+		velY = 0.8016327
+		velZ = -65.5787
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359723.987008944
+		lat = -0.57443062244777021
+		lon = 115.9132476192861
+		alt = 2472.8325455791783
+		rotX = -0.7091734
+		rotY = -0.406705767
+		rotZ = -0.05302366
+		rotW = -0.5734564
+		body = Duna
+		velX = -20.9403439
+		velY = 0.7518789
+		velZ = -61.2266235
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359724.2070089
+		lat = -0.57441579542345456
+		lon = 115.91526948991388
+		alt = 2465.2735750536085
+		rotX = -0.708989143
+		rotY = -0.404334962
+		rotZ = -0.0558413081
+		rotW = -0.5750909
+		body = Duna
+		velX = -18.8852634
+		velY = 0.7016193
+		velZ = -56.8570747
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359724.427008852
+		lat = -0.574402073052289
+		lon = 115.91712390791697
+		alt = 2458.2039600847056
+		rotX = -0.7087778
+		rotY = -0.401776254
+		rotZ = -0.0588741377
+		rotW = -0.5768396
+		body = Duna
+		velX = -16.8690014
+		velY = 0.6508301
+		velZ = -52.4691658
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359724.6470088
+		lat = -0.57438946143007064
+		lon = 115.9188116769904
+		alt = 2451.6325016542687
+		rotX = -0.7085328
+		rotY = -0.399003178
+		rotZ = -0.0621524453
+		rotW = -0.5787184
+		body = Duna
+		velX = -14.8948212
+		velY = 0.5994918
+		velZ = -48.06197
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359724.867008761
+		lat = -0.57437796630518489
+		lon = 115.92033370082265
+		alt = 2445.5686608049436
+		rotX = -0.7082475
+		rotY = -0.3959716
+		rotZ = -0.06572537
+		rotW = -0.5807515
+		body = Duna
+		velX = -12.966588
+		velY = 0.5475731
+		velZ = -43.6344376
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359725.087008715
+		lat = -0.5743675932125839
+		lon = 115.92169099284344
+		alt = 2440.0227746000746
+		rotX = -0.707912147
+		rotY = -0.3926294
+		rotZ = -0.06965138
+		rotW = -0.5829677
+		body = Duna
+		velX = -11.0888729
+		velY = 0.4950349
+		velZ = -39.1854362
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359725.307008669
+		lat = -0.57435834794811425
+		lon = 115.92288471708393
+		alt = 2435.0060988715268
+		rotX = -0.707512736
+		rotY = -0.3889044
+		rotZ = -0.07401063
+		rotW = -0.5854074
+		body = Duna
+		velX = -9.267255
+		velY = 0.441841751
+		velZ = -34.7136955
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359725.527008623
+		lat = -0.57435023610092462
+		lon = 115.9239162133693
+		alt = 2430.5311299928
+		rotX = -0.707030535
+		rotY = -0.384697467
+		rotZ = -0.07891287
+		rotW = -0.588122845
+		body = Duna
+		velX = -7.50853539
+		velY = 0.387932
+		velZ = -30.21781
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359725.747008577
+		lat = -0.57434326350654652
+		lon = 115.92478706909394
+		alt = 2426.6118498081341
+		rotX = -0.7064358
+		rotY = -0.3798594
+		rotZ = -0.08452305
+		rotW = -0.591194868
+		body = Duna
+		velX = -5.821308
+		velY = 0.3332371
+		velZ = -25.6961861
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359725.967008531
+		lat = -0.57433743626594458
+		lon = 115.92549919769341
+		alt = 2423.2642023125663
+		rotX = -0.7056801
+		rotY = -0.374164879
+		rotZ = -0.0910895541
+		rotW = -0.594742954
+		body = Duna
+		velX = -4.216684
+		velY = 0.277678639
+		velZ = -21.1470165
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359726.187008485
+		lat = -0.57433275988224974
+		lon = 115.92605499564111
+		alt = 2420.5068158615613
+		rotX = -0.7046815
+		rotY = -0.367227584
+		rotZ = -0.0990337357
+		rotW = -0.598966062
+		body = Duna
+		velX = -2.70938277
+		velY = 0.221147552
+		velZ = -16.5682659
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359726.407008439
+		lat = -0.57432926848972987
+		lon = 115.92645764703433
+		alt = 2418.3625051289564
+		rotX = -0.7032901
+		rotY = -0.358299226
+		rotZ = -0.109162062
+		rotW = -0.6042255
+		body = Duna
+		velX = -1.32002687
+		velY = 0.1627777
+		velZ = -11.957551
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359726.6270084
+		lat = -0.574327122385386
+		lon = 115.92671213058007
+		alt = 2416.8629721337347
+		rotX = -0.701135039
+		rotY = -0.345430285
+		rotZ = -0.123539038
+		rotW = -0.611413
+		body = Duna
+		velX = -0.0853112862
+		velY = 0.0991515
+		velZ = -7.31172943
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359726.847008348
+		lat = -0.57432593722390535
+		lon = 115.92685772385059
+		alt = 2415.8709323038347
+		rotX = -0.6969815
+		rotY = -0.324893266
+		rotZ = -0.1461384
+		rotW = -0.6223383
+		body = Duna
+		velX = 0.573035061
+		velY = 0.07732385
+		velZ = -5.76757526
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359727.0670083
+		lat = -0.57432348156249136
+		lon = 115.92699436358443
+		alt = 2414.82896431844
+		rotX = -0.689633846
+		rotY = -0.2995298
+		rotZ = -0.173626527
+		rotW = -0.6360355
+		body = Duna
+		velX = 0.9682325
+		velY = 0.085435614
+		velZ = -6.00997
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359727.287008256
+		lat = -0.57431837153659193
+		lon = 115.92712462649351
+		alt = 2413.6779881909606
+		rotX = -0.6787217
+		rotY = -0.2763915
+		rotZ = -0.198562667
+		rotW = -0.6507823
+		body = Duna
+		velX = 1.34734714
+		velY = 0.0920561552
+		velZ = -6.252612
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359727.50700821
+		lat = -0.5743131949561312
+		lon = 115.92724802612933
+		alt = 2412.4193300904008
+		rotX = -0.6674989
+		rotY = -0.2555774
+		rotZ = -0.22043097
+		rotW = -0.6637288
+		body = Duna
+		velX = 1.70843256
+		velY = 0.09893212
+		velZ = -6.49652
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359727.727008164
+		lat = -0.574308872667227
+		lon = 115.92736469566148
+		alt = 2411.0571340869647
+		rotX = -0.657537639
+		rotY = -0.236854672
+		rotZ = -0.239494145
+		rotW = -0.673933744
+		body = Duna
+		velX = 2.052897
+		velY = 0.108085923
+		velZ = -6.742788
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359727.947008118
+		lat = -0.57430544169192455
+		lon = 115.92747509873594
+		alt = 2409.5958342824597
+		rotX = -0.6491819
+		rotY = -0.2201336
+		rotZ = -0.256077826
+		rotW = -0.681563258
+		body = Duna
+		velX = 2.38151383
+		velY = 0.118208505
+		velZ = -6.992414
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359728.167008072
+		lat = -0.5743030675306976
+		lon = 115.92758018342427
+		alt = 2408.040052767552
+		rotX = -0.642572343
+		rotY = -0.204795614
+		rotZ = -0.271071523
+		rotW = -0.6867895
+		body = Duna
+		velX = 2.69739461
+		velY = 0.129520625
+		velZ = -7.24496746
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359728.387008026
+		lat = -0.57430127469465264
+		lon = 115.92768024608951
+		alt = 2406.3918835327495
+		rotX = -0.6373941
+		rotY = -0.191047281
+		rotZ = -0.2845471
+		rotW = -0.690117955
+		body = Duna
+		velX = 3.00349021
+		velY = 0.141995192
+		velZ = -7.50085735
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359728.60700798
+		lat = -0.57429969446445039
+		lon = 115.92777564131622
+		alt = 2404.6531592250685
+		rotX = -0.6333638
+		rotY = -0.178969443
+		rotZ = -0.296364784
+		rotW = -0.692089856
+		body = Duna
+		velX = 3.30013
+		velY = 0.154019341
+		velZ = -7.76038361
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359728.827007934
+		lat = -0.57429806525531035
+		lon = 115.92786680297623
+		alt = 2402.8254850376397
+		rotX = -0.630220354
+		rotY = -0.168501109
+		rotZ = -0.30655843
+		rotW = -0.6931463
+		body = Duna
+		velX = 3.58862114
+		velY = 0.1654353
+		velZ = -8.022939
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359729.047007889
+		lat = -0.57429620406743465
+		lon = 115.92795414451967
+		alt = 2400.9104009403964
+		rotX = -0.627760649
+		rotY = -0.159482718
+		rotZ = -0.315178275
+		rotW = -0.6936459
+		body = Duna
+		velX = 3.87027431
+		velY = 0.175576523
+		velZ = -8.287619
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359729.267007843
+		lat = -0.57429396336559713
+		lon = 115.92803730899226
+		alt = 2398.9315670320648
+		rotX = -0.625795364
+		rotY = -0.151775584
+		rotZ = -0.322319448
+		rotW = -0.6938694
+		body = Duna
+		velX = 3.786819
+		velY = 0.1917444
+		velZ = -7.85639048
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359729.4870078
+		lat = -0.574289871290188
+		lon = 115.92809787645248
+		alt = 2397.5091623616754
+		rotX = -0.623900652
+		rotY = -0.143281832
+		rotZ = -0.330218434
+		rotW = -0.693667233
+		body = Duna
+		velX = 2.23962426
+		velY = 0.234828085
+		velZ = -4.5698843
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359729.707007751
+		lat = -0.57428506725796868
+		lon = 115.92813768544661
+		alt = 2396.6825085276505
+		rotX = -0.622189641
+		rotY = -0.132059
+		rotZ = -0.340990365
+		rotW = -0.692218363
+		body = Duna
+		velX = 1.37918532
+		velY = 0.248064429
+		velZ = -2.79365754
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359729.9270077
+		lat = -0.57428033875537243
+		lon = 115.92816967847685
+		alt = 2396.1069289498846
+		rotX = -0.6196464
+		rotY = -0.118128076
+		rotZ = -0.3542128
+		rotW = -0.690375
+		body = Duna
+		velX = 1.14715946
+		velY = 0.238185719
+		velZ = -2.23884082
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359730.147007659
+		lat = -0.574274987873436
+		lon = 115.92819809474541
+		alt = 2395.5537691380014
+		rotX = -0.6161613
+		rotY = -0.104410626
+		rotZ = -0.366779119
+		rotW = -0.6891421
+		body = Duna
+		velX = 1.29926825
+		velY = 0.23524183
+		velZ = -2.37002015
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359730.367007613
+		lat = -0.574268625053121
+		lon = 115.92822241066536
+		alt = 2394.9065726549597
+		rotX = -0.613182366
+		rotY = -0.09435532
+		rotZ = -0.375704229
+		rotW = -0.688441
+		body = Duna
+		velX = 1.64175558
+		velY = 0.240609378
+		velZ = -2.787646
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359730.587007567
+		lat = -0.57426155046078864
+		lon = 115.9282426442912
+		alt = 2394.1287284223945
+		rotX = -0.61154145
+		rotY = -0.08859646
+		rotZ = -0.380756468
+		rotW = -0.687889755
+		body = Duna
+		velX = 2.01267266
+		velY = 0.246771619
+		velZ = -3.24938083
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359730.807007521
+		lat = -0.57425408268061517
+		lon = 115.92825996700846
+		alt = 2393.2314948727144
+		rotX = -0.6110007
+		rotY = -0.0859664753
+		rotZ = -0.383016765
+		rotW = -0.687449157
+		body = Duna
+		velX = 2.31203818
+		velY = 0.247974187
+		velZ = -3.62397861
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359731.027007475
+		lat = -0.57424645630269155
+		lon = 115.92827558846417
+		alt = 2392.2500687420252
+		rotX = -0.6109966
+		rotY = -0.08510344
+		rotZ = -0.3835379
+		rotW = -0.6872696
+		body = Duna
+		velX = 2.49743819
+		velY = 0.241874814
+		velZ = -3.854967
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359731.767007321
+		lat = -0.5742240260642294
+		lon = 115.92832170682046
+		alt = 2388.8561388478847
+		rotX = -0.611745954
+		rotY = -0.0875685
+		rotZ = -0.379906267
+		rotW = -0.6883095
+		body = Duna
+		velX = 2.381149
+		velY = 0.163895041
+		velZ = -3.6424818
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359731.987007275
+		lat = -0.57421869002963466
+		lon = 115.92833393557902
+		alt = 2387.9354606574634
+		rotX = -0.6112865
+		rotY = -0.0885488
+		rotZ = -0.3782438
+		rotW = -0.6895069
+		body = Duna
+		velX = 2.222678
+		velY = 0.1359418
+		velZ = -3.398999
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359732.207007229
+		lat = -0.57421402149741207
+		lon = 115.92834552088962
+		alt = 2387.0828438941971
+		rotX = -0.610382855
+		rotY = -0.08915463
+		rotZ = -0.376774639
+		rotW = -0.691031933
+		body = Duna
+		velX = 2.0483346
+		velY = 0.111842647
+		velZ = -3.12887669
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359732.427007183
+		lat = -0.57421000609644524
+		lon = 115.92835643396559
+		alt = 2386.3016748043592
+		rotX = -0.609159768
+		rotY = -0.08927582
+		rotZ = -0.375677645
+		rotW = -0.692690849
+		body = Duna
+		velX = 1.87247193
+		velY = 0.0931922346
+		velZ = -2.854949
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359732.647007138
+		lat = -0.57420660126096645
+		lon = 115.92836664954245
+		alt = 2385.5904707396403
+		rotX = -0.6077992
+		rotY = -0.0889168158
+		rotZ = -0.375034362
+		rotW = -0.694278955
+		body = Duna
+		velX = 1.704178
+		velY = 0.0801354349
+		velZ = -2.59285545
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359732.867007092
+		lat = -0.57420373834209226
+		lon = 115.92837614399321
+		alt = 2384.9447633646196
+		rotX = -0.6064876
+		rotY = -0.08817801
+		rotZ = -0.37482357
+		rotW = -0.695632756
+		body = Duna
+		velX = 1.54844975
+		velY = 0.07178035
+		velZ = -2.35174
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359733.087007046
+		lat = -0.57420133292698616
+		lon = 115.92838491195168
+		alt = 2384.358561186993
+		rotX = -0.6053706
+		rotY = -0.0872105956
+		rotZ = -0.374952048
+		rotW = -0.6966576
+		body = Duna
+		velX = 1.40741265
+		velY = 0.06675489
+		velZ = -2.13555527
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359733.307007
+		lat = -0.57419929427132055
+		lon = 115.92839296607767
+		alt = 2383.8254298099782
+		rotX = -0.6045297
+		rotY = -0.0861620158
+		rotZ = -0.3752971
+		rotW = -0.697332144
+		body = Duna
+		velX = 1.281312
+		velY = 0.06366664
+		velZ = -1.94458735
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359733.527006954
+		lat = -0.5741975317839767
+		lon = 115.92840033571876
+		alt = 2383.33918123279
+		rotX = -0.6039819
+		rotY = -0.0851569548
+		rotZ = -0.375731975
+		rotW = -0.6976961
+		body = Duna
+		velX = 1.16927469
+		velY = 0.06139765
+		velZ = -1.77687263
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359733.747006908
+		lat = -0.57419596499698411
+		lon = 115.92840707396243
+		alt = 2382.8942718174658
+		rotX = -0.6036928
+		rotY = -0.08427374
+		rotZ = -0.376155019
+		rotW = -0.697825551
+		body = Duna
+		velX = 1.06985009
+		velY = 0.05919409
+		velZ = -1.62934756
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359733.967006862
+		lat = -0.57419453044001978
+		lon = 115.92841324376501
+		alt = 2382.48591593781
+		rotX = -0.6035993
+		rotY = -0.08354361
+		rotZ = -0.376502484
+		rotW = -0.6978067
+		body = Duna
+		velX = 0.981374562
+		velY = 0.0566654727
+		velZ = -1.49867129
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359734.187006816
+		lat = -0.57419318308845813
+		lon = 115.92841891125818
+		alt = 2382.1101533956244
+		rotX = -0.603626
+		rotY = -0.08295871
+		rotZ = -0.3767478
+		rotW = -0.697721
+		body = Duna
+		velX = 0.902205467
+		velY = 0.0536897965
+		velZ = -1.38175058
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359734.40700677
+		lat = -0.57419189673192028
+		lon = 115.92842414123623
+		alt = 2381.7637139885919
+		rotX = -0.6037081
+		rotY = -0.08249489
+		rotZ = -0.376886249
+		rotW = -0.6976303
+		body = Duna
+		velX = 0.8308562
+		velY = 0.0503346622
+		velZ = -1.27598643
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359734.627006724
+		lat = -0.5741906593506102
+		lon = 115.92842898723045
+		alt = 2381.4438775129966
+		rotX = -0.6037945
+		rotY = -0.08211341
+		rotZ = -0.376936078
+		rotW = -0.697573543
+		body = Duna
+		velX = 0.766084
+		velY = 0.04675633
+		velZ = -1.17934048
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359734.847006679
+		lat = -0.57418947004856913
+		lon = 115.9284334959539
+		alt = 2381.1484350586543
+		rotX = -0.6038553
+		rotY = -0.0817791745
+		rotZ = -0.376921862
+		rotW = -0.6975678
+		body = Duna
+		velX = 0.706880152
+		velY = 0.0431292169
+		velZ = -1.09032106
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359735.067006633
+		lat = -0.5741883334772967
+		lon = 115.92843770031661
+		alt = 2380.8754652749631
+		rotX = -0.6038757
+		rotY = -0.08145987
+		rotZ = -0.376872
+		rotW = -0.6976146
+		body = Duna
+		velX = 0.6524706
+		velY = 0.0396186337
+		velZ = -1.00788069
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359735.287006587
+		lat = -0.57418725644381818
+		lon = 115.92844163094384
+		alt = 2380.6232878649607
+		rotX = -0.6038566
+		rotY = -0.08113802
+		rotZ = -0.376805663
+		rotW = -0.6977044
+		body = Duna
+		velX = 0.6022393
+		velY = 0.03633659
+		velZ = -0.9313211
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359735.507006541
+		lat = -0.57418624450271216
+		lon = 115.92844530657828
+		alt = 2380.3904022810166
+		rotX = -0.6038034
+		rotY = -0.0807973
+		rotZ = -0.376743674
+		rotW = -0.697823465
+		body = Duna
+		velX = 0.5557377
+		velY = 0.03334632
+		velZ = -0.8601591
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359735.7270065
+		lat = -0.57418530129601464
+		lon = 115.92844873857707
+		alt = 2380.1754300832981
+		rotX = -0.603731
+		rotY = -0.08044223
+		rotZ = -0.376688421
+		rotW = -0.697957
+		body = Duna
+		velX = 0.512612939
+		velY = 0.0306706056
+		velZ = -0.794052243
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359735.947006449
+		lat = -0.57418442632615507
+		lon = 115.92845194076975
+		alt = 2379.9770805651788
+		rotX = -0.6036526
+		rotY = -0.08007668
+		rotZ = -0.37664178
+		rotW = -0.698092043
+		body = Duna
+		velX = 0.4726203
+		velY = 0.02829592
+		velZ = -0.7327138
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359736.1670064
+		lat = -0.57418361809966623
+		lon = 115.92845492736583
+		alt = 2379.7941225159448
+		rotX = -0.603576839
+		rotY = -0.07970282
+		rotZ = -0.376604944
+		rotW = -0.698220134
+		body = Duna
+		velX = 0.435548723
+		velY = 0.0261911154
+		velZ = -0.6758896
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359736.387006357
+		lat = -0.57418287245208544
+		lon = 115.92845770567334
+		alt = 2379.6254681975115
+		rotX = -0.603511453
+		rotY = -0.0793297961
+		rotZ = -0.376572371
+		rotW = -0.698336661
+		body = Duna
+		velX = 0.401204318
+		velY = 0.0243128259
+		velZ = -0.6233479
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359736.607006311
+		lat = -0.57418218333073656
+		lon = 115.92846029183815
+		alt = 2379.4699717730982
+		rotX = -0.603461742
+		rotY = -0.07896456
+		rotZ = -0.376538634
+		rotW = -0.6984392
+		body = Duna
+		velX = 0.369439036
+		velY = 0.0226168279
+		velZ = -0.574828744
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359736.827006266
+		lat = -0.57418154566854374
+		lon = 115.92846269553652
+		alt = 2379.3266715647187
+		rotX = -0.6034268
+		rotY = -0.0786086
+		rotZ = -0.376502126
+		rotW = -0.698529243
+		body = Duna
+		velX = 0.3400858
+		velY = 0.0210738182
+		velZ = -0.5300776
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359737.04700622
+		lat = -0.57418095366144817
+		lon = 115.92846492858918
+		alt = 2379.1946151950979
+		rotX = -0.6034077
+		rotY = -0.07826524
+		rotZ = -0.376458883
+		rotW = -0.698607564
+		body = Duna
+		velX = 0.312998056
+		velY = 0.019652104
+		velZ = -0.488821238
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359737.267006174
+		lat = -0.57418040269678983
+		lon = 115.92846700866194
+		alt = 2379.0728951170458
+		rotX = -0.603402
+		rotY = -0.07793535
+		rotZ = -0.3764075
+		rotW = -0.6986771
+		body = Duna
+		velX = 0.288012683
+		velY = 0.0183291119
+		velZ = -0.450814635
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359737.487006128
+		lat = -0.57417988877848725
+		lon = 115.92846894330229
+		alt = 2378.9607334284228
+		rotX = -0.603408
+		rotY = -0.07762052
+		rotZ = -0.376345277
+		rotW = -0.698740363
+		body = Duna
+		velX = 0.264995873
+		velY = 0.017095184
+		velZ = -0.415795475
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359737.707006082
+		lat = -0.57417940766946873
+		lon = 115.92847074381045
+		alt = 2378.8573685622541
+		rotX = -0.6034241
+		rotY = -0.07731968
+		rotZ = -0.376272559
+		rotW = -0.698799133
+		body = Duna
+		velX = 0.2438084
+		velY = 0.0159432814
+		velZ = -0.383520782
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359737.927006036
+		lat = -0.57417895661296414
+		lon = 115.92847242408438
+		alt = 2378.7616836698726
+		rotX = -0.603445232
+		rotY = -0.07702593
+		rotZ = -0.376194119
+		rotW = -0.6988554
+		body = Duna
+		velX = 0.228164658
+		velY = 0.0149364425
+		velZ = -0.358822048
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359738.767005861
+		lat = -0.57417747358926641
+		lon = 115.92847789853467
+		alt = 2378.4036183040007
+		rotX = -0.603586435
+		rotY = -0.0759982541
+		rotZ = -0.375820756
+		rotW = -0.699046969
+		body = Duna
+		velX = 0.249088734
+		velY = 0.01291144
+		velZ = -0.371985674
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359739.167005777
+		lat = -0.5741768793570392
+		lon = 115.92848006922468
+		alt = 2378.2198967328295
+		rotX = -0.6036737
+		rotY = -0.07553998
+		rotZ = -0.375616848
+		rotW = -0.699130833
+		body = Duna
+		velX = 0.265855223
+		velY = 0.012246632
+		velZ = -0.3881672
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359739.947005615
+		lat = -0.57417588846972567
+		lon = 115.92848366861654
+		alt = 2377.8420915552415
+		rotX = -0.6038564
+		rotY = -0.0746655762
+		rotZ = -0.3752052
+		rotW = -0.699288
+		body = Duna
+		velX = 0.2849433
+		velY = 0.0110465717
+		velZ = -0.403866261
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359741.16700536
+		lat = -0.574174725951754
+		lon = 115.92848792693853
+		alt = 2377.2346517776605
+		rotX = -0.6042045
+		rotY = -0.0733714849
+		rotZ = -0.374509215
+		rotW = -0.699497461
+		body = Duna
+		velX = 0.266376883
+		velY = 0.005891509
+		velZ = -0.365243644
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359741.387005314
+		lat = -0.57417909439498882
+		lon = 115.92848360207574
+		alt = 2377.2284273847472
+		rotX = -0.6066928
+		rotY = -0.07383482
+		rotZ = -0.373179168
+		rotW = -0.6980042
+		body = Duna
+		velX = 0.09010769
+		velY = -0.107607119
+		velZ = 0.0359602235
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359741.607005268
+		lat = -0.57418767209417154
+		lon = 115.92847590058129
+		alt = 2377.2157776486129
+		rotX = -0.611390769
+		rotY = -0.07591466
+		rotZ = -0.3716681
+		rotW = -0.6944791
+		body = Duna
+		velX = 0.183161467
+		velY = -0.164550647
+		velZ = 0.00172171707
+		funds = 0
+		science = 0
+		rep = 0
+	}
+	POINT
+	{
+		ut = 72359741.807005227
+		lat = -0.57419785102369247
+		lon = 115.92846593971021
+		alt = 2377.1956524682464
+		rotX = -0.6168665
+		rotY = -0.079380624
+		rotZ = -0.370195627
+		rotW = -0.6900215
+		body = Duna
+		velX = 0.224156484
+		velY = -0.195518911
+		velZ = 0.03974387
+		funds = 0
+		science = 0
+		rep = 0
+	}
+}

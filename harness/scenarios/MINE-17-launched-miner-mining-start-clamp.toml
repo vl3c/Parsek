@@ -2,7 +2,7 @@
 # MINE-17: A MINER LAUNCHED AT THE SPACE CENTER WITH ORE ABOARD, AND THE CLAMP OF ITS MINING
 # START (plan-routes-1-0-6.md T5.0e and T5.11, todo ROUTES-FINISH-1-0-6 B11).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0808` PASS (first complete flight); harvested.
 #
 # WHAT IT RECORDS. A rover that starts as a launch (PRELAUNCH, launch site Launch Pad) with
 # 40 Ore aboard mines about 3.06 more, docks with a depot, hands over all 43.06 and undocks.
@@ -41,9 +41,9 @@
 schema = 1
 id = "MINE-17-launched-miner-mining-start-clamp"
 tier = "operator"
-description = "MINE-17: V's mining rover, standing as a launch with 40 Ore aboard, mines for half an hour, docks with the Ore depot, hands over everything and undocks. The route of that flight starts at the space center; trimmed to start at the mining site it delivers only what was mined (about 3 Ore, not 43). The harvested save is the first recorded miner that started as a launch. NEVER FLOWN."
+description = "MINE-17: V's mining rover, standing as a launch with 40 Ore aboard, mines for half an hour, docks with the Ore depot, hands over everything and undocks. The route of that flight starts at the space center; trimmed to start at the mining site it delivers only what was mined (about 3 Ore, not 43). The harvested save is the first recorded miner that started as a launch."
 instanceProfile = "stock-minimal"
-tags = ["mining", "logistics", "harvest", "route", "trim", "dock", "fixture-producer", "pending-flight", "MINE-17"]
+tags = ["mining", "logistics", "harvest", "route", "trim", "dock", "fixture-producer", "flown", "MINE-17"]
 
 [fixture]
 saveTemplate = "fixtures/saves/miner-rover-pad"
