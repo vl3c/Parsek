@@ -147,7 +147,9 @@ namespace Parsek.Reaim
                         return;
                     }
             }
-            arrivalTurnDeg = groundTurns && !double.IsNaN(nearest) ? nearest : NextToNoTurnDeg;
+            // None in reach at all: a high station comes by seldom. It is still there at the dock, and the jump grows.
+            arrivalTurnDeg = !groundTurns ? NextToNoTurnDeg
+                : double.IsNaN(nearest) ? plan.LandingHold.TurnWithoutAPath(window) : nearest;
         }
 
         private static void MeetTheMoon(

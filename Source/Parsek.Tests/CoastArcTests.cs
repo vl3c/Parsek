@@ -52,10 +52,21 @@ namespace Parsek.Tests
             return name == "Mun";
         }
 
-        private static Vector3d World(TrajectoryPoint p)
+        // Radius, gravitational parameter and rotation period of the bodies the fixture burns fly at.
+        private static readonly Dictionary<string, double[]> StockBodies = new Dictionary<string, double[]>
+        {
+            { "Sun", new[] { 261600000.0, 1.1723328e18, 432000.0 } }, { "Kerbin", new[] { 600000.0, 3.5316e12, 21549.425 } },
+            { "Mun", new[] { MunRadius, MunMu, MunPeriod } }, { "Minmus", new[] { 60000.0, 1.7658e9, 40400.0 } },
+            { "Duna", new[] { 320000.0, 3.0136321e11, 65517.859 } }, { "Ike", new[] { 130000.0, 1.8568369e10, 65517.862 } },
+            { "Moho", new[] { 250000.0, 1.6860938e11, 1210000.0 } }, { "Eeloo", new[] { 210000.0, 7.4410815e10, 19460.0 } },
+        };
+
+        private static Vector3d World(TrajectoryPoint p) => World(p, MunRadius);
+
+        private static Vector3d World(TrajectoryPoint p, double radius)
         {
             double lat = p.latitude * Math.PI / 180.0, lon = p.longitude * Math.PI / 180.0;
-            double r = MunRadius + p.altitude;
+            double r = radius + p.altitude;
             return new Vector3d(r * Math.Cos(lat) * Math.Cos(lon), r * Math.Sin(lat),
                 r * Math.Cos(lat) * Math.Sin(lon));
         }
@@ -106,14 +117,14 @@ namespace Parsek.Tests
         private static bool Gate(CoastArcScope scope, int hint, TrajectoryPoint before, TrajectoryPoint after,
             out string reason)
         {
-            return CoastArc.IsCoastPair(scope, hint, before, after, World(before), World(after), Mun, World,
-                out reason);
+            return CoastArc.IsCurvedPair(scope, hint, before, after, World(before), World(after), Mun, World,
+                out _, out reason);
         }
 
         private static Vector3d Arc(List<TrajectoryPoint> frames, int i, float t)
         {
             Assert.True(CoastArc.TryEvaluate(World(frames[i]), World(frames[i + 1]),
-                frames[i + 1].ut - frames[i].ut, t, Mun, out Vector3d pos));
+                frames[i + 1].ut - frames[i].ut, t, Mun, default(CoastArcKick), out Vector3d pos));
             return pos;
         }
 
@@ -180,7 +191,8 @@ namespace Parsek.Tests
         {
             List<TrajectoryPoint> frames = Coast();
             Assert.False(Gate(frames, 3, CoastArcScope.ForSection(Section(frames, environment)), out string reason));
-            Assert.Equal("not-a-coast-section", reason);
+            Assert.Equal(environment == SegmentEnvironment.ExoPropulsive
+                ? "dip-below-threshold" : "not-a-coast-section", reason);
         }
 
         [Fact]
@@ -196,6 +208,143 @@ namespace Parsek.Tests
             Assert.False(Gate(frames, 3, scope, out string after));
             Assert.Equal("acceleration-is-not-gravity", after);
             Assert.True(Gate(frames, 5, scope, out string clear), clear);
+        }
+
+        // --- under thrust ---
+
+        private static readonly Vector3d BurnStart = new Vector3d(OrbitRadius * 0.8, OrbitRadius * 0.6, 0.0);
+        private static readonly Vector3d BurnVelocity = new Vector3d(-80.0, 60.0, 520.0);
+        private static readonly Vector3d BurnPush = new Vector3d(3.0, -6.0, 9.0);
+
+        // The burn over the turning surface: position and velocity, the engine off after cutoff.
+        private static Vector3d BurnAt(double seconds, double cutoff, out Vector3d velocity)
+        {
+            double lit = Math.Min(seconds, cutoff);
+            velocity = BurnVelocity + BurnPush * lit;
+            return BurnStart + BurnVelocity * seconds
+                + BurnPush * (lit * lit * 0.5 + lit * (seconds - lit));
+        }
+
+        private static Vector3d Turned(Vector3d v, double degrees)
+        {
+            double a = degrees * Math.PI / 180.0;
+            return new Vector3d(v.x * Math.Cos(a) - v.z * Math.Sin(a), v.y, v.x * Math.Sin(a) + v.z * Math.Cos(a));
+        }
+
+        /// <summary>A burning sample as the recorder stores it: the place over the surface, the velocity
+        /// over the surface or an inertial one, in world axes that stood <paramref name="axes"/> degrees
+        /// about the pole from today's.</summary>
+        private static TrajectoryPoint BurnSample(double seconds, bool inertial, double axes, double cutoff = 1e9)
+        {
+            Vector3d pos = BurnAt(seconds, cutoff, out Vector3d v);
+            if (inertial)
+                v = Turned(v + Vector3d.Cross(Mun.AngularVelocity, pos), 360.0 / MunPeriod * seconds);
+            v = Turned(v, axes);
+            return new TrajectoryPoint
+            {
+                ut = Start + seconds, bodyName = "Mun",
+                latitude = Math.Asin(pos.y / pos.magnitude) * 180.0 / Math.PI,
+                longitude = Math.Atan2(pos.z, pos.x) * 180.0 / Math.PI,
+                altitude = pos.magnitude - MunRadius,
+                velocity = new Vector3((float)v.x, (float)v.y, (float)v.z), rotation = Quaternion.identity,
+            };
+        }
+
+        [Theory]
+        [InlineData(false, 0.0)]
+        [InlineData(false, 131.0)]
+        [InlineData(true, 0.0)]
+        [InlineData(true, -77.0)]
+        public void Burn_FollowsItsCurve_WhateverAxesItsVelocitiesWereRecordedIn(bool inertial, double axes)
+        {
+            var frames = new List<TrajectoryPoint> { BurnSample(0.0, inertial, axes), BurnSample(3.0, inertial, axes) };
+            CoastArcScope scope = CoastArcScope.ForSection(Section(frames, SegmentEnvironment.ExoPropulsive));
+            Vector3d a = World(frames[0]), b = World(frames[1]);
+            Assert.True(CoastArc.IsCurvedPair(scope, 0, frames[0], frames[1], a, b, Mun, World,
+                out CoastArcKick kick, out string reason), reason);
+            double worstLine = 0.0;
+            for (float t = 0f; t <= 1f; t += 0.125f)
+            {
+                Vector3d truth = BurnAt(t * 3.0, 1e9, out _);
+                Assert.True(CoastArc.TryEvaluate(a, b, 3.0, t, Mun, kick, out Vector3d pos));
+                Assert.InRange((pos - truth).magnitude, 0.0, 0.01);
+                worstLine = Math.Max(worstLine, (Vector3d.Lerp(a, b, t) - truth).magnitude);
+                // A loop turns the pair about the pole; its curve turns with it.
+                Assert.True(CoastArc.TryEvaluate(Turned(a, 40.0), Turned(b, 40.0), 3.0, t, Mun, kick, out Vector3d turned));
+                Assert.InRange((turned - Turned(pos, 40.0)).magnitude, 0.0, 1e-3);
+            }
+            Assert.InRange(worstLine, 12.0, 13.0);
+        }
+
+        [Fact]
+        public void Burn_EngineCutInsideThePair_OrNoVelocities_KeepsTheLine()
+        {
+            var frames = new List<TrajectoryPoint> { BurnSample(0.0, false, 20.0, 0.6), BurnSample(1.6, false, 20.0, 0.6) };
+            CoastArcScope scope = CoastArcScope.ForSection(Section(frames, SegmentEnvironment.ExoPropulsive));
+            Assert.False(Gate(frames, 0, scope, out string reason));
+            Assert.Equal("velocities-do-not-fit-the-positions", reason);
+
+            List<TrajectoryPoint> bare = Coast();
+            Assert.False(Gate(bare, 3, CoastArcScope.ForSection(Section(bare, SegmentEnvironment.ExoPropulsive)), out reason));
+            Assert.Equal("dip-below-threshold", reason);
+        }
+
+        // Every third sample of the burns in the committed flights left out and read back from its two
+        // neighbours. Two of the 10744 end up further off than the line: one by 0.3 mm, one a sample that
+        // does not fit its own recorded speed.
+        [Fact]
+        public void Burn_HeldOutSamplesOfTheFixtureFlights_LieOnTheCurve()
+        {
+            ParsekLog.SuppressLogging = true;
+            var line = new List<double>();
+            var curve = new List<double>();
+            int worse = 0;
+            foreach (string file in FixtureCorpus.DistinctByContent(Directory.GetFiles(
+                FixtureCorpus.HarnessSavesRoot(), "*.prec", SearchOption.AllDirectories)))
+            {
+                var rec = new Recording();
+                if (!RecordingSidecarStore.TryProbeTrajectorySidecar(file, out TrajectorySidecarProbe probe) || !probe.Supported)
+                    continue;
+                RecordingSidecarStore.DeserializeTrajectorySidecar(file, probe, rec);
+                foreach (TrackSection section in rec.TrackSections)
+                {
+                    List<TrajectoryPoint> p = CoastArcScope.ForSection(section).Samples;
+                    if (p == null || section.environment != SegmentEnvironment.ExoPropulsive) continue;
+                    for (int i = 0; i + 2 < p.Count; i++)
+                    {
+                        double dt = p[i + 2].ut - p[i].ut;
+                        if (!StockBodies.TryGetValue(p[i].bodyName, out double[] b) || !(dt > 0.05)
+                            || p[i + 1].bodyName != p[i].bodyName || p[i + 2].bodyName != p[i].bodyName) continue;
+                        var body = new CoastArcBody(Vector3d.zero, b[1], new Vector3d(0.0, -2.0 * Math.PI / b[2], 0.0));
+                        Vector3d before = World(p[i], b[0]), held = World(p[i + 1], b[0]), after = World(p[i + 2], b[0]);
+                        if (!CoastArc.TryReadBurnKick(p[i].velocity, p[i + 2].velocity, before, after, dt, body,
+                                out CoastArcKick kick, out _)) continue;
+                        float t = (float)((p[i + 1].ut - p[i].ut) / dt);
+                        Assert.True(CoastArc.TryEvaluate(before, after, dt, t, body, kick, out Vector3d drawn));
+                        double onLine = (Vector3d.Lerp(before, after, t) - held).magnitude;
+                        double onCurve = (drawn - held).magnitude;
+                        line.Add(onLine);
+                        curve.Add(onCurve);
+                        if (onCurve > onLine) worse++;
+                    }
+                }
+            }
+            double At(List<double> v, double share) => v.OrderBy(x => x).ElementAt((int)((v.Count - 1) * share));
+            Assert.InRange(line.Count, 9000, int.MaxValue);
+            Assert.InRange(At(line, 0.5), 5.0, double.MaxValue);
+            Assert.InRange(At(curve, 0.5), 0.0, 0.02);
+            Assert.InRange(At(curve, 0.95), 0.0, 1.0);
+            Assert.InRange(worse, 0, 10);
+        }
+
+        // Near a hover the speed across the pole no longer says how the axes stood.
+        [Fact]
+        public void Burn_TooSlowToReadTheTurn_KeepsTheLine()
+        {
+            Vector3d a = BurnStart, b = BurnStart + new Vector3d(-30.0, -20.0, 1.0);
+            Assert.False(CoastArc.TryReadBurnKick(new Vector3(-20f, -10f, 0f), new Vector3(0f, -3f, 1f),
+                a, b, 3.0, Mun, out _, out string reason));
+            Assert.Equal("too-slow-to-read-the-turn", reason);
         }
 
         [Fact]
@@ -233,7 +382,7 @@ namespace Parsek.Tests
             frames[5] = d;
             Assert.False(Gate(frames, 3, CoastArcScope.ForSection(Section(frames)), out string reason));
             Assert.Equal("no-neighbour-sample", reason);
-            Assert.False(CoastArcScope.ForSection(Section(Coast(2))).IsCoast);
+            Assert.False(CoastArcScope.ForSection(Section(Coast(2))).HasCurve);
         }
 
         [Fact]
@@ -286,18 +435,18 @@ namespace Parsek.Tests
             List<TrajectoryPoint> frames = Coast();
             TrackSection relative = Section(frames);
             relative.referenceFrame = ReferenceFrame.Relative;
-            Assert.False(CoastArcScope.ForSection(relative).IsCoast);
+            Assert.False(CoastArcScope.ForSection(relative).HasCurve);
             relative.bodyFixedFrames = frames;
-            Assert.True(CoastArcScope.ForSection(relative).IsCoast);
+            Assert.True(CoastArcScope.ForSection(relative).HasCurve);
             TrackSection checkpoint = Section(frames);
             checkpoint.referenceFrame = ReferenceFrame.OrbitalCheckpoint;
-            Assert.False(CoastArcScope.ForSection(checkpoint).IsCoast);
+            Assert.False(CoastArcScope.ForSection(checkpoint).HasCurve);
 
             double mid = Start + 10.0;
-            Assert.True(CoastArcScope.ForFlatPoints(new List<TrackSection> { Section(frames) }, mid).IsCoast);
-            Assert.False(CoastArcScope.ForFlatPoints(new List<TrackSection> { relative }, mid).IsCoast);
-            Assert.False(CoastArcScope.ForFlatPoints(null, mid).IsCoast);
-            Assert.False(default(CoastArcScope).IsCoast);
+            Assert.True(CoastArcScope.ForFlatPoints(new List<TrackSection> { Section(frames) }, mid).HasCurve);
+            Assert.False(CoastArcScope.ForFlatPoints(new List<TrackSection> { relative }, mid).HasCurve);
+            Assert.False(CoastArcScope.ForFlatPoints(null, mid).HasCurve);
+            Assert.False(default(CoastArcScope).HasCurve);
         }
 
         // --- the readers ---
