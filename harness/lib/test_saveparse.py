@@ -1142,6 +1142,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "dkn-drift-dock-lko": True,
         "dkn-drift-dock-descent": True,
         "dkn-drift-dock-depot": True,
+        # collision-pair-lko is the same base with one ship that splits into two
+        # (harness/tools/build_collision_pair_lko.py, the COL-1 host); it carries the node.
+        "collision-pair-lko": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,

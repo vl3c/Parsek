@@ -1283,6 +1283,18 @@ byte for byte (`lab-lko-sandbox`, `bdock-recorded`, `miner-rover-full`); positio
 identities are invented. All three flew 2026-12-22: the claw took hold and the ports docked by
 the drift alone. Drift-gated by `--check` and `harness/lib/test_dock_neighbours_fixtures.py`.
 
+## collision-pair-lko (GAME Mode = SANDBOX, 1 VESSEL ORBITING, derived from lab-lko-sandbox)
+
+`COL Pair` (active, type Ship, pid 2710541000, 13 parts), one upright ship made of two on a
+decoupler with no ejection force, 70 s before the descending node of the base's orbit (save UT
+355.83). Each half is an OKTO on a full FL-T400, with empty FL-T200 tanks beside it that lie over the
+other half's FL-T400; each empty tank carries one leaf (a full FL-T200 or a nose cone). Turned off
+its orbit and back, the upper half lands on the lower one and only the empty tanks break. Part
+bodies are donor text (`lab-lko-sandbox`, `bdock-recorded`, `gs1-two-stage-pad`) but for the tank
+amounts and the ejection force; positions and identities are invented. Never loaded in the game
+yet. Built and drift-gated by `harness/tools/build_collision_pair_lko.py` (`--check`) and
+`harness/lib/test_collision_pair_lko.py`. Host of `COL-1-two-ships-shed-in-one-collision`.
+
 ## lab-pad-career (GAME Mode = CAREER, 1 VESSEL PRELAUNCH, derived from strategy-career + lab-pad-seeded)
 
 The LAB-12 host (a lab transmit under a science-taking strategy). `harness/tools/build_lab_pad_career.py`
