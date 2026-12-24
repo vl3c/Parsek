@@ -123,6 +123,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-lander-mother-ship-and-back").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-lander-mother-ship").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-duna-lander-mother-ship").Refused("MissingRouteProof"),
+            Row(Situations.LongWait, Loop, "mun-two-stations-tug").Meets(),
+            Row(Situations.LongWait, Route, "mun-two-stations-tug").Meets(),
         };
     }
 }
