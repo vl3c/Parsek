@@ -166,7 +166,7 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 
 ### 4.4 What steps 6 and 7 hold
 
-- Step 6: slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
+- Step 6 (design: `plan-slingshot-missions.md`): slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
   flights that start round the Sun. The last three each need a recording lane first: a slow Duna
   trip of 1.6 turns, a fast Jool trip in 0.3 of the usual time, a ship on a Sun orbit that burns for

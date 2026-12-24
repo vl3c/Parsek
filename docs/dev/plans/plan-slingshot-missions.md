@@ -1,0 +1,105 @@
+# Slingshot missions: the design
+
+Step 6 of `plan-one-launch-planner.md`. The rules are `../route-and-loop-rules.md`, section 14 and
+"Rare alignments"; coverage cases 2 and 4 are read here too. Loops and routes alike.
+
+**Who gets it.** A flight that `ReaimClassifier` refuses today because it has more than one arc round
+the Sun (a slingshot, or the way back in the same recording), an arc of more than one turn, an open
+arc, or a start or an end round the Sun. A flight that is aimed today keeps its path bit for bit.
+"Sun" below is the common parent of the bodies, so a system deeper down works the same way.
+
+## 1. What is read from the recording: pieces and arcs
+
+The ship's recorded orbits are walked once and give, in order, piece, arc, piece, arc, ...
+
+- **Piece**: all that happened inside the sphere of one child of the Sun, its moons included. Held:
+  the planet, the recorded entry and exit times, and place and velocity against the planet at both.
+  Everything in a piece is replayed at its recorded pace and shape. A launch turns the whole piece
+  about the planet's pole by one angle, `psi`, which is free.
+- **Arc**: what was flown round the Sun between two pieces. Only its length is kept as a hint. Whole
+  turns are left out ("only the last part of a turn", section 15), so an arc of 1.6 turns is aimed
+  as one of 0.6. Burns on it are not repeated: the arc is one aimed path, as rule 2 says.
+- **What ties a piece to a time**: the ground it takes off from or lands on (the planet's, or a moon's
+  own), the moons it goes to or passes, later the stations it docks with. Turned by `psi`, each has to stand
+  `psi` further round than it did. For ground that is `t = tRecorded + psi / 360 * day`, whole days
+  free, the day negative on a body that spins backwards. A moon is read at its real place at `t`, because
+  some moon orbits are stretched or tilted. The ground is exact or the launch is not offered; what a moon
+  is off counts as a corner. A piece with nothing of the kind (a slingshot, air braking, an orbit)
+  takes any time.
+- **Laps**: a stay in an orbit may lose whole laps of it, down to one ("one lap for every wait"), so a piece
+  has a list of cuts and its length is its recorded one less those. Not cut: a stay between two ties,
+  which would no longer both be met.
+- **Free ends**: after the last piece an arc that leads nowhere is flown on from the turned exit and
+  needs nothing in place. A start round the Sun is a piece without a planet: its orbit moves on as
+  it is, and the burn that leaves it takes the place of the speed against the planet.
+
+Refused, with one log line, and played as today: a second ship of the mission that is recorded on an arc
+(coverage case 3, line 9), a dock in a piece (needs the station tie, which routes need: next after the
+loops fly), a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
+
+## 2. The search, once per launch
+
+Unknown: the exit time of the first piece and the length of each arc. All other times follow
+from the length of each piece.
+
+1. **Grid.** Exit times over the next 20 years (30 when the trip goes to Eeloo), and arc lengths around the
+   recorded one. For each pair a Lambert solve between the planets on their real orbits. Arcs are
+   taken in flight order: only a start whose first arc fits its two ends within a bound is
+   carried on to the next arc, which keeps the number of solves near that of the first arc. The
+   bound is raised only when no launch comes out.
+2. **What a launch costs**: at each edge the size of the difference between the solved speed and the
+   recorded one turned by `psi`, as vectors, summed (what the simulator counts). `psi` of a piece is the angle that shares its misfit
+   between the way in and the way out. The corner is the largest angle between those speeds.
+3. **Made exact.** Times are refined from the best grid point with every tied piece held at a
+   time that fits its `psi`. The arcs are then solved again from edge to edge, between the turned
+   recorded exit and entry points, so the drawn path has no gap: what is left is only a corner. Where
+   the corner coming in is above 90 degrees that point is behind the planet: the arc then ends where it meets
+   the sphere and the icon jumps along the edge, as ruled.
+4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;
+   when there is none in the 20 years, the cheapest of them. A flight that passes no other planet or moon
+   on the way takes the cheapest launch of every window, whatever its corner. The next search starts
+   when the copy before has ended (copies that overlap are step 7), or later when the player or the route
+   set a longer interval.
+
+The search starts at the time the loop was switched on, so a rebuild finds the same launches. The answer
+is kept per recording, trim and start. The next launch is searched when the last known one has started, in
+slices of a few milliseconds a frame; until it is found the loop says that it has no next launch
+yet, as a loop to a station does. The schedule's eager look at 8 launches is off here. Cost: section 5.
+
+## 3. What a unit carries
+
+One answer per launch, on the types that are there (`LaunchTimingEntry` is the one the plan extends):
+
+- `MissionRelaunchSchedule` in a mode with a list of launches in place of a period. The clocks, the KSC,
+  the map, the routes and the countdown read launches from it.
+- Per launch a `LaunchTimingEntry`. An arc shorter than recorded is a **cut** in it, a longer one is a
+  **wait that holds** (`LoopInsert.Holds`): the clock stands and the ship flies on along its orbit (the
+  coast lead). Both sit inside a stretch the ship coasted, so no recorded event is skipped or
+  doubled. So the clock always shows a recorded time, and each piece runs at its recorded pace. The coast
+  lead has to learn two things: a hold of a tour is no whole lap, and it is asked against the tour's own
+  orbits in every scene, open ones too.
+- Per launch the drawn orbits: the pieces turned by their `psi`, the solved arcs split at the cut or the wait
+  and shifted in time so that the ship is at one place on both sides of it. The first half ends just after
+  the instant the clock stands at, because the lookup is half open and would else read the second half.
+- Per launch and piece one shift for the ground-fixed samples (burns, air braking):
+  `(tLive - tRecorded) - psi / 360 * day`. It goes by the recorded time of the sample and not by the body, because
+  the same body may be flown from the ground in one piece and passed in another. It is 0 but for whole days
+  in a piece that is tied to the ground.
+- What was sampled on an arc (a burn, a correction) is not drawn, and engine events there are left out, the
+  shutdowns kept.
+
+`LoopUnit.Tour` holds the launches; `ReaimPlan` and `ReaimSchedule` stay null, so no code for a single
+transfer window runs. Some fifteen places decide by `IsReaim` whether a unit draws its own orbits;
+they ask one new question instead, true for both kinds. A window trajectory of a tour is a
+`ReaimedTrajectory`, so the readers that know that type go on working.
+
+## 4. Order of work
+
+1. This page. 2. `Reaim/Tour*.cs`: the reader, the search, the launch; pure, with tests on the real
+stock orbits. 3. The schedule mode, the unit and the drawing, after parts A and C. 4. Lanes.
+After that: docks and routes, a start round the Sun, the Outer Planets bodies in a
+test (nothing in the design names a stock body, apart from the 30 years of Eeloo).
+
+## 5. Measured
+
+Filled in with the code of step 2.
