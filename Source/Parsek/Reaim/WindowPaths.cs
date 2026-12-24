@@ -51,6 +51,10 @@ namespace Parsek.Reaim
         /// <summary>The recorded flight went so fast that it would have left the Sun, so a window may too
         /// (<see cref="ReaimMissionPlan.MayLeaveTheSun"/>).</summary>
         internal bool MayLeave;
+        /// <summary>The ship may be drawn on a path that bends on the way: only where its arrival turns with the
+        /// path (<see cref="ReaimPlaybackResolver.MayTurnArrival"/>). Any other window is drawn on the flat path,
+        /// so that is the one whose cost counts.</summary>
+        internal bool MayBend;
 
         public bool Equals(WindowPathTerms o)
             => Same(Launch, o.Launch) && Same(Target, o.Target) && RootMu.Equals(o.RootMu)
@@ -59,7 +63,7 @@ namespace Parsek.Reaim
                 && FirstDepartureUT.Equals(o.FirstDepartureUT) && CadenceSeconds.Equals(o.CadenceSeconds)
                 && SynodicSeconds.Equals(o.SynodicSeconds) && StepSeconds.Equals(o.StepSeconds)
                 && MaxShiftSeconds.Equals(o.MaxShiftSeconds) && MaxLaterSeconds.Equals(o.MaxLaterSeconds)
-                && FirstMaxEarlierSeconds.Equals(o.FirstMaxEarlierSeconds) && MayLeave == o.MayLeave;
+                && FirstMaxEarlierSeconds.Equals(o.FirstMaxEarlierSeconds) && MayLeave == o.MayLeave && MayBend == o.MayBend;
 
         public override bool Equals(object obj) => obj is WindowPathTerms o && Equals(o);
 
@@ -71,7 +75,7 @@ namespace Parsek.Reaim
         internal double[] TellsApart => new[]
         {
             RecordedDepartureUT, RecordedFlightSeconds, FirstDepartureUT, CadenceSeconds, SynodicSeconds,
-            StepSeconds, MaxShiftSeconds, MaxLaterSeconds, FirstMaxEarlierSeconds, MayLeave ? 1.0 : 0.0,
+            StepSeconds, MaxShiftSeconds, MaxLaterSeconds, FirstMaxEarlierSeconds, MayLeave ? 1.0 : 0.0, MayBend ? 1.0 : 0.0,
         };
 
         private static bool Same(TourBody a, TourBody b)
@@ -257,7 +261,10 @@ namespace Parsek.Reaim
         {
             if (double.IsNaN(recordedExtra))
             {
-                double flown = Cost(Terms.RecordedDepartureUT, Terms.RecordedFlightSeconds, false);
+                // The player bent the recorded one wherever that was cheaper.
+                Terms.Launch.StateAt(Terms.RecordedDepartureUT, out Vector3d r1, out Vector3d from);
+                double flown = Cost(r1, from, Terms.RecordedDepartureUT + Terms.RecordedFlightSeconds,
+                    Terms.RecordedFlightSeconds, false, mayBend: true);
                 double extra = flown - CheapestCost(Terms.RecordedDepartureUT);
                 recordedExtra = extra > 0.0 && !double.IsInfinity(extra) ? extra : 0.0;
             }
@@ -278,17 +285,17 @@ namespace Parsek.Reaim
             if (!(seconds > 0.0))
                 return double.PositiveInfinity;
             Terms.Launch.StateAt(departureUT, out Vector3d r1, out Vector3d from);
-            return Cost(r1, from, departureUT + seconds, seconds, mustClose);
+            return Cost(r1, from, departureUT + seconds, seconds, mustClose, Terms.MayBend);
         }
 
-        private double Cost(Vector3d r1, Vector3d from, double arrivalUT, double seconds, bool mustClose)
+        private double Cost(Vector3d r1, Vector3d from, double arrivalUT, double seconds, bool mustClose, bool mayBend)
         {
             Terms.Target.StateAt(arrivalUT, out Vector3d r2, out Vector3d to);
             Looks++;
             return TripCost.MetersPerSecond(UvLambertTransferSolver.Default, Terms.RootMu, r1, from, r2, to, seconds, normal,
                 new TripCost.End { Mu = Terms.Launch.Mu, Radius = Terms.LaunchRadius },
                 new TripCost.End { Mu = Terms.Target.Mu, Radius = Terms.TargetRadius },
-                mustClose: mustClose && (seconds > Terms.RecordedFlightSeconds || !Terms.MayLeave));
+                mustClose: mustClose && (seconds > Terms.RecordedFlightSeconds || !Terms.MayLeave), mayBend: mayBend);
         }
 
         /// <summary>The room the paths of this unit are looked for in. Pure.</summary>
@@ -347,7 +354,7 @@ namespace Parsek.Reaim
                     starts[shift] = start = new KeyValuePair<Vector3d, Vector3d>(r, v);
                 }
                 cost = seconds > 0.0
-                    ? paths.Cost(start.Key, start.Value, ut + seconds, seconds, mustClose) : double.PositiveInfinity;
+                    ? paths.Cost(start.Key, start.Value, ut + seconds, seconds, mustClose, paths.Terms.MayBend) : double.PositiveInfinity;
                 known[key] = cost;
                 return cost;
             }

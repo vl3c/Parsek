@@ -303,7 +303,7 @@ namespace Parsek.Logistics
         /// The seconds from the next launch to its dock: the route's run length plus the
         /// extra (or minus the dropped) coast laps of that launch,
         /// or plus the time a re-aimed ship launches before its window (it waits that time out
-        /// on the way, so the dock keeps its date). The plain run length for every other route and
+        /// on the way) and what that window's own path takes longer or shorter to a dock at the target. The plain run length for every other route and
         /// before a launch is scheduled. Read-only.
         /// </summary>
         internal static double NextRunTransitSeconds(Route route, double nowUT)
@@ -317,8 +317,10 @@ namespace Parsek.Logistics
             if (unit.HasValue)
                 unit = CountdownClock(route, unit.Value, nowUT, out windowAnchor);
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
-                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out _, out _, out double earlySeconds))
-                return route.RunSeconds + earlySeconds;
+                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out long window, out _, out double earlySeconds))
+                return route.RunSeconds + earlySeconds
+                    + (unit.Value.PathClock != null && route.RecordedDockUT >= unit.Value.AimedArrivalUT
+                        ? unit.Value.PathClock.AtTargetLaterSeconds(window) : 0.0);
             return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
 

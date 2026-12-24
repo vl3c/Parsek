@@ -122,6 +122,14 @@ namespace Parsek
         /// target; negative when it is there earlier.</summary>
         internal double ArrivesLaterSeconds(long launch) => launch < 0 ? 0.0 : RunOf(launch, out _).LaterSeconds;
 
+        /// <summary>How much longer than recorded launch <paramref name="launch"/> takes to what it does at the
+        /// target: the longer (or shorter) flight, and the wait there.</summary>
+        internal double AtTargetLaterSeconds(long launch)
+        {
+            Run run = RunOf(launch, out _);
+            return run.LaterSeconds + run.WaitSeconds;
+        }
+
         /// <summary>The loop frame at <paramref name="ut"/>.</summary>
         internal GhostPlaybackLogic.SpanLoopFrame FrameAt(double ut)
         {

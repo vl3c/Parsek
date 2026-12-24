@@ -29,10 +29,10 @@ namespace Parsek.Reaim
 
         /// <summary>In m/s; positive infinity for no path. <paramref name="normal"/> is the unit normal of the launch
         /// body's orbit, on the side it goes round. With <paramref name="mustClose"/> a path that leaves the
-        /// system counts as none.</summary>
+        /// system counts as none, and without <paramref name="mayBend"/> only the flat path counts.</summary>
         internal static double MetersPerSecond(ITransferSolver solver, double mu, Vector3d r1, Vector3d launchVel,
             Vector3d r2, Vector3d targetVel, double seconds, Vector3d normal, End launch, End target,
-            bool prograde = true, bool mustClose = false)
+            bool prograde = true, bool mustClose = false, bool mayBend = true)
         {
             double cheaper = double.PositiveInfinity;
             if (solver.Solve(mu, r1, r2, seconds, prograde, normal, out Vector3d v1, out Vector3d v2)
@@ -41,7 +41,7 @@ namespace Parsek.Reaim
 
             double up = Vector3d.Dot(r2, normal), distance = r2.magnitude;
             double lat = Math.Asin(Math.Max(-1.0, Math.Min(1.0, up / distance)));
-            if (!prograde || Math.Abs(lat) < 1e-6)
+            if (!prograde || !mayBend || Math.Abs(lat) < 1e-6)
                 return Finite(cheaper);
             Vector3d inPlane = (r2 - normal * up).normalized, along = Vector3d.Cross(normal, inPlane);
             if (solver.Solve(mu, r1, inPlane * distance, seconds, true, normal, out v1, out v2)

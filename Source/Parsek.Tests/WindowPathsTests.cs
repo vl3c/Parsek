@@ -37,7 +37,7 @@ namespace Parsek.Tests
                 Launch = a, Target = b, RootMu = mu, LaunchRadius = of.RadiusOf(from), TargetRadius = of.RadiusOf(to),
                 RecordedFlightSeconds = Math.PI * Math.Sqrt(half * half * half / mu),
                 CadenceSeconds = synodic, SynodicSeconds = synodic, StepSeconds = Math.Min(Day, synodic / 360.0),
-                MaxShiftSeconds = 0.2 * synodic, MaxLaterSeconds = double.PositiveInfinity,
+                MaxShiftSeconds = 0.2 * synodic, MaxLaterSeconds = double.PositiveInfinity, MayBend = true,
             };
         }
 
@@ -175,6 +175,36 @@ namespace Parsek.Tests
             Assert.Same(WindowPaths.For(t), WindowPaths.For(t));
             t.MaxLaterSeconds = 5.0;
             Assert.NotSame(WindowPaths.For(t), WindowPaths.For(Flown("Kerbin", "Eve")));
+        }
+
+        // catches: a window priced with a bend the ship is never drawn on. A flight to a station keeps its recorded
+        // way in, so it has only the flat path, and near half a lap that one crosses the poles: Dres at 43 degrees.
+        [Theory]
+        [InlineData("Dres", 15.0)]
+        [InlineData("Eeloo", 15.0)]
+        [InlineData("Jool", 8.0)]
+        [InlineData("Moho", 25.0)]
+        public void AFlightThatMayNotBend_IsPricedOnTheFlatPathItFlies(string to, double mostTiltDeg)
+        {
+            WindowPathTerms t = Flown("Kerbin", to);
+            t.MayBend = false;
+            var paths = new WindowPaths(t);
+            double steepest = 0.0;
+            for (int k = 0; k < 20; k++)
+            {
+                WindowPath path = paths.At(k);
+                double leavesUT = t.FirstDepartureUT + k * t.CadenceSeconds + path.DepartureOffsetSeconds;
+                double seconds = t.RecordedFlightSeconds + path.FlightTimeChangeSeconds;
+                t.Launch.StateAt(leavesUT, out Vector3d r1, out Vector3d v);
+                t.Target.StateAt(leavesUT + seconds, out Vector3d r2, out _);
+                Vector3d normal = Vector3d.Cross(r1, v).normalized;
+                Assert.True(UvLambertTransferSolver.Default.Solve(t.RootMu, r1, r2, seconds, true, normal, out Vector3d v1, out _));
+                double tilt = Vector3d.Angle(Vector3d.Cross(r1, v1), normal);
+                steepest = Math.Max(steepest, tilt);
+                output.WriteLine($"{tilt.ToString("F1", CultureInfo.InvariantCulture)} deg {paths.Describe(k)}");
+                Assert.True(path.Cost <= path.Allowed * 1.000001, paths.Describe(k));
+            }
+            Assert.InRange(steepest, 0.0, mostTiltDeg);
         }
 
         [Fact]
