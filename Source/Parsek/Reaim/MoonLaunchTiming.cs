@@ -336,7 +336,6 @@ namespace Parsek.Reaim
         /// whole revolutions, in SOI radii: what the player sees as the step at the moon's edge.</summary>
         internal const double MaxMoonExitMissSoi = 0.18;
 
-        internal const string DeclineRoute = "supply-route";
         internal const string DeclineEarlierFlight = "another-flight-starts-first";
         internal const string DeclineStation = "meets-a-station";
         /// <summary>The windows would turn about a tilted moon's orbit, and the flight touches the ground or
@@ -364,15 +363,13 @@ namespace Parsek.Reaim
         /// difference in (<c>MissionLoopUnitBuilder.FindParkingRevolution</c>). Pure.
         /// </summary>
         internal static string DecideDecline(
-            bool isRouteMission, double spanStartUT, double lineStartUT,
+            double spanStartUT, double lineStartUT,
             string launchMoon, string planet, string target,
             double moonPeriodSeconds, double moonRotationSeconds,
             IReadOnlyList<PhaseConstraint> constraints, out bool groundLaunch, out bool needsPadDay)
         {
             groundLaunch = false;
             needsPadDay = false;
-            if (isRouteMission)
-                return DeclineRoute;
             if (spanStartUT < lineStartUT - 1.0)
                 return DeclineEarlierFlight;
             if (constraints == null)

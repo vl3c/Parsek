@@ -44,43 +44,20 @@ namespace Parsek
         /// True when every launch of the unit turns its way in to its landing place
         /// (<see cref="LandingTurnHold.Terms.EveryWindowTurns"/>), so its launches need no room to wait at the
         /// target and fly every transfer window. Whether the landing may turn is only known once the holds
-        /// and the arrival are settled, so the unit is first worked out unseen without that room, on copies of
-        /// the values <see cref="ApplyReaim"/> would move. Asked only of a unit that touches the ground of a
-        /// slowly turning body. Changes nothing itself.
+        /// and the arrival are settled, so the unit is first worked out unseen without that room, on a copy of
+        /// <paramref name="launch"/>. Asked only of a unit that touches the ground of a
+        /// slowly turning body, and never of a run that finishes on the earlier rules, whose landings wait.
+        /// Changes nothing itself.
         /// </summary>
-        private static bool LandsWithoutWaiting(
-            Mission mission, MissionStructure structure, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo,
-            List<int> memberIndices, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
-            TransitedBodyRotationMode rotationMode, bool forceFaithful, bool keepFirstLeg,
-            double spanStartUT, double spanEndUT, double referenceUT, in ConstraintExtraction extraction,
-            double span, RecordingTree tree, MissionTrip trip, int fallMembers,
-            double phaseAnchorUT, double effectiveCadence, double effectiveOverlapCadence)
+        private static bool LandsWithoutWaiting(in LaunchPlanRequest request, bool keepFirstLeg, LaunchPlan launch)
         {
-            if (forceFaithful || extraction.Constraints == null || !extraction.Constraints.Exists(c =>
+            if (request.Settings.FollowsEarlierRules || request.ForceFaithful || request.Extraction.Constraints == null || !request.Extraction.Constraints.Exists(c =>
                     c.Kind == ConstraintKind.Rotation && c.PeriodSeconds > LandingTurnHold.SlowTargetDaySeconds))
                 return false;
-            MissionRelaunchSchedule relaunch = null;
-            ReaimMissionPlan? plan = null;
-            ReaimWindowPlanner.ReaimWindowSchedule? schedule = null;
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = null;
-            ArrivalHoldPlanner.ArrivalHoldResult hold = ArrivalHoldPlanner.ArrivalHoldResult.None;
-            bool launchHold = false;
-            double holdPeriod = double.NaN, holdUT = double.NaN, retimedForUT = double.NaN;
-            int[] descent = null;
-            double deorbitUT = double.NaN, descentEnd = double.NaN, descentDay = double.NaN, descentLoiter = double.NaN,
-                descentShift = double.NaN, conicEnd = double.NaN, firstDeorbitLeg = double.NaN,
-                unreservedCadence = double.NaN, unreservedAnchor = double.NaN;
-            int transferMember = -1;
-            string transferId = null;
+            LaunchPlan trial = launch.Copy();
             using (ParsekLog.SuppressScope())
-                ApplyReaim(
-                    mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode,
-                    false, keepFirstLeg, false, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, trip, fallMembers,
-                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, ref relaunch, ref plan,
-                    ref schedule, ref cuts, ref hold, ref retimedForUT, ref launchHold, ref holdPeriod, ref holdUT, ref descent,
-                    ref deorbitUT, ref descentEnd, ref descentDay, ref descentLoiter, ref descentShift, ref conicEnd,
-                    ref transferMember, ref firstDeorbitLeg, ref transferId, ref unreservedCadence, ref unreservedAnchor);
-            return plan.HasValue && plan.Value.LandingHold.EveryWindowTurns;
+                ApplyReaim(request, keepFirstLeg, false, trial);
+            return trial.Reaim.HasValue && trial.Reaim.Value.LandingHold.EveryWindowTurns;
         }
     }
 }

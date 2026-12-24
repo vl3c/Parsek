@@ -26,7 +26,7 @@ namespace Parsek.Tests
             Reset();
             ParsekLog.SuppressLogging = true;
             stock = new StockReaimBodies();
-            unit = DepartureTurnLaneSyncTests.Unit("duna-direct-landing-recorded", 0.0, out ship, trueWindows: true);
+            unit = DepartureTurnLaneSyncTests.Unit("duna-direct-landing-recorded", 0.0, out ship);
             units = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
                 unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));

@@ -54,6 +54,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         "StaySwitch")
                     .NotPersisted("looked at once per loaded route: a load must look again",
                         "OldLaunchCapChecked")
+                    .NotPersisted("the loaded clock: a load must count the hand-over from its own",
+                        "TrueWindowsFromUT")
                     .NotPersisted("lives from a run's gate to its dispatch, inside one tick",
                         "PendingCirclingFuel")
                     // The codec keeps a station ladder point only with a known rung (1 to 4;
@@ -72,6 +74,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         r.RunLengthSeconds = 0.5 * r.TransitDuration;
                         r.DispatchInterval = RouteCadence.DeriveDispatchInterval(r.CadenceMultiplier, r.RunLengthSeconds);
                     }),
+                // The cached loop unit's launches, runtime state as the unit is.
+                new FieldSpec(typeof(GhostPlaybackLogic.LoopUnit)).Fill("Launches", () => new EvenLaunches()),
                 new FieldSpec(typeof(LadderCircling))
                     .Fill("Laps", () => 7L)
                     .NotPersisted("the build finds the orbit again from the recording", "Orbit"),

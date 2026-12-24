@@ -987,6 +987,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CursorSeedPending):
                 case nameof(Route.BackingCadenceSeconds):
                 case nameof(Route.BackingPhaseAnchorUT):
+                case nameof(Route.TrueWindowsFromUT):
                 case nameof(Route.HasBackingClock):
                 case nameof(Route.LadderBaseCycle):
                 case nameof(Route.LadderBaseUT):

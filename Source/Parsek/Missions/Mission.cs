@@ -53,15 +53,19 @@ namespace Parsek
         // playback from the recording's start instead of resuming mid-mission.
         public double LoopAnchorUT = double.NaN;
 
-        // The loop enable that asked for the true transfer windows (todo
-        // REAIM-PAD-ALIGNED-WINDOWS-DRIFT): MissionStore.SetLoopEnabled stamps the enable's own
-        // LoopAnchorUT here. It counts only while the two are equal, so a loop from before the key,
-        // and one an older build switched on again (that build keeps this key and writes a new
-        // anchor), keeps the whole-day windows it already flies. Code that moves the anchor of a running loop
-        // moves this with it while the two are equal (RestampLoopsAheadOfClock). NaN = never asked; saved sparse as
-        // "loopTrueWindowsFromUT". A route's backing mission never carries it.
+        // The UT today's launch timing counts from. MissionStore.SetLoopEnabled stamps the switch-on; a
+        // running loop without it, from a save older than the key, gets the clock of the load that first
+        // reads it, and a rewind before it takes it back to the clock (MissionStore.RestampLoopsAheadOfClock).
+        // Later than LoopAnchorUT means the loop ran before: the run under way then is finished as it was
+        // started (MissionLoopUnitBuilder.HandOver). NaN = unset, today's timing from the start; saved sparse
+        // as "loopTrueWindowsFromUT". A route's backing mission takes it from its route, never saved.
         public double LoopTrueWindowsFromUT = double.NaN;
-        internal bool LoopFliesTrueWindows => LoopTrueWindowsFromUT == LoopAnchorUT;
+
+        // A route's backing mission only, never saved: the clock its delivery cursors were counted on when
+        // it was saved, where the save says. It names the clock a run under way was started with.
+        internal double EarlierCadenceSeconds = double.NaN;
+        internal double EarlierPhaseAnchorUT = double.NaN;
+        internal bool HasEarlierClock => !double.IsNaN(EarlierCadenceSeconds) && !double.IsNaN(EarlierPhaseAnchorUT);
 
         // True on a supply route's backing mission (RouteBackingMission.BuildMission; never saved):
         // the route plans its own docked time (DockedStayCuts), so the loop-unit build plans none.
@@ -108,7 +112,7 @@ namespace Parsek
 
         // Route-owned backing missions only (never saved): the route launches from the ground and
         // docks at one orbiting station, so its launches are counted from the chain base above when
-        // they follow the station's passes (MissionLoopUnitBuilder.TryApplyStationOverhead).
+        // they follow the station's passes (MissionLoopUnitBuilder.TimeByStationOverhead).
         public bool RouteLaunchesFromGround;
 
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
@@ -200,6 +204,8 @@ namespace Parsek
             copy.LoopTimeUnit = LoopTimeUnit;
             copy.LoopAnchorUT = LoopAnchorUT;
             copy.LoopTrueWindowsFromUT = LoopTrueWindowsFromUT;
+            copy.EarlierCadenceSeconds = EarlierCadenceSeconds;
+            copy.EarlierPhaseAnchorUT = EarlierPhaseAnchorUT;
             copy.Collapsed = Collapsed;
             return copy;
         }
