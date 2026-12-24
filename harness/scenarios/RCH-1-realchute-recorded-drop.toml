@@ -50,7 +50,7 @@ mission = "b1_pad_hop"
 
 # `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
 # Budget arithmetic: LoadGame 300 + mission 1200 + ExitToSpaceCenter 120 + Rewatch start 300 +
-# WarpToUT 720 + Rewatch stop 300 + the inert steps = about 2950; runtime 3300.
+# WarpToUT 540 + Rewatch stop 300 + the inert steps = about 2770; runtime 3300.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
@@ -63,7 +63,7 @@ steps = [
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
   { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
   # Through both deployments, short of the end approach's countdown (5 s before the hop's end).
-  { cmd = "WarpToUT",          args = { ut = "${down.ut-10}" },                            expect = "OK", budget = 720 },
+  { cmd = "WarpToUT",          args = { ut = "${down.ut-10}" },                            expect = "OK", budget = 540 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
