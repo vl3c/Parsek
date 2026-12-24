@@ -34,6 +34,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             W.ResetAll();
+            RouteCirclingFuel.ResetForTesting();
             RewindContext.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -98,9 +99,13 @@ namespace Parsek.Tests
             @"label=[a-z0-9-]+", "label=L"), @"name='[^']*'", "name=N");
 
         // The whole log of the lane's steps.
-        private string Fly(List<ReplayLaneSpecTests.Step> steps, bool late, bool forgetful)
+        private string Fly(string spec, bool late, bool forgetful)
         {
-            var dry = new RouteLaneDryFlight(F.Load(), 3900.37, lines) { RoutesKeepTheirFuture = forgetful };
+            List<ReplayLaneSpecTests.Step> steps = ReplayLaneSpecTests.Steps(spec);
+            F.Loaded f = F.Load();
+            if (spec.Contains("addTanks"))
+                RouteStationLadderFixtureTests.LoadShipsThatBurnRcsFuel(f);
+            var dry = new RouteLaneDryFlight(f, 3900.37, lines) { RoutesKeepTheirFuture = forgetful };
             if (late)
             {
                 dry.BootSeconds = 180.0;
@@ -109,7 +114,8 @@ namespace Parsek.Tests
             dry.Names[F.StationAPid] = "Station A";
             dry.Names[F.StationBPid] = "Station B";
             dry.Capacity[F.StationAPid] = dry.Capacity[F.StationBPid] = 225.0;
-            foreach (ReplayLaneSpecTests.Step first in steps.Where(s => s.Cmd == "ReadVesselResources" && s.Label.StartsWith("r0", StringComparison.Ordinal)))
+            foreach (ReplayLaneSpecTests.Step first in steps.Where(s => s.Cmd == "ReadVesselResources" && s.Label.StartsWith("r0", StringComparison.Ordinal)
+                         && s.Args["expect"].StartsWith("Ore:", StringComparison.Ordinal)))
                 dry.Env.Stage(uint.Parse(first.Args["pid"], IC), double.Parse(first.Args["expect"].Split(':')[1], IC), 225.0);
             dry.Env.Install();
             dry.Fly(steps);
@@ -120,6 +126,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("LSD-20-route-orbital-rewind-to-launch.toml", false)]
         [InlineData("LSD-20-route-orbital-rewind-to-launch.toml", true)]
+        [InlineData("LSD-21-route-orbital-refly-merge.toml", false)]
+        [InlineData("LSD-21-route-orbital-refly-merge.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -129,7 +137,7 @@ namespace Parsek.Tests
                 forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
             Assert.NotEmpty(want);
             Assert.NotEmpty(forbidden);
-            string all = Fly(steps, late, false);
+            string all = Fly(spec, late, false);
 
             string proven = string.Concat(FlownLanes.Select(DepartureTurnLaneSyncTests.ReadSpec)
                 .SelectMany(s => DepartureTurnLaneSyncTests.Patterns(s, "required")).Select(p => AnyNames(p) + "\n"));
@@ -147,9 +155,9 @@ namespace Parsek.Tests
                 if (Regex.IsMatch(all.Remove(from, to - from), p)) missing.Add("also matches another line: " + p);
             }
             missing.AddRange(forbidden.Where(p => Regex.IsMatch(all, p)).Select(p => "a good run writes " + p));
-            // Every delivery after the last mark that names a return, made twice, must red the lane.
-            int back = all.LastIndexOf("name='" + RouteStore.CommittedRoutes.Single().Name + "' status=Active completed=1 skipped=0", StringComparison.Ordinal);
-            Assert.True(back > 0);
+            // Every delivery on the timeline that holds, made twice, must red the lane.
+            int back = !steps.Any(s => s.Cmd.StartsWith("InvokeRewind", StringComparison.Ordinal)) ? 0 : all.LastIndexOf("name='" + RouteStore.CommittedRoutes.Single().Name + "' status=Active completed=1 skipped=0", StringComparison.Ordinal);
+            Assert.True(back >= 0);
             foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* FIRED full cycle [^\n]*\n"))
                 if (!forbidden.Any(p => Regex.IsMatch(all + fired.Value, p))) missing.Add("a second one passes: " + fired.Value);
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
@@ -158,10 +166,11 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("LSD-20-route-orbital-rewind-to-launch.toml")]
+        [InlineData("LSD-21-route-orbital-refly-merge.toml")]
         public void ALoadThatLeavesTheRoutesInTheFuture_RedsTheLane(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
-            string all = Fly(ReplayLaneSpecTests.Steps(spec), false, true);
+            string all = Fly(spec, false, true);
             Assert.Contains("match=false", all);
             Assert.Contains(DepartureTurnLaneSyncTests.Patterns(spec, "required"),
                 p => p.Contains("listhandles route index=0") && !Regex.IsMatch(all, p));

@@ -11337,6 +11337,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
     # each classified by hand. A NEW one reds
     # `test_every_untagged_candidate_is_classified` until someone decides.
     REVIEWED_UNTAGGED = {
+        "LSD-21-route-orbital-refly-merge.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan T5.10) on bdock-redock-transfer-recorded: a Re-Fly from a separation on the pad while a route between two orbiting stations has its ship under way, merged; the delivery taken back is made once more, the next run is on schedule; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the first flight, then the ordinary promotion call",
         # ONE ORBITAL ROUTE OVER A REWIND, A RE-FLY AND LONG WARPS, 2026-12-24.
         "LSD-20-route-orbital-rewind-to-launch.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan T5.10) on bdock-redock-transfer-recorded: Rewind to Launch through a running route between two orbiting stations, the two later deliveries made again once each; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the first flight, then the ordinary promotion call",
         # TWO LOOPS AND A ROUTE AT ONCE, 2026-12-24.

@@ -187,6 +187,9 @@ namespace Parsek.Tests
                     case "WarpToUT":
                         To(double.Parse(Arg("ut"), IC), double.Parse(Arg("maxRate"), IC));
                         break;
+                    case "SetVesselOrbit":
+                        MoveStation(uint.Parse(Arg("pid"), IC), Arg("op"), Arg("dDeg"));
+                        break;
                     case "LaunchFromEditor":
                     case "ExitToSpaceCenter":
                         To(Now + SceneSeconds, 1.0);
@@ -214,6 +217,19 @@ namespace Parsek.Tests
                         break;
                 }
             }
+        }
+
+        private void MoveStation(uint pid, string op, string dDeg)
+        {
+            Assert.Equal("phase", op);
+            StationLiveOrbit o = f.Source.Live[pid];
+            double degrees = double.Parse(dDeg, IC), a = o.Elements.semiMajorAxis,
+                ahead = TestCommandSetVesselOrbit.PhaseAheadSeconds(degrees, 2.0 * Math.PI * Math.Sqrt(a * a * a / o.BodyGravParameter));
+            RouteStationLadderFixtureTests.ShiftStationPhase(f, pid, ahead);
+            // The body's radius is stock Kerbin's, as every fixture test here has it.
+            var e = new TestCommandSetVesselOrbit.OrbitElements { SemiMajorAxis = a, Eccentricity = o.Elements.eccentricity, Inclination = o.Elements.inclination };
+            Info(TestCommandSetVesselOrbit.FormatAppliedLine(op, pid, Names[pid], "Kerbin", Now, false, true, 0.0, 0.0, e, e, 600000.0, 1.0,
+                "new", degrees, ahead));
         }
 
         private void Command(string action, string name)
