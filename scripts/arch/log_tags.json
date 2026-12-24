@@ -2273,17 +2273,17 @@
    "helperSites": 3,
    "levels": {
     "ERROR": 2,
-    "INFO": 13,
+    "INFO": 14,
     "VERBOSE": 12,
     "WARN": 5,
     "mixed": 1
    },
    "modules": {
     "Controllers": 17,
-    "Logistics": 10,
+    "Logistics": 11,
     "Rewind": 6
    },
-   "sites": 33
+   "sites": 34
   },
   "LoadSweep": {
    "levels": {
@@ -2474,17 +2474,17 @@
   },
   "Mission": {
    "levels": {
-    "INFO": 45,
+    "INFO": 46,
     "VERBOSE": 64,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 76,
+    "Missions": 77,
     "UI": 44
    },
-   "sites": 124
+   "sites": 125
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2497,16 +2497,16 @@
   },
   "MissionPeriodicity": {
    "levels": {
-    "INFO": 18,
+    "INFO": 20,
     "VERBOSE": 36,
     "WARN": 8
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 60,
+    "Missions": 62,
     "UI": 1
    },
-   "sites": 62
+   "sites": 64
   },
   "MissionRewatchTest": {
    "levels": {
@@ -3328,18 +3328,18 @@
    "helperSites": 5,
    "levels": {
     "ERROR": 12,
-    "INFO": 149,
+    "INFO": 153,
     "VERBOSE": 53,
     "WARN": 88,
     "mixed": 3
    },
    "modules": {
-    "Controllers": 267,
+    "Controllers": 271,
     "Patches": 28,
     "TestCommands": 1,
     "UI": 9
    },
-   "sites": 305
+   "sites": 309
   },
   "RewatchBodyTrace": {
    "levels": {
@@ -3459,16 +3459,16 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 180,
-    "VERBOSE": 190,
-    "WARN": 78
+    "INFO": 182,
+    "VERBOSE": 191,
+    "WARN": 79
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 446
+    "Logistics": 450
    },
-   "sites": 451
+   "sites": 455
   },
   "RouteEventLog": {
    "levels": {
@@ -4046,14 +4046,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 180,
-    "INFO": 474,
+    "INFO": 475,
     "VERBOSE": 50,
     "WARN": 441
    },
    "modules": {
-    "TestCommands": 1145
+    "TestCommands": 1146
    },
-   "sites": 1145
+   "sites": 1146
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4072,16 +4072,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 498,
+    "INFO": 503,
     "VERBOSE": 236,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 941,
+    "InGameTests": 946,
     "TestCommands": 1
    },
-   "sites": 942
+   "sites": 947
   },
   "TestSub": {
    "levels": {
@@ -4171,6 +4171,17 @@
     "Controllers": 45
    },
    "sites": 45
+  },
+  "Trajectories": {
+   "levels": {
+    "INFO": 3,
+    "WARN": 3
+   },
+   "modules": {
+    "Controllers": 5,
+    "Patches": 1
+   },
+   "sites": 6
   },
   "TrajectoryMath": {
    "levels": {
@@ -4387,7 +4398,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13096,
-  "tags": 373
+  "sites": 13120,
+  "tags": 374
  }
 }
