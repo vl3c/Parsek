@@ -51,7 +51,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - What the player sees: docked, the ship is at the real Station B. At the undock it stands beside it by as much as the launch missed the line-up, 8.6 to 34.4 km on `station-direct-recorded` and `station-phasing-recorded`.
 - Cause: the launch has Station A exactly in place and B within a tolerance of seconds. `StationLeaveBlend` takes the ship from the live station to its own path over the stretch recorded beside it. These two recordings have no such stretch at B (time warp from the undock on), and on `kerbin-ground-two-stations` the station is 50.05 km from its place on one launch, past `StationLeaveBlend.MaxGapMeters` (50 km).
 - Proposed: for a stretch with no samples beside the station, let the ship leave on the station's own phase and take the error out over the next lap, as the approach does in the other direction. A supply route's run ends at its last dock and never shows it; at a stop before that one the wait has brought the next station into place, not this one.
-- Rows: `LeavesB` in `SituationMatrixTests` and `ForgedMatrixTests`.
+- Round a moon the step is smaller: 1.4 km at a station round the Mun, 1.0 km round Minmus. Rows: `LeavesB` in `SituationMatrixTests` and `ForgedMatrixTests`.
 
 ---
 ## ~~STEAM-MIRROR-WROTE-INTO-STEAM~~: every test flight on the steam-mirror copy rewrote two files in the owner's Steam install [FILED and FIXED 2026-12-24, branch `steam-mirror-apart`; test tooling; owner's rule: nothing writes to the Steam install, the same content counts too]
