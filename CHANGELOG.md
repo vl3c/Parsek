@@ -22,6 +22,8 @@ Not released yet.
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **Loops and routes to the Mun, or home from it, launch about once a day,** when the Mun stands
+  over the launch site as recorded: the whole path turns to where the Mun is now. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit

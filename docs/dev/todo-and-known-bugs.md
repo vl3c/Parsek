@@ -28,6 +28,15 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## MOON-TURN: a flight between a planet and its own moon launches whenever the two stand as recorded [FILED 2026-12-24; untilted moons BUILT, lanes owed; the rest open]
+
+- Built: `MoonTrip` (reads the flight), `MoonTurn` (the launch steps and what turns), `MissionLoopUnitBuilder.TryTimeMoonTurn` (one timing for loops and routes), `LoopPathTurn` (the drawing in all four scenes). Plan `docs/dev/plans/plan-route-catch-up-hop.md` section 10. What qualifies is read from numbers: of stock the Mun, Laythe, Vall and Tylo, of Outer Planets Mod Slate, Polta, Wal and Tal.
+- Keeps its old windows, each with one `is not turned to a moon: <reason>` line: a flight that meets a station in orbit (the 2% circling at a moon's station is not built), one that starts docked at a station, a tilted moon, a moon whose ground turns by itself, a flight from orbit to a moon on an oval orbit (Ike: a whole lap of the moon is an exact launch), a moon that all but hangs over the planet's ground (Karen), and a loop that flies several ships at once from orbit (Laythe, Tylo: one leaves in each of its windows).
+- Open: the tilted moons (Minmus, Gilly, Bop, Pol), with one burn on the way (rules file section 16); a start at a station round the planet; a station at the moon.
+- Lanes owed: V6M V6T V19M V19T V23M V23T TP-1 TP-2 TP-6 FW-5 FW-6 FW-7 FW-11 FW-28 FW-38 GS-13 RCS-1 GUI-17 WL-2.
+
+---
+
 ## FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END: a far watch of a looped mission's dropped stage stands at the end of its path at once [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; far watch, low]
 
 - Seen: the lane's watch took the dropped stage #3 of the loop; the follow read its clock as the game's (`playbackUT=169166328.84 endUT=66368967.29`) and held it at its end from the first tick, while the ghost flew on.

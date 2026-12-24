@@ -227,7 +227,7 @@ A landing after ADDED laps moves off its ground (LOOP-EXTRA-LAPS-MOVE-A-LATER-LA
 8) in `Reaim/`, for routes and loops. This track builds everything round one planet, the landing after added laps included,
 and the turned moon paths of section 10, with fuel, ledger, gates and the drawing of circling.
 
-## 10. A planet and its own moons: turned paths (ruled 2026-12-23 17:08Z, card "Yes, turned paths"; not built)
+## 10. A planet and its own moons: turned paths (ruled 2026-12-23 17:08Z, card "Yes, turned paths"; built 2026-12-24 without stations)
 
 The player's rule: the ship leaves when launch place and moon stand to each other as in the recorded flight, and the whole
 path is turned round the planet to where the moon is now. No waiting for the moon's old place, no extra fuel, the same shape.
@@ -266,6 +266,16 @@ What the build must hold:
 | Space Center to a 20 km Mun station | 94 d | 6.4 d | 2.4 d |
 | Station at 100 km to a 20 km Mun station | 6.4 d | 6.4 d | 1.5 d |
 | Space Center, Mun station, Mun base | 2.4 y | 6.4 d | 2.4 d |
+
+**As built (2026-12-24), loops and routes alike.** `Missions/MoonTrip.cs` reads the two bodies, the grounds touched and every
+instant a ship passes from one body to the other, dropped stages included. `Missions/MoonTurn.cs` has the steps and, for
+each, how far the moon is from the turned path at the worst of those instants: at most a fifth of its reach, on at least a
+quarter of the launches. The launches go through the ladder chain (`StationLadder.TryBuildMoonSchedule`), so a route's base,
+kept launches and docked cuts work as for any other; `MissionLoopUnitBuilder.TryTimeMoonTurn` decides. Drawing:
+`Ghost/LoopPathTurn.cs` says by how much of a body's own turning the path turns there, 1 at every body it touches; no
+trajectory wrapper was needed. A flight that touches nothing of its planet can leave at any time when the moon's orbit is
+round; on an oval one (Ike) a whole lap is exact and is kept. Lines: `turns to <moon> round <planet>:` and
+`is not turned to a moon: <reason>`. Not built: circling at a moon's station, a start at a station, tilted moons.
 
 Moon to moon of one planet: both ends move; that is a re-aimed window (H1, H4), not a turn. The turning code belongs to
 track S (`MoonLaunchTurns`, `LaunchCutClock.TurnAt`, PR 3551). Agreed with its thread 2026-12-23: this track builds it, after

@@ -1197,7 +1197,7 @@ Status 2026-12-23: built and switched on, the fuel charge (rule 7) with it. Sums
 
 ### 8.4 Two stations round different bodies
 
-**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets by their transfer window, a planet and its own moon by the moon back in its recorded place, two moons of one planet by both moons back in their recorded places, and Station A is not timed.
+**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets by their transfer window, a planet and its own moon by the moon back in its recorded place (without a station in orbit: 8.6), two moons of one planet by both moons back in their recorded places, and Station A is not timed.
 
 1. The two bodies decide when the trip can be flown: two planets or two moons of one planet once per transfer window, a planet and its own moon once per lap of the moon.
 2. The ship leaves the real Station A and circles round A's body until that moment, then flies to the other body.
@@ -1221,6 +1221,19 @@ The rule as the player meets it:
 These routes keep their launch windows for now: a second station on the way, a stop on the ground on the way (its docked time is cut short, which would move the station against the ground), a flight that leaves the planet. A flight recorded without an approach measured against the station ends as far from the live station's port as the station passes beside its recorded place, at most the limit of rule 4.
 
 Status 2026-12-23: built. Sums, drawing and tests: `docs/dev/plans/plan-route-catch-up-hop.md` section 9.
+
+### 8.6 A planet and its own moon: the whole flight is turned to where the moon is now
+
+**OWNER RULING 2026-12-23 17:08Z (card "Yes, turned paths"), for loops and routes alike (21:04Z).** It replaces waiting for the moon to come back to its recorded place, which came every 13 days to 6 weeks from the launch pad to the Mun.
+
+1. The ship leaves whenever its launch place and the moon stand to each other as in the recorded flight: from the ground of Kerbin to the Mun every 25,504 s (7 hours). It is the first such moment after the last run has ended, or after the interval the player asked for.
+2. The whole recorded flight is turned about the planet's axis by one angle, about 66 degrees more at each of those moments. Its shape, its length and its fuel do not change.
+3. Every place it stood on stays exactly in place: the planet's because the path turns with its ground, the moon's because such a moon always shows its planet the same side.
+4. What qualifies is read from the numbers of the two bodies, never from their names: the moon must be within a fifth of the reach of its gravity from its place on the turned path, at a quarter of the launches or more. Launches at which it is not are left out.
+5. A run under way when the timing changed is finished on the clock it was started with.
+6. Everything else keeps its windows: a flight that meets or leaves a station in orbit, a tilted moon (Minmus, Gilly, Bop, Pol), a moon whose ground turns by itself, and flights from orbit where a whole lap of the moon fits exactly (Ike).
+
+Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` section 10.
 
 ---
 

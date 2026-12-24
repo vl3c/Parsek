@@ -206,8 +206,8 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits until the moon is back at its recorded place and the launch site fits. | Same. Station A is not timed. |
-| **Decided** | Same as routes, without circling (12-23 21:04). Not built. | Turn the whole path to where the moon is now (12-23 17:08). The 2% rule holds here too (12-23 14:00). Confirmed on the simulator from the ground to a Mun station and a Mun base (examples 3 and 4, 12-23 19:59). Not built. |
+| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once or when the moon's orbit is oval (Ike). A flight that meets a station waits until the moon is back at its recorded place and the launch site fits. | Same. Station A is not timed. |
+| **Decided** | Same as routes, without circling (12-23 21:04). Built without stations. | Turn the whole path to where the moon is now (12-23 17:08). The 2% rule holds here too (12-23 14:00). Confirmed on the simulator from the ground to a Mun station and a Mun base (examples 3 and 4, 12-23 19:59). Built without stations. |
 
 For Minmus see `planet-to-tilted-moon`.
 

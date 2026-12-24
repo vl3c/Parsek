@@ -1210,6 +1210,14 @@ time. The constraint periods are generally **incommensurate**, so an exact commo
 period rarely exists; the joint period is a best-fit: the smallest `P` for which
 `P mod` each constraint period is within a chosen tolerance.
 
+### Superseded for a planet and its own moon (2026-12-24)
+
+A flight between a planet and one of its own round, untilted moons no longer waits for both constraints: the whole
+flight is turned about the planet's axis to where the moon is now (`MoonTurn`), so it leaves whenever the launch
+site and the moon stand to each other as recorded, for the Mun every 25,504 s. The joint window below still times
+such a flight when it meets a station in orbit, when the moon is tilted, and wherever `TryTimeMoonTurn` declines.
+Rules: `docs/parsek-logistics-supply-routes-design.md` 8.6.
+
 ### Worked examples (same recorded Mun-landing tree, different configs)
 
 - **Launch + Kerbin orbit only** (Mun transfer / landing intervals unchecked): only
@@ -1230,7 +1238,7 @@ period rarely exists; the joint period is a best-fit: the smallest `P` for which
   segments change and folded into the loop-unit rebuild signature alongside
   `ExcludedIntervalKeys` (which `BuildSignature` already hashes).
 - For a config that reaches another body, the long `P` is the **physically real
-  launch-window cadence** - you cannot faithfully launch to the Mun more often than
+  launch-window cadence** of a flight drawn unturned - it cannot launch to the Mun more often than
   Mun windows recur - so it is correct, not a limitation of the feature.
 - This **naturally bounds the instance count**: a faithful inter-body cadence is
   long, so overlap (period < span) rarely engages and only a few instances are ever
