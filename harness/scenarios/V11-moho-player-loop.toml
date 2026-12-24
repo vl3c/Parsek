@@ -213,6 +213,11 @@ count = { min = 6, max = 6 }
 #   span sits. Pinning the digits means a change in either the synodic derivation or the
 #   multiple selection reds this lane.
 #
+# SINCE 2026-12-24 a flight that starts on the ground is launched at the hour at which that ground
+# points it the right way (plan-reaim-moon-launch.md section 19), so the unit says `ground launch ... TIMED
+# to its ground` in the place of its TRUE WINDOWS line. Launch 0 is at UT 3,368,255.4 (108.902 degrees of
+# Kerbin's turn), with no wait before the edge of Kerbin's sphere. Its spacing is the same.
+#
 # SINCE 2026-12-23 (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT) a loop switched on by the build
 # flies the TRUE windows, so the two tokens are the Kepler period 2,918,346.38 s, worked out
 # offline (DepartureTurnLaneSyncTests.TheLanesBuildLines_AreTheLoopUnits) and NOT YET FLOWN.
@@ -261,8 +266,9 @@ required = [
   "member#1 segs=18 startBody=Kerbin supported=True target=Moho",
   "transferMemberSegs=18 plan.Supported=True",
   "ENGAGED re-aim Kerbin->Moho via Sun",
-  # The true windows (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT), NOT FLOWN: a loop switched on by this build.
-  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' Kerbin->Moho flies the TRUE WINDOWS: every 2918346\\.381[0-9]*s",
+  # Its launches are timed to Kerbin's ground, on the true spacing (2026-12-24, NOT FLOWN), and the first one turns.
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch Kerbin->Moho TIMED to its ground: ground launch: planet=Kerbin day=21549\\.4s cadence=2918346\\.4s",
+  "ground launch turn ELIGIBLE \\(Kerbin\\): window 0 turn=108\\.90[0-9]deg launchShift=6518\\.[0-9]s offBest=1870\\.[0-9]s phaseAnchor=3368255\\.4",
   # Schedule: cadence == ONE synodic period, the Kepler one (Dres landed on two).
   "synodic=2918346\\.381[0-9]*",
   "cadence=2918346\\.381[0-9]*",

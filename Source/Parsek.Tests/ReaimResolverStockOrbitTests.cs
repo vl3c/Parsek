@@ -292,7 +292,7 @@ namespace Parsek.Tests
         // after the fold (V11A plays the fold itself).
         [Theory]
         [InlineData("V8-eve-player-loop", "eve-orbit-recorded", 2)]
-        [InlineData("V10-dres-loop-arrival", "dres-orbit-recorded", 1)]
+        [InlineData("V10-dres-loop-arrival", "dres-orbit-recorded", 2)]
         [InlineData("V11A-moho-loop-arrival", "moho-orbit-recorded", 2)]
         [InlineData("V12A-eeloo-loop-arrival", "eeloo-orbit-recorded", 1)]
         [InlineData("V13A-jool-loop-arrival", "jool-orbit-recorded", 1)]

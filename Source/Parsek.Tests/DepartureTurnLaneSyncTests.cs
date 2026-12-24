@@ -199,7 +199,8 @@ namespace Parsek.Tests
         }
 
         // What the build of the loop unit says, for the lanes that switch on a loop on the true windows
-        // (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): the spacing, the landing's room, the turned pieces.
+        // (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): the spacing, the landing's room, the turned pieces. A start whose
+        // launches are timed to its ground says that in the place of the true windows line.
         // catches: a pin left at the whole-day spacing, and a lane whose loop would not ask for the true one.
         [Theory]
         [InlineData("V3L-eve3-landing-loop.toml", "eve3-landing-stock", 149661400.0)]
@@ -217,7 +218,7 @@ namespace Parsek.Tests
             // The piece count is the game's alone: its load adds a one-point row this one does not (V3L2's header).
             List<string> pins = Patterns(spec, "required").Where(p => (p.Contains("MissionLoopUnit: ") && !p.Contains("later pieces")) || p.StartsWith("synodic=", StringComparison.Ordinal)
                 || p.StartsWith("cadence=", StringComparison.Ordinal)).ToList();
-            Assert.Contains(pins, p => p.Contains("flies the TRUE WINDOWS: every "));
+            Assert.Contains(pins, p => p.Contains("flies the TRUE WINDOWS: every ") || p.Contains(" TIMED to its ground: "));
             foreach (string l in lines.Where(l => l.Contains("TRUE WINDOWS") || l.Contains("ELIGIBLE (") || l.Contains("synodic=")))
                 output.WriteLine(l);
             foreach (string p in pins.Select(p => Regex.Replace(p, @"mission='[\w -]+'", "mission='[^']*'")))
