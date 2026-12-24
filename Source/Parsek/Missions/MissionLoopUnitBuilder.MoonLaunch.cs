@@ -111,7 +111,7 @@ namespace Parsek
             }
             if (decline == null)
             {
-                cuts = ReaimLoiterCompressor.ComputeCuts(segments, bodyInfo.GravParameter);
+                cuts = KeepOneLapEach(LapsEveryShipLetsChange(request, memberIndex, segments));
                 double moonExitUT = shape.MoonExitUT;
                 // A ground launch and the moon exit both need their whole moon orbits (or the pad's day
                 // and the wait), so the parking between them is not cut.
@@ -309,6 +309,11 @@ namespace Parsek
             ReaimWindowPlanner.ReaimWindowSchedule schedule, HashSet<string> surfaceCoupled, ref ReaimMissionPlan plan)
         {
             MoonLaunchTiming timing = schedule.MoonLaunch;
+            if (timing.Ground != null)
+            {
+                StampGroundTurn(request, inputs, schedule, ref plan);
+                return;
+            }
             IReadOnlyList<Recording> committed = request.Committed;
             inputs.LaunchMoon = timing.LaunchMoon;
             bool ofAMoon = timing.Orbits.OuterSeconds > 0.0;
@@ -345,10 +350,7 @@ namespace Parsek
             LaterPieceSet pieces = null;
             if (decline == null)
             {
-                ReaimMissionPlan p = plan;
-                pieces = OrbitDepartureTurn.IdentifyLaunchPieces(inputs, committed,
-                    r => ReaimMemberKey.Compute(r.RecordingId, r.OrbitSegments, p, schedule).Eligible,
-                    id => p.LaterPieces != null && Array.IndexOf(p.LaterPieces.TurnedIds, id) >= 0);
+                pieces = LaunchPiecesOf(committed, inputs, schedule, plan);
                 decline = pieces.Decline;
                 detail = pieces.DeclinedPieceId;
             }
@@ -486,15 +488,17 @@ namespace Parsek
             if (!SuppressLogging)
             {
                 var ic = System.Globalization.CultureInfo.InvariantCulture;
-                ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + missionName + "' moon turn ELIGIBLE ("
-                    + sched.MoonLaunch.LaunchMoon + (plan.MoonTurnAxis != null ? ", about its own orbit" : string.Empty)
+                bool fromGround = sched.MoonLaunch.Ground != null;
+                ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + missionName + "' "
+                    + (fromGround ? "ground launch turn" : "moon turn") + " ELIGIBLE ("
+                    + sched.MoonLaunch.StartsAt + (plan.MoonTurnAxis != null ? ", about its own orbit" : string.Empty)
                     + (plan.MoonExitAim != null ? ", aimed on the way [" + plan.MoonExitAim + "]" : string.Empty)
                     + (sched.MoonLaunch.Pad == null ? string.Empty : ", from its ground")
                     + "): window 0 "
                     + (first.Decline == null
                         ? "turn=" + first.TurnDegrees.ToString("F3", ic) + "deg launchShift="
                             + first.ShiftSeconds.ToString("F1", ic) + "s"
-                        : "on a whole orbit reason=" + first.Decline)
+                        : (fromGround ? "on its best day reason=" : "on a whole orbit reason=") + first.Decline)
                     + " offBest=" + sched.MoonLaunch.OffBestSeconds(0).ToString("F1", ic)
                     + "s phaseAnchor=" + sched.PhaseAnchorUT.ToString("R", ic)
                     + " D0=" + sched.FirstDepartureUT.ToString("R", ic)
@@ -511,7 +515,7 @@ namespace Parsek
                 return null;
             string planet = reaimPlan.Value.LaunchBody, moon = reaimSchedule.Value.MoonLaunch.LaunchMoon;
             double endUT = reaimPlan.Value.RecordedSoiExitUT;
-            double planetDay = bodyInfo.RotationPeriod(planet), moonDay = bodyInfo.RotationPeriod(moon);
+            double planetDay = bodyInfo.RotationPeriod(planet), moonDay = moon == null ? 0.0 : bodyInfo.RotationPeriod(moon);
             LaunchTurnAxis axis = reaimPlan.Value.MoonTurnAxis;
             string outer = reaimPlan.Value.LaunchBodies(moon).OuterMoon;
             double outerDay = outer == null ? 0.0 : bodyInfo.RotationPeriod(outer);

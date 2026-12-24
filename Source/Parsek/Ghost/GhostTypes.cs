@@ -683,7 +683,12 @@ namespace Parsek
     /// </summary>
     internal class SunTrackingGhostInfo
     {
+        internal const int NoClip = -1;
         public uint partPersistentId;
+        /// <summary>The deploy clip that lets this tracker turn, on a part with several deployables:
+        /// its module's own, 0 for the first one's, <see cref="NoClip"/> for a module that names no
+        /// clip and so is always out.</summary>
+        public int moduleIndex;
         public Transform pivotTransform;
         public Quaternion neutralRotation;
         /// <summary>What the module turns to (<c>trackingMode</c>): the Sun, the home planet or the

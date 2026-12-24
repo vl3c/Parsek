@@ -15,8 +15,7 @@ provisioning inventories that folder (SF10: a missing file is drift), from any
 branch: a runner killed mid-flight leaves them parked, which the next launch
 tolerates and the next provision undoes.
 
-Renames only, inside one directory: never a content change, so a hard-linked
-install (steam-mirror) never touches the base install's file.
+Renames only, inside one directory: never a content change.
 """
 
 from __future__ import annotations

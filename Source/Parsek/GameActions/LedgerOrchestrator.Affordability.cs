@@ -316,6 +316,9 @@ namespace Parsek
                         continue;
                     if (Math.Abs(LedgerHeldWindow.CaptureMomentUT(action) - nowUt) > KscReconcileEpsilonSeconds)
                         continue;
+                    // A mod's award correction is in no observed event.
+                    if (action.AwardCorrection)
+                        continue;
 
                     // Pool units: the observed side is a post-ScienceGainMultiplier
                     // ScienceChanged delta, so the subject-unit award is scaled by the
