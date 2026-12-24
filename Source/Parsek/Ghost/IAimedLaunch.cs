@@ -20,5 +20,9 @@ namespace Parsek
 
         /// <summary><paramref name="recorded"/> as that flight draws it, or itself. Pure.</summary>
         IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds);
+
+        /// <summary><paramref name="recorded"/> with the path of that flight where its samples off the orbits
+        /// moved too (a burn, an approach), for the map: a read view, or itself.</summary>
+        Recording DrawnRecording(Recording recorded, double offsetSeconds);
     }
 }

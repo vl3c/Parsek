@@ -80,6 +80,9 @@ namespace Parsek
             return surface.Trajectory;
         }
 
+        // The samples it moves lie on its coasts, which the map draws from their orbits.
+        public Recording DrawnRecording(Recording recorded, double offsetSeconds) => recorded;
+
         private AimedSurface SurfaceOf(string recordingId, List<OrbitSegment> recorded, double offsetSeconds)
         {
             if (bends == null || recordingId == null || !Finite(offsetSeconds)

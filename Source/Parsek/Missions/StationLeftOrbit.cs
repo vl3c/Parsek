@@ -40,7 +40,8 @@ namespace Parsek
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             Func<string, BodyRotation?> bodies)
         {
-            if (tree?.Recordings == null || tree.BranchPoints == null || windows == null || bodies == null)
+            if (tree?.Recordings == null || tree.BranchPoints == null || windows == null || bodies == null
+                || PartsAtTheMeeting(tree, candidate))
                 return;
             double from = meeting.UT, until = double.NegativeInfinity;
             foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> w in windows)
@@ -80,6 +81,18 @@ namespace Parsek
                 meeting.LeftAlone = !pair.ContainsKey(r.Recording.RecordingId);
                 return;
             }
+        }
+
+        // A flight that begins with an undock meets the station where it leaves it, so the meeting says it all. The
+        // vessel named there can be the ship, seen from the station's recording, and it flies on to somewhere else.
+        private static bool PartsAtTheMeeting(RecordingTree tree, in StationMeetingCandidate candidate)
+        {
+            if (candidate.Origin != StationMeetingOrigin.RelativeSection || !string.IsNullOrEmpty(candidate.BranchPointId))
+                return false;
+            string parent = candidate.Carrier?.ParentBranchPointId;
+            double ut = candidate.UT;
+            return !string.IsNullOrEmpty(parent) && tree.BranchPoints.Exists(b => b != null && b.Id == parent
+                && b.Type == BranchPointType.Undock && Math.Abs(b.UT - ut) <= UndockSettleSeconds);
         }
 
         // The recordings of the pair docked with the station, from each repeated dock on, with the time of the undock

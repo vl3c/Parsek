@@ -71,10 +71,26 @@ namespace Parsek
                 && aim.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offsetSeconds, out List<OrbitSegment> aimed, out _)
                     ? aimed : rec.OrbitSegments;
 
+        /// <summary>
+        /// Recording <paramref name="rec"/> as the map draws it for the launch in the air at
+        /// <paramref name="liveUT"/>, or for the copy <paramref name="copyCycle"/>: with that launch's own burns
+        /// and approach where they are not the recorded ones (<see cref="IAimedLaunch.DrawnRecording"/>), or
+        /// itself. A view is made for each call and holds for that frame.
+        /// </summary>
+        internal static Recording DrawnRecording(
+            LoopUnitSet units, int memberIndex, Recording rec, double liveUT, long copyCycle = PrimaryCopyCycle)
+            => rec != null && units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
+                && TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
+                    ? aim.DrawnRecording(rec, offsetSeconds) : rec;
+
         /// <summary>True when the unit's launches have orbits of their own: what is drawn is not measured
         /// against the recorded ones.</summary>
         internal static bool DrawsOwnOrbits(in LoopUnit unit)
-            => unit.FliesAimedOrbits || unit.Launches.AimsItsCoasts || StationCoastOf(unit) != null;
+            => unit.FliesAimedOrbits || AimsEachLaunch(unit);
+
+        /// <summary>True when a launch of the unit may be aimed again (<see cref="TryGetAimedLaunch"/>).</summary>
+        internal static bool AimsEachLaunch(in LoopUnit unit)
+            => unit.Launches.AimsItsCoasts || StationCoastOf(unit) != null;
 
         internal static bool DrawsOwnOrbits(LoopUnitSet units, int memberIndex)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && DrawsOwnOrbits(unit);

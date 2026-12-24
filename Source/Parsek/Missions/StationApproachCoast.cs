@@ -445,6 +445,18 @@ namespace Parsek
                 return trajectory;
             }
 
+            private readonly UnrecordedCoastBridgeCache bridges = new UnrecordedCoastBridgeCache();
+
+            public Recording DrawnRecording(Recording recorded, double offsetSeconds)
+            {
+                if (recorded == null || recorded.ViewPathKey != 0)
+                    return recorded;
+                IPlaybackTrajectory aimed = AimedTrajectory(recorded, offsetSeconds);
+                return ReferenceEquals(aimed, recorded) ? recorded : recorded.CreateReadViewWithPath(
+                    aimed.Points, aimed.OrbitSegments, aimed.TrackSections, bridges,
+                    BitConverter.DoubleToInt64Bits(offset) ^ BitConverter.DoubleToInt64Bits(passUT) | 1L);
+            }
+
             internal void Log()
             {
                 var ic = CultureInfo.InvariantCulture;

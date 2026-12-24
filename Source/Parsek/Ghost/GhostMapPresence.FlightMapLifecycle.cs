@@ -659,7 +659,9 @@ namespace Parsek
                 // epoch-shift) so GhostOrbitIconDrivePatch defers to stock at live UT instead of clamping the
                 // icon past-window on the parking orbit. continue skips the segment-apply tail below.
                 if (driveGapFromPoints
-                    && TryDriveFlightMapGapFromPoints(idx, rec, effUT, loopEpochShiftSeconds, ref orbitUpdates))
+                    && TryDriveFlightMapGapFromPoints(
+                        idx, GhostPlaybackLogic.DrawnRecording(loopUnits, idx, rec, currentUT), effUT,
+                        loopEpochShiftSeconds, ref orbitUpdates))
                     continue;
 
                 // No map-visible orbit at current UT — either we've truly left orbital
@@ -1051,6 +1053,9 @@ namespace Parsek
                     if (committed != null && idx >= 0 && idx < committed.Count
                         && ShouldDriveOverlapPerInstance(committed[idx], idx, committed, loopUnits))
                         continue;
+
+                    if (traj is Recording asRecorded)
+                        traj = GhostPlaybackLogic.DrawnRecording(loopUnits, idx, asRecorded, currentUT);
 
                     if (!flightStateVectorCachedIndices.ContainsKey(idx))
                         flightStateVectorCachedIndices[idx] = -1;

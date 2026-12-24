@@ -2110,7 +2110,7 @@ namespace Parsek.Display
                 loopTurnBackCache.BeginFrame();
                 for (int recordingIndex = 0; recordingIndex < committed.Count; recordingIndex++)
                 {
-                    var rec = committed[recordingIndex];
+                    var rec = DrawnThisFrame(recordingIndex, committed[recordingIndex]);
                     if (rec == null) continue;
                     if (suppressed != null && suppressed.Contains(rec.RecordingId))
                     {
@@ -3612,6 +3612,28 @@ namespace Parsek.Display
                 mapLineHideCommitted = committed;
                 mapLineHideLoopUnits = loopUnits;
                 mapLineHideUT = currentUT;
+                drawnThisFrame.Clear();
+            }
+
+            // The members of a loop whose launch flies a path of its own this frame, by committed index: one
+            // object for the walk and the forward pass, which compare recordings by reference.
+            private readonly Dictionary<int, Recording> drawnThisFrame = new Dictionary<int, Recording>();
+
+            private Recording DrawnThisFrame(int index, Recording rec)
+            {
+                if (rec == null || mapLineHideLoopUnits == null || !mapLineHideLoopUnits.IsMember(index))
+                    return rec;
+                if (!drawnThisFrame.TryGetValue(index, out Recording drawn))
+                    drawnThisFrame[index] = drawn =
+                        GhostPlaybackLogic.DrawnRecording(mapLineHideLoopUnits, index, rec, mapLineHideUT);
+                return drawn;
+            }
+
+            private void DrawRunMembersAsFlown(int from)
+            {
+                for (int i = from; i < chainRunMemberScratch.Count; i++)
+                    chainRunMemberScratch[i] = (chainRunMemberScratch[i].index,
+                        DrawnThisFrame(chainRunMemberScratch[i].index, chainRunMemberScratch[i].rec));
             }
 
             /// <summary>
@@ -3853,6 +3875,7 @@ namespace Parsek.Display
                 // member's legs persist as run legs (the ascent leg no longer vanishes). Standalone
                 // recordings collect as a single member, byte-identical to the pre-chain behaviour.
                 CollectChainRunMembers(committed, rec, recordingIndex, chainRunMemberScratch, loopUnits);
+                DrawRunMembersAsFlown(0);
 
                 // MAP-FORWARD-LINE-OF-LIVE-VESSEL: the run is the line ahead of the ghost the member
                 // holding the head plays now. When that member's ghost is one the player cannot see
@@ -4410,6 +4433,7 @@ namespace Parsek.Display
                 if (role != MapLineRunRole.HoldsHead) return true;
                 AddLinePiecesAhead(
                     pieces, headPiece, answer.Group.EndUT, committed, loopUnits, chainRunMemberScratch);
+                DrawRunMembersAsFlown(own);
                 int added = chainRunMemberScratch.Count - own;
                 if (added == 0) return true;
                 segs = CollectRunMemberSegments(
