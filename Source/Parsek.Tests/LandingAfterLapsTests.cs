@@ -410,6 +410,8 @@ namespace Parsek.Tests
                 double live = LiveAtEnd(after, k, TouchdownUT + 10.0);
                 worst = Math.Max(worst, Math.Abs(Read(Set(before, 1, before.FirstLaunchUT), committed, 0, live).Shift));
                 Assert.Equal(0.0, Read(Set(after, 1, after.FirstLaunchUT), committed, 0, live).Shift, 3);
+                // The clock may read the first instant there a rounding early, which showed one frame turned.
+                Assert.True(after.Landing.TryFindStretch(0, entry - 1e-8, out _));
             }
             Assert.True(worst > Lap);
         }

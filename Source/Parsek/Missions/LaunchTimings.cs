@@ -138,6 +138,26 @@ namespace Parsek
         internal virtual double PlanetTurnSeconds(
             double ut, double loopUT, bool onStationClock, int member = -1) => 0.0;
 
+        /// <summary>The recorded instant from which <paramref name="member"/>'s orbits turn with the ground,
+        /// its way down after changed laps (<see cref="LandingAfterLaps"/>); null for none.</summary>
+        internal virtual double? ConicsTurnFromUT(int member) => null;
+
+        /// <summary>True for a ship or stage left in orbit that goes on round it through the wait before
+        /// another ship's landing and stays ahead of its recording by that wait
+        /// (<see cref="LandingAfterLaps.PlaysOn"/>), with the recorded instant <paramref name="waitUT"/> of
+        /// that wait.</summary>
+        internal virtual bool PlaysOnAfterWait(string recordingId, out double waitUT)
+        {
+            waitUT = double.NaN;
+            return false;
+        }
+
+        /// <summary>True when launch <paramref name="launch"/> does not draw the dropped stage
+        /// <paramref name="index"/>: after its changed laps the stage would come down beside its place, or stop
+        /// on its way down (<see cref="MissionRelaunchSchedule.LeavesOutDroppedStage"/>). Only the flight
+        /// scene asks: no other draws a dropped stage on its parent's loop clock.</summary>
+        internal virtual bool LeavesOutDroppedStage(int index, long launch) => false;
+
         /// <summary>How the path of every launch is turned; null when each is flown as recorded.</summary>
         internal virtual LoopPathTurn PathTurn => null;
 
@@ -277,6 +297,18 @@ namespace Parsek
                 schedule, member, launch, ut, launchUT, loopUT, spanStartUT);
             return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
+
+        internal override double? ConicsTurnFromUT(int member) => schedule.Landing?.ConicsTurnFromUT(member);
+
+        internal override bool PlaysOnAfterWait(string recordingId, out double waitUT)
+        {
+            LandingAfterLaps landing = schedule.Landing;
+            waitUT = landing?.Wait?.HoldUT ?? double.NaN;
+            return landing?.Wait != null && landing.PlaysOn(recordingId);
+        }
+
+        internal override bool LeavesOutDroppedStage(int index, long launch)
+            => schedule.LeavesOutDroppedStage(index, launch);
 
         internal override LoopPathTurn PathTurn => schedule.PathTurn;
         internal override double MinIntervalSeconds => schedule.MinIntervalSeconds;

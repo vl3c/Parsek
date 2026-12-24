@@ -36,15 +36,27 @@ namespace Parsek
             MissionRelaunchSchedule schedule,
             out string reason)
         {
+            if (stationLock.State == StationLockState.Locked && (schedule == null || !schedule.IsStationLocked))
+            {
+                reason = "no station-locked schedule";
+                return null;
+            }
+            return Read(stationLock, tree, memberWindows, committed, out reason);
+        }
+
+        /// <summary>The plan of <see cref="TryBuild"/> before there is a schedule: what a station-locked one
+        /// will hide after the dock. Pure apart from the installed link rule.</summary>
+        internal static LoopStationApproachPlan Read(
+            in StationLockResult stationLock,
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed,
+            out string reason)
+        {
             reason = null;
             if (stationLock.State != StationLockState.Locked || !stationLock.HaveCandidate)
             {
                 reason = "station not locked (" + stationLock.State.ToString() + ")";
-                return null;
-            }
-            if (schedule == null || !schedule.IsStationLocked)
-            {
-                reason = "no station-locked schedule";
                 return null;
             }
             if (tree == null || memberWindows == null || committed == null)

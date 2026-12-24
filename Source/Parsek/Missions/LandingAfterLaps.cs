@@ -215,9 +215,7 @@ namespace Parsek
 
         private readonly Dictionary<int, DroppedStage> dropped = new Dictionary<int, DroppedStage>();
 
-        // By committed index and by recording id: a drawing asks with what it has at hand.
-        private readonly HashSet<int> playsOn = new HashSet<int>();
-        private readonly HashSet<string> playsOnIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> playsOn = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<int> stands = new HashSet<int>();
 
         /// <summary>Null when the flight does not land where its laps count.</summary>
@@ -236,11 +234,10 @@ namespace Parsek
         /// <summary>A ship or stage left on one orbit, which nothing meets again: while the ship waits it
         /// goes round with it, and afterwards it stays ahead of its recording by that wait
         /// (<see cref="GhostPlaybackLogic.PlayOnLeadSeconds"/>).</summary>
-        internal void AddPlaysOn(int index, string recordingId)
+        internal void AddPlaysOn(string recordingId)
         {
-            playsOn.Add(index);
             if (!string.IsNullOrEmpty(recordingId))
-                playsOnIds.Add(recordingId);
+                playsOn.Add(recordingId);
         }
 
         /// <summary>A ship that stands on the ground through the changed laps and the wait: it stands where
@@ -249,9 +246,7 @@ namespace Parsek
 
         internal bool Stands(int member) => stands.Contains(member);
 
-        internal bool PlaysOn(int index) => playsOn.Contains(index);
-
-        internal bool PlaysOn(string recordingId) => recordingId != null && playsOnIds.Contains(recordingId);
+        internal bool PlaysOn(string recordingId) => recordingId != null && playsOn.Contains(recordingId);
 
         internal void Add(int member, GroundStretch stretch)
         {
@@ -295,12 +290,16 @@ namespace Parsek
             return waits != null && i >= 0 && i < waits.Length ? waits[i] : double.NaN;
         }
 
+        // The clock reads a member's first instant a rounding too early. Less than what a way down begins
+        // after its hold.
+        private const double StartSlackSeconds = 1e-4;
+
         /// <summary>The stretch member <paramref name="member"/> is drawn on at <paramref name="ut"/>. Pure.</summary>
         internal bool TryFindStretch(int member, double ut, out GroundStretch stretch)
         {
             if (stretches.TryGetValue(member, out List<GroundStretch> list))
                 for (int i = 0; i < list.Count; i++)
-                    if (ut >= list[i].FromUT && ut < list[i].ToUT)
+                    if (ut >= list[i].FromUT - StartSlackSeconds && ut < list[i].ToUT)
                     {
                         stretch = list[i];
                         return true;

@@ -118,7 +118,7 @@ namespace Parsek
         /// fall plays on to the next one (<paramref name="fallPlays"/>, the clock then runs past the
         /// debris' end once it came down); without one the clock is parked and nothing is drawn.
         /// False with <paramref name="leftOut"/> for a dropped stage the launch does not draw
-        /// (<see cref="GhostPlaybackLogic.LeavesOutDroppedStage"/>).
+        /// (<see cref="LaunchTimings.LeavesOutDroppedStage"/>).
         /// </summary>
         private static bool TryComputeRiderSpanClock(
             in GhostPlaybackLogic.LoopUnit unit, int index, IPlaybackTrajectory debris, double currentUT,
@@ -130,7 +130,7 @@ namespace Parsek
             if (!GhostPlaybackLogic.TryComputeUnitLoopUT(
                     unit, currentUT, out loopUT, out cycle, out inInterCycleTail))
                 return false;
-            if (GhostPlaybackLogic.LeavesOutDroppedStage(unit, index, cycle))
+            if (unit.Launches.LeavesOutDroppedStage(index, cycle))
             {
                 leftOut = true;
                 string row = index.ToString(CultureInfo.InvariantCulture);

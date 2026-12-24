@@ -219,6 +219,7 @@ namespace Parsek.Tests
             Flight f = Fly(route: false);
             f.Build();
             Assert.True(f.Schedule.HasPhasingKnob);
+            Assert.Null(f.Schedule.Landing?.Wait);
             for (long k = 0; k < 4; k++)
             {
                 double live = f.LiveAfterWait(k, f.TouchdownUT);
@@ -226,6 +227,23 @@ namespace Parsek.Tests
                 Assert.True(GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
                     f.Unit, f.Ship, live, f.TouchdownUT, new AlwaysLive()));
             }
+        }
+
+        // catches: a run finished on the clock of 1.0.5 given a wait it was not started with.
+        [Fact]
+        public void TheEarlierRules_WaitForNoLanding()
+        {
+            Flight f = Fly(route: true);
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                f.Mission, new[] { f.F.Tree }, f.F.Committed, 30.0, f.F.Source, TransitedBodyRotationMode.Loose, false,
+                out GhostPlaybackLogic.LoopUnit earlier));
+            Assert.True(earlier.RelaunchSchedule.HasPhasingKnob);
+            Assert.Null(earlier.RelaunchSchedule.Landing);
+            Assert.False(earlier.Launches.PlaysOnAfterWait(f.F.Committed[f.Carrier].RecordingId, out _));
+            Assert.Null(earlier.Launches.ConicsTurnFromUT(f.Ship));
+            f.Build();
+            Assert.Equal(f.Schedule.Landing.ConicsTurnFromUT(f.Ship), f.Unit.Launches.ConicsTurnFromUT(f.Ship));
+            Assert.True(f.Unit.Launches.ConicsTurnFromUT(f.Ship) > f.Schedule.Landing.Wait.HoldUT);
         }
 
         // catches: a rebuild in the middle of a launch that times it anew, before, in or after its wait,
@@ -276,10 +294,10 @@ namespace Parsek.Tests
                 f.Schedule.TryGetLaunchEventShiftSeconds(k, 9000.0, out double moved);
                 bool changed = Math.Abs(moved) > 1.0;
                 left += changed ? 1 : 0;
-                Assert.Equal(changed, GhostPlaybackLogic.LeavesOutDroppedStage(f.Unit, between, k));
-                Assert.Equal(changed, GhostPlaybackLogic.LeavesOutDroppedStage(f.Unit, across, k));
+                Assert.Equal(changed, f.Unit.Launches.LeavesOutDroppedStage(between, k));
+                Assert.Equal(changed, f.Unit.Launches.LeavesOutDroppedStage(across, k));
                 foreach (int drawn in new[] { after, stays, ascent })
-                    Assert.False(GhostPlaybackLogic.LeavesOutDroppedStage(f.Unit, drawn, k));
+                    Assert.False(f.Unit.Launches.LeavesOutDroppedStage(drawn, k));
                 double live = f.LiveAfterWait(k, f.LastEnd + 600.0);
                 Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                     f.Ship, live, f.LastEnd + 600.0, f.Units, after), 3);
