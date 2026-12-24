@@ -392,6 +392,46 @@ namespace Parsek.Tests
             Assert.Equal(isShared, before != after.Proof);
         }
 
+        /// <summary>
+        /// A piece without an ending that its mission flies on, by its chain or by a child of the same vessel, leaves
+        /// no ship. A load gives it an end orbit all the same (lane RCA-1, 2026-12-24_0324).
+        /// </summary>
+        [Theory]
+        [InlineData("chain", false)]
+        [InlineData("child", false)]
+        [InlineData("last piece", true)]
+        [InlineData("other chain", true)]
+        [InlineData("debris child", true)]
+        public void TheEndOrbitOfAPieceWithoutAnEnding_IsSharedOnlyWhenItIsTheLast(string mission, bool isShared)
+        {
+            Recording piece = Rec("piece"), other = Rec("other");
+            piece.TerminalStateValue = null;
+            piece.VesselPersistentId = 5;
+            other.VesselPersistentId = mission == "child" ? 5u : 6u;
+            piece.ChainId = "c1";
+            piece.ChainIndex = 1;
+            var branch = new BranchPoint { Id = "bp1", Type = BranchPointType.Breakup, UT = 100 };
+            if (mission == "chain" || mission == "last piece" || mission == "other chain")
+            {
+                other.ChainId = mission == "other chain" ? "c2" : "c1";
+                other.ChainIndex = mission == "last piece" ? 0 : 2;
+            }
+            else
+            {
+                piece.ChildBranchPointId = other.ParentBranchPointId = branch.Id;
+                branch.ParentRecordingIds.Add("piece");
+                branch.ChildRecordingIds.Add("other");
+            }
+            RecordingTree tree = AddTree("t1", piece, other);
+            if (piece.ChildBranchPointId != null)
+                tree.BranchPoints.Add(branch);
+            piece.TerminalOrbitBody = "Kerbin";
+            piece.TerminalOrbitSemiMajorAxis = 700000;
+            EffectiveState.ResetCachesForTesting();
+            ConfigNode node = TreeNode(Snapshot().Trees[0]).GetNodes("RECORDING").Single(n => n.GetValue("recordingId") == "piece");
+            Assert.Equal(isShared ? "Kerbin" : null, node.GetValue("tOrbBody"));
+        }
+
         /// <summary>A flight with its two files.</summary>
         private static Recording SavedFlight(string folder, string id)
         {

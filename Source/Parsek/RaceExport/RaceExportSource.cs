@@ -123,7 +123,7 @@ namespace Parsek
 
         private bool TryBuildFile(RecordingTree tree, List<Recording> flights, RacePublicNames names, out byte[] bytes, out string reason)
         {
-            ConfigNode file = RaceTreeProjection.Build(tree, flights, names, rec => MayLeaveAShipInSpace(rec.TerminalStateValue) && CanSolveTerminalOrbit(rec));
+            ConfigNode file = RaceTreeProjection.Build(tree, flights, names, rec => MayLeaveAShipInSpace(rec, tree) && CanSolveTerminalOrbit(rec));
             AddProofs(file, flights);
             return RaceCfgText.TryFormat(file, StandingCodec.MaxBytes, StandingCodec.MaxLines, out bytes, out reason);
         }
@@ -331,11 +331,13 @@ namespace Parsek
             return missions;
         }
 
-        // Only such a flight's end orbit is of use to a reader. A load works one out for a predicted crash too,
-        // which would change the file of a mission that is shared already.
-        private static bool MayLeaveAShipInSpace(TerminalState? ending)
+        // Only such a flight's end orbit is of use to a reader. A load works one out for a predicted crash and for
+        // a middle piece of a flight too, which would change the file of a mission that is shared already.
+        private static bool MayLeaveAShipInSpace(Recording rec, RecordingTree tree)
         {
-            return !ending.HasValue || ending == TerminalState.Orbiting || ending == TerminalState.SubOrbital;
+            TerminalState? ending = rec.TerminalStateValue;
+            return ending.HasValue ? ending == TerminalState.Orbiting || ending == TerminalState.SubOrbital
+                : !StandWindowQuery.GoesOnInItsMission(rec, tree);
         }
 
         // As the reader asks it of the tree file (RivalFlightLoader.CanSolveTerminalOrbit). A part that comes off

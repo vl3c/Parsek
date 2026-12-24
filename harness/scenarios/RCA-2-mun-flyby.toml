@@ -159,7 +159,7 @@ missingFiles = 0
 changedFiles = 0
 
 [expectations.race.board]
-gating = false
+gating = true
 readings = ["rca2-synced", "rca2-shared"]
 
 [expectations.logContracts]

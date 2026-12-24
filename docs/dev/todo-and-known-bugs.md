@@ -22,11 +22,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## W1-LOOP-CLOCK-PATTERN-TOO-NARROW: lane W1-watch-distance-cutoff is red on a loop clock reading a tenth of a second later [FILED 2026-12-22 during the merge of main into the multiplayer line; lane only, no product fault known; the fix belongs on main, XS]
+## ~~W1-LOOP-CLOCK-PATTERN-TOO-NARROW: lane W1-watch-distance-cutoff is red on a loop clock reading a tenth of a second later~~ [FILED 2026-12-22 during the merge of main into the multiplayer line; lane only, no product fault known; FIXED 2026-12-24 on `multiplayer`]
 
 - What: the lane requires `Chain-loop unit owner=0 (...) at loopUT=434\.5` for probe A; the game logs `loopUT=434.61`. The jump goes to UT 21984, loop clock 434.575, and the first evaluation lands a few physics frames after it, so the decimals depend on the frame.
 - Fix: widen the pattern a little, to `434\.[5-9]`. The member it names stays pinned, and its window (212.20 to 853.72) is far wider. The seed line beside it already accepts `434\.[0-9]`.
-- Main at cb16c63c43 does not have the fix.
+- Main at 8dfecaa848 does not have the fix; the same line there merges cleanly later.
 
 ---
 
@@ -2577,9 +2577,8 @@ Owed:
   gave as many recordings as at the stock site.
 - **Next:** the structure facets are armed after a second reading run.
 - **The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57) are rows of the schedule; RCA-2's
-  patterns after its flight are armed there (`gate`). T-56's rewinds and Re-Flys are
-  flights the CS specs do not have, so the generator needs a step table for them first (T-55's variants
-  took theirs from the RW lanes: MP-RACE-INTEGRATION-LANES).
+  patterns after its flight are armed there (`gate`). T-56's rewind and Re-Fly
+  are lanes of their own (RACE-25 to RACE-27) and no rows of the schedule.
 
 ## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, ALL GREEN; multiplayer T-55; test only, no player-visible change]
 
@@ -2590,11 +2589,12 @@ campaign").
 
 Owed:
 
-- **A merged Re-Fly that cuts a flight is not read by any structure facet.** The merge keeps the old id
+- ~~**A merged Re-Fly that cuts a flight is not read by any structure facet.**~~ Done 2026-12-24 (T-56): the
+  facet `cutFlights` counts the flights the newest standing ends earlier than one before it did, and
+  RACE-27 declares it. RCI-3 to RCI-5 can declare it too. The merge keeps the old id
   for the part before the rewind and gives the replaced rest a new id, which no share ever held, so
   `supersededShared` (the replaced ids) reads 0 there whatever the exporter does. RCI-4's `2026-12-24_0239`
   did it right: the kept flight went from 185796.93 to 185786.73 in the next standing, beside the Re-Fly.
-  A facet that holds each shared flight's end time against the save's own recording would see it.
 - The structure facets report until each lane has two clean readings.
 
 ## ~~RACE-PAD-PROBE-NEVER-SHARED: a mission that let a part go on the pad was never shared~~ [FIXED 2026-12-24, found by RCI-4 and RCI-3 on their first flights, `2026-12-24_0217` and `2026-12-24_0220`; race saves only]
@@ -2631,7 +2631,12 @@ the end orbit of a predicted crash from its last segment, and the shared tree fi
 **Fix:** the file names an end orbit only for a flight that may leave a ship in space, the only one a reader
 uses it for. Gate: `RaceExportSourceTests.TheEndOrbit_IsSharedWhereAShipMayStayInSpace`.
 
-## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
+RCA-1's flight `2026-12-24_0324` did it once more, for a middle piece of a flight: such a piece has no ending,
+and a load gives it an end orbit too. **Fix:** a piece without an ending counts only when its mission does not
+fly the vessel on (`StandWindowQuery.GoesOnInItsMission`). Gate:
+`RaceExportSourceTests.TheEndOrbitOfAPieceWithoutAnEnding_IsSharedOnlyWhenItIsTheLast`.
+
+## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; SECOND FORM (T-28) BUILT AND LIVE-PROVEN 2026-12-24]
 
 `RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana
 commits a flight in which stock pays her the first orbit of Kerbin, Bob joins, receives it and has her date on
@@ -2643,16 +2648,16 @@ its files copied already (`files=0 of=3`): the lane takes both, and the first mu
 She gets to orbit by `CheatTeleport op=orbit-direct`, 10 s instead of the ten minutes of a flown ascent. The price: the
 date carries the teleport's mark, so nobody holds the row and it gives no points.
 
-**Flown:** `2026-12-24_0014` PASS, with every structure facet at its declared value.
+**Flown:** `2026-12-24_0014` PASS, with every structure facet at its declared value; with the rewatch `2026-12-24_0450` PASS.
 
-**FOLLOW-UP, the rest of the second form (T-28).** Each step waits for what it reads:
+**The second form (T-28).** What it asked for, and where each part is held now:
 
-- Ana's ghost in Bob's game, starting at site 0 (`ListHandles kind=rivals` in the flight scene): R3W-22, which
-  hands an imported flight to the ghosts.
-- A row that somebody holds, its points, and the loss of both: a flight with no other tool than the seam's own,
-  which may score in a test game. That is a flown orbit (the kRPC mission of CS-4).
-- Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`).
-- A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
+- The other player's ghost in flight (`ListHandles kind=rivals`): RCB-1, RCA-2 and the RCI lanes.
+- A row that somebody holds, with its points: RCB-1 and RCA-2 (two flown careers over one folder); one that changes hands: RACE-7.
+- The ledger against stock's own save (`RunTests LedgerGroundTruth`): the RCA, RCB and RCI lanes.
+- A Mission Rewatch in Ana's save (R1-25): in this lane since 2026-12-24. She rewatches the flight she has
+  just shared; the exchange stops with `frozen:rewatch`, and after the
+  return the same share stands. (A `RaceCommand` step in it is refused by the seam's far watch guard, `2026-12-24_0410`.)
 - ~~The structure facets of the race evaluator (T-21)~~ Armed 2026-12-24 after two reading runs
   (`2026-12-24_0014`, `2026-12-24_0205`). The host save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
 - ~~`RaceCommand action=offline|online` (T-19's other half) is not built~~ Built 2026-12-23 on
@@ -2775,16 +2780,17 @@ was changed since, is taken for another computer's: the own one gets a second nu
 goes on with the next load. A rival who took the other computer's file of a number goes by the right ones again from the second
 standing after it.
 
-Open, found by the simulator, and there without this change too: seed 1765 of `LostDirectory` (`accused`: a file that stayed half
-for days marks an honest player; 70296 was the check's own slip, repaired 2026-12-24), seeds 460 and 517 of `LongRace` (`clutter`: `rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off
-stays), and seed 60176 of `TwoPcsOneSeat` (a copied save goes by a rival's standing before a file of it is there). All belong to the
-import (MP-WITNESS, MP-RIVAL-CLEANUP).
+Open, found by the simulator, and there without this change too: seeds 460 and 517 of `LongRace` (`clutter`:
+`rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off stays; the import's, MP-RIVAL-CLEANUP).
 
-Also seeds 3292 (`look`) and 6574 (`vanished`) of `Meddled`, found 2026-12-24, one cause: the player looks at an older save while
-this PC's own copy of an earlier standing is damaged. That standing alone says that the flights of the older save were out,
-so the game takes the visit for playing on: a flight that was taken back is shared again, or a later one leaves the
-game, until the player loads the save of today. Not looked into yet: seed 12694 of `Meddled` (one log line more in a scene than
-the check allows).
+~~Seeds 3292 (`look`) and 6574 (`vanished`) of `Meddled`~~ FIXED 2026-12-24 (branch `mp/fix-older-save-look`): the player looked at an
+older save while this PC's own copy of an earlier standing was damaged. That standing alone said that the flights of the older save
+had been out, so the game took the look for playing on: a flight that was taken back was shared again, or a later one left the
+game, until the player loaded the save of today. Now `own/index.cfg` keeps the flights of every standing that went out, no longer only of
+those that were deleted (`OwnMirrorIndex.NoteFlights`; one that never went out is not noted, because it has to be shared again; the
+dates stay as they were, because the number a date is known since changes when its standing gets another one).
+Tests: `RaceSyncCopyOutTests.AnOlderStandingThatDoesNotRead_StillSaysWhatWasOut` and the two after it. Four more seeds were slips of the simulator's checks, not of
+the game: 1765 of `LostDirectory`, 12694 and 20325 of `Meddled`, 60176 of `TwoPcsOneSeat`.
 
 Not measured: what the write times of the own subfolder's listing cost on KSP's mono in a long race.
 
