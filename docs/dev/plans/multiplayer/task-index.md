@@ -264,7 +264,7 @@ went.
 | R3E-06 | The capture switch for race-only facts | S | R1-04, R1-08 | - | - | - | no | - | merged #3486 |
 | R3E-07 | The tool-use fact on a recording (A3 data) | S | go | - | - | - | no | - | merged #2661 |
 | R3E-08 | Capture the tools Parsek already detects (A3) | M | R3E-06, R3E-07 | - | - | - | in-game | - | merged #3525 |
-| R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | 1 (in review, branch `mp/r3e-09-debug-tools`) |
+| R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | merged #3609 |
 | R3E-10 | Tools in the standing | S | R3E-04, R3E-07 | - | - | - | no | - | merged #3541 |
 | R3E-11 | Milestone reach rows (A1) and the MILESTONE... | M | R3E-04 | - | - | - | no | - | merged #3541 |
 | R3E-12 | The vessel-ended ledger row type (A2 data) | M | go | - | - | - | no | - | merged #2671 |
@@ -279,7 +279,7 @@ went.
 | R3E-21 | Keep and prune | M | R3E-11, R3E-18 | - | - | - | no | - | merged #3568 |
 | R3E-22 | "N shared flights left the game" | S | R3E-04, R3E-27 | - | - | - | no | R3E-18 | merged #3525 |
 | R3E-23 | The copy worker (only with the owner's yes) | M | R3E-16 | S8a, S8b | - | r3e Q2 (yes) | in-game | - | 4 |
-| R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | 1 |
+| R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | merged #3615 |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | M | R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18, R3E-19, R1-20, R1-22 | - | - | - | no | - | merged #3582, #3599 |
 | R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | merged #3491 |
 | R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | merged #3525 |
@@ -343,11 +343,11 @@ went.
 | R4-12 | Gallery mock states and the census | S | R4-10 | - | - | - | lanes (census) | - | merged #3536 |
 | R4-13 | In-game checks: the ladder against stock, t... | S | R4-02, R4-12 | - | - | - | in-game | R4-12 | merged #3536 |
 | R4-14 | Harness: the board in the two-player lanes | - | dropped: work moved to T-28, T-32 | - | - | - | - | - | - |
-| R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | 2 (part merged #3541; debug completions in review with R3E-09) |
+| R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | merged #3541, #3609 |
 | R6-02 | No retakes | M | R6-01, R3E-21 | - | - | r4 Q1 (answered: a) | no | - | merged #3568 |
 | R6-03 | The end date and the final board | M | R6-02, R3E-21 | - | - | - | no | - | merged #3568 |
 | R6-04 | Arrived late | S | R6-03, R3E-19 | - | - | - | no | R4-09 | merged #3574 |
-| R6-05 | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | 3 (part merged #3541, #3582; debug completions in review with R3E-09) |
+| R6-05 | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | merged #3541, #3582, #3609 |
 | R6-06 | Missing-parts, newer-version and cannot-be-... | S | R4-10, R1-08, R3E-18, R3W-21 | - | - | - | no | R4-09 | merged #3574 |
 | R6-07 | The window at the end and its header | M | R6-03, R6-05, R6-06 | - | - | - | in-game | - | merged #3568 |
 | R6-08 | End-of-race messages | S | R6-03, R4-07 | - | - | r4 Q3 (answered: a) | no | R6-07 | merged #3568 |
@@ -403,7 +403,7 @@ went.
 | T-22 | Race grep gate: rival store names only in a... | - | dropped: work moved to R3W-27 | - | - | - | - | - | - |
 | T-23 | Isolation byte-identity test (6.4) | - | dropped: work moved to R3W-29 | - | - | - | - | - | - |
 | T-24 | Lane RACE-2-import-generator-folder | S | T-17, T-19, T-20, T-21 | - | R3W-20 (adds the Tracking Station step) | - | flight | - | merged #3607 |
-| T-25 | Lane RACE-8-export-self-heal-offline | S | T-19, T-21, T-06, R3E-20 | - | - | - | flight | - | 1 |
+| T-25 | Lane RACE-8-export-self-heal-offline | S | T-19, T-21, T-06, R3E-20 | - | - | - | flight | - | merged #3615 |
 | T-26 | Lane RACE-3-rival-ghosts-flight | M | T-17, T-19, T-20 | - | - | - | flight | - | merged #3607 |
 | T-27 | Lane RACE-4-isolation-whole-save | M | T-04, T-05, T-17, T-19 | - | R3W-18, R3W-24 (content) | T Q2 (answered: a) | flight | - | merged #3607 |
 | T-28 | Lane RACE-6-two-saves-in-turn | M | R1-10, R1-11, T-19, T-20, T-21, R3E-16, T-39 | - | R4-04 (row assertion) | T Q1 (assumed a) | flight | - | 1 (board row in review, branch `mp/lead-land-2026-12-23`; the rest left) |
@@ -418,7 +418,7 @@ went.
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | merged #3610 |
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669; shared-folder half with T-21 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 0 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
-| T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 4 (in review, branch `mp/t-40-scoring-marks`; not flown) |
+| T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 4 (merged #3626) |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-tree) | S | R1-20, R1-22, T-48 | - | - | - | flight | - | 1 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
 | T-42 | The refused-load lanes RACE-16, RACE-17 | M | T-48, R2-02, R1-20 | - | - | - | flight | - | 1 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
 | T-43 | Lane RACE-19-setup-screens: setup screens through the seam | M | R1-15, R1-17, R1-18, R1-26 | - | - | - | flight | - | merged #3517 |
@@ -618,7 +618,7 @@ tasks in order. "The join" is the branch `mp/lead-land-2026-12-23`.
 
 | Track | Built, to merge first | Free now | Then | PC (a leased copy) |
 |---|---|---|---|---|
-| Sharing | - | R3E-20 | R3E-24 | no |
+| Sharing | R3E-24 with T-25 and the rest of T-19 | - | - | RACE-8, RACE-9 |
 | Facts and rules | R3E-09 with the debug completions of R6-01 and R6-05 | - | R6-11 | R3E-09 one batch |
 | Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, `sync` of T-19 (the join) | T-35, T-36 (their other halves), T-46 | T-53's flights (T-50 is built), T-24, T-26, T-27, T-32, T-33, the rest of T-28 | a flight each; RACE-6, RACE-1 and RACE-9 |
 | Space centers | R1-27 (the join) | - | - | RACE-16, RACE-17 |
@@ -674,7 +674,7 @@ single-player half on RACE-20 (T-44).
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | RACE-9 with its 21 cells (R1-27's is the last; its split is interim); H15 with R5-09's |
+| owed by merged tasks | RACE-9 with its 22 cells (R3E-24's is the last; its split is interim); H15 with R5-09's |
 | 0 | R1-19, R1-26, R1-27, R4-11 (camera half) |
 | 1 | R3E-09 |
 | 2 | R3E-24 |
@@ -1162,7 +1162,7 @@ foreign edit of the own subfolder heals.
 
 Exit proof: `RaceSyncWitnessTests` and `RaceSyncLoopbackTests` (R3E-19) with T-21's witness facet;
 `RaceSyncRebuildTests` (R3E-29); R3E-20's heal tests; R3E-24's in-game `RaceExchange` cell on
-RACE-9; lane RACE-8-export-self-heal-offline (T-25); the integration lanes RCI-1 to RCI-9 (T-55),
+RACE-9 and RACE-8; lane RACE-8-export-self-heal-offline (T-25); the integration lanes RCI-1 to RCI-9 (T-55),
 flown after MS-2; lane RACE-13-paired-copies when T-34 is taken (optional, needs the whole
 machine).
 
@@ -1172,8 +1172,8 @@ machine).
 | R3E-29 | The own shared history comes back from the folder | merged #3568 |
 | R3E-20 | Self-heal of the own subfolder | 0 |
 | T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | 1 |
-| R3E-24 | In-game exchange check | 1 |
-| T-25 | Lane RACE-8-export-self-heal-offline | 1 |
+| R3E-24 | In-game exchange check | merged #3615 |
+| T-25 | Lane RACE-8-export-self-heal-offline | merged #3615 |
 | T-55 | Race integration variants (lanes RCI-1 to RCI-9) | 2 |
 
 ### F.8 MS-4 The rival world beyond flight (30 tasks, 28 merged; left: waves 1 to 1)
@@ -1268,11 +1268,11 @@ and T16 (R6-12).
 | R3E-08 | Capture the tools Parsek already detects (A3) | merged #3525 |
 | R3E-10 | Tools in the standing | merged #3541 |
 | R3E-15 | Disclosure facts | merged #3541, #3582 |
-| R3E-09 | Stock cheat switches and debug actions (A3) | 1 (in review, branch `mp/r3e-09-debug-tools`) |
+| R3E-09 | Stock cheat switches and debug actions (A3) | merged #3609 |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-tree) | 1 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | merged #3582, #3599 |
-| R6-01 | Tool marks | 2 (part merged #3541; debug completions in review with R3E-09) |
-| R6-05 | Disclosure facts | 3 (part merged #3541, #3582; debug completions in review with R3E-09) |
+| R6-01 | Tool marks | merged #3541, #3609 |
+| R6-05 | Disclosure facts | merged #3541, #3582, #3609 |
 | R6-06 | Missing-parts, newer-version and cannot-be-... | merged #3574 |
 | R6-12 | The parts mark, the save marks and "not sco... | merged #3582 |
 
@@ -1321,7 +1321,7 @@ header rows of R6-07 through `UiAction op=state` (T-40); lanes RACE-25, RACE-26 
 | R6-08 | End-of-race messages | merged #3568 |
 | R6-11 | No retakes and the end date on generator-bu... | merged #3582 |
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | merged #3610 |
-| T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | in review; not flown |
+| T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | merged #3626 |
 
 ### F.13 MS-9 Sync tuning (S8, last) (4 tasks, 0 merged; left: waves 2 to 4)
 
