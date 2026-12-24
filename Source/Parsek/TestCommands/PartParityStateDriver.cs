@@ -41,6 +41,9 @@ namespace Parsek.TestCommands
     {
         internal PartParityStateOption Option;
 
+        /// <summary>The settle's held-animation line was considered (once per case).</summary>
+        internal bool HeldReleaseLogged;
+
         /// <summary>The state control (<c>ctl-state-events-dropped</c>): the event-route
         /// ghost is built WITHOUT the polled events (design D.6).</summary>
         internal bool DropEvents;
@@ -466,6 +469,9 @@ namespace Parsek.TestCommands
                     guard(wc, "state-wait", () => Step(wc));
                     if (Healthy(wc) && !wc.State.Done) pending = true;
                 }
+                IEnumerator probe = PartParitySettleProbe.CaptureDue(ctx, wave);
+                try { while (probe.MoveNext()) yield return probe.Current; }
+                finally { PartParitySweepRunner.DisposeNested(probe); }
                 if (!pending) break;
                 yield return null;
             }
@@ -827,7 +833,8 @@ namespace Parsek.TestCommands
             float now = Time.realtimeSinceStartup;
             if (run.Pressed) Poll(wc.Real, run);
             run.FramesSincePress++;
-            bool animating = AnyAnimationPlaying(part);
+            bool animating = PartParitySweepRunner.AnyAnimationPlaying(part);
+            bool moving = PartParitySweepRunner.AnimationMoves(wc, part, animating);
             if (run.Air && run.Pressed) PartParityAirContext.StepFull(wc, run, part, now, animating);
             if (!run.Reached)
             {
@@ -870,15 +877,15 @@ namespace Parsek.TestCommands
                 }
                 if (!run.Reached) return;
             }
-            Settle(wc, run, part, now, animating);
+            Settle(wc, run, part, now, animating, moving);
         }
 
         /// <summary>The settle after the done signal (D.1, D.3): the family's minimum (lights
         /// its lens fade lightBrightenSpeed + 0.5 s in game time, cabin lights 1 / animRate + 0.5 s,
-        /// else 0.5 s) with no Animation playing (capped at the stowed settle cap, tagged
+        /// else 0.5 s) with no Animation moving the part (<see cref="PartParityAnimationHold"/>; capped at the stowed settle cap, tagged
         /// still-animating); a sun tracker's pivot still for 0.5 s (cap from its trackingSpeed,
         /// 25 s at 0.25, tagged still-tracking); an airbrake's surface still for 0.5 s (cap 5 s).</summary>
-        private static void Settle(WaveCase wc, PartParityStateRun run, Part part, float now, bool animating)
+        private static void Settle(WaveCase wc, PartParityStateRun run, Part part, float now, bool animating, bool moving)
         {
             double since = now - run.ReachedRealtime;
             Transform still = run.SunTracker ? run.RealPivot : run.AirbrakeSurface;
@@ -890,8 +897,15 @@ namespace Parsek.TestCommands
             if (run.Option.Family == PartParityStateRules.FamilyLight && !double.IsNaN(run.ReachedUT)
                 && Planetarium.GetUniversalTime() - run.ReachedUT < min
                 && since < PartParityStateRules.LightSettleCapSeconds) return;
-            if (animating && since < PartParitySweepPlan.MaxSettleSeconds) return;
-            if (animating) wc.StillAnimating = true;
+            bool ends = !moving || since >= PartParitySweepPlan.MaxSettleSeconds;
+            wc.Probe?.Note(wc, PartParitySettleProbe.WaitState, since, ends);
+            if (!ends) return;
+            if (moving) wc.StillAnimating = true;
+            if (!run.HeldReleaseLogged)
+            {
+                run.HeldReleaseLogged = true;
+                PartParitySweepRunner.LogHeldRelease(wc, PartParitySettleProbe.WaitState, animating, !moving, since);
+            }
             if (still != null)
             {
                 double window = run.SunTracker ? PartParityStateRules.SunTrackerWindowSeconds : PartParityStateRules.AirbrakeWindowSeconds;
@@ -957,7 +971,7 @@ namespace Parsek.TestCommands
         internal static PartParityStateObservation Observe(Part part, PartParityStateOption opt,
             out string field, out string value, PartParityStateRun run = null)
         {
-            var o = new PartParityStateObservation { AnimationPlaying = AnyAnimationPlaying(part) };
+            var o = new PartParityStateObservation { AnimationPlaying = PartParitySweepRunner.AnyAnimationPlaying(part) };
             field = null;
             value = null;
             if (opt.State == PartParityStateRules.StateSeparated && run != null)
@@ -1177,13 +1191,6 @@ namespace Parsek.TestCommands
                     }
                 }
             }
-        }
-
-        internal static bool AnyAnimationPlaying(Part part)
-        {
-            foreach (Animation an in part.GetComponentsInChildren<Animation>(true))
-                if (an != null && an.isPlaying) return true;
-            return false;
         }
 
         private static Transform FindNamedTransform(Part part, PartModule m, string fieldName)

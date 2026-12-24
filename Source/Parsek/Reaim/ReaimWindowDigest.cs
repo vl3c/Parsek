@@ -65,6 +65,11 @@ namespace Parsek.Reaim
                 h = Mix(h, plan.LandingHold.FirstHoldSeconds);
                 h = Mix(h, plan.LandingHold.CadenceSeconds);
                 h = Mix(h, plan.LandingHold.TargetDaySeconds);
+                if (plan.LandingHold.GroundTurnsByItself)
+                {
+                    h = Mix(h, plan.LandingHold.GroundDaySeconds);
+                    h = Mix(h, plan.LandingHold.FirstArrivalShiftSeconds);
+                }
             }
 
             // Only a flight aimed from a burn round the Sun carries these, so every other digest is unchanged.
@@ -104,7 +109,9 @@ namespace Parsek.Reaim
             if (schedule.MoonLaunch != null)
             {
                 h = Mix(h, schedule.MoonLaunch.LaunchMoon);
-                h = Mix(h, schedule.MoonLaunch.MoonPeriodSeconds);
+                h = Mix(h, schedule.MoonLaunch.TurnPeriodSeconds);
+                if (schedule.MoonLaunch.Ground != null)
+                    h = Mix(h, schedule.MoonLaunch.Ground.Planet);
                 if (schedule.MoonLaunch.Orbits.OuterSeconds > 0.0)
                     h = Mix(Mix(h, schedule.MoonLaunch.Orbits.OuterSeconds), schedule.MoonLaunch.FirstExitShiftSeconds);
                 h = Mix(h, schedule.MoonLaunch.CadenceSeconds);
