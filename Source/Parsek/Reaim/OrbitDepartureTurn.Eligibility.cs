@@ -25,7 +25,7 @@ namespace Parsek.Reaim
         /// turn.</summary>
         internal const string ReasonLaunchStation = "launch-station";
         /// <summary>The launch planet does not turn, or its day is longer than
-        /// <see cref="MaxLaunchDaySeconds"/>: the ghost would stand at the SOI edge for days.</summary>
+        /// <see cref="LongestLaunchDay"/>: the ghost would stand at the SOI edge for days.</summary>
         internal const string ReasonLaunchDay = "launch-day";
         /// <summary>Ground or air data, a point-recorded burn or a ground-ending predicted fall at the
         /// launch planet after the ship's exit, or the ship itself back there: the early launch is waited
@@ -43,10 +43,19 @@ namespace Parsek.Reaim
         /// copies need uniform cycles, which the launch hold ends.</summary>
         internal const string ReasonFallPastSpan = "fall-past-span";
 
-        /// <summary>The longest launch-planet day a departure turns on (Kerbin 21,549 s, Duna 65,518 s
+        /// <summary>The longest launch-planet day a departure always turns on (Kerbin 21,549 s, Duna 65,518 s
         /// and Eve 80,500 s pass, Moho's 1,210,000 s does not): the ghost waits up to one day at the
         /// SOI edge.</summary>
         internal const double MaxLaunchDaySeconds = 100000.0;
+
+        /// <summary>The longest launch-planet day this unit's departures turn on:
+        /// <see cref="MaxLaunchDaySeconds"/>, or as long as the ship coasts out to the edge anyway, which is the
+        /// measure for a planet with a long day and a wide sphere (Plock: a day of 106,310 s, four days out). Pure.</summary>
+        internal static double LongestLaunchDay(in EligibilityInputs i)
+        {
+            double from = LastCoastStartUT(LaunchLegs(i), i.LaunchBody, i.RecordedSoiExitUT, out double end);
+            return double.IsNaN(from) ? MaxLaunchDaySeconds : Math.Max(MaxLaunchDaySeconds, end - from);
+        }
 
         /// <summary>How far an orbit segment's end may sit from the recorded SOI exit and still carry
         /// the exit state, and the slack on "before / after the exit".</summary>
@@ -167,7 +176,7 @@ namespace Parsek.Reaim
                 }
             }
             double day = Math.Abs(i.LaunchDaySeconds);
-            if (!fromMoon && (!(day > 0.0) || !(day <= MaxLaunchDaySeconds)))
+            if (!fromMoon && (!(day > 0.0) || !(day <= LongestLaunchDay(i))))
                 return ReasonLaunchDay;
             if (!HasExitState(i))
                 return ReasonExitState;
@@ -358,15 +367,34 @@ namespace Parsek.Reaim
             if (double.IsNaN(exit) || double.IsInfinity(exit)
                 || !(exit > i.SpanStartUT) || !(exit < i.RecordedArrivalUT))
                 return false;
-            List<OrbitSegment> segs = i.TransferMember.OrbitSegments;
+            return ReachesExit(LaunchLegs(i), i.LaunchBody, exit);
+        }
+
+        private static bool ReachesExit(IReadOnlyList<OrbitSegment> segs, string launchBody, double exit)
+        {
             for (int s = 0; segs != null && s < segs.Count; s++)
             {
                 if (!segs[s].isPredicted && segs[s].startUT < exit
                     && Math.Abs(segs[s].endUT - exit) <= ExitSlackSeconds
-                    && string.Equals(segs[s].bodyName, i.LaunchBody, StringComparison.Ordinal))
+                    && string.Equals(segs[s].bodyName, launchBody, StringComparison.Ordinal))
                     return true;
             }
             return false;
+        }
+
+        // The orbits that carry the ship out to its exit: the transfer member's own, or, where its recording was cut
+        // at the edge, the whole vessel line's.
+        private static IReadOnlyList<OrbitSegment> LaunchLegs(in EligibilityInputs i)
+        {
+            Recording tm = i.TransferMember;
+            if (tm == null || i.Members == null || ReachesExit(tm.OrbitSegments, i.LaunchBody, i.RecordedSoiExitUT))
+                return tm?.OrbitSegments;
+            var legs = new List<OrbitSegment>();
+            for (int m = 0; m < i.Members.Count; m++)
+                if (i.Members[m]?.OrbitSegments != null
+                    && (ReferenceEquals(i.Members[m], tm) || OrbitArrivalTurn.IsSameVesselLine(tm, i.Members[m])))
+                    legs.AddRange(i.Members[m].OrbitSegments);
+            return legs;
         }
 
         // Launch-planet data after the ship's exit that the repaid clock leaves psiD off the turned
