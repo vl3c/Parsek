@@ -31,7 +31,7 @@ namespace Parsek.Reaim
             foreach (TourArc link in plan.Arcs)
                 if (link.Stay != null && link.Stay.OnTheGround)
                     turns.Add(LaunchSideTurn.OnTheGround(link.Stay.FromUT, link.Stay.UntilUT));
-            foreach (TourLaunch.Part part in launch.Parts)
+            foreach (TourLaunch.TurnedPart part in launch.Parts)
                 turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg));
             Clock = LaunchCutClock.OfTour(turns.ToArray());
         }
@@ -42,7 +42,7 @@ namespace Parsek.Reaim
 
         internal bool TryGetTurnAt(double recordedUT, out TrajectoryMath.AxisTurn turn)
         {
-            foreach (TourLaunch.Part part in launch.Parts)
+            foreach (TourLaunch.TurnedPart part in launch.Parts)
                 if (recordedUT >= part.FromUT && recordedUT <= part.UntilUT)
                 {
                     turn = part.Turn;
@@ -110,7 +110,7 @@ namespace Parsek.Reaim
         {
             var segments = new List<OrbitSegment>();
             foreach (OrbitSegment s in recorded ?? new List<OrbitSegment>())
-                foreach (TourLaunch.Part part in launch.Parts)
+                foreach (TourLaunch.TurnedPart part in launch.Parts)
                     if (!string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
                         Add(segments, part.Turn.Turn(s), Math.Max(from, part.FromUT), Math.Min(until, part.UntilUT));
             if (lineUntilUT > from)

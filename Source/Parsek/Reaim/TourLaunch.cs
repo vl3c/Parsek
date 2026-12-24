@@ -27,13 +27,13 @@ namespace Parsek.Reaim
         internal double LaunchUT { get; private set; }
         internal LaunchTimingEntry Timing { get; private set; }
         /// <summary>What is turned as one: a piece near a planet, or the part of the first one before a wait in its low orbit.</summary>
-        internal struct Part
+        internal struct TurnedPart
         {
             internal double FromUT, UntilUT;
             internal string Planet;
             internal TrajectoryMath.AxisTurn Turn;
         }
-        internal IReadOnlyList<Part> Parts { get; private set; }
+        internal IReadOnlyList<TurnedPart> Parts { get; private set; }
 
         /// <summary>The ship's orbits, in recorded time and in the stored element frame.</summary>
         internal IReadOnlyList<OrbitSegment> Segments { get; private set; }
@@ -46,10 +46,10 @@ namespace Parsek.Reaim
             var cuts = new List<LoopCut>();
             var waits = new List<LoopInsert>();
             var drawn = new List<OrbitSegment>();
-            List<Part> parts = PartsOf(plan, aim);
+            List<TurnedPart> parts = PartsOf(plan, aim);
             if (aim.LowOrbit != null)
                 waits.Add(InThePieceBefore(aim.LowOrbit.ToInsert()));
-            foreach (Part part in parts)
+            foreach (TurnedPart part in parts)
                 foreach (OrbitSegment s in plan.Recorded)
                     if (s.startUT >= part.FromUT && s.startUT < part.UntilUT)
                         drawn.Add(part.Turn.Turn(s));
@@ -91,19 +91,19 @@ namespace Parsek.Reaim
             };
         }
 
-        private static List<Part> PartsOf(TourPlan plan, TourAim aim)
+        private static List<TurnedPart> PartsOf(TourPlan plan, TourAim aim)
         {
-            var parts = new List<Part>();
+            var parts = new List<TurnedPart>();
             for (int i = 0; i < plan.Pieces.Count; i++)
             {
                 double from = plan.FromUT(i);
                 if (i == 0 && aim.LowOrbit != null)
                 {
-                    parts.Add(new Part { FromUT = from, UntilUT = plan.LowOrbit.LeaveUT, Planet = plan.Pieces[i].Planet,
+                    parts.Add(new TurnedPart { FromUT = from, UntilUT = plan.LowOrbit.LeaveUT, Planet = plan.Pieces[i].Planet,
                         Turn = TrajectoryMath.AxisTurn.About(TourAimer.Pole, aim.TurnDeg[i] - aim.LowOrbitDeg) });
                     from = plan.LowOrbit.LeaveUT;
                 }
-                parts.Add(new Part { FromUT = from, UntilUT = plan.UntilUT(i), Planet = plan.Pieces[i].Planet, Turn = aim.Turn[i] });
+                parts.Add(new TurnedPart { FromUT = from, UntilUT = plan.UntilUT(i), Planet = plan.Pieces[i].Planet, Turn = aim.Turn[i] });
             }
             return parts;
         }
