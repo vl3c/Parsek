@@ -36,8 +36,10 @@ Not released yet.
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
-- **Loops and routes from a moon to another planet leave with that moon** and meet the station,
-  base or moon at the end. (REAIM-MOON-LAUNCH)
+- **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
+  included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
+- **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
+  another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
   launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never

@@ -1022,7 +1022,11 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     drawn, read on that frame (`readAt=frame`) against the ghost's fresh seed; a step over 600 s is
     `reaimed-seam-instant-unknown`. Between a planet and its moon, where the drawn coast ends at the instant the next
     body's leg starts and the clock did not stand between the frames, both are read there (`readAt=seam`):
-    a coast aimed at the moon turns a corner of up to some hundred m/s there. A map vessel that goes over to another launch can show the last
+    a coast aimed at the moon turns a corner of up to some hundred m/s there.
+    Any other change that reads as a jump on that frame is read once more at the instant the
+    old seed ends and the new one starts, and is clean when the two meet there (`readAt=seam`): a ship aimed
+    on its way from a moon changes its speed at the edge, and a frame later that alone is a gap.
+    A map vessel that goes over to another launch can show the last
     one's orbit, and its seed, for a frame or two: until the orbit changes, or is the one of the leg the
     new launch is due on, or 30 drawn frames have gone, such a frame places nothing. A change the clock
     passed meanwhile is `old-leg-not-drawn`. When the ghost goes, the ones its clock had passed undrawn are
