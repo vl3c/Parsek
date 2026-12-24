@@ -18,7 +18,7 @@ namespace Parsek
             KspWheelSpec spec = KspWheelSpec.Parse(prefab.partInfo?.partConfig, null);
             if (spec == null || !spec.folds) return null;
             float stowed = spec.foldInverted ? 1f : 0f;
-            DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
+            DeployableGhostInfo info = spec.gear != null ? null : ResolveSampledStatesToDeployableInfo(
                 prefab, SampleModPartClipStates(prefab, spec.foldClip, stowed, 1f - stowed),
                 modelNode, persistentId, partName, KspWheelSpec.DeploymentModuleName, logUnresolved: false);
             if (info == null)
@@ -26,7 +26,7 @@ namespace Parsek
                 {
                     partPersistentId = persistentId, transforms = new List<DeployableTransformState>(),
                 };
-            float seconds = ResolveDeployableClipSeconds(ClipLengthKey(ProceduralPartCopy.CacheName(prefab), spec.foldClip));
+            float seconds = spec.gear != null ? 1f : ResolveDeployableClipSeconds(ClipLengthKey(ProceduralPartCopy.CacheName(prefab), spec.foldClip));
             info.clipLengthSeconds = spec.foldSpeed > 0f ? seconds / spec.foldSpeed : seconds;
             info.startSeedSnaps = true;
             return info;
@@ -59,17 +59,21 @@ namespace Parsek
                 return null;
             }
 
+            // Out first: the wheel of a gear is read where it stands on the ground.
+            if (spec.gear != null) info.gear = BuildKspWheelGear(spec, Ghost, meters, partScale);
             for (int i = 0; i < spec.steers.Count; i++)
             {
                 KspWheelPieceSpec piece = spec.steers[i].piece;
                 KspWheelColliderSpec wheel = spec.WheelOf(piece);
-                if (wheel == null || string.IsNullOrEmpty(piece.transformName) || spec.steers[i].maxDegrees <= 0f) continue;
-                Transform t = Ghost(piece.transformName, wheel.duplicateIndex);
+                bool byGear = info.gear != null && string.IsNullOrEmpty(piece.transformName);
+                if (wheel == null || spec.steers[i].maxDegrees <= 0f
+                    || (!byGear && string.IsNullOrEmpty(piece.transformName))) continue;
+                Transform t = byGear ? info.gear.wheelContainer : Ghost(piece.transformName, wheel.duplicateIndex);
                 Transform collider = Ghost(wheel.colliderName, wheel.duplicateIndex);
                 if (t == null || collider == null) continue;
                 info.steers.Add(new KspWheelSteer
                 {
-                    t = t, rest = t.localRotation, axisLocal = piece.axis, maxDegrees = spec.steers[i].maxDegrees,
+                    t = t, byGear = byGear, rest = t.localRotation, axisLocal = piece.axis, maxDegrees = spec.steers[i].maxDegrees,
                     position = partRoot.InverseTransformPoint(collider.position),
                     forward = partRoot.InverseTransformDirection(collider.forward),
                     right = partRoot.InverseTransformDirection(collider.right),
@@ -132,10 +136,42 @@ namespace Parsek
             if (synthesizedMotionInfos.kspWheels == null) synthesizedMotionInfos.kspWheels = new KspWheelGhostSet();
             synthesizedMotionInfos.kspWheels.parts.Add(info);
             string line = $"KSPWheel part '{partName}' pid={persistentId}: rolling={info.rollers.Count} " +
-                $"steering={info.steers.Count} suspension={info.struts.Count} sliders={info.sliders.Count} " +
+                $"steering={info.steers.Count} suspension={info.struts.Count} gear={info.gear != null} sliders={info.sliders.Count} " +
                 $"folds={info.folds} springs={info.springSum.ToString("0.##", CultureInfo.InvariantCulture)} missing={missing}";
             if (missing > 0) ParsekLog.WarnRateLimited("GhostVisual", $"ksp-wheel-{partName}", line, 60.0);
             else ParsekLog.VerboseRateLimited("GhostVisual", $"ksp-wheel-{partName}", line, 60.0);
+        }
+
+        /// <summary>The landing gear's transforms, posed out. Null, with a count of what is missing in the
+        /// part's own line, when the model lacks one.</summary>
+        private static KspWheelGearRig BuildKspWheelGear(KspWheelSpec spec, System.Func<string, int, Transform> find,
+            float meters, float partScale)
+        {
+            KspWheelGearSpec gear = spec.gear;
+            var rig = new KspWheelGearRig
+            {
+                spec = gear, strut = find(gear.strutName, 0), targetArm = find(gear.targetArmName, 0),
+                target = find(gear.targetName, 0), targetRotator = find(gear.targetRotatorName, 0),
+                wheelContainer = find(gear.wheelContainerName, 0), leftDoor = find(gear.leftDoorName, 0),
+                rightDoor = find(gear.rightDoorName, 0), rearDoor = find(gear.rearDoorName, 0),
+                rearDoorFlip = find(gear.rearDoorFlipName, 0),
+                travel = spec.bases[0][0].travel * meters,
+            };
+            if (rig.strut == null || rig.targetArm == null || rig.target == null || rig.targetRotator == null
+                || rig.wheelContainer == null || rig.leftDoor == null || rig.rightDoor == null
+                || rig.rearDoor == null || rig.rearDoorFlip == null) return null;
+            rig.strutRest = rig.strut.localRotation;
+            rig.targetArmRest = rig.targetArm.localRotation;
+            rig.containerRest = rig.wheelContainer.localRotation;
+            rig.containerPosition = rig.wheelContainer.localPosition;
+            rig.leftDoorRest = rig.leftDoor.localRotation;
+            rig.rightDoorRest = rig.rightDoor.localRotation;
+            rig.rearDoorRest = rig.rearDoor.localRotation;
+            rig.rearDoorFlipRest = rig.rearDoorFlip.localRotation;
+            rig.extension = -rig.wheelContainer.parent.InverseTransformVector(
+                rig.wheelContainer.up * (gear.extension * partScale));
+            GhostPlaybackLogic.PoseKspWheelGear(rig, 1f, 0f, 0f);
+            return rig;
         }
 
         /// <summary>

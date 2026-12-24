@@ -27,6 +27,8 @@ namespace Parsek
         public Quaternion rest = Quaternion.identity;
         public Vector3 axisLocal;
         public float maxDegrees;
+        /// <summary>The landing gear's own pose turns the wheel, not this entry.</summary>
+        public bool byGear;
         public Vector3 position;
         public Vector3 forward;
         public Vector3 right;
@@ -61,6 +63,24 @@ namespace Parsek
         public float writtenFraction = float.NaN;
     }
 
+    /// <summary>An adjustable landing gear's transforms and how they stand on the model.</summary>
+    internal sealed class KspWheelGearRig
+    {
+        public KspWheelGearSpec spec;
+        public Transform strut, targetArm, target, targetRotator, wheelContainer;
+        public Transform leftDoor, rightDoor, rearDoor, rearDoorFlip;
+        public Quaternion strutRest, targetArmRest, containerRest;
+        public Quaternion leftDoorRest, rightDoorRest, rearDoorRest, rearDoorFlipRest;
+        public Vector3 containerPosition;
+        /// <summary>What the drawn-out strut adds to the container's local position.</summary>
+        public Vector3 extension;
+        /// <summary>The suspension's full travel, in metres.</summary>
+        public float travel;
+        public float writtenTime = float.NaN;
+        public float writtenHang = float.NaN;
+        public float writtenSteering = float.NaN;
+    }
+
     /// <summary>One part with KSPWheel modules (<see cref="KspWheelSpec"/>).</summary>
     internal sealed class KspWheelPartGhostInfo
     {
@@ -70,6 +90,7 @@ namespace Parsek
         public readonly List<KspWheelSteer> steers = new List<KspWheelSteer>();
         public readonly List<KspWheelStrut> struts = new List<KspWheelStrut>();
         public readonly List<KspWheelSlider> sliders = new List<KspWheelSlider>();
+        public KspWheelGearRig gear;
         /// <summary>The part's transform constraints: its linkages, run again after a write.</summary>
         public List<LookAtConstraintGhostInfo> constraints;
         /// <summary>Its share of the craft's springs (<see cref="KspWheelSpec.RestingCompression"/>).</summary>
@@ -194,6 +215,9 @@ namespace Parsek
                 if (part.rollers.Count > 0 || part.steers.Count > 0)
                     moved |= RollKspWheelPart(part, rolls && part.deployed && !part.broken,
                         origin, velocity, up * set.yawRate, dt);
+                if (part.gear != null)
+                    moved |= PoseKspWheelGear(part.gear, part.deployFraction, 1f - set.compression,
+                        GearSteeringOf(part));
                 if (!moved) continue;
                 ApplyLookAtConstraints(part.constraints);
                 written++;
@@ -262,6 +286,7 @@ namespace Parsek
                 float next = SlewTowardDegrees(s.writtenDegrees, target, WheelSteeringSlewDegPerSec, dt);
                 if (next == s.writtenDegrees || s.t == null) continue;
                 s.writtenDegrees = next;
+                if (s.byGear) continue;
                 s.t.localRotation = s.rest * Quaternion.AngleAxis(next, s.axisLocal);
                 moved = true;
             }
@@ -286,7 +311,70 @@ namespace Parsek
         /// <summary>The part as built, hanging free.</summary>
         internal static void PoseKspWheelPartOnce(KspWheelPartGhostInfo part)
         {
-            if (PoseKspWheelPart(part, 0f)) ApplyLookAtConstraints(part.constraints);
+            bool moved = PoseKspWheelPart(part, 0f);
+            if (part.gear != null) moved |= PoseKspWheelGear(part.gear, part.deployFraction, 1f, 0f);
+            if (moved) ApplyLookAtConstraints(part.constraints);
+        }
+
+        private static float GearSteeringOf(KspWheelPartGhostInfo part)
+        {
+            for (int i = 0; i < part.steers.Count; i++)
+                if (part.steers[i].byGear) return part.steers[i].writtenDegrees;
+            return 0f;
+        }
+
+        /// <summary>
+        /// Stands a landing gear as <c>KSPWheelAdjustableGear.updateAnimation</c> (KSPWheel.dll,
+        /// decompiled) does, in its order: every step starts from the model's own pose, so nothing adds up
+        /// over time. <paramref name="hang"/> is the share of the travel the wheel hangs down. Writes
+        /// nothing while none of its three inputs changed.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool PoseKspWheelGear(KspWheelGearRig rig, float time, float hang, float steering)
+        {
+            if (rig.writtenTime == time && rig.writtenHang == hang && rig.writtenSteering == steering) return false;
+            if (rig.strut == null || rig.target == null) return false;
+            rig.writtenTime = time;
+            rig.writtenHang = hang;
+            rig.writtenSteering = steering;
+            KspWheelGearSpec spec = rig.spec;
+            KspWheelGearPose pose = KspWheelSpec.GearPoseAt(spec, time);
+
+            rig.leftDoor.localRotation = rig.leftDoorRest * Quaternion.Euler(pose.sideDoors, 0f, 0f);
+            rig.rightDoor.localRotation = rig.rightDoorRest * Quaternion.Euler(pose.sideDoors, 0f, 0f);
+            // One transform on some models.
+            rig.rearDoor.localRotation = rig.rearDoorRest;
+            rig.rearDoorFlip.localRotation = rig.rearDoorFlipRest;
+            rig.rearDoor.Rotate(pose.rearDoor, 0f, 0f, Space.Self);
+            if (spec.flipped && spec.allowFlip) rig.rearDoorFlip.Rotate(0f, 0f, 180f, Space.Self);
+
+            rig.strut.localRotation = rig.strutRest * Quaternion.Euler(pose.strutAngle, 0f, 0f);
+            Transform container = rig.wheelContainer, target = rig.target;
+            container.localPosition = rig.containerPosition + rig.extension * pose.reach;
+            container.localRotation = rig.containerRest;
+            if (spec.flipped) container.Rotate(0f, 180f, 0f, Space.Self);
+            container.Rotate(0f, 0f, pose.wheelAngle, Space.Self);
+            container.Rotate(0f, pose.wheelFold + steering, 0f, Space.Self);
+
+            target.position = container.position - container.up * (rig.travel * hang * pose.reach);
+            target.rotation = container.rotation;
+            target.RotateAround(rig.strut.position, spec.sideMode ? rig.strut.right : rig.strut.up, pose.strutFold);
+            target.Rotate(-pose.bogeyFold, 0f, 0f, Space.Self);
+            rig.targetRotator.rotation = target.rotation;
+            rig.targetRotator.Rotate(pose.bogeyFold, 0f, 0f, Space.Self);
+            LookLocked(rig.targetRotator, rig.strut.position, 2, 0f);
+            rig.targetArm.localRotation = rig.targetArmRest;
+            if (pose.reach > 0f) LookLocked(rig.targetArm, target.position, 0, 180f);
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void LookLocked(Transform t, Vector3 worldPosition, int axis, float offsetDegrees)
+        {
+            float turn = LockedLookDegrees(t.InverseTransformPoint(worldPosition), axis) + offsetDegrees;
+            if (float.IsNaN(turn)) return;
+            t.localRotation *= Quaternion.AngleAxis(turn,
+                axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward);
         }
 
         /// <summary>Unity-free: a loop cycle starts over. The transforms follow at the next frame.</summary>

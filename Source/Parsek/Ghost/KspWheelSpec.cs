@@ -28,6 +28,8 @@ namespace Parsek
     {
         public KspWheelPieceSpec piece;
         public float maxDegrees;
+        /// <summary>The player's own setting, 0 to 1.</summary>
+        public float limit;
     }
 
     internal struct KspWheelStrutSpec
@@ -53,6 +55,32 @@ namespace Parsek
     }
 
     /// <summary>
+    /// An adjustable landing gear (KSPWheelAdjustableGear): the names of what it moves and the build's
+    /// settings. Its whole pose is a function of one number, 0 folded to 1 out.
+    /// </summary>
+    internal sealed class KspWheelGearSpec
+    {
+        public string strutName, targetArmName, targetName, targetRotatorName, wheelContainerName, wheelMeshName;
+        public string rearDoorFlipName, rearDoorName, rightDoorName, leftDoorName;
+        public bool allowFlip, sideMode, flipped;
+        public float strutFoldedAngle, wheelFoldedAngle, bogeyFoldedAngle;
+        public float strutAngle, wheelAngle;
+        /// <summary>How far the strut is drawn out, in metres.</summary>
+        public float extension;
+    }
+
+    /// <summary>The angles, in degrees, a landing gear stands at.</summary>
+    internal struct KspWheelGearPose
+    {
+        /// <summary>The fold of the strut, of the wheel about it and of the bogey.</summary>
+        public float strutFold, wheelFold, bogeyFold;
+        public float strutAngle, wheelAngle;
+        public float sideDoors, rearDoor;
+        /// <summary>0 to 1: how far the strut and its suspension reach out.</summary>
+        public float reach;
+    }
+
+    /// <summary>
     /// What the KSPWheel modules of one part say, read from the part config and the saved part. KSPWheel
     /// is the wheel library Kerbal Foundries is built on and other packs use, so everything here goes by
     /// module name and by the fields the library itself reads (KSPWheel.dll, decompiled). Pure: no Unity
@@ -66,6 +94,7 @@ namespace Parsek
         internal const string SteeringModuleName = "KSPWheelSteering";
         internal const string SuspensionModuleName = "KSPWheelSuspension";
         internal const string SliderModuleName = "KSPWheelAdjustableDeployment";
+        internal const string GearModuleName = "KSPWheelAdjustableGear";
         internal const string ConstraintsModuleName = "KSPWheelConstraints";
         internal const string SidedModelModuleName = "KSPWheelSidedModel";
         internal const string StateField = "persistentState";
@@ -84,6 +113,9 @@ namespace Parsek
         internal string foldClip;
         internal float foldSpeed = 1f;
         internal bool foldInverted;
+        /// <summary>Set for a landing gear, which folds by its own pose and has no clip.</summary>
+        internal KspWheelGearSpec gear;
+        private float gearSteering;
 
         internal static bool HasBase(ConfigNode partConfig)
             => GhostPartScale.FindModule(partConfig, BaseModuleName) != null;
@@ -138,7 +170,22 @@ namespace Parsek
                         spec.foldSpeed = Number(module, "animationSpeed", 1f);
                         spec.foldInverted = Flag(module, "invertAnimation");
                         break;
+                    case GearModuleName:
+                        spec.folds = true;
+                        spec.foldSpeed = Number(module, "animationSpeed", 0.25f);
+                        spec.gear = ReadGear(module, saved);
+                        spec.gearSteering = Number(module, "maxSteeringAngle", 25f);
+                        spec.rollers.Add(ReadPiece(module, "wheelMeshName", string.Empty, "", Vector3.right));
+                        break;
                 }
+            }
+            // A gear sets the steering module's limit itself: none with its wheel tilted.
+            for (int i = 0; spec.gear != null && i < spec.steers.Count; i++)
+            {
+                KspWheelSteerSpec steer = spec.steers[i];
+                float own = Math.Abs(spec.gear.wheelAngle) < 0.25f ? spec.gearSteering : 0f;
+                steer.maxDegrees = own * steer.limit;
+                spec.steers[i] = steer;
             }
             return spec;
         }
@@ -180,12 +227,63 @@ namespace Parsek
         /// <summary>The most a wheel turns: 0 with its steering locked. The player's own low-speed limit
         /// scales it; the limit at speed only ever narrows a turn the recorded path already shows.</summary>
         private static KspWheelSteerSpec ReadSteer(ConfigNode module, ConfigNode saved)
-            => new KspWheelSteerSpec
+        {
+            float limit = Flag(saved, "steeringLocked") ? 0f : Number(saved, "steeringLimit", 1f);
+            return new KspWheelSteerSpec
             {
                 piece = ReadPiece(module, "steeringName", string.Empty, "steeringAxis", Vector3.up),
-                maxDegrees = Flag(saved, "steeringLocked") ? 0f
-                    : Math.Abs(Number(module, "maxSteeringAngle", 0f)) * Number(saved, "steeringLimit", 1f),
+                limit = limit,
+                maxDegrees = Math.Abs(Number(module, "maxSteeringAngle", 0f)) * limit,
             };
+        }
+
+        private static KspWheelGearSpec ReadGear(ConfigNode module, ConfigNode saved)
+        {
+            string Name(string key) => module.GetValue(key)?.Trim() ?? string.Empty;
+            float Setting(string key) => Number(saved, key, Number(module, key, 0f));
+            return new KspWheelGearSpec
+            {
+                strutName = Name("suspensionContainer1Name"), targetArmName = Name("suspensionContainer2Name"),
+                targetName = Name("suspensionTargetName"), targetRotatorName = Name("suspensionRotatorName"),
+                wheelContainerName = Name("wheelContainerName"), wheelMeshName = Name("wheelMeshName"),
+                rearDoorFlipName = Name("rearDoorFlipName"), rearDoorName = Name("rearDoorName"),
+                rightDoorName = Name("rightDoorName"), leftDoorName = Name("leftDoorName"),
+                allowFlip = Flag(module, "allowFlip"), sideMode = Flag(module, "sideMode"),
+                flipped = Flag(saved, "isFlipped"),
+                strutFoldedAngle = Number(module, "mainStrutRetractedAngle", 90f),
+                wheelFoldedAngle = Number(module, "secStrutRetractedAngle", 90f),
+                bogeyFoldedAngle = Number(module, "wheelBogeyRetractedAngle", 0f),
+                strutAngle = Setting("strutRotation"), wheelAngle = Setting("wheelRotation"),
+                extension = Setting("strutExtension") * Number(module, "maxExtension", 0.5f),
+            };
+        }
+
+        /// <summary>
+        /// Pure: how a landing gear stands at <paramref name="time"/>, 0 folded to 1 out
+        /// (<c>KSPWheelAdjustableGear.updateAnimation</c>): the doors open, the strut swings out, the wheel
+        /// turns about it, then the strut reaches out and takes the build's angles while the side doors
+        /// close.
+        /// </summary>
+        internal static KspWheelGearPose GearPoseAt(KspWheelGearSpec gear, float time)
+        {
+            float folded = 1f - Ramp(time, 0.15f, 0.4f), turned = 1f - Ramp(time, 0.4f, 0.6f);
+            float reach = Ramp(time, 0.6f, 0.85f), open = Ramp(time, 0f, 0.15f);
+            float mirror = gear.flipped && !gear.sideMode ? -1f : 1f;
+            return new KspWheelGearPose
+            {
+                strutFold = folded * gear.strutFoldedAngle,
+                wheelFold = turned * gear.wheelFoldedAngle * mirror,
+                bogeyFold = turned * gear.bogeyFoldedAngle * mirror,
+                strutAngle = reach * gear.strutAngle * mirror,
+                wheelAngle = reach * gear.wheelAngle * (gear.flipped && gear.sideMode ? -1f : 1f),
+                sideDoors = 90f * (open - reach),
+                rearDoor = 90f * open + (gear.allowFlip ? reach * Math.Max(0f, -gear.strutAngle) : 0f),
+                reach = reach,
+            };
+        }
+
+        private static float Ramp(float time, float from, float to)
+            => time <= from ? 0f : time >= to ? 1f : (time - from) / (to - from);
 
         private static KspWheelStrutSpec ReadStrut(ConfigNode module)
         {

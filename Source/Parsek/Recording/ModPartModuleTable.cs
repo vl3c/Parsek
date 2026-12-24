@@ -117,8 +117,17 @@ namespace Parsek
         /// (<see cref="PartEventType.ModuleClipPlayed"/>), so a new one goes last.</summary>
         internal ModClipRow[] clips;
 
-        /// <summary>The row applies only to a part that also carries this module. Null for any part.</summary>
+        /// <summary>The row applies only to a part that also carries this module, or one of several
+        /// ("A|B"). Null for any part.</summary>
         internal string requiresModule;
+
+        internal bool AppliesTo(IList<string> moduleNames)
+        {
+            if (requiresModule == null) return true;
+            foreach (string name in requiresModule.Split('|'))
+                if (moduleNames.Contains(name)) return true;
+            return false;
+        }
 
         /// <summary>Light rows: the shader property lit and the transform whose renderers carry it.
         /// Shroud rows: the panels' transform.</summary>
@@ -513,7 +522,7 @@ namespace Parsek
             {
                 moduleName = KspWheelSpec.BaseModuleName, family = ModPartStateFamily.Deploy,
                 stateField = KspWheelSpec.StateField, onValue = "DEPLOYED|DEPLOYING", offValue = "RETRACTED|RETRACTING",
-                startMarked = true, ownClip = true, requiresModule = KspWheelSpec.DeploymentModuleName,
+                startMarked = true, ownClip = true, requiresModule = KspWheelSpec.DeploymentModuleName + "|" + KspWheelSpec.GearModuleName,
             },
         };
 
@@ -778,7 +787,7 @@ namespace Parsek
             if (moduleNames == null || moduleIndex < 0 || moduleIndex >= moduleNames.Count
                 || !TryGetRow(moduleNames[moduleIndex], family, out ModPartModuleRow found))
                 return false;
-            if (found.requiresModule != null && !moduleNames.Contains(found.requiresModule)) return false;
+            if (!found.AppliesTo(moduleNames)) return false;
             switch (family)
             {
                 case ModPartStateFamily.Deploy:
