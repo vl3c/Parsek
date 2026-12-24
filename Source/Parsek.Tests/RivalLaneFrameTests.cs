@@ -84,14 +84,14 @@ namespace Parsek.Tests
             RivalFlight unplayable = Closed("rec2", 100, 200, playable: false);
 
             // A payload not attached: the window is [start - lead, end], both ends inside.
-            Assert.Equal("Window", VerdictAt(closed, 69.9));
+            Assert.Equal("OutsideWindow", VerdictAt(closed, 69.9));
             Assert.Equal("Pending", VerdictAt(closed, 70));
             Assert.Equal("Pending", VerdictAt(closed, 150));
             Assert.Equal("Pending", VerdictAt(closed, 200));
-            Assert.Equal("Window", VerdictAt(closed, 200.1));
+            Assert.Equal("OutsideWindow", VerdictAt(closed, 200.1));
 
             // Attached: played from the lead on, and past the end, where the engine ends it.
-            Assert.Equal("Window", VerdictAt(open, 69.9));
+            Assert.Equal("OutsideWindow", VerdictAt(open, 69.9));
             Assert.Equal("Play", VerdictAt(open, 70));
             Assert.Equal("Play", VerdictAt(open, 140));
             Assert.Equal("NotDrawn", VerdictAt(open, 150));

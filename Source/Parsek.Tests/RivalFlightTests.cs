@@ -137,6 +137,7 @@ namespace Parsek.Tests
                 { "LoopAnchorVesselId", 0u },
                 { "LoopStartUT", 0.0 },
                 { "LoopEndUT", 0.0 },
+                { "StartSituation", null },
                 { "LoopSyncParentIdx", -1 },
             };
 
