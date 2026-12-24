@@ -285,7 +285,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ## ~~REAIM-LANDING-CONTROLLED-CHILD-TURN: a looped direct landing that releases a controlled child (probe, lander) at the target keeps the SOI-edge jump~~ DONE 2026-12-24 (filed 2026-12-20; re-aim, loops, map, medium)
 
-- Fix: every other ship of the mission at the target turns with the landing through the set of the later pieces (`Reaim/OrbitArrivalTurn.Companions.cs`; `docs/parsek-missions-design.md`, "Other ships at the target"): a probe or relay, a lander and the ship it leaves, two ships that both land, a kerbal outside, a lander that comes back up, a stage dropped at the capture. `LoopRules/LandingCompanionTests` flies them at Duna, Eve, Dres, Moho and Eeloo, under 1 m apart and off the ground.
+- Fix: every other ship of the mission at the target turns with the landing through the set of the later pieces (`Reaim/OrbitArrivalTurn.Companions.cs`; `docs/parsek-missions-design.md`, "Other ships at the target"): a probe or relay, a lander and the ship it leaves, two ships that both land, a kerbal outside, a lander that comes back up and docks, a stage dropped at the capture. `LoopRules/LandingCompanionTests` flies them at Duna, Eve, Dres, Moho and Eeloo, under 1 m apart and off the ground.
 - Two recorded flights changed: `duna-park-recorded` (a stage dropped at the capture) and `moho2-landing-stock` (a stage that leaves Moho again) now meet every rule of the matrix. Flight owed: LH-3-reaim-switched-on-after-launch.
 - Not covered: several ships that all stay in orbit (REAIM-LANDING-ARRIVAL-TURN).
 

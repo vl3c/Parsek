@@ -152,6 +152,8 @@ namespace Parsek.Reaim
                     // a launch or a landing carries that turn.
                     OrbitArrivalTurn.ClockCarriesTurn(set.Use) ? OrbitArrivalTurn.GroundTailBody(piece.TerminalStateValue, piece.OrbitSegments) : null,
                     launch && plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
+                if (set.Use == LaterPieceUse.Landing)
+                    OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points);
                 // From a moon, what the piece flew round that moon turns by the same angle.
                 if (launch && launchMoon != null)
                 {

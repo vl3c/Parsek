@@ -386,6 +386,79 @@ namespace Parsek.Tests.LoopRules
             Assert.True(StandingOff(l, 4) < 1.0);
         }
 
+        /// <summary>The last minutes before a dock are recorded against the ship, which is on its orbit: the recording holds
+        /// how far the lander is from it, and the lander's own path over the ground beside that. At every launch the lander is
+        /// drawn as far from the turned ship as it was recorded, on the way to the dock and in it.</summary>
+        [Theory]
+        [InlineData("Duna")]
+        [InlineData("Dres")]
+        [InlineData("Moho")]
+        [InlineData("Eve")]
+        public void ALanderRecordedAgainstItsShip_ClosesInOnTheTurnedShip(string body)
+        {
+            double height = body == "Eve" ? 150e3 : 80e3;
+            ForgedFlight f = Forge("dock at " + body, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit(body, height, 3),
+                Stop.Ground(body, waitSeconds: 3600.0), Stop.Orbit(body, height, 3));
+            FlightForge.Piece park = f.Pieces.Where(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == body).Skip(1).First();
+            double release = park.StartUT + 0.9 * (park.EndUT - park.StartUT), meet = f.EndUT - 1200.0;
+            List<Recording> ship = ShipRows(f), lander = LetGo(f, release);
+            StayInOrbit(f, ship, park.EndUT - 60.0);
+            Recording waiting = ship.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId));
+            Dock(f, waiting, lander, meet);
+            CloseIn(lander.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId)), waiting, meet - 300.0, meet);
+            LoopFlight l = Looped(f);
+            Assert.True(l.Unit.ReaimPlan.Value.LandingTurnEligible, l.Unit.ReaimPlan.Value.LandingTurnDecline);
+
+            var probe = new ReplayProbe(l);
+            foreach (double ut in Over(meet - 300.0, meet))
+                for (long k = 0; k < 4; k++)
+                {
+                    double live = LiveAt(l, k, ut);
+                    Assert.NotEqual(0.0, l.Unit.ArrivalTurnSource.TurnDegrees(k));
+                    double apart = (Drawn(l, probe, live, false).Pos - Drawn(l, probe, live, true).Pos).magnitude;
+                    double recorded = Ahead(ut, meet);
+                    Assert.True(Math.Abs(apart - recorded) < 1.0, string.Format(IC, "launch {0} at {1:F0}: {2:F1} m, recorded {3:F1} m", k, ut, apart, recorded));
+                }
+        }
+
+        // The lander closes in from 300 m to 10 m.
+        private static double Ahead(double ut, double meet) => 10.0 + 290.0 * (meet - ut) / 300.0;
+
+        // The row's last part, from "from" on, as the recorder writes it beside a ship on its orbit.
+        private void CloseIn(Recording row, Recording anchor, double from, double to)
+        {
+            Until(row, from);
+            row.ExplicitEndUT = to;
+            OrbitSegment on = anchor.OrbitSegments.Last();
+            var s = new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Relative, source = TrackSectionSource.Active,
+                startUT = from, endUT = to, anchorRecordingId = anchor.RecordingId, frames = new List<TrajectoryPoint>(),
+                bodyFixedFrames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment>(), sampleRateHz = 1f,
+            };
+            for (int i = 0; i <= 300; i++)
+            {
+                double ut = from + (to - from) * i / 300.0;
+                Vector3d ship = world.OrbitPos(on, ut), at = ship + world.OrbitVel(on, ut).normalized * Ahead(ut, to);
+                double r = at.magnitude, alt = r - world.Row(on.bodyName).Radius, lat = Math.Asin(at.z / r) * 180.0 / Math.PI;
+                Vector3d zero = world.SurfaceOffset(on.bodyName, 0.0, 0.0, 0.0, ut);
+                double lon = (Math.Atan2(at.y, at.x) - Math.Atan2(zero.y, zero.x)) * 180.0 / Math.PI;
+                var p = new TrajectoryPoint
+                {
+                    ut = ut, bodyName = on.bodyName, latitude = lat, longitude = lon, altitude = alt, rotation = Still,
+                    recordedGroundClearance = double.NaN,
+                };
+                s.bodyFixedFrames.Add(p);
+                Vector3d off = TrajectoryMath.ComputeRelativeLocalOffset(at.xzy, ship.xzy, Still);
+                p.latitude = off.x; p.longitude = off.y; p.altitude = off.z;
+                s.frames.Add(p);
+            }
+            row.TrackSections.Add(s);
+            row.Points.AddRange(s.frames);
+        }
+
+        private static readonly UnityEngine.Quaternion Still = new UnityEngine.Quaternion(0f, 0f, 0f, 1f);
+
         // The lander's rows end at ut, where the ship's row goes on as the two of them.
         private static void Dock(ForgedFlight f, Recording ship, List<Recording> lander, double ut)
         {

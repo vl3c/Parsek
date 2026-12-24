@@ -64,6 +64,52 @@ namespace Parsek.Reaim
             return null;
         }
 
+        /// <summary>
+        /// <paramref name="surface"/> with every Relative section its body-fixed frames cover handed out as the
+        /// Absolute one those frames make, and the flat points of it likewise. A Relative section is drawn
+        /// against its anchor's own recorded orbit, which does not turn, while the clock's wait stands the
+        /// body-fixed samples where the turned ships are: a lander beside its ship just before it docks would
+        /// be drawn on the ship's old orbit. Pure; the recording's own lists are left as they are.
+        /// </summary>
+        internal static void ReadRelativeOverTheGround(
+            ref TurnedPieceSurface surface, List<TrackSection> recordedSections, List<TrajectoryPoint> recordedPoints)
+        {
+            List<TrackSection> from = surface.Sections ?? recordedSections;
+            List<TrackSection> read = null;
+            for (int t = 0; from != null && t < from.Count; t++)
+            {
+                TrackSection sec = from[t];
+                if (sec.referenceFrame != ReferenceFrame.Relative || !BodyFixedFramesCoverSection(sec))
+                    continue;
+                if (read == null)
+                    read = new List<TrackSection>(from);
+                sec.referenceFrame = ReferenceFrame.Absolute;
+                sec.frames = sec.bodyFixedFrames;
+                sec.bodyFixedFrames = null;
+                sec.anchorRecordingId = null;
+                sec.anchorVesselId = 0;
+                read[t] = sec;
+            }
+            if (read == null)
+                return;
+            List<TrajectoryPoint> flat = surface.Points ?? recordedPoints;
+            if (flat != null)
+            {
+                var points = new List<TrajectoryPoint>(flat.Count);
+                for (int p = 0; p < flat.Count; p++)
+                {
+                    FlatPointFrame frame = FlatPointFrameDispatch.Classify(from, flat[p], out TrajectoryPoint fixedPoint, out int s);
+                    if (frame == FlatPointFrame.BodyFixed || read[s].referenceFrame == ReferenceFrame.Relative)
+                        points.Add(flat[p]);
+                    else if (frame == FlatPointFrame.RelativeWithShadow)
+                        points.Add(fixedPoint);
+                    // else: an offset with no sample over the ground at its time. The section's own samples cover it.
+                }
+                surface.Points = points;
+            }
+            surface.Sections = read;
+        }
+
         // A sample drawn over the ground (a point, a section's own or body-fixed frame) before ut.
         private static bool HasSamplesBefore(Recording r, double ut)
         {
