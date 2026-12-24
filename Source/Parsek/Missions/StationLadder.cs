@@ -63,6 +63,10 @@ namespace Parsek
         /// <summary>The same for a station behind the recording, a negative error
         /// (<see cref="MissionPeriodicity.LateLimitSecondsFor"/>).</summary>
         public double LateLimitSeconds;
+        /// <summary>The middle and the half width of the errors a launch may have, for a search that takes one
+        /// width to both sides (<see cref="StationLineUp"/>).</summary>
+        internal double MiddleSeconds => 0.5 * (ToleranceSeconds - LateLimitSeconds);
+        internal double HalfWidthSeconds => 0.5 * (ToleranceSeconds + LateLimitSeconds);
         /// <summary>The recorded meeting this station is timed to (the dock, or its approach).</summary>
         public double DockUT;
         /// <summary>How many of the ladder's later places (<see cref="StationLadderInput.Later"/>)
@@ -196,6 +200,12 @@ namespace Parsek
         public bool IsLoop;
         /// <summary>With no good launch in reach the chain parks and searches on.</summary>
         public bool Parks => MeetsNext || Overhead != null;
+        /// <summary>The launches are counted from the floor alone, with no saved base: the ship waits
+        /// for its first station and flies as recorded to it, however long that takes
+        /// (MissionRelaunchSchedule.LadderLoopChain.cs). Rungs 2 to 4 and the cap are not read.</summary>
+        public bool LoopChain;
+        /// <summary>How far one search of a loop's chain goes.</summary>
+        public double LoopSearchSeconds;
         public double CapSeconds;
         /// <summary>Which of several good launches a run takes.</summary>
         public LadderLaunchRule Rule;
@@ -630,7 +640,8 @@ namespace Parsek
         /// The schedule of a flight from the ground to <paramref name="station"/>: every launch on a
         /// pass of <paramref name="overhead"/>, spaced and numbered like every other chain;
         /// <paramref name="next"/> is the leg on to one more station, null for none, and
-        /// <paramref name="spanSeconds"/> the recorded run's length, asked for only when a launch can wait
+        /// <paramref name="loopChain"/> counts them as a loop's (<see cref="StationLadderInput.LoopChain"/>).
+        /// <paramref name="spanSeconds"/> is the recorded run's length, asked for only when a launch can wait
         /// before its dock (<see cref="MoonMeeting"/>). False
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
@@ -639,7 +650,7 @@ namespace Parsek
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
             string tag, double buildUT = double.NaN, StationLegOn next = null, double spanSeconds = double.NaN,
-            bool isLoop = false)
+            bool isLoop = false, bool loopChain = false)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -657,6 +668,8 @@ namespace Parsek
                 DestinationBiasSeconds = station.LivePhaseBiasSeconds,
                 Strict = new[] { ToStrict(destination, ut0, overhead) },
                 Overhead = overhead,
+                LoopChain = loopChain,
+                LoopSearchSeconds = LoopLongestWaitSeconds,
                 IsLoop = isLoop,
                 SpanSeconds = spanSeconds,
                 CapSeconds = WaitCapSeconds,
@@ -667,6 +680,8 @@ namespace Parsek
             {
                 input.Strict = new[] { input.Strict[0], ToStrict(next.Station, ut0, next.Passes) };
                 ApplyLegOn(input, next);
+                // No launch of a loop is refused for a later station: the ship then flies on as recorded.
+                input.MeetsNext &= !loopChain;
             }
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
