@@ -39,8 +39,9 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
   needs nothing in place. A start round the Sun is a piece without a planet: its orbit moves on as
   it is, and the burn that leaves it takes the place of the speed against the planet.
 
-Refused, with one log line, and played as today: a second ship of the mission that is recorded on an arc
-(coverage case 3, line 9), a dock in a piece (needs the station tie, which routes need: next after the
+The ship may have come with another: a stage that flies home from Duna has the flight there before it, and the one it left
+stays in its piece. Refused, with one log line, and played as today: two ships of the mission that are on the arcs
+at once (coverage case 3, line 9), a dock in a piece (needs the station tie, which routes need: next after the
 loops fly), a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
 
 ## 2. The search, once per launch
@@ -92,14 +93,18 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
 - Per launch the drawn orbits: the pieces turned by their `psi`, the solved arcs split at the cut or the wait
   and shifted in time so that the ship is at one place on both sides of it. The first half ends just after
   the instant the clock stands at, because the lookup is half open and would else read the second half.
-- Per launch and piece one shift for the ground-fixed samples (burns, air braking):
-  `(tLive - tRecorded) - psi / 360 * day`. It goes by the recorded time of the sample and not by the body, because
-  the same body may be flown from the ground in one piece and passed in another. It is 0 but for whole days
-  in a piece that is tied to the ground.
+- Per launch and piece one turn for the ground-fixed samples (burns, air braking, a climb): a sample is put back where
+  it stood in space, turned as its piece is (`LaunchSideTurn.OfPiece`), and the replay offset does the rest. It goes by
+  the recorded time of the sample and not by the body, because the same body may be flown from the ground in one piece
+  and passed in another. In a piece that is tied to the ground the two cancel to whole days, so the climb stands on its
+  pad. No body is an exception to it (`LoopTurnBackBodies.DrawnInSpace`), and what was recorded beside another ship goes
+  along: lander, stage and ship keep their places to each other.
 - What was sampled on an arc (a burn, a correction) is not drawn, and engine events there are left out, the
-  shutdowns kept.
+  shutdowns kept. Another ship or a stage is drawn near the planet it was first recorded at and not on an arc.
+- `TourPath` makes a `ReaimedTrajectory` of each recording for a launch and holds that launch's turns; `TourLaunches`
+  finds the launches one after the other, in small steps.
 
-`LoopUnit.Tour` holds the launches; `ReaimPlan` and `ReaimSchedule` stay null, so no code for a single
+To do: `LoopUnit.Tour` holds the launches; `ReaimPlan` and `ReaimSchedule` stay null, so no code for a single
 transfer window runs. Some fifteen places decide by `IsReaim` whether a unit draws its own orbits;
 they ask one new question instead, true for both kinds. A window trajectory of a tour is a
 `ReaimedTrajectory`, so the readers that know that type go on working.
@@ -107,7 +112,9 @@ they ask one new question instead, true for both kinds. A window trajectory of a
 ## 4. Order of work
 
 1. This page. 2. `Reaim/Tour*.cs`: the reader, the search, the launch; pure, with tests on the real
-stock orbits. 3. The schedule mode, the unit and the drawing, after parts A and C. 4. Lanes.
+stock orbits (merged, PR 3614). 3a. The tour read from a whole mission (`MissionTour`) and one launch of it drawn
+(`TourPath`), tested by the game's own placing of made-up flights whose true path is known (`TourPathTests`: within 1 m
+near every planet). 3b. The row in the table of launch methods, the unit and every scene. 4. Lanes.
 After that: docks and routes, a start round the Sun, the Outer Planets bodies in a
 test (nothing in the code names a body).
 
