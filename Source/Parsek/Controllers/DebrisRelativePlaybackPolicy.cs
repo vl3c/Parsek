@@ -393,7 +393,9 @@ namespace Parsek
         /// close a section up to a sample interval after its last sample. An anchor that has a
         /// pose covers that stretch; once the anchor's recording has ended, the body-fixed samples
         /// are the only surface and they stop short (todo GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL).
-        /// An orbit-only neighbour has no sample and is no seam. Pure.
+        /// Past the last sample with no neighbour, or one without samples (an orbit-only one), the
+        /// section carries on along its own last stretch to its end (<see cref="CarryOn"/>), within
+        /// the same bound. Pure.
         /// </summary>
         internal static bool TryGetRelativeSectionEdgeSeam(
             IList<TrackSection> sections, int sectionIndex, double playbackUT,
@@ -439,6 +441,8 @@ namespace Parsek
                         before = next[i];
                     }
                 }
+                if (next == null || next.Count == 0)
+                    found = CarryOn(own, Math.Max(section.endUT, playbackUT), out after);
             }
             else if (playbackUT < own[0].ut)
             {
@@ -465,6 +469,56 @@ namespace Parsek
                 && (neighbourCovers
                     || after.ut - before.ut
                         <= SectionSeamMaxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon);
+        }
+
+        /// <summary>The shortest stretch <see cref="CarryOn"/> reads the motion from; two samples of
+        /// one instant hold none.</summary>
+        internal const double CarryOnMinBaselineSeconds = 0.1;
+
+        /// <summary>
+        /// Where the last stretch of <paramref name="samples"/> leads at <paramref name="ut"/>: the
+        /// last sample moved on at the speed between it and the nearest one at least
+        /// <see cref="CarryOnMinBaselineSeconds"/> before it (or the first), its attitude kept. False
+        /// when those two are one instant or lie on two bodies. Pure.
+        /// </summary>
+        private static bool CarryOn(List<TrajectoryPoint> samples, double ut, out TrajectoryPoint carried)
+        {
+            TrajectoryPoint last = samples[samples.Count - 1];
+            carried = last;
+            int i = samples.Count - 2;
+            while (i > 0 && last.ut - samples[i].ut < CarryOnMinBaselineSeconds) i--;
+            TrajectoryPoint from = samples[i];
+            if (!(last.ut > from.ut)
+                || !string.Equals(from.bodyName, last.bodyName, StringComparison.Ordinal))
+                return false;
+            double t = (ut - from.ut) / (last.ut - from.ut);
+            carried.ut = ut;
+            carried.latitude = from.latitude + (last.latitude - from.latitude) * t;
+            carried.longitude = TrajectoryMath.LerpLongitudeDegrees(from.longitude, last.longitude, t);
+            carried.altitude = from.altitude + (last.altitude - from.altitude) * t;
+            return true;
+        }
+
+        /// <summary>
+        /// The body-fixed samples that draw a Relative section past its last own one or before its
+        /// first (<see cref="TryGetRelativeSectionEdgeSeam"/>), for the map icon and the Space Center:
+        /// the neighbour's list where it covers the UT (<paramref name="drawnIndex"/>), else the two
+        /// around the gap. Null when it is no seam, and for a parent-anchored recording, which keeps
+        /// its own coverage contract. Pure.
+        /// </summary>
+        internal static List<TrajectoryPoint> RelativeEdgeSeamSamples(
+            Recording rec, int sectionIndex, double playbackUT, out int drawnIndex)
+        {
+            drawnIndex = sectionIndex;
+            if (rec == null || rec.ParentAnchorRecordingId != null
+                || !TryGetRelativeSectionEdgeSeam(
+                    rec.TrackSections, sectionIndex, playbackUT, out int neighbourIndex,
+                    out bool neighbourCovers, out TrajectoryPoint before, out TrajectoryPoint after))
+                return null;
+            if (!neighbourCovers)
+                return new List<TrajectoryPoint>(2) { before, after };
+            drawnIndex = neighbourIndex;
+            return SurfaceSamples(rec.TrackSections, neighbourIndex);
         }
 
         // The body-fixed samples of a section, or null when it has none.
