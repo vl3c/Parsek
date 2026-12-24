@@ -253,6 +253,7 @@ MoonTurn                                cut 1
 NoSaveSceneExit                         cut 3
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
+OrbitWaitArrivalAim                     cut 1
 OrbitalCheckpointDensifier              core
 ParkedSplitSaveOverlay                  cut 3
 ParsekFileCollector                     cut 3
