@@ -696,7 +696,7 @@ namespace Parsek.Tests
             foreach (LadderLaunch l in all)
             {
                 double now = l.LaunchUT + 0.5 * f.Span;
-                MissionRelaunchSchedule again = f.Build(spacing, pins: new List<LadderLaunch> { l }, now: now);
+                MissionRelaunchSchedule again = f.Build(spacing, pins: s.ResolvedStationLaunches.ToList(), now: now);
                 Assert.True(again.TryGetLadderLaunchAtOrBefore(now, out LadderLaunch running));
                 Assert.Equal(l.LaunchUT, running.LaunchUT);
             }
