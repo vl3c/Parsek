@@ -671,7 +671,6 @@ once, both copies on one folder (flown 2026-12-24).
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | LT-1, the last of the 24 lanes of P2b (playback 6.4); the other 23 are green on this branch |
 | 0 | P3b-02, T-58 (flight) |
 | 1 | P3b-03 |
 | 2 | P3b-04 |
@@ -681,7 +680,7 @@ once, both copies on one folder (flown 2026-12-24).
 | When | Run | Hours | Source |
 |---|---|---|---|
 | after P2a-02 (P2c and P2a done; S1.4, S1.6 and H11 passed on 2026-12-22, S1.7, H27, H36 and LT-5 are left) | S1.4, S1.6, S1.7, H11, H27, H36, LT-5 | about 0.12 (442 s of p50) for all seven | playback 6.4 |
-| after P2b (P2b-07 to P2b-10) | the 24 lanes of playback 6.4: 23 green on this branch on 2026-12-22 to 2026-12-24; LT-1 is left | about 0.1 (estimate) | playback 6.4, Q-05 |
+| after P2b (P2b-07 to P2b-10) | the 24 lanes of playback 6.4: all green on this branch, 2026-12-22 to 2026-12-24 (LT-1 last, `2026-12-24_1002`) | flown | playback 6.4, Q-05 |
 | at release, outside this plan | the full tier, every lane on every install | about 21.5 p50 one lane at a time, measured 2026-10-31 over the 523 lanes of then | owner's answer to Q-05 |
 | with T-60 | one short range of the career ladder under a lease: CS-4 to CS-4b, passed on 2026-12-22 (T-49's own replay, CS-3 to CS-4b, passed on 2026-11-16) | flown | T-60, T-49 |
 | done 2026-12-24 | lanes RCA-1, RCB-1, RCA-2 (T-53) | flown | T-53 |

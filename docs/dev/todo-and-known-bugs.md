@@ -361,7 +361,6 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 | WATCH-MODE-EASE-SNAPS-ROLL | a far watch in Horizon (V in space) while the ghost reaches the Mun | the picture turns smoothly |
 | ABANDONED-STAGE-REALCHUTE-LOADED | a loaded RealChute stage left under its open canopy (RealChute install) | the stage is judged as under chutes |
 | ROUTE-LONG-LAST-STAY-CUTS-HOP | a route whose last stay is longer than the hop to it; needs a recorded flight of that shape | both stops deliver in one run |
-| REWATCH-EVA-GHOST-HOVER, REWATCH-LANDER-GHOST-FLOATS | LT-1, which needs the PC to itself (GGH-1 and GGH-2 are green) | the `Pipeline-Terrain` batch passes |
 | STAND-IN-WHO-FLEW-IS-DELETED | `GUI-28-census-stock-screens`, which needs the mouse and an empty machine | the lane passes |
 | REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK | a landing at Dres, Moho or Eeloo whose capture burn is low, under 120 s and ends as the orbit closes, then more than two laps; looped | the two lines its entry names, the ship on its orbit through both burns |
 | LOOPED-DOCK-LIVE-STATION | LSD-1 with a map dump just before and after its dock; LSD-2 | the docking ship's icon on the station, then no marker and no ghost map vessel; LSD-2 reads `speedFrom=SectionSamples` |
@@ -1098,7 +1097,7 @@ through them: a `catalog` field from a trailing optional constructor parameter (
 the relative-anchor focus tree, the Trace-Sep parent lookup, and the pending tree of
 `BuildFlightRelativeAnchorResolverContext` (now a catalog parameter). Proof: truth-table rows and
 sweeps against verbatim copies of the replaced lookups, a fake-catalog positioner cell. Owed on
-the PC: in-game `PlaybackFidelity`, lanes LT-1 and H36 (H11 passed on 2026-12-22). P2a-04
+the PC: in-game `PlaybackFidelity`, lane H36 (H11 passed on 2026-12-22, LT-1 on 2026-12-24). P2a-04
 routed the tail-lift recording lookup (`ParsekFlightGhostPositioner.ResolveRecordingById`)
 through `CommittedListOnly` inside its try/catch; `ResolveTailLiftPlan` and
 `ParsekFlight.ResolveEffectiveAltitudeWithTailLift` take a trailing optional catalog (null reads

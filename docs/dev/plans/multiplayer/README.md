@@ -98,7 +98,6 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 What each milestone still misses:
 
 - **MS-1a:** the spikes S10a (the owner's saves), S10b and S12, the close-out S13.
-- **MS-1d:** no task. Owed flight: LT-1, the last of the 24 lanes of P2b.
 - **MS-1e:** the owner's evening with a second person.
 - **MS-5:** the camera half of R4-11, deferred.
 - **MS-9:** S8, which runs last, then R6-10 and R3E-23.
