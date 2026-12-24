@@ -8,7 +8,7 @@ id = "TRJ-1-trajectories-off-in-watch"
 # THE HOST. HUL-1's: on `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km, `Kerbal X
 # Probe` pid 2614652043 16 m beside it) Kerbal X is recorded for 60 s at 1x and committed. Both
 # ships are in orbit, which the mod needs: it draws no line for a landed ship. The install is
-# the copy of the owner's Steam install, the only profile that carries the mod.
+# `modded-parts`, which pins the mod; it starts there with everything switched off.
 #
 # THE ACTS.
 #   0. TrajectoriesTurnOn, no watch: the mod's line, in-flight line and window are switched on
@@ -26,14 +26,13 @@ id = "TRJ-1-trajectories-off-in-watch"
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: HUL-1's build, one
 # recording. 2 explicit-UT WarpToUT only. 3 dwells: 60 s recorded, since both acts run inside it.
-# 4/5 no burns, no coasts. 6 retry "none". 7 exact count 1. 8 tier operator (steam-mirror).
-# 9 flight_efficiency.py owed. Takes no mouse and no focus. Fly it only while the owner is not
-# playing (steam-mirror).
+# 4/5 no burns, no coasts. 6 retry "none". 7 exact count 1. 8 tier operator (modded install).
+# 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN (authored 2026-12-24, todo TRAJECTORIES-OFF-IN-WATCH). On eva2-lko-crewed on the copy of the owner's Steam install, Trajectories is switched on (line, in-flight line, window), Kerbal X is recorded for 60 s and committed; the mod is off in a Mission Rewatch of it and in a near watch from the probe beside it, in flight and on the map, and back with the player's choices after each."
-instanceProfile = "steam-mirror"
-tags = ["TRJ-1", "trajectories", "steam-mirror", "modded", "watch-mode", "far-watch", "rewatch",
+description = "NEVER FLOWN (authored 2026-12-24, todo TRAJECTORIES-OFF-IN-WATCH). On eva2-lko-crewed with the Trajectories mod, its display is switched on (line, in-flight line, window), Kerbal X is recorded for 60 s and committed; the mod is off in a Mission Rewatch of it and in a near watch from the probe beside it, in flight and on the map, and back with the player's choices after each."
+instanceProfile = "modded-parts"
+tags = ["TRJ-1", "trajectories", "modded-parts", "watch-mode", "far-watch", "rewatch",
         "ingame-batch", "rewind-to-launch", "kerbin", "sandbox"]
 
 [fixture]

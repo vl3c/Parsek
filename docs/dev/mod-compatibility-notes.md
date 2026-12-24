@@ -523,7 +523,7 @@ Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026
 
 **Log** (tag `Trajectories`): `Trajectories found: version=`, `Trajectories off for the watch: line= inFlight= window=` (the player's choices), `Trajectories back after the watch: ...`.
 
-**Status:** xUnit-proven (`TrajectoriesWatchOffTests`), in-game cells `TrajectoriesTurnOn` and `TrajectoriesWatch` (1 each, FLIGHT, skip without the mod); lane TRJ-1 on the `steam-mirror` copy, not yet flown.
+**Status:** xUnit-proven (`TrajectoriesWatchOffTests`), in-game cells `TrajectoriesTurnOn` and `TrajectoriesWatch` (1 each, FLIGHT, skip without the mod); lane TRJ-1 on the `modded-parts` install, not yet flown.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

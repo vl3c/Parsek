@@ -15,11 +15,11 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | tier longhaul | 6 |
 | profile stock-minimal | 896 |
 | profile stock-tree | 68 |
-| profile modded-parts | 20 |
+| profile modded-parts | 21 |
 | profile c1-career | 15 |
 | profile modded-compat | 12 |
 | profile modded-planets | 6 |
-| profile steam-mirror | 6 |
+| profile steam-mirror | 5 |
 | profile modded-stations | 4 |
 | profile modded-bluedog | 2 |
 | profile modded-planes | 2 |
@@ -3001,7 +3001,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| TRJ-1-trajectories-off-in-watch | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | TrajectoriesTurnOn, TrajectoriesWatch | steam-mirror, eva2-lko-crewed; never flown |
+| TRJ-1-trajectories-off-in-watch | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | TrajectoriesTurnOn, TrajectoriesWatch | modded-parts, eva2-lko-crewed; never flown |
 
 ### TSG (1)
 
