@@ -39,7 +39,7 @@ place is a clock (`clock` and `clocks` in `src/route.js` and `src/model.js`). A 
 it can for the same arrival (`runNew`). `useReplay("loop")`, before `build`, makes the same rules fly a looped mission instead of a
 supply route: nothing circles beside a station, a dock in orbit lasts one lap of the station, and a new copy leaves at every launch that fits.
 A route sends one ship at a time. Only when a flight between two planets or two moons lasts longer than the launch window comes round does the next ship leave
-before (`windowed`, `following`, `runsNew`). When the window is rarer than the search is long, the best path of 30 years is flown, and only once per window,
+before (`windowed`, `following`, `runsNew`). When the window is rarer than the search is long, the best path of 30 years is flown, and only once in those 30 years,
 for routes and loops (`rare`, `sinceRare`).
 `reason(R, ships)` says which places have to line up for a launch, how often they do, and how long one flight takes.
 

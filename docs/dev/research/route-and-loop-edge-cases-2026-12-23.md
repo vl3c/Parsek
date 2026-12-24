@@ -100,10 +100,10 @@ means that a decided line already gives the answer, so a yes is enough.
    than the cheapest path as the recorded one did, and always 10%.
 
 A yes to all of these is enough: 100 m/s for aiming at ground; 30 years for every pair of planets with a window less often than every 20;
-after an orbit that is tilted against the landing place at most 10 Kerbin days of laps (A3 said "24 hours, only Moho", but the Mun, Vall, Tylo, Bop
+after an orbit that is tilted against the landing place at most 10 Kerbin days of laps, or 1% of the flight so far when that is longer (A3 said "24 hours, only Moho", but the Mun, Vall, Tylo, Bop
 and Pol turn slower than that too); 2% measured on the speed of the station's orbit; a station without a tank gives nothing and the ship
 flies; case 1 and case 9; a big burn round the Sun stays and its place and size are worked out anew; a flight past the Mun leaves up to 3.3 days earlier or
-later instead of waiting; a landing on Bop or Pol turns its way in by the few degrees the moon swings; a tilted station may move the ship sideways by 2% of its
+later instead of waiting beside Kerbin with one jump (replaces 12-23 12:09); no waiting at the edge when leaving either (it was the last resort, at most 6 hours); a landing on Bop or Pol turns its way in by the few degrees the moon swings; a tilted station may move the ship sideways by 2% of its
 speed, as today; a loop whose station is moved behaves like a route; and the case table above where it says "Follows".
 
 ## C. Mistakes of the page, not of the rules

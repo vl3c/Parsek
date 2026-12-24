@@ -119,8 +119,9 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
 - **G7. The flight time stays near the recorded one.** Of each window the cheapest path is taken that takes within 20% of the flown time.
   It may cost as much more than the cheapest path of its window as the recorded flight did, and always 10% of the trip; when it would cost
   more, the path nearest to the flown time that stays within that. So a flight that was fast on purpose stays fast, and a normal one flies the cheapest path or one close to it.
-- **G8. No rule names a body.** It asks for its day, its lap, its size and what it goes round. A limit in m/s is also a share, and
-  the smaller one counts: 100 m/s or 10% of the trip, 2 m/s or 2% of a station's speed. A small moon needs that.
+- **G8. No rule names a body.** It asks for its day, its lap, its size and what it goes round. Two limits in m/s are also a
+  share, and the smaller one counts, because a small moon needs that: aiming (100 m/s, or 10% of the trip) and when a station counts as
+  moved (off by 2 m/s, or by 2% of its speed). The 2% for circling and for the sideways move to a tilted station has no limit in m/s.
 
 The simulator flies G1 to G6. Not shown there: a pass that is left out, the flight time of G7 (it flies the cheapest path), the
 shares of G8, tilted and stretched stations in whole routes, and a ship for the Mun at every line-up of a route.
@@ -140,6 +141,9 @@ What a yes would replace or narrow, all his own lines:
 | A trip longer than its window launches at every window (12-20) | Up to 20 ships under way (question 3) |
 | The cheapest path of each window (12-23 20:36) | The cheapest one near the flown time (question 4) |
 | When two stations never line up only B is timed (12-23 19:15) | The closest launch of 20 years, with the real A (case 1) |
+| At most 20 years, 30 for Eeloo (12-23 23:20 and 23:21) | 30 years for every pair with a window less often than every 20 years. In the stock system that is only Jool and Eeloo |
+| When leaving, at the edge for at most 6 hours as the last resort (12-22 18:03, 12-23 20:21) | Never at the edge: the way out is turned, with a corner of at most 90 degrees (case 6) |
+| A loop past the Mun waits beside Kerbin and jumps once (12-23 12:09) | It leaves up to 3.3 days earlier or later (section 12) |
 
 **What is seen at the edge of a planet's space.** The orbits of the planets are tilted against each other, so also a perfectly
 timed flight comes in from a little above or below, another angle in every window. Turning about the planet's axis cannot remove
