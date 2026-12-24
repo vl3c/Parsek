@@ -22,11 +22,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## W1-LOOP-CLOCK-PATTERN-TOO-NARROW: lane W1-watch-distance-cutoff is red on a loop clock reading a tenth of a second later [FILED 2026-12-22 during the merge of main into the multiplayer line; lane only, no product fault known; the fix belongs on main, XS]
+## ~~W1-LOOP-CLOCK-PATTERN-TOO-NARROW: lane W1-watch-distance-cutoff is red on a loop clock reading a tenth of a second later~~ [FILED 2026-12-22 during the merge of main into the multiplayer line; lane only, no product fault known; FIXED 2026-12-24 on `multiplayer`]
 
 - What: the lane requires `Chain-loop unit owner=0 (...) at loopUT=434\.5` for probe A; the game logs `loopUT=434.61`. The jump goes to UT 21984, loop clock 434.575, and the first evaluation lands a few physics frames after it, so the decimals depend on the frame.
 - Fix: widen the pattern a little, to `434\.[5-9]`. The member it names stays pinned, and its window (212.20 to 853.72) is far wider. The seed line beside it already accepts `434\.[0-9]`.
-- Main at cb16c63c43 does not have the fix.
+- Main at 8dfecaa848 does not have the fix; the same line there merges cleanly later.
 
 ---
 
@@ -2631,7 +2631,12 @@ the end orbit of a predicted crash from its last segment, and the shared tree fi
 **Fix:** the file names an end orbit only for a flight that may leave a ship in space, the only one a reader
 uses it for. Gate: `RaceExportSourceTests.TheEndOrbit_IsSharedWhereAShipMayStayInSpace`.
 
-## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
+RCA-1's flight `2026-12-24_0324` did it once more, for a middle piece of a flight: such a piece has no ending,
+and a load gives it an end orbit too. **Fix:** a piece without an ending counts only when its mission does not
+fly the vessel on (`StandWindowQuery.GoesOnInItsMission`). Gate:
+`RaceExportSourceTests.TheEndOrbitOfAPieceWithoutAnEnding_IsSharedOnlyWhenItIsTheLast`.
+
+## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; SECOND FORM (T-28) BUILT AND LIVE-PROVEN 2026-12-24]
 
 `RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana
 commits a flight in which stock pays her the first orbit of Kerbin, Bob joins, receives it and has her date on
@@ -2643,16 +2648,16 @@ its files copied already (`files=0 of=3`): the lane takes both, and the first mu
 She gets to orbit by `CheatTeleport op=orbit-direct`, 10 s instead of the ten minutes of a flown ascent. The price: the
 date carries the teleport's mark, so nobody holds the row and it gives no points.
 
-**Flown:** `2026-12-24_0014` PASS, with every structure facet at its declared value.
+**Flown:** `2026-12-24_0014` PASS, with every structure facet at its declared value; with the rewatch `2026-12-24_0450` PASS.
 
-**FOLLOW-UP, the rest of the second form (T-28).** Each step waits for what it reads:
+**The second form (T-28).** What it asked for, and where each part is held now:
 
-- Ana's ghost in Bob's game, starting at site 0 (`ListHandles kind=rivals` in the flight scene): R3W-22, which
-  hands an imported flight to the ghosts.
-- A row that somebody holds, its points, and the loss of both: a flight with no other tool than the seam's own,
-  which may score in a test game. That is a flown orbit (the kRPC mission of CS-4).
-- Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`).
-- A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
+- The other player's ghost in flight (`ListHandles kind=rivals`): RCB-1, RCA-2 and the RCI lanes.
+- A row that somebody holds, with its points: RCB-1 and RCA-2 (two flown careers over one folder); one that changes hands: RACE-7.
+- The ledger against stock's own save (`RunTests LedgerGroundTruth`): the RCA, RCB and RCI lanes.
+- A Mission Rewatch in Ana's save (R1-25): in this lane since 2026-12-24. She rewatches the flight she has
+  just shared; the exchange stops with `frozen:rewatch`, and after the
+  return the same share stands. (A `RaceCommand` step in it is refused by the seam's far watch guard, `2026-12-24_0410`.)
 - ~~The structure facets of the race evaluator (T-21)~~ Armed 2026-12-24 after two reading runs
   (`2026-12-24_0014`, `2026-12-24_0205`). The host save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
 - ~~`RaceCommand action=offline|online` (T-19's other half) is not built~~ Built 2026-12-23 on
