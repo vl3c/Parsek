@@ -820,3 +820,102 @@ version = "1.0.1"
 downloadUrl = "https://github.com/Phantomical/KSPSerializationFix/releases/download/v1.0.1/KSPSerializationFix.zip"
 sha256 = "8232add723a443545c729b5d48e36806ed90d70576030e29b2f7436dac2c9445"
 gamedataFolders = ["000_SerializationFix"]
+
+# ---------------------------------------------------------------------------
+# Part packs of modded-b9aero (2026-12-24, todo B9-SXT-VEN-PARTS): B9 Aerospace, SXT Continued,
+# Ven's Stock Revamp and the plugins they need (Firespitter: the [firespitter] pin above). Each
+# zip hashed to the digest CKAN records for it when it was downloaded. None of their files is
+# ever committed here.
+# ---------------------------------------------------------------------------
+
+[b9aerospace]
+# B9 Aerospace 6.6.0 (blowfish), the release CKAN lists. CC-BY-NC-SA-3.0. The B9PartSwitch and
+# B9AnimationModules it bundles stay in the zip (the dev install's and the pin below are newer).
+# An unofficial 6.6.1 for KSP 1.12 exists (phillipnutt/B9-Aerospace); it is not on CKAN and must
+# not be installed beside this one. 79103001 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.6.0"
+downloadUrl = "https://github.com/blowfishpro/B9-Aerospace/releases/download/v6.6.0/B9_Aerospace_v6.6.0.zip"
+sha256 = "1383d7112f6599f6948dc74f70d282d3b9006dd5b6341b0781e5cc7b58aca936"
+gamedataFolders = ["B9_Aerospace"]
+
+[b9aerospacehx]
+# B9 Aerospace HX Parts 6.6.0. CC-BY-NC-SA-3.0. 3207642 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.6.0"
+downloadUrl = "https://github.com/blowfishpro/B9-Aerospace/releases/download/v6.6.0/B9_Aerospace_HX_v6.6.0.zip"
+sha256 = "4105c9983b732a232b00e3e36530aa441298b10ec6a57f6d49cd035ae6ea49d0"
+gamedataFolders = ["B9_Aerospace_HX"]
+
+[b9aerospacelegacy]
+# B9 Aerospace Legacy Parts 6.6.0. CC-BY-NC-SA-3.0. Its landing gear exists only beside
+# KSPWheel. 10829226 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.6.0"
+downloadUrl = "https://github.com/blowfishpro/B9-Aerospace/releases/download/v6.6.0/B9_Aerospace_Legacy_v6.6.0.zip"
+sha256 = "81b02cbda62266d13b022d2d9878864dd1ec451ad19dc61305ebf031edf0a7fb"
+gamedataFolders = ["B9_Aerospace_Legacy"]
+
+[b9animationmodules]
+# B9 Animation Modules 1.7.0 (blowfish), a plugin B9 Aerospace requires. LGPL-3.0. 13767 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.7.0"
+downloadUrl = "https://github.com/blowfishpro/B9AnimationModules/releases/download/v1.7.0/B9AnimationModules_v1.7.0.zip"
+sha256 = "965e7a3cd2df309367f1c3e8bcb172173213beee71645fe007b50ad07335a01f"
+gamedataFolders = ["B9AnimationModules"]
+
+[smokescreen]
+# SmokeScreen 2.9.1.0 (sarbian), the particle plugin B9 Aerospace requires. BSD-2-Clause. The zip
+# has no GameData folder: SmokeScreen/ is at its root. 29439 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.9.1.0"
+downloadUrl = "https://github.com/sarbian/SmokeScreen/releases/download/v2.9.1.0/SmokeScreen-2.9.1.0.zip"
+sha256 = "a10162ad87ec4b58846a6863921a97bf1d4c19aa09bbf016b9d30d890db61bb1"
+gamedataFolders = ["SmokeScreen"]
+
+[rasterpropmonitor]
+# RasterPropMonitor 1.1.0.1 (FirstPersonKSP), the cockpit screens of B9 Aerospace. GPL-3.0. Both
+# CKAN packages of it, Core and the stock pod screens (Core takes the BasicMFD folder inside
+# RPMPodPatches). 1326966 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.0.1"
+downloadUrl = "https://github.com/FirstPersonKSP/RasterPropMonitor/releases/download/1.1.0.1/RasterPropMonitor-1.1.0.1.zip"
+sha256 = "a1f3b414e11afa9fef7f132c7ddaa45e2fe84f35fa5db93dbcc65b2fade8c897"
+gamedataRoot = "RasterPropMonitor-1.1.0.1/GameData"
+gamedataFolders = ["JSI/RasterPropMonitor", "JSI/RPMPodPatches"]
+
+[sxtcontinued]
+# SXT Continued 0.3.31.1 (linuxgurugamer). CC-BY-NC-SA-4.0. The Firespitter version file and the
+# RetractableLiftingSurface files it bundles stay in the zip. 46151969 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.3.31.1"
+downloadUrl = "https://github.com/linuxgurugamer/SXTContinued/releases/download/0.3.31.1/SXTContinued-1.12.0-0.3.31.1.zip"
+sha256 = "9746f5a8e060c134cdcf487470e068b91e8e469a0ff596ded4df533e3f137790"
+gamedataFolders = ["SXT"]
+
+[retractableliftingsurface]
+# Retractable Lifting Surface 0.2.1.2 (linuxgurugamer), a plugin SXT Continued requires. MIT.
+# 8638 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.2.1.2"
+downloadUrl = "https://github.com/linuxgurugamer/RetractableLiftingSurface/releases/download/0.2.1.2/RetractableLiftingSurface-1.12.0-0.2.1.2.zip"
+sha256 = "97fe391cfdedb26348a966ff0fb5564bf38b854e54bd67b923e51f0baa1102aa"
+gamedataFolders = ["RetractableLiftingSurface"]
+
+[venstockrevamp]
+# Ven's Stock Revamp 1.16.1 (Kerbas_ad_astra). CC-BY-4.0. New models for the stock parts; CKAN
+# marks it as conflicting with ReStock. 145971992 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.16.1"
+downloadUrl = "https://github.com/Kerbas-ad-astra/Stock-Revamp/releases/download/v1.16.1/VenStockRevamp-v1.16.1.zip"
+sha256 = "d6501ec31ba2e110415bf1e7648c0781d2ee8afdcc8eb409e35d0dd58644df03"
+gamedataFolders = ["VenStockRevamp"]
