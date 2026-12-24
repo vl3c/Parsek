@@ -7589,7 +7589,8 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
             collect = {"ran": True, "path": _extract_collect_path(res.stdout)}
             logger.info("Collect", "collect-logs label=%s -> %s" % (scenario_id, collect["path"]))
         else:
-            logger.error("Collect", "collect-logs failed: exit=%s; snapshot degraded" % res.exit_code)
+            logger.error("Collect", "collect-logs failed: exit=%s timedOut=%s; snapshot degraded: %s"
+                         % (res.exit_code, res.timed_out, _last_line(res.stderr) or "(no stderr)"))
 
     result = {
         "schema": hlib.SCHEMA_VERSION,
@@ -7654,6 +7655,12 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
     # written record. Failure-isolated; never moves the verdict.
     _generate_contact_sheet(run_id, logger)
     return result
+
+
+def _last_line(text: str) -> str:
+    """The last non-blank line of a tool's output, or an empty string."""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    return lines[-1] if lines else ""
 
 
 def _extract_collect_path(stdout: str) -> Optional[str]:
