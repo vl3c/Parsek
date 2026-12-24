@@ -8,7 +8,7 @@ id = "FFL-32-kerbin-vall-ground-and-back"
 # every part near a planet keeps its shape and is only turned; the arcs round the Sun are aimed anew for each launch; a stay
 # on the way is as long as the way on needs.
 #
-# THE FLIGHT IS MADE UP: `kerbin-vall-ground-and-back` of `ForgedFlights`, from the pad to the ground of Vall and home in one recording, 9 rows.
+# THE FLIGHT IS MADE UP: `kerbin-vall-ground-and-back` of `ForgedFlights`, from the pad to the ground of Vall and home in one recording, 11 rows.
 # The preset `forged-kerbin-vall-ground-and-back` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the
 # product's own writers: tree, sidecars, mission entry (loop off), the clock 100 s past its end.
 #
@@ -141,7 +141,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The rows of the injected flight: watching a loop records nothing.
-count = { min = 9, max = 9 }
+count = { min = 11, max = 11 }
 
 [expectations.logContracts]
 required = [
@@ -149,7 +149,7 @@ required = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
-  "MissionLoopUnit: mission='[^']*' tree=e886ffd521860273fe83726491e6207a tour=Kerbin\\*2-Jool\\*[0-9]\\+stands\\*[0-9]-Kerbin\\*2 recordings=9 of 9 ",
+  "MissionLoopUnit: mission='[^']*' tree=e886ffd521860273fe83726491e6207a tour=Kerbin\\*2-Jool\\*[0-9]\\+stands\\*[0-9]-Kerbin\\*2 recordings=11 of 11 ",
   "Launch plan: mission='[^']*' method=tour ",
   "launch worked out: mission=\\S+ launch=0 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Jool-Kerbin ",
   "launch worked out: mission=\\S+ launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Jool-Kerbin ",
