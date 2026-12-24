@@ -2914,7 +2914,7 @@ Owed: the in-game proof, lane RACE-1 (T-13).
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
 `RaceDifficultyTests`, `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`.
 
-## MP-LOAD-RULE: in a multiplayer game F9 and Load open only a flight that is not merged yet [BUILT 2026-12-24, branch `agent/project-thread-s0zvjg`; multiplayer R1-29, design 7.16; lane RACE-28 never flown]
+## ~~MP-LOAD-RULE: in a multiplayer game F9 and Load open only a flight that is not merged yet~~ [DONE 2026-12-24, PR 3722; multiplayer R1-29, design 7.16; lane RACE-28 green]
 
 The owner's ruling of 2026-12-24: a load of an older state takes back flights, flags and firsts that the
 others already have, so "allowing loading and quick loading only if it's done from the current unmerged
@@ -2927,8 +2927,8 @@ before stock has changed anything. Nothing new is saved. Rewind, Re-Fly, Revert 
 through there. The harness's own `LoadGame` does not either, so RACE-6 still plays on from an older save, as a
 player who swaps the file by hand could.
 
-Proof: xUnit `RaceLoadRuleTests`, `Race28LaneLogTests`. Owed on the PC: RACE-28-older-saves-refused (the
-in-game category `RaceSaveLoad`), once the owner allows flights again.
+Proof: xUnit `RaceLoadRuleTests`, `Race28LaneLogTests`; in game RACE-28-older-saves-refused (category
+`RaceSaveLoad`), green on its first flight `2026-12-24_2210`.
 
 ## MP-LATER-JOINER-MOVES: of two who joined at the same moment on one site, the later one moves [BUILT 2026-12-23, branch `mp/r1-27-later-joiner-moves`; multiplayer R1-27, design 7.3; in-game cell never flown]
 
