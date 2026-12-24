@@ -107,7 +107,7 @@ namespace Parsek.Tests
             for (int i = 0; i < flight.Committed.Count; i++)
             {
                 Recording rec = flight.Committed[i];
-                ReaimedTrajectory drawn = path.Of(rec, onLine: tour.Line.Contains(i));
+                ReaimedTrajectory drawn = path.Of(rec, tour.LineUntilUT(i));
                 for (int k = 1; k < 400; k++)
                 {
                     double ut = rec.StartUT + (rec.EndUT - rec.StartUT) * k / 400.0;
@@ -138,7 +138,7 @@ namespace Parsek.Tests
             var at = new List<KeyValuePair<double, Vector3d>>();
             foreach (int i in tour.Line)
             {
-                ReaimedTrajectory drawn = path.Of(flight.Committed[i], onLine: true);
+                ReaimedTrajectory drawn = path.Of(flight.Committed[i], tour.LineUntilUT(i));
                 var times = new List<double>();
                 double from = Math.Max(drawn.StartUT, tour.Plan.StartUT), until = Math.Min(drawn.EndUT, tour.Plan.EndUT);
                 for (int k = 0; k <= 200; k++)
@@ -173,7 +173,7 @@ namespace Parsek.Tests
             foreach (int i in tour.Line)
             {
                 Recording rec = flight.Committed[i];
-                ReaimedTrajectory drawn = path.Of(rec, onLine: true);
+                ReaimedTrajectory drawn = path.Of(rec, double.PositiveInfinity);
                 foreach (TrackSection s in rec.TrackSections.Where(x => x.startUT > arc.StartUT && x.endUT < arc.EndUT
                     && x.referenceFrame == ReferenceFrame.Absolute))
                 {
@@ -187,8 +187,8 @@ namespace Parsek.Tests
             Assert.True(lit > 0, "the flight has no burn round the Sun");
         }
 
-        private static PartEvent E(double ut, PartEventType type, uint pid = 1)
-            => new PartEvent { ut = ut, eventType = type, partPersistentId = pid };
+        private static PartEvent E(double ut, PartEventType type, uint pid = 1, float value = 0.5f)
+            => new PartEvent { ut = ut, eventType = type, partPersistentId = pid, value = value };
 
         [Fact]
         public void OnAnArc_NothingLights_ButWhatGoesOutOrComesOffDoes()
@@ -201,6 +201,8 @@ namespace Parsek.Tests
                 E(out1 + 10, PartEventType.EngineIgnited, 2), E(out1 + 11, PartEventType.EngineThrottle, 2),
                 E(out1 + 20, PartEventType.EngineShutdown, 2), E(out1 + 30, PartEventType.Decoupled, 3),
                 E(out1 + 40, PartEventType.RCSActivated, 4), E(out1 + 41, PartEventType.EngineShutdown, 4),
+                E(out1 + 50, PartEventType.EngineIgnited, 6), E(out1 + 51, PartEventType.EngineThrottle, 6, 0f),
+                E(out1 + 52, PartEventType.RCSActivated, 7), E(out1 + 53, PartEventType.RCSThrottle, 7, 0f),
                 E(in2 - 5, PartEventType.EngineIgnited, 5), E(in2 + 5, PartEventType.EngineShutdown, 5),
             };
             List<PartEvent> played = path.EventsOf(recorded);
@@ -208,7 +210,8 @@ namespace Parsek.Tests
             {
                 (out1 - 5, PartEventType.EngineIgnited, 1u), (out1 + 5, PartEventType.EngineShutdown, 1u),
                 (out1 + 20, PartEventType.EngineShutdown, 2u), (out1 + 30, PartEventType.Decoupled, 3u),
-                (out1 + 41, PartEventType.EngineShutdown, 4u), (in2, PartEventType.RCSActivated, 4u),
+                (out1 + 41, PartEventType.EngineShutdown, 4u), (out1 + 51, PartEventType.EngineThrottle, 6u),
+                (out1 + 53, PartEventType.RCSThrottle, 7u), (in2, PartEventType.RCSActivated, 4u),
                 (in2, PartEventType.EngineIgnited, 5u), (in2 + 5, PartEventType.EngineShutdown, 5u),
             }, played.Select(e => (e.ut, e.eventType, e.partPersistentId)));
             Assert.Empty(path.EventsOf(null));
@@ -224,7 +227,7 @@ namespace Parsek.Tests
             var stage = new Recording { RecordingId = "stage", IsDebris = true };
             stage.OrbitSegments.Add(Within(atEve, eve.EntryUT + 100, eve.ExitUT));
             stage.OrbitSegments.Add(Within(tour.Plan.Recorded.First(s => s.bodyName == "Sun"), eve.ExitUT, eve.ExitUT + 1e6));
-            ReaimedTrajectory drawn = path.Of(stage, onLine: false);
+            ReaimedTrajectory drawn = path.Of(stage, double.NegativeInfinity);
             Assert.Equal(eve.EntryUT + 100, drawn.StartUT);
             Assert.Equal(eve.ExitUT, drawn.EndUT);
             OrbitSegment only = Assert.Single(drawn.OrbitSegments);
@@ -235,7 +238,24 @@ namespace Parsek.Tests
 
             var lost = new Recording { RecordingId = "lost", IsDebris = true };
             lost.OrbitSegments.Add(Within(tour.Plan.Recorded.First(s => s.bodyName == "Sun"), before.StartUT + 10, before.StartUT + 500));
-            Assert.Null(path.Of(lost, onLine: false));
+            Assert.Null(path.Of(lost, double.NegativeInfinity));
+        }
+
+        [Fact]
+        public void AShipThatIsLeftAtAPlanet_FliesTheArcsUntilThen_AndStaysThere()
+        {
+            Launch("kerbin-past-eve-moho");
+            TourPiece eve = tour.Plan.Pieces[1];
+            var carrier = new Recording { RecordingId = "carrier" };
+            carrier.OrbitSegments.Add(tour.Plan.Recorded[0]);
+            carrier.OrbitSegments.AddRange(tour.Plan.Recorded.Where(s => s.bodyName == "Eve"));
+            carrier.OrbitSegments.Add(Within(tour.Plan.Recorded.Last(), tour.Plan.EndUT - 10, tour.Plan.EndUT));
+            ReaimedTrajectory drawn = path.Of(carrier, eve.EntryUT + 100);
+            Assert.Equal(eve.ExitUT, drawn.EndUT);
+            Assert.Contains(drawn.OrbitSegments, s => s.bodyName == "Sun" && s.startUT < eve.EntryUT);
+            Assert.DoesNotContain(drawn.OrbitSegments, s => s.endUT > eve.ExitUT);
+            double onTheWay = 0.5 * (tour.Plan.Arcs[0].StartUT + tour.Plan.Arcs[0].EndUT);
+            Assert.Equal(onTheWay, path.Of(carrier, onTheWay).EndUT);
         }
 
         private static OrbitSegment Within(OrbitSegment s, double from, double until)
@@ -259,7 +279,7 @@ namespace Parsek.Tests
             };
             rec.OrbitSegments.Add(tour.Plan.Recorded[0]);
             rec.OrbitSegments.Add(last);
-            ReaimedTrajectory drawn = path.Of(rec, onLine: true);
+            ReaimedTrajectory drawn = path.Of(rec, double.PositiveInfinity);
             OrbitSegment turned = drawn.OrbitSegments.Last();
             Assert.NotEqual(last.longitudeOfAscendingNode, turned.longitudeOfAscendingNode, 3);
             Assert.Equal(turned.inclination, drawn.TerminalOrbitInclination, 9);

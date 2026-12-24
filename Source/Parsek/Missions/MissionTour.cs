@@ -20,6 +20,24 @@ namespace Parsek
         internal ITourBodies Bodies { get; private set; }
         /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>
         internal IReadOnlyList<int> Line { get; private set; }
+        private List<Leg> legs;
+
+        // A recording of the ship. One of a ship it came with may go on when it has left: it is the ship's until then.
+        private struct Leg
+        {
+            internal int Index;
+            internal double FromUT, UntilUT;
+        }
+
+        /// <summary>The recorded time up to which recording <paramref name="index"/> is the ship's own: past its end for a
+        /// whole one, negative infinity for one of another ship.</summary>
+        internal double LineUntilUT(int index)
+        {
+            foreach (Leg leg in legs)
+                if (leg.Index == index)
+                    return leg.UntilUT;
+            return double.NegativeInfinity;
+        }
 
         /// <summary>
         /// Reads the tour of the drawn part of a mission. Null with the reason when no ship of it flies round the Sun,
@@ -34,15 +52,15 @@ namespace Parsek
             if (view == null || committed == null || windows == null || bodies == null)
                 return null;
             bodies = new TourBodyMemo(bodies);
-            var ways = new List<List<int>>();
-            List<int> line = null;
+            var ways = new List<List<Leg>>();
+            List<Leg> line = null;
             double last = double.NegativeInfinity;
             foreach (MissionThroughLine ship in view.ByHeadId.Values)
             {
-                double left = LastRoundTheRootUT(OrbitsOf(LineOf(ship, committed, windows), committed, windows), bodies);
+                double left = LastRoundTheRootUT(OrbitsOf(LegsOf(ship, committed, windows, double.PositiveInfinity), committed, windows), bodies);
                 if (double.IsNegativeInfinity(left))
                     continue;
-                List<int> way = WayOf(ship, view, committed, windows);
+                List<Leg> way = WayOf(ship, view, committed, windows);
                 ways.Add(way);
                 if (left > last)
                 {
@@ -52,70 +70,85 @@ namespace Parsek
             }
             if (line == null)
                 return null;
-            foreach (List<int> way in ways)
-                if (!double.IsNegativeInfinity(LastRoundTheRootUT(
-                        OrbitsOf(way.FindAll(i => !line.Contains(i)), committed, windows), bodies)))
+            foreach (List<Leg> way in ways)
+                if (!double.IsNegativeInfinity(LastRoundTheRootUT(OrbitsOf(Without(way, line), committed, windows), bodies)))
                 {
                     reason = ReasonTwoShips;
                     return null;
                 }
             TourPlan plan = TourPlan.Read(OrbitsOf(line, committed, windows), GroundOf(line, committed, windows), bodies,
                 spanStartUT, spanEndUT, out reason);
-            return plan == null ? null : new MissionTour { Plan = plan, Bodies = bodies, Line = line };
+            return plan == null ? null : new MissionTour
+            {
+                Plan = plan, Bodies = bodies, Line = line.ConvertAll(leg => leg.Index), legs = line,
+            };
         }
 
         // The recordings a ship came by, in the order flown: its own, and before it left another ship that one's.
-        private static List<int> WayOf(MissionThroughLine ship, MissionThroughLineView view, IReadOnlyList<Recording> committed,
+        private static List<Leg> WayOf(MissionThroughLine ship, MissionThroughLineView view, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
         {
-            var way = new List<int>();
+            var way = new List<Leg>();
             double untilUT = double.PositiveInfinity;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             while (ship != null && seen.Add(ship.HeadLegId))
             {
-                foreach (int index in LineOf(ship, committed, windows))
-                    if (committed[index].StartUT < untilUT)
-                        way.Add(index);
-                untilUT = ship.StartUT;
+                way.AddRange(LegsOf(ship, committed, windows, untilUT));
+                untilUT = Math.Min(untilUT, ship.StartUT);
                 string head = ship.HeadLegId;
                 ship = null;
                 foreach (MissionThroughLine other in view.ByHeadId.Values)
                     if (other.OffshootHeadIds.Contains(head))
                         ship = other;
             }
-            way.Sort((a, b) => windows[a].StartUT.CompareTo(windows[b].StartUT));
+            way.Sort((a, b) => a.FromUT.CompareTo(b.FromUT));
             return way;
         }
 
-        private static List<int> LineOf(MissionThroughLine ship, IReadOnlyList<Recording> committed,
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+        private static List<Leg> LegsOf(MissionThroughLine ship, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, double untilUT)
         {
-            var line = new List<int>();
+            var legs = new List<Leg>();
             foreach (int index in windows.Keys)
                 if (index >= 0 && index < committed.Count && committed[index] != null
-                    && ship.MemberLegIds.Contains(committed[index].RecordingId))
-                    line.Add(index);
-            line.Sort((a, b) => windows[a].StartUT.CompareTo(windows[b].StartUT));
-            return line;
+                    && ship.MemberLegIds.Contains(committed[index].RecordingId) && windows[index].StartUT < untilUT)
+                    legs.Add(new Leg { Index = index, FromUT = windows[index].StartUT, UntilUT = untilUT });
+            legs.Sort((a, b) => a.FromUT.CompareTo(b.FromUT));
+            return legs;
+        }
+
+        // What of a way is not on the line: other recordings, and the rest of those the ship left.
+        private static List<Leg> Without(List<Leg> way, List<Leg> line)
+        {
+            var rest = new List<Leg>();
+            foreach (Leg leg in way)
+            {
+                Leg left = leg;
+                foreach (Leg own in line)
+                    if (own.Index == leg.Index)
+                        left.FromUT = own.UntilUT;
+                rest.Add(left);
+            }
+            return rest;
         }
 
         // Two recordings of one ship may share the moment they were cut at: the later one begins where the earlier ends.
-        private static List<OrbitSegment> OrbitsOf(List<int> line, IReadOnlyList<Recording> committed,
+        private static List<OrbitSegment> OrbitsOf(List<Leg> line, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
         {
             var orbits = new List<OrbitSegment>();
             double from = double.NegativeInfinity;
-            foreach (int index in line)
+            foreach (Leg leg in line)
             {
-                if (committed[index].OrbitSegments == null)
+                if (committed[leg.Index].OrbitSegments == null)
                     continue;
-                var own = new List<OrbitSegment>(committed[index].OrbitSegments);
+                var own = new List<OrbitSegment>(committed[leg.Index].OrbitSegments);
                 own.Sort((a, b) => a.startUT.CompareTo(b.startUT));
                 foreach (OrbitSegment recorded in own)
                 {
                     OrbitSegment s = recorded;
-                    s.startUT = Math.Max(Math.Max(s.startUT, windows[index].StartUT), from);
-                    s.endUT = Math.Min(s.endUT, windows[index].EndUT);
+                    s.startUT = Math.Max(Math.Max(s.startUT, leg.FromUT), from);
+                    s.endUT = Math.Min(s.endUT, Math.Min(windows[leg.Index].EndUT, leg.UntilUT));
                     if (s.isPredicted || !(s.endUT > s.startUT))
                         continue;
                     orbits.Add(s);
@@ -126,17 +159,18 @@ namespace Parsek
         }
 
         // Where the ship stood or drove: the first and the last moment of each time.
-        private static List<KeyValuePair<string, double>> GroundOf(List<int> line, IReadOnlyList<Recording> committed,
+        private static List<KeyValuePair<string, double>> GroundOf(List<Leg> line, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
         {
             var ground = new List<KeyValuePair<string, double>>();
-            foreach (int index in line)
+            foreach (Leg leg in line)
             {
-                Recording rec = committed[index];
+                Recording rec = committed[leg.Index];
+                double legEndUT = Math.Min(windows[leg.Index].EndUT, leg.UntilUT);
                 for (int i = 0; rec.TrackSections != null && i < rec.TrackSections.Count; i++)
                 {
                     TrackSection section = rec.TrackSections[i];
-                    double from = Math.Max(section.startUT, windows[index].StartUT), until = Math.Min(section.endUT, windows[index].EndUT);
+                    double from = Math.Max(section.startUT, leg.FromUT), until = Math.Min(section.endUT, legEndUT);
                     if ((section.environment != SegmentEnvironment.SurfaceMobile
                             && section.environment != SegmentEnvironment.SurfaceStationary) || !(until >= from))
                         continue;

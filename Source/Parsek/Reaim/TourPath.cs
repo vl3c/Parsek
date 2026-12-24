@@ -54,14 +54,18 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// <paramref name="recorded"/> as this launch flies it; null when none of it is flown near a planet or, for a
-        /// recording <paramref name="onLine"/> (the ship's own line, which flies the arcs), at all. Pure.
+        /// <paramref name="recorded"/> as this launch flies it. Up to <paramref name="lineUntilUT"/>
+        /// (<c>MissionTour.LineUntilUT</c>) it is the ship's own line, which flies the arcs; a ship that is left then
+        /// stays at that planet. Null when it is not of the line and none of it is flown near a planet. Pure.
         /// </summary>
-        internal ReaimedTrajectory Of(IPlaybackTrajectory recorded, bool onLine)
+        internal ReaimedTrajectory Of(IPlaybackTrajectory recorded, double lineUntilUT)
         {
             double from = recorded.StartUT, until = recorded.EndUT;
+            bool onLine = lineUntilUT > from;
             if (!onLine && !ClipToAPiece(ref from, ref until))
                 return null;
+            if (onLine && lineUntilUT < until)
+                until = IsNearAPlanet(lineUntilUT) ? Math.Min(until, UntilUT(PieceAt(lineUntilUT))) : lineUntilUT;
             var segments = new List<OrbitSegment>();
             foreach (OrbitSegment s in recorded.OrbitSegments ?? new List<OrbitSegment>())
                 for (int i = 0; i < plan.Pieces.Count; i++)
@@ -131,13 +135,14 @@ namespace Parsek.Reaim
                 }
                 bool engineOn = e.eventType == PartEventType.EngineIgnited || e.eventType == PartEventType.EngineThrottle;
                 bool rcsOn = e.eventType == PartEventType.RCSActivated || e.eventType == PartEventType.RCSThrottle;
-                if (engineOn || rcsOn)
+                // Throttled to nothing is out: the recorder writes a shutdown only for an engine switched off.
+                if ((engineOn || rcsOn) && e.value > 0f)
                 {
                     held.Add(e);
                     continue;
                 }
-                bool rcs = e.eventType == PartEventType.RCSStopped;
-                if (rcs || e.eventType == PartEventType.EngineShutdown)
+                bool rcs = rcsOn || e.eventType == PartEventType.RCSStopped;
+                if (rcs || engineOn || e.eventType == PartEventType.EngineShutdown)
                     held.RemoveAll(h => h.partPersistentId == e.partPersistentId && h.moduleIndex == e.moduleIndex
                         && rcs == (h.eventType == PartEventType.RCSActivated || h.eventType == PartEventType.RCSThrottle));
                 events.Add(e);

@@ -40,7 +40,7 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
   it is, and the burn that leaves it takes the place of the speed against the planet.
 
 The ship may have come with another: a stage that flies home from Duna has the flight there before it, and the one it left
-stays in its piece. Refused, with one log line, and played as today: two ships of the mission that are on the arcs
+stays in its piece, though its recording goes on. Refused, with one log line, and played as today: two ships of the mission that are on the arcs
 at once (coverage case 3, line 9), a dock in a piece (needs the station tie, which routes need: next after the
 loops fly), a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
 

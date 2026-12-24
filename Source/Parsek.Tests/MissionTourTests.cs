@@ -139,6 +139,57 @@ namespace Parsek.Tests
             Assert.Equal(Shape(whole.Plan), Shape(tour.Plan));
         }
 
+        // The recording of a carrier goes on when a ship leaves it by a decoupler, here to the end of the mission.
+        [Theory]
+        [InlineData("Duna", null)]
+        [InlineData("Sun", MissionTour.ReasonTwoShips)]
+        public void AShipThatGoesOnAfterTheOtherLeft_IsNotPartOfTheWayHome(string where, string why)
+        {
+            MissionTour whole = Read(Forged("kerbin-duna-and-back"), out _);
+            var orbits = whole.Plan.Recorded.ToList();
+            OrbitSegment park = orbits.Last(s => s.bodyName == "Duna");
+            double split = 0.5 * (park.startUT + park.endUT), end = orbits.Last().endUT;
+            var carrier = new Recording { RecordingId = "carrier", VesselName = "Carrier", TreeId = "t" };
+            var home = new Recording { RecordingId = "home", VesselName = "Home", TreeId = "t", ParentAnchorRecordingId = "carrier" };
+            foreach (OrbitSegment s in orbits)
+            {
+                OrbitSegment before = s, after = s;
+                before.endUT = Math.Min(s.endUT, split);
+                after.startUT = Math.Max(s.startUT, split);
+                if (before.endUT > before.startUT)
+                    carrier.OrbitSegments.Add(before);
+                if (after.endUT > after.startUT)
+                    home.OrbitSegments.Add(after);
+            }
+            OrbitSegment stays = where == "Duna" ? park : orbits.Last(s => s.bodyName == "Sun");
+            stays.startUT = split;
+            stays.endUT = end;
+            carrier.OrbitSegments.Add(stays);
+            var tree = new RecordingTree { Id = "t", TreeName = "t", RootRecordingId = "carrier" };
+            tree.Recordings["carrier"] = carrier;
+            tree.Recordings["home"] = home;
+            var left = new BranchPoint { Id = "left", UT = split, Type = BranchPointType.JointBreak };
+            left.ParentRecordingIds.Add("carrier");
+            left.ChildRecordingIds.Add("home");
+            tree.BranchPoints.Add(left);
+            home.ParentBranchPointId = "left";
+            MissionStructure structure = MissionStructureBuilder.Build(tree);
+            MissionThroughLineView view = MissionThroughLineBuilder.Build(structure);
+            var committed = new List<Recording> { carrier, home };
+            windows = MissionMemberWindows.ComputeTrimmedMemberWindows(view, MissionCompositionBuilder.Build(structure), committed,
+                new HashSet<string>(), null, out _, out _, -1.0);
+
+            MissionTour tour = MissionTour.Read(view, committed, windows, (ITourBodies)world.Bodies, orbits[0].startUT, end, out string reason);
+
+            Assert.Equal(why, reason);
+            if (why != null)
+                return;
+            Assert.Equal(new[] { "Kerbin", "Duna", "Kerbin" }, tour.Plan.Pieces.Select(p => p.Planet));
+            Assert.Equal(split, tour.LineUntilUT(0));
+            Assert.Equal(double.PositiveInfinity, tour.LineUntilUT(1));
+            Assert.Equal(double.NegativeInfinity, tour.LineUntilUT(2));
+        }
+
         [Fact]
         public void TwoShipsRoundTheSunAtOnce_AreRefused()
         {
