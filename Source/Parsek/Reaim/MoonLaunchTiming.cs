@@ -16,7 +16,46 @@ namespace Parsek.Reaim
     // it: the pad and the moon's place have then turned by the same angle. A window that cannot turn there
     // launches on a whole moon day and the ship circles the moon more times until the moon is in place.
     //
+    // From a moon of a moon (Tal) both have to be back: the launch goes at the whole orbit of the inner one
+    // nearest the outer one's own (MoonOrbits), and does not turn.
+    //
     // PURE: plain doubles and recorded segments, no Unity.
+
+    /// <summary>
+    /// The orbits a moon launch comes back to: the launch moon's, and, for a moon of a moon, that of the outer moon
+    /// round the planet. No shift has both back exactly for long, so the inner one is exact and the outer one is off its
+    /// place by at most half an orbit of the inner one.
+    /// </summary>
+    internal struct MoonOrbits
+    {
+        /// <summary>The orbit period of the moon the ship starts at.</summary>
+        public double InnerSeconds;
+        /// <summary>That of the moon it goes round; 0 when it goes round the planet itself.</summary>
+        public double OuterSeconds;
+
+        internal MoonOrbits(double innerSeconds, double outerSeconds = 0.0)
+        {
+            InnerSeconds = innerSeconds;
+            OuterSeconds = outerSeconds;
+        }
+
+        /// <summary>A moon of the planet itself: its own orbit alone.</summary>
+        public static implicit operator MoonOrbits(double moonPeriodSeconds) => new MoonOrbits(moonPeriodSeconds);
+
+        internal bool Valid => InnerSeconds > 0.0 && !double.IsInfinity(InnerSeconds)
+            && OuterSeconds >= 0.0 && !double.IsInfinity(OuterSeconds);
+
+        /// <summary>The most a launch can stand from the best day of its window, twice.</summary>
+        internal double SpreadSeconds => OuterSeconds > 0.0 ? OuterSeconds + InnerSeconds : InnerSeconds;
+
+        /// <summary>The time nearest <paramref name="seconds"/> after which the moons are back in place. Pure.</summary>
+        internal double Nearest(double seconds)
+        {
+            if (OuterSeconds > 0.0)
+                seconds = Math.Round(seconds / OuterSeconds) * OuterSeconds;
+            return Math.Round(seconds / InnerSeconds) * InnerSeconds;
+        }
+    }
 
     /// <summary>
     /// What a launch from the ground of a moon that turns under its pad needs besides the moon's place
@@ -97,7 +136,11 @@ namespace Parsek.Reaim
     internal sealed class MoonLaunchTiming
     {
         internal string LaunchMoon { get; }
-        internal double MoonPeriodSeconds { get; }
+        internal double MoonPeriodSeconds => Orbits.InnerSeconds;
+
+        /// <summary>The orbits a window without a turn is a whole number of.</summary>
+        internal MoonOrbits Orbits { get; }
+
         internal double CadenceSeconds { get; }
 
         /// <summary>The first window's best departure minus the departure at the whole moon orbit nearest
@@ -122,7 +165,7 @@ namespace Parsek.Reaim
         internal MoonLaunchTurns Turns { get; }
 
         internal MoonLaunchTiming(
-            string launchMoon, double moonPeriodSeconds, double cadenceSeconds,
+            string launchMoon, MoonOrbits orbits, double cadenceSeconds,
             double firstWindowBestMinusFlownSeconds,
             MoonPadWait pad = null, double firstExitShiftSeconds = 0.0,
             double moonExitUT = double.NaN, double notBeforeUT = double.NegativeInfinity,
@@ -132,7 +175,7 @@ namespace Parsek.Reaim
             NotBeforeUT = notBeforeUT;
             Turns = turns;
             LaunchMoon = launchMoon;
-            MoonPeriodSeconds = moonPeriodSeconds;
+            Orbits = orbits;
             CadenceSeconds = cadenceSeconds;
             FirstWindowBestMinusFlownSeconds = firstWindowBestMinusFlownSeconds;
             Pad = pad;
@@ -154,7 +197,7 @@ namespace Parsek.Reaim
         /// <summary>The same launches with their turns; <see cref="MoonLaunchPlanner.WithTurns"/> moves the
         /// anchor and first departure with them (<see cref="WindowAt"/> counts from there). Pure.</summary>
         internal MoonLaunchTiming WithTurns(MoonLaunchTurns turns)
-            => new MoonLaunchTiming(LaunchMoon, MoonPeriodSeconds, CadenceSeconds,
+            => new MoonLaunchTiming(LaunchMoon, Orbits, CadenceSeconds,
                 FirstWindowBestMinusFlownSeconds, Pad, FirstExitShiftSeconds, MoonExitUT, NotBeforeUT, turns);
 
         /// <summary>
@@ -221,8 +264,7 @@ namespace Parsek.Reaim
         // What moves the even step of a window onto the whole moon orbit nearest its best day.
         private double ToWholeOrbits(long window)
             => window == 0 ? 0.0
-                : Math.Round((FirstWindowBestMinusFlownSeconds + window * CadenceSeconds) / MoonPeriodSeconds)
-                    * MoonPeriodSeconds - window * CadenceSeconds;
+                : Orbits.Nearest(FirstWindowBestMinusFlownSeconds + window * CadenceSeconds) - window * CadenceSeconds;
 
         /// <summary>The wait and turn of a window that starts on the ground of a turning moon, and how long
         /// after the recorded launch it lifts off. Pure.</summary>
@@ -252,14 +294,14 @@ namespace Parsek.Reaim
 
         /// <summary>The most two launches can be closer together than <see cref="CadenceSeconds"/>, the wait
         /// at the moon included (<see cref="SpreadOf"/>): what a wait at the target may not use.</summary>
-        internal double SpreadSeconds => SpreadOf(MoonPeriodSeconds, Pad);
+        internal double SpreadSeconds => SpreadOf(Orbits, Pad);
 
         /// <summary>A launch goes to within half a moon orbit of its window. One from the ground slides by up to
         /// one more moon day, and its wait is up to a day (and half a revolution) long; both grow by the days a
         /// launch goes earlier for a closer exit. Pure.</summary>
-        internal static double SpreadOf(double moonPeriodSeconds, MoonPadWait pad)
-            => pad == null ? moonPeriodSeconds
-                : moonPeriodSeconds + 2.0 * (1 + MoonPadWait.MaxExtraDays) * pad.PadDaySeconds + pad.ParkPeriodSeconds;
+        internal static double SpreadOf(MoonOrbits orbits, MoonPadWait pad)
+            => pad == null ? orbits.SpreadSeconds
+                : orbits.SpreadSeconds + 2.0 * (1 + MoonPadWait.MaxExtraDays) * pad.PadDaySeconds + pad.ParkPeriodSeconds;
 
         /// <summary>How far window <paramref name="window"/>'s planet departure is from the window's
         /// best one (positive: late): within half a moon orbit, and half a parking revolution more with a
@@ -314,9 +356,10 @@ namespace Parsek.Reaim
             var ic = CultureInfo.InvariantCulture;
             return "moon launch: moon=" + LaunchMoon
                 + " moonOrbit=" + MoonPeriodSeconds.ToString("F1", ic)
+                + (Orbits.OuterSeconds > 0.0 ? "s outerOrbit=" + Orbits.OuterSeconds.ToString("F1", ic) : string.Empty)
                 + "s cadence=" + CadenceSeconds.ToString("F1", ic)
                 + "s offBest0=" + OffBestSeconds(0).ToString("F1", ic)
-                + "s maxOffBest=" + (MoonPeriodSeconds * 0.5).ToString("F1", ic) + "s"
+                + "s maxOffBest=" + (Orbits.SpreadSeconds * 0.5).ToString("F1", ic) + "s"
                 + (Turns == null ? string.Empty : " turn0=" + WindowAt(0).TurnDegrees.ToString("F3", ic) + "deg")
                 + (Pad == null ? string.Empty
                     : " padDay=" + Pad.PadDaySeconds.ToString("F1", ic)
@@ -334,7 +377,9 @@ namespace Parsek.Reaim
         /// <summary>Why not, or null: also null when the flight does not start at a moon at all.</summary>
         public string Reason;
         public string LaunchMoon;
-        /// <summary>The body the launch moon goes round; null when the flight does not start at a moon.</summary>
+        /// <summary>The moon the launch moon goes round, for a start at a moon of a moon; else null.</summary>
+        public string OuterMoon;
+        /// <summary>The planet of the launch moon; null when the flight does not start at a moon.</summary>
         public string Planet;
         /// <summary>The first other body the ship reaches after its leg round the star; null when it
         /// never flies to one. Set whether or not the shape is Found, so a refusal can be named.</summary>
@@ -351,6 +396,10 @@ namespace Parsek.Reaim
         /// whole revolutions, in SOI radii: what the player sees as the step at the moon's edge.</summary>
         internal const double MaxMoonExitMissSoi = 0.18;
 
+        /// <summary>From a moon of a moon a turn would have to follow two orbits at once.</summary>
+        internal const string DeclineTwoMoons = "starts-at-a-moon-of-a-moon";
+        /// <summary>The ground of a moon of a moon that turns under its pad: three periods, and nothing solves them.</summary>
+        internal const string DeclineTurningInnerMoon = "launch-from-the-ground-of-a-turning-moon-of-a-moon";
         internal const string DeclineEarlierFlight = "another-flight-starts-first";
         /// <summary>The windows would turn about a tilted moon's orbit, and the flight touches the ground or
         /// air of a body that turn would tilt.</summary>
@@ -383,7 +432,7 @@ namespace Parsek.Reaim
             string launchMoon, string planet, string target,
             double moonPeriodSeconds, double moonRotationSeconds,
             IReadOnlyList<PhaseConstraint> constraints, Func<string, string> parentOf,
-            out bool groundLaunch, out bool needsPadDay)
+            out bool groundLaunch, out bool needsPadDay, string outerMoon = null)
         {
             groundLaunch = false;
             needsPadDay = false;
@@ -400,11 +449,14 @@ namespace Parsek.Reaim
                         continue;
                     groundLaunch = true;
                     needsPadDay = !TurnsWithItsOrbit(moonRotationSeconds, moonPeriodSeconds);
+                    if (needsPadDay && outerMoon != null)
+                        return DeclineTurningInnerMoon;
                     continue;
                 }
                 bool atTheTarget = c.BodyName == target
                     || (!string.IsNullOrEmpty(target) && parentOf(c.BodyName) == target);
-                if (!atTheTarget && c.BodyName != planet)
+                bool isTheOuterMoon = c.BodyName == outerMoon && c.Kind != ConstraintKind.Rotation;
+                if (!atTheTarget && !isTheOuterMoon && c.BodyName != planet)
                     return DeclineOtherBody + c.BodyName;
             }
             return null;
@@ -463,7 +515,7 @@ namespace Parsek.Reaim
         /// <param name="launchNotBeforeUT">When given, the first launch stands at or after it too.</param>
         /// <param name="waitAtTargetSeconds">The longest a run may wait at the target; the cadence keeps room for it.</param>
         internal static ReaimWindowPlanner.ReaimWindowSchedule Plan(
-            string launchMoon, double moonPeriodSeconds,
+            string launchMoon, MoonOrbits orbits,
             double planetPeriodSeconds, double targetPeriodSeconds,
             double recordedDepartureUT, double recordedTofSeconds,
             double cutBeforeDepartureSeconds, double cutAfterMoonExitSeconds,
@@ -475,7 +527,7 @@ namespace Parsek.Reaim
                 spanStartUT, spanEndUT, referenceUT);
             if (!even.Valid)
                 return even;
-            if (!(moonPeriodSeconds > 0.0) || double.IsInfinity(moonPeriodSeconds))
+            if (!orbits.Valid)
                 return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_("degenerate moon orbit period");
             if (!(cutBeforeDepartureSeconds >= 0.0) || !(cutAfterMoonExitSeconds >= 0.0)
                 || !(spanEndUT > spanStartUT))
@@ -487,18 +539,18 @@ namespace Parsek.Reaim
                 return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_("degenerate pad wait");
 
             double synodic = even.SynodicPeriodSeconds;
-            double room = MoonLaunchTiming.SpreadOf(moonPeriodSeconds, pad) + Math.Max(0.0, waitAtTargetSeconds);
+            double room = MoonLaunchTiming.SpreadOf(orbits, pad) + Math.Max(0.0, waitAtTargetSeconds);
             double cadence = Math.Max(1.0,
                 Math.Ceiling((spanEndUT - spanStartUT + room) / synodic - 1e-9)) * synodic;
             // The departure the recorded moon exit leads to once the parking after it is cut.
             double baseDepartureUT = recordedDepartureUT - cutAfterMoonExitSeconds;
-            double j = Math.Max(0.0, Math.Floor((referenceUT - moonPeriodSeconds - recordedDepartureUT) / synodic));
+            double j = Math.Max(0.0, Math.Floor((referenceUT - orbits.SpreadSeconds - recordedDepartureUT) / synodic));
             double lead = recordedDepartureUT - spanStartUT - cutBeforeDepartureSeconds;
             double flownUT, bestUT, exitShift, wait = 0.0, departureUT;
             do
             {
                 bestUT = recordedDepartureUT + j * synodic;
-                exitShift = Math.Round((bestUT - baseDepartureUT) / moonPeriodSeconds) * moonPeriodSeconds;
+                exitShift = orbits.Nearest(bestUT - baseDepartureUT);
                 flownUT = baseDepartureUT + exitShift;
                 departureUT = flownUT;
                 if (pad != null)
@@ -514,7 +566,7 @@ namespace Parsek.Reaim
             if (pad != null)
                 even.PhaseAnchorUT -= wait;
             even.MoonLaunch = new MoonLaunchTiming(
-                launchMoon, moonPeriodSeconds, cadence, bestUT - flownUT, pad, exitShift, moonExitUT,
+                launchMoon, orbits, cadence, bestUT - flownUT, pad, exitShift, moonExitUT,
                 double.IsNaN(launchNotBeforeUT) ? referenceUT : Math.Max(referenceUT, launchNotBeforeUT + lead));
             return even;
         }
@@ -527,10 +579,10 @@ namespace Parsek.Reaim
         {
             MoonLaunchTiming t = schedule.MoonLaunch;
             double best = t.FirstWindowBestMinusFlownSeconds + schedule.SynodicPeriodSeconds;
-            double step = Math.Round(best / t.MoonPeriodSeconds) * t.MoonPeriodSeconds;
+            double step = t.Orbits.Nearest(best);
             schedule.FirstDepartureUT += step;
             schedule.PhaseAnchorUT += step;
-            schedule.MoonLaunch = new MoonLaunchTiming(t.LaunchMoon, t.MoonPeriodSeconds, t.CadenceSeconds,
+            schedule.MoonLaunch = new MoonLaunchTiming(t.LaunchMoon, t.Orbits, t.CadenceSeconds,
                 best - step, t.Pad, t.FirstExitShiftSeconds + step, t.MoonExitUT, t.NotBeforeUT);
             return schedule;
         }
