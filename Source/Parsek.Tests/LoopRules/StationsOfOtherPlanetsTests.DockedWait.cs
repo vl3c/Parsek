@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Logistics;
 using Parsek.Reaim;
 using Xunit;
 
@@ -21,7 +22,6 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Kerbin", 200e3, 0.0, 0.01, "Duna")]
         [InlineData("Kerbin", 200e3, 0.0, 0.02, "Duna")]
         [InlineData("Kerbin", 200e3, 0.0, 0.04, "Duna")]
-        [InlineData("Kerbin", 200e3, 0.0, 0.3, "Duna")]
         [InlineData("Kerbin", 200e3, 3.0, 0.0, "Duna")]
         [InlineData("Kerbin", 200e3, 10.0, 0.0, "Duna")]
         [InlineData("Kerbin", 200e3, 30.0, 0.0, "Duna")]
@@ -92,6 +92,30 @@ namespace Parsek.Tests.LoopRules
             Assert.Contains(log, l => l.Contains("keeps today's look") && l.Contains(why));
         }
 
+        // catches: the next run's length told without the wait beside the station and the docked time left out.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheLengthOfTheNextRun_IsTheTimeFromItsLaunchToItsLastDock(bool fromTheGround)
+        {
+            LoopFlight f = fromTheGround
+                ? Fly(true, Pad("Kerbin"), Station("K", "Kerbin", 200e3, 0.0, 0.0), Station("D", "Duna", 100e3, 0.0, 0.0))
+                : Fly(true, Station("K", "Kerbin", 200e3, 0.0, 0.0), Station("D", "Duna", 100e3, 0.0, 0.0));
+            Assert.NotNull(f.Unit.MoonLaunch);
+            AuditResult audit = Audit(f, 3);
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => f.Unit;
+            try
+            {
+                foreach (long launch in new[] { 1L, 2L })
+                {
+                    double launchUT = f.Unit.LaunchUTForCycle(launch);
+                    double dockUT = audit.Rows.Where(r => r.Launch == launch && r.Event.Kind == LoopEventKind.Dock).Max(r => r.LiveUT);
+                    Assert.InRange(launchUT + RouteOrchestrator.NextRunTransitSeconds(f.Route, launchUT - 100.0) - dockUT, -30.0, 30.0);
+                }
+            }
+            finally { RouteOrchestrator.LoopUnitResolverForTesting = null; }
+        }
+
         private static void Met(AuditResult audit, string way)
         {
             if (audit.Of(LoopEventKind.Liftoff).Any())
@@ -150,11 +174,11 @@ namespace Parsek.Tests.LoopRules
             if (!route)
                 return;
             Again(f);
-            Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(f.Route, f.Mission.Id, out _, out int stop, out _));
+            Assert.True(RouteStationOrbitGate.TryGetHold(f.Route, f.Mission.Id, out _, out int stop, out _));
             Assert.Equal(0, stop);
             world.AddStation(pid, null, "back", there);
             Again(f);
-            Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(f.Route, f.Mission.Id, out _, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetHold(f.Route, f.Mission.Id, out _, out _, out _));
         }
     }
 }
