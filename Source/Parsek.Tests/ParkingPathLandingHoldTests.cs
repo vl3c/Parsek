@@ -273,6 +273,8 @@ namespace Parsek.Tests
             Assert.False(MissionLoopUnitBuilder.ParkingTriggerDisplacesArrivalHold(station, -1.0, seam));
             var joint = hold; joint.IsJointHold = true;
             Assert.False(MissionLoopUnitBuilder.ParkingTriggerDisplacesArrivalHold(joint, -1.0, seam));
+            var stationOnly = station; stationOnly.IsStationOnlyFallback = true;
+            Assert.True(MissionLoopUnitBuilder.ParkingTriggerDisplacesArrivalHold(stationOnly, 0.0, seam));
             var config = hold; config.IsConfigHold = true;
             Assert.False(MissionLoopUnitBuilder.ParkingTriggerDisplacesArrivalHold(config, -1.0, seam));
         }

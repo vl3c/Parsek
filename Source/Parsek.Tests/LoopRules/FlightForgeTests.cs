@@ -99,7 +99,8 @@ namespace Parsek.Tests.LoopRules
         // The product makes a route only of a flight that starts on the launch pad or takes its cargo on at a station and
         // brings it to another one.
         private static readonly string[] NoRouteOrigin =
-            { "mun-ground-station", "mun-station-landing", "kerbin-station-duna-direct-landing" };
+            { "mun-ground-station", "mun-station-landing", "kerbin-station-duna-direct-landing",
+                "mun-ground-duna-station", "mun-orbit-duna-station-landing" };
 
         // Reads: the same calls the game makes for a looped mission and a supply route of a recorded flight.
         [Theory]

@@ -465,8 +465,8 @@ const GAME = {
     st: "Not built.",
   },
   "moon-to-planet": {
-    old: "Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game times the moon only when no station, base or other moon waits at the end.",
-    st: "Built only for a flight with no stop at the other planet, which a route always has.",
+    old: "Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game leaves when the moon is back in its place near a window, then waits far out for the station or arrives when the base has come round.",
+    st: "Built, with the wait far out for a station.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
@@ -477,7 +477,7 @@ const GAME = {
     st: "Built.",
   },
   "moon-to-far-moon": {
-    old: "A new path for every launch window, aimed at the planet. The moon it leaves is not timed, because of the stop at the end. Waits far out until the other moon is back at its recorded place.",
+    old: "A new path for every launch window, aimed at the planet. Leaves when the moon it starts from is back in its place. Waits far out until the other moon is back at its recorded place.",
     st: "Not built.",
   },
   "to-sun-orbit": {

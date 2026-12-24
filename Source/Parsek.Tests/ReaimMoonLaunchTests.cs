@@ -17,7 +17,7 @@ namespace Parsek.Tests
     /// <c>docs/dev/plans/plan-reaim-moon-launch.md</c> quotes.
     /// </summary>
     [Collection("Sequential")]
-    public class ReaimMoonLaunchTests : IDisposable
+    public partial class ReaimMoonLaunchTests : IDisposable
     {
         private readonly ITestOutputHelper output;
         private readonly List<string> logLines = new List<string>();

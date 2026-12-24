@@ -81,6 +81,8 @@ amber reason naming the shape, periods and residuals — never a silent partial 
 The considered alternative — align the resonant subset and give the incommensurate legs Loose
 tolerance / per-leg amber — is deliberately deferred: it introduces a new partially-aligned UI
 state and per-leg semantics that belong with the M-MIS-7 playtest evidence.
+Since 2026-12-24 a moon's landing rotation no longer breaks the rest: the scan runs again for the moons'
+places alone, and the amber reason starts "the moon is in place on arrival, its landing site is not".
 
 **D5 — one hold, one period: T_config REPLACES T_rot/T_station for the multi-moon shape.**
 The multi-moon shape (2+ constrained moons, NO station) takes a single per-loop hold in
