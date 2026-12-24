@@ -1212,7 +1212,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Moho2LandingStock_LandingLine_TurnsItsTwoConicPieces_TheTransferStageEscapeStillDeclines()
+        public void Moho2LandingStock_LandingLine_TurnsItsTwoConicPieces_AndTheStageThatFliesOffAgain()
         {
             MissionLoopUnitBuilder.SuppressLogging = true;
             RecordingStore.SuppressLogging = true;
