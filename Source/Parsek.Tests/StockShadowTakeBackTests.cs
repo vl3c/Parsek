@@ -392,11 +392,10 @@ namespace Parsek.Tests
         [InlineData("20 250 PlainRewind -1")]
         [InlineData("20 250 PlainRewind x")]
         [InlineData("20 250 PlainRewind")]
-        public void LoadFrom_AnUnreadableTimelineReadsAsNotKnown(string second)
+        public void LoadFrom_AnImpossibleTimelineReadsAsTheOneBeforeTheBreak(string second)
         {
             StockShadowTakeBack.LoadFrom(LedgerWithBreaks("10 50 PlainRewind 0", second), "test");
             Assert.Equal(2, StockShadowTakeBack.Breaks.Count);
-            Assert.Equal(0, StockShadowTakeBack.Breaks[1].SavedOnPlusOne);
             Assert.Equal(1, TimelineBreak.ParentOf(StockShadowTakeBack.BreakList, 1));
         }
 

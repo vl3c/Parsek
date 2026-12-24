@@ -566,8 +566,8 @@ namespace Parsek
                     continue;
                 }
                 int savedOn = -1;
-                if (parts.Length > 3
-                    && (!int.TryParse(parts[3], NumberStyles.None, IC, out savedOn) || savedOn > i))
+                // One no break can have loaded reads as unknown in ParentOf.
+                if (parts.Length > 3 && !int.TryParse(parts[3], NumberStyles.None, IC, out savedOn))
                     savedOn = -1;
                 result.Add(new TimelineBreak
                 {
