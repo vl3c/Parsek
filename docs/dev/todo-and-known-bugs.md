@@ -679,7 +679,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - Left by small items that are fixed and archived
   - Engine burns across a recording seam (GAP3-1): split rule 4's `EngineFirings` keeps its unstable sort, which is frozen; it waits for a rule version 5.
-  - Flights owed: FLT-2 (F5 while a kerbal holds a part, F9; `Held part: released` with `reason=quickload-resume`); REC2-3 (a collision in which both ships shed pieces; `piece already recorded by the same separation` or `came off another vessel`); REC2-5 (crash a background ship near you; `small crash fragment not recorded`); REC2-6 (undock a background ship from EVA and watch the replay); SCN-1 (Rewind-to-Launch with a claimed station, then a Re-Fly, ghost `from=despawn`; `Rewind-save copies dropped` itself was seen on cold loads, MRW-21 `2026-12-23_0158`); PAT-4 (Space Center on a save whose looped craft uses only a part the install lacks; one `its build made no ghost` line); GPE2-5 (a lane with a test-only hook that makes one recording throw; the others still spawn).
+  - Flights owed: FLT-2 (F5 while a kerbal holds a part, F9; `Held part: released` with `reason=quickload-resume`); REC2-3 (a collision in which both ships shed pieces; `piece already recorded by the same separation` or `came off another vessel`); REC2-5 (crash a background ship near you; `small crash fragment not recorded`); REC2-6 (undock a background ship from EVA and watch the replay); SCN-1 (lane CI-15 written, owes its first flight, about 5 minutes: Rewind-to-Launch with a claimed ship, then a Re-Fly, `Rewind-save copies dropped: ... reason=refly-start` and ghost `from=despawn`; `Rewind-save copies dropped` itself was seen on cold loads, MRW-21 `2026-12-23_0158`); PAT-4 (Space Center on a save whose looped craft uses only a part the install lacks; one `its build made no ghost` line); GPE2-5 (a lane with a test-only hook that makes one recording throw; the others still spawn).
 - Windows and upkeep
   - From GUI-14: the 26 px period field of a looped mission needs a look in the game; `RecordingsTableUI.ScrollToRecording` has only test callers and goes with the dead code.
   - ARC-3 (once): the old flight preview can never start; see DEAD-CODE-TEST-ONLY-METHODS-PARKED. ARC-4 (once): this file and `autotest-status.md` need a scripted rotation. Refactors: `findings/ARC.md`.
@@ -1164,10 +1164,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: one lane to build, one owed flight; the bug FIXED 2026-12-24 (1.0.6)]
+## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: two owed flights; the bug FIXED 2026-12-24 (1.0.6)]
 
 - Resume a real spawn, commit, dock a second launch, rewind: the ship could stand twice or show a second ghost, because four places compared launch ids without the spawn link (`TreeCommitService.IsDockMergeAbsorbedLeaf`, `ShouldMarkSupersededTerminalSpawn`, `ClaimedVesselHoldGhost.CoveredByRecording`, `ParsekFlightSpawnHost.IsChainOwnRecording`). All use `GuidsConclusivelyDifferAllowingLinks` now; `DockIntoResumedSpawnLinkTests` holds each with its unlinked mirror.
-- Left, to build: lane CI-14 (stock-minimal, about 8 minutes) on `eva2-lko-crewed`: a preset like `chain-tip-dock`'s target as the root of its own tree, CI-9's dock, a rewind, then one spawn of the docked stack and `covered-by-recording-node` for `chain:<pid>`.
+- Lane CI-14 written, owes its first flight (operator, stock-minimal, about 5 minutes): on `dkn-drift-dock-lko` the tug drifts onto the station by itself, so no docking mission is needed. Proof: `terminal spawn for recording 'rsd-resumed-tug' ... match=baked-pid` at the dock, then after the rewind `covered-by-recording-node` for `chain:2710524000`, the tug's stand-in ghost only after UT 355.5, and one `Chain tip spawn complete` for the docked stack.
 - Routes: RVR-24 runs the cell that skips in RVR-1, H35, H38, H39, H40, H73, H76 and H78. Owed: one flight (nightly, about 2 minutes) with `PASSED: LogisticsRouteProducerRuntimeTests.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof`.
 
 
