@@ -313,6 +313,8 @@ namespace Parsek.Tests
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
+        [InlineData("FFL-20-forged-minmus-base-route.toml", false)]
+        [InlineData("FFL-20-forged-minmus-base-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -322,6 +324,7 @@ namespace Parsek.Tests
             Assert.NotEmpty(want);
             Assert.NotEmpty(forbidden);
             string all = Fly(spec, late, false);
+            System.IO.File.WriteAllText("/tmp/loops/dry-" + lane + ".txt", all);
 
             string proven = string.Concat(FlownLanes.Select(DepartureTurnLaneSyncTests.ReadSpec)
                 .SelectMany(s => DepartureTurnLaneSyncTests.Patterns(s, "required")).Select(p => AnyNames(p) + "\n"));

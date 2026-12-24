@@ -234,6 +234,7 @@ namespace Parsek.Tests
         [InlineData("FFL-6-opm-kerbin-tal-landing.toml")]
         [InlineData("FFL-13-kerbin-jool-burn-round-the-sun.toml")]
         [InlineData("FFL-14-opm-tal-kerbin-orbit.toml")]
+        [InlineData("FFL-19-kerbin-ground-minmus-base.toml")]
         public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -266,6 +267,7 @@ namespace Parsek.Tests
 
             string proven = string.Concat(FlownLanes.Select(DepartureTurnLaneSyncTests.ReadSpec).Select(AnyTree));
             string all = string.Join("\n", lines);
+            File.WriteAllText("/tmp/loops/dry-" + lane + ".txt", all);
             foreach (string p in want)
                 if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))
                 {
