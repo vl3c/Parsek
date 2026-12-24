@@ -5250,11 +5250,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # HUL-1-hull-cameras-watch-rewatch ENTERED on 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH: the new
     # HullcamCameras category, `total=2` literal with the split regexed; every cell skips without
     # the mod). Not an H-series id. LEFT the same day (`_1258`), pinned whole.
-    INTERIM_PIN_IDS: set = {
-        "FFL-4-opm-polta-priax",
-        "FGV-1-fairing-ghost-visual",
-        "RW-28-cheat-rows-kept-on-rewind",
-    }
+    # ONLY GROUP MEMBERS BELONG HERE (since 2026-12-24, a cell below holds it). For any other
+    # lane the set was read by nothing, and every branch that added a lane wrote the same
+    # line of it: CommittedBatchTallySourceSyncTests gates such a lane's `total=`, and its row
+    # in docs/dev/autotest-status/ says that the split is still open.
+    INTERIM_PIN_IDS: set = set()
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
     # Membership is DISCOVERED from disk and then compared for set equality against
@@ -5339,6 +5339,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
+        self.assertLessEqual(
+            self.INTERIM_PIN_IDS, set(self.GROUP),
+            "INTERIM_PIN_IDS names ids that are not GROUP members: %s. A lane outside the "
+            "group says in its status row that its split is still open"
+            % sorted(self.INTERIM_PIN_IDS - set(self.GROUP)))
         # A RUNTIME_SKIPS key for a non-member is silently inert (both floor
         # cells read it via .get(sid, 0) over GROUP members only), so a stale
         # entry for a removed/renamed spec would linger forever. Fail loud here.
@@ -16359,14 +16364,13 @@ INGAME_INVENTORY_DOC = os.path.join(DOCS_DEV_DIR,
 
 
 class IngameCategoryInventoryDocTests(unittest.TestCase):
-    """`autotest-ingame-category-inventory.md`'s 98-row table says of itself "Do NOT
+    """`autotest-ingame-category-inventory.md`'s table says of itself "Do NOT
     hand-edit the table: re-derive it" - and shipped with nothing enforcing that.
 
     The gap that leaves: add one `[InGameTest(Category = "Rewind")]` and NOTHING
     reds. `CommittedBatchTallySourceSyncTests` does not (Rewind is unpinned),
     `IngameBatchWiringGroupTests` does not (Rewind is not in the H-series group), and
-    the Rewind row, the 542 / 98 totals repeated across four documents, and the
-    A/B/C declaration sums all go quietly stale. The table is the stated authority
+    the Rewind row goes quietly stale. The table is the stated authority
     for what remains to wire, so a stale row is how the next wave plans against
     fiction.
 
@@ -16419,8 +16423,7 @@ class IngameCategoryInventoryDocTests(unittest.TestCase):
             sorted(source), sorted(self.rows),
             "the inventory table's category set has drifted from Source/Parsek. "
             "Re-derive the table (hlib.parse_ingame_test_declarations + "
-            "derive_batch_tally) rather than editing rows by hand, and update the "
-            "542 / 98 totals and the A/B/C sums in the same commit")
+            "derive_batch_tally) rather than editing rows by hand")
 
     def test_every_row_matches_the_source_derivation(self):
         for cat in sorted(self.rows):
@@ -16439,74 +16442,14 @@ class IngameCategoryInventoryDocTests(unittest.TestCase):
                     "batch-disabled) = %s but the source derives %s"
                     % (cat, stated, derived))
 
-    def test_the_stated_totals_match_the_table(self):
+    def test_the_table_counts_every_declaration(self):
+        # The doc states no total: that was one line every branch adding a test had to
+        # change. A category of its own stays the rule for a new cell family, because a cell
+        # added to an existing category moves a BATCH_COMPLETE tally committed specs pin.
         stated_decls = sum(r[0] for r in self.rows.values())
-        body = "\n".join(self.lines)
-        # The category COUNT is hardcoded here on purpose: it is the one token the
-        # table cannot self-check (a row added AND the totals line updated by hand
-        # would agree with each other while both drifted from the source). 99 -> 100
-        # with the `ReFlyWorldPreservation` category (S4.2), 100 -> 101 with
-        # `RecordedSignals` (H33), 101 -> 102 with `SnapshotBaseline` (H32),
-        # 102 -> 103 with `PlaybackFidelity` (H36), 103 -> 104 with
-        # `PartEventFidelity` (H37), 104 -> 105 with `RenderComposition` (M-A7),
-        # 105 -> 106 with `DisabledHoverEcho` (the greyed-button hover explainer's
-        # live IMGUI cell; deliberately its OWN category rather than `Settings`,
-        # whose BATCH_COMPLETE tally H46 pins from a flown run), 106 -> 107 with
-        # `AutoMergeCommit` (R4, the plan section 7 autoMerge=ON scene-exit cell).
-        # 107 -> 108 with `PreParsekBackup` (PPB-1 / PPB-2, both live-proven 2026-08-29).
-        # 108 -> 109 with `RouteLifecycle` (RVR-3, 2026-08-30): the supply-route
-        # send-once / pause lifecycle driven against the production
-        # LiveRouteRuntimeEnvironment in-session. Its own category on purpose -
-        # `Logistics`' total=47 is pinned by four committed specs.
-        # 109 -> 110 with `RouteDockCapture` (H55, 2026-09-02): the self-provisioning
-        # DOCKING-PORT sibling of `LogisticsGrapple` - six cells that produce the
-        # roadmap's Tier B supply-route subjects (delivery, pickup + mixed direction,
-        # EVA-construction part-set drift, multi-stop, round-trip) in-session, plus the
-        # origin-proof instrument. Its own category rather than a slice of `Logistics`
-        # for the same reason `LogisticsGrapple` is: `Logistics`' total=47 is pinned by
-        # five committed specs, and adding a cell family there would red all of them.
-        # 110 -> 111 with `RouteStartDockedOrigin` (H57, 2026-09-02): the two
-        # start-docked origin cells. They share `RouteDockCapture`'s source file and
-        # its whole rig, and are a separate CATEGORY anyway, because that category's
-        # `total=6` is pinned by two flown-green specs and a seventh declaration would
-        # red both. The subject is a different producer: those cells dock AFTER the
-        # recorder starts and produce a route WINDOW; these dock BEFORE it and produce
-        # the start-time ORIGIN PROOF.
-        # 111 -> 112 with `RouteEscrowContention` (H60, 2026-09-02): the roadmap Tier C
-        # item 10 subject - two STORED routes contending for ONE physical source through
-        # the production orchestrator tick. Its own category rather than two more
-        # `RouteDockCapture` cells for that family's standing reason (`total=6` is pinned
-        # by two flown-green specs, so a seventh declaration would red both) and rather
-        # than two more `Logistics` cells for H38's (`total=47` is pinned by five). The
-        # subject is a third producer again: `RouteDockCapture` docks after the recorder
-        # starts and produces a WINDOW, `RouteStartDockedOrigin` docks before it and
-        # produces an ORIGIN PROOF, and these two produce a reserve-hold-release ESCROW
-        # cycle between two stored routes.
-        # 112 -> 113 with `GuiTree` (the 2026-09-10 GUI-tree dump spike): one
-        # scene-agnostic cell that arms `GuiTreeRecorder` for a single Repaint over a
-        # probe window it draws itself and asserts the captured control tree. Its own
-        # category for the standing reason - a cell added to an existing category moves
-        # a `BATCH_COMPLETE` tally committed specs pin - and it is the first row to
-        # re-open the driven axis since it closed on 2026-09-08, at 112 of 113. That
-        # gap lasted a day: `GUI-1-census-ksc` claimed the row on 2026-09-11 with one
-        # `RunTests category="GuiTree"` step, so the DRIVEN axis is whole again - and that
-        # lane then FLEW on 2026-09-10 with the cell executing and passing 1 of 1, so the
-        # axis is a reading on that host rather than only spec coverage (the lane's own
-        # verdict was INVALID on an unrelated step, which is why the inventory row stays
-        # in bucket B). Neither number in the assertion below moves either way: this cell
-        # counts declarations, not lanes.
-        # 113 -> 114 with `GuiMock` (2026-09-22, P1 of the GUI state gallery): five
-        # SPACECENTER cells proving the suppression-plus-draw path, which is the one thing
-        # no headless cell can reach. Its own category for the standing reason, and it
-        # ships UNDRIVEN on purpose - P1 has no lane, so claiming the row from an
-        # unrelated census lane would be a tally nobody measured. This assertion counts
-        # DECLARATIONS and CATEGORIES, so both numbers moved.
-        self.assertIn("**%d categories / %d declarations**"
-                      % (len(self.rows), stated_decls), body,
-                      "the triage totals line disagrees with the table it summarises "
-                      "(table sums to %d declarations across %d categories)"
-                      % (stated_decls, len(self.rows)))
         self.assertEqual(len(self.decls), stated_decls)
+
+
 # The table of raised anomaly reasons lives in the harness-core design, a doc that is
 # never rotated, so a new reason is never added to an archived todo volume (its first
 # home, "The harness anomaly token set has drifted", is archived in v9).
