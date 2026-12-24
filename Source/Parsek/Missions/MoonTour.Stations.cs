@@ -151,10 +151,13 @@ namespace Parsek
         internal bool StationsAreMet(double offsetSeconds, double pathTurn, int price)
         {
             double widest = EdgeRoom * (price == Prices - 1 ? DearestEdgeStep : MoonBend.MaxEdgeStep);
+            // The angles of all of them first: they rule out most steps, and the meetings cost more to read.
             for (int i = 0; i < Moons.Count; i++)
                 if (Moons[i].Clock != null
-                    && (2.0 * Math.Abs(Math.Sin((Moons[i].Clock.TurnAt(offsetSeconds) - pathTurn) / 2.0)) > widest
-                        || !Moons[i].Clock.IsMet(offsetSeconds)))
+                    && 2.0 * Math.Abs(Math.Sin((Moons[i].Clock.TurnAt(offsetSeconds) - pathTurn) / 2.0)) > widest)
+                    return false;
+            for (int i = 0; i < Moons.Count; i++)
+                if (Moons[i].Clock != null && !Moons[i].Clock.IsMet(offsetSeconds))
                     return false;
             return true;
         }

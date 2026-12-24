@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Logistics;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -94,6 +95,34 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(next[3].UT - next[0].UT, 0.0, 3.0 * 420.0 * 21600.0);
             List<RuleBreak> broken = Situations.Judge(f, audit).Where(b => b.Rule != LoopRule.Wait).ToList();
             Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
+        }
+
+        // A push of a station moves the launches still to come and none that has left: the cycles are what the
+        // route's deliveries are counted by. catches: a route from a station to a base had no chain to count on.
+        [Theory]
+        [InlineData("mun-station-minmus-station", 5.0)]
+        [InlineData("minmus-station-mun-base", 5.0)]
+        [InlineData("minmus-station-mun-base", -60.0)]
+        [InlineData("laythe-base-vall-station", -60.0)]
+        [InlineData("mun-minmus-stations-and-home", -60.0)]
+        public void AStationPushedOnTheWay_MovesNoLaunchThatHasLeft(string name, double degrees)
+        {
+            const int left = 6;
+            LoopFlight f = Play(name, true);
+            List<LaunchTable.Launch> before = LaunchTable.First(f.Unit, left + 4);
+            double now = before[left - 1].UT + 100.0;
+            world.DriftStation(world.StationPids.First(p => !world.StationOnSurface(p)), degrees);
+            f.Mission = RouteBackingMission.BuildMission(f.Route, now);
+            f.BuildAgain(now);
+            Assert.True(f.Refusal == null, f.Refusal);
+            List<LaunchTable.Launch> after = LaunchTable.First(f.Unit, left + 4);
+            for (int i = 0; i < left; i++)
+            {
+                Assert.Equal(before[i].Cycle, after[i].Cycle);
+                Assert.Equal(before[i].UT, after[i].UT, 3);
+            }
+            Assert.NotEqual(before[left].UT, after[left].UT, 3);
+            Assert.True(after[left].UT > now);
         }
 
         // A loop goes on without its station, so the moons alone say when it leaves.

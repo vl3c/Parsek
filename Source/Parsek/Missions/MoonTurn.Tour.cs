@@ -198,8 +198,9 @@ namespace Parsek
                     silent = 0;
                     continue;
                 }
-                fits = fits && (tour.MeetsStations
-                    ? MayMeet(offset, TurnRadians(offset) % TwoPi, price) : MayReachMoons(offset));
+                // Most steps end at the moons: where they and the stations stand costs a solved orbit each.
+                fits = fits && MayReachMoons(offset)
+                    && (!tour.MeetsStations || tour.StationsAreMet(offset, TurnRadians(offset) % TwoPi, price));
                 if (fits && bends != null && (asked < LaunchesAsked || !last || ++since >= AskedOneIn))
                 {
                     asked++;
