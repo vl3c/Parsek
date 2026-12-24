@@ -47,8 +47,8 @@ namespace Parsek.Tests.LoopRules
 
         private static readonly MatrixRow[] Rows =
         {
-            Row(Situations.GroundToStation, Loop, "depot-route-recorded").Gap(S5Ground, Dock(16700), Parts(125)),
-            Row(Situations.GroundToStation, Loop, "bdock-recorded").Gap(S5Ground, Dock(508)),
+            Row(Situations.GroundToStation, Loop, "depot-route-recorded").Gap(S5Ground, Dock(50)),
+            Row(Situations.GroundToStation, Loop, "bdock-recorded").Meets(),
             Row(Situations.GroundToStation, Loop, "station-direct-recorded").Gap(LeavesB, Dock(34400)),
             Row(Situations.GroundToStation, Loop, "station-phasing-recorded").Gap(LeavesB, Dock(34400)),
             Row(Situations.GroundToStation, Loop, "station-stay-recorded").Gap(LeavesB, Dock(6900), Jump(6530)).Gap(S5Stay, Wait(9800)),
@@ -56,9 +56,9 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Loop, "rover-relay-recorded").Gap(S5Laps, Wait(62.5)),
             Row(Situations.GroundToStation, Loop, "rover-relay-c-recorded", "88c012a6").Gap(S5Laps, Wait(61.2)),
             Row(Situations.GroundToStation, Loop, "miner-launch-recorded").Gap(S5Laps, Wait(21)),
-            Row(Situations.GroundToStation, Route, "depot-route-recorded").Gap(S5Ground, Dock(11800), Parts(5.11)),
-            Row(Situations.GroundToStation, Route, "bdock-recorded").Gap(S5Ground, Dock(14400), Parts(4.94)),
-            Row(Situations.GroundToStation, Route, "bdock-second-dock-recorded").Gap(S5Ground, Dock(14700), Parts(4.73)),
+            Row(Situations.GroundToStation, Route, "depot-route-recorded").Meets(),
+            Row(Situations.GroundToStation, Route, "bdock-recorded").Meets(),
+            Row(Situations.GroundToStation, Route, "bdock-second-dock-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "depot-route-ground-stop-derived").Meets(),
             Row(Situations.GroundToStation, Route, "rover-route-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "rover-relay-recorded").Meets(),

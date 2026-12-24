@@ -191,7 +191,7 @@ namespace Parsek
         /// at the station (positive: the ship is late). Null when it flies the recorded coasts. The same object
         /// for the same launch.
         /// </summary>
-        internal IAimedLaunch ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds)
+        internal Launch ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds)
         {
             if (double.IsNaN(offsetSeconds) || double.IsNaN(leftoverSeconds))
                 return null;
@@ -200,30 +200,35 @@ namespace Parsek
             {
                 if (launches.Count >= LaunchesKept)
                     launches.Clear();
-                launch = new Launch(this, turns && body.Rotates ? 2.0 * Math.PI * (offsetSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds);
+                launch = new Launch(this, offsetSeconds, turns && body.Rotates ? 2.0 * Math.PI * (offsetSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds);
                 launch.Solve();
                 launches[key] = launch;
-                launch.Log(offsetSeconds);
+                launch.Log();
             }
             return launch.Aimed == null ? null : launch;
         }
 
-        private sealed class Launch : IAimedLaunch
+        internal sealed class Launch : IAimedLaunch
         {
             private readonly StationApproachCoast owner;
-            private readonly double turn;
+            private readonly double offset, turn;
             private double passUT;
             internal readonly double Leftover;
             internal List<OrbitSegment> Aimed;
+            /// <summary>Whether the aimed coasts bring the ship to the station on time, so that the approach
+            /// has no time error left to take up.</summary>
+            internal bool OnTime { get; private set; }
             private double fromUT;
             private double cost = double.NaN;
+            internal double CostMetersPerSecond => cost;
             private double gap = double.NaN;
             private List<OrbitSegment> recordedSegments, segments;
             private IPlaybackTrajectory inner, trajectory;
 
-            internal Launch(StationApproachCoast owner, double turn, double leftover)
+            internal Launch(StationApproachCoast owner, double offset, double turn, double leftover)
             {
                 this.owner = owner;
+                this.offset = offset;
                 this.turn = turn;
                 Leftover = leftover;
             }
@@ -247,15 +252,32 @@ namespace Parsek
                 if (!StationOrbitMatch.TryNearestPoint(
                         owner.station, Turned(owner.meeting.Inertial, turn), out double at, out _, out _))
                     return;
-                // The approach takes up what its own clock can of the launch's time error; the station has flown on by the rest.
+                double pass = StationOrbitMatch.PassUTNearest(owner.station, at, owner.meeting.UT);
+                // First to the place the station has at that very second. The approach's own clock cannot
+                // give a time error back on a short last stretch: the ship would stop short of the port.
+                if (SolveFor(pass + Leftover))
+                {
+                    OnTime = Aimed != null;
+                    return;
+                }
+                // Too much for the coasts: the clock takes up what it can, and the station has flown on by the rest.
                 LoopStationApproachPlan plan = owner.plan;
                 double lead = plan.MeetingUT - plan.RampStartUT;
                 double taken = lead > 0.0 ? LoopStationAnchor.ClampLeftoverToRate(Leftover, lead, out _) : 0.0;
-                passUT = StationOrbitMatch.PassUTNearest(owner.station, at, owner.meeting.UT)
-                    + (double.IsNaN(taken) ? Leftover : Leftover - taken);
-                gap = Shift(plan.MeetingUT).magnitude;
+                if (taken != 0.0 && !double.IsNaN(taken))
+                    SolveFor(pass + Leftover - taken);
+            }
+
+            // Aims at the station as it stands when it passes the meeting point at passAtUT. False when no
+            // coast reaches it within the limit; true without orbits when it stands where it was recorded.
+            private bool SolveFor(double passAtUT)
+            {
+                passUT = passAtUT;
+                Aimed = null;
+                cost = double.NaN;
+                gap = Shift(owner.plan.MeetingUT).magnitude;
                 if (!(gap > SmallestGapMeters))
-                    return;
+                    return true;
                 List<Coast> all = owner.coasts;
                 for (int first = all.Count - 1; first >= 0 && first >= all.Count - MostCoasts; first--)
                 {
@@ -274,8 +296,7 @@ namespace Parsek
                     if (cost <= CheapMetersPerSecond)
                         break;
                 }
-                if (!(cost <= MaxCostMetersPerSecond))
-                    Aimed = null;
+                return Aimed != null;
             }
 
             private bool TrySolveFrom(int first, double startUT, out List<OrbitSegment> aimed, out double costs)
@@ -340,14 +361,16 @@ namespace Parsek
                 return true;
             }
 
-            private List<TrajectoryPoint> Place(List<TrajectoryPoint> recorded, List<TrackSection> notBeside)
+            private List<TrajectoryPoint> Place(List<TrajectoryPoint> recorded, List<TrackSection> flatSections)
             {
                 List<TrajectoryPoint> result = null;
                 BodyRotation body = owner.body;
                 for (int i = 0; recorded != null && i < recorded.Count; i++)
                 {
                     TrajectoryPoint p = recorded[i];
-                    if (!string.Equals(p.bodyName, body.BodyName, StringComparison.Ordinal) || IsBeside(notBeside, p.ut))
+                    // A flat sample can hold metres beside the anchor, not a place.
+                    if (!string.Equals(p.bodyName, body.BodyName, StringComparison.Ordinal)
+                        || FlatPointFrameDispatch.Classify(flatSections, p, out _) != FlatPointFrame.BodyFixed)
                         continue;
                     double lon = p.longitude + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, p.ut);
                     if (!TryPlace(p.ut, TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude, lon, p.altitude, body.Radius),
@@ -362,15 +385,6 @@ namespace Parsek
                     result[i] = p;
                 }
                 return result;
-            }
-
-            // A flat sample inside a Relative section holds metres beside the anchor, not a place.
-            private static bool IsBeside(List<TrackSection> sections, double ut)
-            {
-                for (int i = 0; sections != null && i < sections.Count; i++)
-                    if (sections[i].referenceFrame == ReferenceFrame.Relative && ut >= sections[i].startUT && ut <= sections[i].endUT)
-                        return true;
-                return false;
             }
 
             private List<TrackSection> Place(List<TrackSection> recorded)
@@ -431,17 +445,18 @@ namespace Parsek
                 return trajectory;
             }
 
-            internal void Log(double offsetSeconds)
+            internal void Log()
             {
                 var ic = CultureInfo.InvariantCulture;
                 ParsekLog.InfoRateLimited(LoopStationAnchor.Tag,
-                    "coast|" + owner.plan.CarrierRecordingId + "|" + offsetSeconds.ToString("F0", ic),
-                    $"coast to the station: rec={owner.plan.CarrierRecordingId} launched {offsetSeconds.ToString("F1", ic)}s after the " +
+                    "coast|" + owner.plan.CarrierRecordingId + "|" + offset.ToString("F0", ic),
+                    $"coast to the station: rec={owner.plan.CarrierRecordingId} launched {offset.ToString("F1", ic)}s after the " +
                     $"recorded flight, station {gap.ToString("F0", ic)}m from its recorded place: " +
                     (Aimed == null
                         ? gap > SmallestGapMeters ? "no coast reaches it, flown as recorded" : "flown as recorded"
                         : $"aimed from ut={fromUT.ToString("F1", ic)} in {Aimed.Count.ToString(ic)} coast(s), " +
-                            $"{cost.ToString("F1", ic)}m/s"), 60.0);
+                            $"{cost.ToString("F1", ic)}m/s, " +
+                            (OnTime ? "on time" : $"{Leftover.ToString("F1", ic)}s left to the approach")), 60.0);
             }
         }
 

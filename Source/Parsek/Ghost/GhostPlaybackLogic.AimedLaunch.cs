@@ -28,13 +28,29 @@ namespace Parsek
                 aim = moon;
                 return turned;
             }
+            aim = StationCoastLaunch(unit, toStation, cycle, out offsetSeconds);
+            return aim != null;
+        }
+
+        private static StationApproachCoast.Launch StationCoastLaunch(
+            in LoopUnit unit, StationApproachCoast toStation, long cycle, out double offsetSeconds)
+        {
+            offsetSeconds = double.NaN;
             LoopPathTurn turn = unit.Launches.PathTurn;
             if ((turn != null && !ReferenceEquals(turn, LoopPathTurn.WithGround))
                 || !unit.Launches.TryGetStationLeftover(cycle, out double leftover))
-                return false;
+                return null;
             offsetSeconds = unit.Launches.LaunchUT(cycle) - unit.SpanStartUT;
-            aim = toStation.ForLaunch(offsetSeconds, turn != null, leftover);
-            return aim != null;
+            return toStation.ForLaunch(offsetSeconds, turn != null, leftover);
+        }
+
+        /// <summary>Whether the aimed coasts of launch <paramref name="cycle"/> bring the ship to
+        /// <paramref name="plan"/>'s station on time, so that its approach runs on the loop's own clock. Pure.</summary>
+        internal static bool CoastArrivesOnTime(in LoopUnit unit, LoopStationApproachPlan plan, long cycle)
+        {
+            StationApproachCoast toStation = plan.Coast == null ? null : StationCoastOf(unit);
+            return toStation != null && ReferenceEquals(toStation, plan.Coast)
+                && StationCoastLaunch(unit, toStation, cycle, out _)?.OnTime == true;
         }
 
         // The coasts to a real station; a unit aimed at a moon keeps the moon's.
