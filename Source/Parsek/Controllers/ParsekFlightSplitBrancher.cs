@@ -377,9 +377,13 @@ namespace Parsek
                 //
                 // THE PROOF WAS ADOPTED ONTO parentRec above by AppendCapturedDataToRecording
                 // (write-once), so this binds the copy that will actually be persisted.
-                TryBindStartDockedOriginOnUndock(
-                    parentRec, parentRecordingId, activeVessel, backgroundVessel,
-                    activeSnapshot, bgSnapshot, branchUT);
+                Logistics.RouteSplitStay.TryBindStartDockedOrigin(
+                    host.activeTree, parentRec, branchUT,
+                    activeVessel != null ? activeVessel.persistentId : 0u,
+                    AnchorDetector.TryReadLiveVesselGuid(activeVessel), activeSnapshot,
+                    backgroundVessel != null ? backgroundVessel.persistentId : 0u,
+                    AnchorDetector.TryReadLiveVesselGuid(backgroundVessel), bgSnapshot,
+                    "Flight");
             }
 
             // Look up the parent's Generation so the children inherit correctly.
@@ -528,99 +532,6 @@ namespace Parsek
 
         private static double ReadVesselMass(Vessel vessel)
             => vessel != null ? vessel.GetTotalMass() : 0.0;
-
-        /// <summary>
-        /// Live half of the start-docked origin BIND (P12). Reduces the two post-split
-        /// snapshots to part-pid sets, reads the background vessel's live pid + launch guid
-        /// and the recorded launch's, and hands the whole decision to
-        /// <see cref="RouteProofCapture.TryBindStartDockedOriginAtUndock"/> - which owns the
-        /// binding rule, the guid gate, the manifest re-scoping and the pickup validation, and
-        /// is therefore drivable headlessly.
-        ///
-        /// <para>WHICH HALF IS WHICH is NOT decided here and no longer follows focus. The
-        /// recorder does follow the FOCUSED vessel across a split (see
-        /// <see cref="DeferredUndockBranch"/>), but focus is only a proxy for "which half the
-        /// run is flying" and it is wrong whenever the merge made the PARTNER dominant - the
-        /// operator's 2026-09-03 relay, where rover C took fuel off rover B and KSP held focus
-        /// on B, so the binder named C its own origin. This method now supplies BOTH sides'
-        /// snapshots, part sets and live identities plus the recording's connection windows,
-        /// and <see cref="RouteProofCapture.ResolveTransportHalfAtUndock"/> picks the transport
-        /// from the run's ACTIONS with focus as the last resort.</para>
-        /// </summary>
-        private void TryBindStartDockedOriginOnUndock(
-            Recording parentRec,
-            string parentRecordingId,
-            Vessel activeVessel,
-            Vessel backgroundVessel,
-            ConfigNode activeSnapshot,
-            ConfigNode bgSnapshot,
-            double branchUT)
-        {
-            RouteOriginProof proof = parentRec?.RouteOriginProof;
-            if (proof == null)
-                return;
-
-            List<uint> activePids = VesselSnapshotOps.CollectPartPersistentIds(activeSnapshot);
-            List<uint> backgroundPids = VesselSnapshotOps.CollectPartPersistentIds(bgSnapshot);
-
-            uint backgroundLivePid = backgroundVessel != null ? backgroundVessel.persistentId : 0u;
-            string backgroundLiveGuid = (backgroundVessel != null && backgroundVessel.id != Guid.Empty)
-                ? backgroundVessel.id.ToString("N")
-                : null;
-            uint activeLivePid = activeVessel != null ? activeVessel.persistentId : 0u;
-            string activeLiveGuid = (activeVessel != null && activeVessel.id != Guid.Empty)
-                ? activeVessel.id.ToString("N")
-                : null;
-
-            // THE PREVIOUS RECORDING OF THIS VESSEL
-            // (ROUTE-ORIGIN-PROOF-PICKUP-PREDATING-THE-RECORDING). This recording opened
-            // already docked, so it cannot have witnessed the load that put the cargo aboard
-            // - but the recording BEFORE it can, and its connection windows are persisted.
-            // The traversal is live because only here are the tree and its branch points in
-            // hand; the DECISION is the pure ClassifyPredecessorPickup, which sees only the
-            // window list. The walk is guid-gated and never leaves activeTree; see
-            // docs/dev/research/pickup-predating-the-recording.md.
-            Recording predecessorRec;
-            string predecessorReason;
-            bool havePredecessor = RouteProofCapture.TryResolveOriginProofPredecessor(
-                host.activeTree, parentRec, out predecessorRec, out predecessorReason);
-            ParsekLog.Verbose("Flight",
-                $"RouteOriginProof predecessor walk: recording={parentRecordingId ?? "<none>"} " +
-                $"resolved={(havePredecessor ? "1" : "0")} reason={predecessorReason} " +
-                $"predecessor={(havePredecessor ? predecessorRec.RecordingId : "<none>")} " +
-                $"predecessorWindows={(havePredecessor ? (predecessorRec.RouteConnectionWindows?.Count ?? 0) : 0)}");
-
-            bool bound = RouteProofCapture.TryBindStartDockedOriginAtUndock(
-                proof,
-                activePids,
-                backgroundPids,
-                activeSnapshot,
-                parentRec.VesselSnapshot,
-                backgroundLivePid,
-                backgroundLiveGuid,
-                parentRec.VesselPersistentId,
-                parentRec.RecordedVesselGuid,
-                branchUT,
-                parentRecordingId,
-                backgroundSideSnapshot: bgSnapshot,
-                recordingConnectionWindows: Logistics.RouteSplitStay.WindowsOfStay(
-                    host.activeTree, parentRec, branchUT),
-                activeSideLiveVesselPid: activeLivePid,
-                activeSideLiveVesselGuid: activeLiveGuid,
-                predecessorConnectionWindows: havePredecessor ? predecessorRec.RouteConnectionWindows : null,
-                recordingStartUT: parentRec.StartUT,
-                predecessorContext: havePredecessor ? predecessorRec.RecordingId : null);
-
-            if (bound)
-                parentRec.MarkFilesDirty();
-
-            ParsekLog.Verbose("Flight",
-                $"RouteOriginProof bind attempt: parent={parentRecordingId ?? "<none>"} " +
-                $"bound={(bound ? "1" : "0")} bindState={proof.StartDockedOriginBindState} " +
-                $"activeVessel='{activeVessel?.vesselName ?? "<none>"}' " +
-                $"backgroundVessel='{backgroundVessel?.vesselName ?? "<none>"}' " +
-                $"activeParts={activePids?.Count ?? 0} backgroundParts={backgroundPids?.Count ?? 0}");
-        }
 
         internal void CreateSplitBranchFromBackgroundParent(
             string parentRecordingId,

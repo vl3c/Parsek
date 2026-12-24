@@ -378,7 +378,7 @@ namespace Parsek.Tests.LoopRules
         {
             Recording rec = committed[g.Member];
             List<TrackSection> sections = rec.TrackSections;
-            int s = sections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(sections, g.ReplayUT);
+            int s = sections == null ? -1 : GhostPlaybackEngine.DrawnSectionIndex(rec, g.ReplayUT, false);
             // Recorded the wrong way round, it is drawn from the turned sections the positioner makes.
             positioner.LiveAnchorPoseForTesting = (r, ut) => InPlace(r) && world.TryFindStation(r.VesselPersistentId, r.RecordedVesselGuid, out _)
                 ? (Vector3d.zero, Quaternion.identity) : ((Vector3d, Quaternion)?)null;

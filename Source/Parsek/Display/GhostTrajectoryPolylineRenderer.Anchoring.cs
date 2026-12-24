@@ -594,6 +594,7 @@ namespace Parsek.Display
                 return false;
             }
 
+            turnBack = turnBack.ForSeamsOf(leg.startUT, segs[beforeIdx].startUT);
             OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "anchor-seam");
             if (!TryConicWorldAtUT(drawnBefore, body, leg.startUT, out Vector3d cBeforeWorld)
                 || !TryConicWorldAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, "anchor-seam"),
