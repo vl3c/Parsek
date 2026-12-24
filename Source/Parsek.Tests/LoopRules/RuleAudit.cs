@@ -62,6 +62,8 @@ namespace Parsek.Tests.LoopRules
         internal WaitWhere Where;
         /// <summary>At an edge: of the body the ship is leaving, not of the one it comes to.</summary>
         internal bool Leaving;
+        /// <summary>At an edge: whose it is.</summary>
+        internal string EdgeBody;
         /// <summary>Laps only: how long one takes.</summary>
         internal double LapSeconds;
         /// <summary>The orbit lies in the plane its body turns in.</summary>
@@ -643,7 +645,7 @@ namespace Parsek.Tests.LoopRules
                 {
                     Launch = launch.Cycle, LiveUT = from, Seconds = seconds, ReplayUT = last.ReplayUT,
                     Body = ReplayProbe.BodyAt(rec, last.ReplayUT), Where = where,
-                    Leaving = edge != null && !edge.Entering,
+                    Leaving = edge != null && !edge.Entering, EdgeBody = edge?.Body,
                 });
             }
 

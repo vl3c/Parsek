@@ -71,7 +71,11 @@ namespace Parsek.Tests.LoopRules
                 entry.Save(mission);
                 ScenarioWriter writer = new ScenarioWriter().AddTree(tree).AddScenarioNode("MISSION", mission);
                 foreach (string file in files.Select(n => Path.Combine(saveDir, n)).Where(File.Exists))
-                    File.WriteAllText(file, SetStage(writer.InjectIntoSave(File.ReadAllText(file)), f, ClockUT(f)));
+                {
+                    string host = File.ReadAllText(file);
+                    string staged = SetStage(writer.InjectIntoSave(host), f, ClockUT(f));
+                    File.WriteAllText(file, host.Contains("\r\n") ? staged.Replace("\n", "\r\n") : staged);
+                }
             }
             LoopFlight.ResetStores();
         }
@@ -105,23 +109,25 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ FLIGHTSTATE
 
-        private static string SetStage(string save, ForgedFlight f, double clock)
+        /// <summary>The save with its clock and the live stations set, its lines ended by LF. <paramref name="save"/> may hold
+        /// both line ends: on Windows <see cref="ScenarioWriter"/> writes CRLF into a host save that has LF.</summary>
+        internal static string SetStage(string save, ForgedFlight f, double clock)
         {
-            string eol = save.Contains("\r\n") ? "\r\n" : "\n";
+            save = save.Replace("\r\n", "\n");
             int state = save.IndexOf("\tFLIGHTSTATE", StringComparison.Ordinal);
             Match ut = new Regex(@"(?m)^\t\tUT = [^\r\n]*").Match(save, state);
             if (state < 0 || !ut.Success) throw new InvalidOperationException("the host save has no clock");
             double was = double.Parse(ut.Value.Substring(ut.Value.IndexOf('=') + 1), IC);
             if (was > f.StartUT) throw new InvalidOperationException("the host save's clock is past the flight's start");
             save = save.Remove(ut.Index, ut.Length).Insert(ut.Index, "\t\tUT = " + clock.ToString("R", IC));
-            int last = save.LastIndexOf(eol + "\t\tVESSEL" + eol, StringComparison.Ordinal);
+            int last = save.LastIndexOf("\n\t\tVESSEL\n", StringComparison.Ordinal);
             if (last < state) throw new InvalidOperationException("the host save has no vessel to stand on");
-            string close = eol + "\t\t}" + eol;
+            const string close = "\n\t\t}\n";
             int end = save.IndexOf(close, last, StringComparison.Ordinal) + close.Length;
             var nodes = new StringBuilder();
             foreach (ForgedStation s in f.Stations)
                 ScenarioWriter.WriteNode(nodes, StationVessel(s, clock), "VESSEL", 2);
-            return save.Insert(end, nodes.ToString().Replace("\r\n", "\n").Replace("\n", eol));
+            return save.Insert(end, nodes.ToString().Replace("\r\n", "\n"));
         }
 
         /// <summary>The station as a vessel on rails: the parts of <see cref="StationDonor"/>, the flight's own ids, on the
