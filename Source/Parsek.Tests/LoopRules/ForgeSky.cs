@@ -209,8 +209,10 @@ namespace Parsek.Tests.LoopRules
         /// (<see cref="OutAngle"/>) and on the way in (<see cref="InAngle"/>).</summary>
         internal struct Pass
         {
-            internal double Mu, Sma, Ecc, Rp, REdge, EdgeAnomaly, OutAngle, Seconds, PeriapsisSpeed;
+            internal double Mu, Sma, Ecc, Rp, REdge, EdgeAnomaly, OutAngle, PeriapsisSpeed;
             internal double InAngle => Math.PI - OutAngle;
+            /// <summary>From the lowest point to the edge.</summary>
+            internal double Seconds => Conic(new Vector3d(1, 0, 0), new Vector3d(0, 1, 0), 0.0).SecondsToRadius(REdge);
             /// <summary>False for an orbit that turns back before the edge: near a moon with a small sphere a ship can be too
             /// slow at the edge to have come from this low.</summary>
             internal bool Reaches => Ecc >= 1.0 || Sma * (1.0 + Ecc) >= REdge;
@@ -228,7 +230,6 @@ namespace Parsek.Tests.LoopRules
             s.OutAngle = Math.Atan2(s.Ecc + cos, -sin);
             if (s.OutAngle < 0.0) s.OutAngle += 2.0 * Math.PI;
             s.PeriapsisSpeed = Math.Sqrt(mu * (2.0 / rp - 1.0 / sma));
-            s.Seconds = s.Conic(new Vector3d(1, 0, 0), new Vector3d(0, 1, 0), 0.0).SecondsToRadius(rEdge);
             return s;
         }
 
@@ -289,20 +290,25 @@ namespace Parsek.Tests.LoopRules
             Vector3d x = v / speed, y = point - Vector3d.Dot(point, x) * x;
             y = y.magnitude < 1e-6 * rm ? NormalThrough(new Vector3d(0, 0, 1), x) : y.normalized;
             const int steps = 48;
+            double sma = 1.0 / (2.0 / edge - speed * speed / mu), px = Vector3d.Dot(point, x), py = Vector3d.Dot(point, y);
+            var tried = new double[steps + 1];
+            for (int i = 0; i <= steps; i++)
+                tried[i] = i == steps ? rm * (1.0 - 1e-12) : Math.Exp(Math.Log(rm) * i / steps);
             for (int side = -1; side <= 1; side += 2)
             {
-                double lo = Math.Log(1.0), hi = Math.Log(rm);
+                Vector3d across = side * y;
+                double Missed(double rp) => TryMiss(sma, edge, px, side * py, rm, rp, out double quick) ? quick
+                    : Miss(mu, edge, speed, x, across, point, rp, out _, out _, out _, out _);
                 double priorRp = 0.0, prior = double.NaN;
                 for (int i = 0; i <= steps; i++)
                 {
-                    double rp = i == steps ? rm * (1.0 - 1e-12) : Math.Exp(lo + (hi - lo) * i / steps);
-                    double f = Miss(mu, edge, speed, x, side * y, point, rp, out _, out _, out _, out _);
+                    double rp = tried[i], f = Missed(rp);
                     if (!double.IsNaN(f) && !double.IsNaN(prior) && f * prior <= 0.0)
                     {
                         double a = priorRp, b = rp, fa = prior;
                         for (int k = 0; k < 80 && b - a > 1e-15 * b; k++)
                         {
-                            double mid = 0.5 * (a + b), fm = Miss(mu, edge, speed, x, side * y, point, mid, out _, out _, out _, out _);
+                            double mid = 0.5 * (a + b), fm = Missed(mid);
                             if (double.IsNaN(fm)) { b = mid; continue; }
                             if (fm * fa <= 0.0) b = mid; else { a = mid; fa = fm; }
                         }
@@ -324,6 +330,24 @@ namespace Parsek.Tests.LoopRules
                 }
             }
             return !double.IsInfinity(bestScore);
+        }
+
+        // The miss alone, which the search for a root asks for a hundred times a pass: every angle left as its sine and cosine, and
+        // (px, py) the point in the plane of x and y. False near a root or a limit, where the last digits decide which way the
+        // search goes on: there the full one answers, so a flight does not depend on this shortcut.
+        private static bool TryMiss(double sma, double edge, double px, double py, double rm, double rp, out double miss)
+        {
+            const double Near = 1e-10;
+            miss = double.NaN;
+            double ecc = 1.0 - rp / sma, p = rp * (1.0 + ecc), far = sma * (1.0 + ecc) / edge - 1.0;
+            if (ecc < 1.0 && Math.Abs(far) < Near || Math.Abs(ecc - 1.0) < Near || ecc < 1e-3) return false;
+            if (ecc < 1.0 && far < 0.0) return true;
+            double cosEdge = Math.Max(-1.0, Math.Min(1.0, (p / edge - 1.0) / ecc)), sinEdge = Math.Sqrt(1.0 - cosEdge * cosEdge);
+            double up = ecc + cosEdge, h = Math.Sqrt(up * up + sinEdge * sinEdge), cosHere = (sinEdge * px - up * py) / h / rm, den = 1.0 + ecc * cosHere;
+            if (Math.Abs(den) < 1e-6 || Math.Abs(cosHere - cosEdge) < Near || h < 1e-6) return false;
+            if (den < 0.0 || cosHere < cosEdge) return true;
+            miss = p / den - rm;
+            return Math.Abs(miss) > Near * rm;
         }
 
         private static double Miss(double mu, double edge, double speed, Vector3d x, Vector3d y, Vector3d point, double rp,

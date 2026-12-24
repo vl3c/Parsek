@@ -302,7 +302,7 @@ DOC_READING_XUNIT_FILES = {
     "LoadReconcilePolicyTests.cs": "heading_problems (a KnownGap id heads an open `## id:` entry)",
     "ContractTwinRuleTests.cs": "heading_problems (an entry stays struck, live or in done/)",
     "FlightForgeTests.cs": "heading_problems (the sections of route-and-loop-rules.md are its `## ` headings)",
-    "SituationMatrixTests.cs": "heading_problems (the same sections; a gap's owner heads an open `## id:` entry)",
+    "MatrixRow.cs": "heading_problems (the same sections; a gap's owner heads an open `## id:` entry)",
     # Reads docs/dev/research/.../log-FxReentryRig.txt, not a .md: outside the skip's paths.
     "ReentryIntensityTests.cs": "nothing needed (reads a .txt)",
 }
