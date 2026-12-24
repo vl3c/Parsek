@@ -36,14 +36,18 @@ id = "LH-1-reaim-first-launch-on-pad"
 #
 # THE HAND-OVER, ADDED 2026-12-24 (owner ruling 2026-12-23: a loop from before 1.0.6 finishes the run it
 # started and launches at the true windows from then on; todo ROUTES-FINISH-1-0-6 D). The loop is switched on as
-# such a save holds it (`olderClock=true`: no date its launch timing counts from), the clock goes to 114 s before
-# the launch its countdown names, and the game is saved and loaded there. The load dates today's timing
-# (`loop launch timing of ... counts from 53369582xx (was NaN)`), and because today's windows hold no launch near
-# the one announced, that launch still flies: `timing hand-over ... finishes=announced-launch ... until=5360247812.7`
-# (the game: 5360247828.6, its Duna's day is a hair longer than the computed one and that adds up over the years).
-# So loop 0 is the older clock's first launch, with every number this lane always pinned, and the next launch is
-# today's: 5376251093.365, 8176.76 s after the older clock's 5376242916.605, which must not fly. Loop 1's steps
-# below watch that one; it is the first of today's clock, so its cycle number is 0.
+# such a save holds it once it was first loaded 5.5 s after the older clock's launch (`olderClock=5336958320`):
+# loop 0 is that run, with every number this lane always pinned, its 8,172 s of early launch and its wait at
+# Kerbin's edge included. 25 s after the launch the game is saved and loaded in the climb: the date in the save
+# stays, so the run is still the older clock's (`timing hand-over ... finishes=run-under-way ... until=5360247812.7`;
+# the game: 5360247828.6, its Duna's day is a hair longer than the computed one and that adds up over the years).
+# The next launch is today's: 5376251077.433, 8160.83 s after the older clock's 5376242916.605, which must not
+# fly. Loop 1's steps below watch that one; it is the first of today's clock, so its cycle number is 0.
+#
+# RE-AUTHORED 2026-12-24, RE-FLIGHT OWED. Until then the save was made and loaded 114 s BEFORE the launch, and the
+# announced launch still flew because today's clock had none near it. Now a launch leaves at the hour at which
+# Kerbin's ground has turned to point it, and today's launch of that window is 5336960677.433, 2,363 s after the
+# announced one: it takes its place, and no older run is left to watch (LoopHandOverLaneSpecTests holds both).
 #
 # THE SECOND LOOP, ADDED 2026-12-22 (todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW, step P4 of
 # docs/dev/plans/plan-reaim-departure-restitch.md); flown green 2026-12-22_2054. On load the optimizer cuts this
@@ -60,7 +64,7 @@ id = "LH-1-reaim-first-launch-on-pad"
 #
 # The arithmetic (headless, 2026-12-22: the save's own optimizer pass, then the real
 # MissionLoopUnitBuilder over stock bodies; it gives loop 0's flown 5336958314.50 to the digit):
-#   launches: loop 0 5336958314.496 (the older clock), loop 1 5376251093.365 (today's, launch hold)
+#   launches: loop 0 5336958314.496 (the older clock), loop 1 5376251077.433 (today's, timed to the ground)
 #   offset from launch   recorded UT       altitude   ship to ghost
 #   140.0 (watch)        2547277617.431    59 km      111 km
 #   159.8 (hand-over)    2547277637.248    70.0 km    164 km
@@ -96,7 +100,7 @@ id = "LH-1-reaim-first-launch-on-pad"
 #     first green flight.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED AND LIVE-PROVEN 2026-11-30 (todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH). duna-park-recorded's launch-held Kerbin -> Duna loop: StartLoopPlayback names the first copy's early launch 8,172 s before the loop anchor; at relaunchUt + 5 s the loop unit is live, the span clock plays cycle 0 from the pad and EnterWatchMode on the tree answers OK (before the fix: no-watchable-ghost, nothing existed before the anchor). Then loop 1, watched from the pad across the top of the air, where a later loop's ship used to vanish for 113.7 s (todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW; flown green 2026-12-22_2054). Since 2026-12-24 the loop is one from before 1.0.6, saved and loaded 114 s before its launch: that announced launch flies on the older clock and loop 1 is the first launch of today's."
+description = "AUTHORED AND LIVE-PROVEN 2026-11-30 (todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH). duna-park-recorded's launch-held Kerbin -> Duna loop: StartLoopPlayback names the first copy's early launch 8,172 s before the loop anchor; at relaunchUt + 5 s the loop unit is live, the span clock plays cycle 0 from the pad and EnterWatchMode on the tree answers OK (before the fix: no-watchable-ghost, nothing existed before the anchor). Then loop 1, watched from the pad across the top of the air, where a later loop's ship used to vanish for 113.7 s (todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW; flown green 2026-12-22_2054). Since 2026-12-24 the loop is one from before 1.0.6 whose run is under way at the hand-over: loop 0 flies on the older clock, is saved and loaded in the climb, and loop 1 is the first launch of today's (RE-AUTHORED 2026-12-24 for the hour of the launch, RE-FLIGHT OWED)."
 instanceProfile = "stock-minimal"
 tags = ["loop-playback", "reaim", "launch-hold", "timing-hand-over", "screenshots", "pending-flight"]
 
@@ -113,20 +117,22 @@ steps = [
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  # olderClock: the loop as a save from before 1.0.6 holds it; the load below makes the hand-over (header).
-  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "true" }, expect = "OK" },
+  # olderClock: the loop as a save from before 1.0.6, first loaded at this UT, holds it: the run under way
+  # there flies on the older clock (header, THE HAND-OVER).
+  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "5336958320" }, expect = "OK" },
   { cmd = "TimeJump", args = { ut = "5336958200" }, expect = "OK", budget = 300 },
-  { cmd = "SaveGame", args = { name = "lh1-wait" }, expect = "OK", budget = 120 },
-  { cmd = "StopRecording", expect = "OK" },
-  { cmd = "DiscardTree", expect = "OK" },
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "lh1-wait", playerLoad = "true" }, expect = "OK", budget = 300 },
-  { cmd = "StopRecording", expect = "OK" },
-  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "lh-1-first-launch-on-pad" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+25}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Saved and loaded in the climb: the run stays the older clock's.
+  { cmd = "SaveGame", args = { name = "lh1-climb" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "lh1-climb", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   # Loop 1, the first launch of today's clock: its climb across the hand-over to the re-aimed row (header, THE SECOND LOOP).
   { cmd = "StartLoopPlayback", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, label = "loop1", expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "${loop1.relaunchUt+140}" }, expect = "OK", budget = 300 },
@@ -143,20 +149,22 @@ allowedAnomalies = []
 [expectations.logContracts]
 required = [
   "missionconfig applied:",
-  "loop launch timing of '[^']*' \\(tree=ced7848157674b8ea19311377c0f6fbc\\) counts from 53369582[0-9]{2}(\\.[0-9]+)? \\(was NaN\\)",
-  "MissionLoopUnit: mission='[^']*' timing hand-over from=53369582[0-9]{2}\\.[0-9] finishes=announced-launch lastEarlierLaunch=533696648[67]\\.[0-9] until=(53602478[0-9]{2}\\.[0-9]) newLaunchesFrom=\\1 ",
+  "missionconfig olderClock=5336958320 tree=ced7848157674b8ea19311377c0f6fbc: the loop hands over to today's launches at that UT",
+  "MissionLoopUnit: mission='[^']*' timing hand-over from=5336958320\\.0 finishes=run-under-way lastEarlierLaunch=533696648[67]\\.[0-9] until=(53602478[0-9]{2}\\.[0-9]) newLaunchesFrom=\\1 ",
   "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=5336958314\\.50",
   "Loop units live at UT=53369583(1[4-9]|2[0-9])\\.[0-9]{2} scene=Flight: live=[1-9][0-9]* beforeFirstInstance=[0-9]+ finishingEarlierRun=1",
   "per-loop launch advance: cycleIndex=0 Tsid=21549\\.[0-9]+s cadence=[0-9.E+]+s deltaN=8172\\.4[0-9]",
   "enterwatchmode initiated:",
   "capturescreenshot ok label=lh-1-first-launch-on-pad bytes=",
   # Loop 1's climb above the air: drawn from the recording, rising, and watched across the hand-over.
-  "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=5376251093\\.",
+  "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=53762510(7[5-9]|80)\\.",
   "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[\\w-]+ cycle=0 loopUT=25472776(3[89]|4[0-6])\\.[0-9]{2} sinceStart=[1-8]\\.[0-9]s section=[0-9]+ body=Kerbin alt=7[1-5][0-9]{3}",
   "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=254727763[78]\\.",
   "TailLift inactive: rec=8884af4a14f84256b73704a97a2e5476 vessel='[^']*' reason=stored-height-above-ground ",
 ]
 forbidden = [
+  # A load that moves the date would end the older run in the air.
+  "loop launch timing of '[^']*' \\(tree=ced7848157674b8ea19311377c0f6fbc\\) counts from ",
   # The older clock's second launch: its run is over, so only today's may follow.
   "relaunchUt=5376242916\\.",
   "\\[Parsek\\]\\[ERROR\\]",
