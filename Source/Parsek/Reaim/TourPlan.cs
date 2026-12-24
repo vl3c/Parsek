@@ -13,6 +13,50 @@ namespace Parsek.Reaim
         internal string Body;
         /// <summary>The recorded instant it is read at.</summary>
         internal double RecordedUT;
+        /// <summary>The station the ship docks with or leaves then, which is met exactly like a ground; null for none.</summary>
+        internal TourStation Station;
+
+        /// <summary>True for what the launch has to find in place, false for a moon, whose miss is counted.</summary>
+        internal bool IsExact => Ground || Station != null;
+
+        /// <summary>The time after which it stands there again.</summary>
+        internal double ComesBackSeconds(TourBody body)
+            => Station?.LapSeconds ?? (Ground ? body.DaySeconds : body.LapSeconds);
+    }
+
+    /// <summary>A station a flight docks with, on the orbit it is on now. Immutable.</summary>
+    internal sealed class TourStation
+    {
+        internal uint Pid { get; private set; }
+        internal double LapSeconds { get; private set; }
+        private readonly double passUT;
+        private readonly StationLap lap;
+
+        /// <param name="passUT">When it passes the place the flight met it at.</param>
+        internal TourStation(uint pid, StationLap lap, double lapSeconds, double passUT)
+        {
+            Pid = pid;
+            this.lap = lap;
+            LapSeconds = lapSeconds;
+            this.passUT = passUT;
+        }
+
+        /// <summary>How far it still has to go round to stand where a part turned by <paramref name="turnDeg"/> meets it, as
+        /// degrees of its clock, in (-180, 180]. Pure.</summary>
+        internal double LagDeg(double liveUT, double turnDeg)
+            => OrbitArrivalTurn.Wrap180(lap.ClockDegrees(OrbitArrivalTurn.Wrap180(turnDeg)) - (liveUT - passUT) % LapSeconds / LapSeconds * 360.0);
+
+        /// <summary>True when the two readings of a station differ by so little that a launch meets it either way: what a live
+        /// orbit trembles by must not move the launches found. Pure.</summary>
+        internal bool SameAs(TourStation other, double nowUT)
+            => other != null && Pid == other.Pid && Math.Abs(LapSeconds - other.LapSeconds) <= SameLapShare * LapSeconds
+                && Math.Abs(OrbitArrivalTurn.Wrap180(LagDeg(nowUT, 0.0) - other.LagDeg(nowUT, 0.0))) <= SamePlaceDeg
+                && Math.Abs(OrbitArrivalTurn.Wrap180(LagDeg(nowUT, 90.0) - other.LagDeg(nowUT, 90.0))) <= SamePlaceDeg;
+
+        private const double SameLapShare = 1e-6, SamePlaceDeg = 0.2;
+
+        internal ulong Mix(ulong digest)
+            => ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, (double)Pid), LapSeconds), LagDeg(0.0, 90.0));
     }
 
     /// <summary>
@@ -124,6 +168,7 @@ namespace Parsek.Reaim
         internal const string ReasonEdge = "edge-state";
         internal const string ReasonBody = "body";
         internal const string ReasonTwoGrounds = "two-grounds-in-one-piece";
+        internal const string ReasonStationAndMore = "a-station-and-more-in-one-piece";
         internal const string ReasonStillGround = "ground-that-does-not-turn";
 
         /// <summary>A pass that turned the path by less is left out and the trip aimed as if it had not been
@@ -193,10 +238,10 @@ namespace Parsek.Reaim
         internal bool OneTimeSuitsTheArrival(ITourBodies bodies)
         {
             List<TourTie> ties = Pieces[Pieces.Count - 1].Ties;
-            if (ties.TrueForAll(tie => tie.Ground))
+            if (ties.TrueForAll(tie => tie.IsExact))
                 return true;
             TourBody body = bodies.Find(ties[0].Body);
-            return ties.TrueForAll(tie => tie.Body == body.Name) && body.StandsAlikeAllRound
+            return ties.TrueForAll(tie => tie.Body == body.Name && tie.Station == null) && body.StandsAlikeAllRound
                 && (ties.TrueForAll(tie => !tie.Ground) || Math.Abs(body.DaySeconds - body.LapSeconds) < LockedShare * body.LapSeconds);
         }
 
@@ -248,7 +293,7 @@ namespace Parsek.Reaim
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason,
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool, bool> alone = null,
-            Func<string, double, bool> leftThere = null)
+            Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null)
         {
             var segments = new List<OrbitSegment>();
             for (int i = 0; recorded != null && i < recorded.Count; i++)
@@ -342,7 +387,7 @@ namespace Parsek.Reaim
                         pieces.Add(part);
                         // The laps of the stay itself are the launch's to leave out.
                         double lapsFromUT = stay != null && !stay.OnTheGround && part.FromUT == stay.AtUT ? stay.UntilUT : part.FromUT;
-                        reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, bodies);
+                        reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, stations, bodies);
                         if (reason != null)
                             return null;
                         // The clock cannot stand at a time a launch leaves out.
@@ -766,7 +811,7 @@ namespace Parsek.Reaim
 
         private static string ReadTiesAndCuts(TourPiece piece, List<OrbitSegment> run, double lapsFromUT,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches,
-            IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, ITourBodies bodies)
+            IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, IReadOnlyList<TourTie> stations, ITourBodies bodies)
         {
             double from = piece.FromUT, until = piece.UntilUT;
             string ground = null;
@@ -782,6 +827,17 @@ namespace Parsek.Reaim
                     return ReasonStillGround;
                 ground = body.Name;
                 piece.Ties.Add(GroundTie(groundTouches[i]));
+            }
+            uint station = 0;
+            for (int i = 0; stations != null && i < stations.Count; i++)
+            {
+                if (!(stations[i].RecordedUT >= from && stations[i].RecordedUT <= until))
+                    continue;
+                // Two things that each want their own time: a wait in between is not built.
+                if (ground != null || station != 0 && station != stations[i].Station.Pid || stations[i].Body != piece.Planet)
+                    return ReasonStationAndMore;
+                station = stations[i].Station.Pid;
+                piece.Ties.Add(stations[i]);
             }
             for (int i = 0; i < run.Count; i++)
                 if (run[i].bodyName != piece.Planet && (i == 0 || run[i - 1].bodyName != run[i].bodyName))

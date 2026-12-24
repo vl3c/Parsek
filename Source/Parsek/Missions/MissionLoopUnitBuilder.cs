@@ -627,6 +627,8 @@ namespace Parsek
 
             else if (launch.Reaim.HasValue)
                 stationApproach = ApproachesBetweenPlanets(request, launch);
+            if (launch.TourDocks != null)
+                stationApproach = ApproachesOfTheTour(request, launch);
 
             // 7h. Departure turn (OrbitDepartureTurn): decided after ApplyReaim has settled every
             //     arrival hold, so no hold-room check reads a launch hold this turn would switch on.

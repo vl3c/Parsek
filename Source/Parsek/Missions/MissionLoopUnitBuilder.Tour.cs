@@ -17,7 +17,8 @@ namespace Parsek
         /// <summary>
         /// Times and draws the launches of a tour: every part near a planet turned as a whole, the arcs round the Sun aimed
         /// anew. Not for a flight from one planet to another and no further, unless a weak pass is left out of it, it flew an open path between
-        /// them, or it passes a moon on its way out and all fits at its end; and not for one that docks with a station: nothing here brings the ship to the live one.
+        /// them, or it passes a moon on its way out and all fits at its end; and not for one that meets a station it cannot be timed to
+        /// (<see cref="ReadTourStations"/>).
         /// </summary>
         internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch)
         {
@@ -25,10 +26,16 @@ namespace Parsek
                 return DeclineEarlierRun;
             if (request.ForceFaithful)
                 return LaunchRefusals.ForcedFaithful;
-            if (request.HasDestinationStation || request.OriginRead || request.StationLock.HaveCandidate || request.LeavesDockedTimeOut)
+            string untimed = ReadTourStations(request, out List<TourTie> stations, out List<StationLockResult> docks);
+            if (untimed != null)
+            {
+                if (!SuppressLogging)
+                    ParsekLog.VerboseRateLimited("Mission", "tour-station|" + request.Mission.Id + untimed,
+                        $"MissionLoopUnit: mission='{request.Mission.Name}' its station is not timed past other planets: {untimed}", 60.0);
                 return LaunchRefusals.MeetsAStation;
+            }
             MissionTour tour = MissionTour.Read(MissionThroughLineBuilder.Build(request.Structure), request.Committed,
-                request.MemberWindowByIndex, request.Bodies as ITourBodies, request.SpanStartUT, request.SpanEndUT, out string reason);
+                request.MemberWindowByIndex, request.Bodies as ITourBodies, request.SpanStartUT, request.SpanEndUT, out string reason, stations);
             if (tour == null)
                 return reason;
             if (tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc
@@ -38,6 +45,7 @@ namespace Parsek
                 LaunchesOf(tour, request.Mission, request.ReferenceUT), request.ReferenceUT, request.Mission.Name);
             // Nothing is flown before the first launch is found; the schedule says when that is.
             launch.PhaseAnchorUT = request.ReferenceUT;
+            launch.TourDocks = docks.Count > 0 ? docks : null;
             launch.OverlapCadenceSeconds = launch.CadenceSeconds;
             launch.MemberWindows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
             foreach (int index in request.MemberIndices)
@@ -61,7 +69,11 @@ namespace Parsek
             return tourLaunches[digest] = new TourLaunches(tour, referenceUT, spacing);
         }
 
-        internal static void ForgetToursForTesting() => tourLaunches.Clear();
+        internal static void ForgetToursForTesting()
+        {
+            tourLaunches.Clear();
+            tourStations.Clear();
+        }
 
         private static void LogTour(in LaunchPlanRequest request, MissionTour tour)
         {

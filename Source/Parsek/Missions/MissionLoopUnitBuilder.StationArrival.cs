@@ -168,7 +168,7 @@ namespace Parsek
             {
                 approaches = AddLaterApproach(
                     null, request.TargetStation, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
-                GuideOntoTheStation(approaches, request);
+                GuideOntoTheStation(approaches, request.TargetStation, request);
             }
             MissionTrip trip = launch.ReaimSchedule?.MoonLaunch?.Station != null
                 ? request.Trip ?? request.ReadTrip?.FromFirstStation() : null;
@@ -177,11 +177,11 @@ namespace Parsek
                     approaches, trip, false, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
         }
 
-        private static void GuideOntoTheStation(LoopStationApproachPlan approach, in LaunchPlanRequest request)
+        private static void GuideOntoTheStation(
+            LoopStationApproachPlan approach, in StationLockResult read, in LaunchPlanRequest request)
         {
             if (approach == null || approach.Mode != StationApproachMode.TimingOnly || approach.AsRecorded)
                 return;
-            StationLockResult read = request.TargetStation;
             var geometry = (IStationGeometrySource)request.Bodies;
             StationLiveOrbit live = geometry.ReadStationOrbit(read.Candidate.StationPid, read.Candidate.StationGuid);
             bool guided = live.Found && StationApproachGuide.TryApply(

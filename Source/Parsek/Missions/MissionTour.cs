@@ -63,7 +63,7 @@ namespace Parsek
         internal static MissionTour Read(
             MissionThroughLineView view, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason)
+            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations = null)
         {
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
@@ -102,7 +102,7 @@ namespace Parsek
             List<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = StandsOf(line, committed, windows);
             TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands,
                 (from, until, maySomethingStand) => IsAlone(line, committed, windows, from, until, maySomethingStand),
-                (planet, from) => StaysAt(planet, from, others, committed, windows, known));
+                (planet, from) => StaysAt(planet, from, others, committed, windows, known), stations);
             if (plan == null)
                 return null;
             foreach (Leg other in others)
@@ -115,7 +115,7 @@ namespace Parsek
             var tour = new MissionTour
             {
                 Plan = plan, Bodies = known, Line = line.ConvertAll(leg => leg.Index), legs = line,
-                Digest = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT),
+                Digest = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT, stations),
                 drawn = drawn,
             };
             var members = new List<int>(windows.Keys);
@@ -131,7 +131,8 @@ namespace Parsek
         }
 
         private static ulong DigestOf(TourPlan plan, List<OrbitSegment> orbits, List<KeyValuePair<string, double>> ground,
-            List<KeyValuePair<string, double>> moons, List<Leg> line, double spanStartUT, double spanEndUT)
+            List<KeyValuePair<string, double>> moons, List<Leg> line, double spanStartUT, double spanEndUT,
+            IReadOnlyList<TourTie> stations)
         {
             ulong h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.OffsetBasis, spanStartUT), spanEndUT);
             foreach (OrbitSegment s in orbits)
@@ -141,6 +142,8 @@ namespace Parsek
             h = ReaimWindowDigest.Mix(h, ground.Count);
             foreach (KeyValuePair<string, double> met in moons)
                 h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, met.Key), met.Value);
+            for (int i = 0; stations != null && i < stations.Count; i++)
+                h = stations[i].Station.Mix(ReaimWindowDigest.Mix(h, stations[i].RecordedUT));
             // What the other ships do in it decides whether a stay may be made longer and a weak pass left out.
             h = ReaimWindowDigest.Mix(h, plan.LeftOut.Count);
             h = ReaimWindowDigest.Mix(h, plan.LowOrbit?.LeaveUT ?? 0.0);

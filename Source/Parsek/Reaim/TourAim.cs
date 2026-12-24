@@ -556,7 +556,7 @@ namespace Parsek.Reaim
             if (Plan.LowOrbit == null || Plan.LowOrbit.WholeLaps)
                 return true;
             double ground = 2.0 * Math.PI / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds;
-            double behind = GroundLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]) * Math.PI / 180.0;
+            double behind = ExactLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]) * Math.PI / 180.0;
             // A launch at the very time needs none.
             bool waits = Plan.LowOrbit.TryWaitOutTurn(behind, ground, StayRoundsSeconds, out double further, out aim.LowOrbit);
             aim.LowOrbitDeg = further * 180.0 / Math.PI;
@@ -569,7 +569,7 @@ namespace Parsek.Reaim
         /// </summary>
         internal double SiteOffDeg(TourAim aim, ref int laps)
         {
-            double behind = GroundLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]);
+            double behind = ExactLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]);
             double perLap = 360.0 * Plan.LowOrbit.LapSeconds / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds;
             if (laps >= 0)
                 return Wrap180(behind + laps * perLap);
@@ -592,13 +592,15 @@ namespace Parsek.Reaim
             : Plan.LowOrbit.MostSeconds(2.0 * Math.PI / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds);
 
         /// <summary>
-        /// How far the ground of a tie is from where the turned piece needs it, degrees, positive when it has not
+        /// How far the ground or the station of a tie is from where the turned piece needs it, degrees, positive when it has not
         /// come round far enough yet.
         /// </summary>
-        internal double GroundLagDeg(int piece, in TourTie tie, double anchorUT, double turnDeg)
+        internal double ExactLagDeg(int piece, in TourTie tie, double anchorUT, double turnDeg)
         {
             TourBody body = Bodies.Find(tie.Body);
             double live = anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT);
+            if (tie.Station != null)
+                return tie.Station.LagDeg(live, turnDeg);
             return Wrap180(turnDeg - (body.GroundAngleDeg(live) - body.GroundAngleDeg(tie.RecordedUT)));
         }
 
@@ -633,7 +635,7 @@ namespace Parsek.Reaim
         {
             double worst = 0.0;
             foreach (TourTie tie in Plan.Pieces[piece].Ties)
-                if (!tie.Ground)
+                if (!tie.IsExact)
                     worst = Math.Max(worst, MoonMissDeg(piece, tie, anchorUT, turnDeg));
             return worst;
         }
