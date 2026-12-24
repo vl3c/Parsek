@@ -4,7 +4,9 @@ id = "FW-39-far-watch-looped-dropped-stage"
 # FW-39: A FAR WATCH OF A STAGE A LOOPED MISSION DROPS MOVES WITH THE STAGE
 # (todo FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END, fixed 2026-12-24; found by lane V3S `2026-12-23_1551`).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. No lane watches a dropped stage: V3S met one by accident, and since then
+# FLOWN ONCE 2026-12-24 (`2026-12-24_0304`), red on a real defect: the clock was right (`loopUT=78.27`), but
+# the watch ended 6 ms after it began, since the stage is no member of the loop itself. Fixed; re-flight
+# owed. No lane watches a dropped stage: V3S met one by accident, and since then
 # `FarWatch tree=` takes a ship first. `FarWatch rec=<recording id>` names any committed recording, a stage
 # too, so nothing new was needed in the seam.
 #

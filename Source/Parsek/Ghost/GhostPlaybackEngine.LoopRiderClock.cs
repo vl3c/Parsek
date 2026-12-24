@@ -60,6 +60,35 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recording whose loop draws <paramref name="index"/>: itself, or the looping parent
+        /// that debris rides (<see cref="TryUpdateLoopSyncedDebris"/>). A watch asks this recording
+        /// whether the loop still draws what it follows. Itself again once the parent loops no more,
+        /// or when the debris came off outside the shown part of the parent's flight.
+        /// </summary>
+        internal int LoopClockOwnerOf(int index, IReadOnlyList<IPlaybackTrajectory> trajectories)
+        {
+            IPlaybackTrajectory traj = trajectories != null && index >= 0 && index < trajectories.Count
+                ? trajectories[index] : null;
+            if (traj == null || currentLoopUnits.IsMember(index) || ShouldLoopPlayback(traj)
+                || !IsRidingLoopingParent(traj, trajectories))
+                return index;
+            int parentIdx = traj.LoopSyncParentIdx;
+            return GhostPlaybackLogic.ShouldSourceDebrisFromUnitSpan(
+                    parentIdx, currentLoopUnits, out GhostPlaybackLogic.LoopUnit unit)
+                && IsRiderOutsideShownParent(unit, parentIdx, trajectories[parentIdx], traj)
+                ? index : parentIdx;
+        }
+
+        /// <summary>True while a loop draws the recording: a mission's, its own, or its parent's.</summary>
+        internal bool IsDrawnByALoop(int index, IReadOnlyList<IPlaybackTrajectory> trajectories)
+        {
+            int owner = LoopClockOwnerOf(index, trajectories);
+            return currentLoopUnits.IsMember(owner)
+                || (trajectories != null && owner >= 0 && owner < trajectories.Count
+                    && trajectories[owner] != null && ShouldLoopPlayback(trajectories[owner]));
+        }
+
+        /// <summary>
         /// True when the debris came off outside the part of the parent member's flight the mission
         /// shows (a trimmed start or end): debris of a segment left out, never drawn.
         /// </summary>

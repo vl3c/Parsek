@@ -439,6 +439,28 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(newest - delivered, route.Stops[0].LastFiredCycleIndex);
         }
 
+        // catches: the same for a route that delivered only its first launch, or none yet: on a clock
+        // that starts later the first launch has no counterpart and the cursor fell back to "none",
+        // so every launch of the new clock since then was owed.
+        [Theory]
+        [InlineData(0, 3)]
+        [InlineData(-1, 4)]
+        public void StampedShorterClock_AFirstLaunchOwesNoMore(int cursor, int owed)
+        {
+            const double oldCadence = 10 * Unreserved;
+            Route route = LoopRoute(cursor);
+            Stamp(route, oldCadence, Anchor - 0.6 * Unreserved);
+            RouteStore.AddRoute(route);
+            Install(UnreservedFlatUnit());
+            double now = Anchor + 3 * oldCadence + 100.0;
+
+            Assert.True(RouteOrchestrator.ReconcileCursorClock(route, UnreservedFlatUnit(), now));
+
+            long newest = RouteOrchestrator.NewestPassedCycleDockIndex(route, UnreservedFlatUnit(), now, out _);
+            Assert.Equal(newest - owed, route.LastObservedLoopCycleIndex);
+            Assert.Equal(newest - owed, route.Stops[0].LastFiredCycleIndex);
+        }
+
         // catches (review of PR #3323, the owes-too-many direction): an unstamped cursor counted
         // on a longer clock (2000 s, cursor 2) is far behind on the 300 s clock the route loads
         // on (window 50 at the first tick). Read verbatim it owes 48 windows (a multi-stop

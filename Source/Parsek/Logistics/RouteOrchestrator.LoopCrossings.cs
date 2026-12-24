@@ -845,7 +845,7 @@ namespace Parsek.Logistics
             {
                 long moved = RouteLoopClock.ConvertCursorBetweenClocks(
                     cursor, fromCadence, fromAnchor, toCadence, toAnchor);
-                return cursor < 0 || moved < 0 || newest < 0 ? moved
+                return newest < 0 || (cursor < 0 && route.CursorSeedPending) ? moved
                     : Math.Max(moved, RouteLoopClock.OldestCursorAfterClockChange(
                         cursor, fromCadence, fromAnchor, unit, firstDockUT, newest, currentUT));
             }

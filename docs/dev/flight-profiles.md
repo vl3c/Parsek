@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 196 |
 | seam-only lanes | 793 |
-| LIVE-PROVEN date in status row | 870 |
-| no LIVE-PROVEN date | 119 |
+| LIVE-PROVEN date in status row | 871 |
+| no LIVE-PROVEN date | 118 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -159,7 +159,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RC | 3 | - | 2 | 1 | - | - | 3 |
 | RCN | 1 | - | 1 | - | - | - | 1 |
 | RCS | 1 | - | 1 | - | - | - | 1 |
-| RDK | 8 | - | - | 8 | - | 5 | 7 |
+| RDK | 8 | - | - | 8 | - | 5 | 8 |
 | REV | 1 | - | - | 1 | - | - | 1 |
 | RF | 32 | - | 3 | 29 | - | 13 | 30 |
 | RFF | 6 | - | - | 6 | - | - | 6 |
@@ -490,7 +490,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 684 | 162 | 612 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +139 |
+| Kerbin | 684 | 162 | 613 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +139 |
 | Mun | 106 | 16 | 96 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +26 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 4 | 1 | 2 | V 3, B 1 |
@@ -1586,7 +1586,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FW-36-icon-menu-watch | operator | refly-a-recorded | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-13 |
 | FW-37-watch-hold-end-orbit-and-limit | operator | eva2-lko-crewed | seam | Kerbin | reload, save, warp, time-jump +2 | - | LIVE-PROVEN 2026-12-22 |
 | FW-38-far-watch-clamped-pad-rocket | operator | mun-landing-recorded | seam | Kerbin, Mun | warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
-| FW-39-far-watch-looped-dropped-stage | operator | bdock-relative-recorded | seam | Kerbin | warp | - | stock-minimal, bdock-relative-recorded; n... |
+| FW-39-far-watch-looped-dropped-stage | operator | bdock-relative-recorded | seam | Kerbin | warp | - | stock-minimal, bdock-relative-recorded; f... |
 | FW-4-far-watch-forced-return | operator | kerbin-splashdown-pod-suborbital | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-29 |
 | FW-5-far-watch-mun-from-the-map | operator | mun-orbit-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-11-29 |
 | FW-6-far-watch-mun-landing-terrain | operator | mun-landing-recorded | seam | Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-11-29 |
@@ -2367,7 +2367,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RDK-4-station-flown-redock-record | operator | station-pair-rcs-lko | station_pair_dock | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-22 |
 | RDK-5-origin-redock-route | operator | bdock-origin-redock-recorded | seam | Kerbin | save, time-jump | - | LIVE-PROVEN 2026-12-23 |
 | RDK-6-station-flown-redock-route | operator | bdock-station-flown-recorded | seam | Kerbin | save, time-jump | - | LIVE-PROVEN 2026-12-23 |
-| RDK-7-split-stay-eva-undock | operator | bdock-second-dock-recorded | d5_redock | Kerbin | - | - | stock-minimal, bdock-second-dock-recorded... |
+| RDK-7-split-stay-eva-undock | operator | bdock-second-dock-recorded | d5_redock | Kerbin | - | - | LIVE-PROVEN 2026-12-24 |
 
 ### REV (1)
 

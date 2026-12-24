@@ -35,11 +35,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Seen: the lane's watch took the dropped stage #3 of the loop; the follow read its clock as the game's (`playbackUT=169166328.84 endUT=66368967.29`) and held it at its end from the first tick, while the ghost flew on.
 - Cause: `WatchModeController.ResolveWatchPlaybackUT` knew a mission member's clock and a recording's own loop. A dropped stage has neither: the engine draws it on its parent's clock (`TryUpdateLoopSyncedDebris`). The near watch's entry sync and the W list's body test read the same wrong clock.
 - Fix: `GhostPlaybackEngine.TryResolveLoopRiderPlaybackUT` (`GhostPlaybackEngine.LoopRiderClock.cs`), built from the helpers the renderer now shares (shown part of the parent, copies per launch, span clock, fall after the mission's end); the ghost census asks it too and lost its own copy of the rule. Tests `FarWatchLoopedDebrisClockTests` compare it with the UT the renderer draws, on `duna3-landing-stock` too.
-- Reach: corrected 2026-12-24. The Recordings row's W button is off for a dropped stage (`RecordingsTableUI.IsWatchButtonEnabled`) and the W cycle passes over one, so the far watch reaches it only through the lanes' `FarWatch op=start rec=<recording id>`. Lane `FW-39-far-watch-looped-dropped-stage` (authored 2026-12-24, first flight owed) uses it on the booster of a looped launch, `bdock-relative-recorded`.
+- Second half, found by FW-39's first flight (`2026-12-24_0304`): the watch ended 6 ms after it began (`left the loop unit`), because the two places that ask whether a watched row still loops looked at the stage, which is never a member. Both now ask `GhostPlaybackEngine.LoopClockOwnerOf` / `IsDrawnByALoop`: the looping parent answers for its stage, and the watch still ends when the parent leaves the loop.
+- Reach: corrected 2026-12-24. The Recordings row's W button is off for a dropped stage (`RecordingsTableUI.IsWatchButtonEnabled`) and the W cycle passes over one, so the far watch reaches it only through the lanes' `FarWatch op=start rec=<recording id>`. Lane `FW-39-far-watch-looped-dropped-stage` (flown once, green flight owed) uses it on the booster of a looped launch, `bdock-relative-recorded`.
 
 ---
 
-## ~~ROUTE-GROUND-PAUSE-PER-DOCK: a ground stop with several docks waits 10 s at every dock, not once~~ [FILED 2026-12-23; BUILT 2026-12-24, branch `local/pause`; supply routes and looped missions, low; no flight yet]
+## ~~ROUTE-GROUND-PAUSE-PER-DOCK: a ground stop with several docks waits 10 s at every dock, not once~~ [FILED 2026-12-23; BUILT 2026-12-24, PR #3617; supply routes and looped missions, low; no flight yet]
 
 - Owner ruling 2026-12-19 (card): the pause of about 10 s comes once per ground stop (visit), not per dock. Step 2 of instant docks was built per dock, so a stop with three docks took about 30 s.
 - ~~Fix:~~ `GroundDockPause.SecondsPerStop` (was `SecondsPerDock`) and `GroundDockPause.Stops`, read by loops (`MissionStayCuts`) and routes (`RouteStayCuts`): the stop's first dock keeps the 10 s, because the cargo arrives there; a first dock shorter than that leaves the rest to the next one; every later dock keeps 0.5 s (`TouchSeconds`). Not zero: a recording of a docked half ends or starts up to 0.06 s beside the dock or undock, and a cut may not run into it. The flight between the docks plays as recorded.
@@ -234,7 +235,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - Proof: tests `MIS-1`, `MIS-2` (fixture `refly-split-crewed-merged`).
 - Fix: one filter step, `MissionCountingFlight`, built from the raw structure and the merged supersede rows (the predicate playback hides by; a running Re-Fly has no row, so it changes nothing before its merge). The loop takes its members and riders from it and is timed by it, and the rows of a looping tree are in `BuildSignature` (a tree no row touches keeps its signature). The Missions tab, the Log and the digest read the same step and show one `Flown again from here` where the new attempt starts. `MissionStructureBuilder.Build` and every interval key stay raw, so saved unticked boxes and route keys keep their meaning. A probe or lander that left the replaced attempt and was not flown again stays in the mission.
 - Routes: a route whose loop gets a shorter interval this way owes no launch the new clock would have flown since its last delivery (`RouteLoopClock.OldestCursorAfterClockChange`; before it, such a route was paid for all of them at once on the first load).
-- Tests: `MissionCountingFlightTests`, `MissionReflownFixtureTests`. Lane `LX-3-loop-after-merged-refly` (authored 2026-12-24 on `refly-split-crewed-merged`, first flight owed) plays one loop run past the re-flight; `ReflightLoopLaneSpecTests` checks its numbers and patterns against the real loop unit.
+- Tests: `MissionCountingFlightTests`, `MissionReflownFixtureTests`. Lane `LX-3-loop-after-merged-refly` (authored 2026-12-24 on `refly-split-crewed-merged`, green flight owed) plays one loop run past the re-flight; `ReflightLoopLaneSpecTests` checks its numbers and patterns against the real loop unit.
 - Left: `LOOP-PARTNER-REFLOWN-NOT-FOLLOWED`.
 
 ---
@@ -267,13 +268,12 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 
 ---
 
-## ~~ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED~~: a dock whose stay an EVA or another departure split never got its undock recorded, so the flight could not become a route [FILED 2026-12-22 with ROUTE-SPLIT-STAY-FREE-CARGO; FIXED 2026-12-24, xUnit `RouteSplitStayTests`, lane RDK-7 flown once, red on its own pattern; logistics, medium]
+## ~~ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED~~: a dock whose stay an EVA or another departure split never got its undock recorded, so the flight could not become a route [FILED 2026-12-22 with ROUTE-SPLIT-STAY-FREE-CARGO; FIXED 2026-12-24, xUnit `RouteSplitStayTests`, lane RDK-7 green `2026-12-24_0300`; logistics, medium]
 
 - Cause as filed: the window sits on the dock's merged recording, and only the recording that ends at the undock was looked at. After an EVA, a boarding or another ship's undock that is a later one with no window.
 - Fix: `Logistics/RouteSplitStay.cs` walks back from the undock over the branch points to the newest open window whose two part sets it parts and completes that one (rules: `dock-undock-recording-structure.md` 6.2.1). What a ship that left during the stay took with it is no delivery. A part the ship took off the station and released later is not the station: the window stays open unless the other half holds the root part the station had at the dock. The origin bind of a run that starts docked reads the same window, so a delivery at a split stop names no false origin. The analysis, the harvest start and the middle-stop drawing read a window whose undock lies past its recording's end.
 - Still refused, each with a log line: a window whose recording is already committed, a window behind a later dock (a third ship docked during the stay), a part that could hold cargo and left unrecorded, and every flight recorded before the fix. The undock of a ship nobody flies is ROUTE-BACKGROUND-UNDOCK-NOT-READ.
 - For the owner: a landed split stay is played as recorded and not cut to 10 seconds (`split-stay`); no rule covers it.
-- Owed: a green flight of RDK-7 (`2026-12-24_0216` matched every required line).
 
 ---
 

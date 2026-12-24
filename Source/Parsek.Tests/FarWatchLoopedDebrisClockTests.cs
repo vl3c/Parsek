@@ -139,6 +139,32 @@ namespace Parsek.Tests
             return probe.DrawnUT;
         }
 
+        // ---- whose loop the watch asks ----
+
+        // catches: a watch of a dropped stage ended a few milliseconds after it began, because the
+        // stage itself is no member of the mission loop (lane FW-39, 2026-12-24_0304). It must still
+        // end when the ship leaves the loop.
+        [Fact]
+        public void AWatchedStage_IsDrawnByItsShipsLoop_UntilTheShipLeavesIt()
+        {
+            Recording ship = Row("ship", SpanStart, SpanEnd);
+            Commit(ship, Row("stage", DropUT, DebrisEnd, Ship), Row("other", DropUT, DebrisEnd));
+            var rows = RecordingStore.CommittedRecordings;
+            LoopTheShip(2000);
+            Assert.Equal(Ship, engine.LoopClockOwnerOf(Stage, rows));
+            Assert.Equal(Ship, engine.LoopClockOwnerOf(Ship, rows));
+            Assert.True(engine.IsDrawnByALoop(Stage, rows));
+            Assert.False(engine.IsDrawnByALoop(2, rows));
+
+            LoopTheShip(2000, shownStart: DropUT + 50); // the drop is trimmed off
+            Assert.Equal(Stage, engine.LoopClockOwnerOf(Stage, rows));
+            Assert.False(engine.IsDrawnByALoop(Stage, rows));
+
+            engine.SetLoopUnits(GhostPlaybackLogic.LoopUnitSet.Empty);
+            Assert.False(engine.IsDrawnByALoop(Stage, rows));
+            Assert.False(engine.IsDrawnByALoop(-1, rows));
+        }
+
         // ---- one launch at a time ----
 
         [Theory]

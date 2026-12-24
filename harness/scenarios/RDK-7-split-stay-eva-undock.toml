@@ -3,8 +3,8 @@
 # UNDOCK (todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED; before it the dock's window stayed
 # open and the flight was refused as a route).
 #
-# FLOWN ONCE 2026-12-24 (`2026-12-24_0216`), red on this spec's own forbidden pattern: it also
-# caught the mission's first undock, which leaves the fixture's committed window open by design.
+# LIVE-PROVEN 2026-12-24 (`2026-12-24_0300`, 143 s). The first flight (`2026-12-24_0216`)
+# was red on this spec's own forbidden pattern: it also caught the mission's first undock, which leaves the fixture's committed window open by design.
 # Every required pattern matched; 40 recordings. The pattern now starts at the redock.
 #
 # THE HOST AND THE DOCK: SD-1's. `bdock-second-dock-recorded` boots on the docked Station +
@@ -40,7 +40,7 @@ tier = "operator"
 description = "RDK-7 (todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED): SD-1's docked pair is undocked and docked together again, Bob goes out and boards the Station again, 50 LiquidFuel go to the other half and the pair undocks; the dock's cargo window, three recordings back, must be completed with that undock's time and cargo."
 instanceProfile = "stock-minimal"
 tags = ["RDK-7", "dock", "undock", "redock", "eva", "board", "logistics", "route-proof", "mechjeb",
-        "kerbin", "sandbox", "pending-flight"]
+        "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-second-dock-recorded"

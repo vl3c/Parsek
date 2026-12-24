@@ -4,8 +4,10 @@ id = "LX-3-loop-after-merged-refly"
 # LX-3: A MISSION LOOPED AFTER ITS RE-FLY WAS MERGED IS TIMED BY AND SHOWS THE FLIGHT THAT COUNTS
 # (todo LOOP-TIMED-FROM-REPLACED-ATTEMPT, fixed 2026-12-24 by `MissionCountingFlight`).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. No lane loops a mission after its Re-Fly merged: RF-13 merges one
-# and does not loop it, FXR-1 re-flies this host's ship and does not loop it.
+# FLOWN ONCE 2026-12-24 (`2026-12-24_0302`), red on this spec's own last census pattern: the new attempt
+# was drawn until L + 110 and then left the drawing range of the pad at L + 113, so no `drawn` row came after
+# the mark. The pattern takes the row out of range too.
+# No lane loops a mission after its Re-Fly merged: RF-13 merges one and does not loop it, FXR-1 re-flies this host's ship and does not loop it.
 #
 # HOST: `refly-split-crewed-merged`, a recorded flight (RF-13's produced save, clock UT 314.1). Kerbal X
 # leaves the pad at 29.92, drops six boosters from 60.88 and its probe at 117.96. The first attempt after
@@ -22,8 +24,9 @@ id = "LX-3-loop-after-merged-refly"
 #   1. The loop leaves the lost attempt out: `leaves out replaced=1 for reflights=1`, four members, one
 #      skipped. Before the fix: no such line, five members. The span (29.92 to 313.54, 283.62 s) is pinned as
 #      computed; it does not tell the two apart here, because the new attempt is the longer one.
-#   2. The new attempt's ghost is drawn both while the lost one would be up (L + 91 to 106) and after the
-#      moment it was lost (L + 111 to 125), and the lost one's ghost is never drawn.
+#   2. The new attempt's ghost is drawn while the lost one would be up (L + 91 to 106), and is still played
+#      after the moment it was lost (L + 111 to 125; there it flies out of range, `hidden:-:distance`). The
+#      lost one's ghost is never drawn.
 #   3. The mission's Log has one `Launch` and one `Flown again from here`.
 # WHAT IT DOES NOT PROVE: a loop that starts too late because the lost attempt was the longest part (this
 # host's was not; xUnit MIS-1 holds it), nor the summary line of the Missions tab (xUnit
@@ -38,7 +41,7 @@ id = "LX-3-loop-after-merged-refly"
 #   10 no canopy.
 # =====================================================================================
 tier = "operator"
-description = "On refly-split-crewed-merged (a Kerbal X whose lost attempt was flown again and merged) the mission is looped from a Jumping Flea on the pad. Gates that the loop leaves the lost attempt out, that the new attempt's ghost is drawn past the point of the re-flight and the lost one's never, and that the mission's Log has one Launch and one 'Flown again from here' row."
+description = "On refly-split-crewed-merged (a Kerbal X whose lost attempt was flown again and merged) the mission is looped from a Jumping Flea on the pad. Gates that the loop leaves the lost attempt out, that the new attempt's ghost is drawn past the point of the re-flight, still played past the loss, and the lost one's never, and that the mission's Log has one Launch and one 'Flown again from here' row."
 instanceProfile = "stock-minimal"
 tags = ["LX-3", "player-loop", "loop-playback", "re-fly", "supersede", "missions-window", "structure-list", "kerbin", "sandbox", "editor-route",
         "pending-flight"]
@@ -103,10 +106,10 @@ required = [
   "MissionLoopUnit: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 leaves out replaced=1 for reflights=1",
   "MissionLoopUnit: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 members=4 foreignMembers=0 skipped=1 span=\\[29\\.9199[0-9]*,313\\.5400[0-9]*\\] spanDur=283\\.6200[0-9]* unit=Sec cadence=300 overlapCadence=300 overlaps=no ",
   "missionconfig applied: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 loop=True intervalSeconds=300 [^\\r\\n]*unitBuilt=True phaseAnchorUt=[0-9.]+ spanSeconds=283\\.6200[0-9]* ",
-  # 2. The new attempt is drawn while the lost one would be, and after it was lost.
+  # 2. The new attempt is drawn while the lost one would be, and still played after it was lost.
   "\\[GhostCensus\\] name idx=[0-9]+ rec=rec_9249 recId=rec_92498045bde0451ebb7a7a1038a0d06c debris=F ",
   "(?s)MISSIONMARK label=lx3-both (?:(?!MISSIONMARK label=lx3-both-end ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:rec_9249:drawn:[1-9][0-9]*/[0-9]+/[0-9]+",
-  "(?s)MISSIONMARK label=lx3-past-loss (?:(?!MISSIONMARK label=lx3-done ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:rec_9249:drawn:[1-9][0-9]*/[0-9]+/[0-9]+",
+  "(?s)MISSIONMARK label=lx3-past-loss (?:(?!MISSIONMARK label=lx3-done ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:rec_9249:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
   "MISSIONMARK label=lx3-done ",
 ]
 forbidden = [
