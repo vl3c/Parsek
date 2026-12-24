@@ -1611,6 +1611,7 @@ namespace Parsek
             PlaybackHost.LogReFlySettleActiveVesselPoseIfArmed("late-update", Time.frameCount);
 
             watchMode.UpdateWatchCamera();
+            watchMode.TickCameraTools();
             // After the watch camera is driven: the far watch's camera carry check (7.7).
             farWatch?.SampleCameraCarry();
             // Last: a mode ease or an SOI turn may have written the angles above.
@@ -2080,6 +2081,9 @@ namespace Parsek
 
         void OnVesselSwitchingForFarWatch(Vessel from, Vessel to)
         {
+            // First: the hand-over reads stock's own camera.
+            if (CameraDrone.Is(from) || CameraDrone.Is(to))
+                watchMode?.ReleaseCameraTools("vessel-switch");
             farWatch?.OnVesselSwitching(from, to);
         }
 
@@ -2337,6 +2341,11 @@ namespace Parsek
         /// <summary>A near or far watch drives the flight camera: no other mod may take it.</summary>
         internal bool HoldsFlightCameraForWatch => (watchMode != null && watchMode.IsWatchingGhost) || IsFarWatchRunningForWatch;
         internal void ReleaseShipHullCameraForFarWatch() => watchMode.ReleaseShipHullCamera("far-watch-start");
+        internal void ReleaseCameraToolsForFarWatch() => watchMode.ReleaseCameraTools("far-watch-start");
+        internal bool PressCameraToolsForSeam(string what, out string answer) => watchMode.PressCameraToolsForSeam(what, out answer);
+        /// <summary>Camera Tools' camera starts or ends during a watch (its two patched entry points).</summary>
+        internal void OnCameraToolsStarting() => watchMode.OnCameraToolsStarting();
+        internal void OnCameraToolsReverted() { if (!sceneChangeInProgress) watchMode.OnCameraToolsReverted(); }
         /// <summary>The watched ship's chosen mounted camera, for the seam's vkey probe.</summary>
         internal void ReadMountedCameraForSeam(out string name, out int index, out int count) => watchMode.ReadMountedCameraForSeam(out name, out index, out count);
         internal bool TryTurnCabinHeadForSeam(string direction, out float pitch, out float yaw) => watchMode.TryTurnCabinHeadForSeam(direction, out pitch, out yaw);

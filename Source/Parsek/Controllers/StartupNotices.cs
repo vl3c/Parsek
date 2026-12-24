@@ -61,6 +61,7 @@ namespace Parsek
             (new[] { "Rewatch", "MainMenuLoadRewatch" }, "mission rewatch"),
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),
             (new[] { "Hullcam" }, "HullcamVDS Continued cameras while watching"),
+            (new[] { "CameraTools" }, "Camera Tools Continued while watching"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
         };

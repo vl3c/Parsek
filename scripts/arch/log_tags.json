@@ -363,6 +363,18 @@
    },
    "sites": 244
   },
+  "CameraTools": {
+   "levels": {
+    "INFO": 6,
+    "VERBOSE": 1,
+    "WARN": 3
+   },
+   "modules": {
+    "Controllers": 8,
+    "Patches": 2
+   },
+   "sites": 10
+  },
   "CareerSettings": {
    "levels": {
     "INFO": 5,
@@ -4398,7 +4410,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13113,
-  "tags": 374
+  "sites": 13123,
+  "tags": 375
  }
 }

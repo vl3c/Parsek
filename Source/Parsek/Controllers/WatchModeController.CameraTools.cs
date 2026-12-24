@@ -1,0 +1,332 @@
+using System;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// Camera Tools Continued in a far watch and a Mission Rewatch (owner decision 2026-12-24,
+    /// docs/dev/design-far-watch.md 7.10). The mod films the active vessel, which is there the
+    /// camera drone on the watched ship. What is left to do here: the camera's place is taken from
+    /// the replayed ship, and a camera standing in the world is held by the planet, because the
+    /// mod cannot see the drone's shifts of the scene's origin
+    /// (<c>FarWatchController.RecentreOriginOnDrone</c>).
+    /// </summary>
+    internal partial class WatchModeController
+    {
+        private readonly CameraToolsBridge cameraTools = CameraToolsBridge.Shared;
+
+        private bool toolsOn;
+        private CameraToolsMode toolsMode;
+        // A camera standing in the world: the ship's centre (stationary) or the mod's anchor
+        // (ground path) from the planet's centre at the last picture.
+        private bool toolsStandingHeld;
+        private CelestialBody toolsBody;
+        private Vector3d toolsFromPlanet;
+        private double toolsHeldUT;
+        // The camera from the ship when it was put there, for the next lap or the next ship.
+        private bool toolsPlaceKnown;
+        private Vector3 toolsPlaceFromShip;
+        // Where a stationary camera was put, from the planet's centre in the scene's axes. They turn
+        // with the planet low down and stand still high up, and the mod's camera with them.
+        private Vector3d toolsPlaceFromPlanet;
+        private float toolsLowestShipM;
+
+        /// <summary>
+        /// The mod gives stock's camera back before a watch starts and before the active vessel
+        /// changes to or from the drone, so every camera hand-over reads stock's own camera.
+        /// </summary>
+        internal void ReleaseCameraTools(string context)
+        {
+            ReleaseCameraToolsCore(cameraTools, context);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ReleaseCameraToolsCore(CameraToolsBridge bridge, string context)
+        {
+            bridge.Release(context);
+        }
+
+        /// <summary>The mod's camera is about to start on the drone.</summary>
+        internal void OnCameraToolsStarting()
+        {
+            DropMountedCamera("camera-tools");
+            EnsureCameraToolsFrameHook();
+            Vessel drone = FlightGlobals.ActiveVessel;
+            // An aim at the player's own ship from before the watch is meant for the ship on screen.
+            Part aim = cameraTools.AimPart;
+            if (aim != null && aim.vessel != drone && drone != null)
+                cameraTools.AimPart = drone.rootPart;
+            GhostPlaybackState state = FindWatchedGhostState();
+            // The mod's automatic fly-by stands clear by the ship's size; the drone is one part.
+            cameraTools.ShipRadius = WatchedShipRadius(state);
+            toolsStandingHeld = false;
+            toolsPlaceKnown = false;
+        }
+
+        /// <summary>
+        /// The mod gave the camera back by pointing it at the active vessel. The watch camera goes
+        /// on round the watched ship.
+        /// </summary>
+        internal void OnCameraToolsReverted()
+        {
+            GhostPlaybackState state = FindWatchedGhostState();
+            FlightCamera camera = FlightCamera.fetch;
+            Transform target = state == null ? null
+                : GetWatchTarget(state.cameraPivot) ?? (state.ghost != null ? state.ghost.transform : null);
+            if (camera == null || target == null) return;
+            AimCameraAtGhostTarget(camera, target, "camera-tools-off");
+            camera.pivotTranslateSharpness = 0f;
+        }
+
+        /// <summary>For the seam: the mod's keys, with its window's fly-by and aim buttons.</summary>
+        internal bool PressCameraToolsForSeam(string what, out string answer)
+        {
+            bool known = cameraTools.PressForSeam(what, FlightGlobals.ActiveVessel);
+            answer = cameraTools.IsActive ? "on" : "off";
+            return known;
+        }
+
+        /// <summary>V while the mod's camera shows: back to the watch view under it.</summary>
+        private bool TryLeaveCameraTools()
+        {
+            if (!toolsOn) return false;
+            ReleaseCameraTools("v-key");
+            ParsekLog.ScreenMessage(currentCameraMode == WatchCameraMode.HorizonLocked
+                ? "Camera: Horizon Locked" : "Camera: Free", 2f);
+            return true;
+        }
+
+        /// <summary>
+        /// The object the watch camera is driven by. Stock's camera hangs under stock's pivot,
+        /// except while Camera Tools holds it under its own anchor; the pivot is then still the
+        /// one to drive, so the watch view is in place when the mod lets go.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private Transform WatchCameraParent(FlightCamera camera)
+        {
+            if (camera == null) return null;
+            return toolsOn ? camera.GetPivot() : camera.transform.parent;
+        }
+
+        private void EnsureCameraToolsFrameHook()
+        {
+            if (host == null) return;
+            GameObject owner = host.gameObject;
+            if (owner.GetComponent<CameraToolsFrameStart>() == null)
+                owner.AddComponent<CameraToolsFrameStart>().Run = HoldCameraToolsBeforeItsStep;
+        }
+
+        /// <summary>
+        /// Before the mod's own step of the frame: the ship's movement since the last picture is
+        /// read against the planet and a standing camera is left behind by it. Any origin shift
+        /// since then, and the mod's own correction for the shifts it did see, are replaced by that.
+        /// </summary>
+        private void HoldCameraToolsBeforeItsStep()
+        {
+            if (!toolsStandingHeld) return;
+            Vessel drone = FlightGlobals.ActiveVessel;
+            if (watchedRecordingIndex < 0 || !cameraTools.IsActive || !CameraDrone.Is(drone) || toolsBody == null
+                || !IsCameraToolsHolding())
+            {
+                toolsStandingHeld = false;
+                return;
+            }
+            CameraToolsMode mode = cameraTools.Mode;
+            if (mode != toolsMode)
+            {
+                toolsStandingHeld = false;
+                return;
+            }
+            double ut = Planetarium.GetUniversalTime();
+            double elapsed = ut - toolsHeldUT;
+            Vector3d drift = mode == CameraToolsMode.Stationary ? CameraToolsDrift(drone, ut, elapsed) : Vector3d.zero;
+            Vector3d held = CameraToolsRules.StandingPoint(toolsBody.position, toolsFromPlanet, drift);
+            if (mode == CameraToolsMode.GroundPath)
+            {
+                Transform anchor = cameraTools.Anchor;
+                if (anchor != null) anchor.position = held;
+                return;
+            }
+            Vector3d centre = drone.CoM;
+            double moved = (centre - held).magnitude;
+            if (CameraToolsRules.IsJump(moved, Math.Max(drone.obt_speed, drone.srfSpeed), elapsed))
+            {
+                ReplaceCameraToolsAfterJump(drone, moved);
+                return;
+            }
+            // The camera is moved here and the mod is told the ship did not move, because its own
+            // step is limited per physics tick.
+            Transform camera = FlightCamera.fetch.transform;
+            camera.position -= (Vector3)CameraToolsRules.StandingStep(centre - held, cameraTools.SpeedLimit, drone.srfSpeed, elapsed);
+            cameraTools.LastShipCentre = centre;
+        }
+
+        /// <summary>The mod's "maintain velocity": the camera flies on as the ship flew when it
+        /// was put there. An orbital velocity loses the scene's turn in the rotating frame.</summary>
+        private Vector3d CameraToolsDrift(Vessel drone, double ut, double elapsed)
+        {
+            if (elapsed <= 0.0 || !cameraTools.KeepsVelocity) return Vector3d.zero;
+            bool orbit = cameraTools.UsesOrbit;
+            Vector3d velocity = orbit
+                ? cameraTools.StartOrbit.getOrbitalVelocityAtUT(ut - 0.5 * elapsed).xzy
+                : cameraTools.StartVelocity;
+            if ((orbit || IsInOrbitForTheMod(drone.situation)) && toolsBody.inverseRotation)
+                velocity -= toolsBody.getRFrmVel(drone.CoM);
+            return velocity * elapsed;
+        }
+
+        // The mod starts from the orbital velocity in these situations, else from the surface one.
+        private static bool IsInOrbitForTheMod(Vessel.Situations situation)
+        {
+            return situation == Vessel.Situations.ORBITING || situation == Vessel.Situations.SUB_ORBITAL
+                || situation == Vessel.Situations.ESCAPING;
+        }
+
+        // The next lap of a loop or a step to another ship: the camera is put by the ship there as
+        // it was put by this one, else it would stand where nothing flies any more.
+        private void ReplaceCameraToolsAfterJump(Vessel drone, double moved)
+        {
+            toolsStandingHeld = false;
+            if (toolsPlaceKnown && FlightCamera.fetch != null)
+            {
+                Vector3 place = drone.CoM + toolsPlaceFromShip;
+                FlightCamera.fetch.transform.position = place;
+                cameraTools.PresetPlace = place;
+            }
+            ParsekLog.Info(CameraToolsBridge.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Camera Tools camera placed again: rec=#{0} movedKm={1:F1}", watchedRecordingIndex, moved / 1000.0));
+            cameraTools.Activate("ship-jump");
+        }
+
+        /// <summary>
+        /// After the ghosts are placed and the watch camera is driven. The drone stands a little
+        /// off the replayed ship, and well above one near the ground, so the picture is taken from
+        /// the replayed ship itself.
+        /// </summary>
+        internal void TickCameraTools()
+        {
+            bool on = watchedRecordingIndex >= 0 && IsCameraToolsHolding();
+            if (on != toolsOn)
+            {
+                toolsOn = on;
+                toolsStandingHeld = false;
+                toolsLowestShipM = float.MaxValue;
+                ParsekLog.Info(CameraToolsBridge.Tag, string.Format(CultureInfo.InvariantCulture,
+                    on ? "Camera Tools films the watched ship: rec=#{0} mode={1}" : "Camera Tools camera over: rec=#{0}",
+                    watchedRecordingIndex, on ? cameraTools.Mode : CameraToolsMode.Stationary));
+            }
+            if (on) DriveCameraTools();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool IsCameraToolsHolding()
+        {
+            if (!cameraTools.IsActive || !CameraDrone.Is(FlightGlobals.ActiveVessel)) return false;
+            Transform anchor = cameraTools.Anchor;
+            return anchor != null && FlightCamera.fetch != null && FlightCamera.fetch.transform.parent == anchor;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void DriveCameraTools()
+        {
+            Vessel drone = FlightGlobals.ActiveVessel;
+            Transform camera = FlightCamera.fetch.transform;
+            Transform anchor = cameraTools.Anchor;
+            GhostPlaybackState state = FindWatchedGhostState();
+            Transform ship = state != null && state.ghost != null && state.ghost.activeInHierarchy ? state.cameraPivot : null;
+            toolsMode = cameraTools.Mode;
+            switch (toolsMode)
+            {
+                case CameraToolsMode.Chase:
+                    if (ship == null) break;
+                    anchor.position = ship.position;
+                    KeepCameraToolsOverGround(camera, drone.mainBody);
+                    break;
+                case CameraToolsMode.Path:
+                    if (ship == null) break;
+                    anchor.SetPositionAndRotation(state.ghost.transform.position, state.ghost.transform.rotation);
+                    break;
+                case CameraToolsMode.Stationary:
+                    Part aim = cameraTools.AimPart;
+                    if (ship != null && aim != null && aim.vessel == drone)
+                        camera.rotation = Quaternion.LookRotation(ship.position - camera.position, camera.up);
+                    break;
+            }
+            if (CameraToolsRules.StandsInTheWorld(toolsMode))
+            {
+                Vector3d held = toolsMode == CameraToolsMode.Stationary ? cameraTools.LastShipCentre : anchor.position;
+                toolsBody = drone.mainBody;
+                toolsFromPlanet = held - toolsBody.position;
+                toolsHeldUT = Planetarium.GetUniversalTime();
+                toolsStandingHeld = true;
+                if (!toolsPlaceKnown)
+                {
+                    toolsPlaceKnown = true;
+                    toolsPlaceFromShip = camera.position - drone.CoM;
+                    toolsPlaceFromPlanet = camera.position - toolsBody.position;
+                }
+            }
+            LogCameraToolsPicture(camera, ship, drone.mainBody);
+        }
+
+        // The mod keeps its chase camera 5 m over the ground from the drone's height, and the
+        // drone stands above a ship near the ground.
+        private static void KeepCameraToolsOverGround(Transform camera, CelestialBody body)
+        {
+            const double Clearance = 5.0;
+            Vector3d at = camera.position;
+            double height = body.GetAltitude(at);
+            if (height > 15000.0 || body.pqsController == null) return;
+            double ground = body.TerrainAltitude(body.GetLatitude(at), body.GetLongitude(at), !body.ocean);
+            if (height < ground + Clearance)
+                camera.position += (Vector3)(FlightGlobals.getUpAxis(body, at) * (ground + Clearance - height));
+        }
+
+        /// <summary>
+        /// What the picture shows, once a second: the camera's distance from the ship, how far off
+        /// the middle of the picture the ship is, and how far a stationary camera strayed from the
+        /// place it was put at (-1 for the other modes).
+        /// </summary>
+        private void LogCameraToolsPicture(Transform camera, Transform ship, CelestialBody body)
+        {
+            float distance = ship != null ? Vector3.Distance(camera.position, ship.position) : -1f;
+            if (distance >= 0f) toolsLowestShipM = Math.Min(toolsLowestShipM, distance);
+            if (!ParsekLog.IsVerboseEnabled) return;
+            Vector3d at = camera.position;
+            double stray = toolsMode == CameraToolsMode.Stationary && toolsPlaceKnown
+                ? (at - body.position - toolsPlaceFromPlanet).magnitude : -1.0;
+            ParsekLog.VerboseRateLimited(CameraToolsBridge.Tag, "picture", string.Format(CultureInfo.InvariantCulture,
+                "Camera Tools picture: rec=#{0} mode={1} ut={2:F2} shipM={3:F1} nearestShipM={4:F1} shipOffDeg={5:F2} strayM={6:F1} altM={7:F1} fov={8:F1}",
+                watchedRecordingIndex, toolsMode, Planetarium.GetUniversalTime(), distance, toolsLowestShipM,
+                ship != null ? Vector3.Angle(camera.forward, ship.position - camera.position) : -1f,
+                stray, body.GetAltitude(at), FlightCamera.fetch.FieldOfView), 1.0);
+        }
+
+        // Half the ship's length as its parts stand, near enough for a fly-by's side distance.
+        private static float WatchedShipRadius(GhostPlaybackState state)
+        {
+            const float PartReach = 1.5f;
+            if (state == null || state.ghost == null || state.cameraPivot == null) return PartReach;
+            Transform parts = GhostVisualBuilder.GetGhostPartContainer(state.ghost.transform);
+            float farthest = 0f;
+            for (int i = 0; parts != null && i < parts.childCount; i++)
+            {
+                Transform part = parts.GetChild(i);
+                if (part.gameObject.activeSelf)
+                    farthest = Math.Max(farthest, Vector3.Distance(part.position, state.cameraPivot.position));
+            }
+            return farthest + PartReach;
+        }
+    }
+
+    /// <summary>Runs ahead of the mod's own <c>Update</c> (order 0), after the frame's physics.</summary>
+    [DefaultExecutionOrder(-9000)]
+    internal sealed class CameraToolsFrameStart : MonoBehaviour
+    {
+        internal Action Run;
+
+        private void Update() { if (Run != null) Run(); }
+    }
+}

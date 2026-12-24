@@ -83,6 +83,9 @@ namespace Parsek.TestCommands
         /// <summary>The head's turn in a cabin (IVA) view, as far as it goes: target up, down, left,
         /// right, or ahead (straight again).</summary>
         Look,
+        /// <summary>Camera Tools Continued's keys: target flyby, chase (its activate key in that
+        /// mode) or end (its revert key).</summary>
+        CameraTools,
         /// <summary>
         /// The mod notice hiding (design 16): stock's own <c>ScreenMessages.PostScreenMessage</c>
         /// with BetterTimeWarp's "Disabling EC Usage" text, then whether stock handed back a
@@ -207,7 +210,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ToValues = { "next", "last" };
         internal static readonly string[] ShowValues = { "open", "close", "toggle" };
         internal static readonly string[] AwaitValues = { "arrive", "start" };
-        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "look", "mod-notice", "science-notice" };
+        internal static readonly string[] CheckValues = { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "look", "cameratools", "mod-notice", "science-notice" };
 
         /// <summary>A gate's answer in the gates probe: greyed with the rewatch's text, greyed for another reason, or open.</summary>
         internal const string GateRewatch = "rewatch";
@@ -238,7 +241,8 @@ namespace Parsek.TestCommands
         internal static bool CheckNeedsTarget(RewatchProbeCheck check)
         {
             return check == RewatchProbeCheck.MapFocus || check == RewatchProbeCheck.MapMenu
-                || check == RewatchProbeCheck.Switch || check == RewatchProbeCheck.Look;
+                || check == RewatchProbeCheck.Switch || check == RewatchProbeCheck.Look
+                || check == RewatchProbeCheck.CameraTools;
         }
 
         /// <summary>Pure: a gate's reason as the probe's token.</summary>
@@ -759,6 +763,7 @@ namespace Parsek.TestCommands
                 case "part-menu-blocked": args.Check = RewatchProbeCheck.PartMenuBlocked; break;
                 case "vkey": args.Check = RewatchProbeCheck.VKey; break;
                 case "look": args.Check = RewatchProbeCheck.Look; break;
+                case "cameratools": args.Check = RewatchProbeCheck.CameraTools; break;
                 case "mod-notice": args.Check = RewatchProbeCheck.ModNotice; break;
                 case "science-notice": args.Check = RewatchProbeCheck.ScienceNotice; break;
                 case "switch": args.Check = RewatchProbeCheck.Switch; break;

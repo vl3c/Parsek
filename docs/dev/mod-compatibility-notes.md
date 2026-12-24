@@ -510,6 +510,19 @@ Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), r
 
 **Status:** xUnit-proven (`WatchMountedCameraTests`), in-game cells `HullcamCameras` (2, FLIGHT, skip without the mod); lanes HUL-1, PP-51 and PP-52 on the `modded-parts` install, green 2026-12-24.
 
+## Camera Tools Continued - video cameras in a Rewatch and a far watch
+Todo CAMERA-TOOLS-IN-WATCH, Camera Tools Continued 1.37.1 (BrettRyland), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.10.
+
+**The mod.** One addon per flight, `CameraTools.CamTools`, films `FlightGlobals.ActiveVessel`. `CameraActivate()` hangs stock's flight camera under an anchor of its own (`cameraParent`) and stops stock's camera; `RevertCamera()` gives it back and aims it at the active vessel, also when the mod is off. A camera whose parent it does not know makes it give up. The stationary camera moves in `Update` by `vessel.CoM - lastVesselCoM`, the chase camera in `FixedUpdate`, a path in either. Its keys are plain `Input` reads, which no KSP lock stops.
+
+**What Parsek reads and writes.** `CameraToolsBridge` finds the members by name: the mode and the path in use, the anchor, `lastVesselCoM`, the aim part, the ship's radius, the preset place, the velocity options, and the two flags that bring the camera back after the map. One missing member keeps the mod off in every watch, with one warning; giving the camera back still works.
+
+**What is patched.** `CameraActivate` and `RevertCamera` (`CameraToolsWatchPatches`, optional: absent mod or renamed method, no patch). Outside a watch both run untouched.
+
+**Not covered.** The mod's random mode picks its camera at each vessel switch, which a watch does not make. Its engine sounds and shake read real vessels near the camera, so a ghost makes none. In normal flight the mod cannot aim at a ghost (owner's choice).
+
+**Status:** xUnit-proven (`CameraToolsWatchTests`; the member names were also checked in the 1.37.1 release DLL). Lane CAM-1 on the `modded-parts` install, authored 2026-12-24, first flight owed.
+
 ## Cockpit mods in the cabin (IVA) view of a Watch
 Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
 

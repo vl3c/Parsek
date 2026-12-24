@@ -14,6 +14,8 @@ Not released yet.
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **V also puts you in the cockpit of a crewed ship you watch, in the first kerbal's seat,** with
   the flight outside the windows and on the navball. (IVA-VIEW-IN-WATCH)
+- **Camera Tools Continued films the ship you watch** in a Mission Rewatch and when you watch a
+  far ship: chase, fly-by and path cameras. (CAMERA-TOOLS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit; a stage that cannot is not drawn. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
