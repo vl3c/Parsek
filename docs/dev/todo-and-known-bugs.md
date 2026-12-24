@@ -397,11 +397,12 @@ Where a ghost has no orbit icon (a small burn or the few samples on the way betw
 
 ---
 
-## LOOP-LANDING-WAIT-MAP-LINE-JUMPS: the map line of a way down moves to its place only when the wait before it ends [FILED 2026-12-24, read from code; map and Tracking Station, visual, low; not built]
+## ~~LOOP-LANDING-WAIT-MAP-LINE-JUMPS~~: the map line of a way down moves to its place only when the wait before it ends [FILED 2026-12-24, read from code; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-43jrfa`, computed, not looked at in the game; map and Tracking Station, visual, low]
 
-- What happens: after changed laps a loop or route ship waits in its last orbit until its landing place is under it. While it waits, map line pieces ahead of it, on the way down, are drawn with the shift the ship has now, so beside the place; when the wait ends they jump onto it. The ship, its orbit and the landing itself are right.
-- Why not built: the shift is read at the replay head for every leg and forward arc (`GhostTrajectoryPolylineRenderer.ResolveLegTurnBackSeconds`, `ResolveLegLoopTurnBack`, `RefreshForwardArcs`), and `TryAnchorLegToConicSeam` ties the first leg to the end of the orbit before it, where the two do not meet until the wait is over.
-- Fix idea: read the shift of a piece that begins in a later `GroundStretch` at that piece's own start (0 there), and leave the seam to the orbit open while the head is before the hold.
+- What happened: after changed laps a loop or route ship waits in its last orbit until its landing place is under it. Until the wait was over, the map line pieces ahead of it, on the way down, were drawn with the shift the ship had then, so beside the place; when the wait ended they jumped onto it.
+- Fix: `GhostPlaybackLogic.ResolvePieceClock` gives the forward pass the instant such a piece is flown at (`LaunchTimings.ExtraSecondsToGroundPiece`: what is left of the wait). The piece's shift, its turn to the seam and the orbits of the way down are read there, so the line stands still in space from the last orbit on.
+- Also fixed: the burn that leaves the last orbit was hung on the place where the recording left that orbit, in and after the wait. As that burn's seam the orbit now turns with the way down (`LoopTurnBack.ForSeamsOf`); the orbit's own line stays as recorded.
+- Tests: `LandingAfterLapsTests.TheLineOfAWayDown_StandsStillFromTheLastOrbitOn`.
 
 ---
 

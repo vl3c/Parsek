@@ -136,7 +136,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 
 | Todo | In short |
 |---|---|
-| ~~`LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING`~~ | BUILT 2026-12-24, not flown: after changed laps the ship waits in its last orbit until its place is under it, on a pass in the recorded direction (`LandingAfterLaps.cs`); a depot left in orbit flies on, a dock in orbit after the landing refuses changed laps; a running route's cursor comes down to the new launch list; a dropped stage that would come down beside its place is not drawn; left: `LOOP-LANDING-WAIT-MAP-LINE-JUMPS` |
+| ~~`LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING`~~ | BUILT 2026-12-24, not flown: after changed laps the ship waits in its last orbit until its place is under it, on a pass in the recorded direction (`LandingAfterLaps.cs`); a depot left in orbit flies on, a dock in orbit after the landing refuses changed laps; a running route's cursor comes down to the new launch list; a dropped stage that would come down beside its place is not drawn; its map line (`LOOP-LANDING-WAIT-MAP-LINE-JUMPS`) fixed the same day |
 | ~~`ROUTE-GROUND-PAUSE-PER-DOCK`~~ | BUILT 2026-12-24: a ground stop with several docks waits 10 s once; no fixture has the shape, its recording lane is described in the todo |
 | ~~`ROUTE-GROUND-SECOND-STATION-NOT-TIMED`~~, ~~`ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS`~~ | fixed 2026-12-24 (step 0b); the recording lane is described in the todo |
 | `ROUTE-LATER-STATIONS-NOT-TIMED` | the fourth place of a run and later ones, and a run that comes back after the next station, are flown as recorded |

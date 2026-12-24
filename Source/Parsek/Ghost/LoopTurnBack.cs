@@ -250,6 +250,20 @@ namespace Parsek
         internal LoopPathTurn ConicTurn(in OrbitSegment segment)
             => PathTurn ?? (segment.startUT >= ConicsTurnFromUT ? LoopPathTurn.WithGround : null);
 
+        /// <summary>
+        /// This placement for the orbits on both sides of a leg that begins at <paramref name="legStartUT"/>:
+        /// on a way down that turns with the ground the orbit before the leg (from
+        /// <paramref name="beforeStartUT"/>) turns too. The ship left that orbit where the wait ended, over
+        /// the place the leg was flown from, not where the recording left it. Pure.
+        /// </summary>
+        internal LoopTurnBack ForSeamsOf(double legStartUT, double beforeStartUT)
+        {
+            LoopTurnBack seams = this;
+            if (legStartUT >= ConicsTurnFromUT && beforeStartUT < ConicsTurnFromUT)
+                seams.ConicsTurnFromUT = beforeStartUT;
+            return seams;
+        }
+
         // Composed once per pid: the positioner asks every frame.
         private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();
 

@@ -336,7 +336,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
         }
 
-        private static string Src(params string[] parts)
+        internal static string Src(params string[] parts)
         {
             var all = new List<string> { RepoRoot(), "Source", "Parsek" };
             all.AddRange(parts);
