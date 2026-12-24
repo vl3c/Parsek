@@ -2485,17 +2485,17 @@
   },
   "Mission": {
    "levels": {
-    "INFO": 45,
+    "INFO": 46,
     "VERBOSE": 64,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 76,
+    "Missions": 77,
     "UI": 44
    },
-   "sites": 124
+   "sites": 125
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2508,16 +2508,16 @@
   },
   "MissionPeriodicity": {
    "levels": {
-    "INFO": 18,
+    "INFO": 20,
     "VERBOSE": 36,
     "WARN": 8
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 60,
+    "Missions": 62,
     "UI": 1
    },
-   "sites": 62
+   "sites": 64
   },
   "MissionRewatchTest": {
    "levels": {
@@ -3339,18 +3339,18 @@
    "helperSites": 5,
    "levels": {
     "ERROR": 12,
-    "INFO": 149,
+    "INFO": 153,
     "VERBOSE": 53,
     "WARN": 88,
     "mixed": 3
    },
    "modules": {
-    "Controllers": 267,
+    "Controllers": 271,
     "Patches": 28,
     "TestCommands": 1,
     "UI": 9
    },
-   "sites": 305
+   "sites": 309
   },
   "RewatchBodyTrace": {
    "levels": {
@@ -4057,14 +4057,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 180,
-    "INFO": 474,
+    "INFO": 475,
     "VERBOSE": 50,
     "WARN": 441
    },
    "modules": {
-    "TestCommands": 1145
+    "TestCommands": 1146
    },
-   "sites": 1145
+   "sites": 1146
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4398,7 +4398,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13105,
+  "sites": 13113,
   "tags": 374
  }
 }
