@@ -190,7 +190,9 @@ ranked. Far Future Technologies has its own section below.
 
 Owner, 2026-12-24: start work on the two rows of part packs and parts with modules of their own, and on
 Far Future Technologies, Kerbal Atomics, Cryo Engines and Cryo Tanks. Trajectories, Chatterer, PlanetShine
-and Lonapse are supported: the owner plays with them and tested them in game (README).
+and Lonapse are supported: the owner plays with them and tested them in game (README). Everything else on
+the three lists waits for a later version, except Minor Planets Expansion (planet plan, rank 1), which was
+started the same day.
 
 | Mods | CKAN downloads | Guess |
 | --- | --- | --- |
