@@ -256,7 +256,16 @@ namespace Parsek
                     : null;
                 arrivalTurnClocks = arrivalOrbitTurnOf != null || launchOrbitTurnOf != null
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
+                Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule)
+                    : MoonLaunch != null ? new MoonLaunches(MoonLaunch, phaseAnchorUT, cadenceSeconds)
+                    : (LaunchTimings)new EvenLaunches();
+                (Launches as EvenLaunches)?.Bind(this);
             }
+
+            /// <summary>When this unit launches, whichever schedule times it. A new reader asks this,
+            /// not <see cref="RelaunchSchedule"/>, <see cref="ReaimSchedule"/> or <see cref="MoonLaunch"/>.
+            /// Runtime-only, never persisted.</summary>
+            internal LaunchTimings Launches { get; }
 
             private readonly MoonWaitClocks moonWaitClocks;
             private readonly MoonTurnClocks moonTurnClocks;
@@ -288,9 +297,6 @@ namespace Parsek
             {
                 if (!LaunchCutVariesByCycle)
                     return LaunchCut;
-                if (MoonLaunch != null)
-                    return MoonLaunch.TryResolveWindow(liveUT - PhaseAnchorUT, out long moonCycle)
-                        ? LaunchCutForCycle(moonCycle) : LaunchCut;
                 long cycle = ResolveReaimWindow(this, liveUT);
                 return cycle < 0 ? LaunchCut : LaunchCutForCycle(cycle);
             }

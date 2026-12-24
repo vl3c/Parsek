@@ -117,7 +117,7 @@ namespace Parsek.Logistics
             bool betweenRunsOnly = unit.RelaunchSchedule != null || launchMoves;
             bool started = RouteLoopClock.TryGetRouteLoopState(
                 unit, currentUT, out double loopUT, out long cycle, out bool inTail);
-            double launchUT = started ? LaunchUT(unit, flat, cycle, currentUT) : double.NaN;
+            double launchUT = started ? LaunchUT(unit, flat, cycle) : double.NaN;
             // Time went back past the remembered launch: the run flying now is another one.
             if (started && flat && !(launchUT >= state.WaitLaunchUT - SameLaunchSeconds))
                 state.WaitLaunchUT = launchUT;
@@ -162,14 +162,9 @@ namespace Parsek.Logistics
         }
 
         // The launch of the run the clock is in, or parked after; NaN on a re-aimed clock.
-        private static double LaunchUT(GhostPlaybackLogic.LoopUnit unit, bool flat, long cycle, double currentUT)
+        private static double LaunchUT(GhostPlaybackLogic.LoopUnit unit, bool flat, long cycle)
         {
-            if (flat)
-                return unit.PhaseAnchorUT + cycle * unit.CadenceSeconds;
-            return unit.RelaunchSchedule != null
-                && unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out double launchUT, out _)
-                ? launchUT
-                : double.NaN;
+            return flat || unit.Launches.IsListed ? unit.Launches.LaunchUT(cycle) : double.NaN;
         }
 
         // The first recorded instant of a run after which a restart at its launch would deliver a

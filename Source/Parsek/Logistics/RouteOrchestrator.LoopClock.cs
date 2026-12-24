@@ -171,19 +171,19 @@ namespace Parsek.Logistics
                 {
                     // Non-uniform launch UTs: resolve through the schedule only
                     // (the flat arithmetic is INVALID for a Scheduled index).
-                    double next = unit.RelaunchSchedule.NextLaunchAfter(nowUT);
+                    double next = unit.Launches.NextLaunchUT(nowUT);
                     if (double.IsNaN(next) || next <= nowUT)
                     {
                         // No launch scheduled yet: the strict station search scans on as time
                         // moves; its next scan is the recheck date.
                         if (double.IsNaN(next)
-                            && unit.RelaunchSchedule.TryGetNoLaunchRecheckUT(nowUT, out double recheckUT))
+                            && unit.Launches.TryGetRecheckUT(nowUT, out double recheckUT, out double searchedUntilUT))
                         {
                             secondsToRecheck = recheckUT - nowUT;
                             ParsekLog.VerboseRateLimited(Tag, "next-window-" + route.Id,
                                 $"NextDispatchWindow: route {ShortIdForLog(route)} basis=ZeroDriftSchedule " +
                                 $"no launch scheduled yet (scanned to UT " +
-                                $"{unit.RelaunchSchedule.NoLaunchScannedUntilUT.ToString("R", IC)}); " +
+                                $"{searchedUntilUT.ToString("R", IC)}); " +
                                 $"rechecks at {recheckUT.ToString("R", IC)} " +
                                 $"seconds={secondsToRecheck.ToString("R", IC)} at ut={nowUT.ToString("R", IC)}", 5.0);
                         }
@@ -224,7 +224,7 @@ namespace Parsek.Logistics
         /// (anchor + N, D2/D3) admits. A re-aimed ship can leave the pad up to one turn of the
         /// launch body before its window (<paramref name="earlySeconds"/>), so the launch, not
         /// the window, is compared: past it the run is under way and the next window counts.
-        /// Reads <c>unit.PhaseAnchorUT</c> / <c>unit.CadenceSeconds</c> only (field-source pin,
+        /// The step is <c>unit.PhaseAnchorUT</c> / <c>unit.CadenceSeconds</c> (field-source pin,
         /// see <see cref="TryComputeSecondsToNextDispatchWindow(Route, double, out double, out RouteWindowBasis, out string)"/>). Pure.
         /// </summary>
         private static bool TryResolveNextReaimLaunch(
@@ -240,7 +240,7 @@ namespace Parsek.Logistics
                 return false;
 
             long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence) + 1);
-            if (ReaimLaunchUT(unit, k) <= nowUT)
+            if (unit.Launches.LaunchUT(k) <= nowUT)
                 k++;
 
             // Advance to the next DELIVERABLE window under the residual modulo. An unset
@@ -257,16 +257,10 @@ namespace Parsek.Logistics
             }
 
             window = k;
-            launchUT = ReaimLaunchUT(unit, k);
+            launchUT = unit.Launches.LaunchUT(k);
             earlySeconds = anchorUT + k * cadence - launchUT;
             return launchUT > nowUT;
         }
-
-        private static double ReaimLaunchUT(in GhostPlaybackLogic.LoopUnit unit, long window)
-            => window == 0
-                ? GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(unit)
-                : unit.PhaseAnchorUT + window * unit.CadenceSeconds
-                    - GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, window, unit.CadenceSeconds);
 
         /// <summary>
         /// The seconds from the next launch to its dock: the route's run length plus the

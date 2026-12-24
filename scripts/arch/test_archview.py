@@ -4285,12 +4285,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # station types and MissionTripReader, plan-one-launch-planner.md step 1) joins: 521.
         # Which trip times a mission (TripTiming, step 1b), which reads the mission and the trip
         # reader and which the loop unit builder asks, joins: 522.
+        # The launches of a unit (LaunchTimings, step 4) and its two adapters that read the relaunch
+        # schedule (ListedLaunches) and the ghost playback logic (EvenLaunches) join: 525.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [522, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [525, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4583,21 +4585,24 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The five trip types stay after the first cut; the playback cut takes three of them
         # (521 -> 485, 485 -> 450, 450 -> 427, 427 -> 409).
         # TripTiming sits on the uncut side of all four (522 -> 486, 486 -> 451, 451 -> 428, 428 -> 410).
+        # The three launch types (see above) go with the ghost playback cut, which so drops more types
+        # than the flight controller's and is first (525 -> 487); the flight controller is second
+        # (487 -> 451), and the rest stays as it was.
         first, second, third = self.model["knots"][0]["cuts"][:3]
-        self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 522)
-        self.assertEqual(first["sizeAfter"], 486)
+        self.assertEqual(first["sink"], "GhostPlaybackLogic")
+        self.assertEqual(first["sizeBefore"], 525)
+        self.assertEqual(first["sizeAfter"], 487)
+        for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
+            self.assertIn(dropped, first["droppedReferences"])
+        self.assertEqual(second["sink"], "ParsekFlight")
+        self.assertEqual(second["sizeBefore"], 487)
+        self.assertEqual(second["sizeAfter"], 451)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
                         "ParsekFlightSpawnHost", "ParsekFlightSplitBrancher",
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
-            self.assertIn(service, first["droppedReferences"])
-        self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 486)
-        self.assertEqual(second["sizeAfter"], 451)
-        for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
-            self.assertIn(dropped, second["droppedReferences"])
+            self.assertIn(service, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
         # that made the launch-identity cut (dropping its RecordingSidecarStore and
         # VesselNameStore references) beat the flight controller for second
