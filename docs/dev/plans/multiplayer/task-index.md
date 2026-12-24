@@ -50,9 +50,8 @@ found nothing it has to change. A task counts as left until all of it is merged.
 
 Merged on 2026-12-24: the rest of the four sites with SITES-2 (#3606), the rival lanes RACE-2, RACE-3, RACE-4
 and RACE-10 (#3607), RACE-12 over a flown campaign (#3621), the setup screens' last notes, the parts table and
-the lanes RACE-6, RACE-15, RACE-16 and RACE-17 (#3587), the debug completions (#3609), T-37 (#3610), the
-first change of hands with T-46 (#3612), the board oracle (#3619), RACE-7 (#3622), the nine
-integration lanes (#3620), RACE-8 with the in-game exchange cell (#3615) and RACE-14 (#3626). Main came in
+the lanes RACE-6, RACE-15, RACE-16 and RACE-17 (#3587), the debug completions (#3609), T-37 (#3610), T-46 (#3612),
+the board oracle (#3619), RACE-7 (#3622), the first change of hands and the nine integration lanes (#3620), RACE-8 with the in-game exchange cell (#3615) and RACE-14 (#3626). Main came in
 with #3608.
 
 **The merge of main, proven on the PC** (1982e0536, 2026-12-22 11:17Z to 12:03Z, each lane once):
@@ -648,7 +647,7 @@ sessions (S8b, S11) need an otherwise idle PC.
 | done 2026-12-22 and 2026-12-23 | S0, S1b, S2, S3, S4a, S4b, S5, S6, S7, S9, S11 (unattended lanes) | 0 left |
 | 1 | S10a 0.5 h, S10b 1 h with S12 10 min | about 1.7 |
 | any | S13 needs no PC | 0 |
-| last (waves 2, 3) | S8a 2 h (no KSP), S8b 1 h, after T-28 (wave 1) | about 3 |
+| last | S8a 2 h (no KSP), S8b 1 h, after T-28 | about 3 |
 
 About 1.7 hours by the Duration lines, then about 3 hours for S8 at the end. The first eleven took a
 small part of theirs because they ran as unattended lanes, so the rest is written that way where it

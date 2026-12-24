@@ -22,11 +22,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## W1-LOOP-CLOCK-PATTERN-TOO-NARROW: lane W1-watch-distance-cutoff is red on a loop clock reading a tenth of a second later [FILED 2026-12-22 during the merge of main into the multiplayer line; lane only, no product fault known; the fix belongs on main, XS]
+## ~~W1-LOOP-CLOCK-PATTERN-TOO-NARROW: lane W1-watch-distance-cutoff is red on a loop clock reading a tenth of a second later~~ [FILED 2026-12-22 during the merge of main into the multiplayer line; lane only, no product fault known; FIXED 2026-12-24 on `multiplayer`]
 
 - What: the lane requires `Chain-loop unit owner=0 (...) at loopUT=434\.5` for probe A; the game logs `loopUT=434.61`. The jump goes to UT 21984, loop clock 434.575, and the first evaluation lands a few physics frames after it, so the decimals depend on the frame.
 - Fix: widen the pattern a little, to `434\.[5-9]`. The member it names stays pinned, and its window (212.20 to 853.72) is far wider. The seed line beside it already accepts `434\.[0-9]`.
-- Main at cb16c63c43 does not have the fix.
+- Main at 8dfecaa848 does not have the fix; the same line there merges cleanly later.
 
 ---
 
