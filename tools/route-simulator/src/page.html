@@ -24,17 +24,21 @@
           <legend>Planets</legend>
           <div class="seg" id="sys"></div>
         </fieldset>
+        <fieldset>
+          <legend>Replay as</legend>
+          <div class="seg" id="rep"></div>
+        </fieldset>
       </div>
     </section>
     <div id="vR">
       <section class="band sea">
         <p>
           <span
-            >Build a route: where the ship starts, every place it stops and where it ends, on the ground or in orbit.
-            The page flies it again and again and shows every wait.</span
+            >Pick an example, or build a route below the examples: where the ship starts, every place it stops and where it
+            ends, on the ground or in orbit. The page flies it again and again and shows every wait.</span
           >
         </p>
-        <p class="l" style="margin-top: 14px">Examples</p>
+        <p class="l" id="rexs" style="margin-top: 14px">Examples</p>
         <div id="rex"></div>
         <ol id="rst"></ol>
         <details id="rcmp">
@@ -44,16 +48,24 @@
         </details>
         <p class="lk"><button type="button">Copy a link to this setup</button><span aria-live="polite"></span></p>
       </section>
-      <section class="band">
+      <section class="band" id="res">
+        <div class="name">
+          <h2 id="rname"></h2>
+          <div class="btn">
+            <button type="button" id="rprev">Previous</button><button type="button" id="rnext">Next</button
+            ><button type="button" id="rlist">All examples</button>
+          </div>
+        </div>
         <div class="ctl">
           <fieldset>
             <legend>How the ships are timed</legend>
             <div class="seg" id="rmo"></div>
           </fieldset>
         </div>
-        <p class="l" id="rswn"></p>
         <div class="fig" id="rfig"></div>
-        <p style="margin-top: 18px; font-size: 19px; font-weight: 600"><span id="rbad"></span></p>
+        <p class="note days" style="margin-top: 10px"></p>
+        <p id="rbad"></p>
+        <p class="note" id="rswn"></p>
         <div class="stage" style="margin-top: 26px">
           <div>
             <svg
@@ -73,6 +85,7 @@
               </div>
             </div>
             <p class="say" id="rsay" aria-live="off"></p>
+            <div class="btn" id="rsh" role="group" aria-label="Which ship to look at"></div>
             <p class="l" id="ronet" style="margin: 0 0 6px"></p>
             <svg id="rone" role="img" aria-label="The parts of this flight in order"></svg>
             <div class="scroll"><table id="rtab"></table></div>
@@ -82,12 +95,12 @@
         <div class="key sq" style="margin: 0 auto 12px">
           <span><i style="background: var(--ship)"></i>Flying</span
           ><span><i style="background: var(--ship); opacity: 0.32"></i>Circling</span
-          ><span><i style="background: var(--ink)"></i>Loading</span
+          ><span><i style="background: var(--ink)"></i>At a stop</span
           ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked or on the ground</span
           ><span><i style="background: var(--soft)"></i>Flying, but misses a stop</span>
         </div>
         <svg id="rtl" role="img" aria-label="Timeline of the launches under both ways of timing"></svg>
-        <p class="note" style="margin-top: 8px">Click a timeline to jump to that moment.</p>
+        <p class="note" style="margin-top: 8px">Click a bar to look at that ship, at that moment.</p>
         <h2 style="margin-top: 44px">How each trip is timed</h2>
         <div class="scroll"><table id="rhow" class="how"></table></div>
       </section>
@@ -126,7 +139,17 @@
               </li>
               <li>Takeoff and landing take a quarter of a low orbit.</li>
               <li>Docked stops last 10 seconds, unless the ship has to wait.</li>
-              <li>The time to enter or leave a planet's area is not counted.</li>
+              <li>
+                Real orbits are tilted, so even a perfectly timed flight bends a little where the space of a planet begins
+                or ends. From Kerbin to Eve that corner is 13 degrees in the middle window of many and 53 at most, to Dres
+                17 and 45, to Eeloo 12 and 32, to Jool 8 and 12, to Duna 0 and 3. Leaving Kerbin for Dres it is 30 and 73.
+                This flat picture does not show it.
+              </li>
+              <li>
+                The way from the edge of a planet's space is drawn only to and from its moons. To a low orbit round the
+                planet itself it is left out, and its time is not counted.
+              </li>
+              <li>A pass by a moon is drawn at a greater distance than it really has, so that you can see it.</li>
               <li>Today's launch and dock times were checked against 15 test flights. A landing on Minmus was not.</li>
             </ul>
           </div>
@@ -137,9 +160,16 @@
       <section class="band sea">
         <p>
           <span
-            >Pick a body and a height for both stations. The ship flies from Station A to Station B again and again, one
-            ship at a time. See when it leaves, how long it circles and when it docks. With both stations around one
-            body, you can also stretch, tilt and turn the orbits, or let the ship start on the ground.</span
+            ><b>This tab is for one trip between two stations, also on stretched and tilted orbits.</b> The rules for whole
+            routes, with landings, stops and slingshots, are in the first tab. Between two bodies this tab flies by the same
+            rules.</span
+          >
+        </p>
+        <p>
+          <span
+            >Pick a body and a height for both stations. The ship flies from Station A to Station B again and again. With
+            both stations round one body, you can also stretch, tilt and turn the orbits, or let the ship start on the
+            ground.</span
           >
         </p>
         <div class="pk">
@@ -153,6 +183,7 @@
       <section class="band" id="stagesec">
         <h2 id="ttl"></h2>
         <p><span id="why"></span></p>
+        <p class="note days"></p>
         <div class="ctl">
           <fieldset>
             <legend>How the ship is timed</legend>
@@ -188,9 +219,8 @@
           <svg id="tl" viewBox="0 0 1160 190" role="img" aria-label="Timeline of the launches under each rule"></svg>
         </div>
         <p class="note">
-          Pale: the ship circles. Full colour: the trip. Grey: a ship that starts where Station A is not. All rows have
-          the same length of time, up to the third exact window where one comes soon enough. Click the timeline to jump
-          to a moment.
+          Pale: the ship circles. Full colour: the trip. Grey: a ship of today's game that misses a station. All rows have
+          the same length of time. Click the timeline to jump to a moment.
         </p>
       </section>
       <section class="band sea" id="manysec">
@@ -207,16 +237,17 @@
         <h2>Every pair of bodies: time per delivery</h2>
         <p>
           <span
-            >Low orbits at both ends; within one body, from a low to a middle orbit. h = hours, d = Kerbin days of 6
-            hours, y = Kerbin years of 426 days. Click a number to see that flight above.</span
+            >Low orbits at both ends; within one body, from a low to a middle orbit. h = hours, d = days of 6 hours, y =
+            years of 426 days. "None" means that no launch fits. Click a number to see that flight above.</span
           >
         </p>
         <div class="ctl">
           <fieldset>
-            <legend>Rule</legend>
+            <legend>How the ships are timed</legend>
             <div class="seg" id="mm"></div>
           </fieldset>
         </div>
+        <p class="note" id="mxn"></p>
         <div class="scroll"><table id="mx"></table></div>
       </section>
       <section class="band sea">
@@ -224,7 +255,8 @@
         <div class="two">
           <p>
             <span
-              ><b>Around one body.</b> Only the two stations matter. The ship circles until B is in place. That takes hours or a few days, unless both orbits are almost equally high.</span
+              ><b>Around one body.</b> Only the two stations matter. The ship
+              circles until B is in place. That takes hours or a few days, unless both orbits are almost equally high.</span
             >
           </p>
           <p>
@@ -261,33 +293,23 @@
         <h2>What is built, and what is assumed</h2>
         <ul class="steps">
           <li>
-            <b>Turned paths are not shown here:</b> trips between a planet and its own moon wait in this view until the
-            moon is back in its place. "Whole routes" shows them under "Ideal".
+            <b>Round one body</b> Ideal and today's game are the same: supply routes circle already. Looped missions do not.
+            "Without circling" shows how rarely everything fits by itself, with 3 degrees to spare for B.
           </li>
           <li>
-            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is
-            what supply routes do today, for one body. Looped missions do not circle.
+            <b>From the ground</b> they are the same too. The whole recorded flight is turned with the ground, so takeoff,
+            climb and fallen stages stay exactly where they were. A stretched or tilted orbit never passes at quite the
+            same place, so the ship is moved over a little on the last quarter lap, like a small course correction. Where
+            that would need more than 2% of the station's speed, the ship waits for a later pass. The launch site lies on
+            the equator here. "Without turning" waits until the launch site and B both stand as in the recorded flight.
           </li>
           <li>
-            <b>From the ground:</b> "Turned path" is what the game does today, "Exact window" is what it did before. The
-            whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay exactly where they
-            were. A stretched or tilted orbit never passes at quite the same place, so the ship is moved over a little
-            on the last quarter lap, like a small course correction. Where that would need more than 2% of the station's
-            speed, the ship waits for a later pass. The game takes as long for it as the recorded approach took. The
-            launch site lies on the equator here.
-          </li>
-          <li>
-            <b>One ship at a time:</b> the next ship leaves after the previous one has docked. Flights to Dres, Jool and
-            Eeloo therefore skip windows. Launching at every window is planned for this version, but not built.
+            <b>Between two bodies</b> the Ideal is planned and not built. A new launch can leave while the last ship is still
+            flying: when a trip takes longer than the wait for the next launch window.
           </li>
           <li>
             <b>Simplified:</b> between bodies all orbits are round and lie in one plane, and each trip is the cheapest
             one between them. Moho, Dres and Eeloo, and with the mod Nissee and Plock, have stretched and tilted orbits, so their real numbers will differ.
-            The time a ship needs to leave or enter a planet's area is not counted.
-          </li>
-          <li>
-            <b>Exact window:</b> everything is in place by itself, with 3 degrees to spare for each body and for B.
-            "None" means that none was found in thousands of launch windows.
           </li>
           <li>
             <b>2% of what:</b> 2% of the speed of Station A, for circling between stations round one body. A new path between
