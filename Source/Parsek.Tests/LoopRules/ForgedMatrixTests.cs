@@ -61,6 +61,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToStation, Route, "kerbin-two-stations-tilted").Meets(),
             Row(Situations.StationToStation, Loop, "mun-two-stations").Gap(S2, Dock(8e5), Jump(8e5)),
             Row(Situations.StationToStation, Route, "mun-two-stations").Meets(),
+            Row(Situations.StationToStation, Loop, "mun-low-two-stations").Gap(S2, Dock(8e5), Jump(8e5)),
+            Row(Situations.StationToStation, Route, "mun-low-two-stations").Gap(LowStation, Dock(19000), Jump(4.4e5)),
             Row(Situations.NextStation, Loop, "kerbin-three-stations").Gap(S2, Dock(2.86e6), Jump(2.34e6)),
             Row(Situations.NextStation, Route, "kerbin-three-stations").Gap(S5Stay, Wait(7290)),
             Row(Situations.NextStation, Loop, "kerbin-station-and-back").Gap(S2, Dock(1.97e6), Jump(1.99e6)),
@@ -166,6 +168,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PastAMoon, Route, "kerbin-past-mun-duna").Refused("MissingRouteProof"),
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-duna-burn-round-the-sun").Gap(S5Laps, Wait(6.06e7)),
             Row(Situations.BurnRoundTheSun, Route, "kerbin-duna-burn-round-the-sun").Refused("MissingRouteProof"),
+            Row(Situations.BurnRoundTheSun, Loop, "kerbin-jool-burn-round-the-sun").Gap(SplitAtSunBurn, EdgeJump(319), Jump(1.36e6)),
+            Row(Situations.BurnRoundTheSun, Route, "kerbin-jool-burn-round-the-sun").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-sun-orbit").Gap(S6, EdgeJump(142)),
             Row(Situations.FitsNoRule, Route, "kerbin-sun-orbit").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "sun-orbit-duna").Meets(),
@@ -226,21 +230,10 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void ALandingAfterADockWithAddedLaps_IsBesideItsPlace() => Check(AfterTheDock);
 
-        // catches: a forged flight that no row holds to the rules.
+        // catches: a forged flight that no row holds to the rules, or one held under a section it was not made for, a route the
+        // rules want that the product does not offer, and one it offers of a flight that delivers nothing.
         [Fact]
-        public void EveryForgedFlight_HasARowAsALoopAndAsARoute()
-            => Assert.Equal(ForgedFlights.Names.SelectMany(n => new[] { n + " " + Loop, n + " " + Route }).OrderBy(x => x, StringComparer.Ordinal),
-                AllRows.Select(r => r.Name + " " + r.Mode).OrderBy(x => x, StringComparer.Ordinal));
-
-        // catches: a route the rules want that the product does not offer, and one it offers of a flight that delivers nothing.
-        [Fact]
-        public void TheProductMakesARoute_OfTheFlightsThatDeliver()
-            => Assert.All(AllRows.Where(r => r.Mode == Route), r => Assert.True((r.Refusal == null) == Delivers(ForgedFlights.Get(r.Name).Stops()), r.Name));
-
-        // catches: a section written on a forged flight that is not the one its own shape puts it in.
-        [Fact]
-        public void EveryForgedFlight_IsNamedForItsSituation()
-            => Assert.All(AllRows, r => Assert.Contains(r.Situation, ForgedFlights.Get(r.Name).Sections));
+        public void EveryForgedFlight_HasARowAsALoopAndAsARoute() => CheckCovers(ForgedFlights.All, Rows);
 
         // catches: a gap whose owner was closed or never written down.
         [Fact]

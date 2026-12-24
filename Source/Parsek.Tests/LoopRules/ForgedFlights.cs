@@ -36,13 +36,14 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The flight as the player loops it, or as the supply route the product offers of it, with its stations live.
         /// </summary>
-        internal static LoopFlight Play(LoopWorld world, string name, bool route)
+        internal static LoopFlight Play(LoopWorld world, string name, bool route) => Play(world, Make(world, name), route);
+
+        internal static LoopFlight Play(LoopWorld world, ForgedFlight f, bool route)
         {
-            ForgedFlight f = Make(world, name);
             f.AddStationsTo(world);
             f.PutInStore();
             HashSet<string> leftOut = f.AsLoopMission().ExcludedIntervalKeys;
-            LoopFlight l = LoopFlight.FromStore(world, name);
+            LoopFlight l = LoopFlight.FromStore(world, f.Name);
             return route ? l.AsRoute() : l.Loop(m => m.ExcludedIntervalKeys.UnionWith(leftOut));
         }
 
@@ -75,6 +76,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-two-stations-down", "station-to-station", () => S(Stop.Station("A", "Kerbin", 400e3), Stop.Station("B", "Kerbin", 120e3)));
             Add("kerbin-two-stations-tilted", "station-to-station", () => S(Stop.Station("A", "Kerbin", 150e3, 20), Stop.Station("B", "Kerbin", 300e3, 20)));
             Add("mun-two-stations", "station-to-station", () => S(Stop.Station("A", "Mun", 40e3), Stop.Station("B", "Mun", 200e3)));
+            Add("mun-low-two-stations", "station-to-station", () => S(Stop.Station("A", "Mun", 20e3), Stop.Station("B", "Mun", 200e3)));
             Add("kerbin-three-stations", "next-station", () => S(Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3), Stop.Station("C", "Kerbin", 900e3)));
             Add("kerbin-station-and-back", "next-station", () => S(Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3), Stop.Again("A")));
             Add("kerbin-ground-two-stations", "next-station ground-to-station", () => S(Pad(), Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3)));
@@ -140,6 +142,7 @@ namespace Parsek.Tests.LoopRules
             // 12 to 15: passes, burns on the way, round trips, long waits.
             Add("kerbin-past-mun-duna", "past-a-moon", () => S(Pad(), Stop.FlyBy("Mun", 20e3), Low("Duna", 80e3, 2)));
             Add("kerbin-duna-burn-round-the-sun", "burn-round-the-sun", () => S(Pad(), Stop.Orbit("Sun", 17e9, 0.1), Low("Duna", 80e3, 2)));
+            Add("kerbin-jool-burn-round-the-sun", "burn-round-the-sun", () => S(Pad(), Stop.Orbit("Sun", 30e9, 0.1), Low("Jool", 1000e3, 2)));
             Add("kerbin-sun-orbit", "fits-no-rule", () => S(Pad(), Stop.Orbit("Sun", 16e9, 0.2)));
             Add("sun-orbit-duna", "fits-no-rule", () => S(Stop.Orbit("Sun", 16e9, 0.2), Low("Duna", 80e3, 2)));
             Add("kerbin-past-eve-moho", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Low("Moho", 50e3, 2)));

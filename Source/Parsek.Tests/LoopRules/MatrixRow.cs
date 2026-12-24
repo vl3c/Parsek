@@ -91,11 +91,14 @@ namespace Parsek.Tests.LoopRules
         private readonly ITestOutputHelper output;
         private readonly LoopWorld world;
 
-        protected MatrixTests(ITestOutputHelper output)
+        protected MatrixTests(ITestOutputHelper output) : this(output, () => LoopWorld.Stock()) { }
+
+        // The world is made after the reset, which takes a world's seams out of the product.
+        private protected MatrixTests(ITestOutputHelper output, Func<LoopWorld> make)
         {
             this.output = output;
             LoopFlight.ResetProduct();
-            world = LoopWorld.Stock();
+            world = make();
         }
 
         public void Dispose()
@@ -139,6 +142,20 @@ namespace Parsek.Tests.LoopRules
 
         internal static string DocsDev => Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..", "docs", "dev");
 
+        /// <summary>Every flight has a row as a loop and one as a route, under a section it was made for, and is a route exactly
+        /// when it delivers.</summary>
+        internal static void CheckCovers(IReadOnlyList<ForgedFlights.Entry> flights, IReadOnlyList<MatrixRow> rows)
+        {
+            Assert.Equal(flights.SelectMany(e => new[] { e.Name + " " + MatrixRow.Loop, e.Name + " " + MatrixRow.Route }).OrderBy(x => x, StringComparer.Ordinal),
+                rows.Select(r => r.Name + " " + r.Mode).OrderBy(x => x, StringComparer.Ordinal));
+            Assert.All(rows, r =>
+            {
+                ForgedFlights.Entry e = flights.Single(x => x.Name == r.Name);
+                Assert.Contains(r.Situation, e.Sections);
+                Assert.True(r.Mode == MatrixRow.Loop || (r.Refusal == null) == Delivers(e.Stops()), r.Name);
+            });
+        }
+
         /// <summary>Every row has an owner that is still open for each of its gaps.</summary>
         internal static void CheckOwners(IEnumerable<MatrixRow> rows)
         {
@@ -177,6 +194,12 @@ namespace Parsek.Tests.LoopRules
         // moon-orbit-not-round. Both fly as recorded.
         internal const string MinmusGround = MatrixRow.Unfiled + "a launch from Minmus's ground straight to another planet is not timed";
         internal const string IkeOval = MatrixRow.Unfiled + "a launch from Ike is not turned, because Ike's orbit is not round";
+        // MissionPeriodicity.ExtractConstraints takes a stay with the label Approach for one on the ground and adds the turn of
+        // the body; StationLadder wants the destination station alone ("no station ladder: constraints=2").
+        internal const string LowStation = MatrixRow.Unfiled + "a station under the approach height is timed with the turn of its body, so its route has no ladder";
+        // An orbit round the Sun 30 million km out, on the way to Jool, Sarnus or Urlum: the split rules cut the flight at its
+        // burns, and ReaimClassifier wants a transfer in one row. At 17 and 20 million km, to Duna and Dres, it stays one row.
+        internal const string SplitAtSunBurn = MatrixRow.Unfiled + "a flight that stops in an orbit round the Sun on the way to Jool is cut at its burns and never aimed";
         // The recorder keeps the label Approach for the whole coast to the edge of an airless planet's space, so the row is cut
         // there, and ReaimClassifier wants a transfer in one row.
         internal const string SplitAtEdge = MatrixRow.Unfiled + "a take-off from an airless planet without an orbit is cut at its edge and never aimed";
