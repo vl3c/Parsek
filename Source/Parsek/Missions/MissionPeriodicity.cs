@@ -418,9 +418,9 @@ namespace Parsek
                 || situation == Vessel.Situations.PRELAUNCH;
         }
 
-        // Environments that constrain a body's ROTATION phase (a surface/atmospheric segment
+        // Environments that can constrain a body's ROTATION phase (a surface/atmospheric segment
         // must sit over its ground spot + connect to its inertial orbit). Approach is an
-        // airless-body low pass that is still surface-rotation-coupled.
+        // airless-body low pass: it constrains only a mission that meets that ground (IsOnlyPassedLow).
         private static bool IsRotationConstrainingEnvironment(SegmentEnvironment env)
         {
             return env == SegmentEnvironment.Atmospheric
@@ -449,7 +449,8 @@ namespace Parsek
         ///    orbit keeps that orbit's body even when it later dips into a low (Approach) pass over
         ///    another body, whether or not it went on rails first. The off-rails Exo sections feed
         ///    ONLY this comparison, never the SOI rules (rule 4) or the rotation hand-off (rule 2).
-        /// 2. a surface/atmospheric segment on body B emits Rotation(B) ONLY when the included set
+        /// 2. a surface/atmospheric segment on body B (a low pass counts only where the mission also
+        ///    meets that ground, <see cref="IsOnlyPassedLow"/>) emits Rotation(B) ONLY when the included set
         ///    ALSO contains an inertial-orbit segment of B (the ascent->orbit / orbit->descent
         ///    hand-off). The phase offset = segment start UT - UT0. The rotation phase only matters
         ///    to line a surface segment's hand-off up to an inertial orbit of the same body; a pure
@@ -607,6 +608,7 @@ namespace Parsek
             //    P" rule 1/2 + the "no-inertial-arc -> MinCycleDuration" edge case). Note that the
             //    launch body's own orbit segments are kept in earliestOrbitStartByBody (rule 4 only
             //    skips them as SOI ENTRIES), so the hand-off check sees them here.
+            HashSet<string> metGround = null;
             var rotationBodiesSorted = new List<KeyValuePair<string, double>>(earliestSurfaceStartByBody);
             rotationBodiesSorted.Sort((a, b) =>
             {
@@ -619,6 +621,8 @@ namespace Parsek
                 // included set. No orbit of B -> a pure surface/atmospheric arc -> no rotation
                 // constraint (faithful at any time).
                 if (!earliestOrbitStartByBody.ContainsKey(rb.Key))
+                    continue;
+                if (IsOnlyPassedLow(committed, memberWindows, rb.Key, ref metGround))
                     continue;
                 double rotPeriod = bodyInfo.RotationPeriod(rb.Key);
                 // Guard zero / NaN / negative (a non-rotating or degenerate body imposes no
@@ -2238,6 +2242,24 @@ namespace Parsek
                     earliestSurfaceStartByBody, body, segStart,
                     ref earliestSurfaceStartGlobal, ref earliestSurfaceBody);
             }
+        }
+
+        // True when the mission flies low over body and never meets its ground (todo ROUTE-LOW-STATION-READS-AS-GROUND):
+        // its samples there turn back with its orbits, so nothing waits for the ground to come round. The members and the
+        // dropped stages they carry, as the playback reads them (GhostPlaybackLogic.BuildLoopTurnBackBodies).
+        private static bool IsOnlyPassedLow(
+            IReadOnlyList<Recording> committed, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            string body, ref HashSet<string> metGround)
+        {
+            if (metGround == null)
+            {
+                metGround = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < committed.Count; i++)
+                    if (committed[i] != null
+                        && (memberWindows.ContainsKey(i) || memberWindows.ContainsKey(committed[i].LoopSyncParentIdx)))
+                        GhostPlaybackLogic.CollectSurfaceCoupledBodies(committed[i], metGround);
+            }
+            return !metGround.Contains(body);
         }
 
         /// <summary>

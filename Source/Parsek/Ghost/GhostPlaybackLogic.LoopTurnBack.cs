@@ -103,8 +103,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Environments that keep a body-fixed stretch on its ground: the same four the
-        /// scheduler's rotation rule reads (MissionPeriodicity.IsRotationConstrainingEnvironment):
+        /// Environments that can keep a body-fixed stretch on its ground:
         /// surface (mobile or stationary), atmospheric, and an airless-body Approach pass. Pure.
         /// </summary>
         internal static bool IsSurfaceCoupledEnvironment(SegmentEnvironment env)
@@ -120,8 +119,23 @@ namespace Parsek
             => LoopTurnBackBodies.Unwrap(traj);
 
         /// <summary>
+        /// True when a stretch recorded in <paramref name="env"/> belongs to the ground under it. Approach only names a
+        /// height over a body without air, where an orbit is an orbit: that ground is met by the recording that
+        /// touches it, which couples the body for its whole mission, or by one that ends falling
+        /// (<paramref name="endsFalling"/>). The scheduler reads the same rule, so a mission waits for the ground of the
+        /// bodies its samples are kept on and of no other (todo ROUTE-LOW-STATION-READS-AS-GROUND). Pure.
+        /// </summary>
+        internal static bool MeetsTheGround(SegmentEnvironment env, bool endsFalling)
+            => env == SegmentEnvironment.Approach ? endsFalling : IsSurfaceCoupledEnvironment(env);
+
+        /// <summary>A recording that was coming down when it ended, or came down. Pure.</summary>
+        internal static bool EndsFalling(TerminalState? terminal)
+            => terminal == TerminalState.SubOrbital || terminal == TerminalState.Landed
+                || terminal == TerminalState.Splashed || terminal == TerminalState.Destroyed;
+
+        /// <summary>
         /// Adds to <paramref name="into"/> every body <paramref name="traj"/> is surface-coupled
-        /// to: the body of each surface, atmospheric or Approach section (its body-fixed frames,
+        /// to: the body of each section that meets the ground (<see cref="MeetsTheGround"/>; its body-fixed frames,
         /// its frames, or its checkpoints name it), the body it ended Landed, Splashed or
         /// Destroyed on, and, for a trajectory with points but no sections (nothing classifies
         /// them), every body its points name. Conservative: an unknown reads as coupled. Pure.
@@ -138,7 +152,7 @@ namespace Parsek
                 for (int s = 0; s < sections.Count; s++)
                 {
                     TrackSection section = sections[s];
-                    if (!IsSurfaceCoupledEnvironment(section.environment))
+                    if (!MeetsTheGround(section.environment, EndsFalling(traj.TerminalStateValue)))
                         continue;
                     AddFrameBodies(section.bodyFixedFrames, into);
                     AddFrameBodies(section.frames, into);
