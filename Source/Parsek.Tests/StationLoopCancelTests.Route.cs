@@ -763,7 +763,7 @@ namespace Parsek.Tests
                     SpeedDeltaMetersPerSecond = 2.5,
                 },
             };
-            Assert.False(StationLoopCancel.Observe(LoopMission(backing), result, new List<Recording>()));
+            StationLoopCancel.ObserveRouteBacking(LoopMission(backing), result, new List<Recording>());
             Assert.True(StationLoopCancel.TryGetRouteBackingReading(backing, out StationLoopReading reading));
             Assert.True(reading.MovedBySpeed);
             Assert.True(RouteStationOrbitGate.TryGetBlock(route, out int stop, out StationLoopReading blocked));
@@ -775,7 +775,7 @@ namespace Parsek.Tests
 
             // The speed flag clears when the same reading is a distance move.
             result.Match.MovedBySpeed = false;
-            StationLoopCancel.Observe(LoopMission(backing), result, new List<Recording>());
+            StationLoopCancel.ObserveRouteBacking(LoopMission(backing), result, new List<Recording>());
             Assert.True(RouteStationOrbitGate.TryGetBlock(route, out stop, out blocked));
             Assert.Equal("stop-0-endpoint-station-off-orbit:Moved", RouteStationOrbitGate.FormatDetail(stop, blocked));
         }
