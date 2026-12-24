@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-32-kerbin-vall-ground-and-back"
 # =====================================================================================
 # A LOOPED FLIGHT TO THE GROUND OF VALL AND HOME: ALL SIX EDGES ON THE FIRST LAUNCH AND ON THE THIRD.
-# AUTHORED 2026-12-24, not flown yet.
+# LIVE-PROVEN 2026-12-24 (`2026-12-24_2217` PASS, 372 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14 and "Rare alignments" line 6; docs/dev/plans/plan-slingshot-missions.md):
 # every part near a planet keeps its shape and is only turned; the arcs round the Sun are aimed anew for each launch; a stay
@@ -36,7 +36,7 @@ id = "FFL-32-kerbin-vall-ground-and-back"
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-vall-ground-and-back) to the ground of Vall and home in one recording, looped for three launches: it stands on Vall for as long as the way home needs, and no edge has a step."
 instanceProfile = "stock-minimal"
-tags = ["FFL-32", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "jool", "vall", "there-and-back", "map-render", "pending-flight"]
+tags = ["FFL-32", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "jool", "vall", "there-and-back", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

@@ -161,6 +161,8 @@ namespace Parsek.TestCommands
         // it first showed (real time; NaN before).
         private double groundSciHoldSeconds;
         private double groundSciPreviewUpAt = double.NaN;
+        // then=hold on place: end the step with the part in the hand, no confirm press.
+        private bool groundSciEndHeld;
         private bool groundSciPreviewGone;
         private HashSet<uint> groundSciPreExistingVessels;
         private Vessel groundSciTarget;
@@ -236,6 +238,16 @@ namespace Parsek.TestCommands
                 SetExecResult("REJECTED", null, holdError);
                 return;
             }
+            bool endHeld = false;
+            if (action == EvaGroundScienceAction.Place
+                && !TestCommandEvaGroundScience.TryParsePlaceThen(
+                    ArgOrNull(cmd, TestCommandEvaGroundScience.PlaceThenArg), out endHeld, out string thenError))
+            {
+                ParsekLog.Warn(Tag, $"evagroundscience refused reason={thenError} "
+                    + $"then={ArgOrNull(cmd, TestCommandEvaGroundScience.PlaceThenArg)}");
+                SetExecResult("REJECTED", null, thenError);
+                return;
+            }
             if (string.IsNullOrEmpty(part))
             {
                 ParsekLog.Warn(Tag, "evagroundscience refused reason=missing-part");
@@ -271,6 +283,7 @@ namespace Parsek.TestCommands
             groundSciPreviewSeen = false;
             groundSciPreviewGone = false;
             groundSciHoldSeconds = holdSeconds;
+            groundSciEndHeld = endHeld;
             groundSciPreviewUpAt = double.NaN;
             groundSciPreExistingVessels = new HashSet<uint>();
             groundSciTarget = null;
@@ -1110,6 +1123,19 @@ namespace Parsek.TestCommands
                                 "evagroundscience place holding preview "
                                 + (now - groundSciPreviewUpAt).ToString("F2", CultureInfo.InvariantCulture) + "/"
                                 + groundSciHoldSeconds.ToString("F2", CultureInfo.InvariantCulture) + " s " + diag, 1.0);
+                            return;
+                        }
+                        if (groundSciEndHeld)
+                        {
+                            // The placement stays open: stock keeps the part in its slot until
+                            // the confirm, and the kerbal keeps holding the preview.
+                            ParsekLog.Info(Tag, TestCommandEvaGroundScience.FormatPlaceHeld(
+                                groundSciPart, groundSciSlot, now - groundSciPreviewUpAt, DescribeInventory(inv)));
+                            FinishGroundScience("OK", TestCommandEvaGroundScience.BuildCompletePayload(
+                                EvaGroundScienceAction.Place, groundSciPart, preview.persistentId, 0,
+                                groundSciSlot, 0,
+                                Vector3d.Distance(preview.transform.position, kerbal.transform.position)),
+                                null, elapsed);
                             return;
                         }
                         if (!EvaJumpKeyPressInjection.Install())

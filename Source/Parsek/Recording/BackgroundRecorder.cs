@@ -390,7 +390,7 @@ namespace Parsek
             // Poll part events (always, regardless of sampling rate)
             PollPartEvents(bgVessel, state, treeRec, ut);
             RefreshFinalizationCacheForVessel(bgVessel, recordingId, FinalizationCacheOwner.BackgroundLoaded,
-                "background_periodic", force: false);
+                PeriodicFinalizationRefreshReason, force: false);
 
             // Check for environment transitions (always, regardless of sampling rate)
             HandleBackgroundEnvironmentTransition(state, bgVessel, pid, ut);

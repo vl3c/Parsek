@@ -189,10 +189,10 @@ namespace Parsek
             // NOTE: mostly redundant. The scene-exit and re-switch flush
             // (FlushRecorderIntoActiveTreeForSerialization) moves the recorder's
             // segment events here, and a breakage or part destruction also has a
-            // Decoupled / Destroyed PartEvent (caught above). A pure intra-vessel
-            // crew transfer is not recorded at all (no onCrewTransferred surface):
-            // a known limitation alongside fuel transfer, same as any
-            // internal-state change with no visual ghost representation.
+            // Decoupled / Destroyed PartEvent (caught above). A kerbal who only
+            // moved inside the ship writes no event, by the owner's ruling (2026-12-24): like
+            // pumped fuel it keeps no visit. Recording.CrewSeatings notes it for the cabin
+            // view, and this check must not read that list.
             if (segment.SegmentEvents != null)
             {
                 for (int i = 0; i < segment.SegmentEvents.Count; i++)
