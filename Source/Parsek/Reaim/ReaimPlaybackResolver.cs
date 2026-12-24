@@ -592,7 +592,7 @@ namespace Parsek.Reaim
                         built = BuildWindowSegments(
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
                             out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _,
-                            out thrustTurn, out arrivesLaterSeconds);
+                            out thrustTurn, out arrivesLaterSeconds, out _);
                         if (built == null)
                             built = TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg);
                         built = TrajectoryMath.CloseEdgeHoles(built);
@@ -730,9 +730,10 @@ namespace Parsek.Reaim
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long windowIndex,
             out double captureShiftSeconds, out double arrivalRestitchRotationDeg,
             out double orbitArrivalTurnDeg, out double departureTurnDeg, out string departureDecline,
-            out UnityEngine.Quaternion thrustTurn, out double arrivesLaterSeconds)
+            out UnityEngine.Quaternion thrustTurn, out double arrivesLaterSeconds, out double bendMetersPerSecond)
         {
             thrustTurn = default(UnityEngine.Quaternion);
+            bendMetersPerSecond = 0.0;
             arrivesLaterSeconds = 0.0;
             var ic = CultureInfo.InvariantCulture;
             // Default 0 for every fail/decline/miss return below (definite-assignment-safe); set on the
@@ -1196,6 +1197,7 @@ namespace Parsek.Reaim
             captureShiftSeconds = captureShift; // success: the capture leg moved by this; PartEvents re-time the same
             arrivalRestitchRotationDeg = restitchDeg; // success: the arrival chain turned by this; the trigger offset reads it back
             orbitArrivalTurnDeg = arrivalTurned ? arrivalTurnDeg : 0.0;
+            bendMetersPerSecond = shell.BendMetersPerSecond;
             if (landingTurn)
                 LogLandingWindow(memberId, windowIndex, plan, landing, aimed, arriveDecline == null, orbitArrivalTurnDeg, cornerDeg, shell, notAimed);
             // ENGAGED is logged only on the fully-successful path (after ReplaceHeliocentricLeg), so
@@ -1282,6 +1284,8 @@ namespace Parsek.Reaim
             /// <summary>Why the window's departure does not turn (<see cref="ApplyDepartureTurn"/>), null
             /// when it does.</summary>
             public string DepartureDecline;
+            /// <summary>See <see cref="MoonTurnAnswer.BendMetersPerSecond"/>; 0 when the departure does not turn.</summary>
+            public double BendMetersPerSecond;
         }
 
         // The second arc in recorded-span time, or null on a one-arc leg.

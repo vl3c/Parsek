@@ -44,10 +44,11 @@ namespace Parsek.Tests.LoopRules
             return build();
         }
 
-        private AuditResult Audit(LoopFlight l, int launches = 10)
+        private AuditResult Audit(LoopFlight l, int launches = 10, int from = 0)
         {
             Assert.True(l.Refusal == null, l.Refusal);
-            AuditResult audit = Said(() => RuleAudit.Run(l, launches));
+            double after = from == 0 ? double.NegativeInfinity : LaunchTable.First(l.Unit, from, double.NegativeInfinity).Last().UT;
+            AuditResult audit = Said(() => RuleAudit.Run(l, launches, after));
             foreach (string s in log.Where(s => s.Contains("landing turn") || s.Contains(" round ") && s.Contains("station=")).Distinct())
                 output.WriteLine(s);
             output.WriteLine(audit.Table());
@@ -58,13 +59,13 @@ namespace Parsek.Tests.LoopRules
             => audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Dock && r.Event.StationPid == station).ToList();
 
         // jumps: the launches whose own way in is too far round for a turn that has both, which jump at the planet's edge.
-        private void Meets(LoopFlight l, uint station, string moon, int jumps)
+        private void Meets(LoopFlight l, uint station, string moon, int jumps, int launches = 10, int from = 0)
         {
-            AuditResult audit = Audit(l);
+            AuditResult audit = Audit(l, launches, from);
             Assert.Equal(moon, l.Unit.ReaimPlan.Value.ArrivalMoon);
             Assert.Null(l.Unit.ArrivalAmberReason);
             List<AuditRow> docks = Docks(audit, station);
-            Assert.Equal(10, docks.Count);
+            Assert.Equal(launches, docks.Count);
             Assert.All(docks, r => Assert.True(r.MissMeters < 5.0, r.Event.Name + " misses by " + r.MissMeters.ToString("F0", IC) + " m"));
             List<AuditRow> into = audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge).ToList();
             Assert.All(into.Where(r => r.Event.Body == moon), r => Assert.True(r.SphereFraction < 0.01, r.Event.Name));
@@ -138,14 +139,17 @@ namespace Parsek.Tests.LoopRules
         private const uint IkeStation = 2710533000;
 
         // It docks round Duna first. That station is not timed: the turns that have Ike and its station there are few,
-        // and none is asked to have a third thing in place.
+        // and none is asked to have a third thing in place. Its ten launches are played in two halves: a launch takes a
+        // second, and a test has ten.
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void TheRecordedFlightToIke_DocksThere_AtEveryLaunch(bool route)
+        [InlineData(false, 0)]
+        [InlineData(false, 5)]
+        [InlineData(true, 0)]
+        [InlineData(true, 5)]
+        public void TheRecordedFlightToIke_DocksThere_AtEveryLaunch(bool route, int from)
         {
             LoopFlight f = LoopFlight.Fixture(world, "ike-station-recorded");
-            Meets(Said(() => route ? f.AsRoute() : f.Loop()), IkeStation, "Ike", 1);
+            Meets(Said(() => route ? f.AsRoute() : f.Loop()), IkeStation, "Ike", from == 0 ? 1 : 0, 5, from);
             Assert.Contains(log, s => s.Contains("station=2710533000 round Ike timed: "));
         }
 
@@ -163,24 +167,21 @@ namespace Parsek.Tests.LoopRules
             return Said(() => LoopFlight.FromStore(world, f.Name).Loop(m => m.ExcludedIntervalKeys.UnionWith(leftOut)));
         }
 
-        // As at a station round the planet itself: a loop whose one station was moved is not flown.
-        [Fact]
-        public void TheOnlyStation_Moved_StopsTheLoop()
+        // A loop flies on when the player moved its station, to the recorded one (StationsAsFlown), and that one is at the
+        // dock. catches: a loop that stops, or that waits for the moon alone.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStationThePlayerMoved_IsMetWhereTheRecordingHadIt(bool another)
         {
-            LoopFlight l = WithTheFirstStationMoved(Pad, Stop.Orbit("Ike", 30e3, 2), Stop.Station("A", "Ike", 45e3));
-            Assert.Equal("the builder made 0 loop units", l.Refusal);
-            Assert.Contains(log, s => s.Contains("class=Moved") && s.Contains("no loop unit"));
-        }
-
-        // One of several: the launches go on, without a wait for it.
-        [Fact]
-        public void TheFirstOfTwoStations_Moved_LeavesTheMoonTimed()
-        {
-            LoopFlight l = WithTheFirstStationMoved(Pad, Stop.Station("A", "Ike", 45e3), Stop.Station("B", "Ike", 80e3));
+            LoopFlight l = another
+                ? WithTheFirstStationMoved(Pad, Stop.Station("A", "Ike", 45e3), Stop.Station("B", "Ike", 80e3))
+                : WithTheFirstStationMoved(Pad, Stop.Orbit("Ike", 30e3, 2), Stop.Station("A", "Ike", 45e3));
             Assert.True(l.Refusal == null, l.Refusal);
-            Assert.Contains(log, s => s.Contains("round Ike not timed: "));
+            Assert.Contains(log, s => s.Contains("Station of a loop") && s.Contains("inPlace=false"));
+            Assert.Contains(log, s => s.Contains("round Ike timed: ") && s.Contains("class=Match"));
             Assert.Equal("Ike", l.Unit.ReaimPlan.Value.ArrivalMoon);
-            Assert.False(l.Unit.ReaimPlan.Value.LandingHold.GroundTurnsByItself);
+            Assert.True(l.Unit.ReaimPlan.Value.LandingHold.GroundTurnsByItself);
         }
 
         // catches: a run launched by 1.0.5 that gets the wait for the moon halfway, which it was not launched with.

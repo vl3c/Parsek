@@ -144,7 +144,7 @@ namespace Parsek.Tests
                     Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
                     Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle, out List<OrbitSegment> segs, out _))
                 return segs;
-            // A row the ship flies after the one that crosses to the planet is turned with that one.
+            // A row of the launch or the arrival that turns with the transfer's window, read as the map reads it.
             if (Unit.IsReaim && Unit.ReaimPlan.Value.SubstitutesPieces && Unit.LaterPieceTransferSegments != null
                 && ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
                     Unit.ResolveReaimMemberKey(Unit.LaterPieceTransferRecordingId, Unit.LaterPieceTransferSegments),

@@ -63,7 +63,7 @@ tier = "operator"
 # the plan the lock's own dock), so the ghost is drawn by the recorded relative anchor, not
 # closed on the live station; whether the tug ghost is seen at all next to Station A; the
 # forward jumps keep Station B's reading Match (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS:
-# a forbidden `Station loop cancelled:` line would show it).
+# a forbidden `Station of a loop: ... inPlace=false` line would show it).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: RDK-0's recorded flight is the host; no flight here.
@@ -82,7 +82,7 @@ tier = "operator"
 description = "LSD-9 (todo ROUTES-FINISH-1-0-6 C3, lock plan step 2a, owner ruling Q6), LIVE-PROVEN 2026-12-20: on bdock-redock-transfer-recorded the tree's mission trimmed to its one tug leg (undock from Station B, dock with B again) is looped; its only constraint is Station B, so it builds the lone station schedule (scheduled=yes, zeroDrift=yes, leftover 0.00 s at the first launch) and runs on Station B's windows: the first launch about UT 4554.84, the next one station lap (1957.13 s) later."
 instanceProfile = "stock-minimal"
 tags = ["missions", "loop", "station-phase-lock", "lone-station", "dock", "LSD-9",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
@@ -142,7 +142,7 @@ required = [
   # 3. THE SCHEDULE: Station B read Match and locked, the one-member unit, the lone station
   # schedule (measured leftover 0.00 s at the first launch), scheduled and zero-drift.
   "missionconfig applied: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 loop=True [^\\r\\n]*unitBuilt=True phaseAnchorUt=455[3-5]\\.[0-9]+ ",
-  "Station loop seeded: mission='[^'\\r\\n]*' station=2710513000 cancelled=false class=Match [^\\r\\n]* lock=Locked",
+  "Station of a loop: mission='[^'\\r\\n]*' station=2710513000 name='[^'\\r\\n]*' inPlace=true class=Match [^\\r\\n]*-> the loop flies to the real one",
   "\\[Parsek\\]\\[INFO\\]\\[Mission\\] MissionLoopUnit: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 lone station schedule: station=2710513000 period=1957\\.1[0-9]s bias=-?[0-9]+\\.[0-9]{2}s spacing=318\\.14s firstLaunch=455[3-5]\\.[0-9]{2} leftover=-?0\\.00s source=relative",
   "\\[Parsek\\]\\[VERBOSE\\]\\[MissionPeriodicity\\] lone station schedule: station=2710513000 T=1957\\.1[0-9]s [^\\r\\n]*firstLaunch=455[3-5]\\.[0-9]{2} leftover=-?0\\.00s ",
   "MissionLoopUnit: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 members=1 foreignMembers=0 skipped=[0-9]+ span=\\[640\\.411[0-9]*,958\\.551[0-9]*\\] [^\\r\\n]* unit=Auto cadence=1957\\.1[0-9]* [^\\r\\n]* scheduled=yes phaseAnchor=455[3-5]\\.[0-9]+",
@@ -165,10 +165,10 @@ forbidden = [
   "warptout refused",
   "already owned by another looping unit",
   # A player mission never takes the route skip; the schedule is never pending; Station B
-  # never stops the loop.
+  # stays in place.
   "a supply route keeps the station-period cadence",
   "station lock: no admissible launch",
-  "Station loop cancelled:",
+  "Station of a loop: [^\\r\\n]* inPlace=false",
   # The one-leg unit without its schedule (the lattice before step 2a).
   "MissionLoopUnit: mission='[^'\\r\\n]*' tree=78573ea3346d4deea0750c6db983ed67 members=1 [^\\r\\n]* scheduled=no ",
 ]
