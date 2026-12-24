@@ -747,6 +747,29 @@ namespace Parsek.Logistics
             !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0
             && !double.IsNaN(BackingPhaseAnchorUT);
 
+        /// <summary>
+        /// What a tick last read the cursors of a route on a launch list against: the launch that was up
+        /// (-1 before the first), its UT (<see cref="CountedLaunchUT"/>) and the tick's own
+        /// (<see cref="CountedUntilUT"/>). The cursors are places in that list, and a list with more launches
+        /// or fewer (a station whose orbit changed) has the same launch at another place
+        /// (<c>RouteOrchestrator.MoveCursorsOntoChangedSchedule</c>). Unset on every other clock and after a
+        /// cursor reset. Sparse in the codec (additive keys).
+        /// </summary>
+        public long CountedLaunch = -1;
+
+        /// <summary>The UT of <see cref="CountedLaunch"/>; NaN before the first launch.</summary>
+        public double CountedLaunchUT = double.NaN;
+
+        /// <summary>The newest launch whose first dock had passed at that tick, -1 for none.</summary>
+        public long CountedDock = -1;
+
+        /// <summary>The UT of the tick that noted <see cref="CountedLaunch"/>.</summary>
+        public double CountedUntilUT = double.NaN;
+
+        /// <summary>True when the cursors count a known launch list.</summary>
+        internal bool HasCountedLaunch =>
+            !double.IsNaN(CountedUntilUT) && (CountedLaunch < 0 || !double.IsNaN(CountedLaunchUT));
+
         /// <summary>True once a scheduled tick looked for cursors parked at the old launch cap
         /// (<c>RouteOrchestrator.ReleaseCursorsParkedAtOldLaunchCap</c>). Never saved: only a save
         /// can bring a parked cursor in, so a load starts it false and
@@ -760,6 +783,10 @@ namespace Parsek.Logistics
             BackingCadenceSeconds = double.NaN;
             BackingPhaseAnchorUT = double.NaN;
             BackingLaunches = null;
+            CountedLaunch = -1;
+            CountedLaunchUT = double.NaN;
+            CountedDock = -1;
+            CountedUntilUT = double.NaN;
         }
 
         /// <summary>

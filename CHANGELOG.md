@@ -19,7 +19,7 @@ Not released yet.
 - **V also puts you in the cockpit of a crewed ship you watch,** with the flight outside the
   windows and every kerbal in the seat they had at that moment. (IVA-VIEW-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
-  after a wait in orbit; a stage that cannot is not drawn. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
+  after a wait in orbit, and so does its map line. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
@@ -32,6 +32,8 @@ Not released yet.
   what they fly to and do not jump on the way. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
+- **A looped or route ship no longer blinks away for a frame** a few seconds after it undocks from
+  your station. (LOOP-SHIP-BLINKS-BESIDE-A-STATION)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -57,7 +59,7 @@ Not released yet.
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
-  planet they pass.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+  planet that bent their way.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
   or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **Loops and routes leave out whole turns round the Sun:** they fly only the last part of a turn,
@@ -307,6 +309,8 @@ Not released yet.
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
   not the lost one: no long wait, no second launch. (LOOP-TIMED-FROM-REPLACED-ATTEMPT)
+- **A looped mission that takes a docked partner along now shows the partner's re-flown part,**
+  not an empty stretch. (LOOP-PARTNER-REFLOWN-NOT-FOLLOWED)
 - **A loop period you are typing in the Recordings tab no longer lands on another recording** when
   the list changes meanwhile. (PROJECT-REVIEW-2026-12-22)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
@@ -591,6 +595,10 @@ Not released yet.
   (ROUTE-ENDS-BEFORE-ITS-DOCK)
 - **Supply routes and looped missions wait about 10s at a ground stop, however often you docked,**
   not as long as you did. A loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
+- **A supply route whose station moved to another orbit no longer skips its next delivery,** or
+  delivers trips that never flew. (ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES)
+- **A paused supply route shows its launch windows in the Every column,** as when it runs, not the
+  length of its trips. (ROUTE-PAUSED-ROW-SHOWS-RUN-LENGTH)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
   each delivering or held at its own time; a long warp is one Route History row per stop.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
@@ -652,6 +660,10 @@ Not released yet.
   Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
 - **An EVA while docked at a stop, or another ship leaving it, no longer drops that stop:** cargo
   taken there was free. An older such flight is refused. (ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED)
+- **Undocking a ship from outside, as a kerbal beside it, now counts as the end of its dock,** so
+  the flight can become a supply route. (ROUTE-BACKGROUND-UNDOCK-NOT-READ)
+- **A plane on the second-level Runway now counts as starting at the Space Center** after a reload
+  too. (SECOND-LEVEL-RUNWAY-NAME-IS-NOT-A-LAUNCH-SITE)
 - **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
   (ROUTE-TWO-DROPS-REFUSED)
 - **The countdown of a supply route to another planet now ends when its ship really lifts off,**

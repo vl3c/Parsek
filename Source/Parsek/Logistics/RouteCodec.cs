@@ -285,6 +285,17 @@ namespace Parsek.Logistics
                 node.AddValue("backingCadenceSeconds", route.BackingCadenceSeconds.ToString("R", ic));
                 node.AddValue("backingPhaseAnchorUT", route.BackingPhaseAnchorUT.ToString("R", ic));
             }
+            // Sparse place in a launch list (additive keys): a save without them keeps its cursors.
+            if (route.HasCountedLaunch)
+            {
+                node.AddValue("countedUntilUT", route.CountedUntilUT.ToString("R", ic));
+                if (route.CountedLaunch >= 0)
+                {
+                    node.AddValue("countedLaunch", route.CountedLaunch.ToString(ic));
+                    node.AddValue("countedLaunchUT", route.CountedLaunchUT.ToString("R", ic));
+                    node.AddValue("countedDock", route.CountedDock.ToString(ic));
+                }
+            }
             // Sparse station ladder base and announced launch (lock plan 4.6 item 4): written
             // once a loop tick ran a ladder unit (additive keys, no format bump; a save without
             // them takes the first-build rule).
@@ -557,6 +568,12 @@ namespace Parsek.Logistics
                 out route.BackingPhaseAnchorUT);
             if (!route.HasBackingClock)
                 route.ClearBackingClock();
+            TryParseLong(node.GetValue("countedLaunch"), ic, -1L, out route.CountedLaunch);
+            TryParseDoubleWithDefault(node.GetValue("countedLaunchUT"), inv, ic, double.NaN,
+                out route.CountedLaunchUT);
+            TryParseLong(node.GetValue("countedDock"), ic, -1L, out route.CountedDock);
+            TryParseDoubleWithDefault(node.GetValue("countedUntilUT"), inv, ic, double.NaN,
+                out route.CountedUntilUT);
 
             // Sparse station ladder base and announced launch: missing -> unset (the unit's
             // first build derives the base). A half-written or invalid point is dropped whole,

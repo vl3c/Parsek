@@ -276,6 +276,7 @@ ParsekWindowSet                         core
 PartLoaderPrecondition                  core
 PartStatePoller                         core
 PartStateSeeder                         core
+PartnerTreeView                         core
 PassAnswers                             core
 PendingCrewEvent                        core
 PendingTreeSlot                         core
@@ -538,6 +539,7 @@ TimelineRowHover                        core
 TimelineScrollTarget                    core
 TimelineWindowUI                        core
 TourAimer                               cut 1
+TourGrid                                cut 1
 TourLaunch                              cut 1
 TourLaunches                            cut 1
 TourPath                                cut 1
