@@ -239,6 +239,38 @@ namespace Parsek.Tests
             Assert.Contains(lines, l => l.Contains("ground launch Kerbin->") && l.Contains("keeps whole days: reason=" + reason));
         }
 
+        // catches: a climb from slow ground turned by the hour while its path round the Sun turns with the planet, which
+        // stood 8 to 168 degrees apart at Moho. The short day keeps its hour, and there the two agree.
+        [Theory]
+        [InlineData("Moho", 9e9, "Kerbin", false)]
+        [InlineData("Moho", 7e9, "Eve", false)]
+        [InlineData("Kerbin", 17e9, "Duna", true)]
+        public void ABurnRoundTheSun_IsTimedToTheGround_OnlyWhereTheDayIsShort(string from, double sunOrbit, string to, bool timed)
+        {
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, 1.0e6,
+                Stop.Ground(from), Stop.Orbit("Sun", sunOrbit, 0.1), Stop.Orbit(to, 200e3, 2)), false);
+            if (!timed)
+            {
+                Assert.False(f.Unit.ReaimPlan.HasValue && f.Unit.ReaimPlan.Value.MoonTurnEligible);
+                Assert.Contains(lines, l => l.Contains("loop=refused reason=launch-" + OrbitDepartureTurn.ReasonLaunchDay));
+                return;
+            }
+            ReaimMissionPlan plan = f.Unit.ReaimPlan.Value;
+            Assert.NotNull(plan.KeptLeg);
+            Assert.Contains(lines, l => l.Contains("ground launch " + from + "->" + to + " TIMED to its ground"));
+            Recording flown = f.Committed.First(r => r.OrbitSegments.Any(o => o.bodyName == "Sun"));
+            for (long k = 0; k < 4; k++)
+            {
+                MoonWindowTurn t = f.Unit.ReaimSchedule.Value.MoonLaunch.Turns.For(k);
+                Assert.Null(t.Decline);
+                Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
+                    flown.RecordingId, flown.OrbitSegments, plan, f.Unit.ReaimSchedule.Value, k, out List<OrbitSegment> path, out _));
+                OrbitSegment was = flown.OrbitSegments.First(o => o.bodyName == from), now = path.First(o => o.bodyName == from);
+                Assert.InRange(Math.Abs(OrbitArrivalTurn.Wrap180(
+                    now.longitudeOfAscendingNode - was.longitudeOfAscendingNode - t.TurnDegrees)), 0.0, 0.05);
+            }
+        }
+
         // catches: a cached window that outlives a change of the planet's day.
         [Fact]
         public void TheWindowDigest_ReadsTheGround()

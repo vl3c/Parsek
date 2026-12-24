@@ -975,5 +975,9 @@ and the rest stays as a corner of at most 90 degrees, the owner's limit. `Ground
 fold together (`OrbitDepartureTurn.BendMetersPerSecond`). The first hour that solves would not do: a window near half a
 round of the Sun has hours whose path is tilted far out of the planets' plane. The cadence keeps 0.6 of a day free.
 
+Not for a flight whose big burn was made round the Sun (`KeptFirstLeg`): its path up to that burn turns with the planet's place
+round the Sun, whatever the hour, and the ground of Moho would stand 8 to 168 degrees away from it. Such a flight is not aimed
+(`loop=refused reason=launch-launch-day`), as before this step; on a short day the two agree and it gets its hour.
+
 Measured on `moho-ground-kerbin-orbit`, launches 0 to 4: no jump at either edge (before: one sphere at Moho each time),
 corners at Moho of 41, 14, 26, 33 and 63 degrees, one launch per window. `GroundLaunchTests`, lane FFL-27.

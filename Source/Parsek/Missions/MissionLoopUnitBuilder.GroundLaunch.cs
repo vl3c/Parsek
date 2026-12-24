@@ -28,7 +28,10 @@ namespace Parsek
             DecideDepartureTurn(
                 request, request.Extraction, plan, transferMemberIndex, even,
                 out OrbitDepartureTurn.EligibilityInputs inputs, out _);
-            if (inputs.LaunchOrbitOnly || !(Math.Abs(inputs.LaunchDaySeconds) > 0.0))
+            bool longDay = OrbitDepartureTurn.IsLongDay(inputs);
+            // A path with its big burn round the Sun turns up to it with the planet's place there, and a long day's hour
+            // points the ground elsewhere: the flight is not aimed (its loop=refused line says launch-launch-day).
+            if (inputs.LaunchOrbitOnly || !(Math.Abs(inputs.LaunchDaySeconds) > 0.0) || (plan.KeptLeg != null && longDay))
                 return null;
             inputs.LaunchTimeTurns = true;
             string decline = OrbitDepartureTurn.DecideEligibility(inputs, out string detail);
@@ -50,7 +53,7 @@ namespace Parsek
                     launchNotBeforeUT: request.ReferenceUT,
                     waitAtTargetSeconds: WaitToKeepRoomFor(
                         request, plan, launchSideCuts, first, even.CadenceSeconds, roomToWaitAtTarget, out _),
-                    ground: new GroundLaunch(plan.LaunchBody, inputs.LaunchDaySeconds, OrbitDepartureTurn.IsLongDay(inputs)),
+                    ground: new GroundLaunch(plan.LaunchBody, inputs.LaunchDaySeconds, longDay),
                     stayCutSeconds: plan.KeptLeg?.LeftOutSeconds ?? 0.0, playedSpanSeconds: playedSpanSeconds);
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
