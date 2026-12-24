@@ -173,9 +173,10 @@ Worked out from that, case by case:
 In the sections below, what a loop does about a station (wait, line up, leave the real one) counts only while the real one is in place. What this replaces:
 the loop that stops while its station is moved or gone, with its message (12-10 and 12-12).
 
-**Today**, since 12-12: a loop times its launches to the real station, docks with it, hides everything after the dock (the way home included), and
-stops with a message while the station is moved or gone. No loop draws a ghost of a station from another mission before the dock; only the docked pair is in the
-recording of the ship. Routes do what the table says, apart from the cargo of ships that are already under way.
+**Today** (BUILT 2026-12-24, no lane flown yet): a loop times its launches to the real station and docks with it. The docked pair is hidden while the real station
+stands there, and the ship is drawn again after its undock. While the station is moved or gone the loop keeps its launches, timed by the station's recorded
+orbit, and docks at the recorded place; nothing stops and there is no message. No loop draws a ghost of a station from another mission before the dock; only the
+docked pair is in the recording of the ship. Routes do what the table says, apart from the cargo of ships that are already under way.
 
 ## One general rule (2026-12-24)
 

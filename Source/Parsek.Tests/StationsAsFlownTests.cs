@@ -178,7 +178,7 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit moved = Assert.Single(set.UnitsByOwner.Values);
             Assert.Equal(launches, Launches(moved));
             Assert.Null(moved.EarlierRun);
-            Assert.True(set.IsStationAsRecorded(pid));
+            Assert.Contains(pid, moved.StationsAsRecorded);
             foreach (LoopStationApproachPlan dock in Docks(moved))
             {
                 Assert.Equal(dock.StationPid == pid, dock.AsRecorded);
@@ -318,15 +318,47 @@ namespace Parsek.Tests
             f.Source.Station = StationFor(kind);
             GhostPlaybackLogic.LoopUnitSet set = Build(f, LoopMission());
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(set.UnitsByOwner.Values);
-            Assert.True(set.IsStationAsRecorded(D.StationPid));
+            Assert.Equal(new[] { D.StationPid }, unit.StationsAsRecorded);
             for (double ut = 0.0; ut < 1.0e5; ut += 9000.0)
                 Assert.Equal(GhostPlaybackLogic.NextLoopLaunchUT(inPlace, ut), GhostPlaybackLogic.NextLoopLaunchUT(unit, ut), 0);
             Assert.Contains(logLines, l => l.Contains("inPlace=false class=" + kind));
             Assert.Empty(screenMessages);
 
             Route route = StationRoute();
-            Assert.False(BuildBacking(f, route).IsStationAsRecorded(D.StationPid));
+            Assert.All(BuildBacking(f, route).UnitsByOwner.Values, u => Assert.Null(u.StationsAsRecorded));
             Assert.True(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+        }
+
+        // An old loop recorded before the player raised the station, and a loop recorded after: each has its own answer.
+        [Fact]
+        public void AnOldLoop_DoesNotTakeTheRealStationFromANewerFlight()
+        {
+            OrbitSegment raised = D.StationElements();
+            raised.semiMajorAxis += 20000.0;
+            RecordingTree old = D.DockTree(D.StationElements(), out List<Recording> committed);
+            RecordingTree newer = D.DockTree(raised, out List<Recording> later);
+            newer.Id = "t2";
+            newer.RootRecordingId += "2";
+            newer.Recordings.Clear();
+            foreach (Recording r in later)
+            {
+                r.RecordingId += "2";
+                r.TreeId = "t2";
+                if (r.ChainId != null)
+                    r.ChainId += "2";
+                newer.Recordings[r.RecordingId] = r;
+            }
+            newer.BranchPoints[0].ParentRecordingIds = newer.BranchPoints[0].ParentRecordingIds.ConvertAll(id => id + "2");
+            newer.BranchPoints[0].ChildRecordingIds = newer.BranchPoints[0].ChildRecordingIds.ConvertAll(id => id + "2");
+            committed.AddRange(later);
+            Mission Loop(string id, string tree) => new Mission(id, tree, id) { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto };
+            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { Loop("m1", old.Id), Loop("m2", newer.Id) }, new[] { old, newer }, committed, 30.0,
+                new D.StationBodies { Station = D.LiveStation(raised) });
+            Assert.Equal(2, set.Count);
+            Assert.Equal(new[] { D.StationPid }, set.StationsAsRecordedFor(old.RootRecordingId, committed));
+            Assert.Null(set.StationsAsRecordedFor(newer.RootRecordingId, committed));
+            Assert.Null(set.StationsAsRecordedFor("nobody", committed));
         }
 
         // A method that asks the bodies of a build for one more thing finds nothing when this source lacks it, and

@@ -378,7 +378,7 @@ namespace Parsek.Tests
                 && l.Contains("support=UnsupportedRendezvous")
                 && l.Contains("multiple distinct vessel anchors (multi-rendezvous)"));
             Assert.DoesNotContain(logLines, l => l.Contains("vessel anchor merge:"));
-            Assert.True(set.IsStationAsRecorded(StationPid));
+            Assert.Contains(StationPid, Assert.Single(set.UnitsByOwner.Values).StationsAsRecorded);
         }
 
         [Fact]

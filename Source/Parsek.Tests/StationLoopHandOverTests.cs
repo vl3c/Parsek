@@ -240,5 +240,63 @@ namespace Parsek.Tests
             Assert.InRange(GhostPlaybackLogic.NextLoopLaunchUT(unit, 40000.0), 40000.0, 40000.0 + 30.0 * 86400.0);
             Assert.True(unit.EarlierRun == null || unit.EarlierRun.UntilUT <= 40000.0 + 0.01);
         }
+
+        // The station moves in one run and is back, out of step with the recording, in a later one, with no build between:
+        // the second change is judged by the launches of the first hand-over, so the ship in the air stays where it is.
+        [Theory]
+        [InlineData(0.2)]
+        [InlineData(0.8)]
+        public void MovedInOneRun_BackInALaterOne_TheShipStaysWhereItIs(double share)
+        {
+            F.Loaded f = RouteThreeStationStayLaneTests.LoadLane();
+            var home = f.Source.Live.ToDictionary(s => s.Key, s => s.Value);
+            var m = new Mission("m", f.Tree.Id, "Loop")
+            {
+                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 20000.0,
+                LoopAnchorUT = 16870.0, LoopTrueWindowsFromUT = double.NaN,
+            };
+            foreach (MissionCompositionNode node in Nodes(MissionCompositionBuilder.Build(MissionStructureBuilder.Build(f.Tree))))
+                if (node.IsSelectable && (node.StartUT < 471.0 || node.EndUT > 8810.0 || node.HeadLegId.EndsWith("/seg1")))
+                    m.ExcludedIntervalKeys.Add(node.HeadLegId);
+
+            void Stand(double now, uint moved, double phase, double raised)
+            {
+                foreach (uint pid in home.Keys)
+                {
+                    StationLiveOrbit at = home[pid];
+                    at.ReadUT = now;
+                    if (pid == moved)
+                    {
+                        at.Elements.semiMajorAxis += raised;
+                        at.Elements.meanAnomalyAtEpoch += phase;
+                    }
+                    f.Source.Live[pid] = at;
+                }
+            }
+
+            double now0 = 40000.0;
+            Stand(now0, 0u, 0.0, 0.0);
+            GhostPlaybackLogic.LoopUnit unit = Unit(f, m);
+            LoopStationApproachPlan dock = unit.StationApproach.IsStartDock ? unit.StationApproach.Next : unit.StationApproach;
+            double run = unit.SpanEndUT - unit.SpanStartUT;
+            Forget();
+            Stand(now0, dock.StationPid, 0.7, 0.0);
+            unit = Unit(f, m);
+
+            double now = GhostPlaybackLogic.NextLoopLaunchUT(unit, now0) + share * run;
+            Stand(now, dock.StationPid, 0.0, 20000.0);
+            unit = Unit(f, m);
+            Assert.NotNull(unit.EarlierRun);
+
+            now = GhostPlaybackLogic.NextLoopLaunchUT(unit, unit.EarlierRun.UntilUT - 1.0) + share * run;
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit.At(now), now, out double seen, out _));
+            Stand(now, dock.StationPid, 0.2, 0.0);
+            unit = Unit(f, m);
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit.At(now), now, out double shown, out _));
+            Assert.Equal(seen, shown, 1);
+        }
+
+        private static IEnumerable<MissionCompositionNode> Nodes(IEnumerable<MissionCompositionNode> roots)
+            => roots.SelectMany(n => new[] { n }.Concat(Nodes(n.Children)));
     }
 }

@@ -404,7 +404,7 @@ namespace Parsek.Tests
             output.WriteLine("first launch " + first.ToString("R") + " -> " + GhostPlaybackLogic.NextLoopLaunchUT(goesOn, 0.0).ToString("R"));
             Assert.Contains(" inPlace=false class=Moved ", Line());
             Assert.True(goesOn.StationApproach.AsRecorded);
-            Assert.True(afterMove.IsStationAsRecorded(goesOn.StationApproach.StationPid));
+            Assert.Contains(goesOn.StationApproach.StationPid, goesOn.StationsAsRecorded);
             Assert.Equal(first, GhostPlaybackLogic.NextLoopLaunchUT(goesOn, 0.0), 1);
             Assert.Empty(screenMessages);
 

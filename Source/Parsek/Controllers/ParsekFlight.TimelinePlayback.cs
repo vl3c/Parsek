@@ -574,8 +574,20 @@ namespace Parsek
                 bodyWorldRotationResolver: ParsekFlightPlaybackHost.ResolveAnchorResolverBodyWorldRotation,
                 orbitalCheckpointPoseResolver: TryResolveOrbitalCheckpointAnchorPose,
                 tryResolveLiveAnchorTransform: TryGetLiveAnchorTransformDelegate(),
-                tryResolveLiveLaunchMatchedAnchorPose: TryResolveLiveLaunchMatchedAnchorPoseForResolver,
+                tryResolveLiveLaunchMatchedAnchorPose: LiveLaunchMatchedAnchorFor(focusedRecordingId),
                 coastArcBodies: drawCoastArc ? CoastArcBodies : null);
+        }
+
+        /// <summary>The live-anchor bind for the ghosts of <paramref name="focusedRecordingId"/>. A loop whose real station
+        /// was moved flies beside the recorded one (<see cref="StationsAsFlown"/>), so its ghosts are not placed by the
+        /// real one; those of another flight to that station are.</summary>
+        internal static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorFor(string focusedRecordingId)
+        {
+            uint[] asRecorded = Instance?.cachedLoopUnits?.StationsAsRecordedFor(focusedRecordingId, RecordingStore.CommittedRecordings);
+            if (asRecorded == null)
+                return TryResolveLiveLaunchMatchedAnchorPoseForResolver;
+            return (anchor, ut) => anchor != null && Array.IndexOf(asRecorded, anchor.VesselPersistentId) >= 0
+                ? null : TryResolveLiveLaunchMatchedAnchorPoseForResolver(anchor, ut);
         }
 
         // Logistics route live-anchor bind (Step 1): resolves the LIVE pose of an
@@ -610,10 +622,6 @@ namespace Parsek
 
             ParsekFlight instance = Instance;
             if (instance == null)
-                return null;
-
-            // A loop whose real station was moved flies beside the recorded one (StationsAsFlown).
-            if (instance.cachedLoopUnits?.IsStationAsRecorded(anchorRec.VesselPersistentId) == true)
                 return null;
 
             if (!GhostPlaybackLogic.RealVesselExistsForRecording(anchorRec))

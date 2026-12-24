@@ -1019,21 +1019,20 @@ namespace Parsek
             /// <summary>Number of distinct units in this set.</summary>
             internal int Count => unitsByOwner.Count;
 
-            private HashSet<uint> stationsAsRecorded;
-
-            /// <summary>Whether a loop in this set flies to vessel <paramref name="pid"/> as its recordings
-            /// left it, the real one being elsewhere (<see cref="LoopUnit.StationsAsRecorded"/>): no
-            /// ghost is placed beside the real one. Cached; the set never changes.</summary>
-            internal bool IsStationAsRecorded(uint pid)
+            /// <summary>The stations the loop that draws recording <paramref name="recordingId"/> of
+            /// <paramref name="committed"/> flies to as its recordings left them, the real ones being elsewhere
+            /// (<see cref="LoopUnit.StationsAsRecorded"/>): none of ITS ghosts is placed beside a real one. Another
+            /// flight to the same station has its own answer. Null for none.</summary>
+            internal uint[] StationsAsRecordedFor(string recordingId, IReadOnlyList<IPlaybackTrajectory> committed)
             {
-                if (stationsAsRecorded == null)
-                {
-                    stationsAsRecorded = new HashSet<uint>();
-                    foreach (LoopUnit unit in unitsByOwner.Values)
-                        if (unit.StationsAsRecorded != null)
-                            stationsAsRecorded.UnionWith(unit.StationsAsRecorded);
-                }
-                return stationsAsRecorded.Contains(pid);
+                if (string.IsNullOrEmpty(recordingId) || committed == null)
+                    return null;
+                foreach (LoopUnit unit in unitsByOwner.Values)
+                    if (unit.StationsAsRecorded != null)
+                        foreach (int i in unit.MemberIndices)
+                            if (i >= 0 && i < committed.Count && committed[i]?.RecordingId == recordingId)
+                                return unit.StationsAsRecorded;
+                return null;
             }
 
             /// <summary>True if the given committed index is a member of any unit.</summary>

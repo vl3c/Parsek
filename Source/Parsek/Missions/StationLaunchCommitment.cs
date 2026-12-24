@@ -101,6 +101,13 @@ namespace Parsek
                 runs[missionId] = run;
         }
 
+        /// <summary>The unit the scenes were handed, where a hand-over made it another one than the kept run's.</summary>
+        internal static void KeepDrawnUnit(string missionId, in GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (missionId != null && runs.TryGetValue(missionId, out LoopRun run))
+                run.Unit = unit;
+        }
+
         internal static void ForgetRun(string missionId)
         {
             if (missionId != null)

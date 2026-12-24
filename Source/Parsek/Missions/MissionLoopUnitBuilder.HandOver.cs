@@ -53,9 +53,13 @@ namespace Parsek
                     StationLaunchCommitment.ForgetRun(mission.Id);
                 return false;
             }
-            if (isLoop && FinishesItsRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming finishing)
-                && !Build(finishing, out unit, out memberArray))
-                return false;
+            if (isLoop && FinishesItsRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming finishing))
+            {
+                if (!Build(finishing, out unit, out memberArray))
+                    return false;
+                // The next change of its stations is judged by the launches the player sees, not by the first build's.
+                StationLaunchCommitment.KeepDrawnUnit(mission.Id, unit);
+            }
             // Which build is the last one is known only here, so a loop's chain of launches is announced here:
             // one counted from another start would take the kept launches of the last one's place.
             unit.RelaunchSchedule?.AnnounceLoopChain(mission.Id);
