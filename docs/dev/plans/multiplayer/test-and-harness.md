@@ -1539,6 +1539,11 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Registers:** seam doc, hlib.
 - **Size:** S. **Depends on:** T-07, R2-01. **PC:** no.
 - **Risk:** low.
+- **As built** (2026-12-24): pure `TestCommandSitesCheck`. It compares five facts by distance in metres:
+  the space center, the recovery point, the pad, the runway (from the nearest of its three levels' start
+  spots) and the ground at the pad. SITES-1 asks for it in all twelve readings with 3 m; its own windows
+  of 0.6 m stay, and so do SITES-2's, which compare stock Kerbin too. **PC:** SITES-1 once more, for the
+  added arguments.
 
 ### T-47 Rival fixture content for hosted cells
 

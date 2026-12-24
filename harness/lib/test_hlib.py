@@ -32530,6 +32530,45 @@ class ListHandlesExpectDigestValidationTests(unittest.TestCase):
         self.assertTrue(any("spelled 'expectDigest' exactly" in e for e in errs), errs)
 
 
+class ListHandlesExpectSiteValidationTests(unittest.TestCase):
+    """`ListHandles kind=sites expectSite= tolerance=`: each fault is a typed REJECTED on
+    the seam, found only after a whole boot."""
+
+    def _errs(self, args, cmd="ListHandles"):
+        return hlib.validate_list_handles_expect_site(3, cmd, args)
+
+    def test_a_plain_read_and_a_whole_comparison_are_accepted(self):
+        for kind in hlib.LISTHANDLES_KIND_VALUES:
+            self.assertEqual([], self._errs({"kind": kind}))
+        for site in "0123":
+            for tolerance in ("3", "0.5", "12.25"):
+                self.assertEqual([], self._errs(
+                    {"kind": "sites", "expectSite": site, "tolerance": tolerance}))
+
+    def test_faults_name_the_seams_reason(self):
+        for args, reason in (
+                ({"kind": "board", "expectSite": "1", "tolerance": "3"}, "expect-site-kind-mismatch"),
+                ({"kind": "sites", "expectSite": "4", "tolerance": "3"}, "expect-site-invalid"),
+                ({"kind": "sites", "tolerance": "3"}, "expect-site-invalid"),
+                ({"kind": "sites", "expectSite": "1"}, "tolerance-invalid"),
+                ({"kind": "sites", "expectSite": "1", "tolerance": "0"}, "tolerance-invalid"),
+                ({"kind": "sites", "expectSite": "1", "tolerance": "0.0"}, "tolerance-invalid"),
+                ({"kind": "sites", "expectSite": "1", "tolerance": "-3"}, "tolerance-invalid"),
+                ({"kind": "sites", "expectSite": "1", "tolerance": "3 m"}, "tolerance-invalid")):
+            with self.subTest(args=args):
+                errs = self._errs(args)
+                self.assertEqual(1, len(errs), errs)
+                self.assertIn(reason, errs[0])
+
+    def test_other_verb_and_case_variant_key_are_refused(self):
+        self.assertIn("only the ListHandles verb",
+                      self._errs({"expectSite": "1"}, "RecordingState")[0])
+        errs = self._errs({"kind": "sites", "expectsite": "1", "tolerance": "3"})
+        self.assertTrue(any("spelled expectSite and tolerance exactly" in e for e in errs), errs)
+        # The key is nobody's else to refuse: another verb may name one of its own.
+        self.assertEqual([], self._errs({"tolerance": "3"}, "RealSpawnControl"))
+
+
 class KscActionRefusalSourceSyncTests(unittest.TestCase):
     """Reads OUTSIDE harness/: `Source/Parsek/TestCommands/TestCommandKscAction.cs`.
     Every typed refusal token the KscAction core and appliers can emit must have a row
@@ -32823,6 +32862,38 @@ class ListHandlesSourceSyncTests(unittest.TestCase):
         self.assertEqual(hlib.LISTHANDLES_SITES_SAMPLE_NAMES,
                          tuple(re.findall(r'new\s+SiteSamplePoint\(\s*"([^"\\]*)"', body)))
         self.assertEqual("sites", self.consts["SitesKindToken"])
+
+    def test_the_sites_comparison_args_reasons_and_names_are_byte_equal(self):
+        """The comparison of kind=sites is `TestCommandSitesCheck`, a sibling file
+        (multiplayer T-46). The slots are the rows of `SiteTable.KerbinEquator1`."""
+        def code_of(*parts):
+            path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+            self.assertTrue(os.path.isfile(path), "moved: %s" % path)
+            with open(path, encoding="utf-8-sig") as fh:
+                raw = fh.read().replace("\r\n", "\n")
+            return "\n".join(strip_cs_line_comment(l) for l in raw.split("\n"))
+
+        code = code_of("TestCommands", "TestCommandListHandlesSitesCheck.cs")
+        consts = dict(re.findall(r'\bconst\s+string\s+(\w+)\s*=\s*"([^"\\]*)"\s*;', code))
+        self.assertEqual(
+            (hlib.LISTHANDLES_EXPECT_SITE_KEY, hlib.LISTHANDLES_TOLERANCE_KEY,
+             hlib.LISTHANDLES_EXPECT_SITE_KIND_MISMATCH_REASON,
+             hlib.LISTHANDLES_EXPECT_SITE_INVALID_REASON,
+             hlib.LISTHANDLES_TOLERANCE_INVALID_REASON),
+            (consts["ExpectSiteArgKey"], consts["ToleranceArgKey"],
+             consts["ExpectSiteKindMismatchReason"], consts["ExpectSiteInvalidReason"],
+             consts["ToleranceInvalidReason"]))
+        head = re.search(r"\bCheckNames\s*=\s*\{", code)
+        self.assertIsNotNone(head, "CheckNames declaration not found")
+        body = code[head.end():code.index("};", head.end())]
+        self.assertEqual(hlib.LISTHANDLES_SITES_CHECK_NAMES,
+                         tuple(re.findall(r'"([^"\\]*)"', body)))
+        table = code_of("RaceCore", "SiteTable.cs")
+        head = re.search(r"\bKerbinEquator1\s*=\s*\{", table)
+        self.assertIsNotNone(head, "KerbinEquator1 declaration not found")
+        rows = table[head.end():table.index("};", head.end())]
+        self.assertEqual(hlib.LISTHANDLES_EXPECT_SITE_VALUES,
+                         tuple(re.findall(r"new\s+SiteRow\(\s*(\d+)", rows)))
 
     def test_the_rivals_log_line_prefixes_keys_and_lane_tokens_are_byte_equal(self):
         path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands",
