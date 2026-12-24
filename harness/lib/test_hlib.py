@@ -15035,7 +15035,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
     # it adds is an anomaly SURFACE that was previously dark: the FLIGHT phase each lane
     # runs before its TS / KSC re-entry can now raise the `ghostRenderTracing`-gated
     # family (`loop-seam-teleport` and the GhostRenderTrace raises), and both lanes run a
-    # tight sweep (V22K `allowedAnomalies = []`, V14T tolerating only `icon-off-orbit`).
+    # tight sweep (V22K `allowedAnomalies = []`, V14T the same since 2026-12-24).
     # A red on either reading run from a newly gated raise is a TRACER-ARMING READING to
     # record, not a regression to re-diagnose. They are in the wave anyway because they
     # are the FIRST tracking-station-host and FIRST KSC-host manifests the module has
