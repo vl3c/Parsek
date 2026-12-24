@@ -1,0 +1,7 @@
+# FFL-61: a supply route between two Mun stations whose tug leaves on the way and docks again (PR 3713)
+
+2026-12-24, todo TWO-STATION-LAPS-BESIDE-A-LANDER: **authored, never flown.** A made-up flight (`mun-two-stations-tug` of `ForgedFlights`), run as a supply route in `pad-runway-pair` with both stations standing in the save. The first launch leaves two laps out; before the fix they were read from one ship's orbits, 102267 to 151224 of the recording, and took the whole trip of the tug with them, 107153 to 148205. The steps, warp targets and log lines are checked without the game by `RouteTimelineLaneTests` (an early and a late boot); how far apart the two ships are is held by `MotherShipTests`.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| FFL-61-mun-stations-tug-route | operator by the calibration discipline (stock-minimal, `pad-runway-pair`; tag `pending-flight`) | **AUTHORED 2026-12-24, NEVER FLOWN** (todo TWO-STATION-LAPS-BESIDE-A-LANDER). Laps may change only beside the tug's trip, never across it (`laps round Mun ... may change only in [...] beside 7e132ac5`); the first launch flies two laps short (`rung=2 extraLaps=-2`), shows the ship and its tug half way through the tug's trip and 100 s before they dock, one ship after it, docks at the live high station and pays 10 LiquidFuel once. | D10 delivery, resource-cargo; D14 mun, sandbox, scene-flight, warp-rails |
