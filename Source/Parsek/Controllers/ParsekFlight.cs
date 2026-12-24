@@ -1648,12 +1648,16 @@ namespace Parsek
                 return;
             }
             if (action != GhostCameraPreCullAction.RunAndConsume)
+            {
+                watchMode.PlaceMountedCameraForPicture(camera);
                 return;
+            }
 
             ghostPreCullReapplyFrame = frame;
             PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull);
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull);
             ghostPosEntries.Clear();
+            watchMode.PlaceMountedCameraForPicture(camera);
         }
 
         /// <summary>
@@ -1678,6 +1682,11 @@ namespace Parsek
             // because they live on the same Canvas as the overlay; ours do
             // not. Skip both Layout and Repaint passes so layout-driven sizes
             // don't flicker between events while paused.
+            // A press on a Parsek window may read or move the watch camera, and the picture's
+            // mounted camera view is still on it (WatchModeController.MountedCamera).
+            Event inputEvent = Event.current;
+            if (inputEvent != null && (inputEvent.isMouse || inputEvent.isKey))
+                watchMode.RestoreOrbitCameraForLogic();
             // The UI-scale lock sweep runs before the pause gate so a window hidden by
             // the pause menu never leaves the game input locked.
             ParsekUiScale.SweepStaleLocks();
@@ -1872,6 +1881,7 @@ namespace Parsek
             PlaybackHost.StopPlayback();
             watchMode.ExitWatchMode(endReason: WatchEndWarp.KeepSceneExit);
             InputLockManager.RemoveControlLock(WatchModeController.WatchModeLockId); // safety net
+            InputLockManager.RemoveControlLock(WatchModeController.MountedCameraLockId); // safety net
             WatchOverlayBox.RemoveLockSafe(); // safety net: the Watching box's click block
 
             // Phase 6b: Clean up ghost chain state
@@ -1989,6 +1999,7 @@ namespace Parsek
                 ParsekLog.Info("CameraFollow", "Watch mode cleared on scene change");
             watchMode.ExitWatchMode(endReason: WatchEndWarp.KeepSceneExit);
             InputLockManager.RemoveControlLock(WatchModeController.WatchModeLockId); // safety net
+            InputLockManager.RemoveControlLock(WatchModeController.MountedCameraLockId); // safety net
             WatchOverlayBox.RemoveLockSafe(); // safety net: the Watching box's click block
 
             // Clear ghost-icon sticky state and force atlas re-init so the next
@@ -2324,6 +2335,11 @@ namespace Parsek
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+        /// <summary>A near or far watch drives the flight camera: no other mod may take it.</summary>
+        internal bool HoldsFlightCameraForWatch => (watchMode != null && watchMode.IsWatchingGhost) || IsFarWatchRunningForWatch;
+        internal void ReleaseShipHullCameraForFarWatch() => watchMode.ReleaseShipHullCamera("far-watch-start");
+        /// <summary>The watched ship's chosen mounted camera, for the seam's vkey probe.</summary>
+        internal void ReadMountedCameraForSeam(out string name, out int index, out int count) => watchMode.ReadMountedCameraForSeam(out name, out index, out count);
         internal bool IsFarWatchSoiTurnActive => farWatch != null && farWatch.IsRunning && farWatch.IsSoiTurnActive;
         internal bool IsRewatchCurtainDrawnForWatch => farWatch != null && farWatch.IsRewatchCurtainDrawn;
 

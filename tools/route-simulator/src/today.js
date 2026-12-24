@@ -487,7 +487,7 @@ const GAME = {
     st: "Not built.",
   },
   "moon-to-planet": {
-    old: "Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game leaves when the moon is back in its place near a window (from Ike, Gilly, Bop and Pol with one small burn on the way out, a big one from Gilly), then waits far out for the station or arrives when the base has come round.",
+    old: "Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game leaves when the moon is back in its place near a window (from Ike, Gilly, Bop and Pol with one small burn on the way out, a big one from Gilly; from Tal, a moon of a moon, with two small ones), then waits far out for the station or arrives when the base has come round.",
     st: "Built, with the wait far out for a station.",
   },
   "planet-to-far-moon": {
@@ -539,7 +539,7 @@ function today(R, l, i, text) {
   if (F) {
     if (l === F && oldTurnsIn(l)) text = text.replace(/ Waits far out .*$/, " Its recorded way in is turned to the landing place, with no wait.");
     if (l === F && oldComesLater(l)) text = text.replace(/ Waits far out .*$/, " Arrives up to a day of the target later, when the landing place has come round, with no wait.");
-    if (l === F && oldMeetsMoon(l, R)) text = text.replace(/ Waits far out .*$/, " Arrives up to one lap of the moon later, when the moon is in place, with no wait.");
+    if (l === F && oldMeetsMoon(l, R)) text = text.replace(/ Waits far out .*$/, l.c.C2[1] ? ` Arrives up to one lap of ${the(l.c.C2[1].m)} later, when both moons are in place, with no wait.` : " Arrives up to one lap of the moon later, when the moon is in place, with no wait.");
     if (l === F) {
       const p = l.c.turn && l.c.anc == "Sun" && l.c.k1 ? planetTrip(R) : null,
         days =
