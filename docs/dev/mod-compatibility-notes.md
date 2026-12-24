@@ -343,7 +343,7 @@ Not replayed: the needles and rotors of `DMEnviroSensor` (a live sensor value); 
 
 Known conflicts, both outside Parsek: CKAN marks the mod as conflicting with ForScience; and its soil moisture sensor is reported to crash the VAB with KSPCommunityFixes 1.41.x (the getter above).
 
-Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. Its asteroid science correction is booked, untagged (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED).
+Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. For recovered asteroid science the mod replaces what stock paid with its own figure (`DMRecoveryWatcher.RecoveryWatcher`, more or less science). `Patches/DMagicScienceCorrectionPatch.cs` names the subject around that call, so the correction is a row of the same flight, bound to the award: it shrinks or goes with it (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED, `ScienceAwardCorrectionTests`).
 
 **Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-27, run `2026-12-22_0423`), and PP-26 (run `2026-12-22_0358`) finds no difference on the stowed parts. The mod runs there beside KSPCommunityFixes 1.41.1.
 

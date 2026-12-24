@@ -685,6 +685,19 @@ namespace Parsek
         internal const string ConversionCauseKey = "conversionCause";
 
         /// <summary>
+        /// On a StrategyScienceDebit / StrategyScienceCredit row: a mod's own correction of the
+        /// science award named by <see cref="ConversionCause"/>, made while stock was paying it
+        /// (DMagic Orbital Science's asteroid science), not a strategy's share. It scales with
+        /// its award like a strategy leg. The recorder files it from the currency query and
+        /// drops its ScienceChanged event, so no reconcile may gross an event up by it.
+        /// Additive key <see cref="AwardCorrectionKey"/>, written only when true.
+        /// </summary>
+        public bool AwardCorrection;
+
+        /// <summary>ConfigNode key for <see cref="AwardCorrection"/>; absent reads false.</summary>
+        internal const string AwardCorrectionKey = "awardCorrection";
+
+        /// <summary>
         /// Live-only rows (design 3.15 step 9): the stock transaction reason of an earning no
         /// ledger channel converts (a mod's own reason, a Making History mission reward) and of
         /// every cheat change of funds, science or reputation, up or down (owner ruling
@@ -1623,6 +1636,8 @@ namespace Parsek
             // Design 3.15 steps 7 and 9: additive, written only when set, any row type.
             if (!string.IsNullOrEmpty(ConversionCause))
                 node.AddValue(ConversionCauseKey, ConversionCause);
+            if (AwardCorrection)
+                node.AddValue(AwardCorrectionKey, AwardCorrection.ToString());
             if (!string.IsNullOrEmpty(IncomeReason))
                 node.AddValue(IncomeReasonKey, IncomeReason);
             if (!string.IsNullOrEmpty(TakeoverId))
@@ -1827,6 +1842,9 @@ namespace Parsek
                 bool.TryParse(parsekAuthoredStr, out a.ParsekAuthored);
             string causeStr = node.GetValue(ConversionCauseKey);
             a.ConversionCause = string.IsNullOrEmpty(causeStr) ? null : causeStr;
+            string correctionStr = node.GetValue(AwardCorrectionKey);
+            if (correctionStr != null)
+                bool.TryParse(correctionStr, out a.AwardCorrection);
             string incomeStr = node.GetValue(IncomeReasonKey);
             a.IncomeReason = string.IsNullOrEmpty(incomeStr) ? null : incomeStr;
             string takeoverStr = node.GetValue(TakeoverIdKey);

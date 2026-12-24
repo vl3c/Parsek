@@ -97,7 +97,7 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
    `ModuleAnimateGeneric`), so replays never unfold them. Science paid through KSP's normal
    path should already reach the timeline; a unit test per mod confirms it. DMagic built
    2026-12-22 (todo DMAGIC-SCIENCE-REPLAY): its modules are rows of `ModPartModuleTable`; its
-   asteroid science correction is booked but owned by no flight (todo
+   asteroid science correction goes with the science it corrects since 2026-12-24 (todo
    DMAGIC-ASTEROID-CORRECTION-UNTAGGED). Station Science checked 2026-12-23: its labs and
    experiments have no deploy animation, its lights are stock modules, and its science takes
    KSP's normal path (unit test `StationScienceResults_CreditWhatStockAdded`). Nothing to build.
