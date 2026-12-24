@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Parsek.InGameTests;
 using Parsek.MapRender;
+using Parsek.Reaim;
 using Parsek.Tests.LoopRules;
 using Xunit;
 
@@ -82,6 +83,7 @@ namespace Parsek.Tests
             private double now;
             private bool watching;
             private int watched = -1;
+            private string watchedId; // the recording a watch names, else the ship that flies the most edges
             private bool flightCensus; // the game writes it only while ghostRenderTracing is on
             private readonly GhostPlaybackLogic.LoopUnit docking;
             private readonly List<AuditRow> docks;
@@ -103,6 +105,7 @@ namespace Parsek.Tests
                     docking = drawn.Loop().Unit;
                     docks = RuleAudit.Run(drawn, 3).Of(LoopEventKind.Dock).Where(d => d.Event.StationPid == focus && docking.StationApproachOf(d.Event.Member) != null).ToList();
                     log.RemoveRange(said, log.Count - said); // the audit's own lines are not the lane's
+                    ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
                 }
                 census = model.NewCensus();
             }
@@ -132,7 +135,7 @@ namespace Parsek.Tests
 
             private void Follow()
             {
-                int at = m.WatchedRowAt(now, out string body, out double head);
+                int at = m.WatchedRowAt(now, out string body, out double head, watchedId);
                 if (at == watched || at < 0) return;
                 if (watched >= 0)
                     log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + m.Unit.OwnerIndex.ToString(IC) + " member #"
@@ -184,7 +187,11 @@ namespace Parsek.Tests
                             break;
                         case "FarWatch":
                             watching = s.Args["op"] != "stop";
-                            watched = s.Args["op"] == "start" ? -1 : watched;
+                            if (s.Args["op"] == "start")
+                            {
+                                watched = -1;
+                                watchedId = s.Args.TryGetValue("rec", out string rec) ? rec : null;
+                            }
                             if (watching) Follow();
                             break;
                         case "MissionMark":
