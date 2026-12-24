@@ -67,6 +67,13 @@ namespace Parsek.Tests
         [InlineData("KSPCommunityFixes", "Helper")]
         [InlineData("mechjeb2", "Gameplay")]
         [InlineData("RemoteTech", "Gameplay")]
+        [InlineData("Strategia", "Gameplay")]
+        [InlineData("Trajectories", "Gameplay")]
+        [InlineData("KerbalEngineer", "Helper")]
+        [InlineData("Scatterer", "Visual")]
+        [InlineData("EnvironmentalVisualEnhancements", "Visual")]
+        [InlineData("AstronomersVisualPack", "Visual")]
+        [InlineData("ParallaxContinued", "Visual")]
         [InlineData("REPOSoftTech/ResearchBodies", "Gameplay")]
         [InlineData("Nereid/FinalFrontier", "Helper")]
         [InlineData("BluedogDB", "Unknown")]
@@ -354,6 +361,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            RaceContentTables.ExtraForTesting = null;
             RaceContentTables.ResetGamesForTesting();
             ParsekLog.ResetTestOverrides();
         }
@@ -365,6 +373,12 @@ namespace Parsek.Tests
             install.ReadContent = () => SyntheticRaceContent.Seen();
             install.ReadWorld = SyntheticRaceContent.World;
             return install;
+        }
+
+        /// <summary>As <see cref="ContentProbe.DiffFor(RaceLink, bool)"/> has it for an install like the creator's.</summary>
+        private static RaceContentDiff Diff(RaceSavePlan plan, RaceInstall install)
+        {
+            return RaceContentCheck.WithMods(RaceContentDiff.None, RaceModCheck.ModsOf(plan.Link.ContentTableId), install.Mods);
         }
 
         private static string TryPlan(out RaceCreatePlan plan, RaceInstall install, bool allow, params string[] mods)
@@ -428,15 +442,65 @@ namespace Parsek.Tests
             Assert.True(shared.Undone);
         }
 
-        /// <summary>Whatever the game allows to be played without scoring: the creator is held to his own ticks.</summary>
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public void TheCreatorsOwnUntickedMod_RefusesTheCreate(bool allow)
+        /// <summary>The creator is held to his own rule.</summary>
+        [Fact]
+        public void TheCreatorsOwnUntickedMod_RefusesAStrictGame()
         {
+            const bool allow = false;
             RaceCreatePlan plan;
             Assert.Equal("mods-not-allowed MechJeb 2", TryPlan(out plan, Install(), allow, "CommunityTechTree"));
             Assert.Equal("mods-not-allowed Community Tech Tree, MechJeb 2", TryPlan(out plan, Install(), allow));
+        }
+
+        /// <summary>He is asked, as every other player with a mod too many, and scores nothing meanwhile.</summary>
+        [Fact]
+        public void TheCreatorsOwnUntickedMod_IsAskedInARelaxedGame()
+        {
+            RaceContentTables.ExtraForTesting = SyntheticRaceContent.Table(RaceContentTables.CurrentId);
+            RaceCreatePlan plan;
+            foreach (string[] ticked in new[] { new string[0], new[] { "CommunityTechTree" } })
+            {
+                Assert.Null(TryPlan(out plan, Install(), true, ticked));
+                string asked = null, reason;
+                Assert.False(ParsekRaceSetup.Run(plan, new RaceSetupRunTests.FakeSave(), shared, out reason, Diff(plan, Install()), text =>
+                {
+                    asked = text;
+                    return false;
+                }));
+                Assert.Equal("content-not-confirmed", reason);
+                Assert.Empty(shared.Writes);
+                Assert.Contains("You have gameplay mods that are not in this game: " + (ticked.Length == 0 ? "Community Tech Tree, " : "") + "MechJeb 2.", asked);
+                Assert.Contains("none of your flights score until", asked);
+            }
+        }
+
+        /// <summary>
+        /// The table would hold what the unticked mod did, and nobody with exactly the ticked ones could score.
+        /// </summary>
+        [Fact]
+        public void AnUntickedModBesideAChangedTree_CannotBeToldApart()
+        {
+            RaceContentTables.ExtraForTesting = SyntheticRaceContent.Table(RaceContentTables.CurrentId);
+            RaceInstall install = Install();
+            RaceContentSeen seen = SyntheticRaceContent.Seen();
+            seen.Parts.Single(p => p.Name == "rtg").Node = "start";
+            install.ReadContent = () => seen;
+            RaceCreatePlan plan;
+            string reason = TryPlan(out plan, install, true, "CommunityTechTree");
+            Assert.Equal("mods-mixed MechJeb 2", reason);
+            Assert.Equal("Parsek cannot leave out what these unticked mods change: MechJeb 2. "
+                + "Tick them, or remove them from GameData and restart KSP.", RaceSetupText.ForReason(reason));
+            Assert.Null(TryPlan(out plan, install, true, "CommunityTechTree", "MechJeb2"));
+            // Without a ticked mod the game has the shipped table, which nothing here touches.
+            Assert.Null(TryPlan(out plan, install, true));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WhatKeepsAGameFromBeingMade(bool allow)
+        {
+            RaceCreatePlan plan;
             Assert.Equal("mods-missing Kerbalism", TryPlan(out plan, Install(), allow, "Kerbalism"));
             // A mod for the eye cannot be a game's.
             Assert.Equal("mods-missing Scatterer", TryPlan(out plan, Install(), allow, "CommunityTechTree", "MechJeb2", "Scatterer"));
@@ -472,7 +536,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void AJoinNeedsTheSameMods(bool allow)
+        public void AJoinWithOtherMods_IsRefused_OrDoesNotScore(bool allow)
         {
             RaceCreatePlan game = Create(allow);
             RaceInstall install = Install();
@@ -487,17 +551,41 @@ namespace Parsek.Tests
             Assert.DoesNotContain("content.cfg", shared.Writes);
 
             install.Mods.RemoveAll(m => m.Folder == "MechJeb2");
-            Assert.Equal("mods-missing MechJeb 2", TryJoin(shared, install, out plan));
-            Assert.Equal("mods-missing MechJeb 2", TryJoin(shared, install, out plan, game.Link.PlayerId));
+            JoinsOrNot(install, allow, "mods-missing MechJeb 2", "This game has gameplay mods that you do not have: MechJeb 2.");
+            JoinsOrNot(install, allow, "mods-missing MechJeb 2", "This game has gameplay mods that you do not have: MechJeb 2.", game.Link.PlayerId);
             install = Install();
             install.Mods.Add(new RaceInstalledMod { Folder = "Kerbalism", Title = "Kerbalism", Version = "3", IsGameplay = true });
-            Assert.Equal("mods-not-allowed Kerbalism", TryJoin(shared, install, out plan));
+            JoinsOrNot(install, allow, "mods-not-allowed Kerbalism", "You have gameplay mods that are not in this game: Kerbalism.");
+            // Kerbal Engineer is no difference, and an install without it is none either.
+            install = Install();
+            install.Mods.Add(new RaceInstalledMod { Folder = "KerbalEngineer", Title = "KerbalEngineer", Version = "1" });
+            Assert.Null(TryJoin(shared, install, out plan));
+            Assert.False(Diff(plan, install).Any);
             // Another version may join, and is named.
             install = Install();
             install.Mods[1].Version = "2.15";
             install.Mods.RemoveAll(m => !m.IsGameplay);
             Assert.Null(TryJoin(shared, install, out plan));
             Assert.Contains(" gameModsChanged=MechJeb 2 2.14.3.0 (here 2.15)", plan.LogTail);
+        }
+
+        /// <summary>A strict game refuses with <paramref name="refusal"/>; a relaxed one asks, and says why nothing scores.</summary>
+        private void JoinsOrNot(RaceInstall install, bool allow, string refusal, string difference, string startOver = null)
+        {
+            RaceJoinPlan plan;
+            Assert.Null(TryJoin(shared, install, out plan, startOver));
+            string asked = null, reason;
+            bool joined = ParsekRaceSetup.Run(plan, new RaceSetupRunTests.FakeSave(), new InMemoryRaceFolder(), out reason, Diff(plan, install), text =>
+            {
+                asked = text;
+                return true;
+            });
+            Assert.Equal(allow, joined);
+            Assert.Equal(allow ? null : refusal, reason);
+            if (allow)
+                Assert.Contains(difference + "\n\nYou can play, but none of your flights score until this KSP has exactly the gameplay mods of the game.", asked);
+            else
+                Assert.Null(asked);
         }
 
         [Fact]
@@ -533,6 +621,16 @@ namespace Parsek.Tests
             Assert.Contains("the mods of this game", rules);
             Assert.Contains("Other versions of this game's mods: Community Tech Tree 3.4.4 (here 3.0). You can play; parts with other values do not score.",
                 form.Notes());
+            Assert.Contains("You have exactly the gameplay mods of this game.", form.Notes());
+            Assert.Contains("A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.", rules);
+
+            install.Mods.RemoveAll(m => m.Folder == "MechJeb2");
+            install.Mods.Add(new RaceInstalledMod { Folder = "Trajectories", Title = "Trajectories", Version = "2", IsGameplay = true });
+            form.Show(view, install);
+            Assert.Equal("You will not score. Gameplay mods of this game that you do not have: MechJeb 2. "
+                + "Gameplay mods of yours that are not in it: Trajectories.", form.Notes()[0]);
+            view.Race.AllowUnscoredPlay = false;
+            Assert.StartsWith("You cannot join. Gameplay mods of this game that you do not have: MechJeb 2.", form.Notes()[0]);
         }
     }
 }

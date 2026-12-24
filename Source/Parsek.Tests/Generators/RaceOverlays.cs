@@ -36,9 +36,7 @@ namespace Parsek.Tests.Generators
         internal static readonly SortedDictionary<string, Func<SortedDictionary<string, byte[]>>> All =
             new SortedDictionary<string, Func<SortedDictionary<string, byte[]>>>(StringComparer.Ordinal)
         {
-            // RACE-17: with gameplay mods, and the creator turned "allow play without scoring" off.
-            { "career-mods-no-unscored/slot1", () => Files(Race("CAREER", false).WithMods(RaceFixtureFolders.StockMinimalMods), 1) },
-            // RACE-16, RACE-29: no gameplay mods, and the switch is off as well.
+            // RACE-16, RACE-17: only players with exactly the gameplay mods of the game, which has none.
             { "career-no-unscored/slot1", () => Files(Race("CAREER", false), 1) },
             // RCA-k and RCB-k, the race campaign: they say what its first folder, campaign-start, says.
             { "cs-career/slot0", () => Files(RaceFixtureFolders.CampaignStart(), 0) },
@@ -84,24 +82,19 @@ namespace Parsek.Tests.Generators
             string local = Encoding.UTF8.GetString(plan.LocalFile), tokened = local.Replace(Folder, Token);
             if (tokened == local)
                 throw new InvalidDataException("no folder in " + RaceManifestCodec.LocalFileName);
-            var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
+            return new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
             {
                 { "race-scenario.cfg", RaceFolderBuilder.Cfg(root) },
                 { "Race/" + RaceManifestCodec.RaceFileName, plan.RaceFile },
                 { "Race/" + RaceManifestCodec.LocalFileName, Encoding.UTF8.GetBytes(tokened) },
                 { "Race/" + RaceSession.OwnPlayerPath, plan.PlayerFile },
             };
-            if (plan.ContentFile != null)
-                files.Add("Race/" + RaceGameTable.FileName, plan.ContentFile);
-            return files;
         }
 
         private static RaceInstall RaceSetupInstall(RaceFolderBuilder race)
         {
             RaceInstall install = RaceJoinPlanTests.Install();
             install.GameMode = race.Manifest.GameMode;
-            install.Mods = RaceModCheck.ModsOf(race.Manifest.ContentTableId)
-                .Select(m => new RaceInstalledMod { Folder = m.Folder, Title = m.Title, Version = m.Version, IsGameplay = true }).ToList();
             install.Difficulty = race.Manifest.Difficulty;
             return install;
         }

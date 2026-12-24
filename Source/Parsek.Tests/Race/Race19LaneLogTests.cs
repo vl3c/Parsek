@@ -221,11 +221,12 @@ namespace Parsek.Tests.Race
                     break;
                 case "CreateMods":
                     Assert.Empty(game.Create.Mods);
-                    parts.AddRange(new[] { text(RaceSetupText.NoGameplayMods), button("Back"), button("Cancel"), button("Next") });
+                    parts.AddRange(new[] { text(RaceSetupText.NoGameplayMods),
+                        Part(UiSetupPartKind.Choice, RaceSetupText.OthersUnscored, on: game.Create.AllowUnscoredPlay),
+                        Part(UiSetupPartKind.Choice, RaceSetupText.OthersRefused, on: !game.Create.AllowUnscoredPlay), button("Back"), button("Cancel"), button("Next") });
                     break;
                 case "CreateRules":
                     parts.AddRange(new[] { Part(UiSetupPartKind.Choice, "No retakes", on: game.Create.NoRetakes),
-                        Part(UiSetupPartKind.Choice, "Allow play without scoring", on: game.Create.AllowUnscoredPlay), text(RaceSetupText.UnscoredPlay),
                         text(RaceSetupText.DaysOf(GameCalendar.StockKerbin)), button("Back"), button("Cancel"), button("Create") });
                     break;
                 case "JoinFolder":
@@ -545,7 +546,7 @@ namespace Parsek.Tests.Race
         [InlineData("a lock in the started game", "(then=Game page=Closed) lock=false", "$1 lock=true")]
         [InlineData("a page left out", ".*then=CreateMods page=CreateMods .*", "")]
         [InlineData("the missing folder is not said", "Type the whole path of the folder", "Something is wrong")]
-        [InlineData("the switch is forgotten", "picked=\\[No retakes\\|", "picked=[")]
+        [InlineData("the switch is forgotten", "picked=\\[No retakes\\]", "picked=[]")]
         [InlineData("the rule is not told", " No retakes\\.", "")]
         [InlineData("a taken suit is offered", ".*on=\\[Rita has it\\].*", "")]
         [InlineData("the look is given twice", "slot=1 look=1", "slot=1 look=0")]

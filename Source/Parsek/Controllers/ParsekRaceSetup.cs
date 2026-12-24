@@ -115,7 +115,7 @@ namespace Parsek
         /// <summary>
         /// The check of the tree and the parts alone, as the first step of <see cref="Run"/> makes it.
         /// Not one of <see cref="TryPrepare"/>'s: the Create page asks those before the player has said
-        /// whether his game allows play without scoring.
+        /// which mods his game has and whether it allows play without scoring.
         /// </summary>
         internal static bool CheckContent(RaceSavePlan plan, GameParameters parameters, Func<string, bool> confirmUnscored,
             out string reason)

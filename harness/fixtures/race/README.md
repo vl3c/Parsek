@@ -1,7 +1,6 @@
 # Shared race folders
 
-One folder per race, as a sync program would bring it: `race.cfg` and `players/<id>/`, and
-`content.cfg` when its creator ticked gameplay mods. A spec
+One folder per race, as a sync program would bring it: `race.cfg` and `players/<id>/`. A spec
 stages one with `[fixture.race] sharedFolder = "fixtures/race/<name>"`, and its driver step
 `raceFolder` can put another one, or a part of it, over it later (`harness/README.md`, "The race
 shared folder").
@@ -13,7 +12,6 @@ shared folder").
 | `campaign-start` | The race campaign before anybody flew: Ana and Bob have joined; `RCA-1-first-orbit` starts here | `RaceFixtureFolders.CampaignStart` |
 | `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
 | `flown-orbit` | The race campaign after its first turn: Ana has flown to orbit and landed, two missions of seven flights, and holds the first flight to space and the first orbit; Bob has joined and shared nothing | KSP, in the lane `RCA-1-first-orbit` (run `2026-12-24_0054`), by `harness/tools/harvest_bdock_station.py --race-folder` |
-| `gameplay-mods` | Ana has made a game with two gameplay mods, Community Tech Tree and Probes Before Crew, and nobody has joined; its `content.cfg` is made up, so no KSP is the one it was made for | `RaceFixtureFolders.GameplayMods` |
 | `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(false)` |
 | `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(true)` |
 | `noretakes-seen-first` | `holder-gen2` with "No retakes": Bela's game had Ada's orbit when Bela shared the earlier one | `RaceFixtureFolders.NoRetakesSeenFirst` |

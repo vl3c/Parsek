@@ -10,8 +10,8 @@ Not released yet.
 
 - **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create, join or
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
-- **Whoever creates a multiplayer game ticks its gameplay mods, and their parts score.** Everyone
-  needs those mods, and nobody can play with a gameplay mod that is not ticked. (MP-GAMEPLAY-MODS)
+- **Whoever creates a multiplayer game ticks its gameplay mods.** Players with the same ones score;
+  the creator chooses whether others can play without scoring or not at all. (MP-GAMEPLAY-MODS)
 - **In a multiplayer game, Settings has a Multiplayer section** for the folder, how sharing stands,
   a Sync now button, your name (up to 8 characters), color and suit. (MP-SETTINGS-SECTION)
 - **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.

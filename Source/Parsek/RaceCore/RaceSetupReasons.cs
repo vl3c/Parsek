@@ -69,12 +69,17 @@ namespace Parsek
         internal const string ModsMissing = "mods-missing";
         /// <summary>This install has gameplay mods the creator did not tick. Followed by their names.</summary>
         internal const string ModsNotAllowed = "mods-not-allowed";
+        /// <summary>
+        /// Of a create: gameplay mods here are not ticked, and the tree or the counted parts are not stock's. Followed
+        /// by the names of the unticked ones.
+        /// </summary>
+        internal const string ModsMixed = "mods-mixed";
 
         /// <summary>A mod changes Kerbin in this install. Followed by what is different.</summary>
         internal const string KerbinChanged = "kerbin-changed";
 
         /// <summary>
-        /// The tech tree or the parts of this install are not the race's, and it does not allow play
+        /// The tech tree, the parts, the physics settings or the planets of this install are not the race's, and it does not allow play
         /// without scoring. Followed by the player's words for what differs (<see cref="RaceSetupText.Describe"/>).
         /// </summary>
         internal const string ContentDiffers = "content-differs";
@@ -120,7 +125,7 @@ namespace Parsek
             FolderHasRace, FolderHasPlayers, FolderNoRace, RaceUnreadable, RaceFormatNewer, DifficultyUnreadable,
             PlayersArriving, RaceFull, DisplayNameTaken, LookTaken, PlayerUnknown, PlayerUnreadable,
             LadderUnknown, SiteTableUnknown, ContentTableUnknown, ContentTableMissing, KerbinChanged,
-            ModsMissing, ModsNotAllowed,
+            ModsMissing, ModsNotAllowed, ModsMixed,
             ContentDiffers, ContentNotConfirmed, InstallUnreadable,
             SavePathTooLong, SaveNameUnusable, SaveExists, Frozen,
             SaveNotCreated, SaveNotWritten, FolderNotWritten, SeatTaken, StartFailed,

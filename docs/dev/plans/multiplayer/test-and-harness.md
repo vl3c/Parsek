@@ -1508,8 +1508,7 @@ so it is flown last, and only in such a window (2026-12-22).
   - Lane `RACE-17-unscored-off-at-load` on `stock-minimal`: load a race save whose creator
     turned "allow play without scoring" off; the load is refused with R1-20's reason (edge
     32).
-    Changed 2026-12-24 (R1-28): its overlay is `career-mods-no-unscored`, a game with this install's two
-    gameplay mods and a made-up tree, so that the mods are right and the tree is not.
+    Changed 2026-12-24 (R1-28): the reason names this install's two gameplay mods (`mods-not-allowed`).
   - Optional cell `RACE-18-older-build-keeps-mark`: after `provision.py --parsek-dll` with
     an older build, the race save loads inert and keeps its mark (edge 22). It is flown only
     by hand, because a lane cannot provision.

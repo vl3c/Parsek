@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Parsek.InGameTests;
 
 namespace Parsek.Tests.Generators
@@ -115,11 +116,11 @@ namespace Parsek.Tests.Generators
         }
 
         /// <summary>The table the script made of the three installs.</summary>
-        internal static RaceContentTable Table()
+        internal static RaceContentTable Table(string id = TableId)
         {
             RaceContentTable table;
             string reason;
-            if (!RaceContentTable.TryParse(File.ReadAllBytes(Path.Combine(Folder, "synthetic", "table.cfg")), out table, out reason))
+            if (!RaceContentTable.TryParse(Encoding.UTF8.GetBytes(File.ReadAllText(Path.Combine(Folder, "synthetic", "table.cfg")).Replace(TableId, id)), out table, out reason))
                 throw new InvalidDataException(reason);
             return table;
         }

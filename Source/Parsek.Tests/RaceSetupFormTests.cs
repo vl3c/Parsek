@@ -98,7 +98,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void EveryGameplayModIsTicked_AndAnUntickedOneHoldsThePage()
+        public void EveryGameplayModIsTicked_AndAnUntickedOneHoldsThePageOfAStrictGame()
         {
             RaceSetupForm form = Filled();
             Assert.Equal(new[] { "CommunityTechTree", "MechJeb2" }, form.Mods.Select(m => m.Folder));
@@ -108,6 +108,9 @@ namespace Parsek.Tests
             Assert.Equal("Community Tech Tree 3.4.4", form.ModLabel(form.Mods[0]));
             Assert.Equal("MechJeb 2 2.14.3.0 (1 part)", form.ModLabel(mech));
             form.SetMod(mech, false);
+            Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(you do not score while you have it)", form.ModLabel(mech));
+            Assert.Null(form.ModsProblem());
+            form.AllowUnscoredPlay = false;
             Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(remove it before you press Create)", form.ModLabel(mech));
             Assert.Equal("This KSP has gameplay mods that are not in this game: MechJeb 2. Remove them from GameData and restart KSP.",
                 form.ModsProblem());
@@ -141,7 +144,7 @@ namespace Parsek.Tests
             foreach (string reason in RaceSetupReasons.All)
             {
                 // The one detail that is the player's to read.
-                bool names = reason == RaceSetupReasons.ModsMissing || reason == RaceSetupReasons.ModsNotAllowed;
+                bool names = reason == RaceSetupReasons.ModsMissing || reason == RaceSetupReasons.ModsNotAllowed || reason == RaceSetupReasons.ModsMixed;
                 string detail = reason == RaceSetupReasons.ContentDiffers ? "" : names ? " Big Tanks" : " io:IOException";
                 string line = RaceSetupText.ForReason(reason + detail);
                 Assert.StartsWith(RaceSetupText.Reasons[reason] + (names ? " Big Tanks. " : ""), line);
@@ -253,7 +256,7 @@ namespace Parsek.Tests
         public void TheRulesTheCreatorPicked()
         {
             string rules = Shown(RaceJoinPlanTests.Shared(change: request => request.AllowUnscoredPlay = false)).Rules(mode => mode);
-            Assert.EndsWith("\nA KSP with another tech tree or changed parts cannot play.", rules);
+            Assert.EndsWith("\nA KSP with other gameplay mods, another tech tree or changed parts cannot play.", rules);
         }
 
         // Vera made the race: site 0, look 2.
@@ -270,10 +273,11 @@ namespace Parsek.Tests
             Assert.False(form.IsFull || form.StillArriving);
             Assert.Equal("You will have " + RaceSetupText.PlaceOfSlot(1) + ".", form.Site());
             Assert.Equal("mode of CAREER. The game never ends.\nParts that count: the base game, Making History, ReStock+.\n"
-                + "A KSP with another tech tree or changed parts can play, without scoring.",
+                + "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.",
                 form.Rules(mode => "mode of " + mode));
             Assert.Equal(new[]
             {
+                "You have exactly the gameplay mods of this game.",
                 "Making History counts in this game and you do not have it: you can still join, with fewer parts.",
                 "Mods you do not have: Mech.",
                 "Mods only you have: Kopernicus.",

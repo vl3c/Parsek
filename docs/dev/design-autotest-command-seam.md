@@ -6499,10 +6499,10 @@ without scoring. While the seam is armed no dialog opens: `unscoredConfirm=conti
 the warning fails at once instead of waiting for a click. Each answer logs
 `[Race] Content warning: choice=<continue|cancel> source=seam`, after
 `[Race] Content check: result=warn table=<id> differences=<n> first=<up to three> tree=<same|differs>
-changedParts=<n>`. The result is `pass` when nothing differs and `refuse` in a race that does not
+changedParts=<n> physics=<same|differs> planets=<same|differs> mods=<same|differ>`. The result is `pass` when nothing differs and `refuse` in a race that does not
 allow it, which no argument changes.
 
-- `RaceSetup` asks before it leaves the loaded game (REJECTED `content-differs <what differs, in the
+- `RaceSetup` asks before it leaves the loaded game (REJECTED `mods-missing <names>`, `mods-not-allowed <names>`, `content-differs <what differs, in the
   player's words>` or `content-not-confirmed`) and again at the main menu (the same words as ERROR),
   so a `continue` logs twice. Nothing is written before the answer, and the game it starts is not
   asked about once more.

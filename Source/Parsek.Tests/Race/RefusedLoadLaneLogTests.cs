@@ -126,8 +126,8 @@ namespace Parsek.Tests.Race
                     Assert.False(Load(lane, "fresh-career"));
                     break;
                 case Unscored:
-                    mods.AddRange(RaceFixtureFolders.StockMinimalMods.Select(m =>
-                        new RaceInstalledMod { Folder = m.Folder, Title = m.Title, Version = m.Version, IsGameplay = true }));
+                    mods.Add(new RaceInstalledMod { Folder = "CommunityTechTree", Title = "Community Tech Tree", Version = "3.4.4", IsGameplay = true });
+                    mods.Add(new RaceInstalledMod { Folder = "ProbesBeforeCrew", Title = "Probes Before Crew", Version = "2.93", IsGameplay = true });
                     seen.Nodes.RemoveAt(0);
                     Assert.False(Load(lane, "fresh-career"));
                     break;
@@ -176,7 +176,8 @@ namespace Parsek.Tests.Race
         [InlineData(Modded, "the save's first scene", "\\z", "[Race] Gate: race save raceId=race_1 \n")]
         [InlineData(Unscored, "no refusal", ".*Race load refused.*", "")]
         [InlineData(Unscored, "a question", "result=refuse", "result=warn")]
-        [InlineData(Unscored, "a table that is not there", "reason=content-differs", "reason=content-table-unknown")]
+        [InlineData(Unscored, "a table that is not there", "reason=mods-not-allowed .* path", "reason=content-table-unknown path")]
+        [InlineData(Unscored, "the mods not named", "reason=mods-not-allowed .* path", "reason=content-differs The tech tree has no Start. path")]
         [InlineData(Unscored, "the sites moved first", "\\A", "[RaceSites] Reconcile: scene=start-SPACECENTER applied=stock\n")]
         public void ADefect_TurnsTheLaneRed(string lane, string defect, string line, string instead)
         {

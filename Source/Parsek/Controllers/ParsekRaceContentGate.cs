@@ -92,9 +92,8 @@ namespace Parsek
                 return RaceSetupReasons.With(RaceSetupReasons.ContentTableMissing, missing);
             if (link.ContentTableId != null && !RaceContentTables.IsKnown(link.ContentTableId))
                 return RaceSetupReasons.ContentTableUnknown;
-            string mods = JudgeMods(link.ContentTableId);
-            if (mods != null || link.ContentTableId == null)
-                return mods;
+            if (link.ContentTableId == null)
+                return null;
             bool asked = false;
             RaceContentDiff diff = ContentProbe.DiffFor(link, bypassEntryCost);
             string reason = RaceContentCheck.Ask(link.ContentTableId, diff, link.AllowUnscoredPlay, text =>
@@ -112,26 +111,6 @@ namespace Parsek
                 return !asked;
             }, hasSave: true);
             waits = asked;
-            return reason;
-        }
-
-        /// <summary>
-        /// The gameplay mods have to be the game's, whatever it allows to be played without scoring. What cannot
-        /// be read keeps no player out of his save.
-        /// </summary>
-        private static string JudgeMods(string tableId)
-        {
-            string reason;
-            try
-            {
-                reason = RaceModCheck.CheckTable(tableId, RaceModProbe.Read());
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Error(Tag, "Reading the mods of this install: " + ex);
-                return null;
-            }
-            ParsekLog.Info(Tag, "Mod check: result=" + (reason == null ? "pass" : "refuse") + " table=" + (tableId ?? "none"));
             return reason;
         }
 

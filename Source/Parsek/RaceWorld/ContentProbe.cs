@@ -10,7 +10,7 @@ using KSP.Localization;
 namespace Parsek
 {
     /// <summary>
-    /// What this install has, for the race's check of the tree, the parts, the physics settings and the
+    /// What this install has, for the race's check of the mods, the tree, the parts, the physics settings and the
     /// planets (<see cref="RaceContentCheck"/>). The tree and the parts are
     /// read once per process: mods do not change without a restart, and the parts and the config database
     /// are loaded before the main menu. The physics settings and the planets are read at every question
@@ -54,6 +54,20 @@ namespace Parsek
         {
             if (tableId == null)
                 return RaceContentDiff.None;
+            List<RaceInstalledMod> mods = null;
+            try
+            {
+                mods = RaceModProbe.Read();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error(Tag, "Reading the mods of this install: " + ex);
+            }
+            return RaceContentCheck.WithMods(DiffWithoutMods(tableId, gameMode, partSets, bypassEntryCost), RaceModCheck.ModsOf(tableId), mods);
+        }
+
+        private static RaceContentDiff DiffWithoutMods(string tableId, string gameMode, string[] partSets, bool bypassEntryCost)
+        {
             RaceContentDiff content = ContentDiffFor(tableId, gameMode, partSets, bypassEntryCost);
             RaceContentTable table = null;
             RaceWorldReading world = null;

@@ -27,8 +27,6 @@ namespace Parsek.Tests.Generators
         private bool withoutRaceFile;
         /// <summary>What counts in the race, for the shares after it is set; null as in a race without a content table.</summary>
         internal RaceContentTable Content;
-        /// <summary>The race's own content table, which lies beside the race file; null for none.</summary>
-        private byte[] contentFile;
 
         internal RaceFolderBuilder()
         {
@@ -51,17 +49,6 @@ namespace Parsek.Tests.Generators
                 ParsekVersion = "1.0.3",
                 ModList = new ConfigNode(),
             };
-        }
-
-        /// <summary>
-        /// The race has these gameplay mods (R1-28). The tree and the parts of its table are the made-up ones, so
-        /// every install differs from it, whatever mods it has.
-        /// </summary>
-        internal RaceFolderBuilder WithMods(params RaceGameMod[] mods)
-        {
-            contentFile = RaceGameTable.Build(SyntheticRaceContent.Table(), SyntheticRaceContent.Seen(), SyntheticRaceContent.World(), mods);
-            Manifest.ContentTableId = RaceGameTable.IdOf(contentFile);
-            return this;
         }
 
         internal RaceFolderBuilder NoRetakes()
@@ -122,8 +109,6 @@ namespace Parsek.Tests.Generators
             var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
             if (!withoutRaceFile)
                 files[RaceManifestCodec.RaceFileName] = Cfg(RaceManifestCodec.WriteRace(Manifest));
-            if (contentFile != null)
-                files[RaceGameTable.FileName] = contentFile;
             foreach (RacePlayerBuilder player in Players)
             {
                 foreach (KeyValuePair<string, byte[]> file in player.Files())

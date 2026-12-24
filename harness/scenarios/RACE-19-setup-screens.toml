@@ -232,7 +232,7 @@ required = [
   "uiaction setup ok act=press on=\\[Check\\] then=CreateGame page=CreateGame [^\\n]*Shared folder:\\(path\\)[^\\n]*This folder is ready\\. The game never ends\\.",
   "uiaction setup ok act=pick on=\\[No retakes\\] [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateGame [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateRules page=CreateRules [^\\n]*picked=\\[[^\\]\\n]*No retakes",
   # ---- the page of the gameplay mods: this install has none but the automation's own MechJeb ----
-  "uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods lock=true [^\\n]*says=\\[[^\\n]*This KSP has no gameplay mods, so nobody can play with one\\.",
+  "uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods lock=true [^\\n]*says=\\[[^\\n]*This KSP has no gameplay mods, so only players without gameplay mods score\\.",
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career - Rita slot=0 look=0 mode=CAREER partSets=\\S+ contentTable=\\S+ unscored=on wrote=save,players/\\2/player\\.cfg,race\\.cfg testGame=false mods=none\\s*\\n[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?uiaction setup ok act=press on=\\[Create\\] then=Game page=Closed lock=false stockLock=false [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 lastSync=none folder=ok seats=1 [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
 
   # ---- Settings in it ----

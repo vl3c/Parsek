@@ -80,7 +80,7 @@ namespace Parsek.Tests.Race
         private static void CheckTwice(RaceSavePlan plan)
         {
             for (int i = 0; i < 2; i++)
-                Assert.Null(RaceContentCheck.Ask(plan.Link.ContentTableId, ContentProbe.DiffFor(plan.Link, false), true, text => false));
+                Assert.Null(RaceContentCheck.Ask(plan.Link.ContentTableId, ContentProbe.DiffFor(plan.Link, false), plan.Link.AllowUnscoredPlay, text => false));
         }
 
         private void RefuseTheLoad()
@@ -89,6 +89,7 @@ namespace Parsek.Tests.Race
             RaceLink link = RaceOverlayTests.Link("sandbox/slot0", out mark);
             var game = new ParsekRaceBoot.GameFacts { HasGame = true, RaceNode = mark, ActiveGameMode = true, SaveFolder = "fresh-sandbox" };
             RaceContentTables.ExtraForTesting = RaceOverlays.Table();
+            ParsekRaceContentGate.ArmForSeam();
             string reason = ParsekRaceBoot.RefuseStart(game, "SPACECENTER",
                 asked => ParsekRaceContentGate.Judge(null, asked, false, true, null, new InMemoryRaceFolder(), null, out _));
             RaceContentTables.ExtraForTesting = SyntheticRaceContent.Table();
@@ -103,7 +104,7 @@ namespace Parsek.Tests.Race
             RaceCreatePlan.TryBuild(new RaceCreateRequest
             {
                 RaceName = "Mods", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = Ana, PartSets = new string[0], TestGame = true,
-                AllowUnscoredPlay = true, Mods = mods,
+                AllowUnscoredPlay = false, Mods = mods,
             }, Install(), out plan, out reason);
             Assert.Equal(expected, reason);
             if (reason != null)
@@ -177,7 +178,8 @@ namespace Parsek.Tests.Race
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
         [Theory]
         [InlineData("the load is let in", ".*Race load refused.*\n", "")]
-        [InlineData("the load is refused for something else", "reason=mods-not-allowed (.*) path", "reason=content-differs path")]
+        [InlineData("the load is refused for something else", "reason=content-not-confirmed path", "reason=content-table-unknown path")]
+        [InlineData("the mods passed over", " mods=differ", " mods=same")]
         [InlineData("the test tool keeps players out", "Community Tech Tree, Probes", "Community Tech Tree, MechJeb 2, Probes")]
         [InlineData("a game that leaves mods out is made", ".*racesetup rejected reason=mods-not-allowed.*\n", "")]
         [InlineData("a game with a mod nobody has is made", ".*racesetup rejected reason=mods-missing.*\n", "")]

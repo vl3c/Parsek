@@ -21,7 +21,10 @@ namespace Parsek
         internal int Look;
         internal bool AlternateSites;
         internal bool NoRetakes;
-        /// <summary>Ticked at first (owner, 2026-11-15).</summary>
+        /// <summary>
+        /// Whether players whose KSP differs from the game's may play without scoring (owner, 2026-12-24). On at first,
+        /// as it was before the gameplay mods were part of it (owner, 2026-11-15).
+        /// </summary>
         internal bool AllowUnscoredPlay = true;
 
         /// <summary>The gameplay mods of this install, in the order the page lists them.</summary>
@@ -84,15 +87,17 @@ namespace Parsek
         {
             return RaceModCheck.WithVersion(mod)
                 + (mod.Parts == 0 ? "" : mod.Parts == 1 ? " (1 part)" : " (" + RaceSetupText.Number(mod.Parts) + " parts)")
-                + (HasMod(mod) ? "" : "\n(remove it before you press Create)");
+                + (HasMod(mod) ? "" : AllowUnscoredPlay ? "\n(you do not score while you have it)" : "\n(remove it before you press Create)");
         }
 
         /// <summary>
-        /// Null when every gameplay mod here is ticked, else what Create would say: the creator is held to his
-        /// own rule.
+        /// Null when Create can go on with these ticks, else what it would say: the creator is held to his own rule,
+        /// and where that lets others play without scoring he is asked at Create.
         /// </summary>
         internal string ModsProblem()
         {
+            if (AllowUnscoredPlay)
+                return null;
             string reason = RaceModCheck.Check(TickedMods().ConvertAll(m => (RaceGameMod)m), Mods);
             return reason == null ? null : RaceSetupText.ForReason(reason);
         }

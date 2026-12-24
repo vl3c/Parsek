@@ -42,9 +42,9 @@ namespace Parsek.Tests.Race
         // As this install differs: a node of the race's tree is not there.
         private static string Ask(bool goOn)
         {
-            var diff = new RaceContentDiff { TreeDiffers = true };
+            var diff = new RaceContentDiff { TreeDiffers = true, ModsDiffer = true };
             diff.Differences.Add(new RaceContentDifference(RaceContentDifferenceKind.NodeRules, "start", "Start"));
-            return RaceContentCheck.Ask("game-0123456789abcdef", diff, true, text =>
+            return RaceContentCheck.Ask("race-content-1", diff, true, text =>
             {
                 RaceContentCheck.LogChoice(goOn, ParsekRaceContentGate.SourceSeam);
                 return goOn;
@@ -53,7 +53,7 @@ namespace Parsek.Tests.Race
 
         private static void Rejected(string reason) => ParsekLog.Warn("TestCommands", "racesetup rejected reason=" + reason);
 
-        // A race joined, or its creator starting over: asked before the loaded game is left and at the main menu.
+        // A race made or joined: asked before the loaded game is left and at the main menu.
         private static void Setup(int slot)
         {
             Assert.Null(Ask(true));
@@ -152,8 +152,9 @@ namespace Parsek.Tests.Race
         [InlineData("asked twice", "(.*Content check: result=warn.*\\n.*Content warning: choice=.*)", "$1\n$1")]
         [InlineData("a table that finds nothing", "result=warn (.*) differences=1 first=\\S+ tree=differs", "result=pass $1 differences=0 first=none tree=same")]
         [InlineData("a game started on a no", ".*Race load refused: .*", "")]
-        [InlineData("a game made without this install's mods", ".*rejected reason=mods-not-allowed.*", "")]
-        [InlineData("a race joined without a yes", ".*rejected reason=content-not-confirmed.*", "")]
+        [InlineData("a strict game made without this install's mods", ".*rejected reason=mods-not-allowed.*", "")]
+        [InlineData("the mods passed over", " mods=differ", " mods=same")]
+        [InlineData("a race made without a yes", ".*rejected reason=content-not-confirmed.*", "")]
         [InlineData("a failed cell", "passed=5 failed=0", "passed=4 failed=1")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {

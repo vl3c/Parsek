@@ -80,7 +80,7 @@ namespace Parsek
             return parts;
         }
 
-        /// <summary>The gameplay mods of this install, a tick each (multiplayer plan R1-28).</summary>
+        /// <summary>The gameplay mods of this install, a tick each, and who can play without them (multiplayer plan R1-28).</summary>
         private List<DialogGUIBase> CreateModsPage()
         {
             var parts = new List<DialogGUIBase> { new DialogGUILabel("Gameplay mods of the game:", true) };
@@ -99,12 +99,28 @@ namespace Parsek
                     create.SetMod(mod, on);
                     createAnswer = " ";
                 }, RowWidth - 20f, 34f)));
-                parts.Add(new DialogGUIScrollList(new Vector2(480f, 260f), false, true,
+                parts.Add(new DialogGUIScrollList(new Vector2(480f, 220f), false, true,
                     new DialogGUIVerticalLayout(10f, 100f, 4f, new RectOffset(6, 24, 10, 10), TextAnchor.UpperLeft, rows.ToArray())));
             }
+            parts.Add(WhiteLabel(RaceSetupText.NeverListed));
+            parts.Add(new DialogGUILabel("Players who differ:", true));
+            parts.Add(new DialogGUIVerticalLayout(false, true, 4f, new RectOffset(), TextAnchor.UpperLeft,
+                new DialogGUIToggleGroup(OthersToggle(true, RaceSetupText.OthersUnscored), OthersToggle(false, RaceSetupText.OthersRefused))));
+            parts.Add(WhiteLabel(RaceSetupText.OthersMeans));
             parts.Add(WhiteLabel(() => createAnswer));
             parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Next", LeaveCreateMods)));
             return parts;
+        }
+
+        private DialogGUIToggle OthersToggle(bool allow, string text)
+        {
+            return new DialogGUIToggle(create.AllowUnscoredPlay == allow, text, on =>
+            {
+                if (!on)
+                    return;
+                create.AllowUnscoredPlay = allow;
+                createAnswer = " ";
+            }, RowWidth, ControlHeight);
         }
 
         private List<DialogGUIBase> CreateRulesPage()
@@ -132,9 +148,6 @@ namespace Parsek
                 new DialogGUIToggle(create.NoRetakes, "No retakes", on => create.NoRetakes = on, RowWidth, ControlHeight),
                 WhiteLabel("Once your game shows that a rival was first, flying earlier does not take it back. "
                     + "Whoever joins late can win only what nobody has reached yet."),
-                new DialogGUIToggle(create.AllowUnscoredPlay, "Allow play without scoring", on => create.AllowUnscoredPlay = on,
-                    RowWidth, ControlHeight),
-                WhiteLabel(RaceSetupText.UnscoredPlay),
                 WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
                 WhiteLabel(() => createAnswer),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", () => CreateNow(null))),

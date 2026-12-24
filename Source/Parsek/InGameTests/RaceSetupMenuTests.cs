@@ -201,7 +201,6 @@ namespace Parsek.InGameTests
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "Next with every gameplay mod ticked");
                 CheckSuits(-1);
-                InGameAssert.IsTrue(Toggle("Allow play without scoring").toggle.isOn, "ticked at first");
                 CheckFits();
                 yield return Shot("r115-create-2");
                 Suits()[1].toggle.isOn = true;
@@ -321,14 +320,16 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first");
         }
 
-        /// <summary>A tick for each gameplay mod of this install, and no way on while one is off.</summary>
+        /// <summary>A tick for each gameplay mod of this install; one that is off is held against the creator only by the strict rule.</summary>
         private static IEnumerator CheckMods(RaceSetupDialog dialog)
         {
             List<RaceInstalledMod> mods = RaceModProbe.Read().FindAll(m => m.IsGameplay && !m.IsTestTool);
-            List<DialogGUIToggle> ticks = Ticks();
+            DialogGUIToggle relaxed = Toggle(RaceSetupText.OthersUnscored), strict = Toggle(RaceSetupText.OthersRefused);
+            List<DialogGUIToggle> ticks = Ticks().FindAll(t => t != relaxed && t != strict);
             ParsekLog.Info(Tag, "mods page: rows=" + ticks.Count + " mods=" + string.Join(",", mods.Select(m => m.Folder).ToArray()));
             InGameAssert.AreEqual(mods.Count, ticks.Count, "one tick for each gameplay mod");
             InGameAssert.IsTrue(ticks.All(t => t.toggle.isOn), "every mod is ticked at first");
+            InGameAssert.IsTrue(relaxed.toggle.isOn && !strict.toggle.isOn, "others can play without scoring at first");
             InGameAssert.IsTrue(mods.Count > 0 ? Shows(RaceSetupText.GameplayMods) : Shows(RaceSetupText.NoGameplayMods), "the page says what a tick does");
             CheckFits();
             yield return Shot("r128-create-mods");
@@ -336,13 +337,25 @@ namespace Parsek.InGameTests
                 yield break;
             ticks[0].toggle.isOn = false;
             yield return Click("Next");
-            InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays while a gameplay mod is not ticked");
+            InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "the creator may play without scoring too");
+            yield return Click("Back");
+            relaxed = Toggle(RaceSetupText.OthersUnscored);
+            strict = Toggle(RaceSetupText.OthersRefused);
+            ticks = Ticks().FindAll(t => t != relaxed && t != strict);
+            InGameAssert.IsFalse(ticks[0].toggle.isOn, "the tick is kept over Back");
+            strict.toggle.isOn = true;
+            yield return Frames(3);
+            InGameAssert.IsFalse(relaxed.toggle.isOn, "one of the two rules");
+            yield return Click("Next");
+            InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays while the creator breaks his own rule");
             InGameAssert.IsTrue(Shows(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]), "the mod to remove is named");
             CheckFits();
             yield return Shot("r128-create-mods-refused");
             ticks[0].toggle.isOn = true;
             yield return Frames(3);
             InGameAssert.IsFalse(Shows(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]), "the refusal goes with the tick");
+            relaxed.toggle.isOn = true;
+            yield return Frames(3);
         }
 
         private static List<DialogGUIToggle> Ticks()

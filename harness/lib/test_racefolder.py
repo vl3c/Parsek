@@ -228,16 +228,6 @@ class GoldenFolderTests(unittest.TestCase):
         self.assertEqual(rf.STATUS_PASS, report.status, report)
 
 
-    def test_the_committed_folder_of_a_game_with_mods_is_clean(self):
-        files, problems = rp.read_save_tree(os.path.join(REPO, "harness", "fixtures", "race",
-                                                         "gameplay-mods"), skip_race=False)
-        self.assertEqual((), problems)
-        report = rf.scan_folder(files, [])
-        self.assertEqual((rf.STATUS_PASS, (), ()),
-                         (report.status, report.findings, report.unjudged))
-        self.assertEqual({"race": 1, "content": 1, "player": 1}, dict(report.files_by_kind))
-
-
 class _FolderCase(unittest.TestCase):
     """A clean folder with something put into it."""
 

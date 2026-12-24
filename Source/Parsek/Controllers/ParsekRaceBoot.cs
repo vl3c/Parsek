@@ -385,7 +385,7 @@ namespace Parsek
         {
             settingsSeen = null;
             RaceContentDiff differs = session.Link.ContentTableId != null ? session.ContentDiff : RaceContentDiff.None;
-            FactCapture.NoteContentDiffers(differs.TreeDiffers, differs.PhysicsDiffers, differs.PlanetsDiffer, differs.Changed);
+            FactCapture.NoteContentDiffers(differs.TreeDiffers, differs.PhysicsDiffers, differs.PlanetsDiffer, differs.ModsDiffer, differs.Changed);
         }
 
         // PhysicsGlobals at the last look; null when it is the first after a load, and one may have moved in between.
@@ -426,6 +426,8 @@ namespace Parsek
                 differs.Add(RaceDisclosure.DiffersInPhysics);
             if (FactCapture.ContentPlanetsDiffer)
                 differs.Add(RaceDisclosure.DiffersInPlanets);
+            if (FactCapture.ContentModsDiffer)
+                differs.Add(RaceDisclosure.DiffersInMods);
             if (FactCapture.ChangedPartNames != null)
                 differs.Add(RaceDisclosure.DiffersInParts);
             return differs.Count > 0 ? string.Join(",", differs) : null;

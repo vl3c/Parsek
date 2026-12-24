@@ -19,6 +19,7 @@ namespace Parsek
         internal const string TreeDetail = "tree";
         internal const string PhysicsDetail = "physics";
         internal const string PlanetsDetail = "planets";
+        internal const string ModsDetail = "mods";
         internal const string PartDetailPrefix = "part:";
 
         /// <summary>

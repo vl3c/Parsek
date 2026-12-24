@@ -20,7 +20,7 @@ namespace Parsek
         /// <summary>UTC; null: the race never ends.</summary>
         internal DateTime? EndRealTime;
         internal bool NoRetakes;
-        /// <summary>Whether a game that differs from the race content table may play, without scoring (design 7.2).</summary>
+        /// <summary>Whether a KSP with other gameplay mods, or that differs from the race content table, may play without scoring (design 7.2).</summary>
         internal bool AllowUnscoredPlay = true;
 
         /// <summary>Set by the automation seam and by nothing a player can reach (design 7.12).</summary>
@@ -136,10 +136,10 @@ namespace Parsek
             };
             byte[] content = null;
             // With the shipped table first: an install that is refused whatever is ticked needs no table.
-            bad = RaceInstallCheck.CheckRules(race, install);
+            bad = RaceInstallCheck.Check(race, install)
+                ?? (request.AllowUnscoredPlay ? null : RaceModCheck.Check(ticked, install.Mods));
             if (bad == null && ticked.Count > 0)
                 bad = TryBuildTable(race, install, ticked, out content);
-            bad = bad ?? RaceInstallCheck.Check(race, install);
             if (bad != null)
                 return Refuse(bad, out reason);
 
@@ -172,7 +172,7 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>The mods of the game. False for one that is not here: nobody can make a game its creator cannot play.</summary>
+        /// <summary>The mods of the game. False for one that is not here: its parts and its tree are read from this install.</summary>
         private static bool TryTickMods(string[] wanted, List<RaceInstalledMod> here, out List<RaceGameMod> ticked, out string reason)
         {
             ticked = here.FindAll(m => wanted == null ? m.IsGameplay && !m.IsTestTool
@@ -193,7 +193,12 @@ namespace Parsek
                 return RaceSetupReasons.ContentTableUnknown;
             try
             {
-                content = RaceGameTable.Build(shipped, install.ReadContent(), install.ReadWorld(), ticked);
+                RaceContentSeen seen = install.ReadContent();
+                List<string> unticked = RaceModCheck.Extra(ticked, install.Mods);
+                // What an unticked mod did to the tree or to stock's parts would be in the table, and the players with exactly the ticked mods would differ from it.
+                if (unticked.Count > 0 && RaceContentCheck.Compare(shipped, seen, race.GameMode, false, RacePartSets.All).Any)
+                    return RaceSetupReasons.With(RaceSetupReasons.ModsMixed, RaceSetupText.Few(unticked));
+                content = RaceGameTable.Build(shipped, seen, install.ReadWorld(), ticked);
             }
             catch (Exception ex)
             {

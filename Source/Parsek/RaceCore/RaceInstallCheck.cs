@@ -11,15 +11,10 @@ namespace Parsek
     {
         /// <summary>
         /// Null when the race can be played here, else a <see cref="RaceSetupReasons"/> token. The table of a game
-        /// with gameplay mods must have been given to <see cref="RaceContentTables.AddGame"/>.
+        /// with gameplay mods must have been given to <see cref="RaceContentTables.AddGame"/>. What the install itself
+        /// may differ in is <see cref="RaceContentCheck"/>'s.
         /// </summary>
         internal static string Check(RaceManifest race, RaceInstall install)
-        {
-            return CheckRules(race, install) ?? RaceModCheck.CheckTable(race.ContentTableId, install.Mods);
-        }
-
-        /// <summary>The same but for the gameplay mods.</summary>
-        internal static string CheckRules(RaceManifest race, RaceInstall install)
         {
             string reason;
             string[] sets;

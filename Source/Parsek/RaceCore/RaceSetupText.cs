@@ -12,11 +12,13 @@ namespace Parsek
     {
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
         internal const string FolderReady = "This folder is ready.";
-        internal const string UnscoredPlay = "With this on, a KSP whose tech tree, counted parts, physics or planets are changed can still play, "
-            + "but does not score. With this off, it cannot play.";
-        internal const string GameplayMods = "Everyone who joins needs the mods you tick, and nobody can play with a gameplay mod that is not ticked. "
-            + "Their parts score.";
-        internal const string NoGameplayMods = "This KSP has no gameplay mods, so nobody can play with one. Mods that only change looks are always fine.";
+        internal const string GameplayMods = "Tick the gameplay mods of this game. Only players with exactly these mods score, and the parts of the mods count.";
+        internal const string NoGameplayMods = "This KSP has no gameplay mods, so only players without gameplay mods score.";
+        internal const string NeverListed = "Mods that only change looks or show information are not listed: everyone may have them.";
+        /// <summary>The two answers to who can play, relaxed first (owner, 2026-12-24).</summary>
+        internal const string OthersUnscored = "Others can play too, but do not score";
+        internal const string OthersRefused = "Only players with exactly these mods can play";
+        internal const string OthersMeans = "Others are players with more or fewer gameplay mods, or with a changed tech tree, parts, physics or planets.";
         private const string OtherKsp = "This KSP is not the one this game was made for:";
         private const string NotCompared = "Parsek could not compare this KSP with the one this game was made for:";
         internal const string NoEnd = "The game never ends.";
@@ -77,6 +79,7 @@ namespace Parsek
             { RaceSetupReasons.ContentTableMissing, "The list of mods and parts of this game is not in the folder yet." + Again },
             { RaceSetupReasons.ModsMissing, "This game needs mods you do not have:" },
             { RaceSetupReasons.ModsNotAllowed, "This KSP has gameplay mods that are not in this game:" },
+            { RaceSetupReasons.ModsMixed, "Parsek cannot leave out what these unticked mods change:" },
             { RaceSetupReasons.KerbinChanged, "A mod changes Kerbin in this KSP. A multiplayer game needs KSP's own Kerbin." },
             { RaceSetupReasons.ContentDiffers, OtherKsp },
             { RaceSetupReasons.ContentNotConfirmed, "This KSP is not the one this game was made for, so your flights would not score." },
@@ -109,6 +112,8 @@ namespace Parsek
                 return text + reason.Substring(token.Length) + ". Install them and restart KSP.";
             if (token == RaceSetupReasons.ModsNotAllowed)
                 return text + reason.Substring(token.Length) + ". Remove them from GameData and restart KSP.";
+            if (token == RaceSetupReasons.ModsMixed)
+                return text + reason.Substring(token.Length) + ". Tick them, or remove them from GameData and restart KSP.";
             return reason.EndsWith(" " + RaceSetupReasons.LeftBehind, StringComparison.Ordinal)
                 ? text.Replace(NothingLeft, "") + " Some of its files could not be removed; KSP.log names them."
                 : text;
@@ -159,6 +164,12 @@ namespace Parsek
                     return name + " (" + Values(d, ofGameTable) + ").";
                 case RaceContentDifferenceKind.PlanetMissing:
                     return name + " is missing.";
+                case RaceContentDifferenceKind.ModsMissing:
+                    return "This game has gameplay mods that you do not have: " + d.Title + ".";
+                case RaceContentDifferenceKind.ModsNotInGame:
+                    return "You have gameplay mods that are not in this game: " + d.Title + ".";
+                case RaceContentDifferenceKind.ModsUnreadable:
+                    return "Parsek could not read the mods of this KSP. KSP.log says why.";
                 case RaceContentDifferenceKind.WorldUnreadable:
                     return "Parsek could not read the physics settings and the planets of this KSP. KSP.log says why.";
                 case RaceContentDifferenceKind.Unreadable:
@@ -190,7 +201,9 @@ namespace Parsek
                 + (diff.TreeDiffers
                     ? "You can play, but none of your flights score while it is like this. If you unlock a tech node meanwhile, "
                         + "nothing you fly in this save after that ever scores."
-                    : diff.PhysicsDiffers || diff.PlanetsDiffer ? "Flights do not score while this is so. Your save is not changed."
+                    : diff.ModsReason != null ? "You can play, but none of your flights score until this KSP has exactly the gameplay mods of the game. "
+                        + "Your save is not changed."
+                    : diff.PhysicsDiffers || diff.PlanetsDiffer || diff.ModsDiffer ? "Flights do not score while this is so. Your save is not changed."
                     : "You can play, but a flight with one of these parts does not score.");
         }
 

@@ -14,7 +14,7 @@ namespace Parsek
         private RaceJoinView view;
         private RaceModDiff mods;
         private string[] missingPartSets;
-        private List<string> otherModVersions;
+        private List<string> otherModVersions, missingMods, extraMods;
         private List<PlayerManifest> settled;
 
         internal string SharedFolder = "";
@@ -33,6 +33,8 @@ namespace Parsek
             view = read;
             mods = RaceModDiff.Compare(read.Race.ModList, install.ModList);
             otherModVersions = RaceModCheck.OtherVersions(read.Mods, install.Mods);
+            missingMods = RaceModCheck.Missing(read.Mods, install.Mods);
+            extraMods = RaceModCheck.Extra(read.Mods, install.Mods);
             missingPartSets = Array.FindAll(read.Race.PartSets, set => Array.IndexOf(install.PartSets, set) < 0);
             List<PlayerManifest> ignored;
             Players = RaceSlots.RacePlayers(read.Folders.Players, out ignored);
@@ -85,14 +87,20 @@ namespace Parsek
                 rules += "\nMods of this game: " + string.Join(", ", view.Mods.Select(RaceModCheck.WithVersion).ToArray()) + ".";
             }
             return rules + "\nParts that count: " + string.Join(", ", sets.ToArray()) + ".\n" + (race.AllowUnscoredPlay
-                ? "A KSP with another tech tree or changed parts can play, without scoring."
-                : "A KSP with another tech tree or changed parts cannot play.");
+                ? "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring."
+                : "A KSP with other gameplay mods, another tech tree or changed parts cannot play.");
         }
 
-        /// <summary>What a joiner should know before he does: information only, none of it refuses him.</summary>
+        /// <summary>What a joiner should know before he does.</summary>
         internal List<string> Notes()
         {
             var notes = new List<string>();
+            if (missingMods.Count + extraMods.Count > 0)
+                notes.Add((view.Race.AllowUnscoredPlay ? "You will not score." : "You cannot join.")
+                    + (missingMods.Count > 0 ? " Gameplay mods of this game that you do not have: " + RaceSetupText.Few(missingMods) + "." : "")
+                    + (extraMods.Count > 0 ? " Gameplay mods of yours that are not in it: " + RaceSetupText.Few(extraMods) + "." : ""));
+            else
+                notes.Add("You have exactly the gameplay mods of this game.");
             foreach (string set in missingPartSets)
                 notes.Add(RaceSetupText.PartSet(set) + " counts in this game and you do not have it: you can still join, with fewer parts.");
             if (view.Race.NoRetakes && Players.Exists(p => p.HasShared))

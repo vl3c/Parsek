@@ -294,6 +294,9 @@ namespace Parsek.Tests
         [InlineData("PartValues", "<b>Wing</b>", null, null, "bWing/b has other values than in stock KSP.")]
         [InlineData("PartVariant", "Wing", null, null, "A variant of Wing has other values than in stock KSP.")]
         [InlineData("WorldUnreadable", null, null, null, "Parsek could not read the physics settings and the planets of this KSP. KSP.log says why.")]
+        [InlineData("ModsMissing", "Big Tanks, kOS", null, null, "This game has gameplay mods that you do not have: Big Tanks, kOS.")]
+        [InlineData("ModsNotInGame", "Strategia", null, null, "You have gameplay mods that are not in this game: Strategia.")]
+        [InlineData("ModsUnreadable", null, null, null, "Parsek could not read the mods of this KSP. KSP.log says why.")]
         [InlineData("Unreadable", null, null, null, "Parsek could not read the tech tree and the parts of this KSP. KSP.log says why.")]
         public void ALineForEachKind(string kind, string title, string here, string there, string expected)
         {
@@ -392,44 +395,60 @@ namespace Parsek.Tests
             Assert.Null(Judge(Link(false, null), out waits));
             Assert.False(waits);
             Assert.Equal(0, read);
-            Assert.Equal(1, Lines("Mod check: result=pass table=none"));
-            Assert.Single(log);
+            Assert.Empty(log);
         }
 
-        /// <summary>In every game, also one that lets a changed KSP play, and before anything is asked.</summary>
-        [Theory]
-        [InlineData(true, SyntheticRaceContent.TableId)]
-        [InlineData(false, SyntheticRaceContent.TableId)]
-        [InlineData(true, null)]
-        public void AGameplayModThatIsNotTheGames_RefusesTheSave(bool allow, string table)
+        [Fact]
+        public void AStrictGame_RefusesOtherGameplayMods_ByTheirNames()
         {
             MoveTree();
             mods.AddRange(RaceModsTests.Installed());
             bool waits;
-            string reason = Judge(Link(allow, table), out waits);
+            string reason = Judge(Link(false), out waits);
             Assert.Equal("mods-not-allowed Community Tech Tree, MechJeb 2", reason);
             Assert.Equal("This KSP has gameplay mods that are not in this game: Community Tech Tree, MechJeb 2. "
                 + "Remove them from GameData and restart KSP.", RaceSetupText.ForReason(reason));
             Assert.False(waits);
             Assert.Null(shown);
-            Assert.Equal(0, read);
-            Assert.Equal(1, Lines("Mod check: result=refuse table=" + (table ?? "none")));
+            Assert.Equal(1, Lines("Content check: result=refuse table=race-content-999 differences=2 first=ModsNotInGame:2,NodeMissing:heavy tree=differs"));
 
             mods.RemoveAll(m => m.IsGameplay);
             Assert.NotEmpty(mods);
-            Assert.DoesNotContain("mods-", Judge(Link(allow, table), out _) ?? "");
+            Assert.Equal("content-differs The tech tree has no Heavy Rocketry.", Judge(Link(false), out _));
+        }
+
+        [Fact]
+        public void ARelaxedGame_AsksBeforeEachLoad_AndSaysThatNothingScores()
+        {
+            mods.AddRange(RaceModsTests.Installed());
+            bool waits;
+            Assert.Equal("content-not-confirmed", Judge(Link(), out waits));
+            Assert.True(waits);
+            Assert.Equal("This KSP is not the one this game was made for:\n\nYou have gameplay mods that are not in this game: Community Tech Tree, MechJeb 2.\n\n"
+                + "You can play, but none of your flights score until this KSP has exactly the gameplay mods of the game. Your save is not changed.", shown);
+            clickContinue();
+            Assert.Equal(1, started);
+            Assert.Equal(1, Lines("Content check: result=warn table=race-content-999 differences=1 first=ModsNotInGame:2 tree=same changedParts=0 physics=same planets=same mods=differ"));
+
+            mods.RemoveAll(m => m.IsGameplay);
+            Assert.Null(Judge(Link(), out waits));
+            Assert.False(waits);
         }
 
         [Fact]
         public void ModsThatCannotBeRead_KeepNobodyOutOfHisSave()
         {
             RaceModProbe.ReadForTesting = () => throw new System.IO.IOException("a disk");
-            Assert.Null(Judge(Link(), out _));
+            bool waits;
+            Assert.Equal("content-not-confirmed", Judge(Link(false), out waits));
+            Assert.True(waits);
+            Assert.StartsWith("Parsek could not compare this KSP with the one this game was made for:\n\nParsek could not read the mods of this KSP.", shown);
+            Assert.Contains("Flights do not score while this is so.", shown);
             Assert.Contains(log, l => l.Contains("[ERROR][Race] Reading the mods of this install:"));
         }
 
         [Fact]
-        public void AGameWithMods_NeedsThem_AndFindsItsTableBesideTheSave()
+        public void AStrictGameWithMods_NeedsThem_AndFindsItsTableBesideTheSave()
         {
             byte[] table = RaceGameTableTests.Bytes(install, "MechJeb2");
             string id = RaceGameTable.IdOf(table);
@@ -441,7 +460,7 @@ namespace Parsek.Tests
 
             folder.With("local.cfg", RaceManifestCodec.WriteLocal(new RaceLocal { SharedFolderPath = "C:\\Sync\\Race", DisplayName = "Dan", Look = 0 }));
             shared.Files[RaceGameTable.FileName] = table;
-            Assert.Equal("mods-missing MechJeb 2", Judge(Link(true, id), out _));
+            Assert.Equal("mods-missing MechJeb 2", Judge(Link(false, id), out _));
             Assert.Equal(table, folder.Files[RaceGameTable.FileName]);
             Assert.Equal(1, Lines("Content table: taken from the shared folder, own=other-bytes putBack=true"));
 
@@ -460,7 +479,7 @@ namespace Parsek.Tests
             Assert.Null(Judge(Link(false), out waits));
             Assert.Equal(1, read);
             Assert.Null(shown);
-            Assert.Equal(2, Lines("Content check: result=pass table=race-content-999 differences=0 first=none tree=same changedParts=0 physics=same planets=same"));
+            Assert.Equal(2, Lines("Content check: result=pass table=race-content-999 differences=0 first=none tree=same changedParts=0 physics=same planets=same mods=same"));
         }
 
         [Fact]
@@ -486,7 +505,7 @@ namespace Parsek.Tests
             Assert.Equal("This KSP is not the one this game was made for: KSP's physics settings (DragMultiplier 4, stock 8).",
                 RaceSetupText.ForReason(reason));
             Assert.Equal(1, Lines("Content check: result=refuse table=race-content-999 differences=1 first=Physics:DragMultiplier"
-                + " tree=same changedParts=0 physics=differs planets=same"));
+                + " tree=same changedParts=0 physics=differs planets=same mods=same"));
             world.Physics["DragMultiplier"][0] = 8;
             Assert.Null(Judge(Link(false), out waits));
             Assert.Equal(1, read);

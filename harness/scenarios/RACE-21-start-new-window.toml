@@ -23,7 +23,8 @@ tier = "operator"
 # in words, stock's difficulty panel stands in the page's place and the page comes back, the
 # second page shows the four suits as pictures (photographs of a kerbal since 2026-12-23), what was typed is kept, and no save and no file
 # is made. Between the two stands the page of the gameplay mods (R1-28): this install's two are listed
-# and ticked, and Next stays, naming the mod, while one is not. STILL OWED: the same on an install without expansions, where two
+# and ticked. With one unticked, Next stays and names it only while the game is for players with exactly
+# these mods; while others may play without scoring it goes on. STILL OWED: the same on an install without expansions, where two
 # pictures show the suits worn instead.
 #
 # JOIN (R1-17), over a shared folder the cell fills with one game (only the race's own files;

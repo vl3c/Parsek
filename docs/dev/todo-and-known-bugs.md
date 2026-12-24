@@ -2126,8 +2126,8 @@ Decided in it:
   measures every such row of every page at UI scale 1, 1.5 and 2 (RACE-21, and RACE-9 for the two pages in
   the game); at most 1 unit, 0.00 as flown.
 
-- **"Allow play without scoring" is on the second Create page,** ticked at first, and the Join page says
-  what the creator picked. So far it is only written down: the check it governs is R1-20's.
+- **"Allow play without scoring"** is a choice of two on the page of the gameplay mods since 2026-12-24
+  (MP-GAMEPLAY-MODS), and the Join page says what the creator picked.
 
 Left, small: in a 1280x720 window at UI scale 2, stock's top bar in the game covers the title of "Your Name, Color
 and Suit" (its fields and buttons are free). Left: the tree and part check (R1-20). Owed on
@@ -2208,18 +2208,22 @@ Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertne
 - A kerbal in a command seat is a part of the ship and has no row in `race-content-1`: stock's kerbal parts and
   the flag count by name (`UncountedParts.IsBuiltIn`), so driving off with one no longer says the flight will not score.
 
-## MP-GAMEPLAY-MODS: the creator ticks the gameplay mods of a multiplayer game, and everyone has those and no others [BUILT 2026-12-24, branch `agent/project-thread-bm2k0n`; multiplayer R1-28, design 7.2; not flown, not seen in game]
+## MP-GAMEPLAY-MODS: the creator ticks the gameplay mods of a multiplayer game, and who has exactly those scores [BUILT 2026-12-24, branch `agent/project-thread-bm2k0n`; multiplayer R1-28, design 7.2; not flown, not seen in game]
 
 What: a page between the two of Create (`UI/RaceSetupDialog.Create.cs`) lists the gameplay mods of this KSP with a
 checkbox each. A game with ticked mods has a content table of its own, `content.cfg` beside `race.cfg`, made from the
-shipped one and the creator's tree, resources and parts, so those score. A KSP that lacks a ticked mod, or has a gameplay mod that is not
-ticked, cannot create, join, start over or load, whatever the game allows to be played without scoring.
+shipped one and the creator's tree, resources and parts, so those score. The same page has the choice for a KSP that lacks a
+ticked mod or has a gameplay mod that is not ticked: it can play without scoring (asked before create, join, start over and
+load, the flights marked, the reason in the Space Race window), or it cannot play.
 
 Decided in it (the owner's rulings and the rest are in design 7.2 and plan R1-28, "As built"):
 
 - **A mod is its folder in `GameData`.** `RaceCore/RaceModCatalog.cs` lists the known ones; a folder in no list is judged
   by the configs it has loaded and the ones it patches.
-- **What Parsek cannot judge keeps nobody out:** a mod that is only a dll and in no list is named as before.
+- **The choice is the old "Allow play without scoring"** in other words, so it covers the tech tree and the parts too.
+- **A creator with an unticked mod is refused** (`mods-mixed`) when mods are ticked and his tree or parts are not the
+  shipped table's, because Parsek cannot tell which mod changed them.
+- **What Parsek cannot judge is held against nobody:** a mod that is only a dll and in no list is named as before.
 - **A few patches of parts are not a gameplay mod,** since players keep such files of their own. What one changes in a
   counted part is R1-20's to find.
 - **MechJeb keeps nobody out while the test automation is armed,** because the harness has it on every install.

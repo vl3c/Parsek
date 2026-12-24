@@ -73,7 +73,7 @@ namespace Parsek
                 "Chatterer", "RocketSoundEnhancement"),
             List(RaceModKind.Helper,
                 "KSPCommunityFixes", "CommunityDeltaVMaps", "KerbalEngineer", "BasicDeltaV", "BetterBurnTime", "BetterTimeWarp",
-                "KerbalAlarmClock", "TransferWindowPlanner", "TriggerTech", "Trajectories", "PreciseManeuver", "PreciseNode", "Astrogator",
+                "KerbalAlarmClock", "TransferWindowPlanner", "TriggerTech", "PreciseManeuver", "PreciseNode", "Astrogator",
                 "NavyFish", "WaypointManager", "KerbalX", "EditorExtensionsRedux", "RCSBuildAid", "CorrectCoL", "PartWizard",
                 "JanitorsCloset", "000_FilterExtensions", "FShangarExtender", "ZeroMiniAVC", "MiniAVC", "DMagicUtilities", "Nereid",
                 "SpeedUnitAnnex", "ScienceAlert", "[x] Science!", "HaystackContinued", "VesselView", "CrewLight",
@@ -86,12 +86,13 @@ namespace Parsek
         /// </summary>
         private static readonly Dictionary<string, string> Gameplay = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            // Autopilots and other help in flight.
+            // Autopilots and other help in flight. Kerbal Engineer Redux is a Helper and Trajectories is not (owner, 2026-12-24).
             { TestToolFolder, "MechJeb 2" }, { "kOS", "kOS" }, { "GravityTurn", "GravityTurn" }, { "AtmosphereAutopilot", "Atmosphere Autopilot" },
             { "PilotAssistant", "Pilot Assistant" }, { "ThrottleControlledAvionics", "Throttle Controlled Avionics" },
             { "Diazo/AGExt", "Action Groups Extended" }, { "BonVoyage", "Bon Voyage" }, { "PersistentRotation", "Persistent Rotation" },
             { "PersistentThrust", "Persistent Thrust" }, { "BackgroundProcessing", "Background Processing" }, { "MandatoryRCS", "MandatoryRCS" },
             { "BDArmory", "BDArmory" }, { "ShipManifest", "Ship Manifest" }, { "ThunderAerospace/TacFuelBalancer", "TAC Fuel Balancer" },
+            { "Trajectories", "Trajectories" },
             // Physics, heat and failures.
             { "FerramAerospaceResearch", "Ferram Aerospace Research" }, { "Principia", "Principia" }, { "PhysicsRangeExtender", "Physics Range Extender" },
             { "KerbalJointReinforcement", "Kerbal Joint Reinforcement" }, { "DeadlyReentry", "Deadly Reentry" }, { "RealHeat", "RealHeat" },

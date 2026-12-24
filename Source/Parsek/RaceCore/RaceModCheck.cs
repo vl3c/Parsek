@@ -5,8 +5,8 @@ using System.Linq;
 namespace Parsek
 {
     /// <summary>
-    /// Whether this install has the gameplay mods of a game and no others (multiplayer plan R1-28). Whatever the
-    /// game allows to be played without scoring, a game is only open to installs with the same ones.
+    /// Whether this install has the gameplay mods of a game and no others (multiplayer plan R1-28). One that has not
+    /// differs from the game as one with another tech tree does (<see cref="RaceContentCheck"/>).
     /// </summary>
     internal static class RaceModCheck
     {
@@ -17,17 +17,21 @@ namespace Parsek
         /// <param name="ofGame">The mods its creator ticked.</param>
         internal static string Check(ICollection<RaceGameMod> ofGame, ICollection<RaceInstalledMod> here)
         {
-            List<string> missing = ofGame.Where(m => RaceModCatalog.Find(here, m.Folder) == null).Select(Name).ToList();
-            if (missing.Count > 0)
-                return RaceSetupReasons.With(RaceSetupReasons.ModsMissing, RaceSetupText.Few(missing));
-            List<string> extra = here.Where(m => m.IsGameplay && !m.IsTestTool && RaceModCatalog.Find(ofGame, m.Folder) == null).Select(Name).ToList();
-            return extra.Count == 0 ? null : RaceSetupReasons.With(RaceSetupReasons.ModsNotAllowed, RaceSetupText.Few(extra));
+            List<string> missing = Missing(ofGame, here), extra = Extra(ofGame, here);
+            return missing.Count > 0 ? RaceSetupReasons.With(RaceSetupReasons.ModsMissing, RaceSetupText.Few(missing))
+                : extra.Count > 0 ? RaceSetupReasons.With(RaceSetupReasons.ModsNotAllowed, RaceSetupText.Few(extra)) : null;
         }
 
-        /// <summary>The same for the content table a game names.</summary>
-        internal static string CheckTable(string tableId, ICollection<RaceInstalledMod> here)
+        /// <summary>The names of the game's mods that are not here.</summary>
+        internal static List<string> Missing(ICollection<RaceGameMod> ofGame, ICollection<RaceInstalledMod> here)
         {
-            return Check(ModsOf(tableId), here);
+            return ofGame.Where(m => RaceModCatalog.Find(here, m.Folder) == null).Select(Name).ToList();
+        }
+
+        /// <summary>The names of the gameplay mods here that are not the game's.</summary>
+        internal static List<string> Extra(ICollection<RaceGameMod> ofGame, ICollection<RaceInstalledMod> here)
+        {
+            return here.Where(m => m.IsGameplay && !m.IsTestTool && RaceModCatalog.Find(ofGame, m.Folder) == null).Select(Name).ToList();
         }
 
         /// <summary>The mods a game's creator ticked, by the content table it names, which must be known; none for no table.</summary>

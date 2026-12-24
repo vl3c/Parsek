@@ -28,7 +28,6 @@ namespace Parsek.Tests
         public void Dispose()
         {
             RaceContentTables.ExtraForTesting = null;
-            RaceContentTables.ResetGamesForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -80,10 +79,7 @@ namespace Parsek.Tests
             Assert.Equal("7, 5, 8, 6", mark.GetValue("scene"));
             Assert.True(session.Manifest.TestGame);
             Assert.Equal(link.SiteSlot == 0 ? "Ana" : "Bob", session.DisplayName);
-            byte[] own;
-            string table = name.StartsWith("cs-career", StringComparison.Ordinal) ? null
-                : folder.Files.TryGetValue(RaceGameTable.FileName, out own) ? RaceGameTable.IdOf(own) : RaceOverlays.ContentTableId;
-            Assert.Equal(name.StartsWith("career-mods", StringComparison.Ordinal) ? 2 : 0, RaceModCheck.ModsOf(link.ContentTableId).Count);
+            string table = name.StartsWith("cs-career", StringComparison.Ordinal) ? null : RaceOverlays.ContentTableId;
             Assert.Equal(new object[] { table, session.Manifest.AllowUnscoredPlay, session.Manifest.GameMode },
                 new object[] { link.ContentTableId, link.AllowUnscoredPlay, link.GameMode });
             string local = Encoding.UTF8.GetString(folder.Files[RaceManifestCodec.LocalFileName]);
