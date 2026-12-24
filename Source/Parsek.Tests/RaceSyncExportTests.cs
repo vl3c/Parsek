@@ -26,7 +26,6 @@ namespace Parsek.Tests
         private readonly FakePublicState.Flight b = new FakePublicState.Flight { Id = "b", Tree = "t2" };
         private StandingLook look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 };
         private StandingGame game;
-        private StandingMark[] saveMarks = new StandingMark[0];
         private int raceFormat = 1;
         private RaceManifest race;
         private SyncMemory memory;
@@ -71,7 +70,7 @@ namespace Parsek.Tests
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, null, new SyncInputs
             {
-                PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Game = game, SaveMarks = saveMarks, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
+                PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Game = game, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
             });
             return driver;
         }
@@ -797,10 +796,14 @@ namespace Parsek.Tests
             source.Held["t2"] = "files-dirty";
             SessionAt(At(18, 58));
             source.Held.Clear();
-            saveMarks = new[] { new StandingMark { MarkKind = "research-under-other-tree", Detail = "start", UT = 0.1 } };
+            source.SaveMarks = new[] { new StandingMark { MarkKind = "research-under-other-tree", Detail = "start", UT = 0.1 } };
             Standing marked = SessionAt(At(19, 0));
             Assert.Equal(At(19, 0), marked.ExportedRealTime);
-            Assert.Equal(saveMarks, marked.SaveMarks);
+            Assert.Equal(source.SaveMarks, marked.SaveMarks);
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+            source.DebugCompletions = new[] { new StandingDebugCompletion { MilestoneId = "Mun/Orbit", UT = 7.5 } };
+            Assert.Equal(source.DebugCompletions, SessionAt(At(20, 0)).DebugCompletions);
             Session();
             AssertNothingWritten("nothing new: digest=");
         }

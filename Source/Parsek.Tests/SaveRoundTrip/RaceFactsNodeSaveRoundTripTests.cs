@@ -73,6 +73,25 @@ namespace Parsek.Tests.SaveRoundTrip
             Assert.Equal(3, Saved(facts).CountNodes);
         }
 
+        /// <summary>One milestone can be completed twice, after a rewind; a row that does not read goes back as it was.</summary>
+        [Fact]
+        public void TheDebugCompletions_AreKeptOncePerIdAndDate()
+        {
+            var a = new StandingDebugCompletion { MilestoneId = "Mun/Orbit", UT = 0.1 + 0.2 };
+            var b = new StandingDebugCompletion { MilestoneId = "Mun/Orbit", UT = 5 };
+            var written = new RaceFactsNode();
+            written.Note(false, None, new[] { a, b, a });
+            ConfigNode node = Saved(written);
+            ConfigNode unread = node.AddNode("DEBUG_COMPLETION");
+            unread.AddValue("id", "Mun/Flyby");
+            unread.AddValue("ut", "soon");
+            RaceFactsNode facts = Loaded(node);
+            Assert.Equal(new[] { a, b }, facts.DebugCompletions);
+            facts.Note(false, None, new[] { b });
+            Assert.Equal(node.ToString(), Saved(facts).ToString());
+            Assert.Equal(3, node.CountNodes);
+        }
+
         [Fact]
         public void WhatANewerBuildWrote_GoesBackAsItWas()
         {
