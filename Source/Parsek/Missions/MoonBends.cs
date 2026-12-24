@@ -356,19 +356,7 @@ namespace Parsek
                 return null;
             }
 
-            double nearest = arrives ? double.NegativeInfinity : double.PositiveInfinity;
-            foreach (double ut in OtherShipsPartings(crossing.Ship, ship, orbits, flown))
-                if (arrives ? ut < crossing.UT : ut > crossing.UT)
-                    nearest = arrives ? Math.Max(nearest, ut) : Math.Min(nearest, ut);
-            // Between two visits to the moon the ship is on the recorded path at least once.
-            foreach (MoonBend b in aimed)
-                if (b.Ship == crossing.Ship && b.Arrives != arrives && (arrives ? b.EndUT < crossing.UT : b.StartUT > crossing.UT))
-                    nearest = arrives ? Math.Max(nearest, b.EndUT) : Math.Min(nearest, b.StartUT);
-            // Recorded against a ship beside it: that part is flown as recorded.
-            foreach (KeyValuePair<uint, TrackSection> s in beside)
-                if (s.Key == crossing.Ship && (arrives ? s.Value.startUT < crossing.UT : s.Value.endUT > crossing.UT))
-                    nearest = arrives ? Math.Max(nearest, s.Value.endUT) : Math.Min(nearest, s.Value.startUT);
-
+            double nearest = NearestOnTheRecordedPath(crossing, ship, arrives, orbits, flown, beside, aimed);
             MoonBend best = null;
             int bestGood = 0;
             double bestBurn = double.PositiveInfinity, dearest = 0.0;
@@ -427,6 +415,27 @@ namespace Parsek
             if (best != null)
                 best.DearestBurn = dearest;
             return best;
+        }
+
+        // The instant nearest to the moon's edge at which the ship has to be on its recorded path.
+        private static double NearestOnTheRecordedPath(
+            in MoonTrip.Crossing crossing, List<ShipOrbit> ship, bool arrives, Dictionary<uint, List<ShipOrbit>> orbits,
+            Dictionary<uint, List<KeyValuePair<double, double>>> flown, List<KeyValuePair<uint, TrackSection>> beside,
+            IReadOnlyList<MoonBend> aimed)
+        {
+            double nearest = arrives ? double.NegativeInfinity : double.PositiveInfinity;
+            foreach (double ut in OtherShipsPartings(crossing.Ship, ship, orbits, flown))
+                if (arrives ? ut < crossing.UT : ut > crossing.UT)
+                    nearest = arrives ? Math.Max(nearest, ut) : Math.Min(nearest, ut);
+            // Between two visits to the moon the ship is on the recorded path at least once.
+            foreach (MoonBend b in aimed)
+                if (b.Ship == crossing.Ship && b.Arrives != arrives && (arrives ? b.EndUT < crossing.UT : b.StartUT > crossing.UT))
+                    nearest = arrives ? Math.Max(nearest, b.EndUT) : Math.Min(nearest, b.StartUT);
+            // Recorded against a ship beside it: that part is flown as recorded.
+            foreach (KeyValuePair<uint, TrackSection> s in beside)
+                if (s.Key == crossing.Ship && (arrives ? s.Value.startUT < crossing.UT : s.Value.endUT > crossing.UT))
+                    nearest = arrives ? Math.Max(nearest, s.Value.endUT) : Math.Min(nearest, s.Value.startUT);
+            return nearest;
         }
 
         // When another ship of the flight starts or ends beside this one: their paths part or meet there, so
