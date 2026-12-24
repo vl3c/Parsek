@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.Serialization;
 using Parsek.Reaim;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
@@ -48,6 +49,11 @@ namespace Parsek.Tests.LoopRules
         private readonly LiveVesselSnapshot.ResolveBodyByNameDelegate priorByName = LiveVesselSnapshot.BodyResolverForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyNameByIndexDelegate priorNameByIndex = LiveVesselSnapshot.BodyNameResolverForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyIndexDelegate priorIndex = LiveVesselSnapshot.BodyIndexResolverForTesting;
+        private readonly Func<string, UnrecordedCoastBridge.BridgeBody?> priorCircling = GhostPlaybackLogic.CirclingBodyForTesting;
+        private readonly Func<string, CelestialBody> priorMapBody = GhostMapPresence.FindBodyByNameForTesting;
+        private readonly IStationApproachLiveQuery priorLive = GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting;
+        private readonly Planetarium priorClock = Planetarium.fetch;
+        private Planetarium clock;
 
         /// <summary>All 17 stock bodies.</summary>
         internal static LoopWorld Stock(double zupAngleDeg = 0.0) => new LoopWorld(StockTable(), zupAngleDeg);
@@ -80,7 +86,7 @@ namespace Parsek.Tests.LoopRules
 
         // CelestialBody.initialRotation of the stock bodies. LoopWorldTests holds each one a committed recording can
         // witness to that recording: a burn or climb is drawn over the ground, the coast after it on an orbit, and the
-        // two meet only when this angle is right. The others are named there.
+        // two meet only when this angle is right.
         private static double StockInitialRotationDeg(string name)
         {
             switch (name)
@@ -122,6 +128,11 @@ namespace Parsek.Tests.LoopRules
                 ParsekFlight.PlaybackBodiesForTesting = all;
                 LiveVesselSnapshot.BodyResolverForTesting = (string n, out CelestialBody b) => { b = Has(n) ? bodies[n] : null; return Has(n); };
                 LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
+                GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
+                GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
+                GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
+                clock = Alive((Planetarium)FormatterServices.GetUninitializedObject(typeof(Planetarium)));
+                Planetarium.fetch = clock;
                 LiveVesselSnapshot.BodyIndexResolverForTesting = (CelestialBody b, out int i) => { i = all.FindIndex(x => ReferenceEquals(x, b)); return i >= 0; };
             }
             catch
@@ -155,8 +166,49 @@ namespace Parsek.Tests.LoopRules
             LiveVesselSnapshot.BodyResolverForTesting = priorByName;
             LiveVesselSnapshot.BodyNameResolverForTesting = priorNameByIndex;
             LiveVesselSnapshot.BodyIndexResolverForTesting = priorIndex;
+            GhostPlaybackLogic.CirclingBodyForTesting = priorCircling;
+            GhostMapPresence.FindBodyByNameForTesting = priorMapBody;
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = priorLive;
+            Planetarium.fetch = priorClock;
             PatchedConics.CalculatePatch = priorPatch;
             Planetarium.Zup = priorZup;
+        }
+
+        // ------------------------------------------------------------------ the live instant
+
+        /// <summary>Stands the game at <paramref name="liveUT"/>: its clock, every body's ground
+        /// (<c>CelestialBody.CBUpdate</c>) and every body's place, with <paramref name="origin"/> at the world's origin
+        /// as the floating origin keeps it near the ship.</summary>
+        internal void StandAt(double liveUT, string origin)
+        {
+            clock.time = liveUT;
+            Vector3d at = BodyPos(origin, liveUT);
+            foreach (LoopWorldBody row in table)
+            {
+                CelestialBody b = bodies[row.Name];
+                double turn = b.rotates ? 360.0 * (liveUT / b.rotationPeriod % 1.0) : 0.0;
+                Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, b.initialRotation + turn - zupDeg, ref b.BodyFrame);
+                PositionField.SetValue(b, (BodyPos(row.Name, liveUT) - at).xzy);
+            }
+        }
+
+        // CelestialBody.position's setter also moves the body's Unity transform, which there is none of here.
+        private static readonly FieldInfo PositionField =
+            typeof(CelestialBody).GetField("_position", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        /// <summary>The bodies the coast bridges and the circling orbits are built with.</summary>
+        internal UnrecordedCoastBridge.BridgeBody? BridgeBodyOf(string name)
+        {
+            BodyRotation? r = source.BodyRotationOf(name);
+            return r == null ? (UnrecordedCoastBridge.BridgeBody?)null : new UnrecordedCoastBridge.BridgeBody { Rotation = r.Value };
+        }
+
+        private sealed class LiveQuery : IStationApproachLiveQuery
+        {
+            private readonly LoopWorld w;
+            internal LiveQuery(LoopWorld world) { w = world; }
+            public bool IsStationLive(LoopStationApproachPlan plan, double frameUT)
+                => w.TryFindStation(plan.StationPid, plan.StationGuid, out _);
         }
 
         // ------------------------------------------------------------------ bodies
