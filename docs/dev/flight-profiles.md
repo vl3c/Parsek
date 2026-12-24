@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 836 |
-| LIVE-PROVEN date in status row | 921 |
-| no LIVE-PROVEN date | 117 |
+| LIVE-PROVEN date in status row | 922 |
+| no LIVE-PROVEN date | 116 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -107,7 +107,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | HC | 2 | - | 2 | - | - | 1 | 2 |
 | HUL | 1 | - | - | 1 | - | - | 1 |
 | HV | 2 | - | 2 | - | - | - | 2 |
-| IR | 14 | - | 7 | 7 | - | - | 13 |
+| IR | 14 | - | 7 | 7 | - | - | 14 |
 | KB | 5 | 1 | 4 | - | - | - | 5 |
 | KD | 1 | - | - | 1 | - | 1 | 1 |
 | KEY | 2 | - | - | 2 | - | 1 | 2 |
@@ -527,13 +527,13 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 719 | 165 | 649 | PP 40, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +144 |
-| Mun | 110 | 16 | 99 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
+| Kerbin | 719 | 165 | 650 | PP 40, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +144 |
+| Mun | 110 | 16 | 100 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
 | Minmus | 27 | 9 | 23 | V 9, B 8, FFL 2, MDK 2, MRW 2, AP 1, GA 1, IR 1, TP 1 |
 | Moho | 6 | 1 | 5 | V 3, B 1, FFL 1, LP 1 |
 | Eve | 16 | 4 | 10 | V 7, B 4, FFL 3, FAR 1, LP 1 |
 | Gilly | 8 | 2 | 6 | V 3, B 2, FAR 1, FFL 1, LP 1 |
-| Duna | 65 | 20 | 53 | V 20, B 11, FFL 6, FAR 4, LP 3, TP 3, IR 2, LH 2, AT 1 +13 |
+| Duna | 65 | 20 | 54 | V 20, B 11, FFL 6, FAR 4, LP 3, TP 3, IR 2, LH 2, AT 1 +13 |
 | Ike | 17 | 4 | 17 | FAR 3, V 3, B 2, DSI 2, CHEAT 1, DUP 1, FFL 1, FLY 1 +3 |
 | Dres | 11 | 7 | 6 | B 5, FORGE 1, LCO 1, LH 1, LP 1, SUN 1, V 1 |
 | Jool | 57 | 20 | 51 | V 24, B 18, LP 5, FFL 2, SPW 2, FAR 1, OC 1, S 1, SUN 1 +2 |
@@ -1902,7 +1902,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | IR-15-route-end-held-for-saved-flight | operator | rover-relay-c-recorded | seam | - | rewind-to-launch, save, warp, time-jump | - | LIVE-PROVEN 2026-12-23 |
 | IR-16-duna-route-two-deliveries-watched | operator | interbody-route-recorded | seam | Kerbin, Duna | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | IR-17-minmus-route-two-deliveries-watched | operator | minmus-station-recorded | seam | Kerbin, Minmus | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-12-24 |
-| IR-18-routes-every-second-window | operator | interbody-route-recorded | seam | Kerbin, Mun, Duna | save, warp, scene-change | - | AUTHORED 2026-12-24. FIRST FLIGHT RED 202... |
+| IR-18-routes-every-second-window | operator | interbody-route-recorded | seam | Kerbin, Mun, Duna | save, warp, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | IR-2-route-stock-revert-mid-cycle | nightly | rover-route-recorded | seam | - | revert, time-jump, scene-change | - | LIVE-PROVEN 2026-10-24 |
 | IR-3-route-refly-discard-merge | nightly | rover-route-recorded | seam | - | re-fly, revert, reload, save, warp +1 | - | LIVE-PROVEN 2026-10-31 |
 | IR-5-mun-route-dispatch-delivery | nightly | interbody-route-recorded | seam | Mun | save, warp, scene-change | - | LIVE-PROVEN 2026-12-12 |
