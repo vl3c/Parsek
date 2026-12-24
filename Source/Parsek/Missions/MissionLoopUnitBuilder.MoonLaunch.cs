@@ -104,7 +104,11 @@ namespace Parsek
                     ?? arrivalRefusal;
             MoonPadWait pad = null;
             if (decline == null && needsPadDay)
-                decline = ResolveMoonPadWait(committed, memberIndices, memberIndex, shape, bodyInfo, out pad);
+            {
+                string noParking = ResolveMoonPadWait(committed, memberIndices, memberIndex, shape, bodyInfo, out pad);
+                if (noParking != null)
+                    pad = MoonPadWait.WithoutParking(bodyInfo.RotationPeriod(shape.LaunchMoon), shape.MoonExitUT, noParking);
+            }
             if (decline == null)
             {
                 cuts = ReaimLoiterCompressor.ComputeCuts(segments, bodyInfo.GravParameter);
@@ -155,8 +159,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Why a flight that starts at a moon does not take the moon's launch times because of the way it ends,
-        /// or null (also when it takes none for another reason, or does not start at a moon): they would leave
+        /// Why a flight that starts at a moon does not take the moon's launch times, or null (also when it takes
+        /// none for another reason, or does not start at a moon). It starts on the ground of a turning moon, has no
+        /// orbit there to wait in and its windows do not turn; or, because of the way it ends, they would leave
         /// something it meets on the way or at the target out of place that is in place without them. What
         /// nothing times either way is no reason, since the moon at least is then right. How the arrival comes
         /// out is only known once the unit is worked out, so both are first worked out unseen on copies of
@@ -170,6 +175,8 @@ namespace Parsek
             MoonLaunchTiming timing = withMoon.ReaimSchedule?.MoonLaunch;
             if (!withMoon.Reaim.HasValue || timing == null)
                 return null;
+            if (timing.Pad?.NoParkingReason != null && !TurnsWithItsMoon(request, withMoon))
+                return timing.Pad.NoParkingReason;
             string gap = UntimedPart(request, withMoon, timing.MoonExitUT);
             if (gap == null)
                 return null;
@@ -193,6 +200,20 @@ namespace Parsek
             using (ParsekLog.SuppressScope())
                 ApplyReaim(request, keepFirstLeg, moonRefusal, roomToWait, trial);
             return trial;
+        }
+
+        /// <summary>Whether the launches of the worked-out <paramref name="trial"/> turn with their moon, read
+        /// from its first window on a copy: the launch side is settled after everything else.</summary>
+        private static bool TurnsWithItsMoon(in LaunchPlanRequest request, LaunchPlan trial)
+        {
+            LaunchPlan settled = trial.Copy();
+            using (ParsekLog.SuppressScope())
+            {
+                settled.Reaim = StampDepartureTurn(request, settled);
+                EngageMoonTurn(request.Mission.Name, request.Committed, settled);
+            }
+            MoonLaunchTurns turns = settled.ReaimSchedule?.MoonLaunch?.Turns;
+            return turns != null && turns.For(0).Decline == null;
         }
 
         /// <summary>The first thing the worked-out <paramref name="trial"/> meets out of its place: something at
