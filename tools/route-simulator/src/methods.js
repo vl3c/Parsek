@@ -85,10 +85,19 @@ function situation(l, i) {
 const SWITCHED = {
   dep: [" Flown without a loiter orbit before leaving: leaves straight from its start when that is in the right place.", " Flown with a loiter orbit before leaving: sets off at once and circles until it can leave, for any part of a lap (proposed)."],
   arr: [" Flown without a loiter orbit on arrival: goes straight to its target, on a path aimed so that the target is in place.", " Flown with a loiter orbit on arrival: circles its target first."],
+  // straight from the ground of a planet to another one, or straight down to it
+  out: " Where that costs more than 100 m/s, the recorded way out is turned with the launch site instead, with a corner of at most 90 degrees at the edge of its planet's space (proposed).",
+  bend: " Where that costs more than 100 m/s, the recorded way in is turned to the landing place, with a corner at the edge of its planet's space.",
   via: " Flown by a low orbit round the planet: circles there until the moon is in place.",
 };
 const switched = (l) =>
-  ["dep", "arr"].map((k) => (on(l, k) != ends(l)[k][0] ? SWITCHED[k][+on(l, k)] : "")).join("") + (l.via ? SWITCHED.via : "");
+  ["dep", "arr"]
+    .map((k) => {
+      if (on(l, k) == ends(l)[k][0]) return "";
+      const s = k == "dep" ? l.X : l.Y;
+      return SWITCHED[k][+on(l, k)] + (!on(l, k) && s.g && l.c.turn ? SWITCHED[k == "dep" ? "out" : "bend"] : "");
+    })
+    .join("") + (l.via ? SWITCHED.via : "");
 // what holds for more than one situation
 function besides(R, l, i) {
   const { c } = l;

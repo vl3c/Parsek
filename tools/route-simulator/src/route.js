@@ -416,29 +416,63 @@ function timed(l, D, A) {
   }
   return l.timed[k];
 }
-// Aiming at a place on the ground may cost AIM more than the path with both orbits. Above that a landing turns the recorded
-// way in to its place, which leaves a corner at the edge of the target's space (bend, degrees; above 90 the icon jumps there), and a launch
-// gets its orbit after all. A landing on a moon that has to be in place itself is always turned. A station or a moon cannot be
-// turned to another place, so it has no limit.
+// The trip of a start on the ground whose recorded way out is turned with it: the launch is free, but the corner that this leaves at the edge of
+// the planet's space (cornerOut) may be at most OUTMOST. In a window where it is more, the launch moves some days, to the cheapest path
+// with a corner that is small enough.
+const OUTMOST = 90;
+function turnedOut(l, c) {
+  const M = c.C2.length ? outer(c.C2) : null,
+    // the moment near e when the target is in place
+    snap = (e) => (M ? settle(c.C2, e + near(M.p - e, M.T)) : e),
+    cost = (g, e) => (e > g + 0.3 * c.tau && Math.abs(cornerOut(l, g, e)) <= OUTMOST ? trip(c, g, e) : Infinity);
+  return {
+    ...c,
+    done: null,
+    tries: null,
+    move: ([x, e, g]) => {
+      if (cost(g, e) < Infinity) return [x, e, g];
+      // the ground stands right again after one turn against the planet's way round the Sun, so half of that is far enough
+      const far = Math.PI / Math.abs(l.X.o.w - TAU / O[l.X.b].T),
+        w = Math.max(far, 0.2 * c.tau);
+      let b = [Infinity, e, g];
+      const at = (g, e) => {
+        const z = snap(e),
+          q = cost(g, z);
+        if (q < b[0]) b = [q, z, g];
+      };
+      for (let i = -30; i <= 30; i++) for (let k = -30; k <= 30; k++) at(g + (i * far) / 30, e + (k * w) / 30);
+      for (let s = w / 30; s > 60; s /= 2) {
+        const [, e, g] = b;
+        for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) at(g + (i * s) / 2, e + (k * s) / 2);
+      }
+      return b[0] < Infinity ? b : null;
+    },
+  };
+}
+// Aiming at a place on the ground may cost AIM more than the path with both orbits. Above that the recorded way in, or out, is turned to its place.
+// That leaves a corner at the edge of the planet's space: bend at a landing (above 90 degrees the icon jumps there), out at a start (90 at most, so
+// the ship never jumps there). A landing on a moon that has to be in place itself is always turned. A station or a moon cannot
+// be turned to another place, so it has no limit: the next window that works is taken.
 function turnTrip(l, due, D, A) {
   const { X, Y } = l,
     far = (s) => s.g && !clockless(l, s),
-    go = (d, a, bend) => {
-      const c = timed(l, d, a || bend),
-        x = sides(l, d, a);
+    go = (d, a, out, bend) => {
+      let c = timed(l, d || out, a || bend);
+      if (out) c = (l.out = l.out || {})[!!(a || bend)] = l.out[!!(a || bend)] || turnedOut(l, c);
+      const x = sides(l, d, a);
       return rare(c, due, x) || crossGen(c, due, x);
     },
-    r0 = go(D || X.g, A || Y.g);
-  if (!r0) return null;
-  const dep = !D && far(l.X),
-    arr = !A && far(l.Y);
-  for (const [d, bend] of [[D, false], [true, false], [D, true], [true, true]]) {
-    if ((d != D && !dep) || (bend ? !arr : arr && l.c.m2)) continue;
-    const r = go(d, A, bend);
-    if (!r || ((dep || arr) && !(r.x <= r0.x + AIM))) continue;
-    return tag(bend ? { ...r, bend: corner(l, r) } : r, d != D && "dep");
+    dep = !D && far(X),
+    arr = !A && far(Y),
+    ways = [[false, false], [true, false], [false, true], [true, true]].filter(([out, bend]) => (dep || !out) && (bend ? arr : !arr || !l.c.m2)),
+    free = ways.length > 1 && go(D || X.g, A || Y.g),
+    most = free ? free.x + AIM : Infinity;
+  // the last way has no limit: there is nothing after it
+  for (const [i, [out, bend]] of ways.entries()) {
+    const r = go(D, A, out, bend);
+    if (r && (i == ways.length - 1 || r.x <= most)) return { ...r, ...(bend ? { bend: corner(l, r) } : {}), ...(out ? { out: cornerOut(l, r.G, r.E) } : {}) };
   }
-  return tag(r0, D ? "arr" : A ? "dep" : "both");
+  return null;
 }
 // To a moon of another planet by a low orbit round that planet: two trips in one. The first one no longer has to meet the
 // moon, and the ship circles the planet until the moon is in the right place. The recorded flight had that orbit, so it costs
@@ -642,6 +676,7 @@ function tryAt(c, k, g) {
       const q = trip(c, g, e);
       if (!b || q < b.q) b = { q, g, e };
     }
+    if (c.move) [b.q, b.e, b.g] = c.move([b.q, b.e, b.g]) || [b.q, b.e, b.g];
     c.tries.set(k, b);
   }
   return b;
@@ -673,6 +708,9 @@ function fly(l, due, circle) {
 // how far the recorded way in is turned for a landing (degrees), measured from the side the ship comes from, which turns with
 // the planet
 const corner = (l, r) => 360 * near(((r.dock - l.e0) * l.Y.o.w) / TAU - (r.E - l.E0) / O[l.Y.b].T, 1);
+// the same for a recorded way out that is turned with its launch, for a path from G to E: how far the ground has turned since the recorded
+// launch, less how far the direction has in which the ship has to leave
+const cornerOut = (l, G, E) => 360 * near(((G - l.G0) * l.X.o.w - arcOf(l.c, G, E).out[1] + arcOf(l.c, l.G0, l.E0).out[1]) / TAU, 1);
 const tag = (r, need) => r && (need ? { ...r, need } : r);
 
 // ---- one ship from start to end, not before `due`. Every trip takes the launch that arrives first. Then, from the last trip back to the
@@ -810,10 +848,12 @@ function pairTime(a, b, runs) {
 // ---- why the ships leave as often as they do
 // Everything that a trip waits for, in the order of the trip: T is how often it fits (s), by the places (stops of the route) and bodies
 // (names) that then line up. One alone: it is back in its place on the way of its body.
-function waitsFor(l) {
+// Q: the ships. An end that is turned to its ground (bend, out) has nothing to wait for.
+function waitsFor(l, Q) {
   const { X, Y, c } = l,
-    D = on(l, "dep"),
-    A = on(l, "arr"),
+    turned = (k) => Q.some((r) => r.o.some((z) => z.l == l && z[k] != null)),
+    D = on(l, "dep") || turned("out"),
+    A = on(l, "arr") || turned("bend"),
     of = (C) => C.map(({ T, m, s }) => ({ T, by: !s ? [m] : s.b == c.anc ? [s, m] : [s] }));
   if (l.kind == "hop") return [];
   if (l.kind == "same") {
@@ -826,7 +866,7 @@ function waitsFor(l) {
     return of([...atM, ...KP]);
   }
   if (l.tour) return [{ T: 0, by: l.tour.q }];
-  const k = l.past || l.via ? l.v && l.v[0].c : timed(l, D, A || !!(Y.g && c.m2));
+  const k = l.past || l.via ? l.v && l.v[0].c : timed(l, D, A);
   return [{ T: c.P, by: [c.k1 || c.b1, c.k2 || c.b2] }, ...(k ? of([...k.C1, ...k.C2]) : [])];
 }
 // For a route R and its ships Q (runsNew): what sets the time between two launches, which is the rarest of all it waits for, and what comes of
@@ -839,7 +879,7 @@ function reason(R, Q) {
     n = Q.length - 1,
     gap = n > 0 ? (Q[n].L - Q[0].L) / n : 0,
     flight = mean((r) => r.end - r.L),
-    all = (R.best || R).legs.flatMap((l) => waitsFor(l).map((w) => ({ ...w, T: w.T || gap, trip: l.i }))),
+    all = (R.best || R).legs.flatMap((l) => waitsFor(l, Q).map((w) => ({ ...w, T: w.T || gap, trip: l.i }))),
     w = all.reduce((a, b) => (a && a.T >= b.T ? a : b), null);
   return {
     between: w ? w.by : [],

@@ -61,8 +61,16 @@ function why2(p) {
   if (p.k == "past") return `on the recorded path, turned to fit`;
   if (p.k == "in" && r.way) return `past ${list(l.tour.M.slice(1))}, all in place again. A simple picture: the ship passes them at a greater distance than it really does`;
   if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
-  if (p.k == "in") return `aimed so that ${the(p.way.M)} is in place`;
-  if (p.k == "out") return "";
+  if (p.k == "in")
+    return r.bend != null && Math.abs(r.bend) >= 1
+      ? `the recorded way in, turned to the landing place. The ship comes from another side: a corner of ${turnedBy(r.bend)} at the edge of ${the(Y.b)}'s space${Math.abs(r.bend) > 90 ? ", where the icon jumps" : ""}`
+      : `aimed so that ${p.way.M ? the(p.way.M) : nm(Y)} is in place`;
+  if (p.k == "out")
+    return p.way.M
+      ? ""
+      : r.out != null && Math.abs(r.out) >= 1
+        ? `the recorded way out, turned with the launch site. The path round the Sun goes on in another direction: a corner of ${turnedBy(r.out)} at the edge of ${the(l.c.k1)}'s space (proposed)`
+        : `aimed from where ${nm(X)} is`;
   if (p.k == "trip" && l.from) return "without a stop there";
   if (p.k == "wait" && X.own) return `until ${Y.g ? `the way to ${nm(Y)} is right` : low(inPlace(l))}`;
   if (p.k == "circ" && r.at)
@@ -102,6 +110,7 @@ function why2(p) {
   }
   return "";
 }
+const turnedBy = (a) => some(Math.round(Math.abs(a)), "degree");
 const round2 = (v) => {
   const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1);
   return Math.round(v / p) * p;
@@ -112,9 +121,9 @@ function what(p) {
     Y = l.Y,
     r = p.r;
   if (p.k == "in" && r.way) return `Flies round ${the(l.c.k2)} to ${the(Y.b)}`;
-  if (p.k == "in" && p.way) return `Falls towards ${the(l.c.k2)}, to ${the(p.way.M)}`;
+  if (p.k == "in" && p.way) return `Falls towards ${the(l.c.k2)}${p.way.M ? ", to " + the(p.way.M) : ""}`;
   if (p.k == "in") return `Falls towards ${the(l.c.k2)} and passes ${the(Y.b)}`;
-  if (p.k == "out") return `Leaves ${the(p.way.M)} and flies out of ${the(l.c.k1)}'s space`;
+  if (p.k == "out") return `${p.way.M ? `Leaves ${the(p.way.M)} and flies` : "Flies"} out of ${the(l.c.k1)}'s space`;
   if (p.k == "trip" && (r.way || l.in || r.edge)) return `Flies ${l.from ? "on " : ""}from ${the(l.c.k1 || X.b)} to ${the(l.c.k2 || Y.b)}`;
   if (p.k == "trip" && l.tour) return `Flies ${l.from ? "on " : ""}from ${the(X.b)} to ${the(l.c.k2)}`;
   if (p.k == "trip" && l.from) return `Flies on from ${the(l.from)} to a low orbit round ${the(Y.b)}`;
@@ -302,15 +311,23 @@ function edges(Q) {
         continue;
       }
       const cut = (k, C, u, d) => {
-        if (!k || !C.length) return null;
-        const M = outer(C).m,
-          far = Math.min(O[k].soi, 4 * O[M].a),
-          s = ship(p, u),
+        const [e, orbit] = d > 0 ? [l.X, z.at || z.n] : [l.Y, z.at2 || z.nb];
+        if (!k || (!C.length && (!e.g || orbit || !c.turn || e.b == DOT))) return null;
+        const s = ship(p, u),
           q = ship(p, u + d),
           g = pol(O[k].a, bang(k, u)),
           h = pol(O[k].a, bang(k, u + d)),
           v = [q[0] - s[0] - h[0] + g[0], q[1] - s[1] - h[1] + g[1]].map((x) => x / Math.abs(d)),
-          // seen from the moon outwards in both cases, so that the way in is the way out flown backwards
+          M = C.length && outer(C).m,
+          far = M ? Math.min(O[k].soi, 4 * O[M].a) : Math.min(O[k].soi, 12 * e.o.r);
+        // straight from the ground, or down to it: the recorded way near the planet, which stands as its ground does. Its lowest point is where the climb
+        // ends, or the way down begins
+        if (!M) {
+          const way = { a: O[k].mu / (v[0] ** 2 + v[1] ** 2), s: 1, mu: O[k].mu, w: place(l, e, u), far, back: 1, at: u };
+          way.e = 1 + e.o.r / way.a;
+          return { ...way, T: hyp(way, way.mu, far) };
+        }
+        const // seen from the moon outwards in both cases, so that the way in is the way out flown backwards
           w = arrive(k, Math.hypot(...v), Math.atan2(v[1], v[0]) + Math.PI, bang(M, u), O[M].a, d < 0 ? 1 : -1),
           t = hyp(w, w.mu, O[M].a) * (w.after ? 1 : -1);
         return { ...w, M, far, back: d < 0 ? 1 : -1, at: d < 0 ? u - t : u + t, T: hyp(w, w.mu, far) + t };
@@ -917,8 +934,11 @@ function whyGrey(l, k) {
 function orbits() {
   const z = R.legs[R.legs.length - 1],
     old = mo == "old",
-    need = new Set((RU.plan || []).flatMap((r) => r.o.map((q) => q.need).filter(Boolean))),
-    bend = Math.max(0, ...(RU.plan || []).flatMap((r) => r.o.map((q) => Math.abs(q.bend || 0))));
+    trips = (RU.plan || []).flatMap((r) => r.o),
+    need = new Set(trips.map((q) => q.need).filter(Boolean)),
+    // the trip with the largest corner of a turned way in, or out
+    most = (k) => trips.reduce((a, q) => (Math.abs(q[k] || 0) > Math.abs(a[k] || 0) ? q : a), {}),
+    [bend, out] = [most("bend"), most("out")];
   E("rst")
     .querySelectorAll("[data-sw]")
     .forEach((q) => {
@@ -947,11 +967,18 @@ function orbits() {
       say.push(
         `What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
       );
-    } else if (bend >= 1) {
-      const pl = the(z.Y.b);
+    }
+    if (Math.abs(bend.bend) >= 1) {
+      const pl = the(bend.l.Y.b);
       say.push(
-        `${z.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner of up to ${nf(bend)} degrees at the edge of ${pl}'s space. It is hidden there: the picture changes from the Sun to ${pl} at that moment.` +
-          (bend > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
+        `${bend.l.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner of up to ${turnedBy(bend.bend)} at the edge of ${pl}'s space. It is hidden there: the picture changes from the Sun to ${pl} at that moment.` +
+          (Math.abs(bend.bend) > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
+      );
+    }
+    if (Math.abs(out.out) >= 1) {
+      const pl = the(out.l.c.k1);
+      say.push(
+        `${cap(nm(out.l.X))} turns too slowly to aim from it, so the recorded way out is turned with it (proposed). The path then has a corner of up to ${turnedBy(out.out)} at the edge of ${pl}'s space, never more than ${OUTMOST}. Where it would be more, the ship leaves some days earlier or later, for more fuel.`,
       );
     }
   }

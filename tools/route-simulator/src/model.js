@@ -358,10 +358,14 @@ function best(f, x0, w) {
   return [b, fb];
 }
 // the cheapest path of window j that has the moons in place: [extra m/s, arrives, leaves], or nothing when none fits. A new path to
-// another planet is outside the 2% limit. It is the same whoever asks, so it is worked out once.
+// another planet is outside the 2% limit. It is the same whoever asks, so it is worked out once. c.move changes it when the launch cannot
+// take it as it is (turnedOut in route.js).
 function pathOf(c, j) {
   if (!c.done) c.done = new Map();
-  if (!c.done.has(j)) c.done.set(j, cheapest(c, c.W0 + j * c.P));
+  if (!c.done.has(j)) {
+    const q = cheapest(c, c.W0 + j * c.P);
+    c.done.set(j, q && c.move ? c.move(q) : q);
+  }
   return c.done.get(j);
 }
 function cheapest(c, W) {

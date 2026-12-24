@@ -144,7 +144,8 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
             some = (s) => s.o.no && O[s.b].par && !faces(l, s) && !(c.turn ? 0 : z.aim && s.b == c.anc),
             leaves = z.at ? z.at(z.G) : w(X.o, z.L) + X.sw,
             comes = z.at2 ? z.at2(z.E) : w(Y.o, z.dock) - Y.sd;
-          if (some(X) && side(X, z.G, leaves, l.G0, w(X.o, l.s0) + X.sw)) err("side it leaves on", name, z.G);
+          if (some(X) && z.out == null && side(X, z.G, leaves, l.G0, w(X.o, l.s0) + X.sw)) err("side it leaves on", name, z.G);
+          if (z.out != null && !(Math.abs(z.out) <= 90 + 1e-6)) err("corner on the way out", name, z.out);
           if (some(Y) && !z.bend && side(Y, z.E, comes, l.E0, w(Y.o, l.e0) - Y.sd)) err("side it comes to", name, z.E);
           if (z.at && !z.aim && X.g && z.G - z.L - X.up > 1.01 / (1 / z.Tp - 1 / X.o.T)) err("low laps", name, z.G - z.L);
           if (!c.turn) {
