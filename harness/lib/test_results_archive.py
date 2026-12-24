@@ -406,6 +406,21 @@ class ArchiveShellTests(unittest.TestCase):
         self.assertEqual([RID], os.listdir(self.root))
         self.assertNotIn("junk", os.listdir(os.path.join(self.root, RID)))
 
+    def test_a_rename_refused_for_a_moment_is_tried_again(self):
+        real, refused = os.replace, []
+
+        def replace(src, dst):
+            if len(refused) < 2:
+                refused.append(src)
+                raise PermissionError(13, "Access is denied")
+            real(src, dst)
+
+        with mock.patch.object(run.os, "replace", replace), \
+                mock.patch.object(run.time, "sleep"):
+            final = self._archive()
+        self.assertEqual(2, len(refused))
+        self.assertTrue(os.path.isdir(final))
+
     def test_failure_is_a_warn_and_returns_none(self):
         os.makedirs(os.path.dirname(self.root), exist_ok=True)
         with open(self.root, "w") as fh:  # a FILE where the archive dir must go

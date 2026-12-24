@@ -7,7 +7,7 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): the state decision, the
+    /// The flight-scene ghost census (docs/dev/done/plans/flight-ghost-census.md): the state decision, the
     /// line format the harness parses, the expected clock of every loop shape, and the write cadence.
     /// The mesh counts need live Unity objects and are proven by the harness lanes.
     /// </summary>

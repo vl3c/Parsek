@@ -276,9 +276,9 @@ namespace Parsek.Tests
             }
         }
 
-        // The refusal is named beside the coast; with the switch off nothing asks and nothing is said.
+        // The refusal is named beside the coast; the switch is on, and off nothing asks and nothing is said.
         [Fact]
-        public void TheBuildLineNamesARefusal_AndTheSwitchIsOff()
+        public void TheBuildLineNamesARefusal_AndTheSwitchIsOn()
         {
             Flown x = Load(D.Fixture);
             // Velocities that do not fit the recorded positions, and no coast: no orbit to be had.
@@ -295,7 +295,8 @@ namespace Parsek.Tests
             Assert.Contains(lines, z => z.Contains("station ladder: base=[none]") && z.Contains(" circling=[none: NoInstants] "));
 
             StationLadder.CirclingEnabledForTesting = null;
-            Assert.False(StationLadder.CirclingEnabled);
+            Assert.True(StationLadder.CirclingEnabled);
+            StationLadder.CirclingEnabledForTesting = false;
             NewSession();
             lines.Clear();
             ParsekLog.ResetRateLimitsForTesting();

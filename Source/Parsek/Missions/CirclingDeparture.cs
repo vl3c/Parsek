@@ -38,6 +38,8 @@ namespace Parsek
     /// <summary>What <see cref="CirclingDeparture.Build"/> reads.</summary>
     internal struct CirclingDepartureQuery
     {
+        /// <summary>The ship's own recordings; only kept (<see cref="CirclingDeparture.Ship"/>).</summary>
+        public IReadOnlyList<Recording> Ship;
         /// <summary>The ship's own track sections, any order; null for none.</summary>
         public IReadOnlyList<TrackSection> Sections;
         /// <summary>The ship's own orbit segments, any order; null for none.</summary>
@@ -152,6 +154,11 @@ namespace Parsek
         /// <summary>No circling orbit has a shorter or a longer lap.</summary>
         public double ShortestLapSeconds { get; private set; }
         public double LongestLapSeconds { get; private set; }
+        /// <summary>The ship's own recordings, any order, and the recorded span of the leg: what the
+        /// extra propellant is worked out from. Null in a table no recording was read for.</summary>
+        public IReadOnlyList<Recording> Ship { get; private set; }
+        public double LegStartUT { get; private set; }
+        public double LegEndUT { get; private set; }
         /// <summary>Physics samples left out: their recorded velocity does not fit their positions.</summary>
         public int LeftOutSamples { get; private set; }
 
@@ -167,7 +174,10 @@ namespace Parsek
                 || q.Limits.Value.BodyName != q.Body.Value.BodyName
                 || !IsFinite(q.UndockUT) || !IsFinite(q.ApproachStartUT) || q.ApproachStartUT <= q.UndockUT)
                 return null;
-            var table = new CirclingDeparture(q.Body.Value);
+            var table = new CirclingDeparture(q.Body.Value)
+            {
+                Ship = q.Ship, LegStartUT = q.UndockUT, LegEndUT = q.ApproachStartUT,
+            };
             table.ReadPoints(q);
             table.ReadCoasts(q);
             table.instants.Sort((a, b) => a.UT.CompareTo(b.UT));

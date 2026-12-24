@@ -1,5 +1,9 @@
 # Plan: the 1.0.6 supply route work, split into features and tasks
 
+READ FIRST (2026-12-23): HISTORY of what was built. The order of everything still open, for loops and
+routes, is `plan-one-launch-planner.md` section 4, and only there. A row or task below that is not
+marked built is carried over there. Owner decisions: `docs/dev/supply-routes-index.md` section 5.
+
 Rev 3, 2026-12-20 (the states in the task tables are kept up to date, last 2026-12-22). Rev 2,
 2026-12-19, on main 59c45e928 (rev 1 had a Fable review the same day, SOUND WITH CHANGES;
 rev 2 takes in every change it asked for, listed in section 10). Section 3 (F2) and the
@@ -17,7 +21,7 @@ rewritten. The owner ruled the A to B to C question (Q1, card 2026-12-20 14:43Z 
 and moved every remaining route step into 1.0.6 (2026-12-20 14:45Z: "these all look like things we
 can work during the next few days and integrate in this version"), lock plan steps 6 and 7 and
 instant docks step 5 included. The order of all remaining 1.0.6 route, solver and loop work is
-`plan-1-0-6-loops-and-routes-sequence.md`; this page keeps the per-task detail.
+`plan-one-launch-planner.md`; this page keeps the per-task detail.
 
 ## 0. How the work is run (owner rules, unchanged)
 
@@ -113,8 +117,9 @@ planet (card "Yes, at one planet only"); moon systems keep the ban.
 | T2.4 | Lock plan step 4: rung 2 on recorded whole-lap coasts (the phasing knob without a pad, route limit 30 laps, strict rung order, the A to B to A return constraint). Lane on fixture T5.0f. | T2.3, T5.0f | BUILT 2026-12-21 on `claude/project-thread-3n1blr`, lane LSD-11 live-proven 2026-12-22; sequence step R3 |
 | T2.5 | Lock plan step 5: rung 2 on a coast under one lap (the direct transfer). Last 1.0.6 step; may slip without harm (rung 4 covers). | T2.4 | BUILT 2026-12-22 on `claude/route-direct-hop-local`, lane `LSD-12-route-direct-hop-laps` authored, first flight owed; sequence step R4 |
 | T2.6 | Lock plan step 6: A to B to C per leg, every station's hold, the ship waiting docked at B (Q1). | Q1, T3.4, T5.0b | IN 1.0.6 (owner 2026-12-20); Q1 RULED 2026-12-20 "Wait docked at B"; BUILT 2026-12-23 (`plan-one-wait-schedule.md` 4.4), its lane LSD-18 green 2026-12-23; sequence step R8 |
-| T2.7 | Lock plan step 7: rung 3 (catch-up hop, then the bent transfer), extra fuel charged to the source. Design pass first. | T2.5, the solver thread | IN 1.0.6 (owner 2026-12-20); 3b first, then 3a (F3 ruled yes 2026-12-20, one planet only); OWNER RULING 2026-12-23 11:31Z (card "Yes, extra fuel up to 2%"): instead of 3b and 3a every such route circles whole laps between two part burns until its destination is in place, `plan-route-catch-up-hop.md`; G1 to G3 and the way back built 2026-12-23, switched off, G4 to G6 open; sequence step R9 |
+| T2.7 | Lock plan step 7: rung 3 (catch-up hop, then the bent transfer), extra fuel charged to the source. Design pass first. | T2.5, the solver thread | IN 1.0.6 (owner 2026-12-20); 3b first, then 3a (F3 ruled yes 2026-12-20, one planet only); OWNER RULING 2026-12-23 11:31Z (card "Yes, extra fuel up to 2%"): instead of 3b and 3a every such route circles whole laps between two part burns until its destination is in place, `plan-route-catch-up-hop.md`; G1 to G5 and the way back built and switched on 2026-12-23, G6 (lanes) open; sequence step R9 |
 | T2.8 | Routes between planets and moons fly by the same rule (owner ruling 2026-12-23 14:00Z): `plan-route-catch-up-hop.md` section 8. | T2.7, track S | OPEN; sequence step R9b |
+| T2.9 | Routes from the ground to a station round the same body leave whenever the station passes (owner ruling 2026-12-23 17:31Z): `plan-route-catch-up-hop.md` section 9. | T2.7 | BUILT 2026-12-23, lanes V18T and LSD-19 green; looped missions: see `docs/dev/route-and-loop-rules.md`; sequence step R9c |
 
 T4.1e (the PadAlignLaunch day snap for orbit starts) moved under F2 but is not part of the lock
 plan's steps: it stays an open item here.

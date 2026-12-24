@@ -36,6 +36,22 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
+        /// <summary>Stock's SpaceTracking.Start empties FlightGlobals' id tables and then runs
+        /// buildVesselsList: the prefix puts the ghosts created before that Start back
+        /// (todo TS-GHOST-MISSING-FROM-ID-TABLE).</summary>
+        [Fact]
+        public void BuildVesselsListPrefix_PutsTheGhostsBackIntoTheIdTable_BeforeAnythingElse()
+        {
+            string src = SourceTextCache.ReadAllText(System.IO.Path.GetFullPath(
+                System.IO.Path.Combine("..", "..", "..", "..", "Parsek", "Patches", "GhostTrackingStationPatch.cs")));
+            int patch = src.IndexOf("class GhostTrackingBuildVesselsListPatch", StringComparison.Ordinal);
+            int prefix = src.IndexOf("static void Prefix()", patch, StringComparison.Ordinal);
+            int refill = src.IndexOf("GhostMapPresence.RefillVesselIdTable();", prefix, StringComparison.Ordinal);
+            int renderers = src.IndexOf("GhostMapPresence.EnsureGhostOrbitRenderers();", prefix, StringComparison.Ordinal);
+            Assert.True(patch >= 0 && prefix > patch);
+            Assert.True(refill > prefix && refill < renderers);
+        }
+
         // ---- Stack-trace fixtures ----
         //
         // THE FORMAT THE SHIPPED GAME PRINTS FOR THIS METHOD, copied character-for-character

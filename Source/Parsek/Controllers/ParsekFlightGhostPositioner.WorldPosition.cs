@@ -74,6 +74,8 @@ namespace Parsek
             worldPos = Vector3d.zero;
             if (traj == null)
                 return false;
+            if (state == null)
+                state = GroundTurnedQueryState(index);
             // A re-aim window's climb and launch burns are drawn from its recording.
             traj = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(state, unstampedCut, playbackUT);
@@ -172,6 +174,24 @@ namespace Parsek
                                     diagnostic);
                             }
                             return bodyFixedResolved;
+                        }
+                        // Past the section's last sample the draw goes on with the neighbour's
+                        // (TryDrawRelativeSectionEdgeSeam). Refusing here would read as an infinite
+                        // distance, and the zone rule would hide the ghost before it is drawn.
+                        if (TryGetRelativeEdgeSeamSurface(
+                                traj, sectionIdx, playbackUT, relativeEdgeSeamReadPair,
+                                out List<TrajectoryPoint> seamSamples, out int seamDrawnIndex,
+                                out CoastArcScope seamScope))
+                        {
+                            int seamCachedIndex = 0;
+                            if (!TryResolvePointWorldPosition(
+                                    seamSamples, ref seamCachedIndex, playbackUT, out worldPos,
+                                    coastScope: seamScope))
+                                return false;
+                            worldPos = TurnLoopWorldPositionBack(relativeTurnBack,
+                                seamSamples[0].bodyName, worldPos,
+                                GhostPlaybackLogic.TurnBackAnchorKey(traj.TrackSections[seamDrawnIndex]));
+                            return true;
                         }
                         if (skipRecordedRelativeResolverForAuthoredFrameGap)
                         {
@@ -288,6 +308,28 @@ namespace Parsek
 
             return false;
         }
+
+        /// <summary>
+        /// The stamps a read with no ghost state needs of a loop that turns whole
+        /// (<see cref="LoopTurnBackBodies.TurnsWithGround"/>): without them its orbits would be read
+        /// where they were recorded, up to a planet's width away. Null for every other recording,
+        /// whose stateless read is unchanged.
+        /// </summary>
+        private GhostPlaybackState GroundTurnedQueryState(int index)
+        {
+            GhostPlaybackLogic.LoopUnitSet units = lane?.cachedLoopUnits;
+            if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null
+                || !GhostPlaybackLogic.UnitTurnsWithGround(index, null, units))
+                return null;
+            if (groundTurnedQueryState == null)
+                groundTurnedQueryState = new GhostPlaybackState { loopCycleIndex = 0 };
+            GhostPlaybackLogic.StampLoopTurnBack(
+                groundTurnedQueryState, LoopTurnBackBodies.GroundTurned, Planetarium.GetUniversalTime());
+            groundTurnedQueryState.playbackIndex = 0;
+            return groundTurnedQueryState;
+        }
+
+        private GhostPlaybackState groundTurnedQueryState;
 
         /// <summary>
         /// The coast lead a position query of member <paramref name="index"/> at
@@ -586,7 +628,7 @@ namespace Parsek
         bool TryResolveTrajectoryPointWorldPosition(TrajectoryPoint point, out Vector3d worldPos)
         {
             worldPos = Vector3d.zero;
-            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, point.bodyName);
+            CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), point.bodyName);
             if (body == null)
                 return false;
 

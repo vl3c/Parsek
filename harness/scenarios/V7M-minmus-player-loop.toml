@@ -919,6 +919,9 @@ required  = [
   # green-lit a vacuous run. Harden it the next time this lane flies for another
   # reason, not on its own.
   "surface=Proto(Icon|OrbitLine) .*body=Minmus",
+  # The phase-locked arrival, measured at the Minmus sphere on all three loops. Taken over from
+  # GS-13's allowance pin 2026-12-23; the same line in `2026-12-22_2322`, `_0524` and `_0654`.
+  "seam-crossing census crossings=3 measured=3 jumps=0 phaseLocked=3 clean=0 unmeasured=0",
   "enterwatchmode complete: index=",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",

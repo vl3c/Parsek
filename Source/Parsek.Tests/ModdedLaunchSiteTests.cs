@@ -329,6 +329,38 @@ namespace Parsek.Tests
             Assert.Contains("at the stock position", lines[1]);
         }
 
+        // The readings of lane SITES-1 at sites 1 to 3 (first-level runway), then the same after an upgrade.
+        // catches: the circle moving with the runway's level, or a new version at each upgrade.
+        [Theory]
+        [InlineData(106.6298540, -0.0489099, 181.34)]
+        [InlineData(18.7299265, -0.0489406, 93.44)]
+        [InlineData(-166.6300327, -0.0489563, -91.92)]
+        public void TurnedStockKsc_TakesTheFullRunwaysStart_AtEveryLevel(double runwayLon, double runwayLat, double turned)
+        {
+            HomeSpaceCenter first = LiveHomeSpaceCenter.Apply(
+                ReadingAt(-0.0972078, -74.5576803 + turned, runwayLat, runwayLon));
+            Assert.InRange(LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(first.TurnedEastDegrees, turned), -0.001, 0.001);
+            Assert.True(LaunchAreaGeometry.SurfaceDistanceMeters(first.RunwayStartLatitude, first.RunwayStartLongitude,
+                HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude + turned,
+                KerbinRadius) < 5.0);
+            Assert.Same(first, LiveHomeSpaceCenter.Apply(
+                ReadingAt(-0.0972078, -74.5576803 + turned, -0.048600, -74.724472 + turned)));
+        }
+
+        // A mod's space center at stock's latitude but facing another way, and one without a runway reading.
+        [Theory]
+        [InlineData(-0.0972, 20.0, -0.0300, 19.85)]
+        [InlineData(-0.0972, 20.0, double.NaN, double.NaN)]
+        [InlineData(28.6, -80.6, 28.65, -80.7)]
+        public void MovedOtherwise_IsNotTurned(double padLat, double padLon, double runwayLat, double runwayLon)
+        {
+            HomeSpaceCenter moved = LiveHomeSpaceCenter.Resolve(
+                ReadingAt(padLat, padLon, runwayLat, runwayLon), HomeSpaceCenter.Stock, 1);
+            Assert.True(double.IsNaN(moved.TurnedEastDegrees));
+            Assert.Equal(runwayLat, moved.RunwayStartLatitude);
+            Assert.Equal(runwayLon, moved.RunwayStartLongitude);
+        }
+
         // catches: the circles staying at the old spot after a move, the KSC Switcher gap.
         [Fact]
         public void KscCircles_FollowTheMovedSpaceCenter()

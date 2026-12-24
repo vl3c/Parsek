@@ -651,3 +651,92 @@ min = 60.0
 [params.landedSurfaceClassMark]
 required = false
 type = "bool"
+
+# ---------------------------------------------------------------------------
+# AEROCAPTURE (lane B17A). true replaces the capture burn: brake at the SOI edge
+# with the periapsis put in the air, trim it twice on the way in, fly through the
+# air engine off, bring the exit orbit under the ceiling with a short retrograde
+# burn if it needs one, then lift the periapsis above the air and PARK. Requires
+# captureEnabled, excludes landingEnabled; mlib.b5_params_from_dict refuses
+# altitudes that are not in rising order. Absent = false.
+# ---------------------------------------------------------------------------
+[params.aerocaptureEnabled]
+required = false
+type = "bool"
+
+# The periapsis altitude the approach aims at (m).
+[params.aerocapturePeriapsisMeters]
+required = false
+type = "number"
+min = 1.0
+
+# The corridor's floor: a pass that would go lower is not flown (aero-corridor-missed).
+[params.aerocaptureMinPeriapsisMeters]
+required = false
+type = "number"
+min = 1.0
+
+# The corridor's ceiling, the same give-up.
+[params.aerocaptureMaxPeriapsisMeters]
+required = false
+type = "number"
+min = 1.0
+
+# The last trim is done inside this miss (m); earlier trims accept ten times it.
+[params.aerocapturePeriapsisToleranceMeters]
+required = false
+type = "number"
+min = 10.0
+
+# Speed at infinity the first burn brakes to (m/s); 0 = do not brake.
+[params.aerocaptureApproachSpeedMps]
+required = false
+type = "number"
+min = 0.0
+
+# Top of the target's air (m).
+[params.aerocaptureAirTopMeters]
+required = false
+type = "number"
+min = 1000.0
+
+# The warp to the pass ends at this altitude (m); 1x from there.
+[params.aerocapturePassStartMeters]
+required = false
+type = "number"
+min = 1000.0
+
+# The after-pass retrograde burn stops at this apoapsis (m).
+[params.aerocaptureTrimApoapsisMeters]
+required = false
+type = "number"
+min = 1000.0
+
+# An exit orbit at or under this apoapsis (m) needs no such burn.
+[params.aerocaptureMaxApoapsisMeters]
+required = false
+type = "number"
+min = 1000.0
+
+# The lift burn raises the periapsis to this altitude (m).
+[params.aerocaptureRaisePeriapsisMeters]
+required = false
+type = "number"
+min = 1000.0
+
+# AERO-APPROACH budget (GAME seconds), restarted after each trim burn.
+[params.aerocaptureApproachTimeoutSeconds]
+required = false
+type = "number"
+min = 60.0
+
+# AERO-PASS / AERO-TRIM / AERO-LIFT budget each (GAME seconds).
+[params.aerocapturePassTimeoutSeconds]
+required = false
+type = "number"
+min = 60.0
+
+# Altitudes (m, falling) of the brake burn and the trims after it.
+[params.aerocaptureTrimAltitudesMeters]
+required = false
+type = "list"

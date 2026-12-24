@@ -1,5 +1,8 @@
 # Plan: a route between two orbiting stations is timed by a fallback ladder (todo ROUTES-FINISH-1-0-6 item C3)
 
+Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
+for loops and routes; this page keeps the detail.
+
 READ FIRST (2026-12-23): the owner ruled one method for every route between two stations: the ship circles until the
 destination is in place, at most 2% extra fuel. Player's rules: `docs/parsek-logistics-supply-routes-design.md` 8.3 and
 8.4; build: `plan-route-catch-up-hop.md`. R-1 ("lookahead, fly at once"), the "+10% or 5 m/s" limit and rungs 3a and 3b

@@ -168,6 +168,18 @@ namespace Parsek.Logistics
             EndpointPartScope originScope = RouteEndpointPartScope.ForEndpoint(
                 route, route.Origin, originVessel, originIsLoaded, "origin-gate");
             var probe = new LiveOriginCargoProbe(originVessel, originIsLoaded, originScope);
+            // The propellant a circling run burns comes out of the same tanks, on top of the cargo.
+            if (route.PendingCirclingFuel != null)
+            {
+                Dictionary<string, double> asked = route.PendingCirclingFuel;
+                route.PendingCirclingFuel = RouteCirclingFuel.OfTanks(asked, probe.HasTankFor);
+                if ((route.PendingCirclingFuel?.Count ?? 0) < asked.Count)
+                    ParsekLog.InfoRateLimited(Tag, "circling-fuel-no-tank-" + route.Id,
+                        $"CirclingFuel: route {ShortIdForRoute(route)} origin pid={originVessel.persistentId.ToString(IC)} " +
+                        $"has no tank for all of [{RouteCirclingFuel.Describe(asked)}], charged: " +
+                        RouteCirclingFuel.Describe(route.PendingCirclingFuel));
+                due = due.With(route.PendingCirclingFuel);
+            }
             // The origin is a physical store like any pickup source: net what OTHER
             // in-flight routes reserved on it for a later window, the same net
             // PickupSourcesHaveCargo applies (ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW).

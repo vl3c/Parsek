@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Parsek.Logistics;
 using Xunit;
@@ -33,6 +34,8 @@ namespace Parsek.Tests
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
             VesselNameStore.ResetForTesting();
+            // The rungs under circling (rung 3), which a flight with no circling orbit falls back to; the lane cells switch it back.
+            StationLadder.CirclingEnabledForTesting = false;
         }
 
         public void Dispose()
@@ -46,6 +49,7 @@ namespace Parsek.Tests
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
             VesselNameStore.ResetForTesting();
+            StationLadder.CirclingEnabledForTesting = null;
         }
 
         private void AssertLine(Func<string, bool> match)
@@ -341,6 +345,30 @@ namespace Parsek.Tests
                 && l.Contains("(was none) next cycle=24 rung=4 laps=0 ut=8300.2"));
         }
 
+        // Lane LSD-6 (harness/scenarios/LSD-6-route-destination-lock.toml): its jump of two whole
+        // Station A laps leaves the stations in step, so after the restore at 8139 the run in
+        // flight and the next ones are as recorded, none circling.
+        [Fact]
+        public void LaneLsd6_RestoredAfterTwoStartLaps_FliesAsRecorded()
+        {
+            StationLadder.CirclingEnabledForTesting = null;
+            F.Loaded f = F.Load();
+            Route route = Lsd6Route(f);
+            route.DispatchInterval = 162.38;
+            StampLatticeCursors(route, 22);
+            CaptureLogs();
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 8139.2, out _);
+            var launches = new[] { 7996.57, 8298.90, 10255.72, 12212.55 };
+            for (int k = 0; k < launches.Length; k++)
+            {
+                LadderLaunch l = Launch(unit.RelaunchSchedule, 23 + k);
+                Assert.Equal((byte)1, l.Rung);
+                Assert.Equal(launches[k], l.LaunchUT, 2);
+            }
+            AssertLine(l => l.Contains("derived source=StampedRunInFlight base=[cycle=23 rung=1 laps=0 ut=7996.57"));
+            DumpLinesForLane("lsd6");
+        }
+
         // catches: a stamped cursor whose old clock has not launched its next cycle getting a
         // real base it never flew (a phantom owed run), or the chain restarting at cycle 0.
         // At 7990 the old clock's cycle 23 (7996.57) is still ahead: the base is virtual at 22,
@@ -560,13 +588,15 @@ namespace Parsek.Tests
                 s.LastFiredCycleIndex = cycle;
         }
 
-        // The seam's `SetVesselOrbit op=phase dDeg=30` on Station B, in seconds of its period.
-        private static double ThirtyDegreesOfB(F.Loaded f)
+        // The seam's `SetVesselOrbit op=phase` on Station B, in seconds of its period.
+        private static double ThirtyDegreesOfB(F.Loaded f) => DegreesOfB(f, 30.0);
+
+        private static double DegreesOfB(F.Loaded f, double degrees)
         {
             StationLiveOrbit o = f.Source.Live[F.StationBPid];
             double a = o.Elements.semiMajorAxis;
             double period = 2.0 * Math.PI * Math.Sqrt(a * a * a / o.BodyGravParameter);
-            return Parsek.TestCommands.TestCommandSetVesselOrbit.PhaseAheadSeconds(30.0, period);
+            return Parsek.TestCommands.TestCommandSetVesselOrbit.PhaseAheadSeconds(degrees, period);
         }
 
         // catches: the LSD-10 timing half reading another chain than the lane pins. Activated
@@ -581,6 +611,7 @@ namespace Parsek.Tests
         [Fact]
         public void LaneLsd10_TimingHalf_SaveLoadKeepsTheLaunch_PhaseMoveAndBack()
         {
+            StationLadder.CirclingEnabledForTesting = null;
             F.Loaded f = F.Load();
             Route route = FreshLaneRoute(f, 3960.0);
             CaptureAllLogs();
@@ -649,7 +680,8 @@ namespace Parsek.Tests
             Assert.Equal(8298.90, route.LadderNextUT, 2);
             Assert.Equal((byte)1, route.LadderNextRung);
 
-            // Station B 30 degrees ahead at 6600: still Match, cycle 2 on rung 4.
+            // Station B 30 degrees ahead at 6600: still Match, cycle 2 leaves as announced and
+            // circles.
             double ahead = ThirtyDegreesOfB(f);
             Assert.Equal(163.09, ahead, 2);
             ShiftStationPhase(f, F.StationBPid, ahead);
@@ -659,58 +691,52 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit moved = BuildUnit(f, route, 6600.0, out _);
             Assert.True(moved.RelaunchSchedule.IsStationLadder);
             LadderLaunch c2 = Launch(moved.RelaunchSchedule, 2);
-            Assert.Equal((byte)4, c2.Rung);
+            Assert.Equal((byte)3, c2.Rung);
             Assert.Equal(6504.46, c2.DueUT, 2);
-            Assert.Equal(8137.16, c2.LaunchUT, 2);
+            Assert.Equal(8298.90, c2.LaunchUT, 2);
+            Assert.Equal(4L, c2.Circling.Laps);
             Assert.NotNull(moved.StationApproach);
             AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" biasD=162.9"));
             Assert.False(RouteOrchestrator.ReconcileCursorClock(route, moved, 6601.0));
             Assert.Equal(2L, route.LadderNextCycle);
-            Assert.Equal((byte)4, route.LadderNextRung);
-            Assert.Equal(8137.16, route.LadderNextUT, 2);
+            Assert.Equal((byte)3, route.LadderNextRung);
+            Assert.Equal(8298.90, route.LadderNextUT, 2);
             AssertLine(l => l.Contains("Route ladder base: route ") && l.Contains(" base cycle=1 rung=1 laps=0 ut=6342.0")
-                && l.Contains("next cycle=2 rung=4 laps=0 ut=8137.16") && l.Contains("consumed=1 "));
+                && l.Contains("next cycle=2 rung=3 laps=0 ut=8298.89") && l.Contains("consumed=1 "));
 
-            // Put back at 7000: the announced rung-4 launch moves with B's grid back to B's
-            // recorded window (8300.26, the LSD-6 flight's rung-4 point; plan 4.6 item 3: a
-            // kept rung-4 commitment survives a rung-1 launch appearing earlier), docking
-            // 8462.64.
+            // Put back at 7000: the announced laps would end where B no longer is, so the ship
+            // is picked again and flies as recorded, docking 8461.28.
             ShiftStationPhase(f, F.StationBPid, -ahead);
             StationLockMemo.ResetForTesting();
             lines.Clear();
             ParsekLog.ResetRateLimitsForTesting();
             GhostPlaybackLogic.LoopUnit back = BuildUnit(f, route, 7000.0, out _);
             LadderLaunch c2b = Launch(back.RelaunchSchedule, 2);
-            Assert.Equal((byte)4, c2b.Rung);
-            Assert.Equal(LadderLaunchSource.Commitment, c2b.Source);
-            Assert.Equal(8300.26, c2b.LaunchUT, 2);
-            Assert.Equal(8462.64, c2b.LaunchUT + leg, 2);
-            // Every launch the moved build announced is kept the same way (8 here), so cycle 3
-            // stays rung 4 too, on B's grid at 10257.38, not A's rung-1 10255.72.
-            LadderLaunch c3 = Launch(back.RelaunchSchedule, 3);
-            Assert.Equal((byte)4, c3.Rung);
-            Assert.Equal(10257.38, c3.LaunchUT, 2);
-            Assert.Equal(8, back.RelaunchSchedule.CommittedLaunchesKept);
-            AssertLine(l => l.Contains("Route station ladder: ") && l.Contains(" cycle=2 due=6504.46 rung=4 ")
-                && l.Contains(" launchUT=8300.26 from=commitment"));
+            Assert.Equal((byte)1, c2b.Rung);
+            Assert.Null(c2b.Circling);
+            Assert.Equal(8298.90, c2b.LaunchUT, 2);
+            Assert.Equal(8461.28, c2b.LaunchUT + leg, 2);
+            AssertLine(l => l.Contains("Route station ladder: ") && l.Contains(" cycle=2 due=6504.46 rung=1 ")
+                && l.Contains(" launchUT=8298.90 "));
             Assert.False(RouteOrchestrator.ReconcileCursorClock(route, back, 7001.0));
-            Assert.Equal((byte)4, route.LadderNextRung);
-            Assert.Equal(8300.26, route.LadderNextUT, 2);
+            Assert.Equal((byte)1, route.LadderNextRung);
+            Assert.Equal(8298.90, route.LadderNextUT, 2);
             AssertLine(l => l.Contains("Route ladder base: route ") && l.Contains(" base cycle=1 rung=1 laps=0 ut=6342.0")
-                && l.Contains("next cycle=2 rung=4 laps=0 ut=8300.2"));
+                && l.Contains("next cycle=2 rung=1 laps=0 ut=8298.89"));
             DumpLinesForLane("lsd10");
         }
 
         // catches: LSD-7 (the stations out of step) reading another chain than the lane pins.
-        // Station B 30 degrees ahead before the activation: the lock still reads it Match, no
-        // start-station launch of the lookahead has B inside its tolerance, so every launch is
-        // rung 4 on B's shifted grid (4222.91, then one B lap later at 6180.04), docking 4385.29.
+        // Station B 10 degrees ahead before the activation: the lock still reads it Match, no
+        // start-station launch of the lookahead has B inside its tolerance, so the ship leaves
+        // Station A at its first recorded place after the activation (4385.25) and circles two
+        // laps until B is in place, docking at 8408.27.
         [Fact]
-        public void LaneLsd7_StationsOutOfStep_Rung4FromTheFirstLaunch()
+        public void LaneLsd7_StationsOutOfStep_CirclesTwoLapsFromTheFirstLaunch()
         {
+            StationLadder.CirclingEnabledForTesting = null;
             F.Loaded f = F.Load();
-            double ahead = ThirtyDegreesOfB(f);
-            ShiftStationPhase(f, F.StationBPid, ahead);
+            ShiftStationPhase(f, F.StationBPid, DegreesOfB(f, 10.0));
             Route route = FreshLaneRoute(f, 3960.0);
             CaptureAllLogs();
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 3960.0, out Mission backing);
@@ -718,28 +744,27 @@ namespace Parsek.Tests
             Assert.True(s.IsStationLadder);
             double leg = route.RecordedDockUT - unit.SpanStartUT;
             LadderLaunch c0 = Launch(s, 0);
-            Assert.Equal((byte)4, c0.Rung);
-            Assert.Equal(4222.91, c0.LaunchUT, 2);
-            Assert.Equal(4385.29, c0.LaunchUT + leg, 2);
+            Assert.Equal((byte)3, c0.Rung);
+            Assert.Equal(4385.25, c0.LaunchUT, 2);
+            Assert.Equal(2L, c0.Circling.Laps);
+            Assert.Equal(1930.32, c0.Circling.LapSeconds, 2);
+            Assert.Equal(8408.27, c0.LaunchUT + leg + c0.Circling.Seconds, 2);
             LadderLaunch c1 = Launch(s, 1);
-            Assert.Equal((byte)4, c1.Rung);
-            Assert.Equal(6180.04, c1.LaunchUT, 2);
+            Assert.Equal((byte)3, c1.Rung);
+            Assert.Equal(10255.72, c1.LaunchUT, 2);
             Assert.NotNull(unit.StationApproach);
             Assert.Equal(StationApproachMode.LiveApproach, unit.StationApproach.Mode);
             Assert.True(unit.StationApproach.IsReanchored);
             Assert.False(RouteStationOrbitGate.TryGetHold(route, backing.Id, out _, out _, out _));
-            // The finder of a direct hop's coast refuses this flight, so it keeps the
-            // timing it had before direct hops could fly extra laps.
             AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" coast=[none] "));
-            AssertLine(l => l.Contains("direct coast refused: "));
-            AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" biasD=162.9")
-                && l.Contains(" firstCycle=0 firstLaunch=4222.91 firstRung=4 "));
-            AssertLine(l => l.Contains("Route station ladder: ") && l.Contains(" cycle=0 due=3960.00 rung=4 ")
-                && l.Contains(" launchUT=4222.91 from=scan"));
+            AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" biasD=54.18")
+                && l.Contains(" firstCycle=0 firstLaunch=4385.25 firstRung=3 "));
+            AssertLine(l => l.Contains("Route station ladder: ") && l.Contains(" cycle=0 due=3960.00 rung=3 ")
+                && l.Contains(" launchUT=4385.25 from=scan"));
 
             // The lane saves and loads (focused on Station B) before the first launch: a tick
             // before it records no base but the announced launch, and the cold load (the session
-            // pins gone) keeps it.
+            // pins gone) keeps it with its laps.
             Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 3970.0));
             Assert.False(route.HasLadderBase);
             Assert.True(route.HasLadderNext);
@@ -750,12 +775,53 @@ namespace Parsek.Tests
             ParsekLog.ResetRateLimitsForTesting();
             GhostPlaybackLogic.LoopUnit loaded = BuildUnit(f, route, 3975.0, out _);
             LadderLaunch l0 = Launch(loaded.RelaunchSchedule, 0);
-            Assert.Equal((byte)4, l0.Rung);
-            Assert.Equal(4222.91, l0.LaunchUT, 2);
+            Assert.Equal((byte)3, l0.Rung);
+            Assert.Equal(4385.25, l0.LaunchUT, 2);
+            Assert.True(LadderCircling.Same(c0.Circling, l0.Circling));
             Assert.Equal(LadderLaunchSource.Commitment, l0.Source);
-            AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" biasD=162.9")
-                && l.Contains(" floor=3960.00 ") && l.Contains(" base=[none] firstCycle=0 firstLaunch=4222.91 firstRung=4 "));
+            AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" biasD=54.18")
+                && l.Contains(" floor=3960.00 ") && l.Contains(" base=[none] firstCycle=0 firstLaunch=4385.25 firstRung=3 "));
+            Assert.False(RouteOrchestrator.ReconcileCursorClock(route, loaded, 4400.0));
+            Assert.Equal((byte)3, route.LadderBaseRung);
             DumpLinesForLane("lsd7");
+        }
+
+        // What Station A pays for LSD-7's two laps, with the ship's thruster as KSP ships it
+        // (RCSBlock.v2: MonoPropellant, 240 s): the number the lane reads back on Station A.
+        [Fact]
+        public void LaneLsd7_StationAPaysForTheTwoLaps()
+        {
+            StationLadder.CirclingEnabledForTesting = null;
+            RouteCirclingFuel.DensityForTesting = name =>
+                name == "MonoPropellant" ? 0.004 : name == "Ore" ? 0.01 : name == "SolidFuel" ? 0.0075
+                : name == "ElectricCharge" ? 0.0 : 0.005;
+            RouteCirclingFuel.EngineForTesting = module =>
+            {
+                Assert.Equal("RCSBlock.v2", module.PartName);
+                var engine = new RouteCirclingFuel.EngineFacts { VacuumIsp = 240.0, Thrust = 1.0 };
+                engine.Propellants.Add(new RouteCirclingFuel.EnginePropellant { Name = "MonoPropellant", Ratio = 1.0, Density = 0.004 });
+                return engine;
+            };
+            try
+            {
+                F.Loaded f = F.Load();
+                string sidecars = Path.Combine(FixtureCorpus.HarnessSavesRoot(), "bdock-redock-transfer-recorded", "Parsek", "Recordings");
+                foreach (Recording rec in f.Committed)
+                    if (SnapshotSidecarCodec.TryLoad(Path.Combine(sidecars, rec.RecordingId + "_vessel.craft"), out ConfigNode craft, out _))
+                        rec.VesselSnapshot = craft;
+                ShiftStationPhase(f, F.StationBPid, DegreesOfB(f, 10.0));
+                Route route = FreshLaneRoute(f, 3960.0);
+                CaptureAllLogs();
+                GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 3960.0, out _);
+                Dictionary<string, double> fuel = RouteCirclingFuel.ForRun(route, unit, 0);
+                DumpLinesForLane("lsd7fuel");
+                Assert.Equal(3.02, Assert.Single(fuel, kv => kv.Key == "MonoPropellant").Value, 2);
+                AssertLine(l => l.Contains("CirclingFuel: route ") && l.Contains(" cycle=0 leg=out dv=17.78 mass=1.602t engines=4 "));
+            }
+            finally
+            {
+                RouteCirclingFuel.ResetForTesting();
+            }
         }
 
         private static TwoBodyOrbit LiveOrbit(F.Loaded f, uint pid)
@@ -781,9 +847,13 @@ namespace Parsek.Tests
         // where the recording had it at the drawn UT, and the ship docks beside A's recorded
         // spot carried with A: about 357 km from B. Read 162.34 s ahead along A's own orbit
         // (StartStationPhase.LeadSeconds over the ladder's start-station bias), A stands where
-        // the recording had it and the recorded offset ends at live B.
-        [Fact]
-        public void LaneLsd7_StartStationReadWhereTheRecordingHadIt_ShipDocksAtB()
+        // the recording had it and the recorded offset ends at live B. The lane's own run circles
+        // two laps with B 10 degrees ahead: the same reading, 53 s ahead at its later dock.
+        [Theory]
+        [InlineData(false, 30.0, 4385.29, 162.34, 357000.0, 358700.0)]
+        [InlineData(true, 10.0, 8408.27, 53.0, 117800.0, 118000.0)]
+        public void LaneLsd7_StartStationReadWhereTheRecordingHadIt_ShipDocksAtB(
+            bool circles, double degrees, double dockUT, double leadSeconds, double leastAsItWas, double mostAsItWas)
         {
             // The recorded A -> B offset at the dock, read off the unshifted save's rung-1 cycle 0:
             // live A is at its recorded phase on the loop clock, and live B stands where the
@@ -802,7 +872,8 @@ namespace Parsek.Tests
             StationLockMemo.ResetForTesting();
 
             F.Loaded f = F.Load();
-            ShiftStationPhase(f, F.StationBPid, ThirtyDegreesOfB(f));
+            StationLadder.CirclingEnabledForTesting = circles;
+            ShiftStationPhase(f, F.StationBPid, DegreesOfB(f, degrees));
             Route route = FreshLaneRoute(f, 3960.0);
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 3960.0, out _);
             LoopStationApproachPlan plan = unit.StationApproach;
@@ -810,16 +881,16 @@ namespace Parsek.Tests
             Assert.Equal(StationApproachMode.LiveApproach, plan.Mode);
             Assert.True(plan.IsReanchored);
             LadderLaunch c0 = Launch(unit.RelaunchSchedule, 0);
-            Assert.Equal((byte)4, c0.Rung);
-            double dockLive = c0.LaunchUT + route.RecordedDockUT - unit.SpanStartUT;
-            Assert.Equal(4385.29, dockLive, 2);
+            Assert.Equal((byte)(circles ? 3 : 4), c0.Rung);
+            double dockLive = c0.LaunchUT + route.RecordedDockUT - unit.SpanStartUT + (c0.Circling?.Seconds ?? 0.0);
+            Assert.Equal(dockUT, dockLive, 2);
 
             StartStationPhase phase = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, plan.CarrierIndex);
             Assert.True(phase.IsSet);
             Assert.Equal(F.StationAPid, phase.Pid);
             Assert.Equal(1956.82, phase.PeriodSeconds, 2);
             double lead = phase.LeadSeconds(route.RecordedDockUT, dockLive);
-            Assert.Equal(162.34, lead, 1);
+            Assert.Equal(leadSeconds, lead, 1);
             // Only the carrier reads it.
             Assert.False(GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, plan.CarrierIndex + 1).IsSet);
 
@@ -828,8 +899,8 @@ namespace Parsek.Tests
             Vector3d liveB = b.GetPositionAtUT(dockLive);
             double asItWas = (a.GetPositionAtUT(dockLive) + recordedOffset - liveB).magnitude;
             double asRecorded = (a.GetPositionAtUT(dockLive + lead) + recordedOffset - liveB).magnitude;
-            // The flight's 357806.76 m (its ghost and station are part positions, not the CoMs).
-            Assert.InRange(asItWas, 357000.0, 358700.0);
+            // Rung 4: the flight's 357806.76 m (its ghost and station are part positions, not the CoMs).
+            Assert.InRange(asItWas, leastAsItWas, mostAsItWas);
             Assert.InRange(asRecorded, 0.0, 5.0);
         }
 
@@ -917,6 +988,7 @@ namespace Parsek.Tests
         [Fact]
         public void LaneLsd8_WarpAndOneJump_SameCyclesAndRungs()
         {
+            StationLadder.CirclingEnabledForTesting = null;
             F.Loaded f = F.Load();
             Route route = FreshLaneRoute(f, 4000.0);
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 4000.0, out _);

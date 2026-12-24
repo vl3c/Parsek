@@ -1164,10 +1164,13 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   `GhostOrbitArcPatch.PredictClipThisFrame`, which runs the arc Prefix's own plan
   (`PlanArcClip`: visible bounds, not parabolic, plan `Sample`) and anomaly resolve
   (`OrbitArcSampler.TryResolveArcAnomalies`), and requires the draw mode stock will read
-  (`REDRAW_AND_RECALCULATE`) and a line opacity above 0 (`StockLineOpacity`, a field ref to the
-  protected `lineOpacity`): stock's `DrawOrbit` runs `UpdateSpline` only then.
+  (`REDRAW_AND_RECALCULATE`). Stock's `DrawOrbit` runs `UpdateSpline` only with a line opacity above
+  0 too (`StockLineOpacity`, a field ref to the protected `lineOpacity`): a conic whose clip would
+  run but for that fade is `HeldFadedOut`, held like `HeldUnderground` (a map looking at another
+  planet fades every orbit there). The seam-crossing measure still reads such a ghost on its conic
+  (`MapRenderProbe.IsOnConic`), as it does a faded orbit above the ground.
 - The record carries the rule (`LineRule`: `NotAsked`, `AboveSurface`, `Clipped`,
-  `HeldUnderground`, and `Carrier` from step 8). A conic branch with `HeldUnderground` is not a conic for the mode rule
+  `HeldUnderground`, `HeldFadedOut`, and `Carrier` from step 8). A conic branch with a held rule is not a conic for the mode rule
   (`IsConicAfterLineRule`), so the frame takes the pose rule of any frame off the conic
   (`ResolveMode`): `Placed` on a recorded or tail pose (the stock icon at that pose), `Hidden`
   before the recording or outside a loop window, else `Fallback` (no stock icon; the plain
@@ -1607,14 +1610,20 @@ This section states which surface owns it.
 
 - The RECORDED span is unchanged: the polyline owns every recorded sample not
   claimed by an above-surface `OrbitSegment`, and the proto orbit line owns the
-  above-surface conics. FIX #27 is untouched - a NON-predicted conic whose
-  periapsis is below the body radius stays out of the orbital cover so its
+  above-surface conics. FIX #27 stands - a NON-predicted conic whose
+  periapsis is below the body radius (the hyperbola below excepted) stays out of the orbital cover so its
   recorded descent samples draw as a leg.
 - A PREDICTED tail conic whose own `[startUT, endUT]` span never reaches the body
   radius (the clipped coast) is ORBIT-OWNED: it enters the orbital cover, it is a
   forward-arc candidate, and it is a seam-bridge target, even though its periapsis
   is subsurface. It has no recorded samples to fall back on, so the FIX #27 leg
   compensation cannot apply to it; excluding it draws nothing at all.
+- A RECORDED hyperbola whose periapsis is under the ground but whose own span stays above it
+  (`IsRecordedHyperbolaAboveSurface`, 2026-12-23, todo MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN) is
+  ORBIT-OWNED too: an approach from the edge of the sphere of influence, or a steep escape to it, has
+  no sample of its own body on the edge's side, so leaving it to a leg leaves a hole the Director
+  fills with the orbit before it. The stock line then shows only the recorded window
+  (`lineRule=clipped`). A recorded ellipse keeps the FIX #27 rule.
 - A PREDICTED tail conic whose span DOES reach the body radius (the ballistic
   descent) is POLYLINE-owned and is drawn as a traced LEG, sampled from the conic
   itself through the same `ConicGapSampler` seam the interior gap fill uses. Its

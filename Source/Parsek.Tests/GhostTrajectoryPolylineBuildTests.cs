@@ -4029,6 +4029,76 @@ namespace Parsek.Tests
             Assert.Equal(0, tailSegs);
         }
 
+        /// <summary>
+        /// Lane V3S's approach: a recorded hyperbola from Duna's edge aimed 47 km under the ground, left by a
+        /// burn long before it gets there. Nothing recorded at Duna lies before it, so only the orbit draws it.
+        /// The same conic flown on past the ground, and a recorded ellipse, stay out of the cover.
+        /// </summary>
+        [Fact]
+        public void RecordedApproachAimedUnderground_IsDrawnByItsOrbit_WhileItsSpanStaysAbove()
+        {
+            var approach = new OrbitSegment
+            {
+                startUT = 1000.0, endUT = 51174.9, bodyName = "Duna", semiMajorAxis = -545725.0,
+                eccentricity = 1.4998, epoch = 1000.0,
+                meanAnomalyAtEpoch = -Math.Sqrt(DunaMu / Math.Pow(545725.0, 3)) * 60000.0,
+            };
+            Assert.True(GhostTrajectoryPolylineRenderer.IsOrbitSegmentBelowSurface(approach, DunaSurface));
+            Assert.Equal((1000.0, 51174.9), Assert.Single(GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                new List<OrbitSegment> { approach }, DunaSurface)));
+            Assert.Equal(new[] { 0 }, GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                new List<OrbitSegment> { approach }, 900.0, 60000.0, 200.0, DunaSurface));
+
+            OrbitSegment toTheGround = approach;
+            toTheGround.endUT = 1000.0 + 60000.0;
+            Assert.True(GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(toTheGround, DunaSurface));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(approach,
+                (string n, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo i) =>
+                {
+                    i = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = 320000.0 };
+                    return true;
+                }));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(
+                Fw23RecordedCheckpointConic(), KerbinSurface));
+        }
+
+        /// <summary>
+        /// The rule that no later orbit is drawn ahead of a looped ship holds for the hyperbola the map draws
+        /// as an orbit too: the line stops where it begins, unless the ship is on it.
+        /// </summary>
+        [Fact]
+        public void RecordedHyperbolaAimedUnderground_AheadOfTheShip_StopsTheLine()
+        {
+            var escape = new OrbitSegment
+            {
+                startUT = 2000.0, endUT = 52174.9, bodyName = "Duna", semiMajorAxis = -545725.0,
+                eccentricity = 1.4998, epoch = 2000.0,
+                meanAnomalyAtEpoch = -Math.Sqrt(DunaMu / Math.Pow(545725.0, 3)) * 60000.0,
+            };
+            var segs = new List<OrbitSegment> { escape };
+            foreach (double head in new[] { 100.0, 1500.0, 1999.0 })
+            {
+                double stop = GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(segs, head, 60000.0, DunaSurface);
+                Assert.Equal(2000.0, stop);
+                Assert.Empty(GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                    segs, 0.0, stop, head, DunaSurface));
+            }
+            Assert.Equal(60000.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(segs, 3000.0, 60000.0, DunaSurface));
+
+            // One flown on past the ground is a descent, drawn as a leg, and stops nothing.
+            escape.endUT = 62000.0;
+            Assert.Equal(70000.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                new List<OrbitSegment> { escape }, 100.0, 70000.0, DunaSurface));
+        }
+
+        private const double DunaMu = 301363211975.09772;
+
+        private static bool DunaSurface(string name, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info)
+        {
+            info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = 320000.0, gravParameter = DunaMu };
+            return name == "Duna";
+        }
+
         // ---- FAR-WATCH-PREDICTED-COAST-MAP-LINE (FW-23 flight 2026-11-30_1802) ----
         // The forward pass does not read rec.OrbitSegments: it reads each chain member's list
         // through TrajectoryMath.CoalesceSameOrbitFragments. The finalizer's coast and descent are

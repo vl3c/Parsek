@@ -86,10 +86,11 @@ id = "GS-13-mun-v3-chain-loop-replay"
 # cadence (loopShift 280142.5 s = two Mun periods + 2173.8 s, 5.63 deg, about 1179 km)
 # the Kerbin->Mun seam reads ratio 1.0526 (both pre-fix flights, 2026-11-22_0456 and
 # _0509, read it to four decimals), which raised against 1.005. With the faithful-seed
-# tolerance 1.005 + residual x speed / SOI (about 1.4904) the same reading passes and
-# prints `seam-endpoint phase-lock allowance:`, required below as the proof the lens
-# measured this seam rather than skipped it. Todo
-# SEAM-ENDPOINT-LENS-FORBID-ON-PHASE-LOCKED-MOON-LOOPS.
+# tolerance 1.005 + residual x speed / SOI (about 1.4904) the same reading passes. NOT
+# REQUIRED SINCE 2026-12-23 (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN): that
+# reading was taken at recorded UT 1988 to 4900, two corrections before the Mun. On the
+# last leg (7974.6 to 16427.3) the icon is placed on the recorded path, so this lane never
+# measures the leg that enters the Mun. Todo SEAM-ENDPOINT-LENS-FORBID-ON-PHASE-LOCKED-MOON-LOOPS.
 #
 # WHAT IS NOT CHECKED, AND WHY. Watch-mode follow across the cuts (WatchModeController
 # `Auto-following: #A -> #B` / `TransferWatch re-target`, and the engine's `unit watch
@@ -186,7 +187,6 @@ required  = [
   "probe frame summary frame=[0-9]+ ghosts=[1-9][0-9]* sampled=[1-9][0-9]* ",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
-  "seam-endpoint phase-lock allowance: pid=\\d+ fromBody=Kerbin toBody=Mun ratio=1\\.05\\d\\d tol=1\\.4[89]\\d\\d tolSource=phase-lock phaseResidual=217\\d\\.\\ds",
   "exitmapview ok mapOpen=false",
   # Map icons step 10 (todo MAP-ICON-LOOP-GROUPS), PREDICTED, NOT YET FLOWN on the fix: one
   # map vessel per replayed vessel. The five chain pieces are one group (`chain:<ChainId>`)
@@ -242,7 +242,7 @@ committedTrees = { min = 1, max = 1 }
 trees          = { min = 1, max = 2 }
 recordings     = { min = 12, max = 12 }
 
-# The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): no recording a
+# The flight-scene ghost census (docs/dev/done/plans/flight-ghost-census.md): no recording a
 # clock puts on screen may be missing, and a drawn ghost shows every part it still has.
 # ARMED off `2026-12-22_2357` (missing 0, partsShort 0); the allowed reasons are the ones it read.
 [expectations.flightCensus]

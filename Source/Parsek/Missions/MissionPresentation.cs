@@ -5,7 +5,7 @@ using System.Text;
 namespace Parsek
 {
     // Presentation-only derivations for the Missions tab (Stage 1 / Tier 1 of
-    // docs/dev/research/mission-presentation-ux-analysis-2026-08-12.md). Everything here is a
+    // docs/dev/done/research/mission-presentation-ux-analysis-2026-08-12.md). Everything here is a
     // PURE projection of the existing read models (MissionStructure / MissionThroughLineView /
     // MissionCompositionNode) into the strings the window renders: a per-mission summary line
     // (T1.1 / T1.2), delta-phrased interval labels (T1.3), the same-tree dock partner's name

@@ -45,7 +45,7 @@ schema = 1
 # Approach -> Surface* log token).
 #
 # "switch-backgrounds-recording" (RENAMED 2026-09-15 from "stop-on-switch", operator
-# ruling B3 off memo s3 of docs/dev/research/wave-0910-open-decisions-2026-09-11.md):
+# ruling B3 off memo s3 of docs/dev/done/research/wave-0910-open-decisions-2026-09-11.md):
 # the old name described a decision that DOES NOT EXIST. In always-tree mode
 # `FlightRecorder.DecideOnVesselSwitch` (FlightRecorder.cs:11676) has no Stop branch at
 # all - switching to a vessel already in the tree's BackgroundMap returns

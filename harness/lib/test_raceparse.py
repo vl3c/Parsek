@@ -1176,6 +1176,13 @@ class RaceParseRowTests(unittest.TestCase):
                     bad = self.evaluate(("a", save), folder=torn, expectations=block)
                     self.assertEqual(2, len(bad.structure.mismatches), bad.structure.mismatches)
                     self.assertEqual(armed, rp.verdict_flags(bad)[rp.FLAG_STRUCTURE])
+                    # The host save of the lane is in no race: it has no copy to compare and is no error.
+                    host = self.evaluate(("a", save), ("host", _base_save()), folder=folder, expectations=block)
+                    self.assertEqual(clean.structure, host.structure)
+                    alone = self.evaluate(("host", _base_save()), folder=folder, expectations=block)
+                    self.assertEqual(1, len(alone.structure.mismatches), alone.structure)
+                    broken = self.evaluate(("a", save), ("b", {}), folder=folder, expectations=block)
+                    self.assertTrue(broken.structure.errors)
                     # A save that does not read leaves the armed half that needs it unproved.
                     lost = self.evaluate(("a", None), folder=folder, expectations=block)
                     self.assertEqual({rp.FLAG_LEAK: False, rp.FLAG_FOLDER_LEAK: False,

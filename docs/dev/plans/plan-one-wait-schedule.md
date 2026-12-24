@@ -1,5 +1,8 @@
 # R7 / S6: one up-front schedule over every place a loop can wait
 
+Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
+for loops and routes; this page keeps the detail.
+
 Status 2026-12-23: DESIGN; of section 11, commit 1 (the search), commit 2 (the clock) and the first half of
 commit 3 (the station ladder searches the docked wait and the way back per launch) are BUILT, INERT: no route hands
 a docked wait in yet. What they do differently from the text below is in sections 3.1, 4.1 and 4.2. The switch-on
@@ -235,7 +238,7 @@ only: no lane has flown it.
 - No launch that meets C (none within 1024 laps, the try budget spent, C gone or unread): none is taken. The chain
   parks as "no launch scheduled yet", with its recheck date, and is searched again from the cap's end, one stretch
   each time the clock gets there. A run under way and an announced launch that still fits keep their waits (section 6).
-- A recording with nowhere to wait before C (no stretch on rails at B and no coast) flies to C as recorded, as today,
+- A recording with nowhere to wait before C (no stretch on rails at B, no coast, no circling orbit on the leg) flies to C as recorded, as today,
   with `nowhere-to-wait` on the schedule line.
 - A dock at C the recording cannot name (`NoStation`, `NoMeetingPoint`) flies on as recorded too, with one line: no later
   reading could change it, so the route would stay parked for ever without a reason.

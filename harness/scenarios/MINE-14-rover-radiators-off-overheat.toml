@@ -2,7 +2,7 @@ schema = 1
 id = "MINE-14-rover-radiators-off-overheat"
 tier = "nightly"
 # THE MINING PROGRAM, lane MINE-14 (radiators off through a long rails warp; plan
-# `docs/dev/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first flight
+# `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first flight
 # is a READING run. Every regex below matches a literal found in C# source (file:line cited
 # where the line is not one the sibling MINE lanes already pin).
 #

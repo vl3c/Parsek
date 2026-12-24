@@ -668,6 +668,11 @@ PHASE_BUDGET_KEYS = {
     "PLAN-CAPTURE": "capturePlanTimeoutSeconds",
     "CAPTURE-BURN": "captureBurnTimeoutSeconds",
     "PARK": "parkTimeoutSeconds",
+    # B17A aerocapture tail (armed by aerocaptureEnabled; unreachable elsewhere).
+    "AERO-APPROACH": "aerocaptureApproachTimeoutSeconds",
+    "AERO-PASS": "aerocapturePassTimeoutSeconds",
+    "AERO-TRIM": "aerocapturePassTimeoutSeconds",
+    "AERO-LIFT": "aerocapturePassTimeoutSeconds",
     "ORBIT-COMMIT": "commitTimeoutSeconds",
     # B13 / B14 LANDING tail. DESCENT reuses the "DESCENT"/descentTimeoutSeconds
     # row above (shared with B1 / EVA-4 / B4's suborbital lane), which is exactly

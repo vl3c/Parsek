@@ -119,8 +119,8 @@ class LiveStatePatchError(Exception):
 # log token in this family spells a KSP `persistentId`.
 LIVE_STATE_KEY = "liveState"
 
-ENTRY_KEYS = ("pid", "resources", "partResources", "inventory", "remove", "fill",
-              "situation", "vesselType")
+ENTRY_KEYS = ("pid", "resources", "partResources", "addTanks", "inventory", "remove",
+              "fill", "situation", "vesselType")
 
 # `partResources` - the PER-PART form of `resources`, for a vessel that carries a
 # resource in more than one tank (where `resources` refuses, see `_set_resource`):
@@ -154,6 +154,21 @@ PART_RESOURCES_ITEM_KEYS = ("part", "resources")
 TANKS_FULL = "full"
 TANKS_EMPTY = "empty"
 TANK_WORDS = (TANKS_FULL, TANKS_EMPTY)
+
+# `addTanks` - gives one PART a RESOURCE node it does not have, for a lane whose vessel
+# must hold something its recorded craft has no tank for:
+#
+#     addTanks = [
+#       { part = "probeCoreOcto.v2", resource = "MonoPropellant", amount = 50, maxAmount = 100 },
+#     ]
+#
+# KSP adds a saved resource the part's own config does not name when it loads the part, and
+# an unloaded vessel's amounts are read off the node itself, so the new tank works either
+# way. `part` matches exactly one PART, as in `partResources`. Refused: a part that already
+# has the resource (that is `partResources`), an amount above `maxAmount`, the same part and
+# resource twice. The note gains `<part>/<Resource> none-><amount>`.
+ADD_TANKS_KEY = "addTanks"
+ADD_TANKS_ITEM_KEYS = ("part", "resource", "amount", "maxAmount")
 
 # `remove = true` DELETES the vessel's whole FLIGHTSTATE `VESSEL` node, which is
 # the only way to author "the endpoint this route names is no longer in the save"
@@ -418,6 +433,8 @@ def validate_live_state(fixture: Any) -> List[str]:
                                                  words=TANK_WORDS))
         if PART_RESOURCES_KEY in entry:
             errs.extend(_validate_part_resources(entry, where))
+        if ADD_TANKS_KEY in entry:
+            errs.extend(_validate_add_tanks(entry[ADD_TANKS_KEY], where))
         if "inventory" in entry:
             mode = entry["inventory"]
             if not isinstance(mode, str):
@@ -454,23 +471,24 @@ def validate_live_state(fixture: Any) -> List[str]:
                 errs.append("%s.%s: false patches nothing; omit the key instead"
                             % (where, REMOVE_KEY))
             elif (("resources" in entry) or (PART_RESOURCES_KEY in entry)
+                    or (ADD_TANKS_KEY in entry)
                     or ("inventory" in entry) or (FILL_KEY in entry)
                     or (SITUATION_KEY in entry) or (VESSEL_TYPE_KEY in entry)):
                 errs.append(
                     "%s: `%s = true` cannot be combined with `resources` / `%s` / "
-                    "`inventory` / `%s` / `%s` / `%s` - those would patch a VESSEL "
+                    "`%s` / `inventory` / `%s` / `%s` / `%s` - those would patch a VESSEL "
                     "node this entry then deletes, so the declaration reads as two "
                     "different intentions"
-                    % (where, REMOVE_KEY, PART_RESOURCES_KEY, FILL_KEY,
+                    % (where, REMOVE_KEY, PART_RESOURCES_KEY, ADD_TANKS_KEY, FILL_KEY,
                        SITUATION_KEY, VESSEL_TYPE_KEY))
         if (("resources" not in entry) and (PART_RESOURCES_KEY not in entry)
-                and ("inventory" not in entry) and (FILL_KEY not in entry)
+                and (ADD_TANKS_KEY not in entry) and ("inventory" not in entry) and (FILL_KEY not in entry)
                 and (REMOVE_KEY not in entry) and (SITUATION_KEY not in entry)
                 and (VESSEL_TYPE_KEY not in entry)):
             errs.append(
-                "%s: declares none of `resources`, `%s`, `inventory`, `%s`, `%s`, "
-                "`%s` or `%s`, so it patches nothing"
-                % (where, PART_RESOURCES_KEY, FILL_KEY, SITUATION_KEY,
+                "%s: declares none of `resources`, `%s`, `%s`, `inventory`, `%s`, "
+                "`%s`, `%s` or `%s`, so it patches nothing"
+                % (where, PART_RESOURCES_KEY, ADD_TANKS_KEY, FILL_KEY, SITUATION_KEY,
                    VESSEL_TYPE_KEY, REMOVE_KEY))
     return errs
 
@@ -547,6 +565,52 @@ def _validate_part_resources(entry: Dict, where: str) -> List[str]:
                     "%s.resources.%s: also declared in %s.resources - the "
                     "per-vessel and per-part forms would both write it, so the "
                     "declaration is ambiguous" % (item_where, name, where))
+    return errs
+
+
+def _add_tanks_problem(item: Dict) -> str:
+    """What is wrong with one `addTanks` item's own numbers, or "". Shared by the
+    validator and the applier, which is reachable without `validate_spec` in front."""
+    for key in ("amount", "maxAmount"):
+        if not _is_number(item.get(key)):
+            return "%s: %r must be a number" % (key, item.get(key))
+    if item["amount"] < 0:
+        return "amount: %r must be >= 0" % item["amount"]
+    if item["maxAmount"] <= 0:
+        return "maxAmount: %r must be > 0" % item["maxAmount"]
+    if item["amount"] > item["maxAmount"]:
+        return "amount: %r is above maxAmount %r" % (item["amount"], item["maxAmount"])
+    return ""
+
+
+def _validate_add_tanks(items: Any, where: str) -> List[str]:
+    """Shape checks for one entry's `addTanks` array. Whether the part exists and has no
+    such tank yet is the applier's assertion against the bytes."""
+    prefix = "%s.%s" % (where, ADD_TANKS_KEY)
+    if not isinstance(items, list) or not items:
+        return ["%s: must be a non-empty array of { part, resource, amount, maxAmount } "
+                "tables" % prefix]
+    errs: List[str] = []
+    seen = set()
+    for j, item in enumerate(items):
+        item_where = "%s[%d]" % (prefix, j)
+        if not isinstance(item, dict):
+            errs.append("%s: must be a table" % item_where)
+            continue
+        if sorted(item) != sorted(ADD_TANKS_ITEM_KEYS):
+            errs.append("%s: has the keys %s, expected exactly %s"
+                        % (item_where, sorted(item), list(ADD_TANKS_ITEM_KEYS)))
+            continue
+        named = [item[k] for k in ("part", "resource")]
+        if any(not isinstance(v, str) or not v.strip() for v in named):
+            errs.append("%s: part and resource must be non-empty names" % item_where)
+            continue
+        if tuple(named) in seen:
+            errs.append("%s: %s on %s is already declared" % (item_where, named[1], named[0]))
+        seen.add(tuple(named))
+        problem = _add_tanks_problem(item)
+        if problem:
+            errs.append("%s.%s" % (item_where, problem))
     return errs
 
 
@@ -1890,6 +1954,42 @@ def _set_vessel_type(lines: List[str], vessel: Tuple[int, int], vessel_name: str
     return out, "%s->%s" % (current.strip(), target)
 
 
+def _add_tank(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
+              item: Dict) -> Tuple[List[str], str]:
+    """Apply one `addTanks` item: a RESOURCE node, in the form KSP writes, before the end
+    of the part. Returns (lines, note)."""
+    part_name, resource = str(item.get("part")), str(item.get("resource"))
+    owner = "vessel %r part %r" % (vessel_name, part_name)
+    problem = _add_tanks_problem(item)
+    if problem:
+        raise LiveStatePatchError("liveState: %s's new %s tank: %s"
+                                  % (owner, resource, problem))
+    parts = [p for p in child_nodes(lines, vessel, "PART")
+             if get_value(lines, p, "name") == part_name]
+    if len(parts) != 1:
+        raise LiveStatePatchError(
+            "liveState: vessel %r carries %d PART node(s) named %r, expected exactly 1 - "
+            "%s addresses one part by its `name =`"
+            % (vessel_name, len(parts), part_name, ADD_TANKS_KEY))
+    part = parts[0]
+    if any(get_value(lines, r, "name") == resource
+           for r in child_nodes(lines, part, "RESOURCE")):
+        raise LiveStatePatchError(
+            "liveState: %s already has %s; set it with `%s`"
+            % (owner, resource, PART_RESOURCES_KEY))
+    # The part's closing brace, one tab short of its values.
+    close = part[1] - 1
+    while lines[close].strip() != "}":
+        close -= 1
+    tab = lines[close][:lines[close].index("}")] + "\t"
+    body = ["name = " + resource, "amount = " + format_amount(item["amount"]),
+            "maxAmount = " + format_amount(item["maxAmount"]), "flowState = True",
+            "isTweakable = True", "hideFlow = False", "isVisible = True", "flowMode = Both"]
+    node = [tab + "RESOURCE", tab + "{"] + [tab + "\t" + b for b in body] + [tab + "}"]
+    return (lines[:close] + node + lines[close:],
+            "%s/%s none->%s" % (part_name, resource, format_amount(item["amount"])))
+
+
 def apply_live_state(text: str, entries: Sequence[Dict],
                      save_name: str = "") -> Tuple[str, List[str]]:
     """Apply every declared liveState entry to a save's text. Pure.
@@ -1948,6 +2048,10 @@ def apply_live_state(text: str, entries: Sequence[Dict],
                 lines, span, vessel_name, str(item.get("part")),
                 item.get("resources") or {})
             resource_notes.extend(part_notes)
+        for item in entry.get(ADD_TANKS_KEY) or []:
+            span = [s for n, vpid, s in flightstate_vessels(lines) if vpid == pid][0]
+            lines, note = _add_tank(lines, span, vessel_name, item)
+            resource_notes.append(note)
 
         # The fill's TEMPLATE is resolved HERE, before the inventory mode - a
         # `clear` would otherwise delete the very stored part the fill names.

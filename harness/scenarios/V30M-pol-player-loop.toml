@@ -67,6 +67,8 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "05d66e3b02ff4e16872defbee8da1a54" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "32806915" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "32807035" }, expect = "OK", budget = 300 },
+  # 6 s at 1x: the copy is drawn about ten frames after a jump, and the seam check needs it on its last leg.
+  { cmd = "WarpToUT", args = { ut = "32807041", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "32807235" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "32809894" }, expect = "OK", budget = 300 },
   # 1x FLIGHT time to UT 32809900: the park dwell, 6 s after the jump, census pacing (20 inert steps before 2026-10-07: since PR #2017 one costs a
@@ -98,7 +100,9 @@ required  = [
   "Split summary: rec=[\\w-]+ .*seamSkipped=0 exoCoastBodyChangeKept=1",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Pol",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
+  # Only the copy on the leg that leads in is measured; the others have a burn ahead.
   "seam-endpoint summary evaluated=[1-9]\\d* outsideSoi=0",
+  "seam-endpoint summary [^\\r\\n]*skip\\.orbit-changes-before-seam=[1-9]",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

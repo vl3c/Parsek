@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-3b-lab-cap-stall-and-overflow"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-3b (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-3b (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-3b cap stall and overflow").
 # FLOWN 2026-10-17_2129 PASS (attempt 1, 432 s, automation DLL d0695b37): live-proven; operator.
 #

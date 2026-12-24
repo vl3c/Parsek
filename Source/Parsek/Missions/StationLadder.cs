@@ -17,7 +17,7 @@ namespace Parsek
     // soonest, a lap left out counted like a lap added (LadderLaunchRule), wherever that launch
     // is. With none in the cap, rung 4 flies at once on D's own grid
     // (UT0 - biasD + k * T_D, D exact, S drawn where the recording had it). Rung 3
-    // (plan-route-catch-up-hop.md, behind CirclingEnabled) flies whole laps on an orbit between the
+    // (plan-route-catch-up-hop.md) flies whole laps on an orbit between the
     // stations' on the way, S and D both exact; it replaces the cap and rung 4 wherever the leg has
     // such an orbit (MissionRelaunchSchedule.LadderCircling.cs).
     //
@@ -172,6 +172,12 @@ namespace Parsek
         /// <summary>The run flies on to one more station, which every launch must meet on every
         /// rung: with none that does, no launch is taken (the chain parks).</summary>
         public bool MeetsNext;
+        /// <summary>A run from the ground: when the station stands over the turned meeting point. The
+        /// start grid is then that of its passes, and no other rung is flown. Null for a run from a
+        /// station.</summary>
+        public StationOverhead Overhead;
+        /// <summary>With no good launch in reach the chain parks and searches on.</summary>
+        public bool Parks => MeetsNext || Overhead != null;
         public double CapSeconds;
         /// <summary>Which of several good launches a run takes.</summary>
         public LadderLaunchRule Rule;
@@ -500,8 +506,8 @@ namespace Parsek
                 input.SpanSeconds = coast.SpanSeconds;
             else if (circling != null)
                 input.SpanSeconds = circling.SpanSeconds;
-            if (stay.IsSet || coastBack != null)
-                ApplyLaterPlaces(input, stay, coastBack);
+            if (stay.IsSet || coastBack != null || circlingBack != null)
+                ApplyLaterPlaces(input, stay, coastBack, circlingBack);
             // Also while the later dock is not timed: a run under way keeps the laps it was launched with.
             if (input.Later.Length > 0)
                 input.CirclingBack = circlingBack;
@@ -510,6 +516,10 @@ namespace Parsek
             input.MeetsNext = Array.Exists(input.Strict, s => s.Role == StationRole.Next && s.LaterPlaces > 0);
             if (!input.MeetsNext)
                 input.Strict = Array.FindAll(input.Strict, s => s.Role != StationRole.Next);
+            // The same for a way back beside a circling way out: the ship circles to meet the
+            // destination, and asking for both would wait for the day both stand as recorded.
+            if (circling != null)
+                input.Strict = Array.FindAll(input.Strict, s => s.Role != StationRole.Return || s.LaterPlaces > 0);
             return true;
         }
 
@@ -578,6 +588,67 @@ namespace Parsek
                     (input.Later.Length > 0 ? $"firstWaits=[{FormatWaits(first.Later)}] " : "") +
                     $"kept={candidate.CommittedLaunchesKept.ToString(ic)} " +
                     $"buildUT={buildUT.ToString("F2", ic)}");
+            }
+            return true;
+        }
+
+        private const bool GroundLaunchesTurnByDefault = true;
+
+        /// <summary>Test seam: overrides <see cref="GroundLaunchesTurn"/>.</summary>
+        internal static bool? GroundLaunchesTurnForTesting;
+
+        /// <summary>
+        /// Whether a flight from the ground to a station round the same body leaves whenever the
+        /// station passes its launch site as recorded, the whole flight turned with the planet
+        /// (owner ruling 2026-12-23, "Yes, launch when it passes").
+        /// </summary>
+        internal static bool GroundLaunchesTurn => GroundLaunchesTurnForTesting ?? GroundLaunchesTurnByDefault;
+
+        /// <summary>
+        /// The schedule of a flight from the ground to <paramref name="station"/>: every launch on a
+        /// pass of <paramref name="overhead"/>, spaced and numbered like every other chain. False
+        /// when the input is degenerate. Pure apart from one Verbose line.
+        /// </summary>
+        internal static bool TryBuildOverheadSchedule(
+            in PhaseConstraint station, StationOverhead overhead, double ut0, double floorUT,
+            out MissionRelaunchSchedule schedule, double minSpacingSeconds,
+            IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
+            string tag, double buildUT = double.NaN)
+        {
+            schedule = null;
+            if (overhead == null || !IsValidLadderStation(station)
+                || double.IsNaN(ut0) || double.IsInfinity(ut0) || double.IsNaN(floorUT) || double.IsInfinity(floorUT))
+                return false;
+            PhaseConstraint destination = station;
+            destination.Role = StationRole.Destination;
+            var input = new StationLadderInput
+            {
+                UT0 = ut0,
+                OriginPeriodSeconds = overhead.PeriodSeconds,
+                OriginBiasSeconds = overhead.BiasSeconds,
+                DestinationPid = station.AnchorVesselPid,
+                DestinationPeriodSeconds = station.PeriodSeconds,
+                DestinationBiasSeconds = station.LivePhaseBiasSeconds,
+                Strict = new[] { ToStrict(destination, ut0) },
+                Overhead = overhead,
+                CapSeconds = WaitCapSeconds,
+                Rule = LaunchRule,
+                Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
+            };
+            var candidate = new MissionRelaunchSchedule(
+                input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
+            if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
+                return false;
+            schedule = candidate;
+            if (!MissionPeriodicity.SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.Verbose("MissionPeriodicity",
+                    $"station overhead schedule: mission={input.Tag} station={input.DestinationPid.ToString(ic)} [{overhead}] " +
+                    $"tol={input.Strict[0].ToleranceSeconds.ToString("F2", ic)}s floor={floorUT.ToString("F2", ic)} " +
+                    $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s base=[{ladderBase}] " +
+                    $"firstLaunch={(candidate.IsPendingNoLaunch ? "none" : candidate.FirstLaunchUT.ToString("F2", ic))} " +
+                    $"kept={candidate.CommittedLaunchesKept.ToString(ic)} buildUT={buildUT.ToString("F2", ic)}");
             }
             return true;
         }
