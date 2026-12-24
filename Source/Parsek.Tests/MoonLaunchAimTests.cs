@@ -537,12 +537,12 @@ namespace Parsek.Tests
             List<OrbitSegment> effective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(index, mate.RecordingId, recorded,
                 l.Unit.LaunchUTForCycle(1) + (way.startUT + 100.0 - l.Unit.SpanStartUT), l.Units, out _);
             Assert.NotSame(recorded, effective);
-            Assert.True(GhostPlaybackLogic.AimsItsCoasts(l.Units, index));
+            Assert.True(GhostPlaybackLogic.DrawsOwnOrbits(l.Units, index));
             bool Refused(List<OrbitSegment> list)
             {
                 lines.Clear();
                 Parsek.MapRender.PhaseFactory.BuildPhaseChain(l.Committed[index], index, 0, mate.StartUT, mate.EndUT,
-                    orbitSegmentsOverride: list, reaimAncestorBody: l.Unit.ReaimPlan.Value.CommonAncestor, overrideIsAimedOnTheWay: true);
+                    orbitSegmentsOverride: list, reaimAncestorBody: l.Unit.ReaimPlan.Value.CommonAncestor, overrideIsLaunchPath: true);
                 return lines.Exists(s => s.Contains("handed a re-aimed segment override"));
             }
             Assert.False(Refused(effective));

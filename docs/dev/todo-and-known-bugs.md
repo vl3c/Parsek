@@ -714,10 +714,18 @@ Fix: the placement drops a seed of an earlier frame first (`ShadowRenderDriver.D
 
 - Built 2026-12-23, step 4, the flight that parks round the Sun first (`duna-park-recorded`): in a loop switched on from 1.0.6 on it flies its orbit round the Sun turned with Kerbin and takes the recorded time to Duna (33 days were left out before). Kerbin's edge 8 m (20,700 to 167,000 km before), the burn joined, Duna's edge one sphere as before (a crew member stands on Duna, so its arrival may not turn), the landing over the recorded ground, the same launches. Routes and older loops fly it too since 2026-12-24, from their next launch; the run an older loop finishes keeps the parking rule and its descent trigger, guarded by AT-1, TP-4, TP-9 and V25M with the seam's `olderClock`; LH-3 flies the new look. Tests: `ReaimKeptFirstLegTests`, `ReaimKeptFirstLegLaneSpecTests`.
 - Left: steps 5 to 8 of `docs/dev/plans/plan-reaim-two-arc-trips.md`.
-- Slingshots (Eve on the way to Duna, there and back in one recording): the search for their launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, design `docs/dev/plans/plan-slingshot-missions.md`, tests `TourPlanTests`, `TourSearchTests`, `MissionTourTests`, `TourPathTests`) and not called yet; such a loop still plays as recorded until the loop unit takes them.
+- Slingshots (Eve on the way to Duna), there and back in one recording, and an end round the Sun: BUILT 2026-12-24 for loops (row `tour` of the launch table; design `docs/dev/plans/plan-slingshot-missions.md`; tests `TourPlanTests`, `TourSearchTests`, `MissionTourTests`, `TourPathTests`, `TourReplayTests`, `TourShipsTests`); lanes FFL-9 to FFL-12 fly four of them, first flights owed; the crossing census reads such a launch on its own orbits, at the recorded change. FFL-9's first flight (`2026-12-24_0847`, PARSEK-FAIL) found the map icon 194,000 km off for a frame at Eve on a launch that gets there sooner than recorded: the map had joined the two halves of an arc (`OrbitSegment.aimedClockSeconds`, `TourShipsTests.TheIcon_IsWhereTheFlightSceneHasTheShip`); fixed. FFL-12 flew green on the build before that fix (`2026-12-24_0839`). Left: a wait in an orbit or on the ground so that a moon on the way is met; a dock on the way, which every route has; a start round the Sun; the launches found are searched again after each load.
 - Then the crossing census can gate the lanes that loop these shapes. Test set: the owner's Moho, Dres and Jool-Tylo fly-bys of 2026-12-19 (evidence on his PC only, `logs\analysis\2026-12-19_w1-flyby\report.md`, never upload it). Gravity assists (W3f: Jool-Tylo, Moho by way of another planet) are in scope since 2026-12-23 (`docs/dev/route-and-loop-rules.md` section 14).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~LOOP-PROBE-OFF-A-CARRIER-VANISHES~~: a looped ship that had come off a carrier through a decoupler is not drawn on its way to another planet [FOUND and FIXED 2026-12-24; re-aim, ghost playback, medium]
+
+- A launch aimed anew hands out orbits and no track sections (`ReaimedTrajectory`). The coverage rule for parts off a carrier (`ParentAnchorRecordingId` set, controlled ships included) read that as "nothing recorded here" and took the ghost away on every frame of the coast; the map drew it on the recorded orbits instead of the launch's.
+- Fix: an orbit of the launch that covers the instant counts as covered (`GhostPlaybackEngine.TryCoverSectionMiss`, reason `covered-by-launch-orbit`), and the map takes the launch's path for such a ship too (`PhaseFactory.BuildPhaseChain`, `overrideIsLaunchPath`).
+- Tests: `TourShipsTests.AProbeOffACarrier_IsDrawnAllTheWay` (a plain flight to Duna, and there and back) and `TheIcon_IsWhereTheFlightSceneHasTheShip`. No recorded carrier flight has been looped in the game yet.
 
 ---
 

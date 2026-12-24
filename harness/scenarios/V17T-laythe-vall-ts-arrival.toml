@@ -328,7 +328,7 @@ steps = [
   # 2026-11-10 (predicted, header note): this jump is now L0 + 75,439.623 + 140 = 28,998,568.309 under the predicted phase-lock clock (L0 = 28,922,988.686).
   # The step text above is the H3-era derivation and its overlap-instance spawn
   # sizing below no longer applies (one non-overlapping instance).
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75579}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75580}" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock.
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   # RE-KILL THE RECORDER immediately before the load the guard rejects (V5's
@@ -347,7 +347,7 @@ steps = [
   # V16M's proven sizing) give the fill-in loop ~4x the headroom it needs.
   # 1x Tracking Station time to UT 28998580: 12 s after the save at the jump UT 28998568, spawn-throttle headroom for the oldest cycle (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+75591}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+75592}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
