@@ -756,7 +756,8 @@ namespace Parsek
                 idx, ut, sampleUT, loopUnits, loopTurnBackCache);
             if (!cachedIndices.TryGetValue(idx, out int cachedIndex))
                 cachedIndex = -1;
-            pose = ResolveRecordedPose(resolver, rec, idx, sampleUT, shift, ref cachedIndex, turnBack);
+            pose = ResolveRecordedPose(resolver, rec, idx, sampleUT, shift, ref cachedIndex, turnBack,
+                GhostMapPresence.AimedOrbitAt(idx, rec, sampleUT, ut, loopUnits));
             cachedIndices[idx] = cachedIndex;
             if (pose.Kind != GhostIconPoseKind.Recorded && pose.Kind != GhostIconPoseKind.Tail)
                 return pose;
@@ -829,10 +830,10 @@ namespace Parsek
         internal static PoseResolution ResolveRecordedPose(
             GhostMapPlacementResolver resolver, Recording rec, int recordingIndex,
             double sampleUT, double bodyFixedShiftSeconds, ref int cachedIndex,
-            LoopTurnBack turnBack = default(LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack), OrbitSegment? aimedOrbit = null)
         {
             bool placed = resolver.TryResolve(rec, recordingIndex, sampleUT, bodyFixedShiftSeconds,
-                ref cachedIndex, out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack);
+                ref cachedIndex, out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack, aimedOrbit);
             var pose = new PoseResolution
             {
                 Kind = ClassifyResolverAnswer(placed, placement.Source, placement.Refusal, sampleUT, rec.StartUT),
