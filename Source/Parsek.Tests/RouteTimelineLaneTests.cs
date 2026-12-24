@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.Logistics;
+using Parsek.MapRender;
 using Parsek.Tests.LoopRules;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
@@ -177,6 +178,9 @@ namespace Parsek.Tests
                     && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => "dock reached: member=#" + d.Event.Member.ToString(IC) + " \"ship\" cycle="
                         + d.Launch.ToString(IC) + " mode=" + drawn.Unit.StationApproachOf(d.Event.Member).Mode + " origin=window-end dockUT=" + d.Event.UT.ToString("F2", IC)
                         + " positionUT=0 ghostToStation=" + (d.MissMeters + d.Event.StationDistance).ToString("F2", IC) + "m recorded=" + d.Event.StationDistance.ToString("F2", IC) + "m ");
+                m.Show(drawn.Unit);
+                SeamCrossingTracker census = m.NewCensus();
+                dry.Crossed = ut => m.ObserveAt(census, ut).Select(c => SeamCrossingTracker.FormatCrossing(c));
                 dry.Env.Install();
                 dry.Fly(steps);
                 return string.Join("\n", lines) + "\n";
@@ -309,6 +313,8 @@ namespace Parsek.Tests
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
+        [InlineData("FFL-28-mun-station-minmus-station-route.toml", false)]
+        [InlineData("FFL-28-mun-station-minmus-station-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);

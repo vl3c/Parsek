@@ -160,7 +160,7 @@ namespace Parsek.Tests.LoopRules
             return again.Build();
         }
 
-        private static void ForgetBuilds()
+        internal static void ForgetBuilds()
         {
             ReaimPlaybackResolver.Shared.ResetForTesting();
             StationLockMemo.ResetForTesting();

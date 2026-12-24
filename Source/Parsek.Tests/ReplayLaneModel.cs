@@ -25,7 +25,7 @@ namespace Parsek.Tests
         private readonly string dir, temporary;
         private readonly SortedSet<int> seen = new SortedSet<int>();
         internal readonly LoopWorld World;
-        internal readonly GhostPlaybackLogic.LoopUnit Unit;
+        internal GhostPlaybackLogic.LoopUnit Unit { get; private set; }
         internal readonly bool Built;
         internal readonly Mission Mission;
         internal readonly RecordingTree Tree;
@@ -66,9 +66,16 @@ namespace Parsek.Tests
             }
             Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
-                TransitedBodyRotationMode.Loose, false, out Unit);
+                TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit);
+            Show(unit, Built);
+        }
+
+        /// <summary>Has the map show this unit: the loop's own, or a route's over the same flight.</summary>
+        internal void Show(GhostPlaybackLogic.LoopUnit unit, bool built = true)
+        {
+            Unit = unit;
             // The map asks these which way a launch's whole path is turned.
-            GhostMapPresence.NoteMapLoopUnits(Built ? new GhostPlaybackLogic.LoopUnitSet(
+            GhostMapPresence.NoteMapLoopUnits(built ? new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [Unit.OwnerIndex] = Unit },
                 Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex)) : null);
         }
