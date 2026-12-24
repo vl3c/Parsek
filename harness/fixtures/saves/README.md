@@ -1972,8 +1972,8 @@ holds the tree's in-flight copy, and nobody recorded the ship for 188 s after th
 ### duna-station-ike-recorded (GAME Mode = SANDBOX, flown and recorded)
 
 Recorded by lane `DSI-1-duna-station-ike-orbit-record` on `duna-depot-undocked`. One flight from
-Kerbin's ground to `Depot Station Duna I` (cargo delivered), off it again, and on to a 20.9 km orbit
-round Ike. One dock, one undock, 18 recordings in one committed tree, no route; the save also holds
+Kerbin's ground to `Depot Station Duna I` (cargo delivered), off it again, and on to a 46 x 107 km
+orbit round Ike. One dock, one undock, 18 recordings in one committed tree, no route; the save also holds
 the tree's in-flight copy. Nobody recorded the ship for 188 s after the undock (the source save is
 that much later than its last recording). Harvested with `--keep-parsek`.
 
@@ -1983,6 +1983,15 @@ Recorded by lane `MDK-0-minmus-docking-ship-record`: B12's flight from the pad i
 docking Kerbal X, whose Clamp-O-Tron is free. 12 recordings in one committed tree, one rewind point,
 no dock and no route. It is the source of the Minmus depot dock (MDK-1, a station from
 `harness/tools/build_second_station.py`). Harvested with `--keep-parsek`.
+
+### ike-first-station (GAME Mode = SANDBOX, derived from duna-station-ike-recorded)
+
+The host of `DSI-2-ike-station-dock-record`: `duna-station-ike-recorded` (the ship that called at the
+Duna station and went on to Ike, its tree committed and a copy of it still recording) plus one vessel,
+`Ike Station`, built and placed as `duna-second-station`'s is, at UT 72365364.51. This station carries
+two MonoPropellant side tanks more, one with room for 20 units, because the ship is a capsule with no
+fuel tank left. The ship's RCS switch is off (it was on); nothing else of the source changes. Same
+builder, same test.
 
 ### minmus-first-station (GAME Mode = SANDBOX, derived from minmus-dock-ship-recorded)
 

@@ -454,6 +454,7 @@ namespace Parsek.Tests
             "eve-gilly-recorded 16af6b5e launch-moon", // 54 minutes inside the Mun's SOI on the way out
             "eve-orbit-recorded 16af6b5e launch-moon", // the same flight
             "eve3-landing-stock 2361705a ELIGIBLE",
+            "ike-first-station 3daf0cff ELIGIBLE", // duna-station-ike-recorded's flight again
             "interbody-route-recorded 54c5efe5 ELIGIBLE",
             "interbody-route-recorded 3daf0cff ELIGIBLE", // docks at its depot at Duna, not at Kerbin
             "jool-bop-recorded 6ec68e87 ELIGIBLE",
