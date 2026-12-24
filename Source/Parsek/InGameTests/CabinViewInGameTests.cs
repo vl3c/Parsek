@@ -91,7 +91,11 @@ namespace Parsek.InGameTests
                 float offM = Vector3.Distance(seen.position, position);
                 float turnDeg = Quaternion.Angle(seen.rotation, rotation);
                 var differences = new List<string>();
-                int compared = Compare(stock.transform, cabin.InteriorRoot, "", differences);
+                // Stock shakes the crew's portrait cameras (Kerbal.kerbalSeatCamUpdate); nobody sees them.
+                var portraitCameras = new HashSet<Transform>();
+                foreach (InternalSeat seat in stock.seats)
+                    if (seat.portraitCamera != null) portraitCameras.Add(seat.portraitCamera.transform);
+                int compared = Compare(stock.transform, cabin.InteriorRoot, "", portraitCameras, differences);
                 ParsekLog.Info("TestRunner", string.Format(IC,
                     "CabinView against stock: interior={0} offM={1:F4} turnDeg={2:F3} fov={3:F1} parts={4} differing={5} [{6}] {7}",
                     spec.InteriorName, offM, turnDeg, FlightCamera.fetch.mainCamera.fieldOfView, compared, differences.Count,
@@ -109,22 +113,23 @@ namespace Parsek.InGameTests
         }
 
         // Both cabins come from one prefab, so a child pairs with the child of its place and name.
-        // The crew's figures are left out: stock's keep moving.
-        private static int Compare(Transform stock, Transform ours, string path, List<string> differences)
+        // The crew's figures are left out: stock's keep moving. So is what is switched off in both.
+        private static int Compare(Transform stock, Transform ours, string path, HashSet<Transform> leftOut, List<string> differences)
         {
             int compared = 0;
             int children = Math.Min(stock.childCount, ours.childCount);
             for (int i = 0; i < children; i++)
             {
                 Transform a = stock.GetChild(i), b = ours.GetChild(i);
-                if (a.name != b.name || a.GetComponent<Kerbal>() != null || a.GetComponent<InternalText>() != null) continue;
+                if (a.name != b.name || a.GetComponent<Kerbal>() != null || a.GetComponent<InternalText>() != null || leftOut.Contains(a)) continue;
+                if (!a.gameObject.activeSelf && !b.gameObject.activeSelf) continue;
                 string where = path + "/" + a.name;
                 float turn = Quaternion.Angle(a.localRotation, b.localRotation);
                 float off = Vector3.Distance(a.localPosition, b.localPosition);
                 compared++;
                 if (turn > 1.5f || off > 0.002f || a.gameObject.activeSelf != b.gameObject.activeSelf)
                     differences.Add(string.Format(IC, "{0} turnDeg={1:F2} offM={2:F4} on={3}/{4}", where, turn, off, a.gameObject.activeSelf, b.gameObject.activeSelf));
-                compared += Compare(a, b, where, differences);
+                compared += Compare(a, b, where, leftOut, differences);
             }
             return compared;
         }

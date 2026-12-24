@@ -8,6 +8,10 @@ id = "IVA-1-cabin-view-watch-rewatch"
 # `2026-12-24_1308` PARSEK-FAIL(expectation), no product defect: every contract of both watches
 # matched, but the comparison with stock's IVA skipped (`the kerbal is not ready`: it ran 0.5 s after
 # the load; it waits now), and no picture had a window or a face in it, so act 1 turns the head.
+# Second flight `2026-12-24_1320` PARSEK-FAIL(results), no product defect: the eye 0.0000 m and
+# 0.000 degrees from stock's, 335 of 340 parts alike; the other five are not seen (two portrait
+# cameras stock shakes, three navball marks switched off in both), and the test leaves such out now.
+# The pictures show stars through the hatch and side windows and the second kerbal, lit.
 #
 # THE HOST. HUL-1's build without the mod: on `eva2-lko-crewed` (Kerbal X, pid 3620499050,
 # crewed, 93 x 106 km, `Kerbal X Probe` pid 2614652043 16 m beside it) Kerbal X is recorded

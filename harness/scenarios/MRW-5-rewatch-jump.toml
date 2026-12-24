@@ -127,6 +127,10 @@ steps = [
   { cmd = "WarpToUT",          args = { ut = "${j2.ut+5}", maxRate = "1" },               expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "mrw5-horizon-after-map" }, expect = "OK" },
   { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },   label = "v1",    expect = "OK", budget = 60 },
+  # The capsule's cabin in the descent, the head to the side: ground and sky through a window.
+  { cmd = "Rewatch",           args = { op = "probe", check = "look", target = "left" },  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${j2.ut+6}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw5-cabin-left" }, expect = "OK" },
   { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },   label = "v2",    expect = "OK", budget = 60 },
   { cmd = "WarpToUT",          args = { ut = "${j2.ut+8}", maxRate = "1" },               expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "mrw5-free-before-map" }, expect = "OK" },
