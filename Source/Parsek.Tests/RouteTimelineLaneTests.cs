@@ -257,11 +257,6 @@ namespace Parsek.Tests
             }
         }
 
-        // IR-18's first flight (2026-12-24_1023) and its dry one are red on the same line: "every N loops" set on a route whose
-        // run from before the load is still finishing leaves its interval for the hand-over, and switching the route on drops that.
-        private static bool BrokenToday(string lane, string pattern)
-            => lane.StartsWith("IR-18-", StringComparison.Ordinal) && pattern.Contains("route=71a983a1") && pattern.Contains("intervalSeconds=17055068");
-
         // A lane makes its route only of a flight nobody can fly again (IR-17's first flight, 2026-12-24_1042): when the save's
         // flight has an open rewind point, a SealSlot step comes first.
         [Fact]
@@ -331,10 +326,9 @@ namespace Parsek.Tests
                 Match m = Regex.Match(all, p);
                 if (!m.Success)
                 {
-                    if (!proven.Contains(AnyNames(p) + "\n") && !BrokenToday(lane, p)) missing.Add("no line for " + p);
+                    if (!proven.Contains(AnyNames(p) + "\n")) missing.Add("no line for " + p);
                     continue;
                 }
-                if (BrokenToday(lane, p)) missing.Add("the game writes it again, take it off BrokenToday: " + p);
                 // Without the line it ends on, a pattern must not find its proof elsewhere.
                 int end = m.Index + m.Length - 1, from = all.LastIndexOf('\n', end) + 1, to = all.IndexOf('\n', end) + 1;
                 string many = new[] { "GhostNearVessel", "BLOCKED kind=WaitingForPartner" }.FirstOrDefault(p.Contains); // written over and over
