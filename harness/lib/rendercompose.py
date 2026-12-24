@@ -1904,7 +1904,9 @@ UNEVAL_HOLD_ENGAGED_NEVER_RELEASED = "hold-engaged-never-released"
 # against, so it cannot be judged - but it also must not vanish: the clock DID
 # stand still. WARN + counted, so "no finding" keeps meaning "nothing happened".
 UNEVAL_HOLD_OBSERVED_WITHOUT_PLAN = "hold-observed-without-plan"
-# The unit's windows each fly a path of their own (``windowPaths``).
+# The unit's launches each fly a path of their own (``windowPaths``): a window's
+# between two planets, or a tour's, whose clock stands for the part of a lap the
+# ship goes on round the low orbit.
 UNEVAL_HOLD_WINDOW_PATHS = "hold-window-paths"
 UNEVAL_CUT_PERIOD_ABSENT = "cut-run-period-absent"
 UNEVAL_CUT_CONTAINMENT = "cut-dwell-containment-needs-recorded-clock"
@@ -2007,6 +2009,17 @@ TRUNCATED_CLOCK_EVENT_DEDUPE = "CLOCK_EVENT:dedupe-exhausted"
 # thins reuses this machinery by naming its kind here.
 TRUNCATED_DECIMATED_KINDS: Tuple[str, ...] = ("seam-endpoint-decimated",)
 UNEVAL_DECIMATED = "decimated-section"
+
+
+def unanswered_count(unevaluable: Dict[str, int]) -> int:
+    """What the ``unevaluable`` window is held against: every clause that could
+    not be answered, and a section that lost records ONCE per way it lost them.
+    The ledger counts the lost records themselves, but how many there are says
+    how long the map stayed open, not how much went unanswered: a few minutes at
+    1x drop thousands, and a ceiling over those would never see an instrument
+    that stopped measuring."""
+    return sum(1 if reason.startswith((UNEVAL_DECIMATED + "-", UNEVAL_TRUNCATED + "-"))
+               else count for reason, count in unevaluable.items() if count)
 
 
 def truncation_is_decimation(kind: str) -> bool:
@@ -4185,7 +4198,7 @@ def observed_composition_facets(
             # `_check_windows_against_facets`), and a unit cell pins the set.
             "dwells": len(snapshot.dwells),
             "cycles": len(cycles),
-            "unevaluable": sum(unevaluable.values()),
+            "unevaluable": unanswered_count(unevaluable),
             # The two list-key facets.
             "warpBuckets": metrics.get("warpBuckets", {b: 0 for b in WARP_BUCKETS}),
             "seamKinds": metrics.get("seamKinds", {}),

@@ -160,8 +160,8 @@ namespace Parsek.Logistics
             else
             {
                 ReconcileCursorClock(route, unit, clockUT);
-                if (route.HasBackingClock || route.CountsLaunchChain)
-                    route.TrueWindowsFromUT = double.NaN;
+                if (route.HasBackingClock || route.CountsTodaysLaunches)
+                    route.SettleOnTodaysTiming();
             }
 
             // The resolve just read the backing mission's station (on a rebuild): one screen

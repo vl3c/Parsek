@@ -2,7 +2,8 @@ schema = 1
 id = "V8-eve-player-loop"
 # =====================================================================================
 # THE RECORDED FLIGHT PAST THE MUN TO EVE, LOOPED: IT LEAVES WHEN THE MUN IS IN PLACE, AND NO EDGE HAS A STEP.
-# REWRITTEN 2026-12-24 for the new launch times, not flown yet in this shape. Until then this lane read the same flight aimed by
+# REWRITTEN 2026-12-24 for the new launch times; its first flight in this shape (`2026-12-24_2338`) was clean at every edge and red on
+# the `unevaluable` limit alone, which is measured again below. Re-flight owed. Until then this lane read the same flight aimed by
 # the earlier method, which left the Mun where it happened to be (8.6 of its spheres off) and jumped once at Kerbin's edge; its
 # earlier reading, arming and control runs (2026-08-11, 2026-08-25, 2026-12-22, 2026-12-23) are in git and in autotest-status.md.
 #
@@ -209,13 +210,14 @@ trees          = { min = 1, max = 2 }
 #     the pair states ONE claim about the product rather than two claims about
 #     two subjects.
 #
-#   unevaluable = { max = 250 }      MEASURED 76.
-#     CEILING ONLY, ~3.3x the reading. 73 of the 76 are `seam-endpoint-skipped`,
-#     which scales with the endpoint population (272 records here - 2.5x V14M's,
-#     which is why this ceiling is 250 against that lane's 200: the same
-#     ratio-to-measurement, not a different standard). That count moves with
-#     frame timing rather than correctness, so a tight pin would red on a fast
-#     machine. What the ceiling catches is the COLLAPSE case - an instrument that
+#   unevaluable = { max = 1000 }     MEASURED 314 (`2026-12-24_2338`).
+#     CEILING ONLY, ~3.2x the reading, the ratio this lane always had. It was 250
+#     over a reading of 76 while the lane flew over jumps alone; the map part at
+#     1x over every edge offers 7119 seam endpoints, so the family is thinned and
+#     then capped. The window counts a section that lost records once per way it
+#     lost them (`rendercompose.unanswered_count`), so the 6602 dropped ones count
+#     as 2; the rest is `seam-endpoint-skipped`, which the per-ship cap of 512
+#     bounds. What the ceiling catches is the COLLAPSE case - an instrument that
 #     stops measuring turns clauses into unevaluables wholesale. NO `min`: an
 #     unevaluable count is not a thing to require.
 #
@@ -271,7 +273,7 @@ trees          = { min = 1, max = 2 }
 # pre-launch by `hlib.validate_spec`'s verb/block rule.
 gating = true
 dwells = { min = 1, max = 32 }
-unevaluable = { max = 250 }
+unevaluable = { max = 1000 }
 requireSeamKinds = ["rigid", "flexible-soi"]
 
 [runtime]
