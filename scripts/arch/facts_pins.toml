@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 422
+bound = 425
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -361,7 +361,10 @@ keys = [
     "Parsek.Reaim.TourPath::Add(System.Collections.Generic.List`1<Parsek.OrbitSegment>,Parsek.OrbitSegment,float64,float64)",
     "Parsek.Reaim.TourPath::ClipToAPiece(float64&,float64&)",
     "Parsek.Reaim.TourPath::EventsOf(System.Collections.Generic.IReadOnlyList`1<Parsek.PartEvent>)",
+    "Parsek.Reaim.TourPath::IsNearAPlanet(float64)",
     "Parsek.Reaim.TourPath::Of(Parsek.IPlaybackTrajectory,bool)",
+    "Parsek.Reaim.TourPath::PieceAt(float64)",
+    "Parsek.Reaim.TourPath::TryGetTurnAt(float64,Parsek.TrajectoryMath/AxisTurn&)",
     "Parsek.Reaim.TourPlan::CommonParent(System.Collections.Generic.List`1<Parsek.OrbitSegment>,Parsek.Reaim.ITourBodies)",
     "Parsek.Reaim.TourPlan::GoesRound(string,string,Parsek.Reaim.ITourBodies)",
     "Parsek.Reaim.TourPlan::MayCut(Parsek.Reaim.TourPiece,System.Collections.Generic.List`1<Parsek.OrbitSegment>,Parsek.GhostPlaybackLogic/LoopCut)",
