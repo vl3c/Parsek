@@ -32,6 +32,10 @@ namespace Parsek.Reaim
         private readonly double passUT;
         private readonly StationLap lap;
 
+        /// <summary>What a part that meets it turns about: the normal of its orbit where the planet's pole does not carry it;
+        /// null for the pole.</summary>
+        internal Vector3d? Axis => lap.Axis?.Normal;
+
         /// <param name="passUT">When it passes the place the flight met it at.</param>
         internal TourStation(uint pid, StationLap lap, double lapSeconds, double passUT)
         {
@@ -50,13 +54,19 @@ namespace Parsek.Reaim
         /// orbit trembles by must not move the launches found. Pure.</summary>
         internal bool SameAs(TourStation other, double nowUT)
             => other != null && Pid == other.Pid && Math.Abs(LapSeconds - other.LapSeconds) <= SameLapShare * LapSeconds
+                && Axis.HasValue == other.Axis.HasValue && (!Axis.HasValue || (Axis.Value - other.Axis.Value).magnitude <= SameAxis)
                 && Math.Abs(OrbitArrivalTurn.Wrap180(LagDeg(nowUT, 0.0) - other.LagDeg(nowUT, 0.0))) <= SamePlaceDeg
                 && Math.Abs(OrbitArrivalTurn.Wrap180(LagDeg(nowUT, 90.0) - other.LagDeg(nowUT, 90.0))) <= SamePlaceDeg;
 
-        private const double SameLapShare = 1e-6, SamePlaceDeg = 0.2;
+        private const double SameLapShare = 1e-6, SamePlaceDeg = 0.2, SameAxis = 0.002;
 
         internal ulong Mix(ulong digest)
-            => ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, (double)Pid), LapSeconds), LagDeg(0.0, 90.0));
+        {
+            Vector3d axis = Axis ?? Vector3d.zero;
+            foreach (double part in new[] { Pid, LapSeconds, LagDeg(0.0, 90.0), axis.x, axis.y, axis.z })
+                digest = ReaimWindowDigest.Mix(digest, part);
+            return digest;
+        }
     }
 
     /// <summary>
@@ -119,6 +129,19 @@ namespace Parsek.Reaim
         /// <summary>True when something has to be in place for a piece this one turns with.</summary>
         internal bool TurnsWithATie;
 
+        /// <summary>What it is turned about when that is not the planet's pole: the axis of the tilted orbit of the station it
+        /// meets.</summary>
+        internal Vector3d? Axis;
+
+        internal TrajectoryMath.AxisTurn TurnBy(double deg) => TrajectoryMath.AxisTurn.About(Axis ?? TourAimer.Pole, deg);
+
+        /// <summary>A speed of it, turned.</summary>
+        internal Vector3d Turned(Vector3d v, double deg) => Axis.HasValue ? TurnBy(deg).Rotate(v) : TourAimer.RotateZ(v, deg);
+
+        /// <summary>The turn that brings one direction to where another is, round the axis.</summary>
+        internal double DegreesTo(Vector3d from, Vector3d to)
+            => Axis.HasValue ? TourAimer.DegreesAbout(Axis.Value, from, to) : TourAimer.BearingDeg(to) - TourAimer.BearingDeg(from);
+
         /// <summary>A pass that touches no ground and no moon: nothing holds it to its planet's pole, so it may be
         /// tipped as well as turned. The ends of a flight are not, their orbits keep their tilt.</summary>
         internal bool TurnsFreely => (ComesIn && GoesOut || AtARoundOrbit) && Ties.Count == 0 && !TurnsWithATie;
@@ -168,6 +191,7 @@ namespace Parsek.Reaim
         internal const string ReasonEdge = "edge-state";
         internal const string ReasonBody = "body";
         internal const string ReasonTwoGrounds = "two-grounds-in-one-piece";
+        internal const string ReasonStationFarOut = "a-station-round-no-planet";
         internal const string ReasonStationAndMore = "a-station-and-more-in-one-piece";
         internal const string ReasonStillGround = "ground-that-does-not-turn";
 
@@ -394,8 +418,8 @@ namespace Parsek.Reaim
                         if (plan.LowOrbit != null)
                             part.Cuts.RemoveAll(cut => plan.LowOrbit.LeaveUT > cut.StartUT && plan.LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds);
                     }
-                    if (stay != null && !stay.OnTheGround)
-                        Join(pieces[pieces.Count - 2], pieces[pieces.Count - 1], stay);
+                    if (stay != null && !stay.OnTheGround && !TryJoin(pieces[pieces.Count - 2], pieces[pieces.Count - 1], stay))
+                        return Refuse(ReasonStationAndMore, out reason);
                 }
                 at = end;
             }
@@ -404,6 +428,10 @@ namespace Parsek.Reaim
                 return Refuse(ReasonStartsRoundTheSun, out reason);
             if (!pieces[0].HasExit)
                 return Refuse(ReasonNeverLeft, out reason);
+            // A station round the root is none a part of the flight can be turned to.
+            for (int i = 0; stations != null && i < stations.Count; i++)
+                if (!pieces.Exists(p => p.Ties.Exists(tie => tie.Station != null && tie.RecordedUT == stations[i].RecordedUT)))
+                    return Refuse(ReasonStationFarOut, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;
             plan.IsDirect = arcs.FindAll(arc => arc.Stay == null).Count == 1 && plan.FreeStart.Count == 0 && plan.FreeEnd.Count == 0;
@@ -682,17 +710,24 @@ namespace Parsek.Reaim
         }
 
         // The two pieces with an orbit between them turn as one, or about its axis against each other: then one of them may
-        // have nothing that has to be in place.
-        private static void Join(TourPiece before, TourPiece after, TourStay stay)
+        // have nothing that has to be in place. False when both have, and it would turn them about two axes.
+        private static bool TryJoin(TourPiece before, TourPiece after, TourStay stay)
         {
             before.TurnsWithATie = after.TurnsWithATie = before.Ties.Count + after.Ties.Count > 0;
             if (before.Ties.Count > 0 && after.Ties.Count > 0)
+            {
                 stay.Round = null;
+                if (before.Axis.HasValue != after.Axis.HasValue
+                    || before.Axis.HasValue && (before.Axis.Value - after.Axis.Value).sqrMagnitude > 0.0)
+                    return false;
+            }
             before.AtARoundOrbit = after.AtARoundOrbit = stay.Round.HasValue;
             if (stay.Round.HasValue)
-                return;
+                return true;
+            before.Axis = after.Axis = before.Axis ?? after.Axis;
             before.ExitVel = after.ExitVel;
             after.EntryVel = before.EntryVel;
+            return true;
         }
 
         private static List<OrbitSegment> Between(List<OrbitSegment> run, TourPiece part)
@@ -837,6 +872,7 @@ namespace Parsek.Reaim
                 if (ground != null || station != 0 && station != stations[i].Station.Pid || stations[i].Body != piece.Planet)
                     return ReasonStationAndMore;
                 station = stations[i].Station.Pid;
+                piece.Axis = stations[i].Station.Axis;
                 piece.Ties.Add(stations[i]);
             }
             for (int i = 0; i < run.Count; i++)
@@ -845,6 +881,9 @@ namespace Parsek.Reaim
             for (int i = 0; moonsMetByOthers != null && i < moonsMetByOthers.Count; i++)
                 if (moonsMetByOthers[i].Value >= from && moonsMetByOthers[i].Value <= until)
                     piece.Ties.Add(new TourTie { Body = moonsMetByOthers[i].Key, RecordedUT = moonsMetByOthers[i].Value });
+            // A moon comes back in place round the pole, which does not bring a tilted station back.
+            if (piece.Axis.HasValue && piece.Ties.Exists(tie => !tie.IsExact))
+                return ReasonStationAndMore;
             piece.Ties.Sort((a, b) => a.RecordedUT.CompareTo(b.RecordedUT));
 
             foreach (GhostPlaybackLogic.LoopCut cut in ReaimLoiterCompressor.ComputeCuts(run, n => bodies.Find(n)?.Mu ?? double.NaN))

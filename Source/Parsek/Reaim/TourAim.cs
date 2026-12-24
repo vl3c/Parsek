@@ -409,7 +409,7 @@ namespace Parsek.Reaim
         {
             TourPiece p = Plan.Pieces[piece];
             aboutPoleDeg = TurnDeg(p, arriving, leaving);
-            AxisTurn aboutPole = AxisTurn.About(Pole, aboutPoleDeg);
+            AxisTurn aboutPole = p.TurnBy(aboutPoleDeg);
             if (!p.TurnsFreely || p.AtARoundOrbit)
                 return aboutPole;
             aboutPoleDeg = double.NaN;
@@ -453,7 +453,7 @@ namespace Parsek.Reaim
             return AxisTurn.About(a, DegreesAbout(a, tip.Rotate(axis), there)).After(tip);
         }
 
-        private static double DegreesAbout(Vector3d axis, Vector3d from, Vector3d to)
+        internal static double DegreesAbout(Vector3d axis, Vector3d from, Vector3d to)
             => Math.Atan2(Vector3d.Dot(axis, Vector3d.Cross(from, to)), Vector3d.Dot(from, to) - Vector3d.Dot(axis, from) * Vector3d.Dot(axis, to))
                 * 180.0 / Math.PI;
 
@@ -499,8 +499,8 @@ namespace Parsek.Reaim
 
         private static double TurnDeg(TourPiece p, Vector3d? arriving, Vector3d? leaving)
         {
-            double turnIn = arriving.HasValue ? BearingDeg(arriving.Value) - BearingDeg(p.EntryVel) : 0.0;
-            double turnOut = leaving.HasValue ? BearingDeg(leaving.Value) - BearingDeg(p.ExitVel) : 0.0;
+            double turnIn = arriving.HasValue ? p.DegreesTo(p.EntryVel, arriving.Value) : 0.0;
+            double turnOut = leaving.HasValue ? p.DegreesTo(p.ExitVel, leaving.Value) : 0.0;
             if (!leaving.HasValue)
                 return Wrap180(turnIn);
             return !arriving.HasValue ? Wrap180(turnOut) : Wrap180(turnIn + 0.5 * Wrap180(turnOut - turnIn));
@@ -522,9 +522,9 @@ namespace Parsek.Reaim
                 return SizeAndBendMisfit(piece, arriving, leaving);
             double deg = TurnDeg(p, arriving, leaving), sum = 0.0;
             if (arriving.HasValue)
-                sum += (arriving.Value - RotateZ(p.EntryVel, deg)).magnitude;
+                sum += (arriving.Value - p.Turned(p.EntryVel, deg)).magnitude;
             if (leaving.HasValue)
-                sum += (leaving.Value - RotateZ(p.ExitVel, deg)).magnitude;
+                sum += (leaving.Value - p.Turned(p.ExitVel, deg)).magnitude;
             return sum;
         }
 

@@ -13,6 +13,8 @@ namespace Parsek
         // again: they share the launches found for the same flight, by all that decides them.
         private static readonly Dictionary<ulong, TourLaunches> tourLaunches = new Dictionary<ulong, TourLaunches>();
         private const int MaxToursKept = 64;
+        // The same by the flight without its stations: what a loop or a route has flown so far.
+        private static readonly Dictionary<ulong, KeyValuePair<ulong, TourLaunches>> toursFlown = new Dictionary<ulong, KeyValuePair<ulong, TourLaunches>>();
 
         /// <summary>
         /// Times and draws the launches of a tour: every part near a planet turned as a whole, the arcs round the Sun aimed
@@ -42,10 +44,10 @@ namespace Parsek
                 && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
             launch.RelaunchSchedule = new MissionRelaunchSchedule(
-                LaunchesOf(tour, request.Mission, request.ReferenceUT), request.ReferenceUT, request.Mission.Name);
+                LaunchesOf(tour, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN), request.ReferenceUT, request.Mission.Name);
             // Nothing is flown before the first launch is found; the schedule says when that is.
             launch.PhaseAnchorUT = request.ReferenceUT;
-            launch.TourDocks = docks.Count > 0 ? docks : null;
+            launch.TourDocks = stations.Count > 0 ? docks : null;
             launch.OverlapCadenceSeconds = launch.CadenceSeconds;
             launch.MemberWindows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
             foreach (int index in request.MemberIndices)
@@ -58,20 +60,35 @@ namespace Parsek
             return null;
         }
 
-        private static TourLaunches LaunchesOf(MissionTour tour, Mission mission, double referenceUT)
+        private static TourLaunches LaunchesOf(MissionTour tour, Mission mission, double referenceUT, double nowUT)
         {
             double spacing = mission.LoopTimeUnit == LoopTimeUnit.Auto ? 0.0 : mission.LoopIntervalSeconds;
-            ulong digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(tour.Digest, referenceUT), spacing);
-            if (tourLaunches.TryGetValue(digest, out TourLaunches known))
-                return known;
-            if (tourLaunches.Count >= MaxToursKept)
-                tourLaunches.Clear();
-            return tourLaunches[digest] = new TourLaunches(tour, referenceUT, spacing);
+            ulong Of(ulong flight) => ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(flight, referenceUT), spacing);
+            ulong digest = Of(tour.Digest);
+            if (tour.StationsDigest == 0UL)
+                return tourLaunches.TryGetValue(digest, out TourLaunches known) ? known : Keep(tourLaunches, digest, new TourLaunches(tour, referenceUT, spacing));
+            // A station that was pushed moves the launches to come, and none that has left.
+            ulong flown = ReaimWindowDigest.Mix(Of(tour.DigestWithoutStations), mission.Id);
+            if (!toursFlown.TryGetValue(flown, out KeyValuePair<ulong, TourLaunches> last))
+                last = new KeyValuePair<ulong, TourLaunches>(digest, new TourLaunches(tour, referenceUT, spacing));
+            else if (last.Key == digest)
+                return last.Value;
+            else
+                last = new KeyValuePair<ulong, TourLaunches>(digest, new TourLaunches(tour, referenceUT, spacing, last.Value, nowUT));
+            return Keep(toursFlown, flown, last).Value;
+        }
+
+        private static T Keep<T>(Dictionary<ulong, T> all, ulong key, T one)
+        {
+            if (all.Count >= MaxToursKept && !all.ContainsKey(key))
+                all.Clear();
+            return all[key] = one;
         }
 
         internal static void ForgetToursForTesting()
         {
             tourLaunches.Clear();
+            toursFlown.Clear();
             tourStations.Clear();
         }
 

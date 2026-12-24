@@ -30,7 +30,7 @@ namespace Parsek
         public bool ScheduleRejectedForOverlap;
         /// <summary>The live reading of the dock the run flies on to from its destination.</summary>
         public StationLockResult LaterDockLock;
-        /// <summary>The same of every dock of a flight past other planets, in order; null for none.</summary>
+        /// <summary>The same of every dock in orbit of a flight past other planets, in order; null when it meets no station.</summary>
         public List<StationLockResult> TourDocks;
 
         /// <summary>The path aimed anew for every window between planets, and those windows.</summary>

@@ -159,7 +159,7 @@ namespace Parsek.Tests
             StationLadder.GroundLaunchesTurnForTesting = false;
             BuildPadRoute();
             Assert.Contains("method=whole-periods refused=[both-stations: starts-at-no-station; "
-                + "turned-ground-launch: ground-launch-not-turned; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: meets-a-station]", Line());
+                + "turned-ground-launch: ground-launch-not-turned; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun]", Line());
             lines.Clear();
             BuildMunLoop();
             Assert.Contains("method=turned-to-moon refused=[both-stations: no-destination-station; "

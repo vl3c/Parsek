@@ -22,7 +22,10 @@ namespace Parsek
         /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>
         internal IReadOnlyList<int> Line { get; private set; }
         /// <summary>The same for two tours that fly the same launches: of the same orbits, ground and recordings.</summary>
-        internal ulong Digest { get; private set; }
+        internal ulong Digest => StationsDigest == 0UL ? DigestWithoutStations : ReaimWindowDigest.Mix(DigestWithoutStations, StationsDigest);
+        internal ulong DigestWithoutStations { get; private set; }
+        /// <summary>The orbits of the stations it docks with, 0 for none.</summary>
+        internal ulong StationsDigest { get; private set; }
         private List<Leg> legs;
         private Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> drawn;
 
@@ -115,15 +118,17 @@ namespace Parsek
             var tour = new MissionTour
             {
                 Plan = plan, Bodies = known, Line = line.ConvertAll(leg => leg.Index), legs = line,
-                Digest = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT, stations),
+                DigestWithoutStations = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT),
                 drawn = drawn,
             };
+            for (int i = 0; stations != null && i < stations.Count; i++)
+                tour.StationsDigest = stations[i].Station.Mix(ReaimWindowDigest.Mix(tour.StationsDigest, stations[i].RecordedUT));
             var members = new List<int>(windows.Keys);
             members.Sort();
             foreach (int index in members)
             {
                 double from = windows[index].StartUT, until = windows[index].EndUT;
-                tour.Digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(tour.Digest, index), from), until);
+                tour.DigestWithoutStations = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(tour.DigestWithoutStations, index), from), until);
                 if (plan.Clip(tour.LineUntilUT(index), ref from, ref until))
                     drawn[index] = new GhostPlaybackLogic.LoopUnit.MemberWindow(from, until);
             }
@@ -131,8 +136,7 @@ namespace Parsek
         }
 
         private static ulong DigestOf(TourPlan plan, List<OrbitSegment> orbits, List<KeyValuePair<string, double>> ground,
-            List<KeyValuePair<string, double>> moons, List<Leg> line, double spanStartUT, double spanEndUT,
-            IReadOnlyList<TourTie> stations)
+            List<KeyValuePair<string, double>> moons, List<Leg> line, double spanStartUT, double spanEndUT)
         {
             ulong h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.OffsetBasis, spanStartUT), spanEndUT);
             foreach (OrbitSegment s in orbits)
@@ -142,8 +146,6 @@ namespace Parsek
             h = ReaimWindowDigest.Mix(h, ground.Count);
             foreach (KeyValuePair<string, double> met in moons)
                 h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, met.Key), met.Value);
-            for (int i = 0; stations != null && i < stations.Count; i++)
-                h = stations[i].Station.Mix(ReaimWindowDigest.Mix(h, stations[i].RecordedUT));
             // What the other ships do in it decides whether a stay may be made longer and a weak pass left out.
             h = ReaimWindowDigest.Mix(h, plan.LeftOut.Count);
             h = ReaimWindowDigest.Mix(h, plan.LowOrbit?.LeaveUT ?? 0.0);
