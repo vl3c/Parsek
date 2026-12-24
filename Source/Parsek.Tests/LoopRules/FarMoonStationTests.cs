@@ -163,24 +163,21 @@ namespace Parsek.Tests.LoopRules
             return Said(() => LoopFlight.FromStore(world, f.Name).Loop(m => m.ExcludedIntervalKeys.UnionWith(leftOut)));
         }
 
-        // As at a station round the planet itself: a loop whose one station was moved is not flown.
-        [Fact]
-        public void TheOnlyStation_Moved_StopsTheLoop()
+        // A loop flies on when the player moved its station, to the recorded one (StationsAsFlown), and that one is at the
+        // dock. catches: a loop that stops, or that waits for the moon alone.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStationThePlayerMoved_IsMetWhereTheRecordingHadIt(bool another)
         {
-            LoopFlight l = WithTheFirstStationMoved(Pad, Stop.Orbit("Ike", 30e3, 2), Stop.Station("A", "Ike", 45e3));
-            Assert.Equal("the builder made 0 loop units", l.Refusal);
-            Assert.Contains(log, s => s.Contains("class=Moved") && s.Contains("no loop unit"));
-        }
-
-        // One of several: the launches go on, without a wait for it.
-        [Fact]
-        public void TheFirstOfTwoStations_Moved_LeavesTheMoonTimed()
-        {
-            LoopFlight l = WithTheFirstStationMoved(Pad, Stop.Station("A", "Ike", 45e3), Stop.Station("B", "Ike", 80e3));
+            LoopFlight l = another
+                ? WithTheFirstStationMoved(Pad, Stop.Station("A", "Ike", 45e3), Stop.Station("B", "Ike", 80e3))
+                : WithTheFirstStationMoved(Pad, Stop.Orbit("Ike", 30e3, 2), Stop.Station("A", "Ike", 45e3));
             Assert.True(l.Refusal == null, l.Refusal);
-            Assert.Contains(log, s => s.Contains("round Ike not timed: "));
+            Assert.Contains(log, s => s.Contains("Station of a loop") && s.Contains("inPlace=false"));
+            Assert.Contains(log, s => s.Contains("round Ike timed: ") && s.Contains("class=Match"));
             Assert.Equal("Ike", l.Unit.ReaimPlan.Value.ArrivalMoon);
-            Assert.False(l.Unit.ReaimPlan.Value.LandingHold.GroundTurnsByItself);
+            Assert.True(l.Unit.ReaimPlan.Value.LandingHold.GroundTurnsByItself);
         }
 
         // catches: a run launched by 1.0.5 that gets the wait for the moon halfway, which it was not launched with.
