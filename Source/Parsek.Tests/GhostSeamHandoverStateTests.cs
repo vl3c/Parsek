@@ -278,7 +278,8 @@ namespace Parsek.Tests
             if (type.IsValueType)
             {
                 FieldInfo first = FieldsOf(type).FirstOrDefault(f => f.FieldType.IsPrimitive && f.FieldType != typeof(bool))
-                    ?? FieldsOf(type).FirstOrDefault(f => f.FieldType == typeof(bool));
+                    ?? FieldsOf(type).FirstOrDefault(f => f.FieldType == typeof(bool))
+                    ?? FieldsOf(type).FirstOrDefault(f => f.FieldType == typeof(string));
                 first?.SetValue(boxed, SentinelFor(first.FieldType));
             }
             return boxed;
