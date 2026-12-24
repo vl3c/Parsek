@@ -169,17 +169,26 @@ namespace Parsek.Tests.LoopRules
             MissionLoopUnitBuilder.ForgetToursForTesting();
         }
 
+        /// <summary>The same loop built again at <paramref name="ut"/> in the same game, as when its station's orbit reads
+        /// differently.</summary>
+        internal LoopFlight BuildAgain(double ut)
+        {
+            NowUT = ut;
+            return Build();
+        }
+
         private LoopFlight Build()
         {
-            GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
-            PlaybackRows.Publish(all.Ships?.Rows);
+            World.BuildUT = NowUT;
+            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
+            PlaybackRows.Publish(Units.Ships?.Rows);
             ships = null;
-            List<GhostPlaybackLogic.LoopUnit> recorded = all.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
+            List<GhostPlaybackLogic.LoopUnit> recorded = Units.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
             Refusal = recorded.Count != 1 ? "the builder made " + recorded.Count + " loop units" : null;
             if (Refusal == null)
             {
                 SetUnit(recorded[0]);
-                all.Ships?.TryGet(Unit.OwnerIndex, out ships);
+                Units.Ships?.TryGet(Unit.OwnerIndex, out ships);
             }
             return this;
         }
