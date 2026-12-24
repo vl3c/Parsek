@@ -138,14 +138,17 @@ namespace Parsek
 
         /// <summary>
         /// True when the recorded meeting happened on the ground: the carrier's track section at
-        /// the meeting instant is landed or splashed (a rover docking with a base). Such a target
-        /// is not an orbiting station: it reads NotAnOrbit live by construction, so no route waits for
-        /// its orbit. Pure.
+        /// the meeting instant is landed or splashed (a rover docking with a base), or the stack it
+        /// docked into stands there (a ship that came straight down onto the port was never landed
+        /// itself). Such a target is not an orbiting station: it reads NotAnOrbit live by construction, so
+        /// no route waits for its orbit. Pure.
         /// </summary>
         internal static bool IsGroundMeeting(in StationMeetingCandidate candidate)
         {
             if (candidate.Origin == StationMeetingOrigin.RelativeSection)
                 return IsSurfaceEnvironment(candidate.Section.environment);
+            if (candidate.DockedStack != null && MissionPeriodicity.StandsAt(candidate.DockedStack, candidate.DockedStack.StartUT))
+                return true;
             List<TrackSection> sections = candidate.Carrier != null ? candidate.Carrier.TrackSections : null;
             if (sections == null)
                 return false;

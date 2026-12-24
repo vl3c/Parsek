@@ -244,6 +244,10 @@ namespace Parsek
         /// <summary>Route focus only: anchors that did not resolve and were skipped
         /// (<see cref="MissionPeriodicity.RendezvousFocusTally.Unresolved"/>).</summary>
         public int RendezvousFocusUnresolvedAnchors;
+
+        /// <summary>Vessels met on the ground, which ask for no constraint
+        /// (<see cref="MissionPeriodicity.LeaveOutBases"/>).</summary>
+        public int BasesLeftOut;
     }
 
     /// <summary>
@@ -358,7 +362,7 @@ namespace Parsek
             out double periodSeconds, out string orbitBodyName);
     }
 
-    internal static class MissionPeriodicity
+    internal static partial class MissionPeriodicity
     {
         // Set true in tests to silence the per-extraction / per-solve Verbose summaries.
         internal static bool SuppressLogging;
@@ -490,7 +494,8 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
-            StationLockFocus rendezvousFocus = default(StationLockFocus))
+            StationLockFocus rendezvousFocus = default(StationLockFocus),
+            bool leavesOutBases = true)
         {
             var result = new ConstraintExtraction
             {
@@ -794,6 +799,9 @@ namespace Parsek
                 focus = StationLockFocus.None;
             }
             result.RendezvousFocusApplied = focus.IsSet;
+            if (leavesOutBases)
+                result.BasesLeftOut = LeaveOutBases(
+                    vesselAnchors, memberWindows, selfPid, selfGuid, committed, bodyInfo, missionTag);
             if (vesselAnchors.Count > 0)
             {
                 VesselOrbitalClassification cls = ClassifyVesselOrbitalConstraint(
