@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-9-kerbin-past-eve-moho"
 # =====================================================================================
 # A LOOPED FLIGHT PAST EVE TO MOHO: ALL FOUR EDGES ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1010` PASS (0d6218323).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14; docs/dev/plans/plan-slingshot-missions.md): every part near a
 # planet keeps its shape and is only turned; the arcs round the Sun between the parts are aimed anew for each launch.
@@ -32,9 +32,9 @@ id = "FFL-9-kerbin-past-eve-moho"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-past-eve-moho) from the pad past Eve to an orbit of Moho, looped for two launches running with its arcs round the Sun aimed anew: no step at any edge."
+description = "A made-up flight (preset forged-kerbin-past-eve-moho) from the pad past Eve to an orbit of Moho, looped for two launches running with its arcs round the Sun aimed anew: no step at any edge."
 instanceProfile = "stock-minimal"
-tags = ["FFL-9", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "eve", "moho", "map-render", "pending-flight"]
+tags = ["FFL-9", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "eve", "moho", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-10-kerbin-past-eve-duna-ike"
 # =====================================================================================
 # A LOOPED FLIGHT PAST EVE, THROUGH THE AIR OF DUNA, TO IKE: ALL FIVE EDGES ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1032` PASS (0d6218323).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14; docs/dev/plans/plan-slingshot-missions.md): every part near a
 # planet keeps its shape and is only turned; the arcs round the Sun between the parts are aimed anew for each launch.
@@ -34,9 +34,9 @@ id = "FFL-10-kerbin-past-eve-duna-ike"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-past-eve-duna-airbrake-ike) from the pad past Eve, braked in the air of Duna, to an orbit of Ike, looped for two launches running with its arcs round the Sun aimed anew: no step at any edge."
+description = "A made-up flight (preset forged-kerbin-past-eve-duna-airbrake-ike) from the pad past Eve, braked in the air of Duna, to an orbit of Ike, looped for two launches running with its arcs round the Sun aimed anew: no step at any edge."
 instanceProfile = "stock-minimal"
-tags = ["FFL-10", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "eve", "duna", "ike", "map-render", "pending-flight"]
+tags = ["FFL-10", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "eve", "duna", "ike", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
