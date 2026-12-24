@@ -389,7 +389,7 @@ namespace Parsek
             return preview != null && preview.Eligible && RouteTrimService.KeptSecondsIn(row, preview) > 0.0;
         }
 
-        // What the route does at a stop it leaves again: waits the pause at each dock, or keeps the
+        // What the route does at a stop it leaves again: waits the pause of the stop, or keeps the
         // recorded wait. The plain sentence for a stay shorter than the pause and while unknown.
         private static string DockedWaitText(RouteTrimSection row, RouteTrimPreview preview)
         {
@@ -428,7 +428,7 @@ namespace Parsek
         /// <summary>
         /// One result sentence for a preview: <c>"Now: KSC -&gt; Depot A. Delivers 200.0
         /// LiquidFuel to Depot A. One run takes 3d 5h."</c>, with <paramref name="dockedClause"/>
-        /// (<see cref="DockedClause"/>) after the run length. Null for a null or refused
+        /// (<see cref="DockedClause"/>) after the run length, then <see cref="RunGapSentence"/>. Null for a null or refused
         /// preview (the caller shows the refusal instead). Pure.
         /// </summary>
         internal static string SummaryLine(string prefix, RouteTrimPreview preview, Func<string, string> partTitle,
@@ -460,8 +460,22 @@ namespace Parsek
               .Append(". One run takes ")
               .Append(RouteCreationFormatters.FormatTransitTime(preview.TransitSeconds))
               .Append(dockedClause ?? string.Empty)
-              .Append('.');
+              .Append('.')
+              .Append(RunGapSentence(preview));
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// The time between two runs as a sentence of its own, with its leading space: <c>" Runs about
+        /// every 2y 42d."</c>, or that no launch was found yet. Empty while neither is known. The player
+        /// sees it before he creates the route (owner ruling, docs/dev/route-and-loop-rules.md, design
+        /// rule 4). Pure.
+        /// </summary>
+        internal static string RunGapSentence(RouteTrimPreview preview)
+        {
+            string gap = LogisticsRoutePresentation.FormatRunGap(preview.RunGapSeconds, preview.LongestRunGapSeconds);
+            return gap != null ? " Runs " + gap + "."
+                : preview.NoLaunchFound ? " No launch that meets its station was found yet." : string.Empty;
         }
 
         /// <summary>

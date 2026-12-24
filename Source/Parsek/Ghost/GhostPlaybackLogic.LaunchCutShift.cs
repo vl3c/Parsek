@@ -217,12 +217,12 @@ namespace Parsek
             => ResolveLaunchCutOf(index, -1, units, null)?.ShiftAt(headUT) ?? 0.0;
 
         /// <summary>
-        /// The body whose conics a placement of <paramref name="state"/> leaves as the trajectory hands them
-        /// out (<see cref="LoopTurnBack.TurnedConicBody"/>): a turned later piece's, else the launch moon a
-        /// ground launch waits round. Null for every other ghost. Pure.
+        /// The bodies whose conics a placement of <paramref name="state"/> leaves as the trajectory hands them
+        /// out (<see cref="LoopTurnBack.TurnedConicBodies"/>): a turned later piece's, else the launch moon a
+        /// ground launch waits round. None for every other ghost. Pure.
         /// </summary>
-        internal static string TurnedConicBodyOf(GhostPlaybackState state)
-            => state.turnedConicBody ?? state.launchCut?.InertialConicBody;
+        internal static TurnedBodies TurnedConicBodiesOf(GhostPlaybackState state)
+            => state.turnedConicBodies.IsNone ? state.launchCut?.InertialConicBody : state.turnedConicBodies;
 
         /// <summary>
         /// The knob shift (seconds) a position read of <paramref name="state"/> at recorded time
@@ -333,7 +333,7 @@ namespace Parsek
                 if (committed[i] == null || !(members.Contains(i) || members.Contains(committed[i].LoopSyncParentIdx)))
                     continue;
                 drawn.Add(i);
-                CollectSurfaceCoupledBodies(committed[i], touched);
+                CollectSurfaceCoupledBodies(committed[i], touched, committed);
             }
             HashSet<int> untouched = null;
             foreach (int i in drawn)

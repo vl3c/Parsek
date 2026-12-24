@@ -111,6 +111,7 @@ namespace Parsek
                         (int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, out Vector3d place)
                             => positioner.TryResolvePlaybackWorldPosition(index, traj, state, playbackUT, out place),
                 };
+                lane.LoopTurnBackBodiesOf = engine.LoopTurnBackBodiesOf;
                 engine.MayBuildGhost = slot => room.Take(
                     engine.TryGetGhostState(slot, out GhostPlaybackState state) && GhostPlaybackEngine.IsBuiltOrBuilding(state),
                     leftover: store.Flights[slot].IsLeftoverAt(now));

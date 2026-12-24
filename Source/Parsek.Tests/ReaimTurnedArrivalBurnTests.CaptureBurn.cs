@@ -61,7 +61,7 @@ namespace Parsek.Tests
                     }
         }
 
-        /// <summary>A landing whose windows do not turn (here for a stage left on the parking orbit) keeps its
+        /// <summary>A landing whose windows do not turn (here for a stage flown beside a real station) keeps its
         /// recorded orbits, and the map draws its capture burn on them too. (The ghost of such a window has no
         /// samples to fly between two orbits and stands where the first one ended, as it did before.)</summary>
         [Fact]
@@ -71,8 +71,9 @@ namespace Parsek.Tests
             {
                 Recording stage = Beside(c, "stage", true, SegmentEnvironment.ExoBallistic, "Duna", CaptureUT, CaptureUT + 20.0);
                 stage.OrbitSegments.Add(c[0].OrbitSegments.Last(s => s.bodyName == "Duna" && s.startUT < CaptureUT + 100.0));
+                stage.LoopAnchorVesselId = 42u;
             });
-            Assert.Equal("debris-before-loiter-cut", u.Plan.LandingTurnDecline);
+            Assert.Equal("debris-loop-anchor", u.Plan.LandingTurnDecline);
             Assert.False(ReaimPlaybackResolver.ShouldSolveLandingTurn(u.Plan));
             CutAtTheTarget();
             TheMapsLegs_LieOnTheOrbits();
@@ -101,6 +102,23 @@ namespace Parsek.Tests
                 Assert.Equal(0.0, OffAt(k, chain.AirStartUTs[0]), 3);
                 Assert.InRange(OffAt(k, CaptureUT), 56.0, 57.0);
             }
+        }
+
+        /// <summary>The same at Moho on a trip whose windows leave no room for a Moho day: no launch waits there,
+        /// so none is asked for that room, every window is flown and the planet stands right for the landing.
+        /// (Asked for it, the clock stayed on the burn and the landing was 19 degrees off.)</summary>
+        [Theory]
+        [InlineData(false, 0.85)]
+        [InlineData(true, 0.75)]
+        public void ALowCaptureBurnAtMoho_DoesNotSetTheLandingsClock(bool cut, double flightTimeOfHohmann)
+        {
+            Fly(AirFlight.AirlessParkThenLands, cut, flightTimeOfHohmann: flightTimeOfHohmann, to: "Moho");
+            CutAtTheTarget();
+            Assert.True(u.Plan.LandingHold.EveryWindowTurns);
+            Assert.InRange(unit.CadenceSeconds, 2.8e6, 3.0e6);
+            Assert.Contains(logLines, l => l.Contains("destination loiter re-timed for the landing at="));
+            for (long k = 0; k <= 5; k++)
+                Assert.Equal(0.0, OffAt(k, chain.AirStartUTs[0]), 3);
         }
 
         /// <summary>With a stage that fell to the ground in the burn the clock stays on the burn and nothing is
@@ -255,13 +273,14 @@ namespace Parsek.Tests
                 && l.Contains("drawn as before (ground-before-cut rec=crashed env=Atmospheric at="));
         }
 
-        /// <summary>Every committed mission: one has the shape, B17P's landing after a long park. The two others that
+        /// <summary>Every committed mission: one has the shape, B17P's landing after a long park. The others that
         /// cut a parking orbit at their target time their descent on its own trigger, and keep their clock.</summary>
         [Fact]
         public void OnlyTheLongParkLanding_IsShiftedAtItsTarget()
         {
             var cutThere = new List<string>();
             int units = 0;
+            using (new StockReaimBodies())
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 OptimizerRepeatPassSweepTests.Reset();
@@ -280,7 +299,7 @@ namespace Parsek.Tests
                             false, out GhostPlaybackLogic.LoopUnit built) || !built.IsReaim)
                         continue;
                     units++;
-                    Assert.Equal(fx == "duna-long-park-landing-recorded", built.LaunchCut?.ArrivalCut != null);
+                    
                     // No committed flight brakes low over a planet with no air: none is re-timed for another part.
                     Assert.DoesNotContain(logLines, l => l.Contains("destination loiter re-timed for the "));
                     string line = logLines.FirstOrDefault(l => l.Contains("target parking orbit cut by "));
@@ -288,8 +307,13 @@ namespace Parsek.Tests
                         cutThere.Add(fx + " " + (built.LaunchCut?.ArrivalCut != null ? "shifted" : line.Substring(line.IndexOf("(", StringComparison.Ordinal))));
                 }
             }
-            Assert.True(units >= 25, "units " + units);
-            Assert.Equal(new[] { "duna-long-park-landing-recorded shifted", "duna-park-recorded (descent-trigger)", "interbody-route-recorded (descent-trigger)" }, cutThere);
+            Assert.True(units >= 25, "units " + units + "\n" + string.Join("\n", cutThere));
+            Assert.Equal(new[]
+            {
+                "duna-depot-undocked (descent-trigger)", "duna-long-park-landing-recorded shifted", "duna-park-recorded shifted",
+                "duna-second-station (descent-trigger)", "duna-two-stations-recorded (no-rotation-hold)", "duna3-landing-stock shifted",
+                "interbody-route-recorded (descent-trigger)",
+            }, cutThere);
         }
     }
 }

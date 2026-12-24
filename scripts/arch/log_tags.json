@@ -339,30 +339,30 @@
    "levels": {
     "ERROR": 7,
     "INFO": 36,
-    "VERBOSE": 6,
+    "VERBOSE": 7,
     "WARN": 11
    },
    "modules": {
-    "Controllers": 49,
+    "Controllers": 50,
     "Core": 6,
     "Ghost": 2,
     "Patches": 3
    },
-   "sites": 60
+   "sites": 61
   },
   "CameraFollow": {
    "levels": {
     "ERROR": 2,
     "INFO": 140,
-    "VERBOSE": 60,
+    "VERBOSE": 61,
     "WARN": 29
    },
    "modules": {
-    "Controllers": 215,
+    "Controllers": 216,
     "Ghost": 13,
     "Patches": 3
    },
-   "sites": 231
+   "sites": 232
   },
   "CareerSettings": {
    "levels": {
@@ -1351,17 +1351,17 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 262,
-    "VERBOSE": 212,
+    "INFO": 266,
+    "VERBOSE": 214,
     "WARN": 128
    },
    "modules": {
     "Controllers": 579,
     "Ghost": 8,
-    "Logistics": 16,
+    "Logistics": 22,
     "Recording": 2
    },
-   "sites": 605
+   "sites": 611
   },
   "FlightCutShort": {
    "levels": {
@@ -1658,16 +1658,16 @@
    "levels": {
     "ERROR": 13,
     "INFO": 92,
-    "VERBOSE": 187,
+    "VERBOSE": 188,
     "WARN": 53
    },
    "modules": {
     "Controllers": 18,
     "Display": 54,
-    "Ghost": 210,
+    "Ghost": 211,
     "Patches": 63
    },
-   "sites": 345
+   "sites": 346
   },
   "GhostMapSituation": {
    "levels": {
@@ -2277,16 +2277,16 @@
    "levels": {
     "ERROR": 2,
     "INFO": 13,
-    "VERBOSE": 11,
+    "VERBOSE": 12,
     "WARN": 5,
     "mixed": 1
    },
    "modules": {
     "Controllers": 17,
-    "Logistics": 9,
+    "Logistics": 10,
     "Rewind": 6
    },
-   "sites": 32
+   "sites": 33
   },
   "LoadSweep": {
    "levels": {
@@ -2477,17 +2477,17 @@
   },
   "Mission": {
    "levels": {
-    "INFO": 40,
-    "VERBOSE": 60,
-    "WARN": 14
+    "INFO": 44,
+    "VERBOSE": 63,
+    "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 67,
-    "UI": 43
+    "Missions": 74,
+    "UI": 44
    },
-   "sites": 114
+   "sites": 122
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2501,15 +2501,15 @@
   "MissionPeriodicity": {
    "levels": {
     "INFO": 18,
-    "VERBOSE": 35,
+    "VERBOSE": 36,
     "WARN": 8
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 59,
+    "Missions": 60,
     "UI": 1
    },
-   "sites": 61
+   "sites": 62
   },
   "MissionRewatchTest": {
    "levels": {
@@ -3106,7 +3106,7 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 47,
+    "INFO": 52,
     "VERBOSE": 21,
     "WARN": 3
    },
@@ -3114,19 +3114,19 @@
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 37,
-    "Reaim": 18
+    "Missions": 40,
+    "Reaim": 20
    },
-   "sites": 71
+   "sites": 76
   },
   "ReaimArrival": {
    "levels": {
-    "VERBOSE": 4
+    "VERBOSE": 5
    },
    "modules": {
-    "Reaim": 4
+    "Reaim": 5
    },
-   "sites": 4
+   "sites": 5
   },
   "ReaimCanary": {
    "levels": {
@@ -3632,16 +3632,16 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 175,
+    "INFO": 179,
     "VERBOSE": 190,
     "WARN": 78
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 441
+    "Logistics": 445
    },
-   "sites": 446
+   "sites": 450
   },
   "RouteEventLog": {
    "levels": {
@@ -4268,16 +4268,16 @@
    "helperSites": 10,
    "levels": {
     "ERROR": 12,
-    "INFO": 527,
+    "INFO": 528,
     "VERBOSE": 237,
     "WARN": 196,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 975,
+    "InGameTests": 976,
     "TestCommands": 1
    },
-   "sites": 976
+   "sites": 977
   },
   "TestSub": {
    "levels": {
@@ -4583,7 +4583,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 237,
-  "sites": 13451,
+  "sites": 13481,
   "tags": 390
  }
 }

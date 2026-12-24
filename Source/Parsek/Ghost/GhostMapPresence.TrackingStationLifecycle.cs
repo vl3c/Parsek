@@ -347,7 +347,7 @@ namespace Parsek
                     {
                         if (IsLoopSampleSegmentSource(source)
                             && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
-                            ForceImmediateIconDrive(v, "create-in-coast-hold");
+                            ForceImmediateIconDrive(v, segment, tsLoopEpochShift, "create-in-coast-hold");
                         lifecycleCreated++;
                         if (IsStateVectorGhostSource(source))
                             trackingStationStateVectorOrbitTrajectories[i] = rec;
@@ -1829,7 +1829,8 @@ namespace Parsek
                 autoLoopIntervalSeconds,
                 bodyInfo,
                 tbrMode,
-                forceFaithful).WithFallCopies().WithStandaloneLoopSource(committed);
+                forceFaithful,
+                supersedes: EffectiveState.CurrentSupersedesOrEmpty()).WithFallCopies().WithStandaloneLoopSource(committed);
         }
 
         internal static int CreateGhostVesselsFromCommittedRecordings()
@@ -1997,7 +1998,7 @@ namespace Parsek
                     {
                         if (IsLoopSampleSegmentSource(source)
                             && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
-                            ForceImmediateIconDrive(v, "create-in-coast-hold");
+                            ForceImmediateIconDrive(v, segment, tsLoopEpochShift, "create-in-coast-hold");
                         created++;
                         if (IsStateVectorGhostSource(source))
                         {

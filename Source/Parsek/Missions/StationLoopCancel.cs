@@ -529,7 +529,7 @@ namespace Parsek
 
         /// <summary>
         /// Drops the ORIGIN station reading of a route backing mission whose route no longer
-        /// starts at an orbital station (<see cref="StationOriginLock.HasOriginStation"/> false at
+        /// starts at an orbital station (its trip has no <see cref="MissionTrip.StartFocus"/> at
         /// a build, e.g. the route was re-trimmed to another start), so a stale reading does not
         /// outlive the origin until the next load. A mission that is not a route's backing
         /// mission, or has no origin reading, changes nothing and logs nothing.
@@ -729,6 +729,18 @@ namespace Parsek
         {
             if (!string.IsNullOrEmpty(routeId) && byRoute.Remove(routeId))
                 ParsekLog.Verbose(Tag, $"Station route hold memory dropped: id={routeId} (the route is not running)");
+        }
+
+        /// <summary>Forgets every reading and launch the loop build of a mission that is not kept (the
+        /// Create Route window's trial route) left under its id, so none of them reaches the next one.</summary>
+        internal static void ForgetTrialBuild(string backingMissionId)
+        {
+            if (backingMissionId == null)
+                return;
+            byRouteBacking.Remove(backingMissionId);
+            byRouteBackingOrigin.Remove(backingMissionId);
+            byRouteBackingNext.Remove(backingMissionId);
+            StationLaunchCommitment.Forget(backingMissionId);
         }
 
         /// <summary>The last station reading of a route's backing mission

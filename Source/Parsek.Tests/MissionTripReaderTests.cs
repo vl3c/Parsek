@@ -591,16 +591,20 @@ namespace Parsek.Tests
             var loop = new Mission("loop", "t", "Loop");
             var route = new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, "t", "Route")
             {
-                RouteDestinationStationPid = PidB,
-                RouteDestinationStationGuid = GuidB,
-                RouteDestinationDockUT = 100,
+                KnownTrip = MissionTripTestSupport.Trip(0u, double.NaN, (PidB, 100)),
             };
 
-            Assert.EndsWith("problem=none", MissionTrip.FormatLine(loop, trip));
-            Assert.EndsWith("route=same", MissionTrip.FormatLine(route, trip));
-            route.RouteDestinationDockUT = 150;
-            Assert.EndsWith("route=differs: destination route=200@150.00", MissionTrip.FormatLine(route, trip));
-            Assert.EndsWith(" none", MissionTrip.FormatLine(route, null));
+            Assert.EndsWith("problem=none", TripTiming.FormatLine(loop, trip, out string verdict));
+            Assert.Null(verdict);
+            Assert.EndsWith("route=same", TripTiming.FormatLine(route, trip, out _));
+            route.KnownTrip.Stops[0].DockUT = 150;
+            Assert.EndsWith("route=used: destination route=200@150.00", TripTiming.FormatLine(route, trip, out _));
+            route.KnownTrip = null;
+            Assert.EndsWith("route=used: destination route=none", TripTiming.FormatLine(route, trip, out _));
+            Assert.EndsWith(" none", TripTiming.FormatLine(loop, null, out _));
+            Assert.EndsWith(" none route=used", TripTiming.FormatLine(route, null, out _));
+            trip.Problem = MissionTripReader.ProblemUndockSides;
+            Assert.EndsWith("route=used", TripTiming.FormatLine(route, trip, out _));
         }
 
         private static void AssertStop(MissionTripStop stop, uint pid, double dockUT, double undockUT, int docks)

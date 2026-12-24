@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using Parsek.Reaim;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The tour of a looped mission (<see cref="TourPlan"/>, docs/dev/plans/plan-slingshot-missions.md): the one ship of it
+    /// that flies round the Sun, and its orbits and ground over every recording it was cut into. A ship that came with another
+    /// (a lander, a stage that flies home) has that one's flight before it. A flight that stays in the space of one planet
+    /// has rules of its own. Pure.
+    /// </summary>
+    internal sealed class MissionTour
+    {
+        internal const string ReasonNoShip = "no-ship-flies-round-the-sun";
+        internal const string ReasonTwoShips = "two-ships-fly-round-the-sun";
+
+        internal TourPlan Plan { get; private set; }
+        /// <summary>The bodies it was read against, for its search.</summary>
+        internal ITourBodies Bodies { get; private set; }
+        /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>
+        internal IReadOnlyList<int> Line { get; private set; }
+        private List<Leg> legs;
+
+        // A recording of the ship. One of a ship it came with may go on when it has left: it is the ship's until then.
+        private struct Leg
+        {
+            internal int Index;
+            internal double FromUT, UntilUT;
+        }
+
+        /// <summary>The recorded time up to which recording <paramref name="index"/> is the ship's own: past its end for a
+        /// whole one, negative infinity for one of another ship.</summary>
+        internal double LineUntilUT(int index)
+        {
+            foreach (Leg leg in legs)
+                if (leg.Index == index)
+                    return leg.UntilUT;
+            return double.NegativeInfinity;
+        }
+
+        /// <summary>
+        /// Reads the tour of the drawn part of a mission. Null with the reason when no ship of it flies round the Sun,
+        /// when two do that are not one flight, or the one that does has no such shape.
+        /// </summary>
+        internal static MissionTour Read(
+            MissionThroughLineView view, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason)
+        {
+            reason = ReasonNoShip;
+            if (view == null || committed == null || windows == null || bodies == null)
+                return null;
+            bodies = new TourBodyMemo(bodies);
+            var ways = new List<List<Leg>>();
+            List<Leg> line = null;
+            double last = double.NegativeInfinity;
+            foreach (MissionThroughLine ship in view.ByHeadId.Values)
+            {
+                double left = LastRoundTheRootUT(OrbitsOf(LegsOf(ship, committed, windows, double.PositiveInfinity), committed, windows), bodies);
+                if (double.IsNegativeInfinity(left))
+                    continue;
+                List<Leg> way = WayOf(ship, view, committed, windows);
+                ways.Add(way);
+                if (left > last)
+                {
+                    last = left;
+                    line = way;
+                }
+            }
+            if (line == null)
+                return null;
+            foreach (List<Leg> way in ways)
+                if (!double.IsNegativeInfinity(LastRoundTheRootUT(OrbitsOf(Without(way, line), committed, windows), bodies)))
+                {
+                    reason = ReasonTwoShips;
+                    return null;
+                }
+            TourPlan plan = TourPlan.Read(OrbitsOf(line, committed, windows), GroundOf(line, committed, windows), bodies,
+                spanStartUT, spanEndUT, out reason);
+            return plan == null ? null : new MissionTour
+            {
+                Plan = plan, Bodies = bodies, Line = line.ConvertAll(leg => leg.Index), legs = line,
+            };
+        }
+
+        // The recordings a ship came by, in the order flown: its own, and before it left another ship that one's.
+        private static List<Leg> WayOf(MissionThroughLine ship, MissionThroughLineView view, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+        {
+            var way = new List<Leg>();
+            double untilUT = double.PositiveInfinity;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            while (ship != null && seen.Add(ship.HeadLegId))
+            {
+                way.AddRange(LegsOf(ship, committed, windows, untilUT));
+                untilUT = Math.Min(untilUT, ship.StartUT);
+                string head = ship.HeadLegId;
+                ship = null;
+                foreach (MissionThroughLine other in view.ByHeadId.Values)
+                    if (other.OffshootHeadIds.Contains(head))
+                        ship = other;
+            }
+            way.Sort((a, b) => a.FromUT.CompareTo(b.FromUT));
+            return way;
+        }
+
+        private static List<Leg> LegsOf(MissionThroughLine ship, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, double untilUT)
+        {
+            var legs = new List<Leg>();
+            foreach (int index in windows.Keys)
+                if (index >= 0 && index < committed.Count && committed[index] != null
+                    && ship.MemberLegIds.Contains(committed[index].RecordingId) && windows[index].StartUT < untilUT)
+                    legs.Add(new Leg { Index = index, FromUT = windows[index].StartUT, UntilUT = untilUT });
+            legs.Sort((a, b) => a.FromUT.CompareTo(b.FromUT));
+            return legs;
+        }
+
+        // What of a way is not on the line: other recordings, and the rest of those the ship left.
+        private static List<Leg> Without(List<Leg> way, List<Leg> line)
+        {
+            var rest = new List<Leg>();
+            foreach (Leg leg in way)
+            {
+                Leg left = leg;
+                foreach (Leg own in line)
+                    if (own.Index == leg.Index)
+                        left.FromUT = own.UntilUT;
+                rest.Add(left);
+            }
+            return rest;
+        }
+
+        // Two recordings of one ship may share the moment they were cut at: the later one begins where the earlier ends.
+        private static List<OrbitSegment> OrbitsOf(List<Leg> line, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+        {
+            var orbits = new List<OrbitSegment>();
+            double from = double.NegativeInfinity;
+            foreach (Leg leg in line)
+            {
+                if (committed[leg.Index].OrbitSegments == null)
+                    continue;
+                var own = new List<OrbitSegment>(committed[leg.Index].OrbitSegments);
+                own.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+                foreach (OrbitSegment recorded in own)
+                {
+                    OrbitSegment s = recorded;
+                    s.startUT = Math.Max(Math.Max(s.startUT, leg.FromUT), from);
+                    s.endUT = Math.Min(s.endUT, Math.Min(windows[leg.Index].EndUT, leg.UntilUT));
+                    if (s.isPredicted || !(s.endUT > s.startUT))
+                        continue;
+                    orbits.Add(s);
+                    from = s.endUT;
+                }
+            }
+            return orbits;
+        }
+
+        // Where the ship stood or drove: the first and the last moment of each time.
+        private static List<KeyValuePair<string, double>> GroundOf(List<Leg> line, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+        {
+            var ground = new List<KeyValuePair<string, double>>();
+            foreach (Leg leg in line)
+            {
+                Recording rec = committed[leg.Index];
+                double legEndUT = Math.Min(windows[leg.Index].EndUT, leg.UntilUT);
+                for (int i = 0; rec.TrackSections != null && i < rec.TrackSections.Count; i++)
+                {
+                    TrackSection section = rec.TrackSections[i];
+                    double from = Math.Max(section.startUT, leg.FromUT), until = Math.Min(section.endUT, legEndUT);
+                    if ((section.environment != SegmentEnvironment.SurfaceMobile
+                            && section.environment != SegmentEnvironment.SurfaceStationary) || !(until >= from))
+                        continue;
+                    string body = MissionPeriodicity.ResolveSectionBody(rec, section);
+                    ground.Add(new KeyValuePair<string, double>(body, from));
+                    ground.Add(new KeyValuePair<string, double>(body, until));
+                }
+            }
+            return ground;
+        }
+
+        private static double LastRoundTheRootUT(List<OrbitSegment> orbits, ITourBodies bodies)
+        {
+            double last = double.NegativeInfinity;
+            foreach (OrbitSegment s in orbits)
+            {
+                TourBody body = bodies.Find(s.bodyName);
+                if (body != null && body.Parent == null)
+                    last = Math.Max(last, s.endUT);
+            }
+            return last;
+        }
+    }
+}

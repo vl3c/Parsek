@@ -244,6 +244,7 @@ namespace Parsek
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
+            ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
             placedCarrierGhostPids.Remove(ghostPid);
@@ -513,6 +514,7 @@ namespace Parsek
             ghostOrbitLoopShiftedPids.Clear();
             loopShiftedEdgeSpentPids.Clear();
             ghostOrbitEpochShift.Clear();
+            ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
             vesselsByChainPid.Clear();
@@ -953,6 +955,7 @@ namespace Parsek
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
+            ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
             placedCarrierGhostPids.Remove(ghostPid);
@@ -1163,7 +1166,8 @@ namespace Parsek
                             recordingIndex,
                             segment,
                             loopEpochShiftSeconds: loopEpochShiftSeconds);
-                        ForceImmediateIconDrive(segmentGhost, "create-segment");
+                        ForceImmediateIconDrive(
+                            segmentGhost, segment, loopEpochShiftSeconds, "create-segment");
                     }
                     return segmentGhost;
 
@@ -1181,7 +1185,8 @@ namespace Parsek
                             segment,
                             TrackingStationGhostSource.EndpointTail,
                             loopEpochShiftSeconds: loopEpochShiftSeconds);
-                        ForceImmediateIconDrive(endpointTailGhost, "create-endpoint-tail");
+                        ForceImmediateIconDrive(
+                            endpointTailGhost, segment, loopEpochShiftSeconds, "create-endpoint-tail");
                     }
                     return endpointTailGhost;
 
@@ -1542,6 +1547,13 @@ namespace Parsek
             // OrbitDriver tick that updateFromParameters() triggers reads the right shift + bounds
             // through GhostOrbitIconDrivePatch (otherwise that in-call frame would propagate at the
             // live clock against stale/absent bounds for one frame).
+            if (ghostOrbitEpochShift.TryGetValue(vessel.persistentId, out double shiftBefore)
+                && Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfAnotherClock(
+                    vessel.persistentId, MapRenderTrace.CurrentFrameCount(), segment, shiftBefore, loopEpochShiftSeconds))
+                ParsekLog.VerboseRateLimited(Tag, "seed-of-another-clock|" + vessel.persistentId.ToString(ic),
+                    string.Format(ic,
+                        "Map orbit and its clock changed together: last frame's seed dropped for {0} body={1} shift={2:F1}->{3:F1}",
+                        logContext, body.name, shiftBefore, loopEpochShiftSeconds), 1.0);
             ghostOrbitEpochShift[vessel.persistentId] = loopEpochShiftSeconds;
 
             // Store orbit segment time bounds for arc clipping (GhostOrbitArcPatch) + the

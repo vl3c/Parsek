@@ -33,7 +33,7 @@ Last verified: 2026-12-23 against main 4ab0a1540.
   "Warp first, then instant docks"): the warp catch-up is built first, then instant docks, and C5's
   waiting cuts are built as part of instant docks. Status 2026-12-23: the warp catch-up is built and
   its lanes are green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`), instant docks step 1a is merged
-  (PR #3320, no behaviour change) and the rest is in PR #3469, and the trimmed-only half of C5 is built (2026-12-22,
+  (PR #3320, no behaviour change) and the rest too (PR #3469), and the trimmed-only half of C5 is built (2026-12-22,
   design 6.8).
 - Two-station routes (C3): the ship leaves the real start station and circles until the destination is
   in place, at most 2% extra fuel (`plans/plan-route-catch-up-hop.md`), built and switched on
@@ -159,9 +159,7 @@ route entries besides those:
   (`origin-span-mismatch`); filed with #3296, fixed 2026-12-21 (73af523d). Its lane is owed and needs a fixture whose transport docks twice
   at its depot origin (none committed).
 - ~~`ROUTE-VISIT-EARLY-DOCK-RENDER`~~: fixed 2026-12-21, the second docked stretch kept 2026-12-22.
-- `ROUTE-REDOCK-STATION-LEG-DRAWN`: the station's leg between two docks at it is drawn over the real
-  station when the station is the dominant vessel.
-- `ROUTE-TRIM-REDOCK-STATION-LINE-CUT`: a trimmed start still loses the second docked stretch there.
+- ~~`ROUTE-REDOCK-STATION-LEG-DRAWN`~~, ~~`ROUTE-TRIM-REDOCK-STATION-LINE-CUT`~~: fixed 2026-12-24.
 - ~~`ROUTE-LAST-LEG-CUT-BY-NEAREST-UNDOCK`~~: fixed 2026-12-22 as `ROUTE-LONG-LAST-STAY-CUTS-HOP`.
 - ~~`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`~~: fixed 2026-12-19 on branch
   `claude/reaim-turn-provider-1797695123` (the re-aim resolver builds an undrawn window's answer on
@@ -210,8 +208,10 @@ moves to 5.2.
 
 ### 5.1 Waiting for his answer
 
-Nothing that stops the work. The questions asked later, when their step starts, are at the end of
-`plans/plan-one-launch-planner.md` section 6; those of the paused design review stay in
+Four questions and one list of small confirmations, each with a recommendation: part B2 of
+`research/route-and-loop-edge-cases-2026-12-23.md` (worked out 2026-12-24). The recommended answers are written as
+"One general rule (proposed)" in `route-and-loop-rules.md` and mostly flown by the simulator, marked "proposed" there. The other
+questions asked later, when their step starts, are at the end of `plans/plan-one-launch-planner.md` section 6; those of the paused design review stay in
 `plans/plan-design-review-2026-12-23.md`.
 
 ### 5.2 Replaced
@@ -231,6 +231,7 @@ Nothing that stops the work. The questions asked later, when their step starts, 
 | 10-25 cargo that does not fit on arrival is lost and paid for | 12-23 the source pays for what lands |
 | 12-23 12:09 a loop switched on before 1.0.6 keeps its old clock | 12-23 21:04 new timing at once, from the next launch |
 | 11-07 no new path between two moons | 12-23 21:05 aimed like between planets |
+| 12-23 22:23 (card) a loop waits at most 10 years for a clean launch | 12-23 23:20, 23:21 at most 20 years, 30 for Eeloo |
 | 12-23 19:17 a cleaner path from space up to a station ("probably") | 12-23 21:05 the flown path is kept |
 | 09-04 a lost surface depot is matched within 500 m | 12-13 100 m |
 | slingshots out of scope | 12-23 20:41, 20:44 they loop and can be routes |
@@ -265,7 +266,8 @@ decisions behind it.
 - 12-23 19:15 a loop between two stations waits until they line up; if they never do, only B is timed.
 - 12-20 14:43 A to B to C waits docked at B until C is in place, without a limit.
 - 12-23 17:08 a planet and its own moon: the whole path is turned to where the moon is now.
-- 12-23 20:02 to 20:07 Minmus and back: tilt corrected on the way, at most 41 m/s, no 2% limit. 12-22
+- 12-23 20:02 to 20:07 Minmus and back: tilt corrected on the way, at most 41 m/s, no 2% limit. 21:52
+  the same burn on the way for Bop and Pol, and Gilly with them. 12-22
   18:03 a loop from Minmus leaves when Minmus is back in place, once per window.
 - 12-23 20:19 to 20:29 waits between planets: turn, laps in a flown orbit, aim, the edge last. For
   routes he said never at the edge; the rules file reads that together with "the same rules" (21:04) as
@@ -276,7 +278,16 @@ decisions behind it.
   21:22 from the opposite side the icon jumps at the edge to where the turned way in begins.
 - 12-23 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
-- 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight.
+- 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight. 23:15 to
+  23:21 a loop without a clean launch waits at most 20 years, 30 for Eeloo, then flies the best one of
+  those years. For flights that pass another planet or moon, clean is corners of at most 10 degrees and
+  speeds within 1,000 m/s; a direct landing flies every window, whatever its corner.
+- 12-23 23:15 from a level orbit a ship lands within one lap, on the first pass over its landing place.
+- 12-23 21:33, 21:49 ("35-38 look good", examples 35 to 38) from a moon of one planet to a moon of
+  another: leave when the first moon is back in place, aim so that the second is in place on arrival. A
+  station or ship round the Sun is timed like a planet, with a new path for every window. Two ships of one
+  mission that part and meet again stay together as recorded, laps change for both at once. A slingshot
+  past a moon needs that moon in place too.
 - 12-22 18:03 no jump on leaving the launch planet. 18:04 a small bend on the way to a tilted planet.
 - 12-23 19:16 one lap for every kind of wait; round the Sun the last part of a turn, landed about 10 s.
   16:28 route stops 10 s. 16:29 every trip goes forward.
@@ -286,8 +297,8 @@ decisions behind it.
 - 12-16 (O10) all waits are solved once, up front, each in its most natural place.
 
 My reading of the above, not ruled in so many words: a route with a Duna depot and then a landing waits
-docked at the depot; the start station pays the extra fuel of an aimed trip; a flight that starts round
-the Sun may leave at any time.
+docked at the depot; the start station pays the extra fuel of an aimed trip; a direct landing on Gilly or
+Minmus from another planet turns the recorded way in, as at Moho.
 
 Looped missions:
 
@@ -372,7 +383,7 @@ Instant docks (plan `plan-route-instant-docks.md` section 1, O1 to O11):
 
 - 2026-12-13: docked time does not count in a run, loading is instant; the window change first;
   docked time is a wait place the schedule may use.
-- 2026-12-19: the 10 s pause comes once per ground stop, not per dock (built per dock, todo
+- 2026-12-19: the 10 s pause comes once per ground stop, not per dock (built 2026-12-24, todo
   `ROUTE-GROUND-PAUSE-PER-DOCK`).
 - 2026-12-16: a ground stop pauses about 10 s (chosen over the recommended "leaves at once"); a
   station stop waits for the station's lap; a dock with no cargo is a stop like any other; every

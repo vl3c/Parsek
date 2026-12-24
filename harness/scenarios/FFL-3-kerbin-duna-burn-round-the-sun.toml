@@ -1,0 +1,151 @@
+schema = 1
+id = "FFL-3-kerbin-duna-burn-round-the-sun"
+# =====================================================================================
+# A LOOPED TRIP TO DUNA THAT BURNS A SECOND TIME ROUND THE SUN: BOTH EDGES ON THREE LAUNCHES RUNNING.
+# AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0747` PASS (main 2c8b7fb490).
+#
+# RULES (docs/dev/route-and-loop-rules.md): a wait inside the flight is trimmed. This ship leaves Kerbin, goes
+# round the Sun for 4.6 turns, burns 60% of the way there and arrives at Duna.
+#
+# THE FLIGHT IS MADE UP. No recording of ours changes its path round the Sun; `kerbin-duna-burn-round-the-sun`
+# of `ForgedFlights` does: pad, orbit, Sun, burn round the Sun, orbit of Duna, 2 rows.
+# The preset `forged-kerbin-duna-burn-round-the-sun` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the product's own
+# writers: tree, sidecars, mission entry (loop off), the clock 100 s past its end.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the
+# same flight, flies these steps dry over the unit the real builder makes of it, puts the drawn orbits past
+# the real crossing census, runs every log pattern below over the lines the code writes, and prints the new
+# stops when they move.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2 (78,582,789 s apart, 8.5 Kerbin years):
+#   1. Kerbin's edge has no step: the first leg is aimed at the burn, turned to where Kerbin stands.
+#   2. Duna is there when the ship reaches it, on a second leg aimed anew.
+#   3. TODAY'S READING, not the rule: the 4.6 turns before the burn are flown out (`stayTurns=4.60`,
+#      `loiterCuts=0 cutSeconds=0`).
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 5.4 trims the turns: `loiterCuts=` stops being 0
+# (that line reds this lane; pin the new number), the launches come closer together, and the stops at Duna
+# move earlier by the turns left out. Both crossings must stay clean.
+# A RED MEANS: at Kerbin, the first leg is not the one that leads to the burn; at Duna, the leg after the
+# burn is not aimed; on the `kept first leg` line, the flight plays as recorded.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording has this shape; one boot, three launches.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-duna-burn-round-the-sun) from the pad to Duna with a second burn round the Sun, looped for three launches running: no step at the edge of Kerbin or at that of Duna. Its 4.6 turns round the Sun are flown out today and trimmed after planner step 5.4."
+instanceProfile = "stock-minimal"
+tags = ["FFL-3", "forged-flight", "player-loop", "loop-playback", "re-aim", "sun-burn", "seam-census", "kerbin", "duna", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-duna-burn-round-the-sun"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "9250c3d43a977fe5a19925cc68ff2eba", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "9250c3d43a977fe5a19925cc68ff2eba" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+130841}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+130853}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+131081}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+131093}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75140990}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+75141002}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75141230}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+75141242}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "9250c3d43a977fe5a19925cc68ff2eba" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+132825}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+132837}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+133065}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+133077}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+75142975}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+75142987}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+75143215}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+75143227}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": and the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "9250c3d43a977fe5a19925cc68ff2eba" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+134809}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+134821}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+135049}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+135061}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+75144959}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+75144971}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+75145199}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+75145211}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "duna", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=9250c3d43a977fe5a19925cc68ff2eba loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Duna via Sun; [^\\r\\n]*loiterCuts=0 cutSeconds=0 ",
+  "kept first leg: mission='[^']*' member=[0-9a-f]{32} loop=aimed reason=none [^\\r\\n]*stayTurns=4\\.60 ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Duna verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

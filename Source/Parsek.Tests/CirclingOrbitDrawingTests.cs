@@ -727,14 +727,14 @@ namespace Parsek.Tests
                 Assert.Equal(t - P, Shift(GhostMapPresence.TrackingStationGhostSource.Placed), 5);
                 OrbitSegment circle = GhostMapPresence.ResolveEffectiveMapOrbitSegments(1, ship, t, units).Last();
                 double from = circle.startUT + shift, to = circle.endUT + shift;
-                Assert.False(GhostPlaybackLogic.TryWidenCoastHoldBounds(1, circle, t, LoopUT(t), units, ref from, ref to));
+                Assert.False(GhostPlaybackLogic.TryWidenCoastHoldBounds(1, circle, t, LoopUT(t), units, ref from, ref to, null));
                 Assert.InRange(from, begin - 0.02, begin);
                 Assert.Equal(end, to, 4);
             }
             // A station member's own coast over the held instant is still widened.
             OrbitSegment other = D.Seg(P - 100.0, P + 100.0);
             double a = other.startUT, b = other.endUT;
-            Assert.True(GhostPlaybackLogic.TryWidenCoastHoldBounds(2, other, begin + 9.0, P, units, ref a, ref b));
+            Assert.True(GhostPlaybackLogic.TryWidenCoastHoldBounds(2, other, begin + 9.0, P, units, ref a, ref b, null));
             Assert.Equal(other.endUT + Wait, b, 6);
         }
 

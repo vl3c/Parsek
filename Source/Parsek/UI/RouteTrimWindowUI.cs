@@ -222,6 +222,7 @@ namespace Parsek
             SetSections(built);
             RouteTrimPreview now = RouteTrimService.Preview(tree, currentChoice, cadence, EndpointName,
                 RouteAnalysisLogMode.Quiet, CurrentMode());
+            RouteTrimService.FillRunGaps(now, CurrentUT());
             nowLine = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, now,
                 StructureListWindowUI.ResolvePartTitle,
                 RouteTrimPresentation.DockedClause(sections.Rows, now, EndpointName));
@@ -356,6 +357,7 @@ namespace Parsek
                 ? RouteTrimService.Preview(tree, selection.Choice, cadence, EndpointName,
                     RouteAnalysisLogMode.Quiet, CurrentMode())
                 : null;
+            RouteTrimService.FillRunGaps(preview, CurrentUT());
             resultLine = RouteTrimPresentation.ResultLine(mode, selection, preview,
                 StructureListWindowUI.ResolvePartTitle, out resultRefused,
                 RouteTrimPresentation.DockedClause(sections.Rows, preview, EndpointName));

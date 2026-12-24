@@ -1,19 +1,23 @@
 // ---- state
-const $ = (i) => document.getElementById(i),
-  MX = PAIRS;
-let A = { b: "Kerbin", g: false, h: 100, hi: 100 },
+const $ = (i) => document.getElementById(i);
+let A = { b: "Kerbin", g: false, h: 100, hi: 100 }, // low: from the ground, by the low orbit that was flown
   Z = { b: "Mun", h: 20, hi: 20, tilt: 0, turn: 0 },
   cur,
   mode = "new",
   t = 0,
   playing = false,
   last = 0,
-  RN,
-  RO,
-  RE,
+  RN, // the ideal launches
+  RO, // today's launches, where they differ (between two bodies)
+  RE, // the launches when everything has to fit by itself (round one body)
+  BASE = 0, // the moment that this part of the page calls 0, on the clock of the bodies
   END,
   NOTE;
-const RS = () => (mode == "new" ? RN : mode == "ex" ? RE : RO);
+const RS = () => (mode == "ex" ? RE : RN);
+// A trip between two bodies is a route of two stops, timed by the rules for whole routes. routes-view.js sets this:
+// whole(c) gives {RN, RO, BASE, END, why}, whole.time(c) the seconds between two deliveries.
+let whole = null;
+const asleep = () => !whole || $("vS").hidden;
 const nf = (v, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 function clk(s) {
   s = Math.max(0, Math.round(s / 60) * 60);
@@ -24,14 +28,34 @@ function clk(s) {
     m = Math.floor((s % 3600) / 60);
   return (y ? `year ${y + 1}, ` : "") + `day ${d + 1}, ${h}:${String(m).padStart(2, "0")}`;
 }
+// The one way to write how long something takes. A day has 6 hours and a year 426 days (DAYS), so from 6 hours on it is days.
+const DAYS = "1 day = 6 hours, 1 year = 426 days, as in KSP.";
+const NB = "\u00a0", // a number and its unit stay on one line
+  some = (n, w) => nf(n) + NB + w + (n == 1 ? "" : "s"),
+  hm = (m) => Math.floor(m / 60) + NB + "h" + NB + String(m % 60).padStart(2, "0");
 function dur(s) {
-  if (s > 0 && s < 59.5) return Math.round(s) + " s";
-  const m = Math.round(s / 60);
-  if (m < 60) return m + " min";
-  if (m < 720) return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0");
-  return s < KY ? nf(s / KD, s < 100 * KD ? 1 : 0) + " days" : nf(s / KY, 1) + " years";
+  if (s > 0 && s < 59.5) return Math.round(s) + NB + "s";
+  const m = Math.round(s / 60),
+    h = Math.round(m / 60),
+    d = Math.round(m / 360);
+  if (m < 60) return m + NB + "min";
+  if (m < 360) return hm(m);
+  if (d >= 426) return d >= 42600 ? some(Math.round(d / 426), "year") : some(Math.floor(d / 426), "year") + (d % 426 ? " " + some(d % 426, "day") : "");
+  if (d >= 100) return some(d, "day");
+  if (h >= 60) return some(Math.floor(h / 6), "day") + (h % 6 ? " " + (h % 6) + NB + "h" : "");
+  return some(Math.floor(m / 360), "day") + (m % 360 ? " " + hm(m % 360) : "");
+}
+// the same for a table with little room: 1 d 2 h, 2 y 57 d
+function sh(s) {
+  if (s == null || s == Infinity) return "none";
+  const h = Math.round(s / 3600),
+    d = Math.round(s / KD);
+  if (s < KD - 30) return dur(s);
+  if (d >= 426) return d >= 4260 ? nf(d / 426) + " y" : `${Math.floor(d / 426)} y` + (d % 426 ? ` ${d % 426} d` : "");
+  return d >= 20 ? d + " d" : `${Math.floor(h / 6)} d` + (h % 6 ? ` ${h % 6} h` : "");
 }
 const km = (h) => (h >= 1e6 ? nf(h / 1e6, h < 1e7 ? 1 : 0) + " million km" : nf(h) + " km");
+const list = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " : "") + a[a.length - 1];
 // ---- drawing helpers
 function kep(M, e) {
   let E = M;
@@ -64,26 +88,6 @@ function path(r1, r2, from, to, pr) {
   }
   return d;
 }
-const COL = {
-  [DOT]: "var(--s2)",
-  Sun: "#e8b32c",
-  Moho: "#8a6f63",
-  Eve: "#8d62c4",
-  Gilly: "#a08b74",
-  Kerbin: "#3f86c9",
-  Mun: "#8f9298",
-  Minmus: "#7cc4ad",
-  Duna: "#c4552f",
-  Ike: "#7d7f86",
-  Dres: "#a79f97",
-  Jool: "#6fa83c",
-  Laythe: "#4d76b8",
-  Vall: "#8fb3c4",
-  Tylo: "#b3aa9a",
-  Bop: "#8a705c",
-  Pol: "#c2b06a",
-  Eeloo: "#a9b4bd",
-};
 const dot = (id, col, l, r = 8) =>
   `<g id="${id}"><circle r="${r}" fill="${col}" stroke="var(--bg)" stroke-width="2"/><text y="${-r - 5}" text-anchor="middle" class="tg">${l}</text></g>`;
 let V, PL, PR, LA, LB;
@@ -129,7 +133,7 @@ function drawSame() {
   };
   const D = V.pr([c.rD, 0]),
     M = V.pr([-c.rM, 0]);
-  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(4, k * c.R)}" fill="${COL[c.body]}"/><path d="${ring((u) => V.pr(posB(c, c.TB * u), c.tilt))}" class="ob"/><path d="${path(c.rD, 2 * c.aA - c.rD, 0, TAU, (p) => V.pr(p))}" class="oa"/><path d="${path(c.rD, c.rM, 0, Math.PI, (p) => V.pr(p))}" class="plan"/><path id="cir" class="cir"/>`;
+  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(4, k * c.R)}" fill="${O[c.body].col}"/><path d="${ring((u) => V.pr(posB(c, c.TB * u), c.tilt))}" class="ob"/><path d="${path(c.rD, 2 * c.aA - c.rD, 0, TAU, (p) => V.pr(p))}" class="oa"/><path d="${path(c.rD, c.rM, 0, Math.PI, (p) => V.pr(p))}" class="plan"/><path id="cir" class="cir"/>`;
   s += `<g stroke="var(--ink)" stroke-width="2"><path d="M${D[0] - 7} ${D[1]}h14M${M[0] - 7} ${M[1]}h14"/></g><text x="${D[0] + 10}" y="${D[1] + 17}" class="pt">D</text><text x="${M[0] - 10}" y="${M[1] + 17}" text-anchor="end" class="pt">M</text>`;
   if (Math.abs(c.rD - c.rM) * k < 14 && !til)
     s += `<text x="280" y="514" text-anchor="middle">At true scale both orbits fall on almost one line</text>`;
@@ -150,7 +154,7 @@ function drawPad() {
     k = 236 / R;
   V = { k, p3: ([x, y, z]) => [W / 2 + k * x, H / 2 - k * (y * Math.sin(SEE) + z * Math.cos(SEE))] };
   if (!c.tiltD) V.p3 = ([x, y]) => [W / 2 + k * x, H / 2 - k * y];
-  let s = `<circle cx="${W / 2}" cy="${H / 2}" r="${k * c.R}" fill="${COL[c.body]}"/><path d="${ring((u) => V.p3(in3(c, posB(c, c.TB * u))))}" class="ob"/><path id="plan" class="plan"/><path id="cir" class="cir" style="stroke-width:4"/>`;
+  let s = `<circle cx="${W / 2}" cy="${H / 2}" r="${k * c.R}" fill="${O[c.body].col}"/><path d="${ring((u) => V.p3(in3(c, posB(c, c.TB * u))))}" class="ob"/><path id="plan" class="plan"/><path id="cir" class="cir" style="stroke-width:4"/>`;
   s +=
     dot("ga", "var(--a)", "Launch site") +
     dot("gb", "var(--b)", "B") +
@@ -160,12 +164,17 @@ function drawPad() {
   $("orb").innerHTML = s;
 }
 function whyPad(c) {
+  if (c.park) {
+    const m = (R) => (R.length > 1 ? (R[R.length - 1].dock - R[0].dock) / (R.length - 1) : 0),
+      wait = Math.max(...RN.slice(0, 200).map((r) => r.G - r.L - c.up));
+    return `Your recorded flight went up into a low orbit first, so the ship can wait there (proposed). It takes off, circles for at most ${dur(wait)} and flies on when the station will be at the meeting point. The station comes there once in every lap, every <b>${dur(c.TB)}</b>. One delivery every <b>${dur(m(RN))}</b> on average.${m(RE) ? ` Straight up it would be one every ${dur(m(RE))}, because the station rarely passes the launch site at the right height.` : ""} Takeoff and climb always stay on their ground. Not built in the game.`;
+  }
   const p =
     c.pass > 100 * KD
       ? "The station stands still over the ground"
       : `The station passes over the launch site every <b>${dur(c.pass)}</b>`;
   if (!c.turned)
-    return `${p}, but ${c.use ? "that is not sooner than the exact window" : "never close enough to where the turned flight meets it"}. So the ship waits for the exact window.`;
+    return `${p}, but ${c.use ? "that is not sooner than waiting without turning" : "never close enough to where the turned flight meets it"}. So the ship waits until the launch site and B both stand as in the recorded flight.`;
   return `${p}. ${c.use > 0.995 ? "The ship can take every pass" : `The ship can take about ${nf(100 * c.use)} of 100 passes: on the others the station is too far beside the path`}. It may be moved over by at most ${nf(c.far / 1e3, 1)} km on the last quarter lap (2% of the speed of B). Takeoff and climb always stay on their ground. Today's game does this too.`;
 }
 function drawCross() {
@@ -176,11 +185,11 @@ function drawCross() {
     cx = 280,
     cy = H / 2 + 4;
   V = { k, cx, cy };
-  let s = `<text x="4" y="18" class="hd">The trip, around ${the(c.anc)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(c.anc == "Sun" ? 6 : 4, k * O[c.anc].R)}" fill="${COL[c.anc]}"/>`;
+  let s = `<text x="4" y="18" class="hd">The trip, around ${the(c.anc)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(O[c.anc].par ? 4 : 6, k * O[c.anc].R)}" fill="${O[c.anc].col}"/>`;
   s += `<circle cx="${cx}" cy="${cy}" r="${k * c.r1}" fill="none" stroke="${c.k1 ? "var(--soft)" : "var(--a)"}" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${k * c.r2}" fill="none" stroke="${c.k2 ? "var(--soft)" : "var(--b)"}" stroke-width="1.5"/><path id="arc" class="plan"/><path id="done" class="cir" style="stroke-width:4"/>`;
   s +=
-    dot("g1", c.k1 ? COL[c.k1] : "var(--a)", c.k1 || "A", c.k1 || k * c.r1 > 30 ? 7 : 4.5) +
-    dot("g2", c.k2 ? COL[c.k2] : "var(--b)", c.k2 || "B", c.k2 || k * c.r2 > 30 ? 7 : 4.5) +
+    dot("g1", c.k1 ? O[c.k1].col : "var(--a)", c.k1 || "A", c.k1 || k * c.r1 > 30 ? 7 : 4.5) +
+    dot("g2", c.k2 ? O[c.k2].col : "var(--b)", c.k2 || "B", c.k2 || k * c.r2 > 30 ? 7 : 4.5) +
     dot("gt", "var(--ship)", "Ship", 6);
   const pane = (x, b, l, g) =>
     `<g transform="translate(${x} 346)"><rect width="272" height="250" fill="var(--sea)" opacity=".35"/><text x="8" y="18" class="hd">${l}, around ${the(b)}</text><g id="${g}"></g></g>`;
@@ -203,7 +212,7 @@ function pane(g, b, r, T, Tp, st, ship, col, l, hold) {
     cx = Tp && r2 > r ? 136 + ((r2 - r) / 2) * k : Tp && r2 < r ? 136 - ((r - r2) / 2) * k * 0 : 136,
     cy = 136,
     pr = (p) => [cx + k * p[0], cy - k * p[1]];
-  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(3, k * q.R)}" fill="${COL[b]}"/><circle cx="${cx}" cy="${cy}" r="${k * r}" fill="none" stroke="${col}" stroke-width="2"/>`;
+  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(3, k * q.R)}" fill="${O[b].col}"/><circle cx="${cx}" cy="${cy}" r="${k * r}" fill="none" stroke="${col}" stroke-width="2"/>`;
   if (Tp) s += `<path d="${path(r, r2, 0, TAU, pr)}" class="cir"/>`;
   const P = (p, cl, n, rr) =>
     `<g transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="${rr}" fill="${cl}" stroke="var(--bg)" stroke-width="2"/><text y="${n == "Ship" ? 19 : -12}" text-anchor="middle" class="tg">${n}</text></g>`;
@@ -212,64 +221,34 @@ function pane(g, b, r, T, Tp, st, ship, col, l, hold) {
   if (hold) s += `<text x="136" y="244" text-anchor="middle" class="sm">${l} goes round many times here</text>`;
   $(g).innerHTML = s;
 }
-// ---- plan: one time scale, up to the third exact window
-function ph0(c = cur) {
-  const d = (+$("ph").value / 360) * c.TB;
-  return c.kind == "cross" ? mod(d, c.TB) : c.tau + d;
-}
+// ---- plan: one time scale, round one body up to the third launch where everything fits by itself
+const ph0 = (c = cur) => c.tau + (+$("ph").value / 360) * c.TB;
 function plan(c, p) {
+  if (c.kind == "cross") return whole(c);
   const f = (q) => gen(c, q, p),
+    // to compare with: everything fits by itself, or, for a flight by the low orbit, the one that goes straight up
+    up1 = c.park && pad(c.body, c.B0, 0, c.turn),
+    other = (q) => (up1 ? gen(up1, q, p) : sameExact(c, q, p)),
     ex = [];
   let end = 0,
     note = "";
-  if (c.kind != "cross") {
-    let d = 0;
-    while (ex.length < 600) {
-      const r = exact(c, d, p);
-      if (!r) break;
-      ex.push(r);
-      d = r.dock;
-    }
-    let g = 0;
-    for (let i = 1; i < ex.length; i++) g = Math.max(g, ex[i].L - ex[i - 1].L);
-    let w = 0;
-    for (let i = 0; i < ex.length && w < 3; i++)
-      if (!i || ex[i].L - ex[i - 1].L > 0.25 * g) {
-        w++;
-        end = ex[i].dock;
-      }
-    const n = chain(f, 3);
-    if (n.length) end = Math.max(end, n[n.length - 1].dock);
-  } else {
-    const cap = chain(f, c.M1 || c.M2 ? 40 : 200);
-    let d = 0,
-      lim = cap.length ? cap[cap.length - 1].dock : 0;
-    for (let i = 0; i < 3; i++) {
-      const r = exact(c, d, p);
-      if (!r) break;
-      ex.push(r);
-      d = r.dock;
-      if (d > lim) break;
-    }
-    if (ex.length == 3 && d <= lim) end = Math.max(d, cap[Math.min(3, cap.length) - 1].dock);
-    else {
-      end = cap[Math.min(12, cap.length) - 1].dock;
-      for (const r of ex) if (r.dock < lim && r.dock > end) end = r.dock;
-      if (!ex.length) note = "No exact window found in hundreds of years";
-      else if (ex[0].L > end) note = "First exact window after " + dur(ex[0].L);
-    }
-    const all = (f) => {
-      const o = chain(f, MANY, end * 1.03);
-      return o;
-    };
-    return {
-      RN: cap.filter((r, i) => i < 5 || r.L < end * 1.03),
-      RE: ex.length && ex[ex.length - 1].dock < end * 1.03 ? all((q) => exact(c, q, p)) : ex,
-      RO: null,
-      END: end * 1.03,
-      note,
-    };
+  let d = 0;
+  while (ex.length < 600) {
+    const r = other(d);
+    if (!r) break;
+    ex.push(r);
+    d = r.dock;
   }
+  let g = 0;
+  for (let i = 1; i < ex.length; i++) g = Math.max(g, ex[i].L - ex[i - 1].L);
+  let w = 0;
+  for (let i = 0; i < ex.length && w < 3; i++)
+    if (!i || ex[i].L - ex[i - 1].L > 0.25 * g) {
+      w++;
+      end = ex[i].dock;
+    }
+  const n = chain(f, 3);
+  if (n.length) end = Math.max(end, n[n.length - 1].dock);
   end *= 1.03;
   const all = (f, l) => {
     const o = chain(f, MANY, end);
@@ -280,11 +259,11 @@ function plan(c, p) {
     }
     return o;
   };
-  if (!ex.length) note = "The exact window never comes";
+  if (!ex.length) note = "Never";
   return {
+    BASE: 0,
     RN: all(f, 5),
-    RO: c.kind == "same" ? all((q) => now(c, q, p), 5) : null,
-    RE: all((q) => exact(c, q, p), 5),
+    RE: all(other, 5),
     END: end,
     note,
   };
@@ -292,7 +271,7 @@ function plan(c, p) {
 const sh2 = (q) => (q[0] == q[1] ? km(q[0]) : `${nf(q[0])} x ${km(q[1])}`),
   ttl = (c) =>
     c.kind == "pad"
-      ? `${The(c.body)}, from the ground to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}`
+      ? `${The(c.body)}, from the ground to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}${c.park ? ", by a low orbit" : ""}`
       : c.kind == "same"
         ? `${The(c.body)}, ${sh2(c.A0)} to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}${c.turn && c.eB ? `, turned ${c.turn}` : ""}`
         : `${The(c.b1)} ${km(c.h1)} to ${the(c.b2)} ${km(c.h2)}`;
@@ -300,24 +279,24 @@ function use(c) {
   cur = c;
   const s = c.kind != "cross",
     g = c.kind == "pad";
-  A = { b: c.b1, g, h: g ? O[c.b1].lo : c.h1, hi: c.kind == "same" ? c.A0[1] : g ? O[c.b1].lo : c.h1 };
+  A = { b: c.b1, g, low: !!c.park, h: g ? O[c.b1].lo : c.h1, hi: c.kind == "same" ? c.A0[1] : g ? O[c.b1].lo : c.h1 };
   Z = { b: c.b2, h: s ? c.B0[0] : c.h2, hi: s ? c.B0[1] : c.h2, tilt: s ? c.tiltD : 0, turn: s ? c.turn : 0 };
   sync();
   calc();
   lists();
 }
 function calc() {
-  const c = cur,
-    p = ph0();
-  if (c.kind != "same" && mode == "old") mode = "new";
+  if (asleep()) return;
+  const c = cur;
+  if (c.kind == "cross") mode = "new";
   segs();
-  ({ RN, RO, RE, END, note: NOTE } = plan(c, p));
+  ({ RN, RO, RE, BASE, END, note: NOTE } = plan(c, ph0()));
   $("ttl").textContent = ttl(c);
   const d = +$("ph").value;
   $("pho").textContent =
     d == 0 ? "nothing" : Math.abs(d) == 180 ? "half a lap" : `${Math.abs(d)} degrees ${d > 0 ? "behind" : "ahead"}`;
-  $("phw").firstChild.textContent = c.kind != "cross" ? "At the start, B is off by: " : "Start position of B: ";
-  if (c.kind == "cross") $("pho").textContent = mod(d, 360) + " degrees";
+  // between two bodies the ship circles at both ends, so where B starts hardly matters
+  $("phw").parentNode.hidden = $("mode").parentNode.hidden = c.kind == "cross";
   $("keyA").textContent = c.kind == "pad" ? "Launch site" : "Station A";
   stop();
   t = 0;
@@ -332,21 +311,27 @@ function why() {
   const c = cur;
   let s;
   if (c.kind == "pad") s = whyPad(c);
-  else if (c.kind == "same")
+  else if (c.kind == "same") {
     s = `The ship circles until B is in place: after leaving A or, where it meets B fast, near the height of B. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
-  else {
-    const w = c.turn
-      ? `${c.k1 ? The(c.k1) : "A"} and ${c.k2 ? the(c.k2) : "B"} are in the right position to each other once every <b>${dur(c.syn)}</b>.`
-      : `${The(c.k1 || c.k2)} is back at its recorded place once every <b>${dur(c.P)}</b>.`;
+    if (c.tiltD) {
+      const v = (Math.sqrt(c.mu * c.aB * (1 - c.eB * c.eB)) / c.rM) * 2 * Math.sin(c.tilt / 2);
+      s += ` <b>The tilt costs about ${nf(v)} m/s on every flight</b>, to turn into the plane of B. Your recorded flight needed that too, so it is not in the extra fuel.`;
+    }
+    const m = RN.length > 1 ? (RN[RN.length - 1].dock - RN[0].dock) / (RN.length - 1) : 0,
+      w = !c.tiltD && c.A0[0] == c.A0[1] && c.B0[0] == c.B0[1] ? whole.time(c) : 0;
+    if (m) s += ` Today's game makes one delivery every <b>${dur(m)}</b> on average.`;
+    if (w && w < 0.98 * m) s += ` The Ideal can also wait docked and turn the path (proposed): one every ${dur(w)}. "Whole routes" shows that, this tab does not.`;
+  } else
     s =
-      w +
+      (RN.length > 1 ? `One delivery every <b>${dur((RN[RN.length - 1].dock - RN[0].dock) / (RN.length - 1))}</b> on average. ` : "") +
+      whole.why() +
       ` The trip takes ${dur(c.tau)}.` +
       (c.m1 || c.m2
-        ? ` The ship also has to ${[c.m1 && "leave when " + the(c.m1) + " is in its place", c.m2 && "arrive when " + the(c.m2) + " is in its place"].filter(Boolean).join(" and ")}. For that it may leave a little early or late, on the cheapest new path of that window. The extra fuel is counted against the ${nf(c.dv)} m/s of the best trip.`
-        : " No extra fuel is needed.");
-  }
+        ? ` The ship also has to ${[c.m1 && "leave when " + inPlaces(c.C1), c.m2 && "arrive when " + inPlaces(c.C2)].filter(Boolean).join(" and ")}. For that it may leave a little early or late. The extra fuel is counted against the ${nf(c.dv)} m/s of the best trip.`
+        : "");
   $("why").innerHTML = s;
 }
+const inPlaces = (C) => `${list(C.map((q) => the(q.m)))} ${C.length > 1 ? "are in their places" : "is in its place"}`;
 function segAt() {
   const R = RS();
   if (!R || !R.length) return null;
@@ -365,6 +350,8 @@ function segAt() {
   return { i, r, s };
 }
 function frame() {
+  const Q = RS() || [];
+  if (Q.length >= MANY) t = Math.min(t, Q[Q.length - 1].dock); // those that were worked out
   const c = cur,
     q = segAt();
   $("to").textContent = clk(t);
@@ -429,6 +416,7 @@ function frSame(c, { i, r, s }) {
   $("say").textContent = say;
 }
 function frPad(c, { i, r, s }) {
+  if (r.at) return frParked(c, r, i, s);
   const p = ph0(),
     real = t,
     hop = mode == "ex" && r.L - t > c.TA;
@@ -455,12 +443,30 @@ function frPad(c, { i, r, s }) {
     ? `Ship ${i + 1} flies to B, ${dur(r.dock - t)} left.${r.miss > 50 ? ` B passes ${nf(r.miss / 1e3, 1)} km beside the path, so the ship is moved over at the end.` : ""}`
     : `Ship ${i + 1} stands on the ground for ${dur(r.L - t)}, until ${mode == "ex" ? "the launch site and B both stand as in the recorded flight" : "B passes the empty circle"}.${hop ? " Shown once per turn of the ground." : ""}`;
 }
-let SP = 0;
+// from the ground by the low orbit that was flown
+function frParked(c, r, i, s) {
+  const way = (a, b) => ring((u) => V.p3(in3(c, posParked(c, r, a + (b - a) * u))), 120),
+    fly = s[0] != "w",
+    a = r.L + c.up;
+  $("plan").setAttribute("d", way(r.L, a) + ring((u) => V.p3([c.rD * Math.cos(TAU * u), c.rD * Math.sin(TAU * u), 0]), 120) + way(r.G, r.dock));
+  $("cir").setAttribute("d", fly && t > r.L + 1 ? way(t > r.G ? r.G : t > a ? a : r.L, t) : "");
+  put("ga", V.p3([c.R * Math.sin(c.wr * t), -c.R * Math.cos(c.wr * t), 0]));
+  put("gb", V.p3(in3(c, posB(c, t - ph0()))));
+  put("gs", fly && V.p3(in3(c, posParked(c, r, t))));
+  put("gw", null);
+  $("say").textContent = !fly
+    ? `Ship ${i + 1} stands on the ground for ${dur(r.L - t)}, so that it does not have to circle longer than one lap.`
+    : t < a
+      ? `Ship ${i + 1} goes up into its low orbit.`
+      : t < r.G
+        ? `Ship ${i + 1} circles in the low orbit, until B will be at the meeting point when the ship gets there. ${dur(r.G - t)} left.`
+        : `Ship ${i + 1} flies to B, ${dur(r.dock - t)} left.`;
+}
 function frCross(c, { i, r, s }) {
   const G = r.G,
     E = r.E,
-    a1 = (u) => (c.k1 ? c.a1 + c.w1 * u : c.turn ? c.w1 * u : c.a2 + c.w2 * (E || 0) - Math.PI),
-    a2 = (u) => (c.k2 ? c.a2 + c.w2 * u : c.turn ? c.a2 + c.w2 * u : c.a1 + c.w1 * G + Math.PI);
+    a1 = (u) => (c.k1 || c.turn ? c.a1 + c.w1 * (u + BASE) : c.a2 + c.w2 * (E + BASE) - Math.PI),
+    a2 = (u) => (c.k2 || c.turn ? c.a2 + c.w2 * (u + BASE) : c.a1 + c.w1 * (G + BASE) + Math.PI);
   const P = (rr, th) => [V.cx + V.k * rr * Math.cos(th), V.cy - V.k * rr * Math.sin(th)];
   const g1 = a1(G),
     sweep = c.turn ? mod(a2(E) - g1, TAU) : Math.PI,
@@ -504,18 +510,16 @@ function frCross(c, { i, r, s }) {
     "B",
     hB && s[2] - s[1] > 4 * c.TB,
   );
-  const n1 = c.k1 ? the(c.k1) : "A",
-    n2 = c.k2 ? the(c.k2) : "B";
-  let y;
-  if (s[0] == "w")
-    y = `Ship ${i + 1} waits docked at A for ${dur(r.L - t)}. ${mode == "ex" ? "A, B and the bodies must all be in place at once." : c.turn ? `${n1 == "A" ? "A" : The(c.k1)} and ${n2} are not in position yet.` : `${The(c.k1 || c.k2)} is not in place yet.`}`;
-  else if (s[0] == "c")
-    y = `Ship ${i + 1} circles ${the(c.b1)}, lap ${Math.min(r.n, Math.floor((t - r.L) / r.Tp) + 1)} of ${r.n}, ${dur(r.Tp)} each, so it departs at the right moment.`;
-  else if (s[0] == "t")
-    y = `Ship ${i + 1} is on the way to ${n2}, ${dur(E - t)} left.${r.x >= 0.5 ? ` It left a little early or late: ${nf(r.x)} m/s extra.` : ""}`;
-  else
-    y = `Ship ${i + 1} circles ${the(c.b2)}, lap ${Math.min(r.nb, Math.floor((t - E) / r.Tb) + 1)} of ${r.nb}, ${dur(r.Tb)} each, until B is in place. Then it docks.`;
-  $("say").textContent = y;
+  const n2 = c.k2 ? the(c.k2) : "B",
+    laps = (n, T, u) => (n ? `, lap ${Math.min(n, Math.floor(u / T) + 1)} of ${n}, ${dur(T)} each` : "");
+  $("say").textContent =
+    s[0] == "w"
+      ? `Ship ${i + 1} waits docked at A. It leaves in ${dur(r.L - t)}.`
+      : s[0] == "c"
+        ? `Ship ${i + 1} circles ${the(c.b1)}${laps(r.n, r.Tp, t - r.L)}, so it departs at the right moment.`
+        : s[0] == "t"
+          ? `Ship ${i + 1} is on the way to ${n2}, ${dur(E - t)} left.${r.x >= 0.5 ? ` ${nf(r.x)} m/s extra fuel.` : ""}`
+          : `Ship ${i + 1} circles ${the(c.b2)}${laps(r.nb, r.Tb, t - E)}, until B is in place. Then it docks.`;
 }
 // ---- timelines
 let X0 = 150,
@@ -590,25 +594,23 @@ function axis(x0, x1, y, end, max, fs) {
     const x = x0 + ((x1 - x0) * z) / end,
       u = st >= KY ? [KY, " year"] : st >= KD ? [KD, " day"] : [3600, " h"],
       v = Math.round(z / u[0]);
-    s += `<path d="M${x} ${y}v6" stroke="var(--ink)"/><text x="${x}" y="${y + 22}" text-anchor="${z ? (x > x1 - 26 ? "end" : "middle") : "start"}" style="fill:var(--soft);font-size:${fs}px">${z ? v + u[1] + (v > 1 && u[1] != " h" ? "s" : "") : "start"}</text>`;
+    s += `<path d="M${x} ${y}v6" stroke="var(--ink)"/><text x="${x}" y="${y + 22}" text-anchor="${z ? (x > x1 - 26 ? "end" : "middle") : "start"}" style="fill:var(--soft);font-size:${fs}px">${z ? v + u[1] + (v > 1 && u[1] != " h" ? "s" : "") : ((x1 - x0) * st) / end > 5 * fs ? "start" : "0"}</text>`;
   }
   return s;
 }
-const rows = (c) =>
-  c.kind == "pad"
-    ? [
-        ["Exact window", "RE"],
-        ["Turned path", "RN"],
-      ]
-    : c.kind == "same"
+// the ways to time the ship, by the names of the first part of the page
+const alone = (c) => (c.park ? "Straight up" : c.kind == "pad" ? "Without turning" : "Without circling"),
+  // from the ground both ways are the same. Between two stations of one body this tab only circles, as today's game does: the ideal rules also turn the path
+  own1 = (c) => (c.park ? "By the low orbit" : c.kind == "pad" ? "Ideal and today" : "Today's game"),
+  rows = (c) =>
+    c.kind == "cross"
       ? [
-          ["Before", "RO"],
-          ["Exact window", "RE"],
-          ["Fuel Used", "RN"],
+          ["Ideal", "RN"],
+          ["Today's game", "RO"],
         ]
       : [
-          ["Exact window", "RE"],
-          ["Fuel Used", "RN"],
+          [own1(c), "RN"],
+          [alone(c), "RE"],
         ];
 function tline() {
   const c = cur,
@@ -617,15 +619,15 @@ function tline() {
     q = rows(c),
     H = 24 + q.length * 48 + (sm ? 44 : 40);
   $("tl").setAttribute("viewBox", `0 0 ${W} ${H}`);
-  X0 = sm ? 100 : 150;
+  X0 = sm ? 122 : 160;
   X1 = W - (sm ? 44 : 96);
   const o = { RN, RO, RE };
-  let s = `<text x="${W}" y="14" text-anchor="end" style="font-size:13px;fill:var(--soft)">${sm ? "Docks" : "Deliveries"}</text>`;
+  let s = `<text x="${W}" y="14" text-anchor="end" style="font-size:13px;fill:var(--soft)">Deliveries</text>`;
   q.forEach(([l, k], i) => {
     const y = 24 + i * 48,
       v = strip(o[k], y, 38, X0, X1, END);
     s += `<text x="0" y="${y + 25}" style="font-size:${sm ? 14 : 17}px;font-weight:800">${l}</text>${v.s}<text x="${W}" y="${y + 25}" text-anchor="end" style="font-size:17px;font-weight:800">${v.n}</text>`;
-    if (k == "RE" && NOTE && !v.n)
+    if (NOTE && k == "RE" && !v.n)
       s += `<text x="${X0 + 10}" y="${y + 24}" style="font-size:${sm ? 13 : 15}px">${NOTE}</text>`;
   });
   const y = 22 + q.length * 48;
@@ -646,14 +648,15 @@ $("tl").onclick = (e) => {
 let changed = () => {};
 let job = 0;
 function lists() {
-  const me = ++job,
-    box = $("many"),
+  const me = ++job;
+  if (asleep()) return;
+  const box = $("many"),
     // from the ground the graphs start in a low orbit
     h = A.g ? O[A.b].lo : A.h,
     b1 = A.b,
     W = Math.max(300, Math.min(560, box.clientWidth > 760 ? (box.clientWidth - 40) / 2 : box.clientWidth));
   $("manyh").textContent =
-    `From ${A.g ? "a low orbit" : "Station A"} at ${The(b1) == "The Mun" || b1 == "Sun" ? the(b1) : b1}, ${km(h)}, to every other place`;
+    `From ${A.g ? "a low orbit" : "Station A"} at ${the(b1)}, ${km(h)}, to every other place`;
   const lo = O[b1].lo,
     sameH = [O[b1].mid, Math.round(hmax(b1) * 0.9)].filter((x) => Math.abs(x - h) > 1),
     L = [...sameH.slice(0, 2).map((x) => [b1, x]), ...NAMES.filter((n) => n != b1).map((n) => [n, O[n].lo])];
@@ -667,7 +670,7 @@ function lists() {
     const c = make(b1, h, ...L[i]),
       o = plan(c, ph0(c)),
       q = rows(c),
-      x0 = 108,
+      x0 = 122,
       x1 = W - 50;
     let s = "";
     q.forEach(([l, k], j) => {
@@ -675,7 +678,7 @@ function lists() {
         v = strip(o[k], y, 21, x0, x1, o.END);
       s += `<text x="0" y="${y + 16}" style="font-size:14px;font-weight:700">${l}</text>${v.s}<text x="${W}" y="${y + 16}" text-anchor="end" style="font-size:15px;font-weight:800">${v.n}</text>`;
       if (k == "RE" && o.note && !v.n)
-        s += `<text x="${x0 + 8}" y="${y + 15}" style="font-size:13px">${o.note.replace(" in hundreds of years", "")}</text>`;
+        s += `<text x="${x0 + 8}" y="${y + 15}" style="font-size:13px">${o.note}</text>`;
     });
     const y = 4 + q.length * 27;
     s += axis(x0, x1, y, o.END, 4, 13);
@@ -703,9 +706,9 @@ function runs() {
   const R = RS() || [],
     x = cur.kind == "cross",
     g = cur.kind == "pad",
-    off = (r) => (r.miss == null ? "as recorded" : r.miss < 50 ? "nothing" : nf(r.miss / 1e3, 1) + " km");
+    off = (r) => (r.at ? dur(r.G - r.L - cur.up) : r.miss == null ? "as recorded" : r.miss < 50 ? "nothing" : nf(r.miss / 1e3, 1) + " km");
   $("runs").innerHTML =
-    `<thead><tr><th class="l">Ship</th><th>${g ? "Takes off" : "Leaves A"}</th>${g ? "<th>Moved over by</th>" : `<th>${x ? "Laps at A" : "Circles"}</th>`}${x ? "<th>Laps at B</th>" : ""}<th>Docks</th><th>Extra fuel</th></tr></thead><tbody>` +
+    `<thead><tr><th class="l">Ship</th><th>${g ? "Takes off" : "Leaves A"}</th>${g ? `<th>${R[0] && R[0].at ? "Circles" : "Moved over by"}</th>` : `<th>${x ? "Laps at A" : "Circles"}</th>`}${x ? "<th>Laps at B</th>" : ""}<th>Docks</th><th>Extra fuel</th></tr></thead><tbody>` +
     R.slice(0, 5)
       .map(
         (r, i) =>
@@ -714,30 +717,23 @@ function runs() {
       .join("") +
     "</tbody>";
 }
-// ---- every pair
-let mk = "g";
-function sh(s) {
-  if (s == null) return "none";
-  return s < KD
-    ? nf(s / 3600, 1) + " h"
-    : s < KY
-      ? nf(s / KD, s < 10 * KD ? 1 : 0) + " d"
-      : nf(s / KY, s < 10 * KY ? 1 : 0) + " y";
-}
+// ---- every pair, worked out by the rules for whole routes: src/pairs.json, written by check/pairs.js
+let mk = "ideal"; // or "today"
 function matrix() {
-  const G = MX[mk];
-  let h = `<thead><tr><th class="l">From \\ to</th>${NAMES.map((n) => `<th>${n}</th>`).join("")}</tr></thead><tbody>`;
-  NAMES.forEach((a, i) => {
-    h +=
-      `<tr><th class="l" scope="row">${a}</th>` +
-      NAMES.map((b, j) => {
-        const v = G[i][j],
-          p = v == null ? 0 : Math.max(4, Math.min(60, ((Math.log10(v) - 3.6) / 5.6) * 60));
-        return `<td style="background:color-mix(in srgb,var(--seq) ${p.toFixed(0)}%,var(--bg))"><button type="button" data-i="${a}" data-j="${b}" title="${a} to ${b}">${sh(v)}</button></td>`;
-      }).join("") +
-      "</tr>";
-  });
-  $("mx").innerHTML = h + "</tbody>";
+  const cell = (v) => {
+    const p = v ? Math.max(4, Math.min(60, ((Math.log10(v) - 3.6) / 5.6) * 60)) : 0;
+    return `color-mix(in srgb,var(--seq) ${p.toFixed(0)}%,var(--bg))`;
+  };
+  $("mx").innerHTML =
+    `<thead><tr><th class="l">From \\ to</th>${NAMES.map((n) => `<th>${n}</th>`).join("")}</tr></thead><tbody>` +
+    NAMES.map(
+      (a, i) =>
+        `<tr><th class="l" scope="row">${a}</th>${NAMES.map((b, j) => {
+          const v = PAIRS[SYS][mk][i][j];
+          return `<td style="background:${cell(v)}"><button type="button" data-i="${a}" data-j="${b}" title="${a} to ${b}">${sh(v)}</button></td>`;
+        }).join("")}</tr>`,
+    ).join("") +
+    "</tbody>";
 }
 $("mx").onclick = (e) => {
   const b = e.target.closest("button");
@@ -747,16 +743,6 @@ $("mx").onclick = (e) => {
   top_();
 };
 // ---- choosing
-const GR = [
-  ["Sun"],
-  ["Moho"],
-  ["Eve", "Gilly"],
-  ["Kerbin", "Mun", "Minmus"],
-  ["Duna", "Ike"],
-  ["Dres"],
-  ["Jool", "Laythe", "Vall", "Tylo", "Bop", "Pol"],
-  ["Eeloo"],
-];
 const s2h = (b, v) => {
     const a = hmin(b),
       z = hmax(b),
@@ -771,12 +757,30 @@ const s2h = (b, v) => {
       R = (O[b].R / 1e3) * 0.25;
     return (1000 * Math.log((h + R) / (a + R))) / Math.log((z + R) / (a + R));
   };
+// two stations on one orbit are one place: B goes to another height
+const apart = () => {
+  if (!A.g && A.b == Z.b && A.h == Z.h && A.hi == Z.hi) Z.h = Z.hi = A.h == O[A.b].mid ? O[A.b].lo : O[A.b].mid;
+};
+// everything on this part of the page that lists the bodies, at the start and after a change of the planet system
+function newBodies() {
+  document.querySelectorAll(".chips").forEach(
+    (e) =>
+      (e.innerHTML = GR.map(
+        (g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${O[n].col}"></i>${n}</button>`).join("")}</span>`,
+      ).join("")),
+  );
+  matrix();
+  if (![A, Z].every((s) => O[s.b])) return use(EX[0]());
+  for (const s of [A, Z]) for (const k of ["h", "hi"]) s[k] = Math.min(hmax(s.b), Math.max(hmin(s.b), s[k]));
+  apart();
+  use(now2());
+}
 for (const [k, l] of [
   ["A", "Station A: the ship starts here"],
   ["Z", "Station B: the ship delivers here"],
 ]) {
   $("p" + k).innerHTML =
-    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
+    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}"></div>${[
       ["h", "Height"],
       ["g", "Highest point"],
       ...(k == "Z"
@@ -790,7 +794,7 @@ for (const [k, l] of [
         ([p, l]) =>
           `<div id="f${p + k}"><label class="l" for="${p + k}"><span>${l}</span>: <output id="o${p + k}"></output></label><input type="range" id="${p + k}" ${p == "i" ? 'min="0" max="180" step="0.1"' : p == "u" ? 'min="0" max="355" step="5"' : 'min="0" max="1000" step="any"'}></div>`,
       )
-      .join("")}${k == "A" ? '<div class="seg" id="gsA" style="margin-top:14px"></div>' : ""}`;
+      .join("")}${k == "A" ? '<div class="seg" id="gsA" style="margin-top:14px"></div><div id="lowA" style="margin-top:14px"><p class="l">Your recorded flight went up to B</p><div class="seg" id="glA"></div></div>' : ""}`;
   const S = () => (k == "A" ? A : Z);
   $("p" + k).onclick = (e) => {
     const b = e.target.closest("button");
@@ -803,7 +807,7 @@ for (const [k, l] of [
       A.g = hasGround(n);
       if (A.g && A.b != Z.b) Object.assign(k == "A" ? Z : A, { b: n, h: O[n].lo, hi: O[n].lo });
     }
-    if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[n].mid;
+    apart();
     use(now2());
   };
   for (const p of k == "Z" ? ["h", "g", "i", "u"] : ["h", "g"])
@@ -863,7 +867,21 @@ function sync(skip) {
     (v) => {
       A.g = v == "g" && hasGround(A.b);
       if (A.g && Z.b != A.b) Object.assign(Z, { b: A.b, h: O[A.b].lo, hi: O[A.b].lo });
-      if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[A.b].mid;
+      apart();
+      use(now2());
+    },
+  );
+  // a level, stretched station: only there it makes a difference that the first part of the page does not show
+  $("lowA").hidden = !A.g || !!Z.tilt || Z.h == Z.hi;
+  seg(
+    "glA",
+    [
+      ["0", "Straight"],
+      ["1", "By a low orbit (proposed)"],
+    ],
+    +!!A.low,
+    (v) => {
+      A.low = v == "1";
       use(now2());
     },
   );
@@ -873,7 +891,7 @@ function sync(skip) {
 }
 const now2 = () =>
     A.g
-      ? pad(A.b, [Z.h, Z.hi], Z.tilt, Z.turn)
+      ? pad(A.b, [Z.h, Z.hi], Z.tilt, Z.turn, A.low && Z.h != Z.hi)
       : A.b == Z.b
         ? same(A.b, [A.h, A.hi], [Z.h, Z.hi], Z.tilt, Z.turn)
         : make(A.b, A.h, Z.b, Z.h),
@@ -882,6 +900,7 @@ const now2 = () =>
     () => pad("Kerbin", [150, 150]),
     () => pad("Kerbin", [203, 215], 0.1, 90),
     () => pad("Kerbin", [150, 150], 5),
+    () => pad("Kerbin", [100, 500], 0, 30, true),
     () => make("Mun", 20, "Minmus", 15),
     () => make("Kerbin", 100, "Duna", 60),
     () => make("Kerbin", 100, "Laythe", 70),
@@ -898,6 +917,7 @@ $("ex").innerHTML = [
   "Space Center to a round orbit",
   "Space Center to a real station",
   "Space Center to a tilted orbit",
+  "Space Center to a stretched orbit, by a low orbit",
   "Mun to Minmus",
   "Kerbin to Duna",
   "Kerbin to Laythe",
@@ -931,9 +951,8 @@ function segs() {
   seg(
     "mode",
     [
-      ...(cur.kind == "same" ? [["old", "Before"]] : []),
-      ["ex", "Exact window"],
-      ["new", cur.kind == "pad" ? "Turned path" : "Fuel Used"],
+      ["new", cur.park ? "By the low orbit (proposed)" : cur.kind == "pad" ? "Ideal and today's game" : own1(cur)],
+      ["ex", alone(cur)],
     ],
     mode,
     (v) => {
@@ -949,10 +968,10 @@ function segs() {
 seg(
   "mm",
   [
-    ["g", "Fuel Used"],
-    ["e", "Exact window"],
+    ["ideal", "Ideal"],
+    ["today", "Today's game"],
   ],
-  "g",
+  mk,
   (v) => {
     mk = v;
     matrix();
@@ -1022,15 +1041,16 @@ function tick(n) {
   frame();
   if (playing) requestAnimationFrame(tick);
 }
-matrix();
-use(EX[0]());
+cur = EX[0]();
+document.querySelectorAll(".days").forEach((e) => (e.textContent = DAYS));
+newBodies();
+use(cur);
 let rw = innerWidth;
 addEventListener("resize", () => {
   if (innerWidth == rw) return;
   rw = innerWidth;
+  if (asleep()) return;
   tline();
   frame();
   lists();
 });
-t = RN[0].G + 0.45 * (RN[0].E - RN[0].G);
-frame();

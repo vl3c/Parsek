@@ -228,6 +228,7 @@ namespace Parsek.Tests.Logistics
         {
             Route saved = LoopRoute(cursor: 5);
             saved.LoopAnchorUT = 800.0;
+            saved.CadenceMultiplier = 2;
             saved.DispatchInterval = 600.0;
             Route kept = LoopRoute(cursor: 9);
             RouteRewindClassifier.ResetCycleStateForRewind(kept, 500.0);

@@ -37,7 +37,8 @@ namespace Parsek.Reaim
             ReaimWindowPlanner.ReaimWindowSchedule schedule, CelestialBody launchBody, CelestialBody targetBody,
             double departureUT, double tofSeconds, bool prograde, int usedCandidateIndex,
             bool centreTiltRepinned, ref string arriveDecline, ref LiveShell shell,
-            ref Orbit transferOrbit, ref double arrivalTurnDeg, ref double soiEntryUT, ref double departureTurnDeg)
+            ref Orbit transferOrbit, ref double arrivalTurnDeg, ref double soiEntryUT, ref double departureTurnDeg,
+            double? arriveFixedPsiDeg = null)
         {
             if (!OrbitDepartureTurn.IsSwitchOn)
                 return null;
@@ -70,7 +71,7 @@ namespace Parsek.Reaim
                 plan.ParkingOrbit = ReaimSegmentAssembler.TurnLaunchConic(plan.ParkingOrbit, withTheMoon, axis);
             string decline = TrySolveDepartureTurn(
                 windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
-                usedCandidateIndex, centreTiltRepinned, oneArcDecline == null, exitFixed,
+                usedCandidateIndex, centreTiltRepinned, oneArcDecline == null, exitFixed, arriveFixedPsiDeg,
                 out DepartureTurnSolution turn, out string detail);
             shell.DepartureDecline = decline;
             if (decline != null)
@@ -120,7 +121,7 @@ namespace Parsek.Reaim
         private static string TrySolveDepartureTurn(
             long windowIndex, ReaimMissionPlan plan, CelestialBody launchBody, CelestialBody targetBody,
             double departureUT, double tofSeconds, bool prograde, int usedCandidateIndex,
-            bool centreTiltRepinned, bool oneArcTurnsArrival, bool exitFixed,
+            bool centreTiltRepinned, bool oneArcTurnsArrival, bool exitFixed, double? arriveFixedPsiDeg,
             out DepartureTurnSolution solution, out string detail)
         {
             solution = default(DepartureTurnSolution);
@@ -147,7 +148,7 @@ namespace Parsek.Reaim
             }
             return SolveDepartureTurn(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 exitPos, exitVel, exitFixed, oneArcTurnsArrival, entryPos, entryVel, centreTiltRepinned,
-                arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail);
+                arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail, arriveFixedPsiDeg);
         }
 
         // A recorded leg's body-relative state at one instant, in the synthesizer's .xzy frame.
@@ -197,7 +198,7 @@ namespace Parsek.Reaim
             bool prograde, Vector3d exitPos, Vector3d exitVel, bool exitFixed,
             bool turnArrival, Vector3d entryPos, Vector3d entryVel, bool centreTiltRepinned,
             bool arrivalMayTurn, TransferFoldPolicy fold,
-            out DepartureTurnSolution solution, out string detail)
+            out DepartureTurnSolution solution, out string detail, double? arriveFixedPsiDeg = null)
         {
             var ic = CultureInfo.InvariantCulture;
             solution = default(DepartureTurnSolution);
@@ -235,6 +236,7 @@ namespace Parsek.Reaim
                     TargetPositionAtUT = t => targetOrbit.getRelativePositionAtUT(t).xzy,
                     Solver = ReaimTransferSynthesizer.TransferSolver,
                     ArrivalMayTurn = arrivalMayTurn,
+                    ArriveFixedPsiDeg = arriveFixedPsiDeg,
                     Fold = fold,
                 };
                 OrbitDepartureTurn.Result r = OrbitDepartureTurn.SolveJoint(inputs);

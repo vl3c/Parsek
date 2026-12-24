@@ -2330,11 +2330,11 @@ namespace Parsek.Display
                     // MAP-REAIM-LANDING-LEG-UNTURNED); null for every other member and window.
                     List<OrbitSegment> landingTurnAnchorSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                         recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
-                        out string landingTurnBody);
+                        out TurnedBodies landingTurnBodies);
                     // The same for the launch planet's legs of a window whose departure turned.
                     List<OrbitSegment> launchTurnAnchorSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                         recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
-                        out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody);
+                        out TurnedBodies launchTurnBody);
 
                     // A ship that circles stands at an instant of its recorded burn but is off it: the
                     // circling orbit is its line, so the leg that holds the head is not drawn.
@@ -2430,7 +2430,7 @@ namespace Parsek.Display
                             turnBack = ResolveLegLoopTurnBack(
                                 recordingIndex, currentUT, headUT, committed, loopUnits),
                             anchorSegments = SelectLegAnchorSegments(
-                                landingTurnAnchorSegs, landingTurnBody, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),
+                                landingTurnAnchorSegs, landingTurnBodies, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
                             // the draw for the stitched descent member's seam-entry leg (owned draw,
                             // tracing on). Pure gate; false for every other population.
@@ -2470,7 +2470,7 @@ namespace Parsek.Display
                         // primary's: null for a window whose departure did not turn.
                         List<OrbitSegment> secLaunchTurnSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                             recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
-                            out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies secLaunchTurnBody, secondaryHeadCycle);
+                            out TurnedBodies secLaunchTurnBody, secondaryHeadCycle);
                         for (int li = 0; li < set.legs.Length; li++)
                         {
                             if (li == primaryDrawnLegIndex)
@@ -4070,9 +4070,9 @@ namespace Parsek.Display
                         List<OrbitSegment> memberReaimEffective = null;
                         string memberReaimBody = null;
                         List<OrbitSegment> memberLandingTurnSegs = null;
-                        string memberLandingTurnBody = null;
+                        var memberLandingTurnBodies = default(TurnedBodies);
                         List<OrbitSegment> memberLaunchTurnSegs = null;
-                        var memberLaunchTurnBody = default(Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies);
+                        var memberLaunchTurnBody = default(TurnedBodies);
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
                             && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)
@@ -4083,7 +4083,7 @@ namespace Parsek.Display
                             // (todo MAP-REAIM-LANDING-LEG-UNTURNED).
                             memberLandingTurnSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                                 member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
-                                loopUnits, out memberLandingTurnBody, runCopyCycle);
+                                loopUnits, out memberLandingTurnBodies, runCopyCycle);
                             memberLaunchTurnSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                                 member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
                                 loopUnits, out memberLaunchTurnBody, runCopyCycle);
@@ -4122,7 +4122,7 @@ namespace Parsek.Display
                             // an orbit ends on it (3.8): no seam turn.
                             // Asked of the list the conic anchor brackets the leg with (ApplyHeadLegClips).
                             List<OrbitSegment> legAnchorSegs = SelectLegAnchorSegments(
-                                memberLandingTurnSegs, memberLandingTurnBody,
+                                memberLandingTurnSegs, memberLandingTurnBodies,
                                 memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName);
                             bool legInSpace = DecideLegInSpace(
                                 runWindow, legAnchorSegs ?? member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
@@ -4616,6 +4616,24 @@ namespace Parsek.Display
                     new StayEllipseLogState { RecordingId = recordingId, GroupIndex = -1, Reason = answer.Src },
                     LeglessFallbackFormatter, 5.0);
 
+            /// <summary>The plan with its orbit as the map draws the member's other conics, turned for a
+            /// loop whose whole path is (<see cref="GhostPlaybackLogic.TurnMapTailSegment"/>).</summary>
+            private StayEllipsePlan TurnStayOrbit(GameScenes scene, string recordingId, StayEllipsePlan plan)
+            {
+                CelestialBody body = plan.HasStayOrbit ? ResolveBodyByName(scene, plan.StayOrbit.bodyName) : null;
+                for (int mi = 0; body != null && mi < chainRunMemberTurnBackScratch.Count; mi++)
+                {
+                    Recording member = chainRunMemberScratch[mi].rec;
+                    if (member?.RecordingId != recordingId)
+                        continue;
+                    LoopTurnBack turnBack = chainRunMemberTurnBackScratch[mi];
+                    plan.StayOrbit = GhostPlaybackLogic.TurnMapTailSegment(
+                        member, plan.StayOrbit, turnBack.ReplayOffsetSeconds, body, "stay-ellipse", turnBack);
+                    break;
+                }
+                return plan;
+            }
+
             /// <summary>
             /// Enqueues the head's stay ellipse (3.5) under the recording's stay key, sampling it
             /// only when its key (group, piece, elements hash) changed, and logs <c>Stay ellipse
@@ -4626,6 +4644,7 @@ namespace Parsek.Display
                 StayEllipsePlan plan)
             {
                 if (string.IsNullOrEmpty(recordingId) || group == null || !plan.HasStayOrbit) return;
+                plan = TurnStayOrbit(scene, recordingId, plan);
                 string dictKey = CachedKey(stayEllipseDictKeys, null, recordingId);
                 var key = new StayEllipseKey
                 {

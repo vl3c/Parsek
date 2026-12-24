@@ -443,8 +443,8 @@ namespace Parsek.Logistics
         public RouteIntermediateStopRender IntermediateStopRenderCache;
 
         /// <summary>Runtime-only cache key of <see cref="IntermediateStopRenderCache"/>: the
-        /// backing tree's topology signature plus the stops' recorded dock UTs (and a trimmed
-        /// start's loop start).</summary>
+        /// backing tree's topology signature plus the stops' recorded dock UTs, the loop's
+        /// start and end and the depot it starts at.</summary>
         public string IntermediateStopRenderSignature;
 
         /// <summary>
@@ -679,6 +679,21 @@ namespace Parsek.Logistics
         /// started. Sparse in the codec.</summary>
         public double BackingPhaseAnchorUT = double.NaN;
 
+        /// <summary>The launches of the unit that clock was read from, for the ones that do not leave on its
+        /// step (<c>RouteLadderChain.StampedLaunchUT</c>). Never saved: null after a load until the next
+        /// stamp, and null for a listed unit, whose launches do not carry the clock's numbers.</summary>
+        internal LaunchTimings BackingLaunches;
+
+        /// <summary>
+        /// The UT today's launch timing counts from (<c>Mission.LoopTrueWindowsFromUT</c> of the backing
+        /// mission): the loaded clock for a route whose loop position came from a save, so a run under way
+        /// there is finished on the clock it was started with. NaN once the route runs today's clock
+        /// (<c>RouteOrchestrator.SettleHandOver</c>, every restart of the loop). Never saved: the save's
+        /// cursor clock (<see cref="BackingCadenceSeconds"/>, absent in a save of an earlier release or in
+        /// the middle of a hand-over) says which clock its cursors count.
+        /// </summary>
+        internal double TrueWindowsFromUT = double.NaN;
+
         /// <summary>True when the cursors count a stored clock.</summary>
         internal bool HasBackingClock =>
             !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0
@@ -696,6 +711,7 @@ namespace Parsek.Logistics
         {
             BackingCadenceSeconds = double.NaN;
             BackingPhaseAnchorUT = double.NaN;
+            BackingLaunches = null;
         }
 
         /// <summary>
@@ -769,6 +785,13 @@ namespace Parsek.Logistics
         /// <summary>True when the route stores an announced next ladder launch.</summary>
         internal bool HasLadderNext => IsValidLadderPoint(LadderNextCycle, LadderNextUT, LadderNextRung, false);
 
+        /// <summary>True when the cursors count a launch chain, or wait for its first launch.</summary>
+        internal bool CountsLaunchChain => HasLadderBase || HasLadderNext;
+
+        /// <summary>True when the route counted a launch chain until its cursors were reset, as a rewind does
+        /// before it reads what the save's cursors count. Not saved.</summary>
+        internal bool ForgotLaunchChain { get; private set; }
+
         /// <summary>True for a stored ladder point: cycle at least 0, a finite UT, a rung a
         /// launch can be on (or 0 where a virtual point is allowed). Pure.</summary>
         internal static bool IsValidLadderPoint(long cycle, double ut, byte rung, bool allowVirtual)
@@ -802,6 +825,7 @@ namespace Parsek.Logistics
                 ClearLadderBase();
                 return;
             }
+            ForgotLaunchChain = false;
             LadderBaseCycle = from.LadderBaseCycle;
             LadderBaseUT = from.LadderBaseUT;
             LadderBaseRung = from.LadderBaseRung;
@@ -822,6 +846,7 @@ namespace Parsek.Logistics
         /// or now count another clock).</summary>
         internal void ClearLadderBase()
         {
+            ForgotLaunchChain |= CountsLaunchChain;
             LadderBaseCycle = -1;
             LadderBaseUT = double.NaN;
             LadderBaseRung = 0;

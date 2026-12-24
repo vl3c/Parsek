@@ -38,6 +38,9 @@ namespace Parsek
         /// <summary>True when this is a supply route's station ladder schedule.</summary>
         internal bool IsStationLadder => ladder != null;
 
+        /// <summary>The grid a run that is flown turned leaves on; null for every other.</summary>
+        internal ITurnedLaunchGrid LadderGrid => ladder?.Overhead;
+
         /// <summary>The absolute cycle of the chain's first launch (the base launch, or the
         /// first launch after a virtual base). 0 for every other schedule.</summary>
         internal long LadderFirstCycle => ladder != null ? ladderFirstCycle : 0;
@@ -81,9 +84,10 @@ namespace Parsek
         internal MissionRelaunchSchedule(
             StationLadderInput ladderInput, double floorUT, double minSpacingSeconds,
             StationLadderBase ladderBase, IReadOnlyList<StationCommittedLaunch> committed,
-            double buildUT = double.NaN)
+            double buildUT = double.NaN, StayCuts stayCuts = null)
         {
             ladder = ladderInput;
+            this.stayCuts = stayCuts;
             ladderBuildUT = buildUT;
             ut0 = ladderInput != null ? ladderInput.OriginGridUT0 : double.NaN;
             anchorPeriod = ladderInput != null ? ladderInput.OriginPeriodSeconds : double.NaN;
@@ -127,6 +131,7 @@ namespace Parsek
                 if (interval < minInterval) minInterval = interval;
                 if (interval > maxInterval) maxInterval = interval;
             }
+            GapsMeasured = !double.IsPositiveInfinity(minInterval);
             MinIntervalSeconds = double.IsPositiveInfinity(minInterval) ? anchorPeriod : minInterval;
             MaxIntervalSeconds = double.IsNegativeInfinity(maxInterval) ? anchorPeriod : maxInterval;
             AverageIntervalSeconds = ladderLaunches.Count >= 2
@@ -179,14 +184,16 @@ namespace Parsek
         {
             if (ladderLaunches.Count == 0 || LadderIsParked)
                 return false;
-            if (ladderLaunches.Count >= StationLadder.MaxLaunchesFromBase)
+            // Only a route re-bases its chain; a player's loop counts from its anchor for good.
+            int cap = ladder.DestinationPid != 0u ? StationLadder.MaxLaunchesFromBase : MissionPeriodicity.MaxScheduleSteps;
+            if (ladderLaunches.Count >= cap)
             {
                 if (!ladderCapWarned)
                 {
                     ladderCapWarned = true;
                     ParsekLog.Warn("MissionPeriodicity",
                         $"station ladder: mission={ladder.Tag} reached " +
-                        $"{StationLadder.MaxLaunchesFromBase.ToString(CultureInfo.InvariantCulture)} launches " +
+                        $"{cap.ToString(CultureInfo.InvariantCulture)} launches " +
                         "from its base in one build; parking at the last launch until the route re-bases");
                 }
                 return false;
@@ -297,8 +304,8 @@ namespace Parsek
             return true;
         }
 
-        // The launch of a run from the ground: the first pass of the station over the turned meeting
-        // point (StationOverhead) at or after the due time that is close enough in time and place.
+        // The launch of a run that is flown turned (ITurnedLaunchGrid): the first one at or after the
+        // due time at which what it meets, a station or the planet's moon, is close enough to its place.
         // Every pass is flown as recorded, so there is nothing else to choose. With none in a
         // stretch the chain parks: the run leaves its launch site for no other reason.
         private bool LadderResolveOverhead(long cycle, double due, double searchFrom, double afterUT)
@@ -321,16 +328,17 @@ namespace Parsek
                 var ic = CultureInfo.InvariantCulture;
                 ParsekLog.InfoRateLimited("MissionPeriodicity", "station-overhead." + ladder.Tag,
                     $"station overhead: mission={ladder.Tag} cycle={cycle.ToString(ic)} due={due.ToString("F2", ic)} no launch: " +
-                    $"the station passes too far off [{ladder.Overhead}]; searched again from {ladderSearchFromUT.ToString("F2", ic)}", 60.0);
+                    $"what it flies to is too far off [{ladder.Overhead}]; searched again from {ladderSearchFromUT.ToString("F2", ic)}", 60.0);
             }
             return false;
         }
 
         private const long OverheadStepsPerSearch = 4096;
 
-        /// <summary>True when every launch flies the whole recorded flight turned with the planet
-        /// (<see cref="StationOverhead"/>), so its orbits are drawn turned too.</summary>
-        internal bool TurnsWithGround => ladder?.Overhead != null;
+        /// <summary>How each body draws a schedule whose every launch flies the whole recorded flight
+        /// turned (<see cref="ITurnedLaunchGrid"/>), so its orbits are drawn turned too; null when the
+        /// launches do not turn.</summary>
+        internal LoopPathTurn PathTurn => ladder?.Overhead?.PathTurn;
 
         // Searches on for a parked chain once the clock is where its last search ended: one
         // stretch per call, so no frame pays for more than one search.
@@ -514,10 +522,11 @@ namespace Parsek
 
         // True when every strict station is inside its tolerance at step k of a grid with a first leg
         // `firstLegSeconds` longer than recorded and the later waits; with `firstLeg` only those no
-        // later wait moves are asked, with `laterOnly` only the others.
+        // later wait moves are asked, with `laterOnly` only the others. A launch `announced` before
+        // keeps its time inside the whole tolerance.
         private bool LadderStrictWithin(
             StationLadderGrid grid, long k, double firstLegSeconds, long[] later, bool firstLeg = false,
-            bool laterOnly = false, LadderCircling back = null)
+            bool laterOnly = false, LadderCircling back = null, bool announced = false)
         {
             StationLadderStrict[] strict = ladder.Strict;
             for (int j = 0; j < strict.Length; j++)
@@ -526,7 +535,8 @@ namespace Parsek
                     continue;
                 ladderProbes++;
                 double err = LadderStrictError(grid, k, firstLegSeconds, later, strict[j], back);
-                if (double.IsNaN(err) || Math.Abs(err) > strict[j].ToleranceSeconds)
+                if (!(err <= strict[j].ToleranceSeconds)
+                    || !(-err <= (announced ? strict[j].ToleranceSeconds : strict[j].LateLimitSeconds)))
                     return false;
             }
             return true;
@@ -803,7 +813,7 @@ namespace Parsek
                     return noCircling;
             }
             double firstLeg = LadderFirstLegSeconds(laps, circling);
-            if (!onD && !LadderStrictWithin(grid, kNew, firstLeg, null, firstLeg: true))
+            if (!onD && !LadderStrictWithin(grid, kNew, firstLeg, null, firstLeg: true, announced: true))
                 return "a strict station is out of tolerance under the new reading";
             long[] later = null;
             LadderCircling back = null;
@@ -814,7 +824,7 @@ namespace Parsek
                 if (announcedBack != null)
                     back = LadderRetimeCirclingBack(announcedBack, grid, kNew, firstLeg, later);
                 if (announcedBack != null && back == null
-                    || !LadderStrictWithin(grid, kNew, firstLeg, later, back: back))
+                    || !LadderStrictWithin(grid, kNew, firstLeg, later, back: back, announced: true))
                 {
                     back = null;
                     if (LadderSearchLeg(grid, kNew, firstLeg, out long[] again, out LadderCircling againBack))
@@ -923,7 +933,7 @@ namespace Parsek
                     shift += launch.LaterSteps[i] * ladder.Later[i].LapSeconds;
             if (launch.CirclingBack != null && eventUT >= launch.CirclingBack.AtUT)
                 shift += launch.CirclingBack.Seconds;
-            return shift;
+            return shift - StayCutSecondsBefore(eventUT);
         }
 
         private static bool IsPastPlace(double eventUT, double endUT, double holdUT)

@@ -724,15 +724,13 @@ namespace Parsek.Tests
             // launch body used to be ANY surface-class body ahead of the orbit fallback, so the Tylo
             // Approach pass at the end of a mission that starts in orbit around Vall made Tylo the
             // "launch moon". The launch body is the earliest included segment's: Vall.
-            // Rule 2 still emits Rotation(Tylo): the Approach arc is body-fixed and Tylo has an
-            // inertial orbit segment in the set, so its hand-off needs Tylo's spin; Tylo is tidally
-            // locked, so that rotation shares Orbital(Tylo)'s period and costs no extra window.
+            // Rule 2 emits no Rotation(Tylo): the ship only passes low over Tylo and never meets its
+            // ground, so its samples there turn back with its orbits (IsOnlyPassedLow).
             var ex = Extract(VallTyloFixtureTree(), VallTyloFake());
 
             Assert.Equal("Vall", ex.LaunchBodyName);
             Assert.Equal(Support.Supported, ex.Support);
             Assert.Equal(
-                "Rotation(Tylo) P=211926.35802123015 off=281895.72370359674; " +
                 "Orbital(Tylo) same-parent P=211926.35802123015 off=261721.52454873547; " +
                 "Orbital(Vall) same-parent P=105962.08889392365 off=10191.436996493489",
                 string.Join("; ", ex.Constraints.Select(c => c.ToString())));
@@ -746,18 +744,37 @@ namespace Parsek.Tests
                     "(first orbit Vall off=2.6199999414384365, first surface Tylo off=281895.72370359674)"));
             Assert.Contains(logLines, l => l.Contains("[MissionPeriodicity]")
                 && l.Contains("ExtractConstraints: tree=t members=3 launchBody=Vall ut0=28896849.902240183 " +
-                    "support=Supported constraints=3 [Rotation(Tylo) P=211926.35802123015 off=281895.72370359674; " +
+                    "support=Supported constraints=2 [" +
                     "Orbital(Tylo) same-parent P=211926.35802123015 off=261721.52454873547; " +
                     "Orbital(Vall) same-parent P=105962.08889392365 off=10191.436996493489]"));
             Assert.DoesNotContain(logLines, l => l.Contains("launchMoon=Tylo"));
+        }
+
+        [Theory]
+        [InlineData("Sub-orbital", "Rotation(Vall)")]
+        [InlineData("Orbiting", "")]
+        public void Extract_TakeOffFromHighGround_WaitsForItsGround(string startSituation, string constraint)
+        {
+            // Off high ground of a body without air the recording has no surface section.
+            var up = new Recording
+            {
+                RecordingId = "up", VesselName = "V", StartBodyName = "Vall", SegmentBodyName = "Vall",
+                StartSituation = startSituation, TerminalStateValue = TerminalState.Orbiting,
+                ExplicitStartUT = 1000, ExplicitEndUT = 5000
+            };
+            up.TrackSections.Add(AbsoluteSection(SegmentEnvironment.Approach, 1000, 1200, "Vall"));
+            AddCheckpoint(up, 1200, 5000, "Vall");
+
+            var ex = Extract(TreeOf("t", up), VallTyloFake());
+
+            Assert.Equal(constraint, string.Join("; ", ex.Constraints.Select(c => c.ToString().Split(' ')[0])));
         }
 
         [Fact]
         public void Build_VallOrbitStartThenTyloApproach_LocksOnTyloWithVallInTolerance()
         {
             // Guards the V43M phase-lock decision after the launch-body fix: Orbital(Tylo) dominates
-            // (the longer orbit), Rotation(Tylo) collapses with it (same period), and Vall sits at
-            // ~2 s of the 2:1 resonance, so the fixed cadence is one Tylo period within tolerance.
+            // (the longer orbit) and Vall sits at ~2 s of the 2:1 resonance, so the fixed cadence is one Tylo period within tolerance.
             // Under the shipped Loose landing alignment the zero-drift schedule anchors on
             // Orbital(Vall) (the tightest duty cycle) and still flies within tolerance.
             var tree = VallTyloFixtureTree();
@@ -2210,12 +2227,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Build_ReaimWithStationAndLanding_Tight_FailsClosedWithAmber()
+        public void Build_ReaimWithStationAndLanding_Tight_KeepsTheStationWithAmber()
         {
             // The tolerance-miss polarity of the joint wiring: under Tight (0.25 deg -> 45.5s)
             // the same geometry's lattice needs thousands of whole station periods (past the 64
-            // budget), so the joint solve declines - hold zero, the unit carries the amber
-            // naming the miss, and the transition logs SET once. Never a silent partial
+            // budget), so the joint solve declines - the station alone is held for, the unit carries the
+            // amber naming the miss, and the transition logs SET once. Never a silent partial
             // alignment.
             var tree = ReaimStationTree(withDunaLanding: true);
             var committed = new List<Recording>(tree.Recordings.Values);
@@ -2226,8 +2243,9 @@ namespace Parsek.Tests
                 TransitedBodyRotationMode.Tight);
 
             Assert.True(set.TryGetUnitForMember(0, out var unit));
-            Assert.True(unit.IsReaim); // the transfer still re-aims; only the arrival is faithful
-            Assert.Equal(0.0, unit.ArrivalHoldSeconds);
+            Assert.True(unit.IsReaim);
+            Assert.InRange(unit.ArrivalHoldSeconds, 1e-9, StationPeriod);
+            Assert.Equal(StationPeriod, unit.ArrivalAlignPeriodSeconds, 9);
             Assert.True(double.IsNaN(unit.ArrivalJointSecondaryPeriodSeconds));
             Assert.NotNull(unit.ArrivalAmberReason);
             Assert.Contains("misses tolerance", unit.ArrivalAmberReason);

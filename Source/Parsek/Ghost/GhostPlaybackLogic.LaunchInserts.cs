@@ -12,7 +12,8 @@ namespace Parsek
         /// <summary>The recorded instant the clock waits at (<see cref="Holds"/>), or the start of
         /// the recorded lap it repeats.</summary>
         public double AtUT;
-        /// <summary>The seconds added, a whole number of laps.</summary>
+        /// <summary>The seconds added: a whole number of laps where the ship goes round. A wait on
+        /// an open path (<see cref="Holds"/>, no lap) may be any length.</summary>
         public double Seconds;
         /// <summary>The lap repeated, or flown on round while the clock waits.</summary>
         public double LapSeconds;

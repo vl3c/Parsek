@@ -59,18 +59,23 @@ namespace Parsek.Reaim
     // reads which end leads, and how the ship is held through the samples the window does not draw (the
     // burn round the Sun, a course correction), from the recording: a ship held as recorded against its
     // path is right on the turned and the solved orbits too.
+    //
+    // TOUR (docs/dev/plans/plan-slingshot-missions.md): a launch of a flight past several planets has more than
+    // one such stretch. Its window names the recorded stretches flown near a planet (LaunchCutClock.TurnAt)
+    // where a launch side names one; between them it has the aimed arcs alone.
     internal sealed class ReaimedTrajectory : IPlaybackTrajectory, IBorrowedPayloadStart
     {
         private readonly IPlaybackTrajectory inner;
         private readonly List<OrbitSegment> segments;
         private readonly List<PartEvent> partEventsOverride; // re-timed in-capture events (FIX #2), or null => delegate
         private readonly double arrivalTurnDeg;         // orbit-arrival turn (0 => terminal LAN delegated)
-        private readonly string arrivalTurnTargetBody;
+        private readonly TurnedBodies arrivalTurnBodies;
         private readonly double spanStartUT;
         private readonly double spanEndUT;
-        // The target body whose recorded post-arrival Absolute sections a landing-turned window names
-        // (null on every other window), and the recorded SOI arrival they start from.
-        private readonly string landingTurnBody;
+        /// <summary>The bodies of a landing-turned window whose recorded post-arrival Absolute sections the
+        /// window names; none on every other window.</summary>
+        internal readonly TurnedBodies LandingTurnBodies;
+        // The recorded SOI arrival they start from.
         private readonly double landingTurnArrivalUT;
         // The recorded SOI exit when the wrapped recording has data before it (NaN otherwise), and
         // whether this window's launch-side conics are turned off the recorded ones.
@@ -80,6 +85,8 @@ namespace Parsek.Reaim
         // The end of the burn a kept first leg is aimed from (NaN: none) and KeptFirstLeg.ThrustTurn there.
         private readonly double aimedBurnUT;
         private readonly Quaternion aimedBurnTurn;
+        private readonly LaunchCutClock tour; // the turns of a tour's launch, null on every other window
+        private readonly double terminalInclination = double.NaN, terminalLan, terminalArgPe; // a tour's, NaN: as recorded
         private static readonly List<TrajectoryPoint> EmptyPoints = new List<TrajectoryPoint>();
         private static readonly List<TrackSection> EmptySections = new List<TrackSection>();
         private static readonly List<FlagEvent> EmptyFlagEvents = new List<FlagEvent>();
@@ -113,21 +120,21 @@ namespace Parsek.Reaim
         /// <summary>
         /// Overload for the orbit-arrival turn (<see cref="OrbitArrivalTurn"/>): on a turned window the
         /// recorded arrival chain was turned by <paramref name="arrivalTurnDeg"/> about
-        /// <paramref name="arrivalTurnTargetBody"/>'s spin axis, and an orbit arrival ENDS on that
+        /// <paramref name="arrivalTurnBodies"/>'s spin axis, and an orbit arrival ENDS on that
         /// orbit, so the terminal orbit LAN is handed out turned by the same angle (only when the
         /// terminal orbit is about that body). 0 / null keeps the delegated LAN.
         /// </summary>
         internal ReaimedTrajectory(
             IPlaybackTrajectory inner, List<OrbitSegment> assembledSegments, List<PartEvent> retimedPartEvents,
-            double arrivalTurnDeg, string arrivalTurnTargetBody)
-            : this(inner, assembledSegments, retimedPartEvents, arrivalTurnDeg, arrivalTurnTargetBody,
-                null, double.NaN)
+            double arrivalTurnDeg, TurnedBodies arrivalTurnBodies)
+            : this(inner, assembledSegments, retimedPartEvents, arrivalTurnDeg, arrivalTurnBodies,
+                default(TurnedBodies), double.NaN)
         {
         }
 
         /// <summary>
-        /// Overload for a landing-turned window: <paramref name="landingTurnBody"/> (the target body,
-        /// or null on every other window) names the wrapped recording's Absolute sections on that body
+        /// Overload for a landing-turned window: <paramref name="landingTurnBodies"/> (the target and the
+        /// moon of it the flight ends at, or none on every other window) names the wrapped recording's Absolute sections on that body
         /// starting at or after <paramref name="recordedArrivalUT"/>
         /// (<see cref="TryFindLandingTurnSection"/>). <paramref name="recordedSoiExitUT"/> is where
         /// the launch side ends (<see cref="DrawnSourceAt"/>; NaN: the window borrows no launch) and
@@ -136,18 +143,18 @@ namespace Parsek.Reaim
         /// </summary>
         internal ReaimedTrajectory(
             IPlaybackTrajectory inner, List<OrbitSegment> assembledSegments, List<PartEvent> retimedPartEvents,
-            double arrivalTurnDeg, string arrivalTurnTargetBody,
-            string landingTurnBody, double recordedArrivalUT,
+            double arrivalTurnDeg, TurnedBodies arrivalTurnBodies,
+            TurnedBodies landingTurnBodies, double recordedArrivalUT,
             double recordedSoiExitUT = double.NaN, double departureTurnDeg = 0.0,
             double aimedBurnUT = double.NaN, Quaternion aimedBurnTurn = default(Quaternion))
         {
             this.departureTurnDeg = departureTurnDeg;
             this.aimedBurnUT = aimedBurnUT;
             this.aimedBurnTurn = aimedBurnTurn;
-            this.landingTurnBody = string.IsNullOrEmpty(landingTurnBody) ? null : landingTurnBody;
+            LandingTurnBodies = landingTurnBodies;
             this.landingTurnArrivalUT = recordedArrivalUT;
             this.arrivalTurnDeg = arrivalTurnDeg;
-            this.arrivalTurnTargetBody = arrivalTurnTargetBody;
+            this.arrivalTurnBodies = arrivalTurnBodies;
             this.inner = inner;
             this.segments = assembledSegments ?? new List<OrbitSegment>();
             this.partEventsOverride = retimedPartEvents;
@@ -168,6 +175,31 @@ namespace Parsek.Reaim
                 launchSideTurned = departureTurnDeg != 0.0;
                 if (recordedStartUT < spanStartUT)
                     spanStartUT = recordedStartUT;
+            }
+        }
+
+        /// <summary>
+        /// Overload for one recording of a launch of a tour: <paramref name="turns"/> say where the recording's own
+        /// samples are drawn, <paramref name="segments"/> are its orbits near the planets, turned, and the aimed arcs.
+        /// </summary>
+        internal ReaimedTrajectory(IPlaybackTrajectory inner, LaunchCutClock turns, List<OrbitSegment> segments,
+            List<PartEvent> events, double startUT, double endUT)
+        {
+            this.inner = inner;
+            this.segments = segments;
+            partEventsOverride = events;
+            tour = turns;
+            spanStartUT = startUT;
+            spanEndUT = endUT;
+            aimedBurnUT = double.NaN;
+            landingTurnArrivalUT = double.NaN;
+            LaunchSideTurn atEnd = turns.TurnAt(endUT);
+            if (atEnd != null && !string.IsNullOrEmpty(inner.TerminalOrbitBody))
+            {
+                terminalInclination = inner.TerminalOrbitInclination;
+                terminalLan = inner.TerminalOrbitLAN;
+                terminalArgPe = inner.TerminalOrbitArgumentOfPeriapsis;
+                atEnd.Whole.TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
             }
         }
 
@@ -223,13 +255,13 @@ namespace Parsek.Reaim
         /// </summary>
         internal static List<TrackSection> SampledSectionsOf(IPlaybackTrajectory traj)
         {
-            if (!(traj is ReaimedTrajectory window) || double.IsNaN(window.launchSideEndUT)
+            if (!(traj is ReaimedTrajectory window) || (double.IsNaN(window.launchSideEndUT) && window.tour == null)
                 || window.inner.TrackSections == null)
                 return traj?.TrackSections;
             var sampled = new List<TrackSection>();
             foreach (TrackSection section in window.inner.TrackSections)
                 if (section.referenceFrame != ReferenceFrame.OrbitalCheckpoint
-                    && section.startUT < window.launchSideEndUT)
+                    && window.IsOnBorrowedStretch(section.startUT))
                     sampled.Add(section);
             return sampled;
         }
@@ -240,14 +272,14 @@ namespace Parsek.Reaim
         /// keep the look they have. Pure.
         /// </summary>
         internal static ReaimedTrajectory AttitudeWindowOf(IPlaybackTrajectory traj)
-            => traj is ReaimedTrajectory window && window.landingTurnBody != null
+            => traj is ReaimedTrajectory window && (!window.LandingTurnBodies.IsNone || window.tour != null)
                 && window.inner?.TrackSections != null && window.inner.TrackSections.Count > 0 ? window : null;
 
         /// <summary>True when the window can place the ghost on the samples of
         /// <paramref name="section"/>, one of <see cref="Inner"/>'s: on the launch side, or named after the
         /// arrival. The others are recorded on a path the window does not fly. Pure.</summary>
         internal bool PlacesOnSamplesOf(TrackSection section)
-            => section.startUT < launchSideEndUT || IsLandingTurnSection(section, landingTurnBody, landingTurnArrivalUT);
+            => IsOnBorrowedStretch(section.startUT) || IsLandingTurnSection(section, LandingTurnBodies, landingTurnArrivalUT);
 
         /// <summary>The burn the window was aimed from: its recorded end and the turn of its push in the
         /// ship's orbital frame (<see cref="KeptFirstLeg.ThrustTurn"/>). False on every other window. Pure.</summary>
@@ -258,9 +290,12 @@ namespace Parsek.Reaim
             return !double.IsNaN(aimedBurnUT);
         }
 
+        // The launch side, or, on a tour, near any of its planets.
+        private bool IsOnBorrowedStretch(double ut) => tour != null ? tour.TurnAt(ut) != null : ut < launchSideEndUT;
+
         private bool DrawsRecordedLaunchAt(double ut)
         {
-            if (!(ut < launchSideEndUT))
+            if (!IsOnBorrowedStretch(ut))
                 return false;
             // The positioner's own coverage rule (PositionFromOrbitCore).
             for (int i = 0; i < segments.Count; i++)
@@ -280,15 +315,11 @@ namespace Parsek.Reaim
         bool IBorrowedPayloadStart.TryGetBorrowedPayloadStartUT(out double startUT)
         {
             startUT = double.NaN;
-            if (double.IsNaN(launchSideEndUT))
+            if (double.IsNaN(launchSideEndUT) && tour == null)
                 return false;
             startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(inner);
-            return startUT < launchSideEndUT;
+            return IsOnBorrowedStretch(startUT);
         }
-
-        /// <summary>The target body of a landing-turned window, whose recorded post-arrival
-        /// sections the window names; null on every other window.</summary>
-        internal string LandingTurnBody => landingTurnBody;
 
         /// <summary>The two turns that tell one window of a recording from another for a cache that holds
         /// per-window attitudes: two launches in flight at once are two trajectories of one recording id.</summary>
@@ -305,11 +336,11 @@ namespace Parsek.Reaim
         internal bool TryFindLandingTurnSection(double ut, out int innerSectionIndex)
         {
             innerSectionIndex = -1;
-            if (landingTurnBody == null || inner == null)
+            if (LandingTurnBodies.IsNone || inner == null)
                 return false;
             List<TrackSection> sections = inner.TrackSections;
             int idx = TrajectoryMath.FindTrackSectionForUT(sections, ut);
-            if (idx < 0 || !IsLandingTurnSection(sections[idx], landingTurnBody, landingTurnArrivalUT))
+            if (idx < 0 || !IsLandingTurnSection(sections[idx], LandingTurnBodies, landingTurnArrivalUT))
                 return false;
             innerSectionIndex = idx;
             return true;
@@ -317,20 +348,20 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// Whether <paramref name="section"/> is one a landing-turned window names: an Absolute
-        /// section with samples on <paramref name="targetBody"/> that starts at or after the recorded
+        /// section with samples on one of <paramref name="bodies"/> that starts at or after the recorded
         /// SOI arrival <paramref name="recordedArrivalUT"/> (the same 1 s slack the arrival chain's
         /// segments take, <c>ReaimSegmentAssembler.ReplaceHeliocentricLeg</c>). An orbit checkpoint
         /// is never named: the window's assembled segments carry it, turned. Pure.
         /// </summary>
-        internal static bool IsLandingTurnSection(TrackSection section, string targetBody, double recordedArrivalUT)
+        internal static bool IsLandingTurnSection(TrackSection section, TurnedBodies bodies, double recordedArrivalUT)
         {
-            if (string.IsNullOrEmpty(targetBody)
+            if (bodies.IsNone
                 || section.referenceFrame != ReferenceFrame.Absolute
                 || section.frames == null || section.frames.Count == 0
                 || double.IsNaN(recordedArrivalUT)
                 || section.startUT < recordedArrivalUT - 1.0)
                 return false;
-            return string.Equals(section.frames[0].bodyName, targetBody, System.StringComparison.Ordinal);
+            return bodies.Covers(section.frames[0].bodyName);
         }
 
         // === Re-aimed trajectory shape (overridden) ===
@@ -366,15 +397,19 @@ namespace Parsek.Reaim
         public bool IsDebris => inner.IsDebris;
         public string ParentAnchorRecordingId => inner.ParentAnchorRecordingId;
         public int LoopSyncParentIdx => inner.LoopSyncParentIdx;
+        public string StartSituation => inner.StartSituation;
         public string TerminalOrbitBody => inner.TerminalOrbitBody;
         public double TerminalOrbitSemiMajorAxis => inner.TerminalOrbitSemiMajorAxis;
         public double TerminalOrbitEccentricity => inner.TerminalOrbitEccentricity;
-        public double TerminalOrbitInclination => inner.TerminalOrbitInclination;
-        public double TerminalOrbitLAN => arrivalTurnDeg == 0.0
+        public double TerminalOrbitInclination
+            => double.IsNaN(terminalInclination) ? inner.TerminalOrbitInclination : terminalInclination;
+        public double TerminalOrbitLAN => !double.IsNaN(terminalInclination) ? terminalLan
+            : arrivalTurnDeg == 0.0
             ? inner.TerminalOrbitLAN
             : OrbitArrivalTurn.TurnTerminalLan(
-                inner.TerminalOrbitLAN, inner.TerminalOrbitBody, arrivalTurnTargetBody, arrivalTurnDeg);
-        public double TerminalOrbitArgumentOfPeriapsis => inner.TerminalOrbitArgumentOfPeriapsis;
+                inner.TerminalOrbitLAN, inner.TerminalOrbitBody, arrivalTurnBodies, arrivalTurnDeg);
+        public double TerminalOrbitArgumentOfPeriapsis
+            => double.IsNaN(terminalInclination) ? inner.TerminalOrbitArgumentOfPeriapsis : terminalArgPe;
         public double TerminalOrbitMeanAnomalyAtEpoch => inner.TerminalOrbitMeanAnomalyAtEpoch;
         public double TerminalOrbitEpoch => inner.TerminalOrbitEpoch;
         public RecordingEndpointPhase EndpointPhase => inner.EndpointPhase;

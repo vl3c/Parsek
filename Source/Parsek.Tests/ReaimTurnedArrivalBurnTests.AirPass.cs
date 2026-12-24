@@ -34,10 +34,10 @@ namespace Parsek.Tests
             => f == AirFlight.LandsLater || f == AirFlight.ParkThenPassLandsLater || f >= AirFlight.ParkThenLands && f <= AirFlight.AirlessBurnOnThenLands;
 
         private void Fly(AirFlight flight, bool cut, double parkRevs = 3.3, Action<List<Recording>> mutate = null,
-            double flightTimeOfHohmann = double.NaN)
+            double flightTimeOfHohmann = double.NaN, string to = null)
         {
             StandUpTheBodies();
-            string target = flight >= AirFlight.AirlessParkThenLands ? "Dres" : "Duna";
+            string target = to ?? (flight >= AirFlight.AirlessParkThenLands ? "Dres" : "Duna");
             var opt = new MoonLaunchFixture.Options
             {
                 Moon = "Mun", Target = target, TargetGroundAtZeroDeg = GroundAtZero[target], StartFrom = MoonLaunchFixture.Start.MoonOrbit, KerbinParkRevs = 4.3,
@@ -78,9 +78,19 @@ namespace Parsek.Tests
             logLines.Clear();
             var mission = new Mission("m-air", tree.Id, "Aerocapture")
             { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
-            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), TransitedBodyRotationMode.Loose, false,
-                out GhostPlaybackLogic.LoopUnit built));
+            GhostPlaybackLogic.LoopUnit built;
+            // On the true windows this landing's wait needs all six revolutions, so nothing is cut: on whole days
+            // it has the cut parking orbit these tests are about.
+            MissionLoopUnitBuilder.KeepsWholeDaysForTesting = flight == AirFlight.ParkThenLands;
+            try
+            {
+                Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
+                    new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), TransitedBodyRotationMode.Loose, false, out built));
+            }
+            finally
+            {
+                MissionLoopUnitBuilder.KeepsWholeDaysForTesting = false;
+            }
             foreach (string l in logLines.Where(l => l.Contains("[Reaim]"))) output.WriteLine(l);
             foreach (Recording r in committed)
                 output.WriteLine(string.Format(IC, "row {0} {1:F0}..{2:F0} segs=[{3}] sections=[{4}] end={5}", r.RecordingId,
@@ -115,7 +125,7 @@ namespace Parsek.Tests
             ParsekFlightPlaybackHost.SubstituteLaterPieces(unit, live, list);
             var state = new GhostPlaybackState();
             GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(
-                new LoopTurnBackBodiesCache(), index, all, set), live, ReaimedPieceTrajectory.TurnedConicBodyOf(list[index]));
+                new LoopTurnBackBodiesCache(), index, all, set), live, ReaimedPieceTrajectory.TurnedConicBodiesOf(list[index]));
             state.launchCut = unit.LaunchCutForCycle(window);
             var lane = new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own) { cachedLoopUnits = set };
             Assert.True(new ParsekFlightGhostPositioner(null, lane).TryResolvePlaybackWorldPosition(
@@ -228,7 +238,7 @@ namespace Parsek.Tests
                     Recording member = u.Committed[index];
                     double liveAir = LiveAt(k, Math.Min(FirstAirUT + 1.0, chain.EndUT - 1.0));
                     List<OrbitSegment> map = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
-                        index, member.RecordingId, member.OrbitSegments, liveAir, set, out string _) ?? member.OrbitSegments;
+                        index, member.RecordingId, member.OrbitSegments, liveAir, set, out TurnedBodies _) ?? member.OrbitSegments;
                     foreach (OrbitSegment recorded in member.OrbitSegments.Where(s => s.bodyName == target.bodyName))
                     {
                         OrbitSegment shown = map.Single(s => s.bodyName == target.bodyName && s.startUT == recorded.startUT);
@@ -398,17 +408,19 @@ namespace Parsek.Tests
         }
 
         // Where the aimed Sun arc ends against where the ship stands when the clock lets it in, both seen
-        // from the planet at the instant the clock reaches the edge.
+        // from the planet at the instant the ship reaches the edge: when the clock does, or as much later as
+        // the arc is aimed to arrive.
         private double GapAtTheEdge(long window)
         {
             List<OrbitSegment> segs = Assert.IsType<ReaimedTrajectory>(ReaimPlaybackResolver.Shared.ResolveForFrame(
                 unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec, u.Plan, u.Schedule, window, out long _)).OrbitSegments;
             OrbitSegment sun = segs.Last(s => s.bodyName == "Sun"), arrival = segs.First(s => s.bodyName == chain.Opt.Target);
-            double arr = u.Plan.RecordedArrivalUT, live = LiveAt(window, arr - 1e-3);
+            double arr = u.Plan.RecordedArrivalUT, later = unit.ArrivalTurnSource?.ArrivesLaterSeconds(window) ?? 0.0;
+            double live = LiveAt(window, arr - 2.0) + 2.0 - 1e-3 + later;
             CelestialBody body = stock[chain.Opt.Target], star = stock["Sun"];
             StandAt(live);
             Vector3d planet = body.orbitDriver.orbit.getPositionAtUT(live) - star.position;
-            return (OnOrbit(star, sun, arr - 1e-3) - planet - OnOrbit(body, arrival, arr)).magnitude;
+            return (OnOrbit(star, sun, arr - 1e-3 + later) - planet - OnOrbit(body, arrival, arr)).magnitude;
         }
     }
 }

@@ -1002,7 +1002,12 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     planet's leg, and at 10000x the first frame there can be hundreds of seconds into the wait; read then,
     the planet has moved on from the ship's last place around the Sun, and a clean crossing read
     `verdict=jump ratio=0.0616` (V3L2 `2026-12-22_2233`). A ship that waits on the OUTER orbit is left
-    behind by its planet for real, and still reads the jump.
+    behind by its planet for real, and still reads the jump. A re-aimed landing that ARRIVES LATER
+    (`parsek-missions-design.md`, "Arrives later") does not wait: it flies on round the Sun on a lead over
+    the loop's clock. Its sample is taken on the clock (`SeamCrossingTracker.OnStandingClock`: the head is
+    the clock's, `LeadSeconds` the ship's lead), and the last arc before the edge is read as many seconds
+    later as the path was solved for (`Sample.ArrivesLater`). `seam-endpoint` adds the same term
+    (`GhostPlaybackLogic.ArrivesLaterSecondsAt`).
   - A flight goes on when the recorded clock has not run back and either its offset from the live clock
     is the same, whatever the launch token, or the loop's own token is (a hold moves the offset). An
     `r` token counts restarts per map vessel, so it names no launch on another one. Ghosts that left the

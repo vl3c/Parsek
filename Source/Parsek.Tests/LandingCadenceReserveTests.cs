@@ -116,14 +116,21 @@ namespace Parsek.Tests
             internal GhostPlaybackLogic.LoopUnit Unit => Loaded.Unit;
         }
 
-        private static Landing BuildLanding(string fixture)
+        // turns: false gives the ship a loop anchor, which refuses the landing turn, so the unit waits at
+        // the target's edge as any landing the turn cannot carry does.
+        private static Landing BuildLanding(string fixture, bool turns = true)
         {
             OrbitArrivalTurnFixtureTests.LoadedUnit baseline = OrbitArrivalTurnFixtureTests.BuildUnit(fixture);
             int tmIndex = baseline.TransferMemberIndex;
             string target = baseline.Plan.TargetBody;
             double td = double.NaN;
             OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                committed => td = AppendLandingTail(committed[tmIndex], target));
+                committed =>
+                {
+                    td = AppendLandingTail(committed[tmIndex], target);
+                    if (!turns)
+                        committed[tmIndex].LoopAnchorVesselId = 1u;
+                });
             return new Landing { Loaded = u, TouchdownUT = td };
         }
 
@@ -178,9 +185,9 @@ namespace Parsek.Tests
         // synodic periods, every flown cycle (windows 0, 2, .., 20 of the old clock: 11 cycles,
         // 10 of them in windows 1..20) has room for its whole hold and touches down on the spot.
         [Fact]
-        public void Moho_FliesEverySecondWindow_EveryFlownWindowOnTheSpot()
+        public void Moho_WaitingAtTheEdge_FliesEverySecondWindow_EveryFlownWindowOnTheSpot()
         {
-            Landing l = BuildLanding("moho-orbit-recorded");
+            Landing l = BuildLanding("moho-orbit-recorded", turns: false);
             GhostPlaybackLogic.LoopUnit unit = l.Unit;
             double synodic = l.Loaded.Schedule.SynodicPeriodSeconds;
             output.WriteLine("moho cadence=" + unit.CadenceSeconds.ToString("R", IC)
@@ -215,7 +222,7 @@ namespace Parsek.Tests
         [Fact]
         public void Moho_ReservedUnit_DeclinesPadAlign_EngagesTheLaunchHold()
         {
-            Landing l = BuildLanding("moho-orbit-recorded");
+            Landing l = BuildLanding("moho-orbit-recorded", turns: false);
             GhostPlaybackLogic.LoopUnit unit = l.Unit;
             double synodic = l.Loaded.Schedule.SynodicPeriodSeconds;
             Assert.True(unit.LaunchHoldEngaged, "the launch hold engages once pad alignment declines");
@@ -230,7 +237,7 @@ namespace Parsek.Tests
         [Fact]
         public void Moho_ReservedUnit_CarriesTodaysUnreservedClock()
         {
-            Landing l = BuildLanding("moho-orbit-recorded");
+            Landing l = BuildLanding("moho-orbit-recorded", turns: false);
             GhostPlaybackLogic.LoopUnit unit = l.Unit;
             double synodic = l.Loaded.Schedule.SynodicPeriodSeconds;
             const double kerbinDay = 21549.425183;
@@ -253,10 +260,29 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RecordingStore.SuppressLogging = true;
-            BuildLanding("moho-orbit-recorded");
+            BuildLanding("moho-orbit-recorded", turns: false);
             Assert.Contains(logLines, x => x.Contains("[Reaim]")
                 && x.Contains("landing cadence RESERVED") && x.Contains("every 2 windows (was 1)")
                 && x.Contains("padAlign=declined"));
+        }
+
+        // catches: a landing whose every launch turns its way in (LandingAim) still flying every second
+        // window for a wait it never takes, or losing the turn of its launch side with the reserve.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Moho_TurningItsWayIn_FliesEveryWindow(bool ellipseFirst)
+        {
+            Landing l = ellipseFirst ? BuildLandingAfterEllipseThenLowOrbit("moho-orbit-recorded")
+                : BuildLanding("moho-orbit-recorded");
+            Landing waits = BuildLanding("moho-orbit-recorded", turns: false);
+            ReaimMissionPlan plan = l.Loaded.Plan;
+            Assert.True(plan.LandingTurnEligible, plan.LandingTurnDecline);
+            Assert.True(plan.LandingHold.EveryWindowTurns, plan.LandingTurnDecline + " hold=" + l.Unit.ArrivalHoldSeconds + " res=" + l.Unit.IsCadenceReserved + " T=" + plan.LandingHold.TargetDaySeconds + " cad=" + plan.LandingHold.CadenceSeconds);
+            Assert.False(l.Unit.IsCadenceReserved);
+            Assert.Equal(waits.Unit.UnreservedCadenceSeconds, l.Unit.CadenceSeconds);
+            Assert.Equal(waits.Unit.UnreservedPhaseAnchorUT, l.Unit.PhaseAnchorUT);
+            Assert.Equal(waits.Loaded.Plan.DepartureTurnEligible, plan.DepartureTurnEligible);
         }
 
         // ------------------------------------------------------------------ a landing with no hold
@@ -299,7 +325,7 @@ namespace Parsek.Tests
         // for one revolution, deorbit. The capture ellipse gets a keepRevs=1 cut that ends after
         // the arrival, and the destination trim picks the last (one-revolution) run and declines,
         // so the shipped arrival hold refuses the landing: it takes no hold at all.
-        private static Landing BuildLandingAfterEllipseThenLowOrbit(string fixture)
+        private static Landing BuildLandingAfterEllipseThenLowOrbit(string fixture, bool turns = true)
         {
             OrbitArrivalTurnFixtureTests.LoadedUnit baseline = OrbitArrivalTurnFixtureTests.BuildUnit(fixture);
             int tmIndex = baseline.TransferMemberIndex;
@@ -318,6 +344,8 @@ namespace Parsek.Tests
                     low.altitude = 50000.0;
                     tm.Points.Add(low);
                     td = AppendLandingTail(tm, target);
+                    if (!turns)
+                        tm.LoopAnchorVesselId = 1u;
                 });
             return new Landing { Loaded = u, TouchdownUT = td };
         }
@@ -330,13 +358,13 @@ namespace Parsek.Tests
         [Fact]
         public void Moho_EllipseThenLowOrbit_TakesWholeLoiterHold_AndKeepsTheReserve()
         {
-            Landing plain = BuildLanding("moho-orbit-recorded");
+            Landing plain = BuildLanding("moho-orbit-recorded", turns: false);
             double baseCadence = plain.Unit.UnreservedCadenceSeconds;
 
             MissionLoopUnitBuilder.SuppressLogging = false;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RecordingStore.SuppressLogging = true;
-            Landing l = BuildLandingAfterEllipseThenLowOrbit("moho-orbit-recorded");
+            Landing l = BuildLandingAfterEllipseThenLowOrbit("moho-orbit-recorded", turns: false);
             GhostPlaybackLogic.LoopUnit unit = l.Unit;
             output.WriteLine("whole-loiter cadence=" + unit.CadenceSeconds.ToString("R", IC)
                 + " base=" + baseCadence.ToString("R", IC)

@@ -90,9 +90,21 @@ namespace Parsek.Reaim
         // false => today's look (the arrival hold alone, on the recorded spot).
         public bool LandingTurnEligible;
 
+        // The moon of the target the flight ends at (OrbitArrivalTurn.DecideMoonArrival): its orbits turn with
+        // the target's, and the clock waits by the moon's own way round instead of the target's day. Set only
+        // with LandingTurnEligible; null on a flight that ends at the target itself.
+        public string ArrivalMoon;
+
+        /// <summary>The bodies whose orbits a turned arrival turns.</summary>
+        internal TurnedBodies ArrivalBodies => new TurnedBodies(TargetBody, ArrivalMoon);
+
         // The first failing reason when LandingTurnEligible is false after the stamp ran (null
         // when it never ran). Diagnostic only.
         public string LandingTurnDecline;
+
+        // Set with LandingTurnEligible: the clock terms a window's way in has to cancel when it is turned
+        // to its landing place and nothing waits (LandingAim). Default: every window waits at the edge.
+        public LandingTurnHold.Terms LandingHold;
 
         // Departure turn (OrbitDepartureTurn.DecideEligibility, plan-reaim-departure-restitch.md
         // section 6): stamped by MissionLoopUnitBuilder after every hold of the unit is settled, when

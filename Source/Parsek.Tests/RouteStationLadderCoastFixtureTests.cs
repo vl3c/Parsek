@@ -265,11 +265,8 @@ namespace Parsek.Tests
             F.Loaded f = F.Load();
             int tug = F.IndexOf(f, "7377d37224ef4c5c8e2ccf53568d9649");
             var windows = StationMeetingDiagnosticTests.Windows((tug, f.Committed[tug].StartUT, f.Committed[tug].EndUT));
-            Mission Trip(double returnUT) => new Mission
-            {
-                Id = "trip" + StationLoopCancel.RouteBackingIdSuffix,
-                RouteOriginStationPid = F.StationBPid, RouteOriginUndockUT = 640.41, RouteReturnDockUT = returnUT,
-            };
+            MissionTrip Trip(double returnUT) => MissionTripTestSupport.Trip(
+                F.StationBPid, 640.41, (F.StationAPid, 700.0), (F.StationBPid, returnUT));
             StationLockResult r = StationOriginLock.ReadReturn(Trip(958.55), f.Tree, windows, f.Committed, f.Source);
             Assert.Equal(StationLockState.NoConstraint, r.State);
             Assert.Equal(StationOrbitClass.Match, r.Match.Class);
@@ -328,6 +325,54 @@ namespace Parsek.Tests
             Assert.True(RouteLoopClock.TryGetDockInstant(again, DockBUT, 0, 18401.0, 30000.0,
                 out double dockAfterLoad, out _, out _));
             Assert.Equal(dock, dockAfterLoad, 6);
+        }
+
+        // catches: a rebuild seconds before the dock taking its own approach for another one (lane
+        // LSD-11 2026-12-22_0045, `dropped 1`). The lead is cut at one lap of the LIVE station, which
+        // physics jitters once the station is loaded, so the ramp start moves by hundredths of a
+        // second between two builds of the same run; everything else is recorded.
+        [Theory]
+        [InlineData(0.0, true)]
+        [InlineData(0.05, true)]
+        [InlineData(-3.0, true)]
+        [InlineData(200.0, true)]
+        [InlineData(5000.0, false)] // really moved: the station no longer passes the meeting point
+        public void RebuildBeforeTheDock_WithTheLiveStationsOrbitJittered_IsTheSameApproach(double higherMeters, bool same)
+        {
+            StationLadder.CirclingEnabledForTesting = null;
+            F.Loaded f = F.Load(Fixture, TreeId);
+            MoveStationB(f, -60.0);
+            Route route = PhasingRoute(f);
+            route.LoopAnchorUT = 13110.0;
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 13110.0, out _);
+            LadderLaunch run = Launch(unit.RelaunchSchedule, 0);
+            RouteOrchestrator.ReconcileCursorClock(route, unit, run.LaunchUT + 10.0);
+            unit = BuildUnit(f, route, run.LaunchUT + 11.0, out _);
+
+            double now = 25757.92 - 5.0;
+            StationLiveOrbit o = f.Source.Live[StationBPid];
+            double n = 2.0 * Math.PI / 1894.12;
+            o.Elements.meanAnomalyAtEpoch += n * (now - o.Elements.epoch);
+            o.Elements.epoch = now;
+            o.Elements.semiMajorAxis += higherMeters;
+            f.Source.Live[StationBPid] = o;
+            GhostPlaybackLogic.LoopUnit again = BuildUnit(f, route, now, out _);
+
+            string difference = unit.StationApproach.FirstDifference(again.StationApproach);
+            if (!same)
+            {
+                Assert.Equal("no plan", difference);
+                return;
+            }
+            Assert.Null(difference);
+            // The runtime also asks for the same launch, to the bit.
+            Assert.Equal(run.LaunchUT, Launch(again.RelaunchSchedule, 0).LaunchUT);
+            Assert.True(again.StationApproach.IsSameApproach(unit.StationApproach));
+            Assert.Equal(higherMeters != 0.0, unit.StationApproach.RampStartUT != again.StationApproach.RampStartUT);
+            // The dock and everything beside the live station come from the recording alone.
+            Assert.Equal(unit.StationApproach.MeetingUT, again.StationApproach.MeetingUT);
+            Assert.Equal(unit.StationApproach.HandOverEndUT, again.StationApproach.HandOverEndUT);
+            Assert.Equal(unit.StationApproach.DockUT, again.StationApproach.DockUT);
         }
 
         // catches: a stretch flown beside the live destination drawn over the ground it flew over
@@ -415,13 +460,19 @@ namespace Parsek.Tests
                 Origin = new RouteEndpoint { VesselPersistentId = StationAPid }, Stops = new List<RouteStop>(stops),
             };
             RouteStop b = Stop(StationBPid, 8000.0), a = Stop(StationAPid, 12000.0);
-            Assert.Equal(12000.0, RouteBackingMission.ResolveReturnDockUT(Trip(b, a), 0));
-            Assert.Equal(12000.0, RouteBackingMission.ResolveReturnDockUT(Trip(b, Stop(7u, 9000.0), a, Stop(StationAPid, 15000.0)), 0));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(b), 0)));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(a, b), 1)));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(b, Stop(StationAPid, 12000.0, true)), 0)));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(b, Stop(StationAPid, double.NaN)), 0)));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(b, a), -1)));
+            double ReturnUT(params RouteStop[] stops)
+            {
+                Route route = Trip(stops);
+                return RouteBackingMission.KnownTripFor(
+                    route, true, RouteBackingMission.ResolveDestinationStation(route), null).ReturnDockUT;
+            }
+            Assert.Equal(12000.0, ReturnUT(b, a));
+            Assert.Equal(12000.0, ReturnUT(b, Stop(7u, 9000.0), a, Stop(StationAPid, 15000.0)));
+            Assert.True(double.IsNaN(ReturnUT(b)));
+            Assert.True(double.IsNaN(ReturnUT(a, b)));
+            Assert.True(double.IsNaN(ReturnUT(b, Stop(StationAPid, 12000.0, true))));
+            Assert.True(double.IsNaN(ReturnUT(b, Stop(StationAPid, double.NaN))));
+            Assert.True(double.IsNaN(ReturnUT(a)));
         }
     }
 }

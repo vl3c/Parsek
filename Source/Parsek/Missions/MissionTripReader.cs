@@ -20,6 +20,7 @@ namespace Parsek
         internal const string ProblemCycle = "recordings-in-a-circle";
         internal const string ProblemSeveralStations = "starts-with-several-stations";
         internal const string ProblemTwoFlights = "vessel-recorded-twice-at-once";
+        internal const string ProblemThrew = "reader-threw";
 
         private const double WindowEpsilonSeconds = 1e-3;
 
@@ -143,7 +144,10 @@ namespace Parsek
                 Contents before = ParentsOf(bp);
                 if (before.Own && before.Stations.Count > 0)
                 {
-                    SetStartStation(trip, before.Stations[0], IsGround(first));
+                    // The docked stretch says where the station stood, as at a stop: a rover that is
+                    // pushed off at the undock starts its own leg flying.
+                    SetStartStation(trip, before.Stations[0],
+                        IsGround(first) || RecordingsOf(bp.ParentRecordingIds).Exists(IsGround));
                     trip.StartUndockUT = bp.UT;
                     return;
                 }

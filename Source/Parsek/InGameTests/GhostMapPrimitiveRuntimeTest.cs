@@ -351,6 +351,7 @@ namespace Parsek.InGameTests
             public uint LoopAnchorVesselId => 0u;
             public double LoopStartUT => double.NaN;
             public double LoopEndUT => double.NaN;
+            public string StartSituation => null;
             public TerminalState? TerminalStateValue => TerminalState.Orbiting;
             public bool QuietDestroyedEnd => false;
             public SurfacePosition? SurfacePos => null;

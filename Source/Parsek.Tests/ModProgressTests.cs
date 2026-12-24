@@ -149,6 +149,7 @@ namespace Parsek.Tests
             mod.Find("Mun", "b");
             mod.Find("Duna", "z");
             Poll(300);
+            Poll(300); // one poll may run out of its time budget after the first body
             Assert.Equal(new[] { 200.0, 300.0, 300.0 }, Rows().Select(r => r.UT));
 
             Load();                       // the rewind: back to a save made at 100

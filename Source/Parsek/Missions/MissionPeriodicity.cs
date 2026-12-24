@@ -116,6 +116,15 @@ namespace Parsek
         /// <see cref="StationLocked"/>.</summary>
         public double StationToleranceSeconds;
 
+        /// <summary>How long before the dock the recorded ship came close to the locked station
+        /// (<see cref="StationApproachPlanBuilder.ReadFinalSeconds"/>); 0 when not read, and the
+        /// tolerance alone decides.</summary>
+        public double StationFinalSeconds;
+
+        /// <summary>The recording that docks with the locked station starts on its approach run, so
+        /// the ship cannot take up an error on its way there. Read by the station ladder.</summary>
+        public bool StationHasNoLead;
+
         /// <summary>The station's part in a supply route's station ladder (lock plan gap 1):
         /// <see cref="StationRole.None"/> everywhere else, which every non-ladder rule ignores.</summary>
         public StationRole Role;
@@ -127,7 +136,9 @@ namespace Parsek
                 return $"VesselOrbital({AnchorVesselPid.ToString(ic)}@{BodyName ?? "?"}) " +
                        $"P={PeriodSeconds.ToString("R", ic)} off={PhaseOffsetSeconds.ToString("R", ic)}" +
                        (StationLocked
-                           ? $" bias={LivePhaseBiasSeconds.ToString("R", ic)} tol={StationToleranceSeconds.ToString("R", ic)}"
+                           ? $" bias={LivePhaseBiasSeconds.ToString("R", ic)} tol={StationToleranceSeconds.ToString("R", ic)}" +
+                             (StationFinalSeconds > 0.0 ? $" final={StationFinalSeconds.ToString("R", ic)}" : "") +
+                             (StationHasNoLead ? " no-lead" : "")
                            : "") +
                        (Role != StationRole.None ? " role=" + Role.ToString() : "");
             string rel = Kind == ConstraintKind.Orbital
@@ -418,9 +429,9 @@ namespace Parsek
                 || situation == Vessel.Situations.PRELAUNCH;
         }
 
-        // Environments that constrain a body's ROTATION phase (a surface/atmospheric segment
+        // Environments that can constrain a body's ROTATION phase (a surface/atmospheric segment
         // must sit over its ground spot + connect to its inertial orbit). Approach is an
-        // airless-body low pass that is still surface-rotation-coupled.
+        // airless-body low pass: it constrains only a mission that meets that ground (IsOnlyPassedLow).
         private static bool IsRotationConstrainingEnvironment(SegmentEnvironment env)
         {
             return env == SegmentEnvironment.Atmospheric
@@ -449,7 +460,9 @@ namespace Parsek
         ///    orbit keeps that orbit's body even when it later dips into a low (Approach) pass over
         ///    another body, whether or not it went on rails first. The off-rails Exo sections feed
         ///    ONLY this comparison, never the SOI rules (rule 4) or the rotation hand-off (rule 2).
-        /// 2. a surface/atmospheric segment on body B emits Rotation(B) ONLY when the included set
+        /// 2. a surface/atmospheric segment on body B (a low pass counts only where the mission also
+        ///    meets that ground, <see cref="IsOnlyPassedLow"/>, or over a planet reached from another one,
+        ///    <see cref="IsPlanetReachedRoundTheSun"/>) emits Rotation(B) ONLY when the included set
         ///    ALSO contains an inertial-orbit segment of B (the ascent->orbit / orbit->descent
         ///    hand-off). The phase offset = segment start UT - UT0. The rotation phase only matters
         ///    to line a surface segment's hand-off up to an inertial orbit of the same body; a pure
@@ -607,6 +620,7 @@ namespace Parsek
             //    P" rule 1/2 + the "no-inertial-arc -> MinCycleDuration" edge case). Note that the
             //    launch body's own orbit segments are kept in earliestOrbitStartByBody (rule 4 only
             //    skips them as SOI ENTRIES), so the hand-off check sees them here.
+            HashSet<string> metGround = null;
             var rotationBodiesSorted = new List<KeyValuePair<string, double>>(earliestSurfaceStartByBody);
             rotationBodiesSorted.Sort((a, b) =>
             {
@@ -619,6 +633,9 @@ namespace Parsek
                 // included set. No orbit of B -> a pure surface/atmospheric arc -> no rotation
                 // constraint (faithful at any time).
                 if (!earliestOrbitStartByBody.ContainsKey(rb.Key))
+                    continue;
+                if (!IsPlanetReachedRoundTheSun(rb.Key, launchBody, bodyInfo)
+                    && IsOnlyPassedLow(committed, memberWindows, rb.Key, ref metGround))
                     continue;
                 double rotPeriod = bodyInfo.RotationPeriod(rb.Key);
                 // Guard zero / NaN / negative (a non-rotating or degenerate body imposes no
@@ -2132,6 +2149,22 @@ namespace Parsek
             return Math.Max(bound, MinStationToleranceSeconds);
         }
 
+        /// <summary>
+        /// How far a locked station may be behind the recording (seconds of a negative phase error).
+        /// The ship is then slowed on its way to it and reaches the port that long after the run's
+        /// clock says it docks (a station ahead only makes it wait at the port), so by the dock it
+        /// must at least be on its recorded final approach (todo ROUTE-ENDS-BEFORE-ITS-DOCK). Never
+        /// past the tolerance, never under its floor, and the tolerance itself when the approach
+        /// was not read. Pure.
+        /// </summary>
+        internal static double LateLimitSecondsFor(PhaseConstraint c)
+        {
+            double tolerance = ToleranceSecondsFor(c, null);
+            return c.StationLocked && c.StationFinalSeconds > 0.0
+                ? Math.Min(tolerance, Math.Max(c.StationFinalSeconds, MinStationToleranceSeconds))
+                : tolerance;
+        }
+
         internal static double ToleranceSecondsFor(PhaseConstraint c, IBodyInfo bodyInfo)
         {
             // VesselOrbital FIRST: a station has no SOI, so falling through to the Orbital
@@ -2238,6 +2271,49 @@ namespace Parsek
                     earliestSurfaceStartByBody, body, segStart,
                     ref earliestSurfaceStartGlobal, ref earliestSurfaceBody);
             }
+        }
+
+        // A planet the mission reaches from another planet. Its arrival waits at the edge of its sphere so that a low
+        // burn replays over its recorded ground, and every orbit there turns by the same angle
+        // (OrbitArrivalTurn.LineEndsInOrbitAfterAirPass), so a low pass keeps its rotation constraint there.
+        private static bool IsPlanetReachedRoundTheSun(string body, string launchBody, IBodyInfo bodyInfo)
+        {
+            string planet = PlanetOf(body, bodyInfo);
+            return planet != null && string.Equals(planet, body, StringComparison.Ordinal)
+                && !string.Equals(planet, PlanetOf(launchBody, bodyInfo), StringComparison.Ordinal);
+        }
+
+        // The body itself or the one above it that goes round the root; null for the root and an unknown body.
+        private static string PlanetOf(string body, IBodyInfo bodyInfo)
+        {
+            for (int guard = 0; !string.IsNullOrEmpty(body) && guard < 16; guard++)
+            {
+                string parent = bodyInfo.ReferenceBodyName(body);
+                if (string.IsNullOrEmpty(parent))
+                    return null;
+                if (string.IsNullOrEmpty(bodyInfo.ReferenceBodyName(parent)))
+                    return body;
+                body = parent;
+            }
+            return null;
+        }
+
+        // True when the mission flies low over body and never meets its ground (todo ROUTE-LOW-STATION-READS-AS-GROUND):
+        // its samples there turn back with its orbits, so nothing waits for the ground to come round. The members and the
+        // dropped stages they carry, as the playback reads them (GhostPlaybackLogic.BuildLoopTurnBackBodies).
+        private static bool IsOnlyPassedLow(
+            IReadOnlyList<Recording> committed, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            string body, ref HashSet<string> metGround)
+        {
+            if (metGround == null)
+            {
+                metGround = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < committed.Count; i++)
+                    if (committed[i] != null
+                        && (memberWindows.ContainsKey(i) || memberWindows.ContainsKey(committed[i].LoopSyncParentIdx)))
+                        GhostPlaybackLogic.CollectSurfaceCoupledBodies(committed[i], metGround, committed);
+            }
+            return !metGround.Contains(body);
         }
 
         /// <summary>
@@ -2458,47 +2534,50 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The shared planet of a moon-rooted mission (rule 4a), or null. Non-null only when the
-        /// launch body is a MOON (its parent itself has a parent, so the parent is not the star) and
-        /// EVERY other included orbit body is that parent planet or a direct child of it (a sibling
-        /// moon). A mission that also enters a body outside the planet's SOI, or that never leaves
-        /// the launch moon, returns null and keeps the shipped extraction. Pure.
+        /// The shared planet of a moon-rooted mission (rule 4a), or null: the nearest body above the
+        /// launch body, short of the star, that EVERY other included orbit body is or goes round (a
+        /// sibling moon; from a moon of a moon the moon it goes round, or the planet above that).
+        /// A mission that also enters a body outside the planet's SOI, or that never leaves the launch
+        /// moon (to a moon of its own included), returns null and keeps the shipped extraction. Pure.
         /// </summary>
         internal static string ResolveMoonRootedFrameParent(
             string launchBody, IReadOnlyList<KeyValuePair<string, double>> orbitBodies, IBodyInfo bodyInfo)
         {
             if (string.IsNullOrEmpty(launchBody) || bodyInfo == null || orbitBodies == null)
                 return null;
-            string parent = bodyInfo.ReferenceBodyName(launchBody);
-            if (string.IsNullOrEmpty(parent) || parent == launchBody)
-                return null;
-            string grandParent = bodyInfo.ReferenceBodyName(parent);
-            if (string.IsNullOrEmpty(grandParent) || grandParent == parent)
-                return null; // the launch body is a planet (its parent is the star)
-            bool any = false;
-            for (int i = 0; i < orbitBodies.Count; i++)
+            // Child to root; the root (the star) is no planet's frame, and a planet has no other above it.
+            List<string> above = AncestorChain(launchBody, bodyInfo);
+            for (int a = 0; a < above.Count - 1; a++)
             {
-                string body = orbitBodies[i].Key;
-                if (string.IsNullOrEmpty(body) || body == launchBody)
-                    continue;
-                if (body != parent && bodyInfo.ReferenceBodyName(body) != parent)
+                bool any = false, all = true;
+                for (int i = 0; i < orbitBodies.Count && all; i++)
+                {
+                    string body = orbitBodies[i].Key;
+                    if (string.IsNullOrEmpty(body) || body == launchBody)
+                        continue;
+                    any = true;
+                    all = Parsek.Reaim.OrbitArrivalTurn.InDestinationSystem(body, above[a], bodyInfo.ReferenceBodyName);
+                }
+                // All below the launch body itself: it never leaves that body's sphere, and nothing above it matters.
+                if (!any || (all && a == 0))
                     return null;
-                any = true;
+                if (all)
+                    return above[a];
             }
-            return any ? parent : null;
+            return null;
         }
 
         /// <summary>
-        /// A target body C is "same-parent" when it orbits the launch body directly
-        /// (C.referenceBody == launchBody). Used by rule 4 to pick the recurrence period
-        /// (C.orbit.period for same-parent; the synodic period for cross-parent, Phase 4).
+        /// A target body C is "same-parent" when it goes round the launch body, a moon of its moon too:
+        /// every body between the two is entered on the way and has a constraint of its own. Used by rule 4
+        /// to pick the recurrence period (C.orbit.period for same-parent; the synodic period for cross-parent, Phase 4).
         /// </summary>
         internal static bool IsSameParentTarget(string targetBody, string launchBody, IBodyInfo bodyInfo)
         {
             if (string.IsNullOrEmpty(targetBody) || string.IsNullOrEmpty(launchBody) || bodyInfo == null)
                 return false;
-            string parent = bodyInfo.ReferenceBodyName(targetBody);
-            return !string.IsNullOrEmpty(parent) && parent == launchBody;
+            return targetBody != launchBody
+                && Parsek.Reaim.OrbitArrivalTurn.InDestinationSystem(targetBody, launchBody, bodyInfo.ReferenceBodyName);
         }
 
         // Hard cap on the body-reference walk so a malformed planet-pack graph (a cycle) can never
@@ -3444,7 +3523,7 @@ namespace Parsek
         internal double FirstLaunchUT { get; private set; }
 
         /// <summary>True when the schedule carries a locked station (step 3).</summary>
-        internal bool IsStationLocked => stationLock != null || ladder != null;
+        internal bool IsStationLocked => stationLock != null || (ladder != null && ladder.DestinationPid != 0u);
 
         /// <summary>True when the locked station is the schedule's only constraint and its
         /// anchor (<see cref="MissionPeriodicity.TryBuildLoneStationSchedule"/>): every launch
@@ -3530,6 +3609,10 @@ namespace Parsek
         /// early cadence, not a global guarantee. Falls back to the anchor period when only one launch
         /// resolved (no gap to measure). Transient; never serialized.</summary>
         internal double MaxIntervalSeconds { get; }
+
+        /// <summary>False when the three intervals above were not measured between launches: fewer than
+        /// two were resolved at construction, and they name the anchor period or NaN.</summary>
+        internal bool GapsMeasured { get; }
 
         /// <summary>
         /// True iff EVERY launch resolved so far (over the lazily-grown cached prefix) found a
@@ -3631,6 +3714,7 @@ namespace Parsek
                 if (interval > maxInterval)
                     maxInterval = interval;
             }
+            GapsMeasured = !double.IsPositiveInfinity(minInterval);
             MinIntervalSeconds = double.IsPositiveInfinity(minInterval) ? anchorPeriod : minInterval;
             // Max over the same prefix; falls back to the anchor period when no gap was measured
             // (a single resolved launch), matching MinIntervalSeconds / AverageIntervalSeconds.
@@ -4171,7 +4255,7 @@ namespace Parsek
             // A station ladder has an entry only for a launch that changes a wait.
             if (ladder != null)
                 return TryGetLadderLaunch(cycleIndex, out _)
-                    && ladderTimings.TryGetValue(cycleIndex, out entry);
+                    && (ladderTimings.TryGetValue(cycleIndex, out entry) || TryGetStayCutTiming(cycleIndex, out entry));
             // timings is index-aligned with launches BY CONSTRUCTION: ResolveLaunch is the only
             // appender of timings and every true return is immediately followed by the caller's
             // launches.Add (ctor L_0 + ExtendOnce). The long-vs-Count comparison also makes the

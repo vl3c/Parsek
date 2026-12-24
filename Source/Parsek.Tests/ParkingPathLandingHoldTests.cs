@@ -235,7 +235,7 @@ namespace Parsek.Tests
         {
             Landing l = Build(StockDunaOrbitPeriodSeconds, lowerOrbit: false);
             Assert.True(l.Unit.HasDescentTrigger);
-            Assert.Equal(17652.0, l.Unit.ArrivalHoldSeconds, 0);
+            Assert.Equal(27310.0, l.Unit.ArrivalHoldSeconds, 0);
             Assert.Equal(l.DunaDay, l.Unit.ArrivalAlignPeriodSeconds);
             Assert.Single(l.Unit.LoiterCuts);
             Assert.DoesNotContain(logLines, x => x.Contains("arrival hold given up"));
@@ -273,6 +273,8 @@ namespace Parsek.Tests
             Assert.False(MissionLoopUnitBuilder.ParkingTriggerDisplacesArrivalHold(station, -1.0, seam));
             var joint = hold; joint.IsJointHold = true;
             Assert.False(MissionLoopUnitBuilder.ParkingTriggerDisplacesArrivalHold(joint, -1.0, seam));
+            var stationOnly = station; stationOnly.IsStationOnlyFallback = true;
+            Assert.True(MissionLoopUnitBuilder.ParkingTriggerDisplacesArrivalHold(stationOnly, 0.0, seam));
             var config = hold; config.IsConfigHold = true;
             Assert.False(MissionLoopUnitBuilder.ParkingTriggerDisplacesArrivalHold(config, -1.0, seam));
         }

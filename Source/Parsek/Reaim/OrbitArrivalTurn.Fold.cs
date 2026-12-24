@@ -130,7 +130,7 @@ namespace Parsek.Reaim
         }
 
         // NaN (no recorded state to compare with) is left out of the largest corner.
-        private static double LargestCorner(in ShellResult r)
+        internal static double LargestCorner(in ShellResult r)
         {
             return LargestCorner(r.MidDeg, r.ArriveDeg, r.DepartDeg);
         }
@@ -166,7 +166,7 @@ namespace Parsek.Reaim
                 refusal = PlaneNoFold;
                 return false;
             }
-            if (!i.ToCentre && Math.Abs(centreLat) > MaxVinfLatitudeDeg)
+            if (!i.ToCentre && !i.FixedPsiDeg.HasValue && Math.Abs(centreLat) > MaxVinfLatitudeDeg)
             {
                 refusal = FoldGateReason(ReasonVinfLatitude);
                 return false;
@@ -185,7 +185,7 @@ namespace Parsek.Reaim
                 psiD = i.ExitFixed ? 0.0 : Wrap180(departBearing - exitBearing);
             }
 
-            double psi = i.ToCentre ? 0.0 : Wrap180(centreBearing - entryVelBearing), psiBuilt = psi;
+            double psi = ArrivalPsi(i, centreBearing, entryVelBearing), psiBuilt = psi;
             f.CentreVinfLatitudeDeg = centreLat;
             f.FirstPsiDeg = psi;
             Vector3d r1 = i.R1, r2 = i.TargetPos;
@@ -204,7 +204,7 @@ namespace Parsek.Reaim
                     refusal = FoldGateReason(ReasonSolver);
                     return false;
                 }
-                psi = i.ToCentre ? 0.0 : Wrap180(b - entryVelBearing);
+                psi = ArrivalPsi(i, b, entryVelBearing);
                 f.LastStepDeg = Math.Abs(Wrap180(psi - psiBuilt));
                 if (!i.TurnDeparture)
                     continue;
@@ -282,6 +282,19 @@ namespace Parsek.Reaim
             f.ArriveDeg = LatitudeGap(legs.V2 - i.TargetVel, i.EntryVel);
             refusal = null;
             return true;
+        }
+
+        /// <summary>Null when a solved leg reaches the point of the edge where an arrival turned by
+        /// <paramref name="psiDeg"/> begins from outside: it comes in there, and stays outside the recorded
+        /// entry radius before it. Else <see cref="ReasonNotInbound"/> or
+        /// <see cref="ReasonInsideEntryRadius"/>. For one arc. Pure.</summary>
+        internal static string EntryRefusal(in ShellInputs i, double psiDeg, Vector3d v2,
+            in BallisticExtrapolator.TwoBodyOrbit conic)
+        {
+            if (!(InboundAt(i, psiDeg, v2) < 0.0))
+                return ReasonNotInbound;
+            return MinEntryRatio(i, conic, conic, double.NaN) < 1.0 - InsideRadiusMargin
+                ? ReasonInsideEntryRadius : null;
         }
 
         // dot(turned entry direction, arrival v-infinity direction); below 0 = inbound.

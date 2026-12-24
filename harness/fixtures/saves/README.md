@@ -896,6 +896,16 @@ uids verbatim (asserted disjoint from the rover's), `lct` / `lastUT` / ORBIT `EP
 (`--check`) and `harness/lib/test_miner_rover_landed.py`. The first fixture with a drill, an
 ISRU, ore storage and Ore capacity (MINING-ISRU-UNTESTED-END-TO-END).
 
+## miner-rover-pad (GAME Mode = SANDBOX, 3 VESSELS, 0 recordings, derived from miner-rover-depot)
+
+`miner-rover-depot` with its miner standing as a launch: `sit = PRELAUNCH`, `launchedFrom =
+LaunchPad`, 20 Ore in each of its two RadialOreTanks. The depot, the probe, every identity and the
+miner's place (about 1.9 km from the pad, where the drills are proven) are the base's. A recording
+started on it has the space center as its origin (launch site Launch Pad), so its route can be
+trimmed to a mining start whose delivery is smaller than the flown one. Host of
+`MINE-17-launched-miner-mining-start-clamp`. Built and drift-gated by
+`harness/tools/build_miner_rover_pad.py` (`--check`) and `harness/lib/test_miner_rover_pad.py`.
+
 ## miner-rover-watched (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-landed)
 
 `miner-rover-landed` with its index-1 `Observer Probe` swapped for `Miner Watcher`, a crewless
@@ -1914,6 +1924,64 @@ Recorded by lane `STY-1-three-station-stay-record`. 20 Ore out of Station A, 15 
 5,877.2 s docked there on rails, a one-lap flight to Station C 8 km behind, the last 5 Ore there.
 Three docks, three undocks, ten recordings in one committed, unsealed tree; no route. Harvested with
 `--keep-parsek`.
+
+### duna-depot-undocked (GAME Mode = SANDBOX, derived from interbody-route-recorded)
+
+The host of `DSL-1-duna-station-landing-record` and `DSI-1-duna-station-ike-orbit-record`: the ship
+`Duna Supply 1`, active, 117 m from `Depot Station Duna I` 233 s after it undocked from it, with its
+whole recorded flight (pad, Duna, dock, delivery, undock; 13 recordings, one committed tree) and no
+route. It is the owner's save set back to UT 72353500 with the other flights, their vessels and the
+later ledger rows taken out; the recording sidecars are the source's bytes and the orbits its conics.
+Built by `harness/tools/build_duna_depot_undocked.py`, drift-gated by
+`harness/lib/test_duna_depot_undocked.py`.
+
+### kerbin-park-nerv-duna, kerbin-park-nerv-jool (GAME Mode = SANDBOX, derived from jool-park-nerv)
+
+The hosts of `TOF-1-slow-duna-trip-record` and `TOF-2-fast-jool-trip-record`: the nuclear ship of
+`jool-park-nerv` alone, on a round level orbit 700 km above Kerbin, 1,800 s before the burn that the
+lane's `plannedNodeUt` / `plannedNodeProgradeMps` name. No recording. The orbit and the UT belong to
+the node: change one and the ship misses its planet. Built by
+`harness/tools/build_kerbin_park_nerv.py` (`LEGS`), drift-gated by
+`harness/lib/test_kerbin_park_nerv.py`, which also flies both nodes through a two-body model.
+
+### duna-second-station (GAME Mode = SANDBOX, derived from duna-depot-undocked)
+
+The host of `DSS-1-second-duna-station-dock-record`: `duna-depot-undocked` byte for byte plus one
+vessel, `Duna Station II` (a tank with room for 60 LiquidFuel, a Clamp-O-Tron, a probe core), whose
+port stands 8 m in front of the ship's free one and closes at 0.15 m/s, so the two dock by themselves
+about 53 s after the save's UT 72353500. Built by `harness/tools/build_second_station.py` (a new
+target is one row in its `TARGETS`), drift-gated by `harness/lib/test_second_station.py`.
+
+### duna-two-stations-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `DSS-1-second-duna-station-dock-record` on `duna-second-station`. One flight from
+Kerbin's ground to `Depot Station Duna I` (257.83 LiquidFuel and 315.13 Oxidizer delivered), off it
+again, and 284 s later a dock with `Duna Station II`, which takes 60 LiquidFuel. Two docks, two
+undocks, 17 recordings in one committed tree, no route. Nobody recorded the ship for 188 s between
+the two docks (the source save is that much later than its last recording). Harvested with
+`--keep-parsek`.
+
+### duna-station-ike-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `DSI-1-duna-station-ike-orbit-record` on `duna-depot-undocked`. One flight from
+Kerbin's ground to `Depot Station Duna I` (cargo delivered), off it again, and on to a 20.9 km orbit
+round Ike. One dock, one undock, 18 recordings in one committed tree, no route; the save also holds
+the tree's in-flight copy. Nobody recorded the ship for 188 s after the undock (the source save is
+that much later than its last recording). Harvested with `--keep-parsek`.
+
+### minmus-dock-ship-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `MDK-0-minmus-docking-ship-record`: B12's flight from the pad into Minmus orbit by the
+docking Kerbal X, whose Clamp-O-Tron is free. 12 recordings in one committed tree, one rewind point,
+no dock and no route. It is the source of the Minmus depot dock (MDK-1, a station from
+`harness/tools/build_second_station.py`). Harvested with `--keep-parsek`.
+
+### minmus-first-station (GAME Mode = SANDBOX, derived from minmus-dock-ship-recorded)
+
+The host of `MDK-1-minmus-station-dock-record`: `minmus-dock-ship-recorded` (the docking Kerbal X that
+MDK-0 flew from the pad into a 41 km Minmus orbit, its tree committed and a copy of it still recording)
+plus one vessel, `Minmus Station`, built and placed as `duna-second-station`'s is, at UT 279489.17. The
+ship's RCS switch is off (it was on); nothing else of the source changes. Same builder, same test.
 
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 

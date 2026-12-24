@@ -715,16 +715,17 @@ namespace Parsek
             List<Mission> unioned = new List<Mission>(MissionStore.Missions);
             unioned.AddRange(routeMissions);
 
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
             string signature = MissionLoopUnitBuilder.BuildSignature(
                 unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                forceFaithful);
+                forceFaithful, supersedes, EffectiveState.CurrentSupersedeStateVersion());
             if (!string.Equals(signature, lastLoopUnitSignature, System.StringComparison.Ordinal))
             {
                 // A looped fall is drawn one map vessel / marker per launch, as on the flight map
                 // (LoopUnitSet.DrawsFallCopies, read only by the per-instance overlap path).
                 builtLoopUnits = MissionLoopUnitBuilder.Build(
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                    forceFaithful).WithFallCopies();
+                    forceFaithful, supersedes: supersedes).WithFallCopies();
                 lastLoopUnitSignature = signature;
                 // Re-aim window entries are keyed by a digest of their inputs, so an edit made from the
                 // Tracking Station gets new entries and an unchanged window keeps its answer (mirrors ParsekFlight).
@@ -737,7 +738,7 @@ namespace Parsek
             // the recorder holds the live unit set; the plan RECORD is signature-deduped inside
             // NotePlan. Instant no-op when the manifest env gate is unarmed.
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
-                "TrackingStation", signature, builtLoopUnits, committed, unioned);
+                "TrackingStation", signature, builtLoopUnits, committed, unioned, routeSelectUT);
             cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
                 "TrackingStation", builtLoopUnits, cachedLoopUnits, routeSelectUT, committed);
         }
