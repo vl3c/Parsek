@@ -331,9 +331,7 @@ jobs:
       # scripts/slow-tests-allowlist.txt does not pin fails the job. The PC
       # runs up to three test jobs at once and the times are wall time, so a
       # test over 10 s is first run again on its own (--recheck, on the DLLs
-      # already built), and only one that is over the limit again fails; on
-      # a slow machine that limit grows with the time of a fixed reference
-      # test, to 15 s at most. Runs
+      # already built), and only one that is over 10 s again fails. Runs
       # after a red test step too, so a slow test shows with the failure; a
       # missing results file (the build failed) fails this step as well.
       - name: Slowest tests and the 10 s budget
