@@ -2587,6 +2587,7 @@ namespace Parsek
             foreach (var kv in host.cachedLoopUnits.UnitsByOwner)
             {
                 GhostPlaybackLogic.LoopUnit unit = kv.Value;
+                GhostPlaybackLogic.SubstituteAimedLaunch(unit, currentUT, cachedTrajectories);
                 if (!unit.IsReaim || unit.MemberIndices == null)
                     continue;
                 long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
@@ -2645,6 +2646,8 @@ namespace Parsek
         internal static IPlaybackTrajectory SelectReaimCopyTrajectory(
             in GhostPlaybackLogic.LoopUnit unit, int index, IPlaybackTrajectory slotTraj, double currentUT, long copyCycle)
         {
+            if (slotTraj != null && unit.RelaunchSchedule != null && unit.RelaunchSchedule.AimsItsCoasts)
+                return GhostPlaybackLogic.AimedCopyTrajectory(unit, slotTraj, currentUT, copyCycle);
             if (slotTraj == null || !unit.IsReaim)
                 return slotTraj;
             long slotWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);

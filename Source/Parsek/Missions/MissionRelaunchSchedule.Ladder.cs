@@ -339,6 +339,21 @@ namespace Parsek
         /// launches do not turn.</summary>
         internal LoopPathTurn PathTurn => ladder?.Overhead?.PathTurn;
 
+        /// <summary>True when every launch's ships are aimed again at the planet's moon on the way.</summary>
+        internal bool AimsItsCoasts => (ladder?.Overhead as MoonTurn)?.Bends != null;
+
+        /// <summary>What aims the ships of launch <paramref name="cycle"/> again, and how long after the
+        /// recorded one it leaves. False when it is flown as recorded.</summary>
+        internal bool TryGetAimedLaunch(long cycle, out MoonTurn moon, out double offsetSeconds)
+        {
+            moon = AimsItsCoasts ? (MoonTurn)ladder.Overhead : null;
+            offsetSeconds = double.NaN;
+            if (moon == null || !TryGetLadderLaunch(cycle, out LadderLaunch launch))
+                return false;
+            offsetSeconds = launch.LaunchUT - ladder.OriginGridUT0;
+            return true;
+        }
+
         // Searches on for a parked chain once the clock is where its last search ended: one
         // stretch per call, so no frame pays for more than one search.
         private void LadderSearchOn(double ut)

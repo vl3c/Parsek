@@ -1,3 +1,15 @@
+# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, RE-FLIGHT OWED (`docs/dev/plans/plan-
+# route-catch-up-hop.md` section 10): a loop from Kerbin to Minmus leaves every 21989.28
+# s it has time for, when the pad stands to Minmus as recorded, with the whole flight
+# turned about Kerbin's axis and one burn of at most 32.4 m/s on the way for the tilt.
+# PREDICTED with the real builder: launches 285895.030 / 571755.620 / 857616.210 (were
+# 1077505.699 / 2154976.958 / 3232448.217). Every jump keeps its number of seconds after
+# its own launch and is written `${slp.relaunchUt+N}`. Absolute UTs and the schedule
+# arithmetic further down are the older clock's and are history. The ship and the ghost
+# share one 98.5 km orbit round Minmus, so the watch range holds on every cycle. The
+# three changes of sphere now meet (`clean`), where the old launches missed Minmus's
+# recorded place by up to 480 s.
+#
 schema = 1
 id = "V7M-minmus-player-loop"
 # =====================================================================================
@@ -518,7 +530,7 @@ id = "V7M-minmus-player-loop"
 #   inversion (flown on V6M) stays its save-structure control.
 #
 tier = "operator"
-description = "THE MINMUS PLAYER-LOOP LANE, the spec that BRACKETED the watch-entry boundary and then became the suite's FIRST watch-mode entry. Observer and ghost share a 98,463.595 m Minmus park, so their separation is constant within a cycle and moves only when the phase anchor does; cycles 1 and 2 measured 144,356 m and 191,499 m on the archived V7Mc calibration run `_1607` (144,349 m / 191,497 m on run `_1600`'s own archived log, 198,711 m on `_1601`) - all INSIDE the 300 km cutoff the production range term really uses (`WatchEnterCutoffMeters`, ParsekFlight.cs:19580 -> WatchModeController.cs:698), all REFUSED under the pre-2026-08-28 product - while cycle 3 at 51,503 m ENTERED, so the entry boundary was bracketed in (51.5 km, 144.3 km) and the range term was NOT what refused. THE REFUSING TERM WAS ESTABLISHED (`IsGhostOnSameBody`, answering from a stale spawn seed) AND THEN FIXED: the coordinated decision was TAKEN 2026-08-28, the term now resolves the ghost's body from its own trajectory, and THE CYCLE-1 AND CYCLE-2 PINS ARE NOW **MEASURED OK** on reading run `2026-08-28_1930` (PASS attempt 1, 53 s, mismatches=0) - which caught the fix firing at the exact shape this lane bracketed: `sameBody=T evidence=trajectory-resolved ghostBody=Minmus cached=Kerbin`, the 2026-08-08 spawn seed still present, still stale, no longer deciding. See the header's WATCH-ENTRY MIGRATION banner and docs/dev/todo-and-known-bugs.md -> WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE, the single authority. Minmus is the one park whose separations land inside the quoted range and outside the old boundary, which is what made the measurement possible at all. At least one real entry is gated by the product's own `enterwatchmode complete:` line - and on `2026-08-28_1930` ALL THREE cycles bought it as fresh entries, because the product exits watch mode by itself between cycles on the 305 km debounce (the migration write-up predicted already-watching short-circuits; refuted, and the refutation is why the desync instruments are unperturbed). Same-parent routing pinned positively (no re-aim, phase-lock + zero-drift, factory chain reaimed=False); three cycles feed the arrival-desync hunt."
+description = "RE-TIMED 2026-12-24 FOR THE AIMED MOON TURN, RE-FLIGHT OWED (see the top of this file); what follows is the older clock's. THE MINMUS PLAYER-LOOP LANE, the spec that BRACKETED the watch-entry boundary and then became the suite's FIRST watch-mode entry. Observer and ghost share a 98,463.595 m Minmus park, so their separation is constant within a cycle and moves only when the phase anchor does; cycles 1 and 2 measured 144,356 m and 191,499 m on the archived V7Mc calibration run `_1607` (144,349 m / 191,497 m on run `_1600`'s own archived log, 198,711 m on `_1601`) - all INSIDE the 300 km cutoff the production range term really uses (`WatchEnterCutoffMeters`, ParsekFlight.cs:19580 -> WatchModeController.cs:698), all REFUSED under the pre-2026-08-28 product - while cycle 3 at 51,503 m ENTERED, so the entry boundary was bracketed in (51.5 km, 144.3 km) and the range term was NOT what refused. THE REFUSING TERM WAS ESTABLISHED (`IsGhostOnSameBody`, answering from a stale spawn seed) AND THEN FIXED: the coordinated decision was TAKEN 2026-08-28, the term now resolves the ghost's body from its own trajectory, and THE CYCLE-1 AND CYCLE-2 PINS ARE NOW **MEASURED OK** on reading run `2026-08-28_1930` (PASS attempt 1, 53 s, mismatches=0) - which caught the fix firing at the exact shape this lane bracketed: `sameBody=T evidence=trajectory-resolved ghostBody=Minmus cached=Kerbin`, the 2026-08-08 spawn seed still present, still stale, no longer deciding. See the header's WATCH-ENTRY MIGRATION banner and docs/dev/todo-and-known-bugs.md -> WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE, the single authority. Minmus is the one park whose separations land inside the quoted range and outside the old boundary, which is what made the measurement possible at all. At least one real entry is gated by the product's own `enterwatchmode complete:` line - and on `2026-08-28_1930` ALL THREE cycles bought it as fresh entries, because the product exits watch mode by itself between cycles on the 305 km debounce (the migration write-up predicted already-watching short-circuits; refuted, and the refutation is why the desync instruments are unperturbed). Same-parent routing pinned positively (no re-aim, phase-lock + zero-drift, factory chain reaimed=False); three cycles feed the arrival-desync hunt."
 instanceProfile = "stock-minimal"
 tags = ["V7", "player-loop", "watch-mode", "loop-playback", "phase-lock", "zero-drift", "minmus", "moon", "flown"]
 
@@ -555,14 +567,14 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
   # "Warp to...", CYCLE 1: an instantaneous Planetarium clock set through the product's
   # FastForwardToEventUT.
-  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, label = "slp", expect = "OK", budget = 300 },
   # CYCLE-1 ARRIVAL BRACKET, strictly forward, straddling the predicted Kerbin->Minmus
   # SOI seam 1,345,212.6 at -177.6 / -57.6 / +142.4 s.
-  { cmd = "TimeJump", args = { ut = "1345035" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345155" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345355" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267530}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267650}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267850}" }, expect = "OK", budget = 300 },
   # CYCLE-1 PARK EPOCH: phaseAnchor + 276,900, deep inside the recorded Minmus park.
-  { cmd = "TimeJump", args = { ut = "1354406" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+276901}" }, expect = "OK", budget = 300 },
   # "Watch". **MEASURED OK on reading run `2026-08-28_1930` (PASS attempt 1, wall 53 s).**
   # This pin was `REJECTED` and MEASURED REJECTED four times; the PRODUCT changed under
   # it (WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE, coordinated decision TAKEN 2026-08-28)
@@ -607,13 +619,13 @@ steps = [
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
   # "Warp to..." AGAIN -> CYCLE 2 (predicted k=100, 2,154,976.940). The desync hunt's
   # second half.
-  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, label = "slp2", expect = "OK", budget = 300 },
   # CYCLE-2 ARRIVAL BRACKET, same offsets about the predicted seam 2,422,683.8.
-  { cmd = "TimeJump", args = { ut = "2422505" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "2422625" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "2422825" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+267530}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+267650}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+267850}" }, expect = "OK", budget = 300 },
   # CYCLE-2 PARK EPOCH: the same +276,900 offset off the cycle-2 anchor.
-  { cmd = "TimeJump", args = { ut = "2431877" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+276901}" }, expect = "OK", budget = 300 },
   # "Watch" again, an INDEPENDENT separation (the anchor moved, so the constant-within-
   # a-cycle phase difference changes). **MEASURED OK on `2026-08-28_1930`**, same
   # three-term argument as the cycle-1 step, at `phaseDist=191.5km` - reproducing the
@@ -655,15 +667,15 @@ steps = [
   # k=150, 3,232,448.190 (= 34.44 + 150*21,549.425; the MEASURED value is
   # 3,232,448.2174634738, and an earlier draft quoted that truncated as the
   # prediction). The bracket and park UTs below are built on the .190 prediction.
-  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, label = "slp3", expect = "OK", budget = 300 },
   # CYCLE-3 ARRIVAL BRACKET about the predicted seam 3,500,155.1 - a THIRD arrival
   # sample for the desync hunt, which is what turns a two-point comparison into a
   # trend.
-  { cmd = "TimeJump", args = { ut = "3499977" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "3500097" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "3500297" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+267530}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+267650}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+267850}" }, expect = "OK", budget = 300 },
   # CYCLE-3 PARK EPOCH: same +276,900 offset off the cycle-3 anchor.
-  { cmd = "TimeJump", args = { ut = "3509348" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+276901}" }, expect = "OK", budget = 300 },
   # "Watch" - PINNED OK ON A MEASUREMENT, not a hope, and the only one of the three
   # that is still a measurement. This was the suite's first watch-mode entry on a
   # looped ghost at 51,503 m (`zone=Visual`).
@@ -896,6 +908,9 @@ trees          = { min = 1, max = 2 }
 # RAISE stays report-only by design and must not gate here.
 required  = [
   "missionconfig applied:",
+  # 2026-12-24 (moon turn): turned to where the moon is, with one burn on the way.
+  "turns to Minmus round Kerbin: \\[every=21989\\.28s [^\\r\\n]*aimed=\\[to ",
+  "launched [0-9.]+s after the recorded flight is aimed again: to the moon [^\\r\\n]*burn=[0-9.]+m/s",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
@@ -904,7 +919,7 @@ required  = [
   "PhaseLock APPLIED: mission=",
   "zeroDrift=yes",
   "scheduleWithinTol=yes",
-  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
   # ANTI-VACUITY / ARRIVAL: a map-render truth line showing a ghost proto surface framed
   # on MINMUS. A run that never gets the ghost to Minmus has measured nothing about a
   # Minmus arrival. A zero here is a FINDING, never a token to relax.
@@ -921,7 +936,7 @@ required  = [
   "surface=Proto(Icon|OrbitLine) .*body=Minmus",
   # The phase-locked arrival, measured at the Minmus sphere on all three loops. Taken over from
   # GS-13's allowance pin 2026-12-23; the same line in `2026-12-22_2322`, `_0524` and `_0654`.
-  "seam-crossing census crossings=3 measured=3 jumps=0 phaseLocked=3 clean=0 unmeasured=0",
+  "seam-crossing census crossings=3 measured=3 jumps=0 phaseLocked=0 clean=3 unmeasured=0",
   "enterwatchmode complete: index=",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",

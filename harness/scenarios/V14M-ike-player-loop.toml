@@ -1,3 +1,15 @@
+# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, RE-FLIGHT OWED (`docs/dev/plans/plan-
+# route-catch-up-hop.md` section 10): a loop from Duna's orbit to Ike leaves as soon as
+# the last one has ended, with the whole flight turned about Duna's axis and one burn of
+# at most 46.1 m/s on the way, because Ike's orbit is oval. PREDICTED: launches
+# 9181691.369 / 9202984.674, cadence 21293.305 (were 9225915.926 / 9291433.788, one lap
+# of Ike). Every jump keeps its number of seconds after its own launch and is written
+# `${slp.relaunchUt+N}`. Absolute UTs and the schedule arithmetic further down are the
+# older clock's and are history. ONE EXCEPTION, the two park epochs: +19000 instead of
+# +20000. With the ship turned, cycle 2's ghost at +20000 would be about 224 km from the
+# live probe, inside the 300 km watch range, so the pinned REJECTED would answer OK; at
+# +19000 the computed distances are 642 km and 579 km.
+#
 schema = 1
 id = "V14M-ike-player-loop"
 # =====================================================================================
@@ -560,7 +572,7 @@ id = "V14M-ike-player-loop"
 #   renderComposition-lens control.
 #
 tier = "operator"
-description = "LIVE-PROVEN AND ARMED on the full three-run discipline (BUT SEE SECTION 4: the 2026-08-28 watch-entry fix briefly flipped the two `EnterWatchMode` pins to `OK`; reading runs `2026-08-28_1932`/`_1933_a2` measured `candidates=[0 ghost=T body=T range=F]` at 449.6/449.9 km - the BODY term now PASSES via `evidence=trajectory-resolved ghostBody=Ike cached=Duna`, the RANGE term refuses, and 449.7 km > 2a = 340.9 km falsifies the co-orbital premise the chord arithmetic rested on, so the pins are back at `REJECTED`, now MEASURED with the refusing term named. The renderComposition block went off and back on in the same change - de-armed with the pin flip, RE-ARMED unchanged off confirming run `2026-08-28_1940` once the reading removed the premise, no window value moved): reading 2026-08-18_2336 (PASS attempt 1, 50 s), armed re-flight 2026-08-19_0001 (PASS attempt 1, 51 s, every gated window green), negative control 2026-08-19_0003 (correctly PARSEK-FAIL(save-structure), reverted). The player workflow (arm -> Warp-to -> cross the arrival -> Watch), twice over, on B23's Duna->Ike recording - the suite's first loop subject whose LAUNCH BODY is not Kerbin. Ike is tidally locked to Duna, so Rotation(Duna) 65,517.859 s and Orbital(Ike) 65,517.862 s are equal to 3 ms, 22x inside MissionPeriodicity's 1e-6 relative equality band: the sharpest pre-flight prediction is that the product takes a THIRD road - `method=tidal-collapse` with `zeroDrift=no` and a UNIFORM one-P cadence - distinct from both V4's re-aim and V6M's non-uniform zero-drift schedule. MEASURED: the OUTCOMES held (`zeroDrift=no`, cadence exactly one P) but the MECHANISM did not - `method=single-orbital`, because `ExtractConstraints` emits `constraints=1` with NO Rotation(Duna) at all. An ORBIT-ROOTED recording has no surface phase, so the tidal-collapse branch never gets a second constraint to collapse and phase-lock is EXACT rather than within-tolerance. The predicted anchor held to 0.04 s and the load-time optimizer kept the same-parent crossing cohesive (`exoCoastBodyChangeKept=1`)."
+description = "RE-TIMED 2026-12-24 FOR THE AIMED MOON TURN, RE-FLIGHT OWED (see the top of this file); what follows is the older clock's. LIVE-PROVEN AND ARMED on the full three-run discipline (BUT SEE SECTION 4: the 2026-08-28 watch-entry fix briefly flipped the two `EnterWatchMode` pins to `OK`; reading runs `2026-08-28_1932`/`_1933_a2` measured `candidates=[0 ghost=T body=T range=F]` at 449.6/449.9 km - the BODY term now PASSES via `evidence=trajectory-resolved ghostBody=Ike cached=Duna`, the RANGE term refuses, and 449.7 km > 2a = 340.9 km falsifies the co-orbital premise the chord arithmetic rested on, so the pins are back at `REJECTED`, now MEASURED with the refusing term named. The renderComposition block went off and back on in the same change - de-armed with the pin flip, RE-ARMED unchanged off confirming run `2026-08-28_1940` once the reading removed the premise, no window value moved): reading 2026-08-18_2336 (PASS attempt 1, 50 s), armed re-flight 2026-08-19_0001 (PASS attempt 1, 51 s, every gated window green), negative control 2026-08-19_0003 (correctly PARSEK-FAIL(save-structure), reverted). The player workflow (arm -> Warp-to -> cross the arrival -> Watch), twice over, on B23's Duna->Ike recording - the suite's first loop subject whose LAUNCH BODY is not Kerbin. Ike is tidally locked to Duna, so Rotation(Duna) 65,517.859 s and Orbital(Ike) 65,517.862 s are equal to 3 ms, 22x inside MissionPeriodicity's 1e-6 relative equality band: the sharpest pre-flight prediction is that the product takes a THIRD road - `method=tidal-collapse` with `zeroDrift=no` and a UNIFORM one-P cadence - distinct from both V4's re-aim and V6M's non-uniform zero-drift schedule. MEASURED: the OUTCOMES held (`zeroDrift=no`, cadence exactly one P) but the MECHANISM did not - `method=single-orbital`, because `ExtractConstraints` emits `constraints=1` with NO Rotation(Duna) at all. An ORBIT-ROOTED recording has no surface phase, so the tidal-collapse branch never gets a second constraint to collapse and phase-lock is EXACT rather than within-tolerance. The predicted anchor held to 0.04 s and the load-time optimizer kept the same-parent crossing cohesive (`exoCoastBodyChangeKept=1`)."
 instanceProfile = "stock-minimal"
 tags = ["V14", "player-loop", "watch-mode", "loop-playback", "phase-lock", "single-orbital", "ike", "duna", "same-parent", "moon", "flown"]
 
@@ -623,21 +635,23 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "f55918afd70b45e284006e01729d9e9a", loop = "true" }, expect = "OK" },
   # STEP 2: "Warp to..." -> ComputeNextRelaunchUT -> FastForwardToEventUT, an
   # INSTANTANEOUS Planetarium clock set (no rails warp to budget). CYCLE 1.
-  { cmd = "StartLoopPlayback", args = { tree = "f55918afd70b45e284006e01729d9e9a" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "f55918afd70b45e284006e01729d9e9a" }, label = "slp", expect = "OK", budget = 300 },
   # CYCLE-1 ARRIVAL BRACKET, strictly forward, straddling the PREDICTED Duna->Ike SOI
   # seam 9,242,998.760 at -180 / -60 / +140 s. Instantaneous, so the seam is CROSSED by
   # the third jump rather than dwelled through. (V6M's offsets were -177.5/-57.5/+142.5
   # about a seam that landed on a round number; these are the same shape rounded to
   # whole seconds against a seam that does not.)
-  { cmd = "TimeJump", args = { ut = "9242819" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "9242939" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "9243139" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+16903}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+17023}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+17223}" }, expect = "OK", budget = 300 },
   # CYCLE-1 PARK EPOCH: phaseAnchor + 20,000, which is 2,917 s past the seam and inside
   # the recorded Ike phase - the only epoch where the auto-select's body test can pass
   # for an Ike-parked observer, so the only place the watchable-chord question can be
   # asked at all. (V6M used +20,800 into a 21,708 s recording; +20,000 into this
   # 21,211 s one is the same "deep in the destination tail" position.)
-  { cmd = "TimeJump", args = { ut = "9245916" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+19000}" }, expect = "OK", budget = 300 },
+  # 2026-12-24: +19000 now, 642 km apart by the sums (579 km on cycle 2), REJECTED for the
+  # range as before. The measurements below are of the older clock at +20,000.
   # STEP 3: "Watch", auto-select over all committed recordings. **MEASURED REJECTED on
   # `2026-08-28_1932` / `_1933_a2`, AND THE REASON IS NOW KNOWN AND RECORDED**:
   #     candidates=[0 ghost=T body=T range=F]      separation 449,601 m
@@ -651,15 +665,15 @@ steps = [
   # STEP 4: "Warp to..." AGAIN - the desync hunt's second half. The verb rebuilds the
   # unit and resolves NextLaunchAfter(now); with `now` past cycle 1's park it should
   # land on CYCLE 2 (predicted A1 + one P = 9,291,433.828).
-  { cmd = "StartLoopPlayback", args = { tree = "f55918afd70b45e284006e01729d9e9a" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "f55918afd70b45e284006e01729d9e9a" }, label = "slp2", expect = "OK", budget = 300 },
   # CYCLE-2 ARRIVAL BRACKET, the same -180 / -60 / +140 offsets about the predicted
   # cycle-2 seam 9,308,516.623. Identical instrument set: whatever differs from cycle 1
   # is the desync signal.
-  { cmd = "TimeJump", args = { ut = "9308337" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "9308457" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "9308657" }, expect = "OK", budget = 300 },
-  # CYCLE-2 PARK EPOCH: the same +20,000 offset off the cycle-2 anchor.
-  { cmd = "TimeJump", args = { ut = "9311434" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+16903}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+17023}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+17223}" }, expect = "OK", budget = 300 },
+  # CYCLE-2 PARK EPOCH: the same offset off the cycle-2 anchor.
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+19000}" }, expect = "OK", budget = 300 },
   # STEP 5: "Watch" again. If the tidal-collapse prediction holds the cadence is
   # EXACTLY one Ike orbital period, so - unlike V6M, where the anchor moved by a
   # non-uniform schedule step - the cycle-2 separation should be very close to
@@ -855,13 +869,16 @@ count = { min = 1, max = 1 }
 #       ignores the skip-only one, and the skip-only form is deliberately NOT forbidden.
 required  = [
   "missionconfig applied:",
+  # 2026-12-24 (moon turn): turned to where the moon is, with one burn on the way.
+  "turns to Ike round Duna: \\[every=181\\.99s [^\\r\\n]*aimed=\\[to ",
+  "launched [0-9.]+s after the recorded flight is aimed again: to the moon [^\\r\\n]*burn=[0-9.]+m/s",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "Orbital\\(Ike\\) same-parent",
   "support=Supported",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
-  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=yes",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Ike",
   # `seamSkipped=0` pinned (known-gate 17): a producer seam short-circuiting this
   # boundary would mean the coast was not kept by the exo-coast rule; every archived

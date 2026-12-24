@@ -1,3 +1,12 @@
+# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, RE-FLIGHT OWED (`docs/dev/plans/plan-
+# route-catch-up-hop.md` section 10): a loop from Kerbin to Minmus leaves every 21989.28
+# s it has time for, when the pad stands to Minmus as recorded, with the whole flight
+# turned about Kerbin's axis and one burn of at most 32.4 m/s on the way for the tilt.
+# PREDICTED with the real builder: launches 285895.030 / 571755.620 / 857616.210 (were
+# 1077505.699 / 2154976.958 / 3232448.217). Every jump keeps its number of seconds after
+# its own launch and is written `${slp.relaunchUt+N}`. Absolute UTs and the schedule
+# arithmetic further down are the older clock's and are history.
+#
 schema = 1
 id = "TP-3-minmus-loop-map-pictures"
 # =====================================================================================
@@ -66,7 +75,7 @@ id = "TP-3-minmus-loop-map-pictures"
 #     still owed. The tier is `operator` because the lane is run on request for pictures.
 # =====================================================================================
 tier = "operator"
-description = "PICTURE LANE, AUTHORED 2026-11-11, FIRST FLOWN GREEN 2026-11-11 (run 2026-11-11_2150; again with the MapCamera hold, run 2026-11-11_2240). V7M's looped Kerbin->Minmus mission (6 deg inclined target) on minmus-orbit-recorded, with the flight map opened: at cycle-1 transfer, cycle-1 Minmus arrival, cycle-1 Minmus park and cycle-2 arrival it frames the map camera top-down and edge-on, photographs each view and dumps the same frame's geometry under one label, 12 views in all. Expectations are only that every view was taken and none was refused."
+description = "RE-TIMED 2026-12-24 FOR THE AIMED MOON TURN, RE-FLIGHT OWED (see the top of this file); what follows is the older clock's. PICTURE LANE, AUTHORED 2026-11-11, FIRST FLOWN GREEN 2026-11-11 (run 2026-11-11_2150; again with the MapCamera hold, run 2026-11-11_2240). V7M's looped Kerbin->Minmus mission (6 deg inclined target) on minmus-orbit-recorded, with the flight map opened: at cycle-1 transfer, cycle-1 Minmus arrival, cycle-1 Minmus park and cycle-2 arrival it frames the map camera top-down and edge-on, photographs each view and dumps the same frame's geometry under one label, 12 views in all. Expectations are only that every view was taken and none was refused."
 instanceProfile = "stock-minimal"
 tags = ["TP", "TP-3", "map-pictures", "map-geometry", "screenshots", "map-render", "loop-playback", "flown", "minmus", "moon", "phase-lock", "inclined"]
 
@@ -87,10 +96,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
-  # INSTANT c1-transfer at UT 1227506: cycle-1 Kerbin coast to Minmus, L1 + 150,000 s (recorded 150,034, inside the 74,195..267,706 post-burn coast)
-  { cmd = "TimeJump", args = { ut = "1227506" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "1227511", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, label = "slp", expect = "OK", budget = 300 },
+  # INSTANT c1-transfer: cycle-1 Kerbin coast to Minmus, L1 + 150,000 s (recorded 150,034, inside the 74,195..267,706 post-burn coast)
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+150001}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+150006}", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp3-c1-transfer-sys-top: Sun pitch=90 heading=0 distance=35000000000 m
   { cmd = "MapCamera", args = { focus = "Sun", pitch = "90", heading = "0", distance = "35000000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-transfer-sys-top" }, expect = "OK" },
@@ -103,9 +112,9 @@ steps = [
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "0", heading = "0", distance = "105000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-transfer-kerbin-edge" }, expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "tp3-c1-transfer-kerbin-edge" }, expect = "OK" },
-  # INSTANT c1-arrival at UT 1345355: V7M's measured cycle-1 arrival jump, ~142 s inside the Minmus SOI
-  { cmd = "TimeJump", args = { ut = "1345355" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "1345360", maxRate = "1" }, expect = "OK", budget = 120 },
+  # INSTANT c1-arrival: V7M's cycle-1 arrival jump, ~142 s inside the Minmus SOI
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267850}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+267855}", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp3-c1-arrival-kerbin-top: Kerbin pitch=90 heading=0 distance=105000000 m
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "105000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-arrival-kerbin-top" }, expect = "OK" },
@@ -118,9 +127,9 @@ steps = [
   { cmd = "MapCamera", args = { focus = "Minmus", pitch = "0", heading = "0", distance = "5000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-arrival-minmus-edge" }, expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "tp3-c1-arrival-minmus-edge" }, expect = "OK" },
-  # INSTANT c1-park at UT 1354571: cycle-1 Minmus park, L1 + 277,065.6 s (recorded 277,100, inside the park run 277,024.8..277,204.4 after the capture burn 277,007.1..277,024.8)
-  { cmd = "TimeJump", args = { ut = "1354571" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "1354576", maxRate = "1" }, expect = "OK", budget = 120 },
+  # INSTANT c1-park: cycle-1 Minmus park, L1 + 277,065.6 s (recorded 277,100, inside the park run 277,024.8..277,204.4 after the capture burn 277,007.1..277,024.8)
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+277066}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+277071}", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp3-c1-park-minmus-top: Minmus pitch=90 heading=0 distance=5000000 m
   { cmd = "MapCamera", args = { focus = "Minmus", pitch = "90", heading = "0", distance = "5000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-park-minmus-top" }, expect = "OK" },
@@ -134,10 +143,10 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "tp3-c1-park-kerbin-edge" }, expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "tp3-c1-park-kerbin-edge" }, expect = "OK" },
   # the next cycle: StartLoopPlayback warps to its departure, as the model lane does
-  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
-  # INSTANT c2-arrival at UT 2422825: V7M's measured cycle-2 arrival jump
-  { cmd = "TimeJump", args = { ut = "2422825" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "2422830", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, label = "slp2", expect = "OK", budget = 300 },
+  # INSTANT c2-arrival: V7M's cycle-2 arrival jump
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+267850}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp2.relaunchUt+267855}", maxRate = "1" }, expect = "OK", budget = 120 },
   # view tp3-c2-arrival-kerbin-top: Kerbin pitch=90 heading=0 distance=105000000 m
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "105000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp3-c2-arrival-kerbin-top" }, expect = "OK" },
@@ -169,6 +178,9 @@ count = { min = 9, max = 9 }
 required  = [
   "entermapview ok mapOpen=true",
   "missionconfig applied:",
+  # 2026-12-24 (moon turn): turned to where the moon is, with one burn on the way.
+  "turns to Minmus round Kerbin: \\[every=21989\\.28s [^\\r\\n]*aimed=\\[to ",
+  "launched [0-9.]+s after the recorded flight is aimed again: to the moon [^\\r\\n]*burn=[0-9.]+m/s",
   "startloopplayback initiated:",
   "mapcamera ok focus=Sun pitch=",
   "mapcamera ok focus=Kerbin pitch=",

@@ -68,7 +68,8 @@ namespace Parsek
         // synthesized list with windowIndex set to the drawn copy's window. <paramref name="copyCycle"/> names
         // the copy a reader draws when it is not the primary (the early second ghost asks for its own).
         // A route ship that circles gets its circling list, also with windowIndex = -1: a cache key adds
-        // CirclingDigest for it.
+        // CirclingDigest for it. A launch aimed at a moon on the way (MoonTurn.Bends) gets its own list, with
+        // its cycle as the window.
         internal static List<OrbitSegment> ResolveEffectiveMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
             double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out long windowIndex,
@@ -83,6 +84,13 @@ namespace Parsek
                 && TryResolveCirclingSegments(
                     committedIndex, liveCurrentUT, loopUnits, out List<OrbitSegment> circling, out _, out _))
                 return circling;
+            if (GhostPlaybackLogic.TryGetAimedLaunch(
+                    unit, liveCurrentUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out long aimedCycle)
+                && moon.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out List<OrbitSegment> aimed, out _))
+            {
+                windowIndex = aimedCycle;
+                return aimed;
+            }
             if (!unit.IsReaim)
                 return recorded;
             long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
@@ -1224,6 +1232,10 @@ namespace Parsek
             if (windowIndex < 0 || loopUnits == null
                 || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit))
                 return 0UL;
+            // Cycles count from 0 again on another schedule, so the launch itself is the key.
+            if (unit.RelaunchSchedule != null
+                && unit.RelaunchSchedule.TryGetAimedLaunch(windowIndex, out _, out double offsetSeconds))
+                return (ulong)System.BitConverter.DoubleToInt64Bits(offsetSeconds) | 1UL;
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             return key.Eligible
                 ? key.Digest
