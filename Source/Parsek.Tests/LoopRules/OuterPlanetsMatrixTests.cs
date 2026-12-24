@@ -16,8 +16,8 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public class OuterPlanetsMatrixTests : MatrixTests
     {
-        // From a moon of a moon to another planet: ReaimClassifier.MoonLaunch declines it, so the launches follow each
-        // other without waiting for anything.
+        // From a moon of a moon to another planet: both moons are in place, and no window turns (a turn would have to
+        // follow two orbits at once), so the ship leaves the planet's edge the way it was recorded.
         private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
         // MoonLaunchTiming refuses it as it refuses Ike: moon-orbit-not-round.
         private const string TektoOval = "LOOP-FROM-A-MOON-NOT-TIMED";
@@ -77,7 +77,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToPlanet, Route, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(20), Jump(1.57e6)),
             Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Gap(TektoOval, EdgeJump(1)),
             Row(Situations.MoonToPlanet, Route, "tekto-ground-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Gap(FromMoonOfMoon, EdgeJump(306), Jump(51900)),
+            Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Gap(FromMoonOfMoon, EdgeJump(0.9)),
             Row(Situations.MoonToPlanet, Route, "tal-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-tekto-direct-landing").Gap(ArrivalTurn, EdgeJump(1.23), Seen(5)).Gap(S5Waits, EdgeWait(5.32e5)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-tekto-direct-landing").Refused("MissingRouteProof"),

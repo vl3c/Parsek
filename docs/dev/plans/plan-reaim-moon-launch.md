@@ -824,3 +824,20 @@ and played the landing, and delivered the cargo, up to days before it. Found by 
 **Measured** (tests, whole orbits and turned launches): a station exact to 0.01 s, one moon exact, a landing place as
 exact as the flight from a planet has it. Laythe and Vall together drift 126 s a launch, inside their tolerance for 9
 launches, the same as from Kerbin.
+
+## From a moon of a moon (2026-12-24, todo OPM-MOON-OF-A-MOON-NOT-TIMED)
+
+Tal goes round Wal, and Wal round Urlum. A launch from Tal has two moons to find in place, and their rounds have no
+common multiple worth waiting for. The rule is that of the wait at such a moon (`ArrivalHoldPlanner.TwoPeriods.cs`):
+the inner one exactly, the outer one as near as whole rounds of the inner one bring it.
+
+- `MoonOrbits` holds both rounds; one round alone converts to it, so every flight from a plain moon counts as before.
+- `NearestFrom` counts Wal's miss from the RECORDED flight, not from the launch before or from window 0: counted from
+  window 0, whose own launch already misses Wal a little, the misses add up launch by launch (found by the test that
+  walks 100 launches).
+- A launch stays within half a round of Wal of the best way home, as a launch from Wal itself does.
+- Laps round Wal between the two exits are flown out, never cut: a lap cut there moves the ship off Tal's place as it
+  leaves. Laps round Tal before them are cut as from any moon.
+- No turn of the way out runs (`starts-at-a-moon-of-a-moon`): both turn about one orbit. Left: a step at Wal's edge and
+  one at Urlum's.
+- A start deeper than that is refused by name; no known pack has one.
