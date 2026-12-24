@@ -7212,11 +7212,13 @@ def validate_map_camera_step(index: int, step_args: Dict) -> List[str]:
 PARTPARITY_VERB = "PartParitySweep"
 PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
     "label", "op", "filter", "source", "skins", "states", "contexts", "fx", "motion", "frames",
-    "views", "tile", "shard", "limit", "controls", "maxSeconds",
+    "views", "tile", "shard", "limit", "controls", "maxSeconds", "settleProbe",
 )
 PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
 PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled", "shaped")
 PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
+# settleProbe=: the report-only measurement of the settle cap (PartParitySettleProbe), off by default.
+PARTPARITY_SETTLE_PROBE_VALUES: Tuple[str, ...] = ("true", "false")
 PARTPARITY_VIEWS_TOKENS: Tuple[str, ...] = ("required", "all")
 # states= / contexts= (design-part-ghost-parity.md D.2; TryParseStates / TryParseContexts
 # over PartParityStateRules.KnownStates / KnownContexts): `none` (the default, a stowed
@@ -7273,7 +7275,7 @@ PARTPARITY_REASONS: Tuple[str, ...] = (
     "filter-arg-invalid", "source-arg-invalid", "skins-arg-invalid",
     "states-arg-invalid", "contexts-arg-invalid", "fx-arg-invalid",
     "motion-arg-invalid", "frames-arg-invalid", "views-arg-invalid", "tile-arg-invalid", "shard-arg-invalid",
-    "limit-arg-invalid", "controls-arg-invalid", "maxseconds-arg-invalid",
+    "limit-arg-invalid", "controls-arg-invalid", "maxseconds-arg-invalid", "settleprobe-arg-invalid",
     "burst-dust-runs-not-built", "no-active-vessel", "host-not-orbiting", "host-not-at-pad",
 )
 # Post-act terminals (ERROR): the step ran and failed or hung. NOT mapped to a refusal
@@ -7650,6 +7652,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     closed("controls", PARTPARITY_CONTROLS_VALUES, "controls-arg-invalid")
     shaped("maxSeconds", lambda t: _partparity_int_in_range(t, *PARTPARITY_MAX_SECONDS_RANGE),
            "an integer %d..%d" % PARTPARITY_MAX_SECONDS_RANGE, "maxseconds-arg-invalid")
+    closed("settleProbe", PARTPARITY_SETTLE_PROBE_VALUES, "settleprobe-arg-invalid")
 
     if burst_dust_run and not PARTPARITY_BURST_DUST_RUNS_BUILT and not errors:
         errors.append("driver.steps[%d].args.fx: a burst or dust run is not built yet (design-"
@@ -15937,6 +15940,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "limit-arg-invalid": "driver-arg",
     "controls-arg-invalid": "driver-arg",
     "maxseconds-arg-invalid": "driver-arg",
+    "settleprobe-arg-invalid": "driver-arg",
     "host-not-orbiting": "driver-gate",
     "host-not-at-pad": "driver-gate",
     # NewGame: the six arg refusals are the spec's fault; the rest are a live state the new
@@ -16796,7 +16800,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "goeditor-craft-arg-invalid",
     "goeditor-facility-arg-invalid", "goeditor-facility-arg-missing",
     "index-arg-invalid", "interval-arg-invalid", "isolated-arg-invalid",
-    "controls-arg-invalid", "limit-arg-invalid", "maxseconds-arg-invalid",
+    "controls-arg-invalid", "limit-arg-invalid", "maxseconds-arg-invalid", "settleprobe-arg-invalid",
     "shard-arg-invalid", "skins-arg-invalid", "source-arg-invalid", "tile-arg-invalid",
     "views-arg-invalid", "states-arg-invalid", "contexts-arg-invalid", "fx-arg-invalid",
     "burst-dust-runs-not-built",

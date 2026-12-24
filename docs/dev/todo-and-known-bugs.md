@@ -537,12 +537,11 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 
 ---
 
-## PARTPARITY-SETTLE-LOOPING-ANIMATION: a part whose animation never stops holds its whole sweep wave for 5 s [FILED 2026-12-22 from the lane review; part parity sweeps, test speed, low; needs one measuring flight; OPEN]
+## PARTPARITY-SETTLE-LOOPING-ANIMATION: a part whose animation never stops holds its whole sweep wave for 5 s [part parity sweeps, test speed, low; OPEN: PP-1, PP-3 and PP-7 owe one flight each]
 
-- `PartParitySweepPlan.DecideSettle` photographs a case 0.5 s after it unpacks when no `Animation` plays, else at the 5 s cap (tag `still-animating`). In the last archived runs of PP-1 to PP-10, PP-14 and PP-15, 242 waves waited for the cap, mostly for engines, RCS blocks and docking ports: about 1,000 s over all the sweeps together (PP-1 190 s, PP-2 180 s, PP-3 and PP-7 145 s each), not per sweep.
-- Not changed, because the archive cannot prove it: each case is captured once, after the wait, so no log holds a reading at an earlier frame to compare with. A heat animation held at speed 0 also reads `isPlaying`, so many of these poses may be still from the first frame; nothing logged says which.
-- A flight must measure, on PP-1 (610 s), PP-3 and PP-7, for every case whose animation still plays at 0.5 s: each `AnimationState`'s name, speed, wrap mode and normalized time; a hash of every transform's local pose and of the material colours at 0.5 s, 0.7 s and 5 s; and the full capture (coverage, `maxShapeBlob`, `maxColorBlob`, `minIou`, missing and extra renderers) at 0.5 s and at 5 s.
-- Then the rule may settle on a pose and colours unchanged over 0.2 s if, on every such case, the two captures read the same; a case whose pose does move keeps the 5 s cap. `PP-7`'s light and heat cases also wait for a fade, which has its own cap (`LightSettleFor`) and must not be shortened by this.
+- An animation held at speed 0 no longer waits (`PartParityAnimationHold`, `design-part-ghost-parity.md` 4.1). Never flown.
+- Owed, stock-minimal, one flight each: PP-1 (about 11 minutes), PP-3 (13), PP-7 (17). Each must PASS with `gate=ok` against its baseline, show `heldReleases=` above 0 on the wave lines, and log `settle probe step label=<label>: cases= released= wrong= max...Delta= rendererDiffers=`.
+- Then: with `wrong=0`, `rendererDiffers=0` and deltas inside the drift tolerances on all three, let the settle end on a look unchanged for 0.2 s; else keep the 5 s cap. Either way take `settleProbe` out of the three specs and close this.
 
 ---
 
@@ -1009,11 +1008,10 @@ Built 2026-12-23 (branch `claude/mission-stays-local`, plan step 5 and its secti
 
 ---
 
-## PARTPARITY-REGEN-MODULE: part parity as one module [OPEN: lane PP-12 is not green]
+## PARTPARITY-REGEN-MODULE: part parity as one module [OPEN: lane PP-12 owes one green flight]
 
-- PP-12 (burst and dust rig, operator, stock-minimal) flew once on 2026-12-11 and was INVALID: the dust control never settled. The burst controls read ok.
-- Left: first a settle rule for the dust measure (or drop the dust half and keep the bursts), then re-fly with the budget above 1619 s. It is the sweep code PARTPARITY-SETTLE-LOOPING-ANIMATION also touches, so coordinate.
-- Closed here: more rigs for effects already settled, and deleting the comparison pictures one command can rebuild (`parity_regen.py media`; the owner said not now on 2026-12-11).
+- The dust half of PP-12 is dropped: a dust picture cannot repeat within the measure's 16 frames (`design-part-ghost-parity.md` G.7, X7 as built).
+- Owed: PP-12 (stock-minimal, operator, about 8 minutes, budget 1600 s) must PASS with `label=pp12burst done=true ... crashed=0 ... controls=ok` on its last step and 0 recompute mismatches.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 

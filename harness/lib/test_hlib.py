@@ -11516,7 +11516,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-52-part-parity-hullcam-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH): the parts of HullcamVDS Continued in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-24 (run 2026-12-24_1305)",
         "PP-48-part-parity-kas-ir-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-47-part-parity-kas-ir-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the InfernalRobotics and KasLinks in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
-        "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
+        "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air, real against ghost from the b1-pad-craft pad host over one label, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); flown once INVALID on its dust half, dropped 2026-12-24; owed: a green flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "GM-1-scenario-saves-inert.toml": "tier=operator by the calibration discipline, NOT debt: todo TEST-GAPS-B4-INERT-GAME-MODES's lane on the derived fixture `gm-scenario-modes` (stock-minimal, b1-pad-craft restamped): a stock SCENARIO save carrying a Parsek node and a stock SCENARIO_NON_RESUMABLE training save loaded into FLIGHT; the inert game-mode lines, the refused StartRecording, the inert OnLoad stash / OnSave write-back round trip and no normal ParsekScenario load, save or backup pinned. AUTHORED 2026-11-23, NEVER FLOWN; owed: its first flight, then a daily promotion call (no warps, three loads)",
@@ -21691,6 +21691,7 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
         self.assertEqual(list(hlib.PARTPARITY_OP_VALUES), compared["op"])
         self.assertEqual(list(hlib.PARTPARITY_SKINS_VALUES), compared["skins"])
         self.assertEqual(list(hlib.PARTPARITY_CONTROLS_VALUES), compared["controls"])
+        self.assertEqual(list(hlib.PARTPARITY_SETTLE_PROBE_VALUES), compared["settleProbe"])
         # The parse reads every key of ArgKeys, and nothing else.
         self.assertEqual(sorted(hlib.PARTPARITY_ARG_KEYS), sorted(compared))
         self.assertEqual(list(hlib.PARTPARITY_VIEW_VALUES),
@@ -22030,6 +22031,7 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
             ({"label": "pp1", "limit": "100001"}, "limit-arg-invalid"),
             ({"label": "pp1", "controls": True}, "controls-arg-invalid"),
             ({"label": "pp1", "controls": "yes"}, "controls-arg-invalid"),
+            ({"label": "pp1", "settleProbe": "yes"}, "settleprobe-arg-invalid"),
             ({"label": "pp1", "maxSeconds": "59"}, "maxseconds-arg-invalid"),
             ({"label": "pp1", "maxSeconds": "481"}, "maxseconds-arg-invalid"),
             ({"label": "pp1", "maxSeconds": " 60"}, "maxseconds-arg-invalid"),
@@ -22243,16 +22245,16 @@ class PartParityAirFxLaneShapeTests(unittest.TestCase):
 class PartParityBurstDustLaneShapeTests(unittest.TestCase):
     """PP-12, the committed form of the throwaway P9 rig lane `P9-burst-dust`
     (design-part-ghost-parity.md Appendix G, G.5 / G.7 piece X7): from the pad host, a burst
-    label (`contexts=air`, the four burst words) and a dust label (`contexts=ground fx=dust`),
-    each reset by its own run kind and resumed over time-boxed steps with its controls on
-    (a run with `controls=false` reads INVALID by design), every step inside the S8 cap, its
-    own log pins, report-only verdicts, never flown."""
+    label (`contexts=air`, the four burst words), reset by its own run kind and resumed over
+    time-boxed steps with its controls on (a run with `controls=false` reads INVALID by
+    design), every step inside the S8 cap, its own log pins, report-only verdicts. No dust
+    label: that control cannot repeat (the spec's header)."""
 
     NAME = "PP-12-part-parity-burst-dust-stock.toml"
     BURST = "explode,vessel-explode,burst-custom,decouple"
-    LABELS = {"pp12burst": ("air", BURST, 2), "pp12dust": ("ground", "dust", 4)}
+    LABELS = {"pp12burst": ("air", BURST, 2)}
 
-    def test_the_lane_sweeps_burst_then_dust_from_the_pad(self):
+    def test_the_lane_sweeps_the_bursts_and_no_dust_from_the_pad(self):
         spec = load_spec(self.NAME)
         self.assertEqual("stock-minimal", spec["instanceProfile"])
         self.assertEqual("operator", spec["tier"])
@@ -22280,8 +22282,7 @@ class PartParityBurstDustLaneShapeTests(unittest.TestCase):
                     self.assertEqual({"label": label, "op": "run", "contexts": contexts, "fx": fx,
                                       "controls": "true", "maxSeconds": "480"}, step["args"])
                     self.assertEqual(hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS, step["budget"])
-                want = partparity.CONTROL_IDS_BURST if contexts == "air" else partparity.CONTROL_IDS_DUST
-                self.assertEqual(want, partparity.control_set({"fx": fx, "contexts": contexts}))
+                self.assertEqual(partparity.CONTROL_IDS_BURST, partparity.control_set({"fx": fx, "contexts": contexts}))
         self.assertFalse(partparity.gating_armed(spec["expectations"]))
         total = sum(int(s.get("budget", 0) or 0) for s in steps)
         self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
@@ -22293,7 +22294,7 @@ class PartParityBurstDustLaneShapeTests(unittest.TestCase):
         required = contracts["required"]
         self.assertEqual(["\\[Parsek\\]\\[ERROR\\]"], contracts["forbidden"])
         pins = [p for p in required if hlib.PARTPARITY_STEP_LINE_LITERAL in p]
-        self.assertEqual(2, len(pins))
+        self.assertEqual(1, len(pins))
         for label, (contexts, fx, _runs) in self.LABELS.items():
             with self.subTest(label=label):
                 self.assertEqual(1, sum("partparitysweep complete label=%s " % label in p
@@ -22916,7 +22917,8 @@ class PartParityFxLaneShapeTests(unittest.TestCase):
                                      (a["label"], a["op"], a.get("fx"), a.get("controls"),
                                       a.get("maxSeconds")))
                     # The whole install: no limit, filter, source, shard, state, context or skin arg.
-                    self.assertEqual({"label", "op", "fx", "controls", "maxSeconds"}, set(a))
+                    # (settleProbe is the report-only settle measurement; it narrows nothing.)
+                    self.assertEqual({"label", "op", "fx", "controls", "maxSeconds"}, set(a) - {"settleProbe"})
                     self.assertEqual("OK", step["expect"])
                     self.assertEqual(hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS, step["budget"])
                     # The run's control set is the orbit FX set (E.5), never the air one.
