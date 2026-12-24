@@ -194,6 +194,8 @@ RP_SIDECAR_BY_PRESET = {
     "standalone-loop-ends": None,
     # LCO-1's flight to Dres that brakes low and stays in orbit: one committed tree, no RP.
     "low-capture-orbit": None,
+    # V3M's flight that lands straight on Moho: one committed tree, no RP.
+    "moho-direct-landing": None,
     # RB-1 / RB-3's resurrection RP: the two-slot tree under rp_rb_root, whose
     # quicksave re-admits the host's own Jumping Flea.
     "rewind-readback": "rp_rb_root",
