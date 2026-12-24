@@ -367,6 +367,31 @@ namespace Parsek.Tests
             Assert.Equal("Kerbin", probe.TerminalOrbitBody);
         }
 
+        /// <summary>
+        /// A cold load works out the end orbit of a predicted crash from its last segment (lane RCI-5,
+        /// 2026-12-24_0258): the same flight was shared a second time.
+        /// </summary>
+        [Theory]
+        [InlineData(TerminalState.Destroyed, false)]
+        [InlineData(TerminalState.Recovered, false)]
+        [InlineData(TerminalState.Docked, false)]
+        [InlineData(TerminalState.Landed, false)]
+        [InlineData(TerminalState.Orbiting, true)]
+        [InlineData(null, true)]
+        public void TheEndOrbit_IsSharedWhereAShipMayStayInSpace(TerminalState? ending, bool isShared)
+        {
+            Recording ship = Rec("ship");
+            ship.TerminalStateValue = ending;
+            AddTree("t1", ship);
+            string before = Snapshot().Trees[0].Proof;
+            ship.TerminalOrbitBody = "Kerbin";
+            ship.TerminalOrbitSemiMajorAxis = 700000;
+            EffectiveState.ResetCachesForTesting();
+            PublicTree after = Snapshot().Trees[0];
+            Assert.Equal(isShared ? "Kerbin" : null, TreeNode(after).GetNode("RECORDING").GetValue("tOrbBody"));
+            Assert.Equal(isShared, before != after.Proof);
+        }
+
         /// <summary>A flight with its two files.</summary>
         private static Recording SavedFlight(string folder, string id)
         {
@@ -1438,8 +1463,10 @@ namespace Parsek.Tests
                 AssertOnlyShared(child);
         }
 
-        [Fact]
-        public void OfAFullyFilledRecording_OnlyTheSharedKeysComeOut()
+        [Theory]
+        [InlineData(TerminalState.SubOrbital)]
+        [InlineData(TerminalState.Destroyed)]
+        public void OfAFullyFilledRecording_OnlyTheSharedKeysComeOut(TerminalState ending)
         {
             var rt = new FieldRoundTrip(RecordingMetadataSpecs.All());
             Recording rec = rt.Build<Recording>();
@@ -1449,7 +1476,9 @@ namespace Parsek.Tests
             rec.SidecarLoadFailed = false;
             rec.MergeState = MergeState.Immutable;
             rec.SupersedeTargetId = null;
-            // An orbit there is, or the flight is held back.
+            // An orbit there is and a ship that may stay in it, or the file names none.
+            rec.TerminalStateValue = ending;
+            bool crashed = ending == TerminalState.Destroyed;
             rec.TerminalOrbitEccentricity = 0.25;
             rec.TerminalOrbitSemiMajorAxis = 700123.5;
             var node = new ConfigNode("RECORDING");
@@ -1468,7 +1497,7 @@ namespace Parsek.Tests
             string[] fields = System.Text.RegularExpressions.Regex.Matches(Text(shared), @"v\d+_(\w+)")
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().OrderBy(f => f, StringComparer.Ordinal).ToArray();
             Assert.Equal(new[] { "ChainId", "ChildBranchPointId", "EndpointBodyName", "ParentAnchorRecordingId",
-                "ParentBranchPointId", "RecordedVesselGuid", "SwitchSegmentSessionId", "TerminalOrbitBody", "body" }, fields);
+                "ParentBranchPointId", "RecordedVesselGuid", "SwitchSegmentSessionId", "TerminalOrbitBody", "body" }.Where(f => !crashed || f != "TerminalOrbitBody"), fields);
 
             Recording back = RecordingTree.Load(TreeNode(shared)).Recordings["full"];
             foreach (string field in ("TerminalStateValue TerminalPredicted QuietDestroyedEnd EndpointPhase EndpointBodyName "
@@ -1477,6 +1506,8 @@ namespace Parsek.Tests
                 + "TerminalPosition TerrainHeightAtEnd SurfacePos ChainId ChainIndex ChainBranch IsDebris ParentAnchorRecordingId "
                 + "SplitRuleVersion ParentBranchPointId ChildBranchPointId VesselPersistentId RecordedVesselGuid SwitchSegmentSessionId").Split(' '))
             {
+                if (crashed ? field.StartsWith("TerminalOrbit", StringComparison.Ordinal) : field == "QuietDestroyedEnd")
+                    continue;
                 FieldInfo f = typeof(Recording).GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 Assert.True(Equals(f.GetValue(rec), f.GetValue(back)), field + " did not survive");
             }

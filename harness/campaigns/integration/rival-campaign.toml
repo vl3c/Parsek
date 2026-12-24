@@ -128,7 +128,7 @@ silent = [["rw11-refly-started", "rw11-exploded"]]
 [[lane]]
 id = "RCI-6-refly-recover-pressed"
 from = "RW-25-refly-recover-pressed"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0252"
 exchange = [
   { after = "load", shares = true },
   { after = "rw25-merged", shares = true },

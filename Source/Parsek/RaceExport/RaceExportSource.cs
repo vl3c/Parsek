@@ -123,7 +123,7 @@ namespace Parsek
 
         private bool TryBuildFile(RecordingTree tree, List<Recording> flights, RacePublicNames names, out byte[] bytes, out string reason)
         {
-            ConfigNode file = RaceTreeProjection.Build(tree, flights, names, CanSolveTerminalOrbit);
+            ConfigNode file = RaceTreeProjection.Build(tree, flights, names, rec => MayLeaveAShipInSpace(rec.TerminalStateValue) && CanSolveTerminalOrbit(rec));
             AddProofs(file, flights);
             return RaceCfgText.TryFormat(file, StandingCodec.MaxBytes, StandingCodec.MaxLines, out bytes, out reason);
         }
@@ -331,7 +331,15 @@ namespace Parsek
             return missions;
         }
 
-        // As the reader asks it of the tree file (RivalFlightLoader.CanSolveTerminalOrbit).
+        // Only such a flight's end orbit is of use to a reader. A load works one out for a predicted crash too,
+        // which would change the file of a mission that is shared already.
+        private static bool MayLeaveAShipInSpace(TerminalState? ending)
+        {
+            return !ending.HasValue || ending == TerminalState.Orbiting || ending == TerminalState.SubOrbital;
+        }
+
+        // As the reader asks it of the tree file (RivalFlightLoader.CanSolveTerminalOrbit). A part that comes off
+        // on the pad ends with a semi-major axis of 0, which the own game reads as no orbit too.
         private bool CanSolveTerminalOrbit(Recording rec)
         {
             return string.IsNullOrEmpty(rec.TerminalOrbitBody)

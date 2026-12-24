@@ -2,7 +2,7 @@
 # RW-25-refly-recover-pressed. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the single-player spec.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. Exchanges after: load, rw25-merged, rw25-crossed.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0252. Exchanges after: load, rw25-merged, rw25-crossed.
 
 schema = 1
 id = "RCI-6-refly-recover-pressed"
@@ -160,7 +160,7 @@ required = [
   "MISSIONMARK label=rw25-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=rw25-rewound ut=",
   "MISSIONMARK label=rw25-rewound ut=(?:(?!MISSIONMARK label=rw25-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: [^\\r\\n]*FundsEarning@",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw25-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw25-crossed ut=",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
   "result: hardFailures=0 ",
 ]
 forbidden = [

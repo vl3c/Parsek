@@ -189,8 +189,11 @@ namespace Parsek.Tests
             Assert.Equal(own.EndpointBodyName ?? "", h.EndpointBodyName ?? "");
             AssertSame(own.TerminalPosition, h.TerminalPosition);
             AssertSame(own.SurfacePos, h.SurfacePos);
-            Assert.Equal(own.TerminalOrbitBody ?? "", h.TerminalOrbitBody ?? "");
-            if (string.IsNullOrEmpty(own.TerminalOrbitBody))
+            // Shared only for a flight that may leave a ship in space.
+            bool inSpace = !own.TerminalStateValue.HasValue || own.TerminalStateValue == TerminalState.Orbiting
+                || own.TerminalStateValue == TerminalState.SubOrbital;
+            Assert.Equal(inSpace ? own.TerminalOrbitBody ?? "" : "", h.TerminalOrbitBody ?? "");
+            if (string.IsNullOrEmpty(h.TerminalOrbitBody))
                 return;
             Assert.Equal(new[] { own.TerminalOrbitSemiMajorAxis, own.TerminalOrbitEccentricity, own.TerminalOrbitInclination,
                     own.TerminalOrbitLAN, own.TerminalOrbitArgumentOfPeriapsis, own.TerminalOrbitMeanAnomalyAtEpoch, own.TerminalOrbitEpoch },

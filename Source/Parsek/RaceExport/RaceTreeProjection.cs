@@ -18,12 +18,9 @@ namespace Parsek
         /// The file's contents: one <see cref="RaceTreeFile.NodeTree"/> with the given recordings of the tree and
         /// the branch points between them. A branch point that names any other recording is left out.
         /// </summary>
-        /// <param name="canSolveTerminalOrbit">
-        /// Whether a flight's end orbit is one the reader takes. One that is not is left out: a part that comes
-        /// off on the pad ends with a semi-major axis of 0, which the own game reads as no orbit too.
-        /// </param>
+        /// <param name="sharesEndOrbit">Whether the file names a flight's end orbit.</param>
         internal static ConfigNode Build(RecordingTree tree, List<Recording> visible, RacePublicNames names,
-            Predicate<Recording> canSolveTerminalOrbit)
+            Predicate<Recording> sharesEndOrbit)
         {
             var ordered = new List<Recording>(visible);
             ordered.Sort((a, b) =>
@@ -33,7 +30,7 @@ namespace Parsek
             });
             var copy = new RecordingTree { Id = tree.Id, TreeName = names.Of(tree.TreeName) };
             for (int i = 0; i < ordered.Count; i++)
-                copy.AddOrReplaceRecording(CopyShared(ordered[i], tree.Id, i, names, canSolveTerminalOrbit(ordered[i])));
+                copy.AddOrReplaceRecording(CopyShared(ordered[i], tree.Id, i, names, sharesEndOrbit(ordered[i])));
             // A reader drops a tree whose root is not in it.
             copy.RootRecordingId = copy.Recordings.ContainsKey(tree.RootRecordingId ?? "")
                 ? tree.RootRecordingId : ordered[0].RecordingId;

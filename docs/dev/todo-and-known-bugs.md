@@ -2581,7 +2581,7 @@ Owed:
   flights the CS specs do not have, so the generator needs a step table for them first (T-55's variants
   took theirs from the RW lanes: MP-RACE-INTEGRATION-LANES).
 
-## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, EIGHT GREEN; multiplayer T-55; test only, no player-visible change]
+## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, ALL GREEN; multiplayer T-55; test only, no player-visible change]
 
 `harness/tools/build_race_campaign.py` writes them from `campaigns/integration/rival-campaign.toml` and
 the RW, SWS and H79 specs: the same steps and pins, with a rival's flights in the game, exchanges with
@@ -2590,15 +2590,12 @@ campaign").
 
 Owed:
 
-- **RCI-6's first flight** (`stock-tree`), alone with `run.py --lease --id`. The other eight are green.
 - **A merged Re-Fly that cuts a flight is not read by any structure facet.** The merge keeps the old id
   for the part before the rewind and gives the replaced rest a new id, which no share ever held, so
   `supersededShared` (the replaced ids) reads 0 there whatever the exporter does. RCI-4's `2026-12-24_0239`
   did it right: the kept flight went from 185796.93 to 185786.73 in the next standing, beside the Re-Fly.
   A facet that holds each shared flight's end time against the save's own recording would see it.
-- **Then:** a green lane's `status` in the table is changed, which writes the single-player spec's own
-  batch split and arms its windows, and its id leaves `INTERIM_PIN_IDS`. The structure facets are armed
-  after two reading runs.
+- The structure facets report until each lane has two clean readings.
 
 ## ~~RACE-PAD-PROBE-NEVER-SHARED: a mission that let a part go on the pad was never shared~~ [FIXED 2026-12-24, found by RCI-4 and RCI-3 on their first flights, `2026-12-24_0217` and `2026-12-24_0220`; race saves only]
 
@@ -2628,6 +2625,11 @@ came of it; after a load it has one, and the next share named a ship left standi
 Re-Fly's first sample (and was a share more than needed). **Fix:** it asks for later pieces among all
 recordings of the mission, as the end spawn does. Gate:
 `StandWindowQueryTests.AFlightCutByAReFly_LeavesNothingAtTheRewind`.
+
+RCI-5's next flight, `2026-12-24_0258`, shared a mission twice for a second reason: a cold load works out
+the end orbit of a predicted crash from its last segment, and the shared tree file named it from then on.
+**Fix:** the file names an end orbit only for a flight that may leave a ship in space, the only one a reader
+uses it for. Gate: `RaceExportSourceTests.TheEndOrbit_IsSharedWhereAShipMayStayInSpace`.
 
 ## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
 
