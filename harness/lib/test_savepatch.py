@@ -1487,6 +1487,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "duna-depot-undocked": (
             1567898946,   # the undocked ship, the active vessel
         ),
+        # IR-17 empties the station far enough for both of its deliveries.
+        "minmus-station-recorded": (
+            3421361342,   # `Minmus Station`, as the recorded undock cut it loose
+        ),
         # LSD-19 empties the Depot far enough for the route's whole cargo.
         "depot-route-recorded": (
             3620499050,   # `Depot`, the station round Kerbin

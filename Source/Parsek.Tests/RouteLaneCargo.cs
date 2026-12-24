@@ -24,6 +24,10 @@ namespace Parsek.Tests
         /// <summary>Told each move: vessel pid, resource, amount moved, amount held before (<see cref="Others"/>: the net so far).</summary>
         internal Action<uint, string, double, double> Moved;
         private uint[] stopPids;
+        /// <summary>Root part to vessel, for a station that has another pid since it was recorded: the game finds it by its root part first.</summary>
+        internal readonly Dictionary<uint, uint> ByRootPart = new Dictionary<uint, uint>();
+
+        internal uint Pid(RouteEndpoint e) => ByRootPart.TryGetValue(e.RootPartUId, out uint now) ? now : e.VesselPersistentId;
 
         internal void Stage(uint pid, double amount, double max)
         {
@@ -36,11 +40,11 @@ namespace Parsek.Tests
             RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e, due) =>
                 new RouteOrchestrator.OriginDebitOutcome
                 {
-                    ActualDebited = Take(route.Origin.VesselPersistentId, due.Resources),
-                    OriginVesselPid = route.Origin.VesselPersistentId,
+                    ActualDebited = Take(Pid(route.Origin), due.Resources),
+                    OriginVesselPid = Pid(route.Origin),
                 };
             RouteOrchestrator.DeliveryApplierForTesting = (route, ut, e) => Deliver(
-                route.Stops[0].Endpoint.VesselPersistentId, route, ut,
+                Pid(route.Stops[0].Endpoint), route, ut,
                 "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC), 0, true);
         }
 
@@ -120,7 +124,7 @@ namespace Parsek.Tests
         }
 
         private IDeliveryCapacityProbe Probe(Route route, int stop) =>
-            new TankProbe(this, stopPids != null ? stopPids[stop] : route.Stops[stop].Endpoint.VesselPersistentId);
+            new TankProbe(this, stopPids != null ? stopPids[stop] : Pid(route.Stops[stop].Endpoint));
 
         private double Free(uint pid, string name) => name == Resource ? capacity[pid] - Amount[pid] : 1e9;
 
@@ -134,7 +138,7 @@ namespace Parsek.Tests
         // The space center has everything.
         public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall) =>
             RouteOriginCargoCheck.HasRequired(route.IsKscOrigin ? null : route.CostManifest,
-                r => r == Resource ? Amount[route.Origin.VesselPersistentId] : 1e9, out lackingResource, out shortfall);
+                r => r == Resource ? Amount[Pid(route.Origin)] : 1e9, out lackingResource, out shortfall);
         public bool DestinationHasCapacity(Route route, out string fullResource) =>
             RouteDestinationCapacityCheck.HasRoom(route, i => Probe(route, i), out fullResource, out _);
         public bool RouteHasValidSourcesInErs(Route route) => true;

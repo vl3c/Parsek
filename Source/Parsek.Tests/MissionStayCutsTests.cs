@@ -608,7 +608,7 @@ namespace Parsek.Tests
             }
             Assert.Equal(new[]
             {
-                "rover-relay-c-recorded 100000", "rover-relay-c-recorded-career 100000", "rover-relay-c-trimmed-only 100000",
+                "miner-launch-recorded 100000", "rover-relay-c-recorded 100000", "rover-relay-c-recorded-career 100000", "rover-relay-c-trimmed-only 100000",
                 "rover-relay-recorded 100000", "rover-route-recorded 100000", "rover-route-recorded-career 100000"
             }, changed);
         }
