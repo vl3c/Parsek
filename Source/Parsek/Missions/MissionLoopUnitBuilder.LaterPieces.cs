@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Parsek.Reaim;
 
 namespace Parsek
@@ -222,7 +223,7 @@ namespace Parsek
             if (!plan.Value.SubstitutesPieces)
                 return plan;
             ReaimMissionPlan stamped = plan.Value;
-            stamped.ClockCuts = cuts;
+            stamped.ClockCuts = cuts?.Select(c => new KeptFirstLeg.LeftOutTurns { StartUT = c.StartUT, LengthSeconds = c.LengthSeconds }).ToArray();
             stamped.LaterPieces = StampPieceDigests(committed, plan.Value.LaterPieces, plan.Value, schedule.Value);
             stamped.LaunchPieces = StampPieceDigests(committed, plan.Value.LaunchPieces, stamped, schedule.Value);
             return stamped;

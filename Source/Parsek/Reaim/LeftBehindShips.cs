@@ -14,7 +14,7 @@ namespace Parsek.Reaim
         /// <paramref name="sections"/> come back as new lists when one changed, the same ones when none did. Pure.
         /// </summary>
         internal static void RunOnOverTheCuts(
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, ref List<OrbitSegment> segments, ref List<TrackSection> sections)
+            IReadOnlyList<KeptFirstLeg.LeftOutTurns> cuts, ref List<OrbitSegment> segments, ref List<TrackSection> sections)
         {
             var one = new List<(OrbitSegment Orbit, int Section)>();
             for (int i = 0; segments != null && i < segments.Count; i++)
@@ -40,12 +40,12 @@ namespace Parsek.Reaim
         }
 
         private static bool RunOn(
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, List<(OrbitSegment Orbit, int Section)> orbits)
+            IReadOnlyList<KeptFirstLeg.LeftOutTurns> cuts, List<(OrbitSegment Orbit, int Section)> orbits)
         {
             bool changed = false;
             for (int c = 0; c < cuts.Count; c++)
             {
-                GhostPlaybackLogic.LoopCut cut = cuts[c];
+                KeptFirstLeg.LeftOutTurns cut = cuts[c];
                 int from = orbits.FindIndex(o => o.Orbit.startUT < cut.StartUT && o.Orbit.endUT >= cut.StartUT),
                     to = orbits.FindIndex(o => o.Orbit.startUT <= cut.EndUT && o.Orbit.endUT > cut.EndUT);
                 if (from < 0 || to < from || !SameOrbit(orbits[from].Orbit, orbits[to].Orbit))

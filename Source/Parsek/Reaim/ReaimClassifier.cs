@@ -56,7 +56,7 @@ namespace Parsek.Reaim
 
         // The laps and turns the unit's clock leaves out, stamped by MissionLoopUnitBuilder with the piece digests; only
         // the ships left behind read them (LeftBehindShips).
-        public IReadOnlyList<GhostPlaybackLogic.LoopCut> ClockCuts;
+        public IReadOnlyList<KeptFirstLeg.LeftOutTurns> ClockCuts;
 
         // Set by MissionLoopUnitBuilder when the flight round the common ancestor is in more than one recording
         // (TryReadCutTransfer): the recordings that share it. Null on every other plan.

@@ -932,7 +932,7 @@ namespace Parsek.Tests
             double turn = Period(14e9);
             KeptFirstLeg leg = LegOf(2.5 * turn, 3.0 * turn, (0.0, 2.5 * turn, 14e9));
             KeptFirstLeg.LeftOutTurns cut = Assert.Single(leg.Cuts);
-            var cuts = new[] { new GhostPlaybackLogic.LoopCut { StartUT = cut.StartUT, LengthSeconds = cut.LengthSeconds } };
+            var cuts = new[] { cut };
             OrbitSegment Piece(double from, double to, double a) => new OrbitSegment
                 { bodyName = "Kerbin", startUT = from, endUT = to, semiMajorAxis = a, epoch = from, meanAnomalyAtEpoch = 1.0 };
             var orbits = new List<OrbitSegment>
