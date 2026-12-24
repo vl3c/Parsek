@@ -12,7 +12,7 @@ namespace Parsek.Tests
         private readonly StockTourBodies bodies = new StockTourBodies();
 
         private TourPlan Read(IReadOnlyList<OrbitSegment> segments, out string reason, params KeyValuePair<string, double>[] grounds)
-            => TourPlan.Read(segments, grounds, bodies, out reason);
+            => TourPlan.Read(segments, grounds, bodies, double.NegativeInfinity, double.PositiveInfinity, out reason);
 
         private static KeyValuePair<string, double> Ground(string body, double ut) => new KeyValuePair<string, double>(body, ut);
 
@@ -146,6 +146,12 @@ namespace Parsek.Tests
 
             Assert.Null(Read(flown, out reason, Ground("Duna", stay.startUT), Ground("Ike", stay.endUT)));
             Assert.Equal(TourPlan.ReasonTwoGrounds, reason);
+
+            // Ground that never turns comes to no other place, so there is nothing to wait for.
+            bodies.Find("Duna").DaySeconds = 0.0;
+            Assert.Null(Read(flown, out reason, Ground("Duna", stay.endUT)));
+            Assert.Equal(TourPlan.ReasonStillGround, reason);
+            Assert.NotNull(Read(flown, out _));
 
             // A hole in the recording: the first orbit after it is far inside the planet's space.
             var hole = new List<OrbitSegment>(flown);

@@ -18,6 +18,10 @@ namespace Parsek.Reaim
         /// began.</summary>
         internal const double PastTheHoldSeconds = 1e-5;
 
+        /// <summary>A wait keeps this far from the bend of its arc: the ship flies on along one orbit meanwhile, and which
+        /// one must not hang on how a time rounds.</summary>
+        internal const double OffTheBendSeconds = 2.0;
+
         internal TourAim Aim { get; private set; }
         /// <summary>When the span starts, live.</summary>
         internal double LaunchUT { get; private set; }
@@ -26,12 +30,9 @@ namespace Parsek.Reaim
         internal IReadOnlyList<OrbitSegment> Segments { get; private set; }
 
         /// <summary>
-        /// Builds the launch of <paramref name="aim"/> over the recorded span. <paramref name="recorded"/> are the
-        /// orbits the plan was read from. Pure.
+        /// Builds the launch of <paramref name="aim"/> over the plan's span. Pure.
         /// </summary>
-        internal static TourLaunch Build(
-            TourPlan plan, TourAim aim, IReadOnlyList<OrbitSegment> recorded, ITourBodies bodies,
-            double spanStartUT, double spanEndUT)
+        internal static TourLaunch Build(TourPlan plan, TourAim aim, ITourBodies bodies)
         {
             var cuts = new List<LoopCut>();
             var waits = new List<LoopInsert>();
@@ -40,28 +41,27 @@ namespace Parsek.Reaim
             {
                 TourPiece piece = plan.Pieces[i];
                 cuts.AddRange(piece.Cuts);
-                for (int s = 0; s < recorded.Count; s++)
-                    if (!recorded[s].isPredicted && IsIn(piece, recorded[s]))
-                        drawn.Add(aim.Turn[i].Turn(recorded[s]));
+                foreach (OrbitSegment s in plan.Recorded)
+                    if (IsIn(piece, s))
+                        drawn.Add(aim.Turn[i].Turn(s));
                 if (i < plan.Arcs.Count)
                     AddArc(plan, aim, i, cuts, waits, drawn);
             }
             if (plan.FreeEnd.Count > 0)
                 drawn.Add(FlownOn(plan, aim, bodies));
 
-            double span = spanEndUT - spanStartUT;
             TourPiece first = plan.Pieces[0];
             return new TourLaunch
             {
                 Aim = aim,
-                LaunchUT = aim.AnchorUT[0] + first.PlayedSinceAnchor(spanStartUT),
+                LaunchUT = aim.AnchorUT[0] + first.PlayedSinceAnchor(plan.StartUT),
                 Segments = drawn,
                 Timing = new LaunchTimingEntry
                 {
                     WithinTolerance = TourSearch.Fits(aim),
                     Cuts = cuts,
                     Inserts = waits.Count > 0 ? waits : null,
-                    EffectiveSpanSeconds = span - GhostPlaybackLogic.TotalCutLength(cuts)
+                    EffectiveSpanSeconds = plan.EndUT - plan.StartUT - GhostPlaybackLogic.TotalCutLength(cuts)
                         + GhostPlaybackLogic.TotalInsertLength(waits),
                 },
             };
@@ -78,35 +78,56 @@ namespace Parsek.Reaim
             TourArc arc = plan.Arcs[a];
             double leftUT = aim.AnchorUT[a] + plan.Pieces[a].StaySeconds, arrivesUT = aim.AnchorUT[a + 1];
             double longer = arrivesUT - leftUT - arc.Seconds;
-            double stops = arc.CoastMiddleUT, goesOn = arc.CoastMiddleUT;
+            double from = arc.StartUT, liveMinusRecorded = leftUT - arc.StartUT;
             if (longer < 0.0)
             {
-                stops = Math.Min(Math.Max(arc.CoastMiddleUT + 0.5 * longer, arc.StartUT), arc.EndUT + longer);
-                goesOn = stops - longer;
+                double stops = Math.Min(Math.Max(arc.CoastMiddleUT + 0.5 * longer, arc.StartUT), arc.EndUT + longer);
                 cuts.Add(new LoopCut { StartUT = stops, LengthSeconds = -longer });
+                AddStretch(plan, aim, a, leftUT, liveMinusRecorded, from, stops + PastTheHoldSeconds, drawn);
+                from = stops - longer;
             }
             else if (longer > 0.0)
             {
-                stops = goesOn = WaitUT(arc, aim, a, longer);
-                waits.Add(new LoopInsert { AtUT = stops, Seconds = longer, LapSeconds = longer, Holds = true });
+                foreach (LoopInsert wait in Waits(arc, aim, a, longer))
+                {
+                    waits.Add(wait);
+                    // While the clock stands the lookup finds the orbit before it.
+                    AddStretch(plan, aim, a, leftUT, liveMinusRecorded, from, wait.AtUT + PastTheHoldSeconds, drawn);
+                    from = wait.AtUT + PastTheHoldSeconds;
+                    liveMinusRecorded += wait.Seconds;
+                }
             }
-            AddStretch(plan, aim, a, leftUT, leftUT - arc.StartUT, arc.StartUT, stops + PastTheHoldSeconds, drawn);
-            // While the clock stands the lookup finds the orbit before it.
-            AddStretch(plan, aim, a, leftUT, arrivesUT - arc.EndUT,
-                longer < 0.0 ? goesOn : goesOn + PastTheHoldSeconds, arc.EndUT, drawn);
+            AddStretch(plan, aim, a, leftUT, arrivesUT - arc.EndUT, from, arc.EndUT, drawn);
         }
 
-        // Where the clock stands in an arc that is longer than recorded: the middle of the coast, moved off the bend,
-        // because the ship flies on along one orbit meanwhile. TourAimer.BendsInTheCoast leaves room on one side.
-        private static double WaitUT(TourArc arc, TourAim aim, int a, double longer)
+        // Where the clock stands in an arc that is longer than recorded: in the middle of the coast, or moved to end before
+        // the bend or to begin after it, whichever is nearer. In an arc more than twice as long as recorded there may be
+        // no such place; then it stands twice, once until just before the bend and once from before it to after.
+        private static IEnumerable<LoopInsert> Waits(TourArc arc, TourAim aim, int a, double longer)
         {
-            double bend = aim.Bend[a].HingeSeconds, waitsFrom = arc.CoastMiddleUT - arc.StartUT;
-            if (aim.Hinge[a] == Vector3d.zero || waitsFrom >= bend || waitsFrom + longer <= bend)
-                return arc.CoastMiddleUT;
-            bool before = bend > longer, after = bend < arc.Seconds;
-            double moved = before && (!after || waitsFrom - (bend - longer) <= bend - waitsFrom) ? bend - longer : bend;
-            return arc.StartUT + moved;
+            double at = arc.CoastMiddleUT - arc.StartUT;
+            if (aim.Hinge[a] != Vector3d.zero)
+            {
+                double bend = aim.Bend[a].HingeSeconds, before = bend - OffTheBendSeconds - longer, after = bend + OffTheBendSeconds;
+                bool mayBefore = before >= 0.0, mayAfter = after <= arc.Seconds;
+                if (at > before && at < after)
+                {
+                    if (!mayBefore && !mayAfter)
+                    {
+                        at = 0.25 * arc.Seconds;
+                        double first = Math.Min(longer, bend - OffTheBendSeconds - at);
+                        yield return Wait(arc.StartUT + at, first);
+                        yield return Wait(arc.EndUT - at, longer - first);
+                        yield break;
+                    }
+                    at = mayBefore && (!mayAfter || at - before <= after - at) ? before : after;
+                }
+            }
+            yield return Wait(arc.StartUT + at, longer);
         }
+
+        private static LoopInsert Wait(double atUT, double seconds)
+            => new LoopInsert { AtUT = atUT, Seconds = seconds, LapSeconds = seconds, Holds = true };
 
         // A stretch of recorded time in an arc, as one orbit, or two where the arc bends in it.
         private static void AddStretch(TourPlan plan, TourAim aim, int a, double leftUT, double liveMinusRecorded,

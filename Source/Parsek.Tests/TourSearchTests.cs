@@ -19,7 +19,7 @@ namespace Parsek.Tests
 
         private TourPlan Plan(List<OrbitSegment> flown, params KeyValuePair<string, double>[] grounds)
         {
-            TourPlan plan = TourPlan.Read(flown, grounds, bodies, out string reason);
+            TourPlan plan = TourPlan.Read(flown, grounds, bodies, flown[0].startUT, flown[flown.Count - 1].endUT, out string reason);
             Assert.True(plan != null, reason);
             return plan;
         }
@@ -35,7 +35,7 @@ namespace Parsek.Tests
             {
                 TourAim aim = search.Next(from, search.WaitSeconds(Year));
                 Assert.NotNull(aim);
-                Assert.True(aim.AnchorUT[0] >= from - 1.0);
+                Assert.True(aim.AnchorUT[0] >= from);
                 found.Add(aim);
                 from = aim.AnchorUT[aim.AnchorUT.Length - 1];
             }
@@ -124,7 +124,7 @@ namespace Parsek.Tests
                 Assert.InRange(aim.AnchorUT[0] - from, 0.0, TourSearch.WaitYears * Year);
                 from = aim.AnchorUT[2];
 
-                TourLaunch launch = TourLaunch.Build(plan, aim, flown, bodies, start, end);
+                TourLaunch launch = TourLaunch.Build(plan, aim, bodies);
                 Assert.True(launch.Timing.WithinTolerance);
                 Assert.InRange(LargestJump(launch, start, end), 0.0, 20.0);
                 Assert.Equal(aim.AnchorUT[2] + launch.Timing.Cuts.Where(c => c.StartUT > plan.Pieces[2].EntryUT).Sum(c => -c.LengthSeconds)
@@ -138,7 +138,7 @@ namespace Parsek.Tests
             var flat = new StockTourBodies { Flat = true };
             List<OrbitSegment> flown = TourForge.Fly(flat, new[] { "Kerbin", "Eve", "Duna" },
                 new[] { 1910.70 * Day, 2036.75 * Day, 2417.80 * Day });
-            TourPlan plan = TourPlan.Read(flown, null, flat, out _);
+            TourPlan plan = TourPlan.Read(flown, null, flat, flown[0].startUT, flown[flown.Count - 1].endUT, out _);
             var search = new TourSearch(plan, flat);
             double from = flown[flown.Count - 1].endUT;
             for (int i = 0; i < 4; i++)
@@ -175,7 +175,7 @@ namespace Parsek.Tests
             double start = flown[0].startUT, end = flown[flown.Count - 1].endUT;
             TourPlan plan = Plan(flown, Ground("Kerbin", start), Ground("Duna", end));
             TourAim aim = Launches(plan, flown, 1)[0];
-            TourLaunch launch = TourLaunch.Build(plan, aim, flown, bodies, start, end);
+            TourLaunch launch = TourLaunch.Build(plan, aim, bodies);
             // The ground has turned by as much as the orbits over it.
             foreach (var at in new[] { (Body: "Kerbin", Piece: 0, Recorded: start, Live: launch.LaunchUT),
                 (Body: "Duna", Piece: 2, Recorded: end, Live: launch.LaunchUT + launch.Timing.EffectiveSpanSeconds) })
@@ -249,7 +249,7 @@ namespace Parsek.Tests
             foreach (TourAim aim in launches)
             {
                 Assert.InRange(aim.CornerDeg, 0.0, 20.0);
-                Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, flown, bodies, start, end), start, end), 0.0, 20.0);
+                Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, bodies), start, end), 0.0, 20.0);
             }
         }
 
@@ -262,7 +262,7 @@ namespace Parsek.Tests
             foreach (TourAim aim in Launches(plan, flown, 2))
             {
                 Assert.True(TourSearch.Fits(aim));
-                Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, flown, bodies, start, end), start, end), 0.0, 20.0);
+                Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, bodies), start, end), 0.0, 20.0);
             }
         }
 
@@ -274,7 +274,7 @@ namespace Parsek.Tests
             TourPlan plan = Plan(flown);
             double start = flown[0].startUT, end = flown[flown.Count - 1].endUT;
             TourAim aim = Launches(plan, flown, 1)[0];
-            TourLaunch launch = TourLaunch.Build(plan, aim, flown, bodies, start, end);
+            TourLaunch launch = TourLaunch.Build(plan, aim, bodies);
             Assert.Equal(end, launch.Segments[launch.Segments.Count - 1].endUT);
             Assert.InRange(LargestJump(launch, start, end), 0.0, 20.0);
         }
@@ -288,7 +288,7 @@ namespace Parsek.Tests
             TourPlan plan = Plan(flown);
             double start = flown[0].startUT, end = flown[flown.Count - 1].endUT;
             TourAim aim = Launches(plan, flown, 1)[0];
-            Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, flown, bodies, start, end), start, end), 0.0, 20.0);
+            Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, bodies), start, end), 0.0, 20.0);
 
             // Its arc to Jool is so near half a lap that a flat one never settles between the turned edges: the same
             // window is flown with a bend.
@@ -312,8 +312,100 @@ namespace Parsek.Tests
             foreach (TourAim aim in Launches(plan, flown, 3))
             {
                 Assert.InRange(aim.CornerDeg, 0.0, 20.0);
-                Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, flown, bodies, start, end), start, end), 0.0, 20.0);
+                Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, bodies), start, end), 0.0, 20.0);
             }
+        }
+
+        [Theory]
+        [InlineData(8059.85, 8227.71, 8499.00)]
+        [InlineData(5240.90, 5501.88, 5753.81)]
+        [InlineData(4503.27, 4717.26, 5058.72)]
+        public void ALaunchThatFitsOnlyFromEdgeToEdge_IsNotPassedBy(double leave, double eve, double duna)
+        {
+            // An arc of nearly half a lap: from middle to middle the best times are days away, where it does not fit.
+            TourPlan plan = Plan(TourForge.Fly(bodies, new[] { "Kerbin", "Eve", "Duna" }, new[] { leave * Day, eve * Day, duna * Day }));
+            double recorded = plan.Pieces[0].AnchorUT;
+            var search = new TourSearch(plan, bodies);
+            TourAim aim = search.Next(recorded - 20.0 * Day, search.WaitSeconds(Year));
+            Assert.True(TourSearch.Fits(aim));
+            Assert.InRange(aim.AnchorUT[0] - recorded, -20.0 * Day, 20.0 * Day);
+        }
+
+        [Theory]
+        // The bend where the wait would end or begin, to the rounding of a double.
+        [InlineData(1194.60, 11234.0, 1)]
+        [InlineData(2070.30, 3187.0, 1)]
+        // More than twice as long as recorded, and the bend with no room for the whole wait on either side.
+        [InlineData(1291.90, 2407.03, 2)]
+        public void AWait_KeepsOffTheBendOfItsArc(double leave, double from, int waits)
+        {
+            List<OrbitSegment> flown = TourForge.Fly(bodies, new[] { "Kerbin", "Eeloo" }, new[] { leave * Day, (leave + 1110.48) * Day });
+            TourPlan plan = Plan(flown);
+            var search = new TourSearch(plan, bodies);
+            TourAim aim = search.Next(from * Day, search.WaitSeconds(Year));
+            TourLaunch launch = TourLaunch.Build(plan, aim, bodies);
+            Assert.NotEqual(Vector3d.zero, aim.Hinge[0]);
+            Assert.Equal(waits, launch.Timing.Inserts.Count);
+            double waited = 0.0;
+            foreach (LoopInsert wait in launch.Timing.Inserts)
+            {
+                Assert.InRange(wait.AtUT, plan.Arcs[0].StartUT, plan.Arcs[0].EndUT);
+                double begins = wait.AtUT - plan.Arcs[0].StartUT + waited, bend = aim.Bend[0].HingeSeconds;
+                waited += wait.Seconds;
+                Assert.True(bend < begins - 0.5 || bend > begins + wait.Seconds + 0.5, $"{begins} {wait.Seconds} {bend}");
+            }
+            Assert.Equal(aim.AnchorUT[1] - aim.AnchorUT[0] - plan.Arcs[0].Seconds, waited, 3);
+            Assert.InRange(LargestJump(launch, flown[0].startUT, flown[flown.Count - 1].endUT), 0.0, 20.0);
+        }
+
+        [Fact]
+        public void ALaunchPadThatIsRightJustTooEarly_WaitsForItsNextDay()
+        {
+            List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
+            TourPlan plan = Plan(flown, Ground("Kerbin", flown[0].startUT));
+            var search = new TourSearch(plan, bodies);
+            double best = search.Next(flown[flown.Count - 1].endUT, search.WaitSeconds(Year)).AnchorUT[0];
+            // Asked a little after the best time, the best that is left is as soon as may be.
+            for (double after = 0.1; after < 3.0; after += 0.35)
+            {
+                TourAim aim = search.Next(best + after * Day, search.WaitSeconds(Year));
+                Assert.InRange(aim.AnchorUT[0] - best, after * Day, (after + 2.0) * Day);
+                Assert.InRange(search.Aimer.GroundLagDeg(0, plan.Pieces[0].Ties[0], aim.AnchorUT[0], aim.TurnDeg[0]), -1e-3, 1e-3);
+            }
+        }
+
+        [Fact]
+        public void ASpanThatBeginsInTheParkingOrbit_LeavesOutOnlyTheLapsItPlays()
+        {
+            List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
+            OrbitSegment park = flown[0];
+            double lap = ReaimLoiterCompressor.OrbitalPeriod(park.semiMajorAxis, bodies.Find("Kerbin").Mu), end = flown[flown.Count - 1].endUT;
+            park.startUT = park.endUT - 8.4 * lap;
+            flown[0] = park;
+            foreach (double laps in new[] { 0.0, 5.0, 8.0 })
+            {
+                double start = park.startUT + laps * lap;
+                TourPlan plan = TourPlan.Read(flown, null, bodies, start, end, out _);
+                Assert.Equal(laps < 7.0, plan.Pieces[0].Cuts.Count > 0);
+                TourAim aim = Launches(plan, flown, 1)[0];
+                TourLaunch launch = TourLaunch.Build(plan, aim, bodies);
+                double phase = GhostPlaybackLogic.CompressSpanUT(plan.Pieces[0].ExitUT, launch.Timing.Cuts) - start;
+                Assert.Equal(aim.AnchorUT[0], launch.LaunchUT + phase, 3);
+            }
+        }
+
+        [Fact]
+        public void AFirstPlanetThatGoesRoundBackwards_IsLeftTheWayItWasFlown()
+        {
+            SplitRuleV4.Body kerbin = SplitRuleV4.BodyOf("Kerbin");
+            bodies.Add("Kerbin", "Sun", kerbin.GravParameter, kerbin.SoiRadius, kerbin.RotationPeriod,
+                kerbin.Sma, kerbin.Ecc, 176.0, kerbin.Lan, kerbin.ArgPe, kerbin.MeanAnomalyAtEpoch);
+            List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
+            TourPlan plan = Plan(flown);
+            double recorded = plan.Pieces[0].AnchorUT;
+            TourAim aim = new TourSearch(plan, bodies).Next(recorded - 5.0 * Day, 10.0 * Day);
+            Assert.InRange(aim.SpeedMisfit, 0.0, 200.0);
+            Assert.InRange(aim.AnchorUT[0] - recorded, -5.0 * Day, 5.0 * Day);
         }
 
         [Fact]

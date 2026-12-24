@@ -60,7 +60,9 @@ from the length of each piece.
    between the way in and the way out. The corner is the largest angle between those speeds.
 3. **Made exact.** Times are refined from the best grid point with every tied piece held at a
    time that fits its `psi`. The arcs are then solved again from edge to edge, between the turned
-   recorded exit and entry points, so the drawn path has no gap: what is left is only a corner. Where
+   recorded exit and entry points, so the drawn path has no gap: what is left is only a corner. An arc of
+   nearly half a lap flies in quite another plane from edge to edge than from middle to middle, so a launch that does not
+   fit there is refined once more with the edges counted. Where
    the corner coming in is above 90 degrees that point is behind the planet: the arc then ends where it meets
    the sphere and the icon jumps along the edge, as ruled.
 4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;
@@ -83,7 +85,8 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
 - Per launch a `LaunchTimingEntry`. An arc shorter than recorded is a **cut** in it, a longer one is a
   **wait that holds** (`LoopInsert.Holds`): the clock stands and the ship flies on along its orbit (the
   coast lead). Both sit inside a stretch the ship coasted, so no recorded event is skipped or
-  doubled. So the clock always shows a recorded time, and each piece runs at its recorded pace. The coast
+  doubled. A wait keeps 2 seconds off the bend of its arc; an arc more than twice as long as recorded may need
+  two waits for that, one on each side. So the clock always shows a recorded time, and each piece runs at its recorded pace. The coast
   lead has to learn two things: a hold of a tour is no whole lap, and it is asked against the tour's own
   orbits in every scene, open ones too.
 - Per launch the drawn orbits: the pieces turned by their `psi`, the solved arcs split at the cut or the wait
@@ -116,16 +119,20 @@ the test on real conics (`TourForge`); flown at their recorded times they fit to
 | Recorded flight | Clean launches found | One search |
 |---|---|---|
 | Kerbin, Duna | every window (2.1 years) | 0.1 s |
-| Kerbin, Moho | every window, 1 to 8 degrees of corner | 0.1 s |
+| Kerbin, Moho | every window, 1 to 11 degrees of corner | 0.1 s |
 | Kerbin, Jool | every window | 0.05 s |
 | Kerbin, Eve, Duna | every 6 to 19 years; about 6 on flat round orbits, as the rules count | 1 to 2 s |
-| Kerbin, Eve, Jool | every 3 to 16 years | 0.1 to 2 s |
-| Kerbin, Duna, Jool | seldom: one in 40 years, else the best of 20 | 0.1 to 2 s |
-| Kerbin, Eve, Eeloo | mostly within the 30 years | 1 to 3 s |
-| Kerbin, Eve, Kerbin, Jool | about every 20 years | 2 to 6 s |
-| Kerbin, Duna, Kerbin, the ship flying past Duna | every 2 to 9 years | 0.1 to 0.6 s |
-| Kerbin, Jool, a planet like Sarnus | every 15 to 30 years | 0.1 to 1.3 s |
+| Kerbin, Eve, Jool | every 3 to 16 years | 0.1 to 3 s |
+| Kerbin, Duna, Jool | seldom: two in 50 years, else the best of 20 | 0.1 to 3 s |
+| Kerbin, Eve, Eeloo | every 14 to 35 years | 1 to 4 s |
+| Kerbin, Eve, Kerbin, Jool | every 11 to 24 years | 3 to 9 s |
+| Kerbin, Duna, Kerbin, the ship flying past Duna | every 2 to 9 years | 0.1 to 0.9 s |
+| Kerbin, Jool, a planet like Sarnus | every 11 to 30 years | 0.2 to 1.8 s |
 
-The search runs in steps (`TourSearch.Step`) of about 1 ms, seldom over 10, so a frame does a few of them. Two time grids, 45 and 90 steps a lap,
-find the same launches. On the loop's own clock no launch jumps by more than 20 m, at the edges, the
-bends, the cuts and the waits (`TourSearchTests.LargestJump`).
+The search runs in steps (`TourSearch.Step`) of about 1 ms, seldom over 10, so a frame does a few of them; the very first
+step of a search with four planets takes 60 to 100 ms, once per launch.
+
+Asked again shortly before the recorded time (3 and 40 days), 2 of 1,656 searches passed the recorded launch by for a later
+one that fits as well; before the edges were counted it was 1 in 37. On the loop's own clock none of 3,420 launches to
+Dres, Jool and Eeloo jumps by more than 40 m, at the edges, the bends, the cuts and the waits (`TourSearchTests.LargestJump`),
+and none leaves before the time it was asked for.

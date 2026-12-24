@@ -30,6 +30,7 @@ namespace Parsek.Reaim
         internal const double StepsPerLap = 45.0;
         private const double ShortestArc = 0.35, LongestArc = 1.9;
         private const double FirstBound = 2.0 * FitsSpeed, LastBound = 60.0 * FitsSpeed;
+        private const double SpeedPerDegreeTooMuch = 200.0;
         private const double BestWithinLaps = 0.15;  // of the launch planet: two launches nearer than this are one
 
         private readonly TourAimer aimer;
@@ -160,7 +161,7 @@ namespace Parsek.Reaim
                     Found = aim;
                     return true;
                 }
-                if (aim != null && (best == null || aim.SpeedMisfit < best.SpeedMisfit))
+                if (aim != null && (best == null || Score(aim) < Score(best)))
                     best = aim;
             }
             else
@@ -196,6 +197,11 @@ namespace Parsek.Reaim
         }
 
         internal static bool Fits(TourAim aim) => aim.CornerDeg <= FitsCornerDeg && aim.SpeedMisfit <= FitsSpeed;
+
+        // What a launch costs, m/s: the speeds that do not fit, and what its corner is above the one that still fits, so
+        // that of two launches as fast the one without a sharp corner wins.
+        private static double Score(TourAim aim)
+            => aim.SpeedMisfit + SpeedPerDegreeTooMuch * Math.Max(0.0, aim.CornerDeg - 0.95 * FitsCornerDeg);
 
         private static double Synodic(double a, double b)
         {
@@ -287,8 +293,15 @@ namespace Parsek.Reaim
             foreach (bool _ in Descend(times, t => aimer.RoughCost(t, way.Unrolled), held, 1.0, fromUT))
                 yield return null;
             Vector3d[] hinges = aimer.ChooseHinges(times);
-            foreach (bool _ in Descend(times, t => Cost(t, hinges), held, 0.25, fromUT))
+            foreach (bool _ in Descend(times, t => Cost(t, hinges, false), held, 0.25, fromUT))
                 yield return null;
+            // An arc of nearly half a lap flies in quite another plane from edge to edge than from middle to middle, and
+            // its best times are days off: what fits only between the middles is moved on with the edges counted.
+            TourAim atTheEdges = aimer.Aim(times, hinges, true);
+            bool edges = atTheEdges != null && !Fits(atTheEdges);
+            if (edges)
+                foreach (bool _ in Descend(times, t => Cost(t, hinges, true), held, 0.5, fromUT))
+                    yield return null;
             bool tied = false;
             for (int i = 0; i < n; i++)
                 tied |= plan.Pieces[i].Ties.Count > 0;
@@ -297,20 +310,33 @@ namespace Parsek.Reaim
                 for (int i = 0; i < n; i++)
                     if (plan.Pieces[i].Ties.Count > 0)
                     {
-                        TourAim now = aimer.Aim(times, hinges, false);
+                        TourAim now = aimer.Aim(times, hinges, edges);
                         if (now == null)
                             yield break;
-                        times[i] += ToTies(i, times[i], now.TurnDeg[i]);
+                        times[i] += ToTies(i, times[i], now.TurnDeg[i], i == 0 ? fromUT : double.NegativeInfinity);
                         held[i] = true;
                     }
                 yield return null;
                 hinges = aimer.ChooseHinges(times);
-                foreach (bool _ in Descend(times, t => Cost(t, hinges), held, 0.25, fromUT))
+                foreach (bool _ in Descend(times, t => Cost(t, hinges, edges), held, 0.25, fromUT))
                     yield return null;
             }
-            TourAim aim = OntoTheGround((double[])times.Clone(), hinges)
-                ?? OntoTheGround(times, aimer.ChooseHinges(times, everyArcBends: true));
-            if (aim == null || aim.AnchorUT[0] < fromUT - step[0])
+            TourAim aim = null;
+            for (int bent = 0; bent < 2 && aim == null; bent++)
+                foreach (TourAim part in OntoTheGround(
+                    (double[])times.Clone(), bent == 0 ? hinges : aimer.ChooseHinges(times, everyArcBends: true)))
+                    if ((aim = part) == null)
+                        yield return null;
+            if (aim != null && aim.AnchorUT[0] < fromUT && held[0])
+            {
+                // The last turn put the ground right just too early: a day (or for a moon a little) later.
+                times = (double[])aim.AnchorUT.Clone();
+                times[0] = fromUT + ToTies(0, fromUT, aim.TurnDeg[0], fromUT + 1.0);
+                foreach (TourAim part in OntoTheGround(times, aim.Hinge))
+                    if ((aim = part) == null)
+                        yield return null;
+            }
+            if (aim == null || aim.AnchorUT[0] < fromUT)
                 yield break;
             for (int i = 0; i < n; i++)
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aimer.WorstMoonMissDeg(i, aim.AnchorUT[i], aim.TurnDeg[i]));
@@ -318,7 +344,7 @@ namespace Parsek.Reaim
         }
 
         // Moves one time after the other by a share of its grid step that halves, as long as less is left over; stops
-        // for a breath after each round.
+        // for a breath after each time.
         private IEnumerable<bool> Descend(double[] times, Func<double[], double> costOf, bool[] held, double from, double fromUT)
         {
             double cost = costOf(times);
@@ -327,6 +353,7 @@ namespace Parsek.Reaim
                 {
                     double before = cost;
                     for (int i = 0; i < times.Length; i++)
+                    {
                         for (int sign = -1; !held[i] && sign <= 1; sign += 2)
                         {
                             double was = times[i];
@@ -337,23 +364,26 @@ namespace Parsek.Reaim
                             else
                                 times[i] = was;
                         }
-                    yield return true;
+                        yield return true;
+                    }
                     if (!(cost < before))
                         break;
                 }
         }
 
-        private double Cost(double[] times, Vector3d[] hinges)
+        private double Cost(double[] times, Vector3d[] hinges, bool edgeToEdge)
         {
             for (int a = 0; a + 1 < times.Length; a++)
                 if (!(times[a + 1] > aimer.ExitUT(times, a)))
                     return double.PositiveInfinity;
-            return aimer.Aim(times, hinges, false)?.SpeedMisfit ?? double.PositiveInfinity;
+            TourAim aim = aimer.Aim(times, hinges, edgeToEdge);
+            return aim != null ? Score(aim) : double.PositiveInfinity;
         }
 
         // How much later (or earlier) piece i has to be flown for its ground, and with that as nearly as it
-        // goes for its moons: the ground first, and of the days it is right on the one the moons like best.
-        private double ToTies(int i, double anchorUT, double turnDeg)
+        // goes for its moons: the ground first, and of the days it is right on the one the moons like best. Not to
+        // before earliestUT.
+        private double ToTies(int i, double anchorUT, double turnDeg, double earliestUT)
         {
             TourPiece piece = plan.Pieces[i];
             double lap = 0.0, shortestLap = double.PositiveInfinity;
@@ -383,10 +413,13 @@ namespace Parsek.Reaim
                 by = shortestLap / 72.0;
                 count = (int)Math.Ceiling(0.5 * lap / by);
             }
+            // As many more later as fall away before the earliest time.
+            int tooEarly = double.IsNegativeInfinity(earliestUT) ? 0
+                : Math.Max(0, (int)Math.Ceiling((earliestUT - anchorUT - first) / by + count));
             double best = first, least = double.PositiveInfinity;
-            for (int k = -count; k <= count; k++)
+            for (int k = -count + tooEarly; k <= count + tooEarly; k++)
             {
-                double miss = aimer.WorstMoonMissDeg(i, anchorUT + first + k * by, turnDeg) + 1e-9 * Math.Abs(k);
+                double miss = aimer.WorstMoonMissDeg(i, anchorUT + first + k * by, turnDeg) + 1e-9 * Math.Abs((double)k);
                 if (!(miss < least))
                     continue;
                 least = miss;
@@ -404,10 +437,11 @@ namespace Parsek.Reaim
             return best;
         }
 
-        // The edge-to-edge aim with every ground exactly in place; null when that cannot be reached. The turn of a
+        // Ends with the edge-to-edge aim with every ground exactly in place; null after each part of the work, and only
+        // null when that cannot be reached. The turn of a
         // piece hardly changes within one of its days, so a step by the ground's lag comes nearer each time.
         // On a body that turns about as slowly as the turn itself changes the step is taken from the last two.
-        private TourAim OntoTheGround(double[] times, Vector3d[] hinges)
+        private IEnumerable<TourAim> OntoTheGround(double[] times, Vector3d[] hinges)
         {
             int n = times.Length;
             var lastTime = new double[n];
@@ -416,7 +450,7 @@ namespace Parsek.Reaim
             {
                 TourAim aim = aimer.Aim(times, hinges, true);
                 if (aim == null)
-                    return null;
+                    yield break;
                 bool exact = true;
                 for (int i = 0; i < n; i++)
                     foreach (TourTie tie in plan.Pieces[i].Ties)
@@ -440,10 +474,10 @@ namespace Parsek.Reaim
                             times[i] += move;
                         break;
                     }
+                yield return exact ? aim : null;
                 if (exact)
-                    return aim;
+                    yield break;
             }
-            return null;
         }
     }
 }

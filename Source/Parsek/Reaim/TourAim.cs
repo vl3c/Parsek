@@ -59,7 +59,7 @@ namespace Parsek.Reaim
         internal readonly ITourBodies Bodies;
         internal readonly TourBody[] Planets;
         private readonly double[] entrySpeed, exitSpeed, bend;
-        // The normal of each planet's orbit, all on the side of the first one's, and per arc the turn that lays the second planet's orbit into the
+        // The normal of each planet's orbit, all on the side of the pole, and per arc the turn that lays the second planet's orbit into the
         // plane of the first.
         private readonly Vector3d[] normal;
         private readonly AxisTurn[] unroll, rollBack;
@@ -88,11 +88,12 @@ namespace Parsek.Reaim
                 bend[i] = p.HasEntry && p.HasExit ? KeptFirstLeg.BendDegrees(p.EntryVel, p.ExitVel) : 0.0;
                 Planets[i].StateAt(0.0, out Vector3d position, out Vector3d velocity);
                 normal[i] = Vector3d.Cross(position, velocity).normalized;
+                // A planet that goes round the other way: only the plane counts here, and TourArc.Prograde is said
+                // of the pole.
+                if (i == 0 ? normal[i].z < 0.0 : Vector3d.Dot(normal[i - 1], normal[i]) < 0.0)
+                    normal[i] = -normal[i];
                 if (i == 0)
                     continue;
-                // A planet that goes round the other way: only the plane counts here.
-                if (Vector3d.Dot(normal[i - 1], normal[i]) < 0.0)
-                    normal[i] = -normal[i];
                 unroll[i - 1] = AxisTurn.Shortest(normal[i], normal[i - 1]);
                 tilt[i - 1] = KeptFirstLeg.BendDegrees(normal[i - 1], normal[i]) * Math.PI / 180.0;
                 rollBack[i - 1] = AxisTurn.Shortest(normal[i - 1], normal[i]);
@@ -206,7 +207,7 @@ namespace Parsek.Reaim
                     bool Try(Vector3d p)
                     {
                         if (!Solve(arc, r1, r2, seconds, p, out Vector3d v1, out Vector3d v2, out BrokenPlaneTransfer.Legs legs)
-                            || (p != Vector3d.zero && !BendsInTheCoast(arc, legs.HingeSeconds, seconds)))
+                            || (p != Vector3d.zero && !BendsInTheCoast(legs.HingeSeconds, seconds)))
                             return false;
                         double cost = (legs.HingeVelOut - legs.HingeVelIn).magnitude
                             + PieceMisfit(arc, arriving[arc], v1 - p1) + PieceMisfit(arc + 1, v2 - p2, leaving[arc + 1]);
@@ -249,14 +250,11 @@ namespace Parsek.Reaim
             return hinge;
         }
 
-        // Well between the ends, and where the wait of an arc that is longer than recorded can be put wholly before or
-        // wholly after it: the ship flies on along one orbit while the clock stands.
-        private bool BendsInTheCoast(int arc, double hingeSeconds, double seconds)
+        // Well between the ends.
+        private static bool BendsInTheCoast(double hingeSeconds, double seconds)
         {
             double margin = BrokenPlaneTransfer.EndMarginFraction * seconds;
-            double recorded = Plan.Arcs[arc].Seconds, longer = seconds - recorded;
-            return hingeSeconds > margin && hingeSeconds < seconds - margin
-                && (hingeSeconds < recorded - margin || hingeSeconds > longer + margin);
+            return hingeSeconds > margin && hingeSeconds < seconds - margin;
         }
 
         /// <summary>

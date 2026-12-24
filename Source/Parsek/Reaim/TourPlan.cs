@@ -74,9 +74,15 @@ namespace Parsek.Reaim
         internal const string ReasonEdge = "edge-state";
         internal const string ReasonBody = "body";
         internal const string ReasonTwoGrounds = "two-grounds-in-one-piece";
+        internal const string ReasonStillGround = "ground-that-does-not-turn";
 
         /// <summary>A recorded place this many sphere radii from the planet is still its edge.</summary>
         private const double EdgeSlack = 0.25;
+
+        /// <summary>The recorded span a launch plays, and the ship's orbits in it.</summary>
+        internal double StartUT { get; private set; }
+        internal double EndUT { get; private set; }
+        internal IReadOnlyList<OrbitSegment> Recorded { get; private set; }
 
         /// <summary>The common parent of the planets (the Sun).</summary>
         internal string Root { get; private set; }
@@ -92,18 +98,24 @@ namespace Parsek.Reaim
         internal bool PassesOthers { get; private set; }
 
         /// <summary>
-        /// Reads the plan from a ship's recorded orbits. <paramref name="groundTouches"/> are recorded instants at
+        /// Reads the plan from a ship's recorded orbits, as much of them as lies in the span a launch plays: a lap may
+        /// only be left out where it is played at all. <paramref name="groundTouches"/> are recorded instants at
         /// which the ship stood on or flew just over the ground of the named body. Null with the reason when the
         /// flight has no such shape. Pure.
         /// </summary>
         internal static TourPlan Read(
             IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
-            ITourBodies bodies, out string reason)
+            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason)
         {
             var segments = new List<OrbitSegment>();
             for (int i = 0; recorded != null && i < recorded.Count; i++)
-                if (!recorded[i].isPredicted && !string.IsNullOrEmpty(recorded[i].bodyName))
-                    segments.Add(recorded[i]);
+            {
+                OrbitSegment s = recorded[i];
+                s.startUT = Math.Max(s.startUT, spanStartUT);
+                s.endUT = Math.Min(s.endUT, spanEndUT);
+                if (!s.isPredicted && !string.IsNullOrEmpty(s.bodyName) && s.endUT > s.startUT)
+                    segments.Add(s);
+            }
             segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             if (segments.Count == 0)
                 return Refuse(ReasonNoOrbits, out reason);
@@ -111,7 +123,10 @@ namespace Parsek.Reaim
             string root = CommonParent(segments, bodies);
             if (root == null)
                 return Refuse(ReasonNoCommonParent, out reason);
-            var plan = new TourPlan { Root = root, RootMu = bodies.Find(root).Mu };
+            var plan = new TourPlan
+            {
+                Root = root, RootMu = bodies.Find(root).Mu, StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments,
+            };
             if (segments[0].bodyName == root)
                 return Refuse(ReasonStartsRoundTheSun, out reason);
 
@@ -274,6 +289,8 @@ namespace Parsek.Reaim
                     continue;
                 if (ground != null && ground != body.Name)
                     return ReasonTwoGrounds;
+                if (!(Math.Abs(body.DaySeconds) > 0.0))
+                    return ReasonStillGround;
                 ground = body.Name;
                 piece.Ties.Add(new TourTie { Ground = true, Body = body.Name, RecordedUT = ut });
             }
