@@ -2404,7 +2404,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
 | RACE-25-retake-by-rewind, RACE-26-no-retakes-rewind | T-56 | operator | no (kRPC) | 988 s and 995 s | A retake by rewind, and the same against No retakes |
 | RACE-27-refly-seen-by-rival | T-56 | operator | no (launch) | 130 s | A Re-Fly of a shared flight, as the rival gets it |
-| RACE-28-older-saves-refused | R1-29 | operator | no (launch) | about 90 s, not flown | F9 and the Load windows with saves from before and after a merge |
+| RACE-28-older-saves-refused | R1-29 | operator | no (launch) | 89 s | F9 and the Load windows with saves from before and after a merge |
 | RCA-1 to RCA-5, RCB-1 to RCB-5 (the full race) | T-57 | operator | no (kRPC) | 8076 s (2.24 h) on two slots to RCA-5's end, then RCB-5 | Both careers to the Mun under the board oracle |
 | RCA-0, RCB-0 (optional) | T-58 | operator | no | unestimated | A campaign from a race created by the seam |
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |
