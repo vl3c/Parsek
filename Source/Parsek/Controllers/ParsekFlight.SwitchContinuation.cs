@@ -60,7 +60,9 @@ namespace Parsek
         /// Primary detection mechanism for vessel switches in tree mode.
         /// Handles the old-vessel transition to background and, when Parsek is idle,
         /// arms the post-switch watcher for the new active vessel instead of starting
-        /// immediately on focus change alone. Fires regardless of on-rails state,
+        /// immediately on focus change alone. A vessel of a committed tree does not wait for
+        /// that watcher when no tree is live: the 1 Hz committed-tree restore starts it first
+        /// (design 5.4 "When recording starts after a switch"). Fires regardless of on-rails state,
         /// unlike OnPhysicsFrame.
         /// </summary>
         internal void OnVesselSwitchComplete(Vessel newVessel)
@@ -405,7 +407,7 @@ namespace Parsek
         // ---------------------------------------------------------------------
         // Phase C: stock-action intent consume — validates an armed
         // StockActionIntentMarker on a confirmed focus change, picks one of
-        // three entry branches (committed clone, BG member, standalone),
+        // four entry branches (committed clone, BG member, ended-recording takeover, standalone),
         // mutates the live tree through SwitchSegmentBuilder, arms a fresh
         // SwitchSegmentSession, clears the consumed marker. The
         // OnVesselSwitchComplete and OnFlightReady call sites disarm the

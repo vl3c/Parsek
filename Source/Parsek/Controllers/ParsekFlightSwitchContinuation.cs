@@ -384,9 +384,9 @@ namespace Parsek
 
         /// <summary>
         /// Phase C entry point: validates an armed
-        /// <see cref="StockActionIntentMarker"/>, dispatches to one of three
+        /// <see cref="StockActionIntentMarker"/>, dispatches to one of four
         /// branch routines (committed-tree clone, BG-member continuation,
-        /// standalone), or refuses with a logged reason. The caller is
+        /// ended-recording takeover, standalone), or refuses with a logged reason. The caller is
         /// responsible for disarming the first-modification watcher on every
         /// <see cref="SwitchSegmentEntryRoute.StartedCommittedSpawnedClone"/>
         /// / <see cref="SwitchSegmentEntryRoute.StartedBgMemberContinuation"/>
@@ -458,15 +458,12 @@ namespace Parsek
                 ? Planetarium.GetUniversalTime()
                 : marker.CapturedUT;
 
-            // On-surface targets defer to the normal auto-record trigger instead
-            // of starting a switch-fly segment the instant you fly to them. A
-            // vessel that is PRELAUNCH (on the pad), LANDED (on the ground), or
-            // SPLASHED (on the water) has not started flying yet. Without the
-            // LANDED/SPLASHED arms, flying to a vessel already sitting on the
-            // ground (a Parsek-spawned committed vessel, reported LANDED, or a
-            // saved landed craft) started a recording immediately, which was then
-            // discarded as idle-on-pad on scene exit — the "Jumping Flea on the
-            // pad" report whose PRELAUNCH-only fix missed the LANDED case.
+            // The click itself starts no segment for a target on the surface (PRELAUNCH,
+            // LANDED, SPLASHED). Who starts it instead depends on the vessel (design 5.4
+            // "When recording starts after a switch"): one of a committed tree is taken over
+            // by the committed-tree restore within about a second, with no change needed;
+            // any other waits for the launch / first-stage trigger or the post-switch
+            // watch's first change.
             bool targetIsOnSurface =
                 newVessel.situation == Vessel.Situations.PRELAUNCH
                 || newVessel.situation == Vessel.Situations.LANDED
