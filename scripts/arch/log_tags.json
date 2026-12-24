@@ -356,16 +356,16 @@
   "CameraFollow": {
    "levels": {
     "ERROR": 2,
-    "INFO": 146,
-    "VERBOSE": 63,
-    "WARN": 30
+    "INFO": 147,
+    "VERBOSE": 65,
+    "WARN": 31
    },
    "modules": {
-    "Controllers": 225,
+    "Controllers": 229,
     "Ghost": 13,
     "Patches": 3
    },
-   "sites": 241
+   "sites": 245
   },
   "CareerSettings": {
    "levels": {
@@ -1558,6 +1558,17 @@
     "Ghost": 24
    },
    "sites": 28
+  },
+  "GhostCabin": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 1,
+    "WARN": 1
+   },
+   "modules": {
+    "Ghost": 3
+   },
+   "sites": 3
   },
   "GhostCensus": {
    "levels": {
@@ -2973,7 +2984,7 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 56,
+    "INFO": 58,
     "VERBOSE": 21,
     "WARN": 4
    },
@@ -2981,10 +2992,10 @@
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 43,
+    "Missions": 45,
     "Reaim": 22
    },
-   "sites": 81
+   "sites": 83
   },
   "ReaimArrival": {
    "levels": {
@@ -4096,16 +4107,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 504,
+    "INFO": 506,
     "VERBOSE": 236,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 947,
+    "InGameTests": 949,
     "TestCommands": 1
    },
-   "sites": 948
+   "sites": 950
   },
   "TestSub": {
    "levels": {
@@ -4422,7 +4433,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 241,
-  "sites": 13145,
-  "tags": 376
+  "sites": 13156,
+  "tags": 377
  }
 }

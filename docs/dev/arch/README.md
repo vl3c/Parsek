@@ -848,12 +848,12 @@ for instructions, and the leaks of the headless ones (`*`):
 | Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 298 | 6% | 3% | 3% | 10,703 | 12% | 7% |  |
 | Trajectory * | 411 | 15% | 12% | 3% | 28,602 | 18% | 8% | 80 |
-| Missions * | 2,342 | 11% | 3% | 8% | 193,586 | 24% | 3% | 198 |
+| Missions * | 2,345 | 11% | 3% | 8% | 193,972 | 24% | 3% | 198 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,701 | 25% | 0% | 5 |
 | GameActions | 2,959 | 20% | 9% | 11% | 207,785 | 31% | 16% |  |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
 | Logistics | 1,763 | 18% | 6% | 12% | 159,011 | 32% | 10% |  |
-| Reaim * | 857 | 12% | 5% | 7% | 58,966 | 32% | 14% | 95 |
+| Reaim * | 870 | 12% | 5% | 7% | 59,454 | 32% | 14% | 95 |
 | Recording | 4,702 | 22% | 14% | 8% | 367,846 | 33% | 19% |  |
 | MapRender | 861 | 16% | 7% | 9% | 36,506 | 34% | 19% |  |
 | Rewind | 1,441 | 21% | 8% | 12% | 124,953 | 35% | 12% |  |
@@ -861,11 +861,11 @@ for instructions, and the leaks of the headless ones (`*`):
 | Rendering | 219 | 24% | 15% | 9% | 17,564 | 44% | 20% |  |
 | Display | 393 | 23% | 18% | 5% | 34,872 | 48% | 42% |  |
 | UI | 2,464 | 36% | 23% | 13% | 138,494 | 56% | 41% |  |
-| Ghost | 4,947 | 34% | 24% | 11% | 376,822 | 57% | 44% |  |
-| Controllers | 5,490 | 42% | 28% | 14% | 406,836 | 63% | 47% |  |
+| Ghost | 5,027 | 35% | 24% | 11% | 379,886 | 57% | 44% |  |
+| Controllers | 5,513 | 42% | 28% | 14% | 408,217 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,314 | 66% | 48% | 17% | 58,729 | 79% | 64% |  |
-At the pin: 392 leaks in 187 methods, 88 seam calls.
+At the pin: 392 leaks in 187 methods, 89 seam calls.
 The live things leaked to most: `CelestialBody` 82, `Orbit` 67, `UnityEngine.Object` 59, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description

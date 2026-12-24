@@ -162,7 +162,8 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`ROUTE-ENDS-BEFORE-ITS-DOCK`~~ | done 2026-12-24: a station may be behind only by the recorded final approach, so the ship is at its port when the run ends |
 | ~~`ROUTE-LOW-STATION-READS-AS-GROUND`~~, ~~`REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND`~~ | done 2026-12-24: a low pass or orbit over a body without air is an orbit unless the mission comes down there |
 | ~~`LOOP-CUT-TRANSFER-NEVER-AIMED`~~ | done 2026-12-24: a transfer in several rows, cut at a planet's edge or at burns round the Sun, is read whole and each row draws its part |
-| `LOOP-LAUNCH-FROM-A-SLOW-PLANET`, `LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT` | launches from Moho's ground, and home from Outer Planets' Plock |
+| ~~`LOOP-LAUNCH-FROM-A-SLOW-PLANET`~~ | done 2026-12-24: from Moho's ground the launch hour is the turn; lane FFL-27 green |
+| `LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT` | home from Outer Planets' Plock |
 | ~~`RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS`~~ | done: the render check reads a moon launch's own window; harness only |
 
 ### 4.3 What step 5 holds

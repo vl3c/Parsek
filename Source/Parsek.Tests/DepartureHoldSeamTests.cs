@@ -236,7 +236,7 @@ namespace Parsek.Tests
             Assert.Contains("fixtures/saves/" + fixture + "\"", spec);
             string[] Mine(string list) => DepartureTurnLaneSyncTests.Patterns(spec, list)
                 .Where(p => p.StartsWith("seam-crossing ", StringComparison.Ordinal) || p.StartsWith("seam-join ", StringComparison.Ordinal)
-                    || p.StartsWith("from=", StringComparison.Ordinal)).ToArray();
+                    || p.StartsWith("from=", StringComparison.Ordinal) || p.StartsWith("recId=", StringComparison.Ordinal)).ToArray();
             string[] required = Mine("required"), forbidden = Mine("forbidden");
             Assert.Equal(turned ? 3 : 2, required.Length);
             Assert.Equal(turned ? 2 : 1, forbidden.Length);
