@@ -328,5 +328,33 @@ namespace Parsek.Tests.LoopRules
 
         private static int ShipAt(LoopFlight f, double ut)
             => RuleAudit.ShipLine(f).First(l => ut >= l.From - 1e-3 && ut <= l.To + 1e-3).Member;
+
+        // The marker beside a station of the flight's own tree stands where the ghost does.
+        // catches: a station known by its pid alone, whose sections then stay over the ground (up to 1,400 km off).
+        [Theory]
+        [InlineData("station-direct-recorded")]
+        [InlineData("station-trio-recorded")]
+        [InlineData("station-stay-recorded")]
+        public void BesideAStationOfTheSameFlight_TheMarkerStandsWithTheGhost(string fixture)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).AsRoute();
+            var probe = new ReplayProbe(f);
+            double launch = RuleAudit.LaunchTimes(f.Unit, 1)[0].UT, span = f.Unit.SpanEndUT - f.Unit.SpanStartUT, worst = 0.0;
+            int beside = 0;
+            for (int n = 0; n < 1500; n++)
+            {
+                double live = launch + span * (n + 0.5) / 1500.0;
+                foreach (ProbeGhost g in probe.Flight(live).Where(g => !g.NextCopy && g.Placed && g.Beside != 0u))
+                {
+                    if (!probe.Map(g.Member, live, out ProbeGhost m) || !m.Placed)
+                        continue;
+                    beside++;
+                    worst = Math.Max(worst, (m.Pos - g.Pos).magnitude);
+                }
+            }
+            output.WriteLine(beside + " places beside a station, worst " + worst + " m");
+            Assert.True(beside > 5, beside + " places");
+            Assert.True(worst < 20000.0, worst + " m");
+        }
     }
 }
