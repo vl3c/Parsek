@@ -279,11 +279,8 @@ namespace Parsek.Logistics
         /// <summary>
         /// Resolves the route's loop-clock state at <paramref name="currentUT"/>
         /// from its backing-mission <paramref name="unit"/>. Pass-through to
-        /// <see cref="GhostPlaybackLogic.TryComputeSpanLoopUT"/> threading EVERY
-        /// optional argument the unit carries - the relaunch schedule, the loiter
-        /// cuts AND the ten hold / launch-alignment arguments (the arrival turn source
-        /// among them) the RENDER side passes from the same
-        /// <see cref="GhostPlaybackLogic.LoopUnit"/>.
+        /// <see cref="GhostPlaybackLogic.TryComputeUnitLoopUT(in GhostPlaybackLogic.LoopUnit, double, out double, out long, out bool)"/>,
+        /// the clock the RENDER side draws the same <see cref="GhostPlaybackLogic.LoopUnit"/> on.
         ///
         /// <para>ONE UNIT, ONE CLOCK, and that is the contract this method exists to
         /// hold. The span clock FREEZES <paramref name="loopUT"/> for the duration of
@@ -298,20 +295,10 @@ namespace Parsek.Logistics
         /// the change is live only on the hold-carrying / launch-aligned population
         /// the re-aim work produces.</para>
         ///
-        /// <para>A NEW OPTIONAL ARGUMENT ON THE SPAN CLOCK IS A CHANGE HERE TOO, and the
-        /// gate that says so is a REFLECTION cell, not the equality cells. There is no
-        /// shared forwarding helper: the span clock's optional surface is hand-copied at
-        /// four call sites (<c>GhostPlaybackEngine</c> twice, <c>ReaimPlaybackResolver</c>
-        /// with a deliberate <c>schedule: null</c>, and this method), and the wiring
-        /// suite's own render call is a fifth hand-written replica - so a 13th optional
-        /// left at its default HERE would default identically THERE and every equality
-        /// would still pass. <c>RouteLoopClockHoldArgWiringTests</c>'
-        /// <c>SpanClockOptionalArguments_AreExactlyTheForwardedSet</c> pins
-        /// <see cref="GhostPlaybackLogic.TryComputeSpanLoopUT"/>'s optional-parameter names
-        /// against <see cref="DescribeHoldArgs"/>' token set plus the schedule and the
-        /// cuts, so adding one reds the suite and lands the author on this comment. The
-        /// equality cells then say whether the forwarding is CORRECT; the reflection cell
-        /// says whether it is COMPLETE.</para>
+        /// <para>The settings are read off the unit in one place,
+        /// <see cref="GhostPlaybackLogic.ComputeUnitLoopFrame"/>, which the render side asks too, so a new
+        /// setting of the clock reaches both. <c>RouteLoopClockHoldArgWiringTests</c> pins that the
+        /// settings <see cref="DescribeHoldArgs"/> names are the ones the clock takes.</para>
         ///
         /// <para>Returns false on the same early-return conditions as the inner clock
         /// (degenerate span, <paramref name="currentUT"/> before the first loop copy's launch,
@@ -337,33 +324,8 @@ namespace Parsek.Logistics
             out long cycleIndex,
             out bool isInInterCycleTail)
         {
-            // THE WHOLE OPTIONAL SURFACE, not a subset. Phase 6 threaded the relaunch
-            // schedule + the loiter cuts; the nine hold / launch-alignment arguments
-            // below kept their defaults and made this a second clock on any unit that
-            // carried one. All twelve (the arrival turn source too) now come from the
-            // unit, so this is the same call
-            // the render side makes. Consumed read-only.
-            bool ok = GhostPlaybackLogic.TryComputeSpanLoopUT(
-                currentUT,
-                unit.PhaseAnchorUT,
-                unit.SpanStartUT,
-                unit.SpanEndUT,
-                unit.CadenceSeconds,
-                out loopUT,
-                out cycleIndex,
-                out isInInterCycleTail,
-                schedule: unit.RelaunchSchedule,
-                loiterCuts: unit.LoiterCuts,
-                arrivalHoldSeconds: unit.ArrivalHoldSeconds,
-                arrivalHoldAtUT: unit.ArrivalHoldAtUT,
-                arrivalHoldAlignPeriod: unit.ArrivalAlignPeriodSeconds,
-                launchBodyRotationPeriod: unit.LaunchBodyRotationPeriodSeconds,
-                launchHoldEngaged: unit.LaunchHoldEngaged,
-                soiExitAtUT: unit.RecordedSoiExitUT,
-                arrivalJointSecondaryPeriod: unit.ArrivalJointSecondaryPeriodSeconds,
-                arrivalJointSecondaryTolerance: unit.ArrivalJointSecondaryToleranceSeconds,
-                arrivalJointMaxWholeHoldPeriods: unit.ArrivalJointMaxWholeHoldPeriods,
-                arrivalTurnSource: unit.ArrivalTurnSource);
+            bool ok = GhostPlaybackLogic.TryComputeUnitLoopUT(
+                unit, currentUT, out loopUT, out cycleIndex, out isInInterCycleTail);
             // The parked tail is the span end put back through the cuts, whose rounding can land
             // just short of it; a dock that IS the span end (a route's last one) would then not
             // count until the next launch.

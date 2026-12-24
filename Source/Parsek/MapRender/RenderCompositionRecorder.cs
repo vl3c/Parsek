@@ -488,13 +488,7 @@ namespace Parsek.MapRender
         internal static GhostPlaybackLogic.SpanLoopFrame ComputeUnitClockFrame(
             in GhostPlaybackLogic.LoopUnit unit, double ut)
         {
-            return GhostPlaybackLogic.ComputeSpanLoopFrame(
-                ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            return GhostPlaybackLogic.ComputeUnitLoopFrame(unit, ut);
         }
 
         /// <summary>

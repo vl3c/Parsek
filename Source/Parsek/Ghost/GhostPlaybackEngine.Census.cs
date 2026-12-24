@@ -354,14 +354,8 @@ namespace Parsek
                     GhostPlaybackLogic.ComputeMemberOverlapScheduleStartUT(
                         unit.PhaseAnchorUT, unit.SpanStartUT, traj.StartUT),
                     keepCadence: falls, out sampleUT);
-            return GhostPlaybackLogic.DecideUnitMemberRender(
-                    ctx.currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    traj.StartUT, traj.EndUT, out sampleUT, out _, out _, unit.RelaunchSchedule,
-                    unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
-                    unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds,
-                    unit.LaunchHoldEngaged, unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                    unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods,
-                    unit.ArrivalTurnSource)
+            return GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                    unit, ctx.currentUT, traj.StartUT, traj.EndUT, out sampleUT, out _, out _)
                 == GhostPlaybackLogic.UnitMemberRenderDecision.Render;
         }
 

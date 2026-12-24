@@ -215,26 +215,8 @@ namespace Parsek
             // pre-launch absence under borrow-repay: later instances borrow the previous cycle's idle tail, and
             // instance 0 borrows the time before the anchor (floored at the span end), where the unit is already
             // live (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT), so the watch clock resolves an in-span UT.
-            if (!GhostPlaybackLogic.TryComputeSpanLoopUT(
-                    currentUT,
-                    unit.PhaseAnchorUT,
-                    unit.SpanStartUT,
-                    unit.SpanEndUT,
-                    unit.CadenceSeconds,
-                    out double spanLoopUT,
-                    out long unitCycle,
-                    out bool inInterCycleTail,
-                    unit.RelaunchSchedule,
-                    unit.LoiterCuts,
-                    unit.ArrivalHoldSeconds,
-                    unit.ArrivalHoldAtUT,
-                    unit.ArrivalAlignPeriodSeconds,
-                    unit.LaunchBodyRotationPeriodSeconds,
-                    unit.LaunchHoldEngaged,
-                    unit.RecordedSoiExitUT,
-                    unit.ArrivalJointSecondaryPeriodSeconds,
-                    unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch))
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(
+                    unit, currentUT, out double spanLoopUT, out long unitCycle, out bool inInterCycleTail))
             {
                 return false;
             }
@@ -353,14 +335,9 @@ namespace Parsek
             // (2) Shared mission clock + THIS member's own-window check, via the pure (xUnit-tested)
             // decision helper. No cross-member selection: the decision keys ONLY on whether the
             // shared spanLoopUT is in THIS member's [StartUT, EndUT].
-            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
-                ctx.currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                memberStartUT, memberEndUT, out double spanLoopUT, out long unitCycle,
-                out bool isInInterCycleTail, unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, ctx.currentUT, memberStartUT, memberEndUT, out double spanLoopUT, out long unitCycle,
+                out bool isInInterCycleTail);
 
             // Cycle-wrap / camera-handoff diagnostics + watch retarget: the first member of the unit
             // to run this frame observes the unit-wide transition and acts once (rate-limited per
@@ -1045,14 +1022,9 @@ namespace Parsek
             // the wrong rotation again). Suppress it for descent members.
             if (unit.LaunchHoldEngaged && !descentMember)
             {
-                boundarySecondaryDecision = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                    currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    memberStartUT, memberEndUT, out boundarySecondaryLoopUT, out boundarySecondaryCycle,
-                    unit.RelaunchSchedule, unit.LoiterCuts,
-                    unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                    unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                    unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                boundarySecondaryDecision = GhostPlaybackLogic.DecideUnitSecondaryRenderAt(
+                    unit, currentUT, memberStartUT, memberEndUT,
+                    out boundarySecondaryLoopUT, out boundarySecondaryCycle);
             }
             return boundarySecondaryDecision;
         }

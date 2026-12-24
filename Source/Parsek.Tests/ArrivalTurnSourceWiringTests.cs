@@ -86,7 +86,7 @@ namespace Parsek.Tests
 
         private static readonly Dictionary<string, Reader> Readers = new Dictionary<string, Reader>
         {
-            // The span clock every unit-taking scene entry point calls.
+            // The span clock every scene entry point calls.
             ["span"] = (u, ut) =>
             {
                 bool ok = GhostPlaybackLogic.TryComputeUnitLoopUT(u, ut, out double loopUT, out long cycle);
@@ -426,7 +426,7 @@ namespace Parsek.Tests
             }
             Assert.True(offenders.Count == 0,
                 "clock calls that do not forward the arrival turn source:\n" + string.Join("\n", offenders));
-            Assert.True(calls >= 38, "the gate found only " + calls + " clock calls; it is not reading the source");
+            Assert.True(calls >= 20, "the gate found only " + calls + " clock calls; it is not reading the source");
             foreach (var file in Exempt)
                 foreach (var fn in file.Value)
                 {
@@ -434,6 +434,41 @@ namespace Parsek.Tests
                     Assert.True(seen == fn.Value,
                         $"exempt call {file.Key} {fn.Key}: expected {fn.Value}, found {seen} (update the list)");
                 }
+        }
+
+        // The settings only the clock itself takes. A production file that names several of one unit's in
+        // one call is copying the unit into the clock again.
+        private static readonly string[] CopiedSettings =
+            { "PhaseAnchorUT", "SpanStartUT", "SpanEndUT", "CadenceSeconds" };
+
+        // catches: a reader that copies the unit's settings into the clock itself. Nineteen did, each a
+        // chance to leave one out: the ghost census, the route clock and the two early-launch readers
+        // left out the moon launch.
+        [Fact]
+        public void OnlyTheUnitClock_ReadsAUnitsSettingsIntoTheClock()
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
+            string[] clock =
+            {
+                "TryComputeSpanLoopUT", "ComputeSpanLoopFrame", "DecideUnitMemberRender",
+                "DecideBoundaryOverlapSecondaryRender",
+            };
+            var copies = new List<string>();
+            foreach (string path in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                string rel = path.Substring(root.Length + 1).Replace('\\', '/');
+                if (rel.StartsWith("bin/") || rel.StartsWith("obj/") || rel.StartsWith("InGameTests/"))
+                    continue;
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, clock)) continue;
+                string code = CodeOnly(raw);
+                foreach (string fn in clock)
+                    foreach (string call in FindCalls(code, fn))
+                        if (CopiedSettings.All(p => call.Contains("." + p)))
+                            copies.Add(rel + ":" + fn);
+            }
+            Assert.Equal(new[] { "Ghost/GhostPlaybackLogic.UnitClock.cs:ComputeSpanLoopFrame" }, copies);
         }
 
         // A call forwards the source when, past a named-argument label, it still names the source (the

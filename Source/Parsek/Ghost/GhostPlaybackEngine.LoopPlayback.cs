@@ -212,17 +212,9 @@ namespace Parsek
                         // stay "in range" at the clamped spanEnd frame and render a frozen stale ghost
                         // between launches). Route it through parentPaused so it reuses the existing
                         // hide-and-skip path, exactly as the parent member is hidden by HiddenInterCycleTail.
-                        if (!GhostPlaybackLogic.TryComputeSpanLoopUT(
-                                ctx.currentUT, parentUnit.PhaseAnchorUT, parentUnit.SpanStartUT,
-                                parentUnit.SpanEndUT, parentUnit.CadenceSeconds, out parentLoopUT,
-                                out parentCycle, out bool parentInInterCycleTail, parentUnit.RelaunchSchedule,
-                                parentUnit.LoiterCuts, parentUnit.ArrivalHoldSeconds, parentUnit.ArrivalHoldAtUT,
-                                parentUnit.ArrivalAlignPeriodSeconds,
-                                parentUnit.LaunchBodyRotationPeriodSeconds, parentUnit.LaunchHoldEngaged,
-                                parentUnit.RecordedSoiExitUT,
-                                parentUnit.ArrivalJointSecondaryPeriodSeconds,
-                                parentUnit.ArrivalJointSecondaryToleranceSeconds,
-                                parentUnit.ArrivalJointMaxWholeHoldPeriods, parentUnit.ArrivalTurnSource, parentUnit.MoonLaunch))
+                        if (!GhostPlaybackLogic.TryComputeUnitLoopUT(
+                                parentUnit, ctx.currentUT, out parentLoopUT, out parentCycle,
+                                out bool parentInInterCycleTail))
                         {
                             GhostRenderTrace.EmitGuardSkip(
                                 traj, i, ctx.currentUT, "parent-unit-span-clock-unresolved");
