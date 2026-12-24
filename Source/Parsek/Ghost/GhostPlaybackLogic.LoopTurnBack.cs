@@ -305,6 +305,7 @@ namespace Parsek
             LoopTurnBackBodies built = BuildLoopTurnBackBodies(
                 scratch, trajectories, UnitGroundTarget(index, trajectories, units));
             built.PathTurn = UnitPathTurn(index, trajectories, units);
+            built.DrawnInSpace = UnitDrawsEachLaunch(index, trajectories, units);
             built.ConicsTurnFromUT = UnitConicsTurnFromUT(index, trajectories, units);
             int[] members = scratch.ToArray();
             // Stored before the anchors resolve, so an anchor whose own set names this one back
@@ -341,6 +342,15 @@ namespace Parsek
             return units != null
                 && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
                 ? unit.Launches.PathTurn : null;
+        }
+
+        /// <summary>The same question for a tour (<see cref="LoopTurnBackBodies.DrawnInSpace"/>). Pure.</summary>
+        internal static bool UnitDrawsEachLaunch(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            return units != null
+                && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
+                && unit.DrawsEachLaunch;
         }
 
         /// <summary><see cref="LoopTurnBackBodies.ConicsTurnFromUT"/> of <paramref name="index"/>, or of the

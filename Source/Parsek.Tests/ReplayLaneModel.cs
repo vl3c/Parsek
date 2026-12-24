@@ -131,6 +131,8 @@ namespace Parsek.Tests
         /// launch's whole path is turned.</summary>
         internal IReadOnlyList<OrbitSegment> Drawn(Recording rec, long cycle)
         {
+            if (Unit.DrawsEachLaunch)
+                return Unit.PathOf(cycle)?.OrbitsOf(Committed.IndexOf(rec), rec.OrbitSegments) ?? rec.OrbitSegments;
             if (GhostPlaybackLogic.TryGetAimedLaunch(Unit, double.NaN, cycle, out MoonTurn moon, out double offsetSeconds, out _)
                 && moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offsetSeconds, out List<OrbitSegment> aimed, out _))
                 return aimed;
@@ -197,7 +199,7 @@ namespace Parsek.Tests
             census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
             {
                 Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
-                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live),
+                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = Unit.DrawsEachLaunch ? segs : GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live), LaunchLegs = Unit.DrawsEachLaunch,
             }, Unit, live), found);
         }
 

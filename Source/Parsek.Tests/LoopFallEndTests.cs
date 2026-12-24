@@ -162,7 +162,7 @@ namespace Parsek.Tests
             bool active = false;
             return Frame(probe, () => Assert.True(engine.TryUpdateLoopSyncedDebris(
                 DebrisIndex, debris, default(TrajectoryPlaybackFlags), ctx, all, suppress, suppress,
-                debris.StartUT, true, true, false, false, ref state, ref active)));
+                debris.StartUT, true, ref state, ref active)));
         }
 
         private static int Copies(GhostPlaybackEngine engine, int index = CoreIndex) =>
