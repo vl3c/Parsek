@@ -138,7 +138,8 @@ namespace Parsek.Reaim
             bool several = false;
             Func<string, bool> look = b =>
             {
-                if (!IsMoonOf(b, target, refOf))
+                // A moon of the moon too: it goes its own way round.
+                if (string.Equals(b, target, StringComparison.Ordinal) || !InDestinationSystem(b, target, refOf))
                     return false;
                 several |= found != null && !string.Equals(found, b, StringComparison.Ordinal);
                 found = found ?? b;
