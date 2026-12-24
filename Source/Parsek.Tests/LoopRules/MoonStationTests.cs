@@ -665,6 +665,31 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(l.Unit.EarlierRun.UntilUT - (firstUT + 3.0 * everySeconds), span - 1.0, span + 1.0);
         }
 
+        /// <summary>A route from a station to a base and back to it, of a save of version 1.0.5: the clock it had then is one
+        /// ship after the other, so the ship under way in that save is flown to its end, and the launches after it are new.</summary>
+        [Theory]
+        [InlineData("kerbin-station-mun-base-and-back", 170701.2, 67683.1)]
+        [InlineData("kerbin-station-minmus-base-and-back", 485835.7, 383884.5)]
+        [InlineData("mun-station-mun-base-and-back", 113217.4, 11807.4)]
+        [InlineData("kerbin-station-kerbin-base-and-back", 113885.9, 12475.9)]
+        public void ARouteToABaseAndBack_TakesOverTheClockItHad(string name, double firstUT, double everySeconds)
+        {
+            LoopFlight l = Play(name, true);
+            double span = l.Unit.SpanEndUT - l.Unit.SpanStartUT, now = firstUT + 3.0 * everySeconds + 0.5 * span;
+            l.Route.TrueWindowsFromUT = now;
+            l.Route.BackingCadenceSeconds = l.Route.BackingPhaseAnchorUT = double.NaN;
+            l.Mission = RouteBackingMission.BuildMission(l.Route, now);
+            l.BuildAgain(now);
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.NotNull(l.Unit.EarlierRun);
+            Assert.InRange(l.Unit.EarlierRun.Unit.PhaseAnchorUT, firstUT - 1.0, firstUT + 1.0);
+            Assert.InRange(l.Unit.EarlierRun.Unit.CadenceSeconds, everySeconds - 1.0, everySeconds + 1.0);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit.At(now), now, out double left, out double ends));
+            Assert.InRange(left, now - 0.5 * span - 1.0, now - 0.5 * span + 1.0);
+            Assert.InRange(ends - left, span - 1.0, span + 1.0);
+            Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, now) >= ends - 1.0);
+        }
+
         private sealed class OpenRoute : IRouteRuntimeEnvironment
         {
             public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason) { reason = ""; return true; }

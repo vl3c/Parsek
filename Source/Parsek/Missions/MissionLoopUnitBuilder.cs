@@ -459,8 +459,11 @@ namespace Parsek
                 stationLock = StationPhaseLock.Apply(
                     ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus,
                     !timing.EarlierRules);
-                if (settings.CountsFromItsAnchor && routeFocus.IsSet
-                    && !(trip.DestinationFocus.IsSet && TimesByDestination(extraction, stationLock, trip))
+                // A route keeps the reading of its destination whatever times it. One that only comes back to its
+                // start station is read by that dock where the moon times it, else as before (UnitTiming.Earlier too).
+                bool onlyComesBack = routeFocus.IsSet && !trip.DestinationFocus.IsSet;
+                if (routeFocus.IsSet && (settings.CountsFromItsAnchor || onlyComesBack)
+                    && (onlyComesBack || !TimesByDestination(extraction, stationLock, trip))
                     && !MeetsBothRoundAMoon(new LaunchPlanRequest
                     {
                         Mission = mission, Settings = settings, Tree = tree, Trip = trip, Committed = committed,
@@ -469,10 +472,13 @@ namespace Parsek
                     }))
                 {
                     // A loop that needs more than its two stations in place is read again without them.
-                    tripRefusal = trip.DestinationFocus.IsSet ? LaunchRefusals.MoreThanTwoStations : null;
-                    trip = null;
+                    if (settings.CountsFromItsAnchor)
+                    {
+                        tripRefusal = onlyComesBack ? null : LaunchRefusals.MoreThanTwoStations;
+                        trip = null;
+                    }
                     routeFocus = StationLockFocus.None;
-                    bodyInfo = StationsAsFlown.For(mission, settings, tree, null, timingWindows, committed, realBodies);
+                    bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, timingWindows, committed, realBodies);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                         mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
