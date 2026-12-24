@@ -131,7 +131,7 @@ namespace Parsek.Tests
         {
             FactCapture.ArmForLoadedSave(false, "no-mark");
             CheatOptionsWatch.ReadForTesting = () => throw new InvalidOperationException("looked");
-            FactCapture.ContentLook = () => throw new InvalidOperationException("looked");
+            FactCapture.InstallContentLook(() => throw new InvalidOperationException("looked"));
             try
             {
                 recorder.NoteToolsOnAtStart(null, 100);
@@ -141,7 +141,7 @@ namespace Parsek.Tests
             }
             finally
             {
-                FactCapture.ContentLook = null;
+                FactCapture.InstallContentLook(null);
             }
             Assert.Equal("", Tools());
         }

@@ -130,7 +130,7 @@ namespace Parsek
             ConfigNode names = node.AddNode(NodeNames);
             AddNames(names, NodeVesselName, s.VesselNames);
             AddNames(names, NodeMissionName, s.MissionNames);
-            var disclosure = new ConfigNode(NodeDisclosure);
+            ConfigNode disclosure = new ConfigNode(NodeDisclosure);
             s.Game.Mods?.CopyTo(disclosure.AddNode(RaceManifestCodec.NodeModList));
             s.Game.Difficulty?.CopyTo(disclosure.AddNode(RaceManifestCodec.NodeDifficulty));
             AddMarks(disclosure, NodeSaveMark, KeyKind, KeyDetail, s.SaveMarks);

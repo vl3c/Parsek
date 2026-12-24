@@ -390,10 +390,10 @@ namespace Parsek.Tests
                 var settings = new double[] { 1, 2 };
                 ParsekRaceBoot.ReadSettingsForTesting = () => settings;
                 world.Physics["KerbalCrewMass"][0] = atRace;
-                FactCapture.ContentLook = null;
+                FactCapture.InstallContentLook(null);
                 FactCapture.LookAtContentAgain();
                 Assert.Equal("tree physics rtg", Differs());
-                FactCapture.ContentLook = ParsekRaceBoot.LookAtContentAgain;
+                FactCapture.InstallContentLook(ParsekRaceBoot.LookAtContentAgain);
                 FactCapture.LookAtContentAgain();
                 Assert.Equal("tree rtg", Differs());
                 world.Physics["KerbalCrewMass"][0] = 2;
@@ -414,7 +414,7 @@ namespace Parsek.Tests
                 ParsekSettings.CurrentOverrideForTesting = null;
                 HighLogic.fetch = null;
                 ContentProbe.ResetForTesting();
-                FactCapture.ContentLook = null;
+                FactCapture.InstallContentLook(null);
                 ParsekRaceBoot.ReadSettingsForTesting = null;
                 RaceContentTables.ExtraForTesting = null;
             }

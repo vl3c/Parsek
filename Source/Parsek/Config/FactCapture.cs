@@ -83,6 +83,7 @@ namespace Parsek
 
         private static List<SaveMark> saveMarks;
         private static Dictionary<string, DebugCompletion> debugCompletions;
+        private static Action contentLook;
 
         // The test tools live in this process. No load ends one: the seam stays armed until the game
         // quits, and a batch runs on across the scene loads its own tests make. No initializers:
@@ -148,15 +149,20 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Looks again whether the install is the race's; the race host sets it. A slider of KSP's debug menu can
-        /// move a physics setting in the middle of a flight.
+        /// The race host hands over the look whether the install is still the race's. A slider of KSP's debug menu
+        /// can move a physics setting in the middle of a flight. Returns the look it replaces.
         /// </summary>
-        internal static Action ContentLook;
+        internal static Action InstallContentLook(Action look)
+        {
+            Action previous = contentLook;
+            contentLook = look;
+            return previous;
+        }
 
         internal static void LookAtContentAgain()
         {
-            if (Armed && ContentLook != null)
-                ContentLook();
+            if (Armed && contentLook != null)
+                contentLook();
         }
 
         /// <summary>

@@ -69,9 +69,8 @@ namespace Parsek
         {
             if (!FactCapture.Armed)
                 return;
-            FlightRecorder recorder = Patches.PhysicsFramePatch.ActiveRecorder;
-            if (recorder != null && recorder.IsRecording)
-                recorder.NoteToolUse(ToolKind.DebugAction, action, ut);
+            if (FlightRecorder.IsAFlightRecorded)
+                FlightRecorder.NoteToolUseOnActiveRecording(ToolKind.DebugAction, action, ut);
             else if (MarksSave(action))
                 FactCapture.NoteSaveMark(FactCapture.DebugProgression, action, ut);
             else

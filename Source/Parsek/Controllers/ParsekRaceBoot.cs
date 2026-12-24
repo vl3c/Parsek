@@ -95,7 +95,7 @@ namespace Parsek
         public void Awake()
         {
             DontDestroyOnLoad(gameObject);
-            FactCapture.ContentLook = LookAtContentAgain;
+            FactCapture.InstallContentLook(LookAtContentAgain);
             RaceFreeze.Install(RewatchHooks.CallIsRunning);
             RaceFreeze.InstallReturnPoint(ReadReturnPointOpen);
             // Instance handlers: stock's event delegate throws on a static one.
@@ -393,7 +393,7 @@ namespace Parsek
         internal static Func<double[]> ReadSettingsForTesting;
 
         /// <summary>
-        /// Asked at a recording's start and end and once a second between (<see cref="FactCapture.ContentLook"/>): a
+        /// Asked at a recording's start and end and once a second between (<see cref="FactCapture.LookAtContentAgain"/>): a
         /// slider of the debug menu's Physics page has no event. The whole comparison runs only when a setting moved.
         /// </summary>
         internal static void LookAtContentAgain()

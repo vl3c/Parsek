@@ -197,6 +197,9 @@ namespace Parsek
             return parts;
         }
 
+        /// <summary>There is a flight for <see cref="NoteToolUseOnActiveRecording"/> to note a use on.</summary>
+        internal static bool IsAFlightRecorded => Patches.PhysicsFramePatch.ActiveRecorder?.IsRecording ?? false;
+
         /// <summary>
         /// Notes a use on the flight being recorded, for a site that does not hold the recorder. The
         /// save's own mark, when the tool has one, is not this method's.
