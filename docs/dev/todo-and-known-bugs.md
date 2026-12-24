@@ -22,6 +22,20 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~H40-SHORT-SOURCE-TEST-FULL-STATION~~: the in-game test of a route with one empty depot failed because its station was full [FILED and FIXED 2026-12-24 from lane H40 `2026-12-24_0821`, branch `backlog-night-docs`; supply route tests, low]
+
+`MultiOrigin_OneSourceShort_HoldsNamingSource` failed (34 of 35 tests of the lane passed): the hold named `LiquidFuel` (destination full), not the empty depot. The station of the test has no room, and since PR 3557 (owner ruling 2026-12-23) a run whose cargo fits nowhere is held as "destination full" and no depot is asked. The rule is right; the test now makes room first, as its sibling tests do. Green `2026-12-24_1132`.
+
+## ROUTE-INTERVAL-KEPT-AFTER-HAND-OVER: "every N loops" set on a route whose old run is still finishing never reaches the route's stored interval [FILED 2026-12-24 from lane IR-18 `2026-12-24_1023` at `3801b513f`; supply routes, low; OPEN]
+
+- Seen: `interbody-route-recorded`, the Duna route, whose run under way still finishes on the timing it was started with. Route off, every 2nd loop, on. `routecommand complete action=set-cadence ... cadence=2 intervalBefore=8527534.18 intervalSeconds=8527534.18`, and the save at the end of the lane still has `cadenceMultiplier = 2` with `dispatchInterval = 8527534.18` (17055068.36 wanted).
+- Deliveries are right all the same: docks at 111640952.05 and 150933474.74, the window at 131287213.40 let go. Between planets the windows are counted by N, not by the interval.
+- Cause: `RouteCadence.ApplyMultiplier` keeps the interval while an earlier run is finishing, and `RouteOrchestrator.SettleHandOver` is to set the new one. Turning the route on (`TryActivate`) moves the loop anchor from -1 to now; five seconds later the route already reads today's clock, and the settling line ("earlier clock done at") is never logged.
+- Fix idea: set the interval where turning a route on drops the earlier run, or when a route has no earlier run and its interval is not N runs. Not checked: a route whose interval is its clock (from a moon), which would launch too often.
+- The lane is red on this line alone. Its pin is the value wanted.
+
+---
+
 ## ~~ROUTE-GROUND-SECOND-STATION-NOT-TIMED~~: a supply route from the ground to station A and on to station B docks at B up to 1,941 km from it [FILED and FIXED 2026-12-24, found by the forged flight matrix; supply routes, high; no flight yet]
 
 - The turned ground launch was only for a route with one stop, so with two the launch was timed to A alone and B was wherever it happened to be.
@@ -429,8 +443,6 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 | WATCH-MODE-EASE-SNAPS-ROLL | a far watch in Horizon (V in space) while the ghost reaches the Mun | the picture turns smoothly |
 | ABANDONED-STAGE-REALCHUTE-LOADED | a loaded RealChute stage left under its open canopy (RealChute install) | the stage is judged as under chutes |
 | ROUTE-LONG-LAST-STAY-CUTS-HOP | a route whose last stay is longer than the hop to it; needs a recorded flight of that shape | both stops deliver in one run |
-| REWATCH-EVA-GHOST-HOVER, REWATCH-LANDER-GHOST-FLOATS | LT-1, which needs the PC to itself (GGH-1 and GGH-2 are green) | the `Pipeline-Terrain` batch passes |
-| STAND-IN-WHO-FLEW-IS-DELETED | `GUI-28-census-stock-screens`, which needs the mouse and an empty machine | the lane passes |
 | REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK | a landing at Dres, Moho or Eeloo whose capture burn is low, under 120 s and ends as the orbit closes, then more than two laps; looped | the two lines its entry names, the ship on its orbit through both burns |
 | LOOPED-DOCK-LIVE-STATION | LSD-1 with a map dump just before and after its dock; LSD-2 | the docking ship's icon on the station, then no marker and no ghost map vessel; LSD-2 reads `speedFrom=SectionSamples` |
 
@@ -459,7 +471,7 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 
 ## LANE-REVIEW-LEFTOVERS: small items the 2026-12-22 lane review left [FILED 2026-12-23; test lanes, low]
 
-- `windows=13` has not been seen in flight by GUI-2, 3, 5, 7, 8, 9, 10, 12, 15, 17, 18, 19 and 21 (last green at 12, 24 November to 12 December); GUI-1, 6, 13, 14, 20, 22 and 24 are green on it since 22 December. MRW-6 last flew 2026-12-15, green. Read them off the next run that has them; no flight of their own is needed.
+- `windows=13` has not been seen in flight by GUI-9 and 10 (last green at 12, 9 to 12 December); the other census lanes are green on it since 22 December (GUI-2, 3, 5, 7, 8, 12, 15, 17, 18, 19 and 21 on 2026-12-24). MRW-6 last flew 2026-12-15, green. Read them off the next run that has them; no flight of their own is needed.
 - 15 report-only save blocks have a single green reading: arm them after a second one (`docs/dev/research/lane-review-2026-12-22.md`).
 - The results archive has small gaps, so "latest run" read from `index.jsonl` can miss a flight: about 35 `.<runId>.archive-tmp` folders since 5 December are copies whose last step, the rename, Windows refused ("Access is denied"). `run.py` now tries that six times (`_replace_dir_patiently`); `archive_results.py --from <results>` copies an older run in. Provisional shared-boot runs are left out of the index on purpose.
 - The next saving: 94 pure batch lanes on 15 shared hosts, about 63 s of boot and quit each (section 1.3). `run.py --shared-boot` is built and off by default; a wider flight comes before any tier uses it.
@@ -930,10 +942,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## PROFILE-SECTION-EDGE-UNKNOWN-ORBIT: a Mission Profile section starts late when the burn that opens it is followed by another burn before any time warp [OPEN: four lanes on split rule version 4]
+## PROFILE-SECTION-EDGE-UNKNOWN-ORBIT: a Mission Profile section starts late when the burn that opens it is followed by another burn before any time warp [OPEN: CS-7 owes one flight]
 
 - All code is built, and B13, B46, BDOCK-1, B14, B11, B5, B6, B15, V3C, RF-21 and B7 (`2026-12-13_1116`) are green on it.
-- Left: CS-6 flew green 2026-12-22. KSS-1 flew 2026-12-23 (`2026-12-23_1318`): its count held, and its one red, a booster that survived its fall and came back as real debris (design 13.1), was the lane's own check, now corrected. Fly CS-5 again (count 17 to 18; `2026-12-22_2136` was red on the count alone) and CS-7 (window 49-55, longhaul) on stock-tree; the specs exist, no code first. A red is most likely a count pin to measure again. The same flights are owed for the 2026-12-22 parachute and warp-step changes.
+- CS-6 flew green 2026-12-22, CS-5 (`2026-12-24_0041`) and KSS-1 (`2026-12-24_0057`) on 2026-12-24. Left: fly CS-7 (window 49-55, longhaul, about 2 hours) on stock-tree; no code first. A red is most likely a count pin to measure again. The same flight is owed for the 2026-12-22 parachute and warp-step changes.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -989,9 +1001,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## REFLY-ANCHOR-EPSILON-1300KM: Re-Fly render anchors in RW-5 / RW-6 / RW-7 carried offsets of 64 km to 22,820 km [OPEN: RW-6 and RW-7 owe one flight each]
+## ~~REFLY-ANCHOR-EPSILON-1300KM~~: Re-Fly render anchors in RW-5 / RW-6 / RW-7 carried offsets of 64 km to 22,820 km [DONE 2026-12-24]
 
-- Cause found and fixed on 2026-11-12, with headless tests, and each lane got a forbid line (RW-5 562, RW-6 682, RW-7 708). RW-5 flew green with its forbid line on 2026-12-23 (`2026-12-23_0623`). Left: fly RW-6 and RW-7 once on stock-tree; no code.
+- Cause found and fixed on 2026-11-12, with headless tests, and each lane got a forbid line (RW-5 562, RW-6 682, RW-7 708). All three flew green with their forbid lines: RW-5 `2026-12-23_0623`, RW-6 `2026-12-24_0040`, RW-7 `2026-12-24_0041`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1137,7 +1149,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ## M-A7-RENDER-COMPOSITION-PHASES-3-AND-4: what the render-composition manifest still owes [OPEN: two items]
 
-- Tolerances: V24W allows icon-teleport, icon-off-orbit and loop-seam-teleport, V25M allows icon-teleport, icon-off-orbit and line-blink, all unbounded and dated 2026-08; they hide what they read. Left: read V25M's token counts from its archived nightly run on the PC and remove each one that reads zero; the same for V24W with one re-flight (about 9 minutes, stock-minimal), on the next tier.
+- Tolerances: V25M allows nothing since 2026-12-24 (six archived flights from `2026-12-22_1106` on read zero of all three tokens). V24W allows only `loop-seam-teleport` (1 per flight): its icon-teleport 2 and icon-off-orbit 2 were GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN (`2026-12-24_0708` raises neither). V16T allows nothing either since that day. Left: find out what raises V24W's one, or bound it.
 - Dwells with a time jump: the number is fixed (2026-12-22, `jumpUtStep` apart from `maxUtStep`), but RC-COVER, RC-HOLD and RC-CUT still judge such a dwell at the width of the jump, so they pass almost anything there. Left: replay the archived manifests of the armed jump lanes (V8, V14M, V25M) on the PC with the frame step alone, then tighten the rule if they stay green.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
