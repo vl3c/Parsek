@@ -52,6 +52,8 @@ namespace Parsek
         private readonly Vector3d meetingVelocity;
         private readonly double meetingUT;
         private readonly double turnRate;
+        // The path's real turn after an offset, when its rate is only the mean; null otherwise.
+        private readonly Func<double, double> turn;
         private readonly double toleranceSeconds;
         private readonly double lateLimitSeconds;
 
@@ -69,8 +71,9 @@ namespace Parsek
 
         private StationOverhead(
             in TwoBodyOrbit orbit, in StationMeetingPoint meeting, in Vector3d velocity, double turnRate, double toleranceSeconds,
-            double lateLimitSeconds)
+            double lateLimitSeconds, Func<double, double> turn)
         {
+            this.turn = turn;
             this.orbit = orbit;
             this.meeting = meeting.Inertial;
             meetingVelocity = velocity;
@@ -87,13 +90,14 @@ namespace Parsek
         /// <paramref name="toleranceSeconds"/> how early or late it may pass
         /// (<paramref name="lateLimitSeconds"/>: how late, when that is less), and
         /// <paramref name="leadSeconds"/> the stretch before the meeting the ship has to move
-        /// across to it. Pure.
+        /// across to it. <paramref name="turnRadians"/>: how far the path has turned after an offset, where
+        /// it does not turn evenly with <paramref name="body"/>. Pure.
         /// </summary>
         internal static StationOverhead TryBuild(
             in StationMeetingPoint meeting, in StationLiveOrbit live,
             in TrajectoryMath.BoundaryFrame.BodyRotation body,
             double biasSeconds, double toleranceSeconds, double leadSeconds, out string reason,
-            double lateLimitSeconds = double.NaN)
+            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null)
         {
             reason = null;
             if (!live.Found || live.OnSurface || !string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal))
@@ -117,7 +121,7 @@ namespace Parsek
                 return Refuse("the station keeps its place over the ground", out reason);
 
             var overhead = new StationOverhead(orbit, meeting, velocity, turnRate, toleranceSeconds,
-                double.IsNaN(lateLimitSeconds) ? toleranceSeconds : lateLimitSeconds)
+                double.IsNaN(lateLimitSeconds) ? toleranceSeconds : lateLimitSeconds, turnRadians)
             {
                 PeriodSeconds = period,
                 BiasSeconds = biasSeconds * (stationRate / rate),
@@ -215,7 +219,8 @@ namespace Parsek
 
         /// <summary>The angle (radians, about the body's axis) a flight launched
         /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>
-        internal double TurnRadians(double offsetSeconds) => turnRate * offsetSeconds;
+        internal double TurnRadians(double offsetSeconds)
+            => turn != null ? turn(offsetSeconds) : turnRate * offsetSeconds;
 
         private Vector3d Turned(in Vector3d recorded, double offsetSeconds)
         {

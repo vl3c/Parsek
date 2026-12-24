@@ -359,7 +359,7 @@ namespace Parsek.Tests
                 int cached = -1;
                 Assert.True(ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(
                     resolver, committed, 0, head, 9000.0, units, null, ref cached,
-                    out GhostMapPlacementResolver.GhostMapPlacement placement), "refused: " + placement.Refusal);
+                    out GhostMapPlacementResolver.GhostMapPlacement placement, GhostPlaybackLogic.PrimaryCopyCycle), "refused: " + placement.Refusal);
                 Vector3d at = Place(kerbin, Samples().Single(p => p.ut == head), shift);
                 Assert.InRange((placement.WorldPos - at).magnitude, 0.0, 0.01);
             }
