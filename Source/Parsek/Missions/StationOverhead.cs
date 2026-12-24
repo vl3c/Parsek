@@ -38,7 +38,8 @@ namespace Parsek
         /// <summary>How far the station's way at the pass may differ from the turned one, as a share of its
         /// speed (about 6 degrees). Half a turn of the planet on, a tilted station can cross the very point of
         /// the meeting on its way north where the ship comes in southward, and the ship would take on that way
-        /// in one step. Up to a tilt of about 10 degrees no pass that is near enough is lost to it.</summary>
+        /// in one step. From a tilt of about 3 degrees on this also leaves out every second pass over a meeting
+        /// point near the equator (docs/dev/route-and-loop-rules.md section 2).</summary>
         internal const double SlantLimit = 0.1;
 
         // How many turned places the share of usable launches is read at.

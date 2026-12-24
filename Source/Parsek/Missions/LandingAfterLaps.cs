@@ -33,8 +33,10 @@ namespace Parsek
         internal const double MaxTurnDegrees = 5.0;
 
         /// <summary>The hold sits this long before the orbit's recorded end: the clock must still read the
-        /// orbit while it waits.</summary>
-        internal const double HoldBeforeEndSeconds = 1e-3;
+        /// orbit while it waits. What is left of the orbit after the wait is drawn where it was recorded, up to
+        /// half an orbit from the ship, so it is as short as the clock allows: 80 steps of a double at
+        /// UT 1e9, and at any warp hardly ever a frame.</summary>
+        internal const double HoldBeforeEndSeconds = 1e-5;
 
         // Below this a wait or a shift is rounding.
         private const double DustSeconds = 1e-3;
@@ -292,7 +294,7 @@ namespace Parsek
 
         // The clock reads a member's first instant a rounding too early. Less than what a way down begins
         // after its hold.
-        private const double StartSlackSeconds = 1e-4;
+        private const double StartSlackSeconds = 0.25 * LandingWait.HoldBeforeEndSeconds;
 
         /// <summary>The stretch member <paramref name="member"/> is drawn on at <paramref name="ut"/>. Pure.</summary>
         internal bool TryFindStretch(int member, double ut, out GroundStretch stretch)
