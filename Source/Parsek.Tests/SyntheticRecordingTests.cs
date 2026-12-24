@@ -9063,6 +9063,106 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- spawn-below-zero: one lander on Mun ground below zero altitude -----
+        //
+        // The subject of TSS-4 (todo SPAWN-BELOW-ZERO-ALTITUDE). One committed single-recording
+        // tree, "Basin Lander", Landed on the Mun at 35.34, -76.64, ground that lies below the
+        // zero-altitude datum. The ground's exact height is not known headless, so the recorded
+        // height is put far below any ground: the end spawn then raises the ship to the ground
+        // height it reads plus 2 m and logs that height. Read with stock's clamped call it is 0
+        // and the ship hangs in the air at 2 m; read as it is, it is negative.
+
+        internal const string SpawnBelowZeroVesselName = "Basin Lander";
+        internal const string SpawnBelowZeroRecordingId = "spawn-below-zero-a";
+        internal const double SpawnBelowZeroLat = 35.34;
+        internal const double SpawnBelowZeroLon = -76.64;
+        /// <summary>Below every ground height of the Mun, so the landed floor always answers.</summary>
+        internal const double SpawnBelowZeroAlt = -9000.0;
+        internal const int MunFlightGlobalsIndex = 2;
+        internal const double SpawnBelowZeroStartOffsetSeconds = 60.0;
+        internal const double SpawnBelowZeroWindowSeconds = 600.0;
+
+        internal static RecordingBuilder SpawnBelowZeroRecording(double baseUT)
+        {
+            const string id = SpawnBelowZeroRecordingId;
+            double t0 = baseUT + SpawnBelowZeroStartOffsetSeconds;
+            double tEnd = t0 + SpawnBelowZeroWindowSeconds;
+            var b = new RecordingBuilder(SpawnBelowZeroVesselName)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic");
+            b.AddPoint(t0, SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt + 20.0, "Mun");
+            b.AddPoint((t0 + tEnd) * 0.5, SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt + 2.0, "Mun");
+            b.AddPoint(tEnd, SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt, "Mun");
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerminalPosition("Mun", SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt);
+            b.WithTerrainHeightAtEnd(SpawnBelowZeroAlt - 2.0);
+            b.WithGhostVisualSnapshot(SpawnBelowZeroShip());
+            b.WithVesselSnapshot(SpawnBelowZeroShip());
+            return b;
+        }
+
+        private static VesselSnapshotBuilder SpawnBelowZeroShip() =>
+            VesselSnapshotBuilder.FlatProbeLander(SpawnBelowZeroVesselName,
+                    pid: ScenarioWriter.DeriveVesselPersistentId(SpawnBelowZeroRecordingId))
+                .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(SpawnBelowZeroRecordingId))
+                .AsLanded(SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt, MunFlightGlobalsIndex);
+
+        [Theory]
+        [InlineData(-310.0, true)]
+        [InlineData(0.0, false)]
+        public void SpawnBelowZero_TheGroundReadDecidesTheHeightAndTheLanesLine(double groundRead, bool matches)
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            try
+            {
+                Recording rec = MaterializeSpawnSafetyRecording(
+                    SpawnBelowZeroRecording(21.16), SpawnBelowZeroRecordingId);
+                Assert.Equal(TerminalState.Landed, rec.TerminalStateValue);
+                Assert.Equal("Mun", rec.TerminalPosition.Value.body);
+                Assert.Equal("2", rec.VesselSnapshot.GetNode("ORBIT").GetValue("REF"));
+
+                VesselSpawner.SpawnCoordinateSource source = VesselSpawner.SelectSpawnCoordinates(
+                    rec, rec.Points[rec.Points.Count - 1], out string body, out _, out _, out double alt);
+                Assert.Equal(VesselSpawner.SpawnCoordinateSource.Snapshot, source);
+                Assert.Equal("Mun", body);
+                double put = VesselSpawner.ClampAltitudeForLanded(alt, groundRead, 0, rec.VesselName);
+                Assert.Equal(groundRead + 2.0, put);
+
+                string spec = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "harness", "scenarios",
+                    "TSS-4-lander-below-zero-altitude-ground.toml"));
+                Match pin = Regex.Match(spec, "\"(Clamped altitude for LANDED spawn [^\\r\\n]*)\",");
+                Assert.True(pin.Success, "the lane pins the clamp line");
+                string line = Assert.Single(logLines, l => l.Contains("Clamped altitude for LANDED spawn"));
+                Assert.Equal(matches, Regex.IsMatch(line, pin.Groups[1].Value.Replace("\\\\", "\\")));
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>spawn-below-zero</c> preset behind <c>TSS-4</c>:
+        /// <see cref="SpawnBelowZeroRecording"/> as one committed single-recording tree, no
+        /// RewindPoint sidecar. Same env contract and guarded purge as every sibling injector.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("spawn-below-zero-fixture")]
+        public void InjectSpawnBelowZero()
+        {
+            InjectSingleSubjectPreset("spawn-below-zero-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(SpawnBelowZeroRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + SpawnBelowZeroVesselName, content);
+                    Assert.Contains(SpawnBelowZeroRecordingId, content);
+                });
+        }
+
         // ----- future-recording-map: one recording that starts well after the save's clock -----
         //
         // The subject of FRM-1-future-recording-draws-nothing-early (todo

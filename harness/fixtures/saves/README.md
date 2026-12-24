@@ -14,8 +14,8 @@ install `test career` save (KSP 1.12.5), reset per the M-B3 operator checklist i
 
 Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject/Settings.cfg`
 (the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
-`mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack` and
-`gs1-armed-chute-drop` carry no
+`mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack`,
+`satellite-carrier-lko`, `docked-pair-one-key-lko`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
 tech beyond the mode default `start` node, all facilities at level 0, no Parsek footprint
@@ -781,6 +781,17 @@ such an orbit without a deorbit burn the harness has no verb for. Built and drif
 committed elements; no `AddOns/` and no `Ships/VAB` overlay (the lanes launch nothing).
 Hosts of `ASR-3-graze-above-1kpa-stays-orbiting` / `ASR-4-graze-below-1kpa-destroyed`.
 
+## satellite-carrier-lko (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid + pad debris, derived from gs2-orbital-stack)
+
+`gs2-orbital-stack` with four satellites on the `Kerbal X` stack in its ~100 km orbit: each
+a `radialDecoupler1-2`, an empty `fuelTank` and a `probeCoreOcto2.v2`, 90 degrees apart round
+the middle Rockomax32 tank, all four decouplers alone in the next stage (`stg = 4`), so one
+stage press releases four controllable vessels. The twelve parts are lifted from
+`eva-construct-pad` and `gs1-two-stage-pad`; crew, orbit and everything else are the
+source's. Built and drift-gated by `harness/tools/build_satellite_carrier_lko.py` (`--check`)
+and `harness/lib/test_satellite_carrier_lko.py`; no `AddOns/` and no `Ships/VAB` overlay.
+Host of `SAT-1-four-satellites-one-stage`.
+
 ## gs1-armed-chute-drop (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid, derived from gs1-two-stage-pad)
 
 `gs1-two-stage-pad`'s `persistent.sfs` and `persistent.loadmeta` byte for byte, except
@@ -798,6 +809,27 @@ the harness has no verb for an ascent there. Built and drift-gated by
 `harness/tools/build_gs1_armed_chute_drop.py` (`--check`) and
 `harness/lib/test_gs1_armed_chute_drop.py`; no `AddOns/` and no `Ships/VAB` overlay (the
 lane launches nothing). Host of `ASR-8-armed-chute-stage-falls-drag-free`.
+
+## gs1-low-chute-drop (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid, derived from gs1-two-stage-pad)
+
+`gs1-armed-chute-drop`'s derivation with a 1500 m lift in place of 62 km, and `rot` turned a
+quarter turn so the craft lies on its side, nose west: the decoupler throws the two halves
+apart sideways, so neither lands on the other's canopy. At rest at UT 25.34 it reaches the
+ground no earlier than UT 42.8. Built and drift-gated by
+`harness/tools/build_gs1_low_chute_drop.py` (`--check`) and
+`harness/lib/test_gs1_low_chute_drop.py`; no `AddOns/` and no `Ships/VAB` overlay. Host of
+`ASR-10-stock-lands-a-predicted-crash`.
+
+## docked-pair-one-key-lko (GAME Mode = SANDBOX, derived from bdock-second-dock-recorded)
+
+The source's docked `Kerbal X` pair at about 102 km (pid 3620499050, 56 parts, both crews
+aboard) with its other ships, and the inert ParsekScenario node of `gs2-orbital-stack` in place
+of the source's recorded tree, so it holds no recording. `Custom01` is bound to the active
+half's Decoupler.2 (part 2) and to the undock of the other ship's port (part 28); that port
+names the leaving ship `Docked Kerbal X`. Built and drift-gated by
+`harness/tools/build_docked_pair_one_key_lko.py` (`--check`) and
+`harness/lib/test_docked_pair_one_key_lko.py`; no `AddOns/`. Host of
+`DKN-7-one-key-decouple-and-undock`.
 
 ## kerbin-splashdown-pod-in-air / kerbin-splashdown-pod-suborbital (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
 

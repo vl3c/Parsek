@@ -143,12 +143,16 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
 # Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
 # PP-65 (todo STATION-PACKS).
+# stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
+# Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-3 (todo
+# NEXT-TESTS-TO-BUILD-2026-11-11).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
-                                      "modded-procedural", "modded-b9aero", "modded-stations")
+                                      "modded-procedural", "modded-b9aero", "modded-stations",
+                                      "stock-nofixes")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -584,6 +588,15 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # CI-13-found-rover-destroyed-base-missing-part.
                                         "spawn-missing-part",
+                                        # spawn-below-zero: ONE committed
+                                        # single-recording tree, "Basin
+                                        # Lander", Landed on the Mun at 35.34,
+                                        # -76.64 (ground below zero altitude)
+                                        # from 60 to 660 s after the save's
+                                        # clock. `--filter
+                                        # InjectSpawnBelowZero`. No RP.
+                                        # Consumer: TSS-4-lander-below-zero-altitude-ground.
+                                        "spawn-below-zero",
                                         # future-recording-map: ONE committed,
                                         # NON-looped single-recording tree
                                         # opening 600 s after the save's
@@ -5598,7 +5611,7 @@ FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
                                  "markermenu", "markerwatch", "loseship",
                                  "orbitcontract", "pausemenu", "cleanship",
-                                 "iconmenu", "iconwatch")
+                                 "iconmenu", "iconwatch", "vkey")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5618,9 +5631,9 @@ FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
 # op=loseship destroys the running watch's own ship and reads no other key; op=cleanship
 # (FW-35) removes it through stock's Vessel.Clean (the KSC debris cleanup's removal) and reads
 # no other key; op=orbitcontract (FW-28) accepts a stock orbit contract on the drone's orbit
-# and reads no other key either.
+# and reads no other key either; op=vkey (FW-40) runs the V key's body on the watched ghost.
 FARWATCH_LOSESHIP_OP = "loseship"
-FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship")
+FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship", "vkey")
 FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
 # op=pausemenu (FW-32, design-far-watch.md 9.3) reads one stock pause-menu button and, with
 # press=true, presses it; it reads no other key, and no other op reads button or press.
@@ -15165,8 +15178,10 @@ BOOT_STALL_NO_GROWTH_SECONDS = 90.0
 BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # An install whose GameData is far larger than any measured one gets a longer deadline.
 # modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
-# this is a bound and not a measurement (lower it after the first flights).
-BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0}
+# this is a bound and not a measurement (lower it after the first flights). stock-nofixes
+# loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
+BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
+                                                       "stock-nofixes": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"

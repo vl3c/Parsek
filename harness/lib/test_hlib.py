@@ -5249,9 +5249,20 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # HUL-1-hull-cameras-watch-rewatch ENTERED on 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH: the new
     # HullcamCameras category, `total=2` literal with the split regexed; every cell skips without
     # the mod). Not an H-series id. LEFT the same day (`_1258`), pinned whole.
+    # RVR-24-rover-relay-c-depot-start ENTERED on 2026-12-24 (todo
+    # RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: it now ends with the ordinary Logistics batch,
+    # `total=47` literal with the split regexed; 7 / 40 predicted in its header). Not an H-series
+    # id. It leaves on its next flight.
     INTERIM_PIN_IDS: set = {
         "FFL-4-opm-polta-priax",
+        # NCF-1 to NCF-3 ENTERED on 2026-12-24 (todo NEXT-TESTS-TO-BUILD-2026-11-11: twins of
+        # S1.4, L3 and CHEATDB-1 on the new stock-nofixes install, total literal, split
+        # regexed). Not H-series ids. Each leaves on its first green flight.
+        "NCF-1-ghost-playback-no-fixes",
+        "NCF-2-strategies-no-fixes",
+        "NCF-3-database-reload-no-fixes",
         "FGV-1-fairing-ghost-visual",
+        "RVR-24-rover-relay-c-depot-start",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -8852,11 +8863,11 @@ class BootStallWatchdogTests(unittest.TestCase):
         self.assertIn(hlib.BOOT_HANG_SUBKIND, hlib.RETRYABLE_INVALID_SUBKINDS)
         self.assertNotIn(hlib.BOOT_HANG_SUBKIND, hlib.FLAKE_EXEMPT_INVALID_SUBKINDS)
 
-    def test_only_the_largest_install_has_a_longer_main_menu_deadline(self):
+    def test_only_the_unmeasured_slow_installs_have_a_longer_main_menu_deadline(self):
         base = hlib.BootWatchdogLimits()
         for profile in hlib.INSTANCE_PROFILES + (None,):
             got = hlib.boot_limits_for_profile(base, profile)
-            if profile == "modded-bluedog":
+            if profile in ("modded-bluedog", "stock-nofixes"):
                 self.assertEqual(600.0, got.mainmenu_deadline_seconds)
                 self.assertEqual(base.no_growth_seconds, got.no_growth_seconds)
             else:
@@ -11345,6 +11356,16 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
     # `test_every_untagged_candidate_is_classified` until someone decides.
     REVIEWED_UNTAGGED = {
         # FLIGHTS NOBODY RECORDED (presets `forged-*`), 2026-12-24.
+        "SAT-1-four-satellites-one-stage.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo Missions feature completion milestones: one stage press lets go of four probes in orbit, rewind, four real satellites, a loop that draws all five ships; owed: the first flight",
+        "ASR-10-stock-lands-a-predicted-crash.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo ABANDONED-STAGE-LANES-OWED: the crash reconciler's live proof; owed: the first flight",
+        "RFX-1-reentry-glow-on-replayed-descent.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a replayed descent; owed: the first flight",
+        "TSS-4-lander-below-zero-altitude-ground.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SPAWN-BELOW-ZERO-ALTITUDE; owed: the first flight",
+        "DKN-7-one-key-decouple-and-undock.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SAME-FRAME-SEPARATION-DROPPED; owed: the first flight",
+        "DKN-8-undone-dock-ship-comes-back.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row DOCK-MARK-SURVIVES-UNDONE-DOCK; owed: the first flight",
+        "FW-40-far-watch-soi-turn-in-horizon.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row WATCH-MODE-EASE-SNAPS-ROLL; owed: the first flight",
+        "NCF-1-ghost-playback-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; S1.4's injected corpus and GhostPlayback batch on the install without KSPCommunityFixes",
+        "NCF-2-strategies-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; L3's StrategyLifecycle batch on the install without KSPCommunityFixes",
+        "NCF-3-database-reload-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; CHEATDB-1's Database reload on the install without KSPCommunityFixes",
         "FFL-1-forged-synchronous-station-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0612`, tag `flown`), NOT debt; a made-up flight from the pad to a station in a synchronous orbit of Kerbin, run as a supply route: the drawn ship at the live station and 10 LiquidFuel on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-2-forged-low-mun-stations-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_1149`, tag `flown`), NOT debt; a made-up route between two Mun stations, the first 20 km up (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed): the ship leaves the low station and docks at the live high one on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-3-kerbin-duna-burn-round-the-sun.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0747`, tag `flown`), NOT debt; loops a made-up trip to Duna with a second burn round the Sun for three launches, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
@@ -21171,6 +21192,16 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertIn("loseship-arg-unread", errs[0])
         text = self._source("TestCommands", "TestCommandFarWatch.cs")
         self.assertIn('case "orbitcontract": args.Op = FarWatchOp.OrbitContract;', text)
+
+    def test_the_vkey_op(self):
+        # FW-40: vkey runs the V key's body on the watched ghost and reads no key but op.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "vkey"}))
+        errs = v(2, {"op": "vkey", "index": 1})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("loseship-arg-unread", errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        self.assertIn('case "vkey": args.Op = FarWatchOp.VKey;', text)
 
     def test_the_pausemenu_op(self):
         # FW-32 (design 9.3): pausemenu reads one stock pause-menu button and an optional

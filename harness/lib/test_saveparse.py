@@ -1078,13 +1078,22 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # so they carry gs2's inert node.
         "graze-high-probe-stack": True,
         "graze-low-probe-stack": True,
+        # satellite-carrier-lko is gs2-orbital-stack with four probes on radial decouplers
+        # (harness/tools/build_satellite_carrier_lko.py), so it carries gs2's inert node.
+        "satellite-carrier-lko": True,
         # kerbin-escape-probe-stack is gs2-orbital-stack with the Kerbal X stack moved
         # onto a Kerbin escape hyperbola (harness/tools/build_kerbin_escape_probe_stack.py),
         # so it carries gs2's inert node.
         "kerbin-escape-probe-stack": True,
+        # docked-pair-one-key-lko is bdock-second-dock-recorded's docked pair without its
+        # recordings (harness/tools/build_docked_pair_one_key_lko.py), with gs2's inert node.
+        "docked-pair-one-key-lko": True,
         # gs1-armed-chute-drop is gs1-two-stage-pad with the GS1 craft lifted 62 km above
         # the pad (harness/tools/build_gs1_armed_chute_drop.py), so it carries gs1's node.
         "gs1-armed-chute-drop": True,
+        # gs1-low-chute-drop: the same craft 1500 m above the pad, on its side
+        # (harness/tools/build_gs1_low_chute_drop.py).
+        "gs1-low-chute-drop": True,
         # The LABX-1 harvest (`2026-10-17_1957`, situation gate ORBITING): the LABX
         # Orbital Lab parked in LKO, SANDBOX, with the forge base's inert node (two
         # dead MILESTONE_STATE rows, the eva2 / gs2 shape) and zero recording state.

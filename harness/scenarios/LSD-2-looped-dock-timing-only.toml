@@ -119,6 +119,9 @@ required = [
   "\\[Parsek\\]\\[VERBOSE\\]\\[StationApproach\\] after-dock hide: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ loopUT=[0-9.]+ station pid=3620499050 is live",
   # ABSORBED from LSD-0-station-meeting-reading (lane review 2026-12-22):
   "\\[Parsek\\]\\[VERBOSE\\]\\[MissionPeriodicity\\] StationMeeting: mission='[^']*' tree=8c677bba0ec04e558c6ebec4ad8c3c9f source=(dock|relative|relative-owner) station=3620499050 [^\\r\\n]* meeting=Kerbin@[0-9.]+ [^\\r\\n]* class=(Match|Moved|Gone|NotAnOrbit|OtherBody) ",
+  # The speed check runs on this old recording too (read `2026-12-12_2322` as LSD-0; the row
+  # LOOPED-DOCK-LIVE-STATION of todo FLIGHTS-OWED-BY-FINISHED-FIXES; not flown yet here).
+  "StationMeeting: [^\\r\\n]*tree=8c677bba0ec04e558c6ebec4ad8c3c9f source=relative station=3620499050 [^\\r\\n]* class=Match [^\\r\\n]* speedDelta=[01]\\.[0-9]{3}m/s speedLimit=2\\.00m/s speedFrom=SectionSamples",
 ]
 forbidden = [
   "missionconfig rejected", "missionconfig error",
