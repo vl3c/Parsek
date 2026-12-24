@@ -149,6 +149,15 @@ namespace Parsek
         internal virtual double PlanetTurnSeconds(
             double ut, double loopUT, bool onStationClock, int member = -1) => 0.0;
 
+        /// <summary>
+        /// For a part of the flight that keeps its place over the ground after changed laps
+        /// (<see cref="LandingAfterLaps"/>) and that the ship, drawn at <paramref name="loopUT"/>, has not
+        /// reached: how much longer than recorded the launch up at <paramref name="ut"/> still takes to its
+        /// recorded instant <paramref name="pieceUT"/> (what is left of the wait before it). Null for any
+        /// other part.
+        /// </summary>
+        internal virtual double? ExtraSecondsToGroundPiece(double ut, double loopUT, int member, double pieceUT) => null;
+
         /// <summary>The recorded instant from which <paramref name="member"/>'s orbits turn with the ground,
         /// its way down after changed laps (<see cref="LandingAfterLaps"/>); null for none.</summary>
         internal virtual double? ConicsTurnFromUT(int member) => null;
@@ -338,6 +347,15 @@ namespace Parsek
             double shift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
                 schedule, member, launch, ut, launchUT, loopUT, spanStartUT);
             return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
+        }
+
+        internal override double? ExtraSecondsToGroundPiece(double ut, double loopUT, int member, double pieceUT)
+        {
+            if (schedule.Landing == null || !schedule.Landing.TryFindStretch(member, pieceUT, out GroundStretch stretch)
+                || loopUT >= stretch.FromUT || !schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch))
+                return null;
+            return schedule.ClockShiftAt(launch, pieceUT)
+                - GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(ut, launchUT, loopUT, spanStartUT);
         }
 
         internal override double? ConicsTurnFromUT(int member) => schedule.Landing?.ConicsTurnFromUT(member);

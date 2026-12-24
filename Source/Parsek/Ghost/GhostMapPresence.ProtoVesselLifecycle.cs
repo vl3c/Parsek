@@ -1529,8 +1529,9 @@ namespace Parsek
             // through GhostOrbitIconDrivePatch (otherwise that in-call frame would propagate at the
             // live clock against stale/absent bounds for one frame).
             if (ghostOrbitEpochShift.TryGetValue(vessel.persistentId, out double shiftBefore)
-                && Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfAnotherClock(
-                    vessel.persistentId, MapRenderTrace.CurrentFrameCount(), segment, shiftBefore, loopEpochShiftSeconds))
+                && ReplaceSeedOfAnotherClock(
+                    vessel.persistentId, MapRenderTrace.CurrentFrameCount(), orb, segment, body,
+                    shiftBefore, loopEpochShiftSeconds, CurrentUTNow))
                 ParsekLog.VerboseRateLimited(Tag, "seed-of-another-clock|" + vessel.persistentId.ToString(ic),
                     string.Format(ic,
                         "Map orbit and its clock changed together: last frame's seed dropped for {0} body={1} shift={2:F1}->{3:F1}",
