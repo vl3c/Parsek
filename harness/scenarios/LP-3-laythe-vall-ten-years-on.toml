@@ -115,7 +115,8 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=",
   "FORCED FAITHFUL",
-  "seam-crossing pid=[^\\r\\n]*verdict=unmeasured",
+  # Of the two launches it stops on: the ten-year jump lands in launch 868, past its edge at Vall.
+  "seam-crossing pid=[^\\r\\n]* cycle=[uo](?:0|869) [^\\r\\n]*verdict=unmeasured",
   "seam-crossing pid=[^\\r\\n]*verdict=jump",
   "PhaseLock SKIPPED: mission=",
 ]

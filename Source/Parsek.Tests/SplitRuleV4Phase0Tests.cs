@@ -1248,8 +1248,6 @@ namespace Parsek.Tests
             Assert.Equal(prodAfterRuns, prodAfterEqual + prodAfterAccepted);
         }
 
-        private static readonly string[] SpacedFixtures = { "interbody-route-recorded", "minmus-dock-ship-recorded" };
-
         /// <summary>The verdicts from <paramref name="ce"/> on differ only where the whole line
         /// keeps an L1 that the Re-Fly line drops by spacing from the Re-Fly cut itself (the
         /// fork's start is a row boundary the whole line does not have; 3.2, accepted).</summary>

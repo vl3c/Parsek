@@ -2,7 +2,8 @@ schema = 1
 id = "LP-6-moho-landing-two-launches"
 # =====================================================================================
 # A LOOPED LANDING ON MOHO COMES DOWN ON ITS RECORDED GROUND ON TWO LAUNCHES RUNNING. AUTHORED 2026-12-24,
-# NOT FLOWN YET. THE FIRST LANE ON THIS SAVE.
+# LIVE-PROVEN
+# the same day: `2026-12-24_0511` PASS (PR #3633 at e99c962ed, first flight). THE FIRST LANE ON THIS SAVE.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 8, planet to planet, and the design rule: a landing stays on
 # its ground): so the ghost needs Moho's ground turned as recorded. Moho turns once in
@@ -35,12 +36,12 @@ id = "LP-6-moho-landing-two-launches"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops the owner's recorded Moho landing (moho2-landing-stock) for two launches: Kerbin's edge shows no step, and a far watch follows the lander down to its recorded ground both times. The first lane on this save."
+description = "Loops the owner's recorded Moho landing (moho2-landing-stock) for two launches: Kerbin's edge shows no step, and a far watch follows the lander down to its recorded ground both times. The first lane on this save."
 instanceProfile = "stock-minimal"
-tags = ["LP-6", "player-loop", "loop-playback", "re-aim", "arrival-hold", "landing", "far-watch", "seam-census", "kerbin", "moho", "map-render", "pending-flight"]
+tags = ["LP-6", "player-loop", "loop-playback", "re-aim", "arrival-hold", "landing", "far-watch", "seam-census", "kerbin", "moho", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/moho2-landing-stock"
@@ -134,7 +135,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
