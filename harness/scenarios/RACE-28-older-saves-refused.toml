@@ -1,0 +1,118 @@
+schema = 1
+id = "RACE-28-older-saves-refused"
+tier = "operator"
+# =====================================================================================
+# A MULTIPLAYER GAME LOADS ONLY A FLIGHT THAT IS NOT MERGED YET (multiplayer R1-29,
+# docs/dev/plans/multiplayer/r1-mode-and-setup.md; design docs/dev/design-competitive-multiplayer.md 7.16).
+# AUTHORED 2026-12-24, NEVER FLOWN (the owner had stopped the flights on his PC that day).
+#
+# WHAT IT PROVES, at stock's own two methods, where F9 and the Load windows end, with saves made from the
+# running game by stock's own save code:
+#   in the air  while a recorded flight stands on the pad its own quicksave may be loaded, and a save of the
+#               Space Center is turned back: the flight goes on, not paused.
+#   merged      at the Space Center, after the merge: a flight's save that has the merged flight may be
+#               loaded; the same save without it is turned back with the flight's name, and so is a Space
+#               Center save. The game goes on as it was.
+#
+# WHAT IT DOES NOT SHOW: a load that is let in. That would end the cell's scene; from the check on it is
+# stock's own code and every other load lane's. The rule's cases are RaceLoadRuleTests (xUnit).
+# The seam's `LoadGame` goes another way and meets no rule: so RACE-6 can still open an older save, as a
+# player who swaps the files by hand could.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race28LaneLogTests (xUnit) matches them, required and
+# forbidden, against the lines the rule, the seam and the runner write.
+#
+# PRE-REGISTERED READINGS:
+#   - "Parsek's guard on ..." failed: the patch did not apply (KSP's own method renamed). A product defect.
+#   - "the quicksave of this flight is refused: lacks-flight": the save does not hold a merged flight that
+#     the game has, or holds it as the one in the air. A product defect, and the worst one: F9 is dead.
+#   - the Space Center cell skipped: nothing was merged; read CommitTree's lines (SITES-3 has the same steps).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-10 merges no flight, SITES-3 and RACE-6 are
+# pinned to their own story; (2) one explicit-UT wait, 10 s from a mark, so that the flight has a length;
+# (3)-(5) no burns, dwells or coasts; (6) every step is deterministic, retry none; (7) recordings {0,0}: the
+# save the lane was staged with stays as it was; (8) operator, as every race lane; (9)
+# flight_efficiency.py after a flight. EXPECTED about 90 s, by SITES-1 and SITES-3.
+# =====================================================================================
+description = "The load rule of a multiplayer game (multiplayer R1-29): on the pad the flight's own quicksave may be loaded and a Space Center save is turned back; after the merge the Space Center's Load turns back a save without the merged flight, and one made at the Space Center."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-28", "ingame-batch", "career", "new-game", "editor", "load"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame and RaceSetup 300 each, GoToEditor 120, LaunchFromEditor 180, StartRecording 180, WarpToUT,
+# CommitTree and ExitToSpaceCenter 120 each, RunTests 2 x 120 = 1680; runtime 1900 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",   args = { action = "create", race = "No Way Back", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Easy", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" },            expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },                 expect = "OK" },
+
+  # ---- a flight in the air: its own quicksave, and one of the Space Center ----
+  { cmd = "GoToEditor",  args = { facility = "VAB", craft = "Jumping Flea" },                expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "race28-on-pad" }, label = "pad",                  expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "${pad.ut+10}", maxRate = "1" },                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",    args = { category = "RaceSaveLoad" },                               expect = "OK", budget = 120 },
+
+  # ---- merged, and back at the Space Center: nothing from before it ----
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" },                                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race28-merged" },                                 expect = "OK" },
+  { cmd = "RunTests",    args = { category = "RaceSaveLoad" },                               expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" },                                      expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race28-done" },                                   expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["load-rule"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched twice in one boot, its flight cell and its Space Center cell; each pattern below pins one tally whole, in the lane's order, after the line its cell writes; the cell of the other scene counts as skipped"
+required = [
+  # ---- in the air ----
+  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} [\\s\\S]*?MISSIONMARK label=race28-on-pad ut=[\\s\\S]*?Load rule: save refused from=flight reason=not-in-flight [\\s\\S]*?FlightLoadsOnlyItsOwnQuicksaves: own let in, other refused\\s[\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=RaceSaveLoad scene=FLIGHT[\\s\\S]*?MISSIONMARK label=race28-merged ut=",
+  # ---- merged: the flight that is missing is named, and the game keeps it ----
+  "listhandles kind=committed count=([1-9]\\d*) [\\s\\S]*?MISSIONMARK label=race28-merged ut=[\\s\\S]*?Load rule: save refused from=space-center reason=lacks-flight:\\S+ flight=Jumping Flea\\s[\\s\\S]*?Load rule: save refused from=space-center reason=not-in-flight [\\s\\S]*?SpaceCenterLoadsNothingOlderThanAMergedFlight: merged=\\1 older and Space Center refused\\s[\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=RaceSaveLoad scene=SPACECENTER[\\s\\S]*?listhandles kind=committed count=\\1 [\\s\\S]*?MISSIONMARK label=race28-done ut=",
+  # ---- the same race runs on ----
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race28-merged ut=[\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 [\\s\\S]*?MISSIONMARK label=race28-done ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Race\\] (?:Create|Join|StartOver) undone: ",
+  "\\[Race\\] Gate: race save [^\\n]* active=False",
+  # No cell hands stock a save that the rule lets in.
+  "Load rule: save let in ",
+]
+
+[runtime]
+budgetSeconds = 1900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -4,7 +4,7 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` 06282ec5b) 224 tasks are merged and
+`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` 06282ec5b) 225 tasks are merged and
 11 spikes flown; 16 are left, in 15 pull requests, 8 of them deferred, conditional or optional.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
@@ -80,7 +80,7 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 | Milestone | Tasks (merged or flown) | Waves left | DO / SEE | Exit proof (task-index F has the full list) |
 |---|---|---|---|---|
 | MS-1a Test bench and prepared ground | 56 (51) | 0 to 2 | The race test bench runs headless and the prepared ground is in; single-player Parsek is unchanged; the spike answers are in the design. | T-01, T-02, T-05 and T-38 cells; RACE-0 (T-07); `--tag race` (T-45); the campaign runner's replay (T-49); the prerefactor lanes; S13's reports |
-| MS-1b A race save, created and joined | 19 (19) | - | Through the seam, a race save is created and three players join it at slots 1 to 3; a test game says so; a single-player save stays byte-identical. | RACE-1 (T-13); RACE-9, its own race at slot 1 (T-29); RACE-20 and the inertness test (T-44, T-10); the format and race grep gates; the race overlay's validator and staging cells (T-48; first flown by T-53) |
+| MS-1b A race save, created and joined | 20 (20) | - | Through the seam, a race save is created and three players join it at slots 1 to 3; a test game says so; a single-player save stays byte-identical. | RACE-1 (T-13); RACE-9, its own race at slot 1 (T-29); RACE-20 and the inertness test (T-44, T-10); the format and race grep gates; the race overlay's validator and staging cells (T-48; first flown by T-53) |
 | MS-1c Headless skeleton: two machines, one board | 22 (22) | - | In xUnit alone, N simulated machines exchange standings through a fake synced folder and compute byte-equal boards in any arrival order. | `RaceFolderBuilderTests` (T-16), `RaceSyncSimulatorTests` (T-18), same files same board (T-31), the import and board tests (R3E-18, R4-04 with T-52) |
 | MS-1d Live skeleton: two games, one folder, one flight, one board | 35 (35) | - | Two real saves share one folder: A flies and exports, B syncs and sees A's ghost and A's row; the two scripted players trade a first and see each other's ghosts. | RACE-6 (T-28, T-39), RACE-3 (T-26), RACE-2 (T-24), RACE-10 (T-35); the P2b lanes; RCA-1, RCB-1, RCA-2 to its sync head (T-53), flown under a lease (T-60) |
 | MS-1e Two people, two PCs, one evening | 14 (14) | - | From Start New two friends create and join a game through screens that look like stock KSP, fly from the stock space center, see each other's ghosts, read the Space Race window and continue the next evening. | RACE-19 (T-43); the R1 form and model tests; the R4 presentation and claim tests; then the owner's play test, which gates nothing |
@@ -131,7 +131,8 @@ wrong.
    added 2026-11-15; R1-19 to R1-22, R3E-25 and R6-12, added 2026-11-15 for the rulings on the tech
    tree and the counted parts; R1-23 and T-37 to T-59, added 2026-11-15 for the milestones and test
    games; R1-24 to R1-27, R3E-26 to R3E-30, R3W-33 and T-60, added 2026-12-22 by the reviews and the
-   owner's answers; R2-16, added the same day after the space center spikes). T-61 is
+   owner's answers; R2-16, added the same day after the space center spikes; R1-29, added 2026-12-24 for the
+   owner's ruling on loading). T-61 is
    not used: the review's name for what is R1-25. P2a-01 is a specification, not a pull request.
 4. **Race code is inert outside a race save.** Two answers, never one (R1-04, R1-24): does this
    save carry a race mark (the sites and the held rules follow it, also while Parsek is off), and
@@ -357,7 +358,7 @@ wrong.
 | Line and label style | `PlaybackTrajectoryStyle` (R5-03); label prefix `"<display name>: "` |
 | Ghost map name | `GhostMapPresence.ComposeGhostVesselName`: `Ana: Kerbal X` |
 | Empty catalog for the rival lane | `RecordingPlaybackCatalog.None` (R3W-09); there is no `RivalCatalog` |
-| Race screen messages | Every race screen message, by task. Through one posting site, the sync driver's, landed by R3E-22, which logs `[RaceSync] Message posted:` for each: R3E-22's "<n> shared flights left the game"; R3E-18's clash note (a look or site taken by a later joiner, R1-09's rule), "<name> joined the game" and, to a fifth player, "This game already has four players."; R1-27's "<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on." (the later joiner moves to a free space center; same clash rule); R3E-20's heal message (files put back) and its two-computers message (the folder is being written from two computers; Sync now resumes); R4-07's holder changes, with its "While you were away" message at the first tick after a load; R6-08's two end-of-race messages. Outside the driver, each from its own task: R2-02's refused load (with R1-20's two reasons: a tree or part values that differ in a game that does not allow play without scoring, and the same in one that does when it is loaded from inside another game); R2-08's refused launch, and its snap-back message ("Other launch sites stay off: ...") only if the stock toggle cannot be greyed; R1-21's snap-back message ("Progression settings stay as this game was created") when stock's difficulty window closes with one changed; R1-22's launch warning ("This flight will not score: <part names>"); R3W-19's refused switch to a rival ghost. There are no others (R1-20's warning before a join or load is the stock confirmation dialog, not a screen message) |
+| Race screen messages | Every race screen message, by task. Through one posting site, the sync driver's, landed by R3E-22, which logs `[RaceSync] Message posted:` for each: R3E-22's "<n> shared flights left the game"; R3E-18's clash note (a look or site taken by a later joiner, R1-09's rule), "<name> joined the game" and, to a fifth player, "This game already has four players."; R1-27's "<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on." (the later joiner moves to a free space center; same clash rule); R3E-20's heal message (files put back) and its two-computers message (the folder is being written from two computers; Sync now resumes); R4-07's holder changes, with its "While you were away" message at the first tick after a load; R6-08's two end-of-race messages. Outside the driver, each from its own task: R2-02's refused load (with R1-20's two reasons: a tree or part values that differ in a game that does not allow play without scoring, and the same in one that does when it is loaded from inside another game); R1-29's refused save ("Not loaded: ...", design 7.16); R2-08's refused launch, and its snap-back message ("Other launch sites stay off: ...") only if the stock toggle cannot be greyed; R1-21's snap-back message ("Progression settings stay as this game was created") when stock's difficulty window closes with one changed; R1-22's launch warning ("This flight will not score: <part names>"); R3W-19's refused switch to a rival ghost. There are no others (R1-20's warning before a join or load is the stock confirmation dialog, not a screen message) |
 | Log tags | plain: `RaceSync`, `RivalLane`, `RaceBoard`, listed in R1-06 |
 | Race lane install | the `stock-tree` profile (the stock tech tree, so R1-20's check passes); `stock-minimal` loads CommunityTechTree and ProbesBeforeCrew, and the race lanes that run there do so on purpose: SITES-2 (R2-13) proves the warning path, RACE-17 (T-42) the refused load with play without scoring off, and RCI-9 (T-55) is H79's race variant on its career host there, answering the warning with `continue` because its leak scan needs no score; RACE-16 (T-42) runs on `modded-compat` to load a race save on a changed Kerbin; RACE-0 (T-07) and RACE-20 (T-44) load no race save; a lane answers a warning with the seam arg `unscoredConfirm=continue\|cancel` (default `cancel`) on `RaceSetup action=create\|join` and `LoadGame` (R1-20) |
 
@@ -573,7 +574,8 @@ numbered questions. The one point of them that was assumed, the part sets ticked
 owner answered on 2026-12-22: the ones the creator has installed. The same day he answered where a
 saved multiplayer game is reopened (from Resume Saved and from Start New, Multiplayer) and what
 happens when two friends join at the same moment and get the same space center (the later one moves
-to the next free one, before their first launch, R1-27).
+to the next free one, before their first launch, R1-27). On 2026-12-24 he ruled which saves a player may
+load: only one of the current flight, as long as it is not merged (R1-29, design 7.16).
 
 Trees other than stock, with the creator's tree as
 everyone's reference, are later.

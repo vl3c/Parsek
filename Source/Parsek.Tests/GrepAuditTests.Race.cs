@@ -1860,6 +1860,8 @@ namespace Parsek.Tests
                 "the nine held progression settings, for the same reason"),
             new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",
                 "the launch rules, for the same reason"),
+            new RaceGateReader("Source/Parsek/Patches/RaceSaveLoadGuardPatch.cs", "HasRaceMark",
+                "which saves F9 and the Load windows open: a load would take back what the others have seen also while Parsek is inert"),
         };
 
         private const string RaceGateFile = "Source/Parsek/RaceCore/RaceGate.cs";
