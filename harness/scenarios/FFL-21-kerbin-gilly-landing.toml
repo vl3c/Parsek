@@ -2,7 +2,8 @@ schema = 1
 id = "FFL-21-kerbin-gilly-landing"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN STRAIGHT DOWN TO GILLY: EVE'S EDGE, THE MOON AND THE LANDING PLACE ON IT, ON THREE
-# LAUNCHES RUNNING. AUTHORED 2026-12-24, NOT FLOWN YET.
+# LAUNCHES RUNNING. AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_1419` PASS (9185b752a, first flight, 333 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, "Where a wait goes" and section 11): the ship arrives when the moon is in
 # place. Gilly turns by itself, 13.8 times while it goes round Eve once, so its ground is not where it was just because
@@ -20,6 +21,8 @@ id = "FFL-21-kerbin-gilly-landing"
 #      ground, so a moon or a ground out of place is a camera that jumps.
 # Launch 0 and 1 cannot arrive as late as the moon needs and wait at Eve's edge (100 and 56 hours); launch 2 arrives
 # later instead.
+# The `gap` of launch 2 at Eve is read 180 s after the edge: 260.6 km, 1,453 m for every second since the ship turned there,
+# and 0 at the edge itself. Launches 0 and 1 wait there and read 0.
 # NOT READ: the edge of Gilly. The ship flies through it under power, and the crossing count reads orbits.
 # A RED MEANS: at Kerbin or Eve, the path of that window; at the last change of rows, the turn of that launch does not
 # have the moon or its ground in place.
@@ -34,13 +37,13 @@ id = "FFL-21-kerbin-gilly-landing"
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 480 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   7 windows: exact recording count.          8 tier: operator; 333 s measured.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-gilly-direct-landing) from the pad straight down to Gilly, a moon that turns by itself, looped for three launches running: no step at the edge of Kerbin or of Eve, and a far watch beside the ship onto its recorded place each time."
+description = "A made-up flight (preset forged-kerbin-gilly-direct-landing) from the pad straight down to Gilly, a moon that turns by itself, looped for three launches running: no step at the edge of Kerbin or of Eve, and a far watch beside the ship onto its recorded place each time."
 instanceProfile = "stock-minimal"
-tags = ["FFL-21", "forged-flight", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "kerbin", "eve", "gilly", "landing", "far-watch", "map-render"]
+tags = ["FFL-21", "forged-flight", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "kerbin", "eve", "gilly", "landing", "far-watch", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
@@ -170,7 +173,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
