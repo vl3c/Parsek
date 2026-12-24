@@ -12080,6 +12080,7 @@ class ApproachLatchNativeWarpTests(unittest.TestCase):
         # the target approach, their only crossing (TARGET_APPROACH_ONLY).
         # B19 and B29, dropped in 2026-10 for an arrival outside two plain flights, were
         # re-armed on 2026-12-22: flights without it have since moved about as far.
+        # SUN-1 flies B25's machine from a Sun orbit (never flown).
         self.assertEqual(["B19-dres-orbit.toml", "B20-moho-orbit.toml",
                           "B21-eeloo-orbit.toml",
                           "B22-jool-orbit.toml", "B24-gilly-orbit.toml",
@@ -12097,7 +12098,8 @@ class ApproachLatchNativeWarpTests(unittest.TestCase):
                           "B43-vall-tylo-transfer.toml", "B44-laythe-tylo-transfer.toml",
                           "B45-tylo-bop-transfer.toml",
                           "B46-minmus-mun-transfer.toml",
-                          "B48-jool-laythe-bop-continuation.toml"], armed)
+                          "B48-jool-laythe-bop-continuation.toml",
+                          "SUN-1-sun-orbit-dres-record.toml"], armed)
         for spec in ("B43-vall-tylo-transfer.toml", "B44-laythe-tylo-transfer.toml",
                      "B45-tylo-bop-transfer.toml"):
             mp = _scenario_mission_params(spec)
