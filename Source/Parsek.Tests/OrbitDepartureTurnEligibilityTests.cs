@@ -460,6 +460,7 @@ namespace Parsek.Tests
             "duna-one-recorded 1ccdb192 launch-time-turns",
             "duna-park-recorded ced78481 launch-time-turns",
             "duna-second-station 3daf0cff launch-time-turns", // duna-depot-undocked's flight again
+            "duna-slow-trip-recorded bdb939d1 launch-time-turns",
             "duna-station-ike-recorded 3daf0cff launch-time-turns", // the same flight, on to Ike
             "duna-station-landing-recorded 3daf0cff launch-time-turns", // the same flight, landed at Duna
             "duna-two-stations-recorded 3daf0cff launch-time-turns", // the same flight, on to a second station

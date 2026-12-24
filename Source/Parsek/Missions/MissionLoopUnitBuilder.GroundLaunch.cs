@@ -20,7 +20,8 @@ namespace Parsek
         private static ReaimWindowPlanner.ReaimWindowSchedule? ResolveGroundLaunch(
             in LaunchPlanRequest request, ReaimMissionPlan plan, int transferMemberIndex,
             ReaimWindowPlanner.ReaimWindowSchedule even, List<GhostPlaybackLogic.LoopCut> cuts,
-            List<GhostPlaybackLogic.LoopCut> launchSideCuts, bool keepFirstLeg, string moonRefusal, bool roomToWaitAtTarget, LaunchPlan launch)
+            List<GhostPlaybackLogic.LoopCut> launchSideCuts, bool keepFirstLeg, string moonRefusal, bool roomToWaitAtTarget, LaunchPlan launch,
+            double playedSpanSeconds)
         {
             if (request.Settings.FollowsEarlierRules || GroundLaunch.OffForTesting || launch.KeepsWholeDays)
                 return null;
@@ -49,11 +50,12 @@ namespace Parsek
                     launchNotBeforeUT: request.ReferenceUT,
                     waitAtTargetSeconds: WaitToKeepRoomFor(
                         request, plan, launchSideCuts, first, even.CadenceSeconds, roomToWaitAtTarget, out _),
-                    ground: new GroundLaunch(plan.LaunchBody, inputs.LaunchDaySeconds, OrbitDepartureTurn.IsLongDay(inputs)));
+                    ground: new GroundLaunch(plan.LaunchBody, inputs.LaunchDaySeconds, OrbitDepartureTurn.IsLongDay(inputs)),
+                    stayCutSeconds: plan.KeptLeg?.LeftOutSeconds ?? 0.0, playedSpanSeconds: playedSpanSeconds);
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
                 else if (!sched.MoonLaunch.Ground.LongDay
-                    && FliesMoreWindowsOnWholeDays(request, sched, keepFirstLeg, moonRefusal, roomToWaitAtTarget, launch))
+                    && FliesMoreWindowsOnWholeDays(request, playedSpanSeconds, sched, keepFirstLeg, moonRefusal, roomToWaitAtTarget, launch))
                     decline = "no-room";
                 else
                 {
@@ -71,11 +73,11 @@ namespace Parsek
 
         // Asked only of a flight that the day costs a window; the unit is then worked out unseen on whole days.
         private static bool FliesMoreWindowsOnWholeDays(
-            in LaunchPlanRequest request, in ReaimWindowPlanner.ReaimWindowSchedule byTheHour,
+            in LaunchPlanRequest request, double playedSpanSeconds, in ReaimWindowPlanner.ReaimWindowSchedule byTheHour,
             bool keepFirstLeg, string moonRefusal, bool roomToWaitAtTarget, LaunchPlan launch)
         {
-            double window = byTheHour.SynodicPeriodSeconds;
-            if (byTheHour.CadenceSeconds <= (Math.Max(1.0, Math.Ceiling(request.Span / window - 1e-9)) + 0.5) * window)
+            double window = byTheHour.SynodicPeriodSeconds, span = playedSpanSeconds > 0.0 ? playedSpanSeconds : request.Span;
+            if (byTheHour.CadenceSeconds <= (Math.Max(1.0, Math.Ceiling(span / window - 1e-9)) + 0.5) * window)
                 return false;
             LaunchPlan trial = launch.Copy();
             trial.KeepsWholeDays = true;

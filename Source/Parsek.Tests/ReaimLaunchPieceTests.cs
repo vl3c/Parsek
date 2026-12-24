@@ -183,7 +183,11 @@ namespace Parsek.Tests
                         List<TrajectoryPoint> samples = BodyFixedSamples(rec);
                         for (int s = 0; s < rec.OrbitSegments.Count; s++)
                         {
-                            OrbitSegment was = rec.OrbitSegments[s], turned = drawn[i].OrbitSegments[s];
+                            OrbitSegment was = rec.OrbitSegments[s];
+                            if (was.startUT > exit)
+                                continue;
+                            // An orbit flown over the turns left out round the Sun comes back in halves.
+                            OrbitSegment turned = drawn[i].OrbitSegments.First(g => g.startUT == was.startUT);
                             if (was.bodyName != "Kerbin")
                                 continue;
                             foreach (TrajectoryPoint pt in samples.Where(p => p.ut <= was.startUT + 1e-6).Reverse().Take(1)

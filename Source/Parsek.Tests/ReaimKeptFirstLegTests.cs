@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using Parsek.MapRender;
 using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
@@ -39,7 +40,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
-            KeptFirstLeg.OffForTesting = false;
+            KeptFirstLeg.OffForTesting = KeptFirstLeg.FlyWholeStayForTesting = false;
             GroundLaunch.OffForTesting = false;
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.Shared.ResetForTesting();
@@ -303,7 +304,7 @@ namespace Parsek.Tests
         // The plan's section 5 table, its un-aimed flights, solved from the resolver's own frames.
         [Theory]
         [InlineData("duna3-landing-stock", 4.8, 840, 1119, 0.0, 3.0)]
-        [InlineData("moho2-landing-stock", 13.5, 1933, 3384, 6.4, 13.2)]
+        [InlineData("moho2-landing-stock", 13.79, 1935, 3451, 6.4, 6.1)]
         [InlineData(Return, 12.5, 1425, 1742, 3.7, 21.8)]
         public void TheResolversSolve_GivesThePlansNumbers(
             string fixture, double burnTurn, double leastDv, double mostDv, double mid, double arrive)
@@ -325,7 +326,7 @@ namespace Parsek.Tests
                 double start = tree.Min(r => r.StartUT), end = tree.Max(r => r.EndUT);
                 ReaimWindowPlanner.ReaimWindowSchedule sched = ReaimWindowPlanner.Plan(
                     bodies.OrbitPeriod(plan.LaunchBody), bodies.OrbitPeriod(plan.TargetBody), plan.RecordedDepartureUT,
-                    plan.RecordedTransferTofSeconds, start, end, end);
+                    plan.RecordedTransferTofSeconds, start, end, end, plan.KeptLeg.LeftOutSeconds);
                 Listen();
                 for (long w = 0; w <= Windows; w++)
                     ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
@@ -687,16 +688,346 @@ namespace Parsek.Tests
             Assert.False(ReaimPlaybackResolver.TryKeptLegTurn(new Vector3d(0.0, 1.0, 0.0), new Vector3d(1.0, 0.0, 0.0), out _));
         }
 
-        // A stay is flown whole: a turn of it left out would move the burn against the planets.
-        // catches: a cut in the stay, or a cut elsewhere (the parking orbit) lost with it.
+        private static GhostPlaybackLogic.LoopCut Cut(double from, double to)
+            => new GhostPlaybackLogic.LoopCut { StartUT = from, LengthSeconds = to - from };
+
+        // Only the leg says what is left out of its stay: a parking orbit's cut there would move the burn
+        // against the planets.
+        // catches: such a cut kept, the leg's own lost, or a cut elsewhere (the parking orbit) lost with it.
         [Fact]
-        public void TheStay_IsNeverCut()
+        public void OnlyTheLegItself_CutsTheStay()
         {
             KeptFirstLeg leg = LegOf(3e6, 10e6, (1e6, 3e6, 14e9));
-            GhostPlaybackLogic.LoopCut Cut(double from, double to) => new GhostPlaybackLogic.LoopCut { StartUT = from, LengthSeconds = to - from };
             var cuts = new List<GhostPlaybackLogic.LoopCut> { Cut(1e5, 1e6), Cut(0.9e6, 1.1e6), Cut(1.5e6, 2e6), Cut(2.9e6, 3.1e6), Cut(3e6, 4e6) };
-            Assert.Equal(new[] { 1e5, 3e6 }, MissionLoopUnitBuilder.OutsideTheStay(cuts, leg).Select(c => c.StartUT));
-            Assert.Same(cuts, MissionLoopUnitBuilder.OutsideTheStay(cuts, null));
+            Assert.Equal(new[] { 1e5, 3e6 }, MissionLoopUnitBuilder.WithTheStaysOwn(cuts, leg).Select(c => c.StartUT));
+            Assert.Same(cuts, MissionLoopUnitBuilder.WithTheStaysOwn(cuts, null));
+
+            double turn = Period(14e9);
+            leg = LegOf(1e6 + 2.5 * turn, 3.0 * turn, (1e6, 1e6 + 2.5 * turn, 14e9));
+            cuts = new List<GhostPlaybackLogic.LoopCut> { Cut(1e5, 9e5), Cut(1.5e6, 1.5e6 + turn), Cut(2.7 * turn, 2.8 * turn) };
+            Assert.Equal(new[] { 1e5, leg.Cuts.Single().StartUT, 2.7 * turn }, MissionLoopUnitBuilder.WithTheStaysOwn(cuts, leg).Select(c => c.StartUT));
+        }
+
+        // Whole turns of each orbit are left out, in the middle of its coast.
+        // catches: part of a turn left out, a cut that eats the wait at the planet's edge or a burn, one cut over
+        // two orbits.
+        [Fact]
+        public void WholeTurnsOfTheStay_AreLeftOut_InTheMiddleOfEachCoast()
+        {
+            const double edge = KeptFirstLeg.LeastCoastBesideCutSeconds;
+            double t = Period(14e9), t2 = Period(15e9);
+            foreach ((double coast, double turns) in new[] { (0.7 * t, 0.0), (t, 0.0), (t + 1.9 * edge, 0.0), (t + 2.1 * edge, 1.0), (1.5 * t, 1.0), (4.0 * t, 3.0), (4.97 * t, 4.0) })
+            {
+                Assert.Equal(turns > 0.0, KeptFirstLeg.TryCutWholeTurns(5e6, 5e6 + coast, t, out KeptFirstLeg.LeftOutTurns cut));
+                Assert.Equal(turns * t, cut.LengthSeconds, 3);
+                if (turns > 0.0)
+                {
+                    Assert.Equal(cut.StartUT - 5e6, 5e6 + coast - cut.EndUT, 3);
+                    Assert.InRange(cut.StartUT - 5e6, edge, double.MaxValue);
+                }
+            }
+
+            // A burn between two orbits, and one that lasts 2,000 s before the second: the coasts end at their burns.
+            double kick = 2.4 * t, burn = kick + 1.6 * t2;
+            KeptFirstLeg leg = LegOf(burn, burn + 1e7, (0.0, kick - 2000.0, 14e9), (kick, burn - 500.0, 15e9));
+            Assert.Equal(2, leg.Cuts.Count);
+            Assert.Equal(2.0 * t, leg.Cuts[0].LengthSeconds, 3);
+            Assert.Equal(t2, leg.Cuts[1].LengthSeconds, 3);
+            Assert.Equal(0.5 * (kick - 2000.0), leg.Cuts[0].StartUT + t, 3);
+            Assert.Equal(0.5 * (kick + burn - 500.0), leg.Cuts[1].StartUT + 0.5 * t2, 3);
+            Assert.Equal(2.0 * t + t2, leg.LeftOutSeconds, 3);
+            Assert.Equal(leg.LeftOutSeconds, leg.LeftOutAfter(0.0), 3);
+            Assert.Equal(t2 + 0.25 * leg.Cuts[0].LengthSeconds, leg.LeftOutAfter(leg.Cuts[0].StartUT + 1.5 * t), 3);
+            Assert.Equal(t2, leg.LeftOutAfter(kick), 3);
+            Assert.Equal(0.0, leg.LeftOutAfter(burn), 3);
+            Assert.Equal(0.0, leg.CutOf(0).StartUT - leg.Cuts[0].StartUT, 3);
+            Assert.Equal(0.0, leg.CutOf(1).StartUT - leg.Cuts[1].StartUT, 3);
+            Assert.Equal(0.0, LegOf(0.7 * t, t, (0.0, 0.7 * t, 14e9)).CutOf(0).LengthSeconds);
+        }
+
+        // A slow trip: a transfer of more than a turn is kept to the end of its whole turns, which are left out, and
+        // aimed from there. One of up to a turn is aimed from its start, as ever.
+        // catches: a trip of a turn or less that gets a kept leg, part of a turn left out, a cut that reaches the edge
+        // or the aimed arc, an aim that starts at a place the ship was not at one turn before.
+        [Theory]
+        [InlineData(0.6, 0)]
+        [InlineData(1.0, 0)]
+        [InlineData(1.2, 1)]
+        [InlineData(1.61, 1)]
+        [InlineData(1.9999, 1)]
+        [InlineData(5.4, 5)]
+        public void ASlowTrip_IsAimedFromTheEndOfItsWholeTurns(double turns, int whole)
+        {
+            const double start = 5e6, mu = OrbitArrivalTurnFixtureTests.SunMu, atEdge = KeptFirstLeg.LeastCoastBesideCutSeconds;
+            // The second piece is a correction on the way: it is part of the turn it was made in.
+            double t = Period(17e9), arrive = start + turns * t, left = whole > 0 ? 0.3 * t + (whole - 0.3) * Period(17.01e9) : 0.0;
+            var segs = new List<OrbitSegment>
+            {
+                new OrbitSegment { bodyName = "Sun", startUT = start, endUT = start + 0.3 * t, semiMajorAxis = 17e9 },
+                new OrbitSegment { bodyName = "Sun", startUT = start + 0.3 * t, endUT = arrive, semiMajorAxis = 17.01e9 },
+            };
+            KeptFirstLeg leg = KeptFirstLeg.From(segs, 0, 0, arrive, "Sun", mu);
+            Assert.Equal(whole > 0, leg != null);
+            if (leg != null)
+            {
+                OrbitSegment only = Assert.Single(leg.Orbits);
+                Assert.Equal((start, leg.BurnUT, 17e9), (only.startUT, only.endUT, only.semiMajorAxis));
+                KeptFirstLeg.LeftOutTurns cut = Assert.Single(leg.Cuts);
+                Assert.Equal(left, cut.LengthSeconds, 3);
+                Assert.InRange(cut.StartUT - start, atEdge, atEdge + 1.0);
+                Assert.InRange(leg.BurnUT - cut.EndUT, atEdge, atEdge + 1.0);
+                Assert.InRange(leg.BurnTripFraction, 0.0, 0.01);
+                Assert.InRange(arrive - leg.BurnUT, atEdge, t);
+            }
+
+            // The same trip after a stay of 2.4 turns and a burn: both are cut, each by its own turns.
+            double t0 = Period(14e9);
+            segs.Insert(0, new OrbitSegment { bodyName = "Sun", startUT = start - 2.4 * t0, endUT = start - 100.0, semiMajorAxis = 14e9 });
+            leg = KeptFirstLeg.From(segs, 0, 1, arrive, "Sun", mu);
+            Assert.Equal(whole > 0 ? new[] { 14e9, 17e9 } : new[] { 14e9 }, leg.Orbits.Select(o => o.semiMajorAxis));
+            Assert.Equal(whole > 0 ? 2 : 1, leg.Cuts.Count);
+            Assert.Equal(2.0 * t0 + left, leg.LeftOutSeconds, 3);
+            Assert.Equal(whole > 0, leg.BurnUT > start);
+        }
+
+        // catches: a correction on the way that makes a trip of less than a turn look like a whole one, or a second turn
+        // counted that was not flown (review of 2026-12-24: Kerbin to Eve, 11 launches of 11 without a path).
+        [Fact]
+        public void EveryPieceOfASlowTrip_CountsByItsOwnPeriod()
+        {
+            const double slow = 2.093e10, fast = 2.012e10;
+            KeptFirstLeg Trip(double first, double a, double second, double b, string on = "Sun")
+            {
+                double turn = first * Period(a), arrive = turn + second * Period(b);
+                return KeptFirstLeg.From(new List<OrbitSegment>
+                {
+                    new OrbitSegment { bodyName = "Sun", startUT = 0.0, endUT = turn, semiMajorAxis = a },
+                    new OrbitSegment { bodyName = on, startUT = turn, endUT = arrive, semiMajorAxis = b },
+                }, 0, 0, arrive, "Sun", OrbitArrivalTurnFixtureTests.SunMu);
+            }
+            Assert.Null(Trip(0.053, fast, 0.93, slow)); // 1.04 turns by the first period
+            Assert.Equal(1, Assert.Single(Trip(0.053, fast, 1.90, slow).Cuts).LengthSeconds / Period(slow), 1); // 2.07 by it
+            // The turn ends where the whole path has gone round once.
+            Assert.Equal(0.25 * Period(slow) + 0.75 * Period(fast), Assert.Single(Trip(0.25, slow, 1.2, fast).Cuts).LengthSeconds, 2);
+            Assert.Null(Trip(0.6, slow, 1.2, fast, on: "Eve"));
+            Assert.Null(Trip(0.6, slow, 1.2, double.NaN));
+        }
+
+        // catches: a slow trip that is not aimed on a launch because it bends where nothing burns.
+        [Fact]
+        public void OnlyABurnIsHeldToItsBend()
+        {
+            Assert.False(LegOf(3e6, 10e6, (0.0, 3e6, 14e9)).EndsWithoutABurn);
+            Assert.True(KeptFirstLeg.From(new List<OrbitSegment>
+                { new OrbitSegment { bodyName = "Sun", startUT = 0.0, endUT = 1.4 * Period(17e9), semiMajorAxis = 17e9 } },
+                0, 0, 1.4 * Period(17e9), "Sun", OrbitArrivalTurnFixtureTests.SunMu).EndsWithoutABurn);
+        }
+
+        // Flight LH-3, 2026-12-24: the probe left round Kerbin jumped 2,554 km on the map as the ship's turn round the Sun
+        // was left out. Every piece that does not ride the leg goes on from where it is.
+        [Theory]
+        [InlineData("duna-park-recorded", 1)]
+        [InlineData("moho2-landing-stock", 0)]
+        [InlineData("duna-slow-trip-recorded", 0)]
+        public void WhatTheShipLeftBehind_GoesOnOverTheCut(string fixture, int leastPieces)
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(fixture);
+                KeptFirstLeg.LeftOutTurns cut = Assert.Single(u.Plan.KeptLeg.Cuts);
+                Recording t = u.Committed[u.TransferMemberIndex];
+                ReaimMemberKey key = u.Unit.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments);
+                int seen = 0;
+                foreach (Recording piece in u.Committed.Where(r => r != t && r.OrbitSegments != null))
+                {
+                    if (!piece.OrbitSegments.Any(s => s.startUT < cut.StartUT && s.endUT > cut.StartUT)
+                        || !u.Plan.TryGetSubstitutedPiece(piece.RecordingId, out LaterPieceSet set, out _, out _)
+                        || set.Use != LaterPieceUse.Launch) continue;
+                    seen++;
+                    for (long w = 0; w < 3; w++)
+                    {
+                        IPlaybackTrajectory flown = ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
+                            key, t.OrbitSegments, piece, u.Plan, u.Schedule, w, out _);
+                        foreach (List<OrbitSegment> list in new[] { flown.OrbitSegments,
+                            flown.TrackSections?.Where(s => s.checkpoints != null).SelectMany(s => s.checkpoints).ToList() })
+                        {
+                            if (list == null || !list.Any(s => s.endUT > cut.EndUT)) continue;
+                            OrbitSegment before = list.Last(s => s.startUT < cut.StartUT), after = list.First(s => s.endUT > cut.EndUT);
+                            Assert.Equal(before.bodyName, after.bodyName);
+                            Assert.InRange((At(before, stock[before.bodyName], cut.StartUT - 0.01)
+                                - At(after, stock[after.bodyName], cut.EndUT + 0.01)).magnitude, 0.0, 200.0);
+                            Assert.False(TrajectoryMath.CanCoalesceOrbitFragments(before, after));
+                        }
+                    }
+                }
+                output.WriteLine(fixture + " pieces over the cut: " + seen);
+                Assert.True(seen >= leastPieces);
+            }
+        }
+
+        // The frame of lane LH-3 (2026-12-24_1448) in which the clock leaves the turn out, with its numbers: the probe
+        // left round Kerbin, watched from a ship on Kerbin (its frame turns). The refresh dropped the last frame's seed
+        // and drove the orbit at loop time: the icon stood off its own orbit by Kerbin's turn over the new shift
+        // (52.41 degrees, 1066 km) until the next drive.
+        [Theory]
+        [InlineData(true, 52.41)]
+        [InlineData(false, 0.0)]
+        public void WhereTheClockJumps_TheIconOfTheProbeStaysOnItsOrbit(bool rotatingFrame, double offBefore)
+        {
+            const uint pid = 2556235248;
+            const double live = 5367465844.542, oldShift = 2817989703.5, newShift = 2808302677.55;
+            using (var stock = new StockReaimBodies())
+            {
+                // The orbit up to the jump, and the same one running on over the time left out.
+                OrbitSegment Half(double epoch, double clock) => new OrbitSegment
+                {
+                    bodyName = "Kerbin", startUT = epoch, endUT = epoch + 2e7, epoch = epoch, aimedClockSeconds = clock,
+                    semiMajorAxis = 1584504.009, eccentricity = 0.486425, inclination = 0.2586,
+                    longitudeOfAscendingNode = 352.168, argumentOfPeriapsis = 159.348, meanAnomalyAtEpoch = 4.9371843489,
+                };
+                const double epochBefore = 2547281419.766;
+                OrbitSegment before = Half(epochBefore, 0.0),
+                    after = Half(epochBefore + (oldShift - newShift), oldShift - newShift);
+                CelestialBody kerbin = stock["Kerbin"];
+                kerbin.inverseRotation = rotatingFrame;
+                kerbin.rotPeriodRecip = 1.0 / kerbin.rotationPeriod;
+                Planetarium.ZupAtT(live, kerbin, ref Planetarium.Zup);
+                ShadowRenderDriver.Reset();
+                GhostMapPresence.ResetForTesting();
+                try
+                {
+                    // The place on the drawn orbit, and that of the frame before the jump beside it.
+                    Vector3d onOrbit = At(after, kerbin, live - newShift);
+                    Assert.InRange((At(before, kerbin, live - oldShift) - onOrbit).magnitude, 0.0, 1000.0);
+                    Assert.InRange(onOrbit.magnitude, 1206500.0, 1207700.0);
+                    Vector3d Icon(Orbit orbit)
+                    {
+                        orbit.UpdateFromUT(GhostMapPresence.ResolveUnseededPropagateUT(pid, orbit.epoch, live - newShift, live));
+                        return orbit.pos;
+                    }
+
+                    Orbit asBefore = OrbitOf(after, kerbin);
+                    Assert.InRange(Vector3d.Angle(Icon(asBefore), onOrbit), offBefore - 0.01, offBefore + 0.01);
+
+                    ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10939, before, "Kerbin");
+                    Orbit applied = OrbitOf(after, kerbin);
+                    Assert.True(GhostMapPresence.ReplaceSeedOfAnotherClock(
+                        pid, 10940, applied, after, kerbin, oldShift, newShift, () => live));
+                    Assert.False(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 10940, out _, out _));
+                    Assert.InRange((Icon(applied) - onOrbit).magnitude, 0.0, 1.0);
+
+                    // A clock that stands still keeps the seed, and the orbit as it was applied.
+                    ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10939, before, "Kerbin");
+                    Orbit kept = OrbitOf(after, kerbin);
+                    Assert.False(GhostMapPresence.ReplaceSeedOfAnotherClock(
+                        pid, 10940, kept, after, kerbin, newShift, newShift,
+                        () => throw new InvalidOperationException("the live clock is read for a kept seed")));
+                    Assert.Equal(after.epoch, kept.epoch);
+                }
+                finally
+                {
+                    ShadowRenderDriver.Reset();
+                    GhostMapPresence.ResetForTesting();
+                }
+            }
+        }
+
+        // An orbit recorded in pieces goes on as one; an orbit the ship changed to in the meantime is as recorded.
+        [Fact]
+        public void AnOrbitInPieces_RunsOnAsOne()
+        {
+            double turn = Period(14e9);
+            KeptFirstLeg leg = LegOf(2.5 * turn, 3.0 * turn, (0.0, 2.5 * turn, 14e9));
+            KeptFirstLeg.LeftOutTurns cut = Assert.Single(leg.Cuts);
+            OrbitSegment Piece(double from, double to, double a) => new OrbitSegment
+                { bodyName = "Kerbin", startUT = from, endUT = to, semiMajorAxis = a, epoch = from, meanAnomalyAtEpoch = 1.0 };
+            var orbits = new List<OrbitSegment>
+            {
+                Piece(-1e5, cut.StartUT + 1e6, 1584504.0), Piece(cut.StartUT + 1e6, cut.EndUT - 1e6, 1584504.5),
+                Piece(cut.EndUT - 1e6, cut.EndUT + 1e5, 1584505.0), Piece(cut.EndUT + 1e5, cut.EndUT + 2e5, 1584505.0),
+                Piece(cut.EndUT + 2e5, cut.EndUT + 3e5, 1700000.0),
+            };
+            var sections = new List<TrackSection>
+            {
+                new TrackSection { checkpoints = orbits.GetRange(0, 3) }, new TrackSection(),
+                new TrackSection { checkpoints = orbits.GetRange(3, 2) },
+            };
+            List<OrbitSegment> segments = orbits;
+            List<TrackSection> flown = sections;
+            leg.RunOnOverTheCuts(ref segments, ref flown);
+            foreach (List<OrbitSegment> list in new[] { segments, flown.Where(s => s.checkpoints != null).SelectMany(s => s.checkpoints).ToList() })
+            {
+                Assert.Equal(new[] { (-1e5, cut.StartUT), (cut.StartUT, cut.EndUT + 1e5), (cut.EndUT + 1e5, cut.EndUT + 2e5), (cut.EndUT + 2e5, cut.EndUT + 3e5) },
+                    list.Select(o => (o.startUT, o.endUT)));
+                Assert.Equal(new[] { -1e5, -1e5 + cut.LengthSeconds, -1e5 + cut.LengthSeconds, cut.EndUT + 2e5 }, list.Select(o => o.epoch));
+                Assert.Equal(new[] { 1584504.0, 1584504.0, 1584504.0, 1700000.0 }, list.Select(o => o.semiMajorAxis));
+                Assert.Equal(new[] { cut.LengthSeconds, 0.0, 0.0, 0.0 }, list.Select(o => o.aimedClockSeconds));
+            }
+            Assert.Equal(2, flown[0].checkpoints.Count);
+            Assert.Equal(cut.StartUT + 1e6, orbits[0].endUT); // the recording itself is not touched
+
+            // A ship that lands, or changes its orbit, in the time left out has nothing to go on with.
+            List<OrbitSegment> other = new List<OrbitSegment> { Piece(-1e5, cut.StartUT + 1e6, 1584504.0), Piece(cut.StartUT + 1e6, cut.EndUT + 1e6, 1.7e6) }, same = other;
+            List<TrackSection> none = null;
+            leg.RunOnOverTheCuts(ref other, ref none);
+            Assert.Same(same, other);
+            Assert.Null(none);
+        }
+
+        // The flown slow trip to Duna, eleven windows: aimed on each, no hole where the kept part ends and the aimed one
+        // starts, and no more of a course change there than at the edge of any aimed trip.
+        [Fact]
+        public void TheSlowTripToDuna_IsAimedOnEveryWindow()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                Listen();
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load("duna-slow-trip-recorded");
+                KeptFirstLeg leg = u.Plan.KeptLeg;
+                Assert.Equal(1, (int)leg.StayTurns);
+                Assert.Equal(1.0, u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds, 9);
+                for (long w = 0; w <= Windows; w++)
+                {
+                    lines.Clear();
+                    Assert.True(Ask(u, w, out List<OrbitSegment> drawn, out _), "window " + w);
+                    string said = Assert.Single(lines, l => l.Contains("kept first leg: member="));
+                    output.WriteLine(said);
+                    OrbitSegment before = drawn.Last(s => s.endUT == leg.BurnUT), after = drawn.First(s => s.startUT == leg.BurnUT);
+                    Assert.InRange((At(before, stock["Sun"], leg.BurnUT) - At(after, stock["Sun"], leg.BurnUT)).magnitude, 0.0, 1000.0);
+                    Assert.InRange(Field(said, "burnTurn"), 0.0, 5.0);
+                    Assert.Equal(0.0, Field(said, "thrustTurn"));
+                }
+            }
+        }
+
+        // The windows of a flight with time left out: the launch planet stands against the target so that both
+        // the start and the burn see the target where they need it. On round orbits that is exact.
+        // catches: a sign or a wrap of the offset wrong, for a target further out or further in.
+        [Theory]
+        [InlineData(9203545.0, 17315400.0)] // Kerbin to Duna
+        [InlineData(9203545.0, 2215754.0)] // Kerbin to Moho
+        [InlineData(5657995.0, 104661432.0)] // Eve to Jool
+        public void TheWindows_MoveWithTheTimeLeftOut(double origin, double target)
+        {
+            double synodic = Math.Abs(1.0 / (1.0 / target - 1.0 / origin));
+            const double burn = 4e7, tof = 3e6;
+            foreach (double cut in new[] { 0.0, 1e5, 0.5 * origin, 0.999 * origin, origin, 5.3 * origin })
+            {
+                double offset = ReaimWindowPlanner.WindowOffsetSeconds(origin, target, cut);
+                Assert.InRange(offset, 0.0, synodic);
+                ReaimWindowPlanner.ReaimWindowSchedule s = ReaimWindowPlanner.Plan(origin, target, burn, tof, 1e5, 5e7, 6e7, cut, 1e6);
+                Assert.True(s.Valid);
+                Assert.True(s.FirstDepartureUT >= 6e7 && s.FirstDepartureUT < 6e7 + synodic);
+                Assert.Equal(synodic, s.CadenceSeconds, 3); // counted from what is played, not from the recorded span
+                for (int w = 0; w < 3; w++)
+                {
+                    double live = s.FirstDepartureUT + w * synodic;
+                    // The leg turns with the launch planet at the edge, which the ship leaves `cut` nearer to its burn.
+                    double turned = (live + cut - burn) / origin, needs = (live - burn) / target;
+                    double off = turned - needs - Math.Round(turned - needs);
+                    Assert.True(Math.Abs(off) < 1e-6, off.ToString("R", IC));
+                }
+            }
         }
 
         // Another recording of the unit round the Sun would stay behind: only the ship's own leg turns.
@@ -824,7 +1155,7 @@ namespace Parsek.Tests
                     if (off != Dump(fx, true)) changed.Add(fx);
                 }
                 Assert.True(units > 30, units.ToString(IC));
-                Assert.Equal(new[] { "duna-park-recorded", "duna3-landing-stock", Return, "moho2-landing-stock" }, changed.OrderBy(f => f, StringComparer.Ordinal));
+                Assert.Equal(new[] { "duna-park-recorded", "duna-slow-trip-recorded", "duna3-landing-stock", Return, "moho2-landing-stock" }, changed.OrderBy(f => f, StringComparer.Ordinal));
             }
         }
 

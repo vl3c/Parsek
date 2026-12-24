@@ -1,10 +1,5 @@
 schema = 1
 id = "FFL-13-kerbin-jool-burn-round-the-sun"
-# 2026-12-24 RE-TIMED, RE-FLIGHT OWED (docs/dev/route-and-loop-rules.md, "Where a wait goes"): a ship that starts on the
-# ground no longer waits at Kerbin's edge, it leaves at the hour at which the ground has turned to point it the right way
-# (`Reaim/GroundLaunch.cs`). The stop 60 s before that edge stood at the end of the wait; the ship flies through both
-# stops now. The launches are
-# 101,016,988.1, 201,910,588.1 and 302,825,788.1.
 # =====================================================================================
 # A LOOPED TRIP TO JOOL WITH A STOP IN AN ORBIT ROUND THE SUN: BOTH EDGES ON THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0853` PASS (71c02a380, first flight).
@@ -27,19 +22,16 @@ id = "FFL-13-kerbin-jool-burn-round-the-sun"
 # the real crossing census, runs every log pattern below over the lines the code writes, and prints the new
 # stops when they move.
 #
-# WHAT IT PROVES, on launch 0, 1 and 2 (about 100.9 million s apart, 11 Kerbin years):
-#   1. Kerbin's edge has no step: the first row's leg is turned to where Kerbin stands, and nothing waits there.
+# WHAT IT PROVES, on launch 0, 1 and 2 (70,632,010 s apart, 7.7 Kerbin years):
+#   1. Kerbin's edge has no step: the first row's leg is turned to where Kerbin stands.
 #   2. Jool is there when the ship reaches it: the last row's leg is aimed anew from the burn.
 #   3. On launch 0 the icon does not jump where one row hands the ship to the next (`allowedAnomalies = []`).
-#   4. TODAY'S READING, not the rule: the 1.46 turns before the burn are flown out (`stayTurns=1.46`,
-#      `loiterCuts=0 cutSeconds=0`).
+#   4. Of the 1.46 turns before the burn only the last 0.46 is flown (`stayTurns=1.46`, `cutSeconds=30548665`;
+#      since 2026-12-24), and nothing moves at the instant the other one is left out (launch 0).
 #
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 5.4 trims the turns: `loiterCuts=` stops being 0
-# (that line reds this lane; pin the new number), the launches come closer together, and the stops after the
-# first cut move earlier by the turns left out. Both crossings must stay clean.
-# A RED MEANS: at Kerbin, the first leg is not the one that leads to the burn; at Jool, the leg after the
-# burn is not aimed; on the `kept first leg` line, the flight plays as recorded; an icon jump at a cut, two
-# rows read two different windows.
+# A RED MEANS: on `cutSeconds=`, whole turns are flown out again; at Kerbin, the first leg is not the one that
+# leads to the burn; at Jool, the leg after the burn is not aimed; on the `kept first leg` line, the flight plays
+# as recorded; an icon jump at a cut, two rows read two different windows.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no recording has this shape; one boot, three launches.
@@ -50,7 +42,7 @@ id = "FFL-13-kerbin-jool-burn-round-the-sun"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for no wait at the edge when leaving, RE-FLIGHT OWED (see the top of this file). A made-up flight (preset forged-kerbin-jool-burn-round-the-sun) from the pad to Jool with a stop in an orbit round the Sun, five recordings, looped for three launches running: no step at the edge of Kerbin or at that of Jool, and no jump of the icon where one recording hands the ship to the next. Its 1.46 turns round the Sun are flown out today and trimmed after planner step 5.4."
+description = "A made-up flight (preset forged-kerbin-jool-burn-round-the-sun) from the pad to Jool with a stop in an orbit round the Sun, five recordings, looped for three launches running: no step at the edge of Kerbin or at that of Jool, and no jump of the icon where one recording hands the ship to the next. Of its 1.46 turns round the Sun one is left out, and nothing moves there."
 instanceProfile = "stock-minimal"
 tags = ["FFL-13", "forged-flight", "player-loop", "loop-playback", "re-aim", "sun-burn", "cut-transfer", "seam-census", "kerbin", "jool", "map-render", "flown"]
 
@@ -73,44 +65,47 @@ steps = [
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "b2a055b26d52973de912f56040207f45" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+50975}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+50987}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+51215}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+51227}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+58633}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+58645}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+58873}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+58885}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: over the two cuts round the Sun, where one recording hands the ship to the next at a burn.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9473769}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9473819}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+54104744}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+54104794}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9481437}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9481487}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the instant at which the turns round the Sun are left out: nothing moves.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+16522602}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+16522622}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23563728}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23563778}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+90545594}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+90545606}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+90545834}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+90545846}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+60004587}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+60004599}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+60004827}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+60004839}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "b2a055b26d52973de912f56040207f45" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+50975}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+50987}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+51215}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+51227}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+62935}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+62947}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+63175}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+63187}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+90545594}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+90545606}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+90545834}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+90545846}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+60008889}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+60008901}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+60009129}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+60009141}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": and the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "b2a055b26d52973de912f56040207f45" }, label = "s2", expect = "OK", budget = 300 },
   # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+50975}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+50987}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+51215}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+51227}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+67237}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+67249}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+67477}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+67489}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+90545594}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+90545606}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+90545834}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+90545846}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+60013190}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+60013202}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+60013430}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+60013442}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -132,8 +127,8 @@ required = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
-  "ENGAGED re-aim Kerbin->Jool via Sun; [^\\r\\n]*loiterCuts=0 cutSeconds=0 ",
-  "kept first leg: mission='[^']*' member=[0-9a-f]{32} loop=aimed reason=none [^\\r\\n]*stayTurns=1\\.46 ",
+  "ENGAGED re-aim Kerbin->Jool via Sun; [^\\r\\n]*loiterCuts=1 cutSeconds=30548665 ",
+  "kept first leg: mission='[^']*' member=[0-9a-f]{32} loop=aimed reason=none [^\\r\\n]*stayTurns=1\\.46 leftOut=30548665\\.[0-9] ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",

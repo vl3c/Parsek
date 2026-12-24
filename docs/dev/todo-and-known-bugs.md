@@ -22,6 +22,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~TEST-COPIES-WITH-SOUND~~: the modded test copies played sound although their volume is 0 [FILED and FIXED 2026-12-24, branch `silent-copies`; test tooling; owner request]
+
+- Measured on steam-mirror (MRW-11, `2026-12-24_1545`): peaks up to 1.46 of full scale for 18 s after the flight loaded, at `MASTER_VOLUME = 0`. A stock copy measured exactly 0.
+- Lonapse marks its sources `ignoreListenerVolume`. Most of the noise came after Lonapse had stopped; RocketSoundEnhancement, which plays through its own mixer, is the likely source (not proven).
+- Fix: `run.py` mutes every KSP it starts in Windows' volume mixer until it exits (`harness/tools/audio_mute.py`). The owner's own installs are other programs to Windows and keep their sound.
+
 ## LOOPS-FOLLOW-STATIONS: looped missions leave when their stations are where the flight needs them [FILED 2026-12-24, plan-one-launch-planner.md step 2b; mission loops, high; PARTLY BUILT, six lanes green]
 
 - Rules: `docs/dev/route-and-loop-rules.md`, `ground-to-station`, `station-to-station`, `next-station`. One named setting holds all of it, `LaunchSettings.LoopsFollowStations`.
@@ -919,7 +925,27 @@ Fix: the placement drops a seed of an earlier frame first (`ShadowRenderDriver.D
 
 ---
 
-## FLYBY-SEAM-CENSUS-MISSES-JUMPS: some looped trips with a big burn round the Sun, or that start in orbit round the Sun, are still not aimed and jump at each planet [the census part DONE 2026-12-22; trips with one big burn round the Sun BUILT 2026-12-23, orbit and landing, lanes V20M, V20T, V20K, OC-2 and V3S green; OPEN: plan steps 5 to 8; re-aim, map render tracer, medium]
+## REAIM-SUN-STAY-CUT: a looped flight that waited whole turns round the Sun before its big burn waits them again on every launch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-ctg775`; flown green: LH-1, LH-3, LP-6, LP-15, FFL-3, FFL-13; re-aim, loops and routes, medium]
+
+Owner 2026-12-23: round the Sun only the last part of a turn stays. Step 5 of `plans/plan-reaim-two-arc-trips.md`: the whole turns are cut out of the loop clock in the middle of the coast (`Reaim/KeptFirstLeg.cs`), the windows move with them, and the cadence is counted from what is played. The Moho lander launches every 3 windows instead of 18, `duna-park-recorded` every one instead of every second. Also fixed on the way: a route that changed its "every N" counted its docked runs from the recorded distance to the dock, turns left out included (`RouteLoopClock.PlayedSecondsToDock`).
+
+Step 6, the same day: a trip of more than a turn with no burn on the way (`duna-slow-trip-recorded`, 1.61 turns, until then not aimed at all and 322 of Duna's spheres off) is kept up to the end of its whole turns, which are left out, and aimed from there (`KeptFirstLeg.WholeTurnsOfTransfer`). It leaves at every window and meets both edges within a metre (lane LP-15).
+
+First flights, 2026-12-24: LH-3 (`2026-12-24_1336`, PARSEK-FAIL) found that a probe left in orbit round Kerbin moved 2,554 km on the map at the instant the turn was left out; what the ship left behind now flies on from where it is (`KeptFirstLeg.RunOnOverTheCuts`). LP-6 (`2026-12-24_1325`) failed only on the last digit of the left-out time its own pattern asked for. LP-15 is green on its first flight (`2026-12-24_1456`: the edges of three launches are 8 m at Kerbin and at most 0.0015 of a sphere at Duna), and so are LH-1 (`2026-12-24_1503`), FFL-3 (`2026-12-24_1505`), FFL-13 (`2026-12-24_1509`) and, with that pattern loosened, LP-6 (`2026-12-24_1516`).
+
+LH-3's second flight (`2026-12-24_1448`, PARSEK-FAIL) kept the probe on its orbit but drew its icon 1,066 km (52.41 degrees) off for one frame, the one in which the turn is left out. There the map vessel's clock and orbit change together, so the refresh drops the Director's seed of the frame before, and its own drive then read the orbit at loop time. That is the fault of GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN at another place: with a ship on Kerbin the frame turns, and stock's `Orbit.UpdateFromUT` turns the position by the body's rotation at the time it is given, here 2,808,302,678 s too early. Fix: `GhostMapPresence.ReplaceSeedOfAnotherClock` puts the applied orbit on the live clock when it drops the seed. LH-3 is green with it (`2026-12-24_2201`). Test with the flight's numbers: `ReaimKeptFirstLegTests.WhereTheClockJumps_TheIconOfTheProbeStaysOnItsOrbit`.
+
+Open: a wait with a small course correction in it flies up to two part turns; waits round one planet; a ship left behind with no orbit round the launch planet (a probe at the Mun) still moves at the cut; laps left out of a parking orbit at the target move a ship left round the launch planet the same way (`duna-park-recorded`: the probe round Kerbin moves 2,157 km when 7,993 s of laps round Duna are left out; older than this item, see LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT).
+
+---
+
+## LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT: a probe left round the launch planet moves on the map when a loop leaves out laps of the target's parking orbit [FOUND 2026-12-24 by review of PR 3678; re-aim, loops and routes, small]
+
+Every ship of a mission shares the loop clock. Laps left out of one ship's parking orbit are no whole laps of another ship's orbit, so the other ship jumps at that instant: 2,157 km for the probe of `duna-park-recorded`. The turns round the Sun are handled (`KeptFirstLeg.RunOnOverTheCuts`). Fix: the same for every cut of the clock, for every ship whose orbit is not the one the cut was made in. Also: the later pieces of such an orbit keep their own predicted flag and attitude, and points recorded between two pieces of the same orbit (a visit to the probe) move with them.
+
+---
+
+## FLYBY-SEAM-CENSUS-MISSES-JUMPS: some looped trips with a big burn round the Sun, or that start in orbit round the Sun, are still not aimed and jump at each planet [the census part DONE 2026-12-22; trips with one big burn round the Sun BUILT 2026-12-23, orbit and landing, lanes V20M, V20T, V20K, OC-2 and V3S green; steps 5 and 6, whole turns left out, BUILT 2026-12-24, see REAIM-SUN-STAY-CUT; OPEN: plan steps 7 and 8; re-aim, map render tracer, medium]
 
 - Built 2026-12-23, step 4, the flight that parks round the Sun first (`duna-park-recorded`): in a loop switched on from 1.0.6 on it flies its orbit round the Sun turned with Kerbin and takes the recorded time to Duna (33 days were left out before). Kerbin's edge 8 m (20,700 to 167,000 km before), the burn joined, Duna's edge one sphere as before (a crew member stands on Duna, so its arrival may not turn), the landing over the recorded ground, the same launches. Routes and older loops fly it too since 2026-12-24, from their next launch; the run an older loop finishes keeps the parking rule and its descent trigger, guarded by AT-1, TP-4, TP-9 and V25M with the seam's `olderClock`; LH-3 flies the new look. Tests: `ReaimKeptFirstLegTests`, `ReaimKeptFirstLegLaneSpecTests`.
 - Left: steps 5 to 8 of `docs/dev/plans/plan-reaim-two-arc-trips.md`.

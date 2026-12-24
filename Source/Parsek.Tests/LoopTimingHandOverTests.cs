@@ -37,6 +37,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             world.Dispose();
+            KeptFirstLeg.FlyWholeStayForTesting = false;
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             MissionLoopUnitBuilder.SuppressLogging = false;
@@ -228,6 +229,7 @@ namespace Parsek.Tests
         [Fact]
         public void ARunUnderWay_DoesNotStartOver_WhereBothClocksShareTheirWindows()
         {
+            KeptFirstLeg.FlyWholeStayForTesting = true; // without the turn left out of its wait both fly every second window
             Flight f = Flights("duna-park-recorded").Single(x => x.TryEarlier(out _));
             Assert.True(f.TryEarlier(out GhostPlaybackLogic.LoopUnit old));
             double launch = Launches(old, old.SpanEndUT, 1)[0];

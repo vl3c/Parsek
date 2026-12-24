@@ -579,6 +579,9 @@ namespace Parsek.Reaim
         /// <param name="waitAtTargetSeconds">The longest a run may wait at the target; the cadence keeps room for it.</param>
         /// <param name="ground">For a start on the ground of the planet itself: <paramref name="orbits"/> are then its days,
         /// and the place it has to be back at is left with the launch.</param>
+        /// <param name="stayCutSeconds">Whole turns round the Sun left out before the departure: they move every window
+        /// (<see cref="ReaimWindowPlanner.WindowOffsetSeconds"/>).</param>
+        /// <param name="playedSpanSeconds">How long one run plays when it leaves some out, else NaN.</param>
         internal static ReaimWindowPlanner.ReaimWindowSchedule Plan(
             string launchMoon, MoonOrbits orbits,
             double planetPeriodSeconds, double targetPeriodSeconds,
@@ -586,11 +589,11 @@ namespace Parsek.Reaim
             double cutBeforeDepartureSeconds, double cutAfterMoonExitSeconds,
             double spanStartUT, double spanEndUT, double referenceUT, MoonPadWait pad = null,
             double moonExitUT = double.NaN, double launchNotBeforeUT = double.NaN, double waitAtTargetSeconds = 0.0,
-            GroundLaunch ground = null)
+            GroundLaunch ground = null, double stayCutSeconds = 0.0, double playedSpanSeconds = double.NaN)
         {
             ReaimWindowPlanner.ReaimWindowSchedule even = ReaimWindowPlanner.Plan(
                 planetPeriodSeconds, targetPeriodSeconds, recordedDepartureUT, recordedTofSeconds,
-                spanStartUT, spanEndUT, referenceUT);
+                spanStartUT, spanEndUT, referenceUT, stayCutSeconds, playedSpanSeconds);
             if (!even.Valid)
                 return even;
             if (!orbits.Valid)
@@ -607,17 +610,20 @@ namespace Parsek.Reaim
             double synodic = even.SynodicPeriodSeconds;
             double room = MoonLaunchTiming.SpreadOf(orbits, pad, ground) + Math.Max(0.0, waitAtTargetSeconds);
             // The day and the wait come on top of what a launch plays, and none plays the parking laps that are cut.
-            double span = spanEndUT - spanStartUT;
-            double cadence = Math.Max(1.0, Math.Ceiling(
-                Math.Max(span, span - cutBeforeDepartureSeconds + room) / synodic - 1e-9)) * synodic;
+            double span = spanEndUT - spanStartUT, played = span - cutBeforeDepartureSeconds;
+            if (playedSpanSeconds > 0.0)
+                span = played = playedSpanSeconds;
+            double cadence = Math.Max(1.0, Math.Ceiling(Math.Max(span, played + room) / synodic - 1e-9)) * synodic;
+            double windowsFromUT = recordedDepartureUT + (stayCutSeconds > 0.0
+                ? ReaimWindowPlanner.WindowOffsetSeconds(planetPeriodSeconds, targetPeriodSeconds, stayCutSeconds) : 0.0);
             // The departure the recorded moon exit leads to once the parking after it is cut.
             double baseDepartureUT = recordedDepartureUT - cutAfterMoonExitSeconds;
-            double j = Math.Max(0.0, Math.Floor((referenceUT - orbits.SpreadSeconds - recordedDepartureUT) / synodic));
+            double j = Math.Max(0.0, Math.Floor((referenceUT - orbits.SpreadSeconds - windowsFromUT) / synodic));
             double lead = recordedDepartureUT - spanStartUT - cutBeforeDepartureSeconds;
             double flownUT, bestUT, exitShift, wait = 0.0, departureUT;
             do
             {
-                bestUT = recordedDepartureUT + j * synodic;
+                bestUT = windowsFromUT + j * synodic;
                 exitShift = orbits.Nearest(bestUT - baseDepartureUT);
                 flownUT = baseDepartureUT + exitShift;
                 departureUT = flownUT;
