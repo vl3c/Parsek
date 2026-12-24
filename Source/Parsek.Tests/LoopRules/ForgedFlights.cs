@@ -8,7 +8,7 @@ namespace Parsek.Tests.LoopRules
     /// Named forged flights, at least one per section of docs/dev/route-and-loop-rules.md and per case of its coverage check.
     /// Every one is flown in the stock system; the dates are the first that the forge finds from <see cref="FromUT"/> on.
     /// </summary>
-    internal static class ForgedFlights
+    internal static partial class ForgedFlights
     {
         internal const double FromUT = 1.0e5;
 
@@ -132,6 +132,12 @@ namespace Parsek.Tests.LoopRules
             Add("mun-ground-duna-orbit", "moon-to-planet", () => S(Down("Mun"), Low("Duna", 80e3, 2)));
             Add("minmus-ground-duna-orbit", "moon-to-planet planet-to-tilted-moon", () => S(Down("Minmus"), Low("Duna", 80e3, 2)));
             Add("mun-station-duna-station", "moon-to-planet station-to-planet", () => S(Stop.Station("M", "Mun", 50e3), Stop.Station("D", "Duna", 100e3)));
+            Add("mun-ground-duna-landing", "moon-to-planet orbit-to-landing", () => S(Down("Mun"), Low("Duna", 80e3, 3), Down("Duna")));
+            Add("minmus-orbit-duna-landing", "moon-to-planet orbit-to-landing planet-to-tilted-moon", () => S(Low("Minmus", 20e3, 2), Low("Duna", 80e3, 3), Down("Duna")));
+            Add("mun-ground-duna-station", "moon-to-planet", () => S(Down("Mun"), Stop.Station("D", "Duna", 100e3)));
+            Add("mun-orbit-duna-station-landing", "moon-to-planet orbit-to-landing", () => S(Low("Mun", 30e3, 2), Stop.Station("D", "Duna", 100e3), Down("Duna")));
+            Add("mun-ground-ike-orbit", "moon-to-planet planet-to-far-moon", () => S(Down("Mun"), Low("Ike", 30e3, 2)));
+            Add("mun-orbit-laythe-vall", "moon-to-planet planet-to-far-moon moon-to-moon", () => S(Low("Mun", 30e3, 2), Low("Laythe", 80e3), Low("Vall", 50e3)));
             Add("ike-ground-kerbin-orbit", "moon-to-planet", () => S(Down("Ike"), Low("Kerbin", 120e3, 2)));
             Add("kerbin-ike-orbit", "planet-to-far-moon", () => S(Pad(), Low("Ike", 30e3, 2)));
             Add("kerbin-ground-ike-station", "planet-to-far-moon", () => S(Pad(), Stop.Station("I", "Ike", 50e3)));
@@ -153,6 +159,8 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-orbit-long-wait-station", "long-wait", () => S(Pad(), Low("Kerbin", 100e3, 40), Stop.Station("A", "Kerbin", 200e3)));
             Add("kerbin-station-long-stay", "long-wait next-station", () => S(Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3, waitSeconds: 216000.0), Stop.Station("C", "Kerbin", 700e3)));
             Add("mun-long-stay-and-back", "long-wait", () => S(Pad(), Down("Mun", 432000.0), Down("Kerbin")));
+
+            AddExamples();
         }
     }
 }

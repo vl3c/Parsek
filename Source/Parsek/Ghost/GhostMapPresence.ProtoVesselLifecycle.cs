@@ -259,6 +259,7 @@ namespace Parsek
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
+            ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
             placedCarrierGhostPids.Remove(ghostPid);
@@ -495,6 +496,7 @@ namespace Parsek
             ghostOrbitLoopShiftedPids.Clear();
             loopShiftedEdgeSpentPids.Clear();
             ghostOrbitEpochShift.Clear();
+            ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
             vesselsByChainPid.Clear();
@@ -934,6 +936,7 @@ namespace Parsek
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
+            ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
             placedCarrierGhostPids.Remove(ghostPid);
@@ -1144,7 +1147,8 @@ namespace Parsek
                             recordingIndex,
                             segment,
                             loopEpochShiftSeconds: loopEpochShiftSeconds);
-                        ForceImmediateIconDrive(segmentGhost, "create-segment");
+                        ForceImmediateIconDrive(
+                            segmentGhost, segment, loopEpochShiftSeconds, "create-segment");
                     }
                     return segmentGhost;
 
@@ -1162,7 +1166,8 @@ namespace Parsek
                             segment,
                             TrackingStationGhostSource.EndpointTail,
                             loopEpochShiftSeconds: loopEpochShiftSeconds);
-                        ForceImmediateIconDrive(endpointTailGhost, "create-endpoint-tail");
+                        ForceImmediateIconDrive(
+                            endpointTailGhost, segment, loopEpochShiftSeconds, "create-endpoint-tail");
                     }
                     return endpointTailGhost;
 

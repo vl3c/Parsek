@@ -2,7 +2,8 @@ schema = 1
 id = "FFL-4-opm-polta-priax"
 # =====================================================================================
 # OUTER PLANETS: A LOOPED FLIGHT FROM URLUM'S MOON POLTA TO ITS MOON PRIAX MEETS BOTH ON THREE LAUNCHES.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0723` PASS (PR #3649 at 9fbd7a2d4d).
 #
 # RULES (docs/dev/route-and-loop-rules.md): moon to moon round one planet: the launch waits until both moons are
 # back at their recorded places. Polta and Priax share one orbit, 60 degrees apart, so they are always in
@@ -35,12 +36,12 @@ id = "FFL-4-opm-polta-priax"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 420 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-opm-polta-priax) from Polta to Priax, two moons of Urlum of the Outer Planets Mod, looped for three launches running: no step at either edge. It also holds the numbers of seven bodies of the install to the table the made-up flights are computed with."
+description = "A made-up flight (preset forged-opm-polta-priax) from Polta to Priax, two moons of Urlum of the Outer Planets Mod, looped for three launches running: no step at either edge. It also holds the numbers of seven bodies of the install to the table the made-up flights are computed with."
 instanceProfile = "modded-planets"
-tags = ["FFL-4", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "moon-to-moon", "seam-census", "map-render", "ingame-batch", "pending-flight"]
+tags = ["FFL-4", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "moon-to-moon", "seam-census", "map-render", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
@@ -147,7 +148,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

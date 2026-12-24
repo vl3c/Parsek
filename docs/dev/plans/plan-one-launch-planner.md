@@ -106,9 +106,9 @@ is theirs.
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
 | 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | BUILT 2026-12-24, no lane flown yet (todo LOOPS-FOLLOW-STATIONS); a loop already running at the update finishes its run first. Chosen, the owner may change them: an interval nobody set asks for no ships side by side, so the stations time it (`UntouchedIntervalAsksForCopies = false`); past one Kerbin year between launches Station B alone is timed (`StationLadder.LoopLongestWaitSeconds`); a turned flight may stand up to 15 km from a station on a stretched orbit at the dock (LSD-2, as LSD-19 for routes). Open: a loop with Station A's own row left in |
 | 2c | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`, row `turned-to-moon`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | untilted moons BUILT 2026-12-24 (PR 3631); tilted moons NEXT |
-| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route from a moon takes the loops' rule, which still refuses a stop at the end |
+| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route or loop from a moon that ends at a station, on the ground or at moons of the target BUILT the same day, its own lanes owed |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
-| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there (part C, 2026-12-24); stations and moons still wait there |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to Laythe, Vall or Tylo arrives when that moon has come round (part C, 2026-12-24); stations and the other moons still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`), nothing calls them yet; the unit is next, on the table and list of step 4 |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
@@ -169,7 +169,9 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
 1. Waits between planets in the ruled order: turn, laps in a flown orbit, aim the arrival, the edge
    last. This takes in commits 5 and 6 of `plan-one-wait-schedule.md` (rows R7 and S6). S6 is only the
    mapping from a mission to `WaitPlanInput`; `WaitPlan.cs` and `WaitPlanSolver.cs` are reused, there
-   is no second search. Commit 6 needs a recorded planet trip with a docked stop (T5.0d).
+   is no second search. Commit 6 needs a recorded planet trip with a docked stop (T5.0d; since
+   2026-12-24 `duna-two-stations-recorded`, which has two, and `duna-station-ike-recorded`, which goes on
+   to Ike and as a loop misses it by 1.2 to 6.1 spheres).
    A direct landing that cannot be aimed for its ground (Moho, costly windows) does not wait at the edge:
    the recorded way in is turned until it ends at its landing place, "basically identical to how it was
    recorded, but rotated to align" (owner, 2026-12-23 21:15Z). `OrbitArrivalTurn.SolveShell` already aims
@@ -192,8 +194,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    (`kerbin-mun-landing` in `ForgedMatrixTests`): `LandingAfterLaps` moves landings on the planet only.
 4. Shorter waits, one lap for every kind: whole turns round the Sun left out
    (`plan-reaim-two-arc-trips.md` step 5, lane on `moho2-landing-stock`), and waits round one planet.
-5. Landings at the other planet for flights that leave a moon (`plan-reaim-moon-launch.md`; its
-   section 10 is the route half: `RouteLoopClock`, `RouteOrchestrator.ReconcileCursorClock`).
+5. ~~Landings, stations and moons at the other planet for flights that leave a moon.~~ Built 2026-12-24
+   (`plan-reaim-moon-launch.md` section 15); a recorded flight of that shape and its lanes are owed.
 6. Docked stays in orbit cut to the station's lap in every shape, not only the round trip and A to B
    to C (T3.3), and a lane for a ground stop before a flight to orbit (its fixture is not recorded).
 7. The rest of a launch that fits its station within seconds, loops and routes: up to about 10 s late, so the
@@ -248,7 +250,7 @@ Lanes, each after the step it proves:
   twin. After steps 3 and 4 (T5.7a has IR-16 on today's windows, authored 2026-12-24). T5.8: a linked pair that takes turns
   (IR-16 too, two routes from Kerbin; a pair there and back needs a recording).
 - T5.9: route lanes on the modded installs. T5.10: Rewind and Re-Fly through a running orbital route
-  (LSD-20 and LSD-21, authored 2026-12-24). LSD-22, authored the same day: the third and fourth
+  (LSD-20 and LSD-21, both green 2026-12-24). LSD-22, green the same day: the third and fourth
   delivery of one orbital route, its station moved, under one long warp.
 - T5.14: GUI-26 and V18M. T5.15: a live claw route, `ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
   `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`.

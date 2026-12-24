@@ -36,6 +36,9 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Preset, host save, and whether the lane runs it as a route.</summary>
         public static IEnumerable<object[]> Lanes()
         {
+            // No lane yet: a base on the ground, as a loop and as a route.
+            yield return new object[] { "forged-kerbin-ground-minmus-base", "pad-runway-pair", false };
+            yield return new object[] { "forged-kerbin-ground-minmus-base", "pad-runway-pair", true };
             string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios");
             foreach (string file in Directory.GetFiles(folder, "*.toml").OrderBy(f => f, StringComparer.Ordinal))
             {
@@ -61,7 +64,7 @@ namespace Parsek.Tests.LoopRules
                 Assert.NotEmpty(f.Stations);
                 string staged = ForgedSave.SetStage(both, f, f.StartUT);
                 Assert.Equal(ForgedSave.SetStage(host, f, f.StartUT), staged);
-                Assert.Contains("Forged Station", staged);
+                Assert.Contains("name = Forged ", staged);
                 Assert.DoesNotContain("\r", staged);
             }
         }

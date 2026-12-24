@@ -325,7 +325,10 @@ namespace Parsek.Tests
             string source = ReadParsekSource("Ghost/GhostMapPresence.StateVectors.cs");
             string body = source.Substring(source.IndexOf("void ForceImmediateIconDrive(", StringComparison.Ordinal));
             int drop = body.IndexOf("DropStockConicSeedOfEarlierFrame(", StringComparison.Ordinal);
-            Assert.InRange(drop, 1, body.IndexOf("orbitDriver.updateFromParameters();", StringComparison.Ordinal));
+            // The orbit applied is put back in between: the refresh drove it off with the old seed.
+            int seed = body.IndexOf("SeedOrbitOnLiveClock(", StringComparison.Ordinal);
+            Assert.InRange(drop, 1, seed);
+            Assert.InRange(seed, drop, body.IndexOf("orbitDriver.updateFromParameters();", StringComparison.Ordinal));
         }
 
         // ---- helpers (mirror GhostOrbitLineCascadeDeleteGateTests) ----

@@ -45,6 +45,9 @@ namespace Parsek.Reaim
             if ((plan.MoonTurnAxis != null || exitFixed) && schedule.MoonLaunch != null)
                 plan.MoonStandsDegrees = 360.0
                     * ((departureUT - schedule.FirstDepartureUT) / schedule.MoonLaunch.MoonPeriodSeconds % 1.0);
+            // The wait at the target that goes with this departure, as window 0 of the trial reads it.
+            plan.LandingHold = plan.LandingHold.ArrivingLater(departureUT - schedule.FirstDepartureUT);
+            plan.LandingHold.WindowOffsetSeconds = null;
             var answer = new MoonTurnAnswer();
             try
             {
@@ -91,21 +94,12 @@ namespace Parsek.Reaim
                     return MoonTurnNoBodies;
                 }
                 Vector3d at = moon.orbit.getRelativePositionAtUT(exitUT);
-                double Miss(Vector3d about)
-                {
-                    double worst = 0.0;
-                    for (int step = 1; step <= 12; step++)
-                    {
-                        Vector3d there = moon.orbit.getRelativePositionAtUT(exitUT + step / 12.0 * periodSeconds);
-                        worst = Math.Max(worst,
-                            (TrajectoryMath.AxisTurn.About(about, step * 30.0).Rotate(at) - there).magnitude);
-                    }
-                    return worst;
-                }
-                if (OrbitArrivalTurn.EndpointWithinTolerance(Miss(new Vector3d(0.0, 0.0, 1.0)), moon.sphereOfInfluence))
+                if (OrbitArrivalTurn.EndpointWithinTolerance(
+                        WorstMiss(moon, exitUT, periodSeconds, Pole), moon.sphereOfInfluence))
                     return null;
                 // In the frame the positions are read in, which only this check uses.
-                double miss = Miss(Vector3d.Cross(at, moon.orbit.getRelativePositionAtUT(exitUT + 0.25 * periodSeconds)).normalized);
+                double miss = WorstMiss(moon, exitUT, periodSeconds,
+                    Vector3d.Cross(at, moon.orbit.getRelativePositionAtUT(exitUT + 0.25 * periodSeconds)).normalized);
                 if (OrbitArrivalTurn.EndpointWithinTolerance(miss, moon.sphereOfInfluence))
                 {
                     axis = new LaunchTurnAxis(
@@ -120,6 +114,42 @@ namespace Parsek.Reaim
             {
                 detail = ex.GetType().Name;
                 return MoonTurnNoBodies;
+            }
+        }
+
+        private static readonly Vector3d Pole = new Vector3d(0.0, 0.0, 1.0);
+
+        // How far a body strays from where turning its place at fromUT about an axis puts it, at worst over
+        // twelve steps of its orbit.
+        private static double WorstMiss(CelestialBody moon, double fromUT, double periodSeconds, Vector3d about)
+        {
+            Vector3d at = moon.orbit.getRelativePositionAtUT(fromUT);
+            double worst = 0.0;
+            for (int step = 1; step <= 12; step++)
+            {
+                Vector3d there = moon.orbit.getRelativePositionAtUT(fromUT + step / 12.0 * periodSeconds);
+                worst = Math.Max(worst,
+                    (TrajectoryMath.AxisTurn.About(about, step * 30.0).Rotate(at) - there).magnitude);
+            }
+            return worst;
+        }
+
+        /// <summary>
+        /// How far, as a share of its sphere of influence, <paramref name="moonName"/> strays from where a turn
+        /// about its planet's pole puts it, from its place at <paramref name="fromUT"/> on; NaN when its orbit
+        /// cannot be read. Never throws.
+        /// </summary>
+        internal static double MoonOffPoleTurn(string moonName, double fromUT, double periodSeconds)
+        {
+            try
+            {
+                CelestialBody moon = FindBody(moonName);
+                return moon == null || moon.orbit == null
+                    ? double.NaN : WorstMiss(moon, fromUT, periodSeconds, Pole) / moon.sphereOfInfluence;
+            }
+            catch (Exception)
+            {
+                return double.NaN;
             }
         }
 

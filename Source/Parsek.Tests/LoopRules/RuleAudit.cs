@@ -539,10 +539,29 @@ namespace Parsek.Tests.LoopRules
                     if (from + 1.5 * flight * n / GridPerLaunch < to)
                         grid.Add(from + 1.5 * flight * n / GridPerLaunch);
                 }
-                foreach (double live in grid)
-                    Refine(cycle, track, track[track.Count - 1], At(cycle, live));
+                Follow();
+                // A recording that starts after a hole in the flight can be shown and over between two instants of the grid.
+                bool more = false;
+                foreach ((int m, double start, double end) in line.Where(l => track.All(s => !s.Any || s.Member != l.Member)))
+                {
+                    Shown before = track.LastOrDefault(s => s.Any && s.ReplayUT < start);
+                    double live = before.Live + 0.5 * (start + end) - before.ReplayUT;
+                    if (before.Any && live < to && At(cycle, live).Member == m)
+                        more |= grid.Add(live);
+                }
+                if (more)
+                {
+                    track.RemoveRange(1, track.Count - 1);
+                    Follow();
+                }
                 LookBetween(cycle, track);
                 return track;
+
+                void Follow()
+                {
+                    foreach (double live in grid)
+                        Refine(cycle, track, track[track.Count - 1], At(cycle, live));
+                }
             }
 
             // A recording shorter than the grid that comes after a hidden docked stretch falls between two instants that both

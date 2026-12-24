@@ -195,10 +195,10 @@ namespace Parsek
         public LoopPathTurn PathTurn;
         /// <summary><see cref="LoopTurnBackBodies.ConicsTurnFromUT"/> of the placement.</summary>
         public double? ConicsTurnFromUT;
-        /// <summary>The body whose conics the placement's trajectory hands out already turned (a
+        /// <summary>The bodies whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
-        /// ground launch waits round); null for every other placement.</summary>
-        public string TurnedConicBody;
+        /// ground launch waits round); none for every other placement.</summary>
+        public TurnedBodies TurnedConicBodies;
         /// <summary>The window's turn at the drawn time (<see cref="LaunchCutClock.TurnAt"/>): a moon
         /// launch's up to the planet's edge, an orbit arrival's from the target's edge on; null for every
         /// other placement.</summary>
@@ -216,9 +216,9 @@ namespace Parsek
         {
             LoopTurnBack turned = this;
             turned.LaunchTurn = clock?.TurnAt(drawnUT);
-            // A turned later piece hands out its samples at the target turned already.
-            if (turned.LaunchTurn != null && turned.LaunchTurn.IsArrival
-                && turned.LaunchTurn.IsAt(TurnedConicBody))
+            // A later piece turned to a parked ship hands out its samples at the target turned already.
+            if (turned.LaunchTurn != null && turned.LaunchTurn.PiecesTurnTheirSamples
+                && turned.LaunchTurn.IsAt(TurnedConicBodies.Planet))
                 turned.LaunchTurn = null;
             turned.DrawnUT = drawnUT;
             return turned;

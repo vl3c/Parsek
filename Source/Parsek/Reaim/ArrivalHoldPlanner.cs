@@ -17,7 +17,7 @@ namespace Parsek.Reaim
     // station-bearing duals (station+moon, a moon-orbiting station) still fail closed upstream in the
     // extractor. Pure; no Unity. See docs/dev/design-mission-phasing-alignment.md section 6 (D8) and
     // docs/dev/plans/mission-station-arrival-hold.md.
-    internal static class ArrivalHoldPlanner
+    internal static partial class ArrivalHoldPlanner
     {
         // Windows the joint solve scans for the pick. With a feasible lattice every window admits an
         // in-tolerance joint arrival (the lattice run-length bound is window-independent), so the pick
@@ -49,6 +49,7 @@ namespace Parsek.Reaim
             public bool Applied;
             public bool IsStationHold;          // true when AlignPeriodSeconds is the station period
             public uint AlignAnchorPid;         // the station's anchor vessel pid (logging); 0 for rotation
+            public bool IsStationOnlyFallback;  // the ground under a landing after the dock is left out: no wait suits both
             public string AmberReason;          // D8 fail-closed surface (UI arrival amber); null when none
 
             // JOINT hold (D8 landing+station, the post-M4c SolveArrivalWindow wiring). When
@@ -316,6 +317,29 @@ namespace Parsek.Reaim
                 && (!destSet.HasLandingRotation || mode == TransitedBodyRotationMode.Drop);
         }
 
+        // The wait for the station alone, on the destination's own station period. Not applied, with 0 s, when the
+        // station is in place on arrival.
+        private static ArrivalHoldResult StationHoldFor(
+            in DestinationConstraintExtractor.DestinationConstraintSet destSet,
+            double recordedArrivalUT, double phaseAnchorUT, double spanStartUT,
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts)
+        {
+            double wait = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
+                StationHoldReferenceUT(destSet, recordedArrivalUT),
+                phaseAnchorUT + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT),
+                destSet.StationPeriodSeconds);
+            ArrivalHoldResult hold = ArrivalHoldResult.None;
+            hold.HoldAtUT = recordedArrivalUT;
+            hold.AlignPeriodSeconds = destSet.StationPeriodSeconds;
+            hold.IsStationHold = true;
+            hold.AlignAnchorPid = destSet.StationAnchorPid;
+            if (!(wait > 0.0) || double.IsInfinity(wait))
+                return hold;
+            hold.HoldSeconds = wait;
+            hold.Applied = true;
+            return hold;
+        }
+
         /// <summary>
         /// The JOINT arrival hold for the D8 landing+station dual (the post-M4c SolveArrivalWindow
         /// wiring). Model: the per-loop hold snaps the arrival FORWARD onto the STATION lattice (the
@@ -328,8 +352,8 @@ namespace Parsek.Reaim
         /// hold-aware <see cref="DestinationArrivalSolver.SolveArrivalWindow"/> pick to land within
         /// tolerance in the window horizon AND the lattice feasibility scan
         /// (<see cref="DestinationArrivalSolver.PlanJointHoldLattice"/>, the all-loops run-length
-        /// guarantee) to pass; any miss fails closed to faithful with an amber reason naming the
-        /// tolerance miss - never a silent partial alignment. Under Drop the solver's own filter
+        /// guarantee) to pass; any miss keeps the plain station hold, with an amber reason that says the
+        /// landing site is not in place and why - never a silent partial alignment. Under Drop the solver's own filter
         /// removes the rotation constraint (the sanctioned mode-aware resolution of the M4c
         /// deferral), so the dual degrades to the plain station hold; a tidally-degenerate pair
         /// (T_station ~= T_rot) collapses the same way because aligning one aligns the other. Pure.
@@ -407,19 +431,10 @@ namespace Parsek.Reaim
                 <= DestinationArrivalSolver.PeriodEqualityRelTolerance * System.Math.Max(1.0, tSta);
             if (rotationDropped || tidal)
             {
-                double wSta = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
-                    StationHoldReferenceUT(destSet, recordedArrivalUT),
-                    phaseAnchorUT + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT),
-                    tSta);
-                if (!(wSta > 0.0) || double.IsInfinity(wSta))
+                ArrivalHoldResult degen = StationHoldFor(
+                    destSet, recordedArrivalUT, phaseAnchorUT, spanStartUT, loiterCuts);
+                if (!degen.Applied)
                     return ArrivalHoldResult.None; // already aligned or degenerate: no hold
-                ArrivalHoldResult degen = ArrivalHoldResult.None;
-                degen.HoldSeconds = wSta;
-                degen.HoldAtUT = recordedArrivalUT;
-                degen.AlignPeriodSeconds = tSta;
-                degen.Applied = true;
-                degen.IsStationHold = true;
-                degen.AlignAnchorPid = destSet.StationAnchorPid;
                 if (!MissionPeriodicity.SuppressLogging)
                 {
                     ParsekLog.Verbose("ReaimArrival",
@@ -428,6 +443,24 @@ namespace Parsek.Reaim
                         " Tsta=" + tSta.ToString("R", ic) + "s Trot=" + tRot.ToString("R", ic) + "s");
                 }
                 return degen;
+            }
+
+            // No wait suits both: the station counts more than the ground under the landing, which is drawn
+            // over its own site either way. Without it the ship docks where the station is not.
+            ArrivalHoldResult StationOnly(string reason)
+            {
+                ArrivalHoldResult dockOnly = StationHoldFor(
+                    destSet, recordedArrivalUT, phaseAnchorUT, spanStartUT, loiterCuts);
+                // Lined up on the first run already: a whole period stands for no wait, so later runs still get theirs.
+                if (!dockOnly.Applied && dockOnly.HoldSeconds == 0.0)
+                {
+                    dockOnly.HoldSeconds = tSta;
+                    dockOnly.Applied = true;
+                }
+                dockOnly.IsStationOnlyFallback = true;
+                dockOnly.AmberReason = "landing rotation + station rendezvous at '" + (targetBody ?? "?") +
+                    "': the station is in place, the landing site is not: " + reason;
+                return dockOnly;
             }
 
             // Whole-period budget: the constant cap, clamped down by the loop slack the builder
@@ -441,10 +474,13 @@ namespace Parsek.Reaim
                 if (slackPeriods < maxWhole)
                     maxWhole = (int)System.Math.Max(0, slackPeriods);
             }
-            if (maxWhole <= 0)
+            if (maxWhole <= 0 && !(loopSlackSeconds >= tSta))
                 return ArrivalHoldResult.NoneWithAmber(
                     "landing rotation + station rendezvous at '" + (targetBody ?? "?") +
-                    "': loop slack " + (double.IsNaN(loopSlackSeconds) ? "unknown" : loopSlackSeconds.ToString("F0", ic) + "s") +
+                    "': loop slack " + loopSlackSeconds.ToString("F0", ic) + "s leaves no room to wait for the station");
+            if (maxWhole <= 0)
+                return StationOnly(
+                    "loop slack " + loopSlackSeconds.ToString("F0", ic) + "s" +
                     " leaves no whole-station-period joint hold budget");
 
             // The rotation tolerance: the same mode-aware band the same-parent schedule uses
@@ -473,23 +509,21 @@ namespace Parsek.Reaim
                 DestinationArrivalSolver.PlanJointHoldLattice(tSta, tRot, tolRot, maxWhole);
             if (!lattice.Feasible)
             {
-                return ArrivalHoldResult.NoneWithAmber(
-                    "landing rotation + station rendezvous at '" + (targetBody ?? "?") +
-                    "': joint arrival alignment misses tolerance - the station/rotation lattice " +
+                return StationOnly(
+                    "joint arrival alignment misses tolerance - the station/rotation lattice " +
                     "needs " + lattice.WorstMissRun.ToString(ic) + " whole station periods to reach " +
                     "the " + tolRot.ToString("F0", ic) + "s rotation tolerance (budget " +
-                    maxWhole.ToString(ic) + "); faithful");
+                    maxWhole.ToString(ic) + ")");
             }
             if (!solve.WithinTolerance)
             {
                 // Defensive: with a feasible lattice every window passes, so this fires only on a
                 // degenerate window spacing (e.g. a caller that did not supply the synodic period).
-                return ArrivalHoldResult.NoneWithAmber(
-                    "landing rotation + station rendezvous at '" + (targetBody ?? "?") +
-                    "': joint arrival window solve declined (method=" + solve.Method +
+                return StationOnly(
+                    "joint arrival window solve declined (method=" + solve.Method +
                     " residual=" + solve.ResidualSeconds.ToString("F0", ic) + "s vs rotation tolerance " +
                     tolRot.ToString("F0", ic) + "s over " +
-                    JointSolveLookaheadWindows.ToString(ic) + " windows); faithful");
+                    JointSolveLookaheadWindows.ToString(ic) + " windows)");
             }
 
             // ENGAGE. The base hold is the station-lattice snap for the FIRST loop; the clock's
@@ -535,7 +569,8 @@ namespace Parsek.Reaim
         /// equals its orbital period and collapses for free - design D3). Engage requires the scan
         /// to accept within the slack-clamped anchor budget AND the hold-aware
         /// <see cref="DestinationArrivalSolver.SolveArrivalWindow"/> pick (holdAlignPeriodSeconds =
-        /// T_config) to land window k=1 within tolerance; ANY miss fails closed to faithful with an
+        /// T_config) to land window k=1 within tolerance. A miss with the moons' landing rotations in it
+        /// is tried again for the moons' places alone, and says so; any other miss fails closed with an
         /// amber reason naming the shape, periods and residuals - the pre-M-MIS-6 silent Jool-class
         /// decline is gone (design D4/D6, never silent). On engage the clock runs the SHIPPED
         /// single-period per-loop hold with AlignPeriodSeconds = T_config (design D8, zero clock
@@ -543,6 +578,37 @@ namespace Parsek.Reaim
         /// section 2) is counted and logged, reporting only. Pure.
         /// </summary>
         internal static ArrivalHoldResult ComputeMultiMoonConfigHold(
+            DestinationConstraintExtractor.DestinationConstraintSet destSet,
+            string targetBody,
+            double recordedArrivalUT,
+            TransitedBodyRotationMode mode,
+            double phaseAnchorUT,
+            double spanStartUT,
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts,
+            IBodyInfo bodyInfo,
+            double windowSpacingSeconds,
+            string launchBodyName,
+            double loopSlackSeconds)
+        {
+            ArrivalHoldResult whole = Hold(destSet);
+            if (whole.Applied || destSet.MoonRotations == null || destSet.MoonRotations.Count == 0)
+                return whole;
+            // A moon whose day does not fit its month (Gilly) cannot have its place and its ground right at
+            // once. The place counts more: without it the ship circles a moon that is not there.
+            destSet.MoonRotations = null;
+            ArrivalHoldResult placesOnly = Hold(destSet);
+            if (!placesOnly.Applied)
+                return whole;
+            placesOnly.AmberReason = "the moon is in place on arrival, its landing site is not: " + whole.AmberReason;
+            return placesOnly;
+
+            ArrivalHoldResult Hold(DestinationConstraintExtractor.DestinationConstraintSet set)
+                => ConfigHoldFor(
+                    set, targetBody, recordedArrivalUT, mode, phaseAnchorUT, spanStartUT, loiterCuts, bodyInfo,
+                    windowSpacingSeconds, launchBodyName, loopSlackSeconds);
+        }
+
+        private static ArrivalHoldResult ConfigHoldFor(
             DestinationConstraintExtractor.DestinationConstraintSet destSet,
             string targetBody,
             double recordedArrivalUT,
@@ -629,8 +695,13 @@ namespace Parsek.Reaim
             MissionPeriodicity.TryFindNextScheduleK(
                 pAnchor, otherPeriods, otherTolerances, 1, maxK,
                 out long foundK, out double scanResidual, out bool scanWithin);
+            double liveEntryUT = phaseAnchorUT
+                + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT);
             if (!scanWithin)
             {
+                if (TryComputeTwoPeriodMoonHold(participants, tolerances, anchorIdx, maxK, recordedArrivalUT,
+                        liveEntryUT, destSet.ConstrainedMoonCount, out ArrivalHoldResult perLaunch))
+                    return perLaunch;
                 return ArrivalHoldResult.NoneWithAmber(
                     shape + ": joint configuration (" + DescribeParticipants(participants) +
                     ") does not recur within tolerance in k*P_anchor (anchor '" +
@@ -651,6 +722,9 @@ namespace Parsek.Reaim
                     holdAlignPeriodSeconds: tConfig, maxWholeHoldPeriods: 0);
             if (!solve.WithinTolerance || solve.ChosenWindowK != 1)
             {
+                if (TryComputeTwoPeriodMoonHold(participants, tolerances, anchorIdx, maxK, recordedArrivalUT,
+                        liveEntryUT, destSet.ConstrainedMoonCount, out ArrivalHoldResult perLaunch))
+                    return perLaunch;
                 return ArrivalHoldResult.NoneWithAmber(
                     shape + ": configuration window solve declined (method=" + solve.Method +
                     " k=" + solve.ChosenWindowK.ToString(ic) +
@@ -669,8 +743,6 @@ namespace Parsek.Reaim
             // ENGAGE. A zero base hold (entry already configuration-aligned) substitutes one full
             // T_config to keep the clock's hold>0 gate engaged (the shipped joint-hold trick; the
             // per-loop formula mods it back to the true zero base, no spurious dead time).
-            double liveEntryUT = phaseAnchorUT
-                + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT);
             double w0 = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
                 recordedArrivalUT, liveEntryUT, tConfig);
             if (!(w0 > 0.0) || double.IsInfinity(w0))

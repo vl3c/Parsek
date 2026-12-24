@@ -174,16 +174,19 @@ namespace Parsek.Tests
         {
             Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long _));
             IReadOnlyList<OrbitSegment> segs = Drawn(rec, cycle);
-            OrbitSegment leg = segs.Where(s => s.startUT <= head + 1.0).OrderByDescending(s => s.startUT).FirstOrDefault();
+            // While the clock stands and the ship flies on to an arrival that is late, the map shows the ship ahead of the head,
+            // on the leg before the edge.
+            double lead = GhostPlaybackLogic.ComputeUnitLoopFrame(Unit, live).CoastLeadSeconds;
+            OrbitSegment leg = segs.Where(s => s.startUT <= head + (lead > 0.0 ? 0.0 : 1.0)).OrderByDescending(s => s.startUT).FirstOrDefault();
             if (leg.bodyName == null)
                 leg = segs[0];
             OrbitSegment drawn = leg;
-            drawn.epoch += live - head;
-            census.Observe(new SeamCrossingTracker.Sample
+            drawn.epoch += live - head - lead;
+            census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
             {
-                Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head, Shift = live - head,
+                Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
                 Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = rec.OrbitSegments,
-            }, found);
+            }, Unit, live), found);
         }
 
         internal SeamCrossingTracker NewCensus() => new SeamCrossingTracker(new Geometry(this));

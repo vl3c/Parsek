@@ -1024,6 +1024,21 @@ or `TracedPathTreatment`.
   such a vessel hid its line (`past-body-frame-end`) and icon (`past-window`) for the whole
   wait (todo FAR-WATCH-PENDING-END-SPAWN-NO-MAP-LINE).
 
+### `GhostMapPresence.ForceImmediateIconDrive`: a placement is on the live clock (2026-12-24)
+
+- A placement of an orbit segment on a map vessel, new or kept from the last launch, ends in
+  one drive before the frame is drawn (five call sites; a chain repoint, an overlap copy and a plain
+  refresh go through `ApplyOrbitToVessel` alone). For a loop-shifted ghost it seeds the segment just applied the
+  way the Director does (`SeedOrbitOnLiveClock`: the shift in the epoch, driven at the live clock).
+  It is not written to `seedByPid`: a ghost the Director hides or traces that frame must not read as
+  Director-driven.
+- An orbit says which clock it is on by its own epoch: `ghostOrbitLiveClockEpoch` holds the epoch it
+  was given with the shift in it, and the entry counts only while the orbit still carries that value
+  (`IsOrbitOnLiveClock`). The icon drive without a fresh seed, the arc clip and the probe's fallback
+  clock read it. A refresh (`ApplyOrbitToVessel`) stores the recorded epoch: loop time again.
+- Whoever puts a shifted epoch on a ghost's orbit marks it (`MarkOrbitOnLiveClock`); without the mark
+  the next unseeded drive takes the shift off twice (todo GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN).
+
 ### `Patches/GhostOrbitLinePatch.cs`: the icon is placed before it is shown (2026-11-24)
 
 - Two clocks: `GhostOrbitIconDrivePatch` runs once per FixedUpdate (stock
