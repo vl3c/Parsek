@@ -203,12 +203,13 @@ namespace Parsek.Tests
         [Fact]
         public void AWindowSolvedForThePlanetAlone_IsNotTheOneForItsMoon()
         {
-            var plan = new ReaimMissionPlan { Supported = true, LaunchBody = "Kerbin", TargetBody = "Jool", CommonAncestor = "Sun", LandingTurnEligible = true };
+            var plan = new ReaimMissionPlan { Supported = true, LaunchBody = "Kerbin", TargetBody = "Jool", CommonAncestor = "Sun", LandingTurnEligible = true, RecordedArrivalUT = Arr };
+            var schedule = new ReaimWindowPlanner.ReaimWindowSchedule { Valid = true };
             ReaimMissionPlan moon = plan;
             moon.ArrivalMoon = "Laythe";
             var member = new List<OrbitSegment> { On("Sun", 0.0, Arr) };
-            Assert.NotEqual(ReaimMemberKey.Compute("ship", member, plan, default(ReaimWindowPlanner.ReaimWindowSchedule)).Digest,
-                ReaimMemberKey.Compute("ship", member, moon, default(ReaimWindowPlanner.ReaimWindowSchedule)).Digest);
+            Assert.NotEqual(ReaimMemberKey.Compute("ship", member, plan, schedule).Digest,
+                ReaimMemberKey.Compute("ship", member, moon, schedule).Digest);
             Assert.True(moon.ArrivalBodies.Covers("Laythe") && !plan.ArrivalBodies.Covers("Laythe"));
         }
     }

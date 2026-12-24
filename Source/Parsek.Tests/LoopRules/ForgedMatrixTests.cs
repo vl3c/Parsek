@@ -160,7 +160,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-ike-station").Gap(S5Real, Dock(3.6e5), Jump(3.59e5)).Gap(ArrivalTurn, EdgeJump(6.08), Seen(5)),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-duna-orbit-ike").Gap(ArrivalTurn, EdgeJump(1), Seen(5)).Gap(S5Waits, EdgeWait(40900)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-duna-orbit-ike").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tylo-direct-landing").Gap(ArrivalTurn, EdgeJump(1.03)).Gap(S5Waits, EdgeWait(1.48e5)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tylo-direct-landing").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-tylo-direct-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-gilly-direct-landing").Gap(ArrivalTurn, EdgeJump(1), Seen(10)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-gilly-direct-landing").Refused("MissingRouteProof"),
