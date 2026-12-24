@@ -203,10 +203,10 @@ namespace Parsek.Tests
         // === Honest declines ==================================================================
 
         [Fact]
-        public void NonLockedMoonLanding_DeclinesWithAmber_NeverSilent()
+        public void NonLockedMoonLanding_KeepsTheMoonsPlace_WithAmber()
         {
             // A landing on a moon whose spin is incommensurate with its orbit: the scan within
-            // the slack budget cannot line up both, so the trip stays as recorded WITH a reason.
+            // the slack budget cannot line up both, so the ship waits for the moon alone WITH a reason.
             var trip = new List<PhaseConstraint>
             {
                 Orbital("Duna"),
@@ -214,8 +214,10 @@ namespace Parsek.Tests
                 Rotation("Slowmoon", 28255.0),
             };
             var r = Compute(trip, mode: TransitedBodyRotationMode.Tight, loopSlackSeconds: 1.0e6);
-            Assert.False(r.Applied);
-            Assert.NotNull(r.AmberReason);
+            Assert.True(r.Applied);
+            Assert.True(r.IsConfigHold);
+            Assert.Equal(388587.8, r.AlignPeriodSeconds, 6);
+            Assert.StartsWith("the moon is in place on arrival, its landing site is not", r.AmberReason);
             Assert.Contains("1 constrained moon of 'Duna'", r.AmberReason);
         }
 

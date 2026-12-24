@@ -11,13 +11,15 @@ namespace Parsek
         // What a window's turned way in has to cancel: the unit's own clock terms, as the span clock reads
         // them from the unit.
         private static LandingTurnHold.Terms LandingHoldTerms(
-            in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds, bool atAMoon = false)
+            in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds, MoonLaunchTiming moonLaunch,
+            bool atAMoon)
             => new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = hold.HoldSeconds,
                 CadenceSeconds = cadenceSeconds,
                 TargetDaySeconds = hold.AlignPeriodSeconds,
                 IsMoonOrbit = atAMoon,
+                WindowOffsetSeconds = moonLaunch == null ? (Func<long, double>)null : moonLaunch.DepartureOffsetSeconds,
             };
 
         // Whether a hold at the target fits the cadence: room for the longest wait, or, where every launch
@@ -50,14 +52,15 @@ namespace Parsek
         /// slowly turning body, and never of a run that finishes on the earlier rules, whose landings wait.
         /// Changes nothing itself.
         /// </summary>
-        private static bool LandsWithoutWaiting(in LaunchPlanRequest request, bool keepFirstLeg, LaunchPlan launch)
+        private static bool LandsWithoutWaiting(
+            in LaunchPlanRequest request, bool keepFirstLeg, string moonRefusal, LaunchPlan launch)
         {
             if (request.Settings.FollowsEarlierRules || request.ForceFaithful || request.Extraction.Constraints == null || !request.Extraction.Constraints.Exists(c =>
                     c.Kind == ConstraintKind.Rotation && c.PeriodSeconds > LandingTurnHold.SlowTargetDaySeconds))
                 return false;
             LaunchPlan trial = launch.Copy();
             using (ParsekLog.SuppressScope())
-                ApplyReaim(request, keepFirstLeg, false, trial);
+                ApplyReaim(request, keepFirstLeg, moonRefusal, false, trial);
             return trial.Reaim.HasValue && trial.Reaim.Value.LandingHold.EveryWindowTurns;
         }
     }
