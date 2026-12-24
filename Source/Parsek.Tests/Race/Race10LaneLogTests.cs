@@ -60,6 +60,10 @@ namespace Parsek.Tests.Race
                 ToolKind.TestTooling + "/-@61," + ToolKind.CheatTeleport + "/-@61.5");
             Race9LaneLogTests.Line(file, "TestRunner", "RaceFactsInGame", "", ": funds armed=", "1", " uses=",
                 ToolKind.TestTooling + "/-@75," + ToolKind.CheatCurrency + "/funds@75.5");
+            Race9LaneLogTests.Line(file, "TestRunner", "RaceFactsInGame", "", ": switch armed=", "1", " uses=",
+                ToolKind.TestTooling + "/-@81," + ToolKind.CheatOption + "/UnbreakableJoints@81.5");
+            Race9LaneLogTests.Line(file, "TestRunner", "RaceFactsInGame", "", ": progression armed=", "1", " open=", "4", " kept=", "4", " uses=",
+                ToolKind.TestTooling + "/-@90," + ToolKind.DebugAction + "/" + DebugActions.MaxProgression + "@90.5");
             Leftover("destroyed", "1", 1, 0);
             Leftover("unloaded", "1", 0, 0);
         }
@@ -103,7 +107,7 @@ namespace Parsek.Tests.Race
             lane.Status(bob);
             lane.Label("race10-race");
             Batch("SpaceRaceFlight", 1, GameScenes.FLIGHT, Window);
-            Batch("RaceFacts", 4, GameScenes.FLIGHT, Facts);
+            Batch("RaceFacts", 6, GameScenes.FLIGHT, Facts);
             Batch("RaceSitesFlight", 6, GameScenes.FLIGHT, () => Sites(bob.Plan.Link.SiteSlot));
             lane.Label("race10-flown");
             Batch("RaceSitesTrackingStation", 1, GameScenes.TRACKSTATION, () =>
@@ -128,7 +132,7 @@ namespace Parsek.Tests.Race
         {
             string text = Fly();
             string[] required = Patterns("required");
-            Assert.Equal(17, required.Length);
+            Assert.Equal(19, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -137,8 +141,8 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData("the creator's site", " slot=1 session", " slot=0 session")]
         [InlineData("not a test game", "testGame=true name=Bob", "testGame=false name=Bob")]
-        [InlineData("a failed cell", "total=11 passed=11 failed=0", "total=11 passed=10 failed=1")]
-        [InlineData("a cell nobody pinned", "total=5 passed=5", "total=6 passed=6")]
+        [InlineData("a failed cell", "total=13 passed=13 failed=0", "total=13 passed=12 failed=1")]
+        [InlineData("a cell nobody pinned", "total=7 passed=7", "total=8 passed=8")]
         [InlineData("a category that runs nothing", "total=1 passed=1 failed=0 skipped=0", "total=1 passed=0 failed=0 skipped=1")]
         [InlineData("the wrong scene", "scene=TRACKSTATION", "scene=SPACECENTER")]
         [InlineData("skipped: the window", ".*WindowDraws.*", "")]
@@ -147,6 +151,9 @@ namespace Parsek.Tests.Race
         [InlineData("no mark for the test tools", "TestTooling/-@61,", "")]
         [InlineData("no mark for the teleport", "CheatTeleport/-@61.5", "")]
         [InlineData("no mark for cheated funds", ",CheatCurrency/funds@75.5", "")]
+        [InlineData("no mark for a cheat switch", ",CheatOption/UnbreakableJoints@81.5", "")]
+        [InlineData("no mark for Max Progression", ",DebugAction/max-progression@90.5", "")]
+        [InlineData("a milestone of Max Progression not kept", "open=4 kept=4", "open=4 kept=3")]
         [InlineData("a destroyed leftover filed twice", "destroyed=1 ended=0", "destroyed=2 ended=0")]
         [InlineData("a race row for a destroyed leftover", "destroyed=1 ended=0", "destroyed=1 ended=1")]
         [InlineData("an unloaded leftover ends", "(unloaded armed=1 destroyed=0) ended=0", "${1} ended=1")]

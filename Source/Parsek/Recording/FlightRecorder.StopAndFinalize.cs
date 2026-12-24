@@ -209,6 +209,7 @@ namespace Parsek
                 ClearCurrentRecordingAnchor();
             }
 
+            EndToolLooks(stopUT);
             // Disconnect from Harmony patch
             Patches.PhysicsFramePatch.ActiveRecorder = null;
             UnsubscribePartEvents();

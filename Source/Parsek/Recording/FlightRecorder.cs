@@ -1765,6 +1765,7 @@ namespace Parsek
 
             // Focus left the recorded vessel, so stock stops computing its figures.
             EndDeltaVTracking("vessel-switch stop");
+            EndToolLooks(vesselSwitchStopUT);
             Patches.PhysicsFramePatch.ActiveRecorder = null;
             UnsubscribePartEvents();
             IsRecording = false;

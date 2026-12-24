@@ -264,7 +264,7 @@ went.
 | R3E-06 | The capture switch for race-only facts | S | R1-04, R1-08 | - | - | - | no | - | merged #3486 |
 | R3E-07 | The tool-use fact on a recording (A3 data) | S | go | - | - | - | no | - | merged #2661 |
 | R3E-08 | Capture the tools Parsek already detects (A3) | M | R3E-06, R3E-07 | - | - | - | in-game | - | merged #3525 |
-| R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | 1 |
+| R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | 1 (in review, branch `mp/r3e-09-debug-tools`) |
 | R3E-10 | Tools in the standing | S | R3E-04, R3E-07 | - | - | - | no | - | merged #3541 |
 | R3E-11 | Milestone reach rows (A1) and the MILESTONE... | M | R3E-04 | - | - | - | no | - | merged #3541 |
 | R3E-12 | The vessel-ended ledger row type (A2 data) | M | go | - | - | - | no | - | merged #2671 |
@@ -343,11 +343,11 @@ went.
 | R4-12 | Gallery mock states and the census | S | R4-10 | - | - | - | lanes (census) | - | merged #3536 |
 | R4-13 | In-game checks: the ladder against stock, t... | S | R4-02, R4-12 | - | - | - | in-game | R4-12 | merged #3536 |
 | R4-14 | Harness: the board in the two-player lanes | - | dropped: work moved to T-28, T-32 | - | - | - | - | - | - |
-| R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | 2 (part merged #3541; debug completions left, with R3E-09) |
+| R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | 2 (part merged #3541; debug completions in review with R3E-09) |
 | R6-02 | No retakes | M | R6-01, R3E-21 | - | - | r4 Q1 (answered: a) | no | - | merged #3568 |
 | R6-03 | The end date and the final board | M | R6-02, R3E-21 | - | - | - | no | - | merged #3568 |
 | R6-04 | Arrived late | S | R6-03, R3E-19 | - | - | - | no | R4-09 | merged #3574 |
-| R6-05 | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | 3 (part merged #3541, #3582; debug completions left, with R3E-09) |
+| R6-05 | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | 3 (part merged #3541, #3582; debug completions in review with R3E-09) |
 | R6-06 | Missing-parts, newer-version and cannot-be-... | S | R4-10, R1-08, R3E-18, R3W-21 | - | - | - | no | R4-09 | merged #3574 |
 | R6-07 | The window at the end and its header | M | R6-03, R6-05, R6-06 | - | - | - | in-game | - | merged #3568 |
 | R6-08 | End-of-race messages | S | R6-03, R4-07 | - | - | r4 Q3 (answered: a) | no | R6-07 | merged #3568 |
@@ -619,7 +619,7 @@ tasks in order. "The join" is the branch `mp/lead-land-2026-12-23`.
 | Track | Built, to merge first | Free now | Then | PC (a leased copy) |
 |---|---|---|---|---|
 | Sharing | - | R3E-20 | R3E-24 | no |
-| Facts and rules | - | - | R3E-09, then the debug completions of R6-01 and R6-05 | R3E-09 one batch |
+| Facts and rules | R3E-09 with the debug completions of R6-01 and R6-05 | - | R6-11 | R3E-09 one batch |
 | Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, `sync` of T-19 (the join) | T-35, T-36 (their other halves), T-46 | T-53's flights (T-50 is built), T-24, T-26, T-27, T-32, T-33, the rest of T-28 | a flight each; RACE-6, RACE-1 and RACE-9 |
 | Space centers | R1-27 (the join) | - | - | RACE-16, RACE-17 |
 | Board | - | - | T-51 after T-21 | - |
@@ -674,7 +674,7 @@ single-player half on RACE-20 (T-44).
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | RACE-9 with its 21 cells (R1-27's is the last; its split is interim); RACE-20 with `RaceFacts` (R3E-08, R3E-13); H15 with R5-09's |
+| owed by merged tasks | RACE-9 with its 21 cells (R1-27's is the last; its split is interim); H15 with R5-09's |
 | 0 | R1-19, R1-26, R1-27, R4-11 (camera half) |
 | 1 | R3E-09 |
 | 2 | R3E-24 |
@@ -1268,11 +1268,11 @@ and T16 (R6-12).
 | R3E-08 | Capture the tools Parsek already detects (A3) | merged #3525 |
 | R3E-10 | Tools in the standing | merged #3541 |
 | R3E-15 | Disclosure facts | merged #3541, #3582 |
-| R3E-09 | Stock cheat switches and debug actions (A3) | 1 |
+| R3E-09 | Stock cheat switches and debug actions (A3) | 1 (in review, branch `mp/r3e-09-debug-tools`) |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-tree) | 1 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | merged #3582, #3599 |
-| R6-01 | Tool marks | 2 (part merged #3541; debug completions left, with R3E-09) |
-| R6-05 | Disclosure facts | 3 (part merged #3541, #3582; debug completions left, with R3E-09) |
+| R6-01 | Tool marks | 2 (part merged #3541; debug completions in review with R3E-09) |
+| R6-05 | Disclosure facts | 3 (part merged #3541, #3582; debug completions in review with R3E-09) |
 | R6-06 | Missing-parts, newer-version and cannot-be-... | merged #3574 |
 | R6-12 | The parts mark, the save marks and "not sco... | merged #3582 |
 

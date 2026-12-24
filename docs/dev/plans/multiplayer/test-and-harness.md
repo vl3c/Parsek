@@ -1536,7 +1536,7 @@ so it is flown last, and only in such a window (2026-12-22).
   `race`) and has never flown. It was written with no `RunTests` step, because none of its three
   categories existed. R3E-08 added `RaceFacts` (pinned `total=2`, the split loose until the first
   flight; no `batchVacuityOptOut`, since one batch can be pinned as usual); R3E-13 added two
-  cells to it (`total=4`) and the `RaceFactsTrackingStation` step (`total=1`), so the lane now takes
+  cells to it (`total=4`, 6 since R3E-09) and the `RaceFactsTrackingStation` step (`total=1`), so the lane now takes
   the opt-out and requires both batch lines in one pattern; R5-14 adds the last.
 
 ### T-45 Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer`
@@ -2245,7 +2245,7 @@ T-12, T-19) and of every log literal a race lane pins as present or absent,
 | RaceSitesStock | SPACECENTER, single-player save after a race save | SITES-2 | R2-13 |
 | RaceSitesEditor | EDITOR | SITES-3 | R2-14 |
 | RaceExchange | SPACECENTER | RACE-9 | R3E-24 |
-| RaceFacts | FLIGHT | RACE-10; RACE-20 (single-player save) | R3E-08, R3E-13 |
+| RaceFacts | FLIGHT | RACE-10; RACE-20 (single-player save) | R3E-08, R3E-13, R3E-09 |
 | RaceFactsTrackingStation | TRACKSTATION | RACE-11; RACE-20 (single-player save) | R3E-13 |
 | RaceRivalLane | FLIGHT | RACE-10 | R3W |
 | RaceRivalIsolation | FLIGHT | RACE-10 | R3W-30 |
@@ -2298,7 +2298,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 32) |
 | RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
-| RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | unestimated | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
+| RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | 63 s | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
 | RCA-3r, RCB-3r, RCA-3n, RCB-3n, RCB-3f, RCA-3f | T-56 | operator | no (kRPC) | unestimated | Retake by rewind, no retakes, Re-Fly against a rival |
 | RCA-1 to RCA-5, RCB-1 to RCB-5 (the full race) | T-57 | operator | no (kRPC) | 8076 s (2.24 h) on two slots to RCA-5's end, then RCB-5 | Both careers to the Mun under the board oracle |

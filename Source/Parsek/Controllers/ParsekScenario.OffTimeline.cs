@@ -99,6 +99,8 @@ namespace Parsek
                 {
                     string returnSave = OffTimelineMode.ReturnSaveName;
                     stashNode = marked ? node : OffTimelineMode.BuildMarkedNode(node, returnSave, sinceUT);
+                    if (RaceGate.HasRaceMark)
+                        CheatSwitchMemory.Remember();
                     OffTimelineMode.Enter(folder, returnSave, sinceUT, "teleport entry reload");
                     offTimelineEntryRecordings = SafeCommittedRecordingCount();
                     offTimelineEntryTrees = SafeCommittedTreeCount();
@@ -115,6 +117,8 @@ namespace Parsek
                 case OffTimelineLoadDecision.StayOffAnnounce:
                 {
                     OffTimelineMode.TryReadMarker(node, out string returnSave, out double markedSince);
+                    if (RaceGate.HasRaceMark)
+                        CheatSwitchMemory.Remember();
                     OffTimelineMode.Enter(folder, returnSave, markedSince, "marked save loaded");
                     stashNode = node;
                     // Posted once the scene settles (an OnLoad message can land under the loading screen).
@@ -136,9 +140,11 @@ namespace Parsek
                     offTimelineReturnCheckPending = true;
                     // OnAwake skipped its gravity restore while the save was still off.
                     GravityHackDetector.RestoreActiveHack("ParsekScenario.OnLoad(off-timeline-return)");
+                    CheatSwitchMemory.PutBack("off-timeline-return");
                     return false;
                 case OffTimelineLoadDecision.ClearOtherFolder:
                     OffTimelineMode.Clear("a load in save '" + (folder ?? "") + "'");
+                    CheatSwitchMemory.PutBack("other-save-folder");
                     ResetOffTimelineReturnCheck();
                     CheatTeleportTestMode.ClearPending("other-save-folder");
                     return false;

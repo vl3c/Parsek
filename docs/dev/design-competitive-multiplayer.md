@@ -2737,7 +2737,9 @@ when they differ from the race's:
 - **Out of reach of the tool marks** (spike S9, 2026-12-23):
   - a mod that moves a vessel without stock's own teleport methods;
   - a thrown object: only the switch that arms the object thrower is seen;
-  - a switch turned on and off again between two looks, which come once a second.
+  - a switch turned on and off again between two looks, which come once a second;
+  - more than 2000 milestones completed from the debug menu in one save: the rest is on the board, marked by the
+    press itself.
   Not measured yet, so neither proven nor out of reach: the comet tools. The spike's copy of the game
   had no comet page.
 
@@ -3006,8 +3008,8 @@ and progression rules have their own known limits, each a candidate for later ha
 - the drag shape of a part is not compared: KSP keeps it in a file it writes itself
   (`PartDatabase.cfg`), different with ReStock's models, and a player can edit it there;
 - of a planet the terrain, the oceans and the shape of its air above sea level are not compared;
-- a slider of the debug menu's physics screen moved during a flight is seen at the next load only, until
-  the record of tools used covers it (7.12, R3E-09);
+- a slider of the debug menu's physics screen moved while no flight is recorded is seen at the start of the next
+  recording or at the next load; moved during a flight, within a second (7.12);
 - a player with ReStock builds with slightly other attach points and a few more side-mounted engines
   than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped

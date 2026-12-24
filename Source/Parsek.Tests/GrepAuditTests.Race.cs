@@ -1834,6 +1834,8 @@ namespace Parsek.Tests
                 "a load of the race that is loaded has been asked; what Parsek does in it is no matter"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekFlight.cs", "IsRaceActive",
                 "the frame's ghost spawn budget is shared with the rivals only while a race runs; the rivals themselves follow RaceRuntime.Current"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekScenario.OffTimeline.cs", "HasRaceMark",
+                "the cheat switches are kept around the teleport test mode, in which Parsek is inert"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceScenario.cs", "HasRaceMark",
                 "compares the loaded mark with the one decided at the scene request; identity, not activity"),
             new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceCommand.cs", "HasRaceMark",

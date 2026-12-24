@@ -1531,6 +1531,36 @@ reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); th
 commandSeamArmed = "process: the command seam is armed at boot and stays armed until the game quits; the arm of a race save marks the save with it"
 batchTool = "process: the in-game test batch that runs now; its own tests load saves, so a load must not end it"
 batchStillRunning = "process: asks the runner whether that batch still runs; dropped when it answers no"
+contentLook = "process: installed once by the race host at the game's start; asked only while armed"
+
+[[type]]
+name = "Parsek.DebugActions"
+reason = "the buttons of KSP's debug menu as a race flight is marked by them"
+[type.fields]
+ThrowerArmed = "process: KSP's object thrower stays armed through every load until it is disarmed or the game quits"
+HeatOff = "process: KSP's heat switch stays as pressed through every load until it is pressed again; the return from the teleport test mode puts it back"
+running = "scoped: set by Enter in the press patch's Prefix, cleared by Exit in its Finalizer"
+depth = "scoped: raised by Enter, lowered by Exit, in the same Prefix and Finalizer"
+completed = "scoped: counted within one press, zeroed by the next Enter"
+firstIds = "scoped: the ids one press names in its log line, emptied by the next Enter"
+
+[[type]]
+name = "Parsek.CheatSwitchMemory"
+reason = "KSP's cheat switches as they were when the teleport test mode began"
+[type.fields]
+before = "process: taken as the test mode begins and dropped as it ends (the return, another save folder, the main menu), beside OffTimelineMode's state"
+
+[[type]]
+name = "Parsek.Patches.DebugActionPressPatch"
+reason = "which handler of the debug menu is which action"
+[type.fields]
+actions = "process: resolved once as Harmony applies the patches"
+
+[[type]]
+name = "Parsek.ParsekRaceBoot"
+reason = "only the last look at the physics settings is tagged"
+[type.fields]
+settingsSeen = "scene: dropped by the race host's pass after every load, so the first look of a scene reads the whole again"
 
 [[type]]
 name = "Parsek.ParsekTimeFormat"
