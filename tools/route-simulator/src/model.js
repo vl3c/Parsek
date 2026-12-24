@@ -1,62 +1,4 @@
-const TAU = 2 * Math.PI,
-  KD = 21600,
-  KY = 426 * KD;
-// name: [parent, gm, radius m, air m, orbit radius m, longitude at start (deg), sphere of influence m, low height km, middle height km]
-const B = {
-  Sun: [null, 1.1723328e18, 2.616e8, 6e5, 0, 0, 1e13, 1e6, 2.5e6],
-  Moho: ["Sun", 1.6860938e11, 2.5e5, 7e3, 5263138304, 265, 9646663, 30, 200],
-  Eve: ["Sun", 8.1717302e12, 7e5, 9e4, 9832684544, 195, 85109365, 110, 500],
-  Gilly: ["Eve", 8289449.8, 1.3e4, 7e3, 31.5e6, 141.6, 126123, 10, 30],
-  Kerbin: ["Sun", 3.5316e12, 6e5, 7e4, 13599840256, 180, 84159286, 100, 500],
-  Mun: ["Kerbin", 6.5138398e10, 2e5, 8e3, 12e6, 97.4, 2429559, 20, 200],
-  Minmus: ["Kerbin", 1.7658e9, 6e4, 6e3, 47e6, 167.6, 2247428, 15, 60],
-  Duna: ["Sun", 3.0136321e11, 3.2e5, 5e4, 20726155264, 315.5, 47921949, 60, 300],
-  Ike: ["Duna", 1.8568369e10, 1.3e5, 1.3e4, 3.2e6, 97.4, 1049599, 20, 100],
-  Dres: ["Sun", 2.1484489e10, 1.38e5, 6e3, 40839348203, 190, 32832840, 20, 150],
-  Jool: ["Sun", 2.82528e14, 6e6, 2e5, 68773560320, 57.7, 2455985200, 250, 3000],
-  Laythe: ["Jool", 1.962e12, 5e5, 5e4, 27184000, 180, 3723646, 70, 400],
-  Vall: ["Jool", 2.074815e11, 3e5, 8e3, 43152000, 51.6, 2406401, 20, 250],
-  Tylo: ["Jool", 2.82528e12, 6e5, 1.3e4, 68500000, 180, 10856518, 25, 500],
-  Bop: ["Jool", 2.4868349e9, 6.5e4, 2.2e4, 128500000, 86.6, 1221061, 30, 70],
-  Pol: ["Jool", 7.2170208e8, 4.4e4, 5e3, 179890000, 68.6, 1042139, 10, 40],
-  Eeloo: ["Sun", 7.4410815e10, 2.1e5, 4e3, 90118820000, 130, 119082940, 15, 200],
-};
-const NAMES = Object.keys(B),
-  o = (n) => {
-    const b = B[n];
-    return {
-      n,
-      par: b[0],
-      mu: b[1],
-      R: b[2],
-      atm: b[3],
-      a: b[4],
-      l0: (b[5] * TAU) / 360,
-      soi: b[6],
-      lo: b[7],
-      mid: b[8],
-      T: b[0] ? TAU * Math.sqrt(b[4] ** 3 / B[b[0]][1]) : 0,
-    };
-  },
-  O = {};
-NAMES.forEach((n) => (O[n] = o(n)));
-// A station in an orbit round the Sun, between Kerbin and Duna: a body without a pull of its own, which always shows its
-// dock the same way. It is not in NAMES, so no list of planets offers it.
-const DOT = "Sun station";
-O[DOT] = { n: DOT, par: "Sun", mu: 1e3, R: 1, atm: 0, a: 17.2e9, l0: 1, soi: 1e3, lo: 0, mid: 0, T: TAU * Math.sqrt(17.2e9 ** 3 / B.Sun[1]) };
-const the = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "the " + n : n),
-  The = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "The " + n : n);
-const hmin = (n) => Math.ceil(O[n].atm / 1e3 + (O[n].atm > 2e4 ? 10 : 3)),
-  hmax = (n) => {
-    const k = NAMES.filter((m) => O[m].par == n).map((m) => O[m].a);
-    return Math.floor(Math.min(n == "Sun" ? 1e13 : 0.5 * O[n].soi, ...k.map((a) => 0.8 * a)) / 1e3 - O[n].R / 1e3);
-  };
-const per = (mu, a) => TAU * Math.sqrt((a * a * a) / mu),
-  mod = (x, m) => ((x % m) + m) % m,
-  near = (x, m) => {
-    const e = mod(x, m);
-    return e > m / 2 ? e - m : e;
-  };
+// ---- one trip between two places, and the next launch that fits. The bodies: bodies.js
 const TOL = 1 / 120,
   LIM = 0.02;
 // ---- both stations round one body. A, Bo: [lowest, highest] km. The ship leaves A at A's lowest point D and meets B at M,
@@ -136,10 +78,9 @@ function places(c) {
 }
 // la: the laps a place allows, each burn changing the speed by half the limit, on an orbit that stays out of the air. As in
 // the game, a body without air has no lower limit but its ground.
-const AIR = ["Sun", "Eve", "Kerbin", "Duna", "Jool", "Laythe"];
 function reach(c, p) {
   const f = (v) => per(c.mu, 1 / (2 / p.r - (v * v) / c.mu)),
-    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (AIR.includes(c.body) ? c.atm : 0))));
+    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (O[c.body].air ? c.atm : 0))));
   p.la = [f(Math.max(p.lo - c.max / 2, Math.min(low, p.lo))), f(p.hi + c.max / 2)];
   return p;
 }
@@ -239,11 +180,6 @@ function sameExact(c, due, ph) {
   return null;
 }
 // ---- stations round two bodies
-const up = (n) => {
-  const l = [n];
-  while (O[n].par) l.push((n = O[n].par));
-  return l;
-};
 // laps that fill a wait: w = d + j*T seconds, laps between lo and hi seconds long
 function fit(T, lo, hi, d) {
   d = mod(d, T);
@@ -258,14 +194,36 @@ function fit(T, lo, hi, d) {
 // burn at height r to leave (or reach) the frame of `anc` with speed v there
 function burn(b, r, v, anc) {
   if (b == anc) return v;
-  const q = O[b],
-    c = Math.sqrt(q.mu / r);
-  if (q.par != anc) {
-    const p = O[q.par];
-    v = Math.abs(Math.sqrt(v * v + (2 * p.mu) / q.a) - Math.sqrt(p.mu / q.a));
-  }
-  return Math.sqrt(v * v + (2 * q.mu) / r) - c;
+  const { mu } = O[b];
+  v = edge(b, v, anc);
+  return Math.sqrt(v * v + (2 * mu) / r) - Math.sqrt(mu / r);
 }
+// the speed against b at the edge of its space, for a ship that has the speed v against the outermost of the bodies between b
+// and anc: from there down to b, moon by moon
+function edge(b, v, anc) {
+  const { par, a } = O[b];
+  if (par == anc) return v;
+  const u = edge(par, v, anc),
+    { mu } = O[par];
+  return Math.abs(Math.sqrt(u * u + (2 * mu) / a) - Math.sqrt(mu / a));
+}
+// ---- moons that have to be in place at one end of a trip. The path between two planets is aimed at the planet. When the ship
+// starts at its moon, or at a moon of that moon, all of these have to stand to it as in the recorded flight: one clock for
+// each, innermost first. T: how often a moon stands so to the way its own planet moves; p: the first time.
+const clocks = (list, at) =>
+    list.map((m) => {
+      const T = 1 / Math.abs(1 / O[m].T - 1 / O[O[m].par].T);
+      return { m, T, p: mod((at - O[m].l0) / (TAU / O[m].T), T) };
+    }),
+  outer = (C) => C[C.length - 1],
+  // the recorded flight was at the moon at t: from now on in place means as then
+  asThen = (C, t) => C.length > 1 && C.forEach((q) => (q.p = mod(t, q.T))),
+  // t: a moment when the outermost one is in place. The nearest moment when all are: the innermost one exactly, and every one
+  // further out as near as that lets it, half a lap of the one inside it at most.
+  settle = (C, t) => {
+    for (let i = C.length - 2; i >= 0; i--) t += near(C[i].p - t, C[i].T);
+    return t;
+  };
 function cross(b1, h1, b2, h2) {
   const u1 = up(b1),
     u2 = up(b2),
@@ -273,7 +231,9 @@ function cross(b1, h1, b2, h2) {
     k1 = u1[u1.indexOf(anc) - 1] || null,
     k2 = u2[u2.indexOf(anc) - 1] || null,
     g = O[anc];
-  const rA = O[b1].R + h1 * 1e3,
+  const C1 = clocks(u1.slice(0, Math.max(0, u1.indexOf(k1))), 2),
+    C2 = clocks(u2.slice(0, Math.max(0, u2.indexOf(k2))), 4),
+    rA = O[b1].R + h1 * 1e3,
     rB = O[b2].R + h2 * 1e3,
     r1 = k1 ? O[k1].a : rA,
     r2 = k2 ? O[k2].a : rB,
@@ -287,8 +247,12 @@ function cross(b1, h1, b2, h2) {
     h2,
     k1,
     k2,
-    m1: k1 && k1 != b1 ? b1 : null,
-    m2: k2 && k2 != b2 ? b2 : null,
+    m1: C1.length ? b1 : null,
+    m2: C2.length ? b2 : null,
+    C1,
+    C2,
+    M1: C1.length ? outer(C1).T : 0,
+    M2: C2.length ? outer(C2).T : 0,
     rA,
     rB,
     r1,
@@ -302,14 +266,11 @@ function cross(b1, h1, b2, h2) {
     T1: per(g.mu, r1),
     T2: per(g.mu, r2),
   };
-  c.turn = anc == "Sun" || (k1 && k2); // the whole flight is turned to follow the bodies
+  c.turn = !O[anc].par || (k1 && k2); // the whole flight is turned to follow the bodies
   c.syn = 1 / Math.abs(1 / c.T1 - 1 / c.T2);
   const el = (b, r) => per(O[b].mu, (r + 0.8 * O[b].soi) / 2);
   c.la = k1 ? [c.TA, el(b1, rA)] : [Math.min(c.T1, c.Tt), Math.max(c.T1, c.Tt)];
   c.lb = k2 ? [c.TB, el(b2, rB)] : [Math.min(c.T2, c.Tt), Math.max(c.T2, c.Tt)];
-  const rel = (m) => 1 / Math.abs(1 / O[m].T - 1 / O[O[m].par].T);
-  c.M1 = c.m1 ? rel(b1) : 0;
-  c.M2 = c.m2 ? rel(b2) : 0;
   const v = (r) => Math.sqrt(g.mu * (2 / r - 1 / at)),
     vi1 = Math.abs(v(r1) - Math.sqrt(g.mu / r1)),
     vi2 = Math.abs(v(r2) - Math.sqrt(g.mu / r2));
@@ -320,7 +281,21 @@ function cross(b1, h1, b2, h2) {
   c.w2 = TAU / c.T2;
   c.a1 = k1 ? O[k1].l0 : 0;
   c.a2 = k2 ? O[k2].l0 : 2;
-  if (c.turn) {
+  if (c.turn && Math.abs(c.T1 / c.T2 - 1) < STILL) {
+    // two bodies on one orbit never move against each other: the ship can leave at any time, always on the same path, which is
+    // the cheapest one between two places that far apart
+    c.still = true;
+    c.dv = 0;
+    c.tau = c.T1 * TOL;
+    for (let f = 0.1, b = Infinity; f < 1.9; f += 0.005) {
+      const x = trip(c, 0, f * c.T1);
+      if (x < b) [b, c.tau] = [x, f * c.T1];
+    }
+    c.dv = trip(c, 0, c.tau);
+    c.max = LIM * c.dv;
+    c.syn = c.TA;
+    c.W0 = 0;
+  } else if (c.turn) {
     const need = Math.PI - c.w2 * c.tau,
       now = c.a2 - c.a1,
       dw = c.w2 - c.w1;
@@ -329,8 +304,9 @@ function cross(b1, h1, b2, h2) {
     c.W0 = mod((1.1 - c.a2) / c.w2, c.T2) - c.tau; // moon back at its recorded place on arrival
   else c.W0 = mod((1.1 - c.a1) / c.w1, c.T1);
   c.P = c.turn ? c.syn : k2 ? c.T2 : c.T1;
-  c.p1 = c.m1 ? mod((2 - O[b1].l0) / (TAU / O[b1].T), c.M1) : 0;
-  c.p2 = c.m2 ? mod((4 - O[b2].l0) / (TAU / O[b2].T), c.M2) : 0;
+  // where the ship leaves or reaches an orbit round anc, when the moon at the other end has moons to wait for
+  if (!c.turn && c.m2) c.a1 = 1.1 - Math.PI;
+  if (!c.turn && c.m1) c.a2 = 1.1 - Math.PI;
   return c;
 }
 // flight time -> speeds, two points in one plane (universal variables)
@@ -402,91 +378,103 @@ function best(f, x0, w) {
     }
   return [b, fb];
 }
+// the cheapest path of window j that has the moons in place: [extra m/s, arrives, leaves], or nothing when none fits. A new path to
+// another planet is outside the 2% limit. It is the same whoever asks, so it is worked out once.
+function pathOf(c, j) {
+  if (!c.done) c.done = new Map();
+  if (!c.done.has(j)) c.done.set(j, cheapest(c, c.W0 + j * c.P));
+  return c.done.get(j);
+}
+function cheapest(c, W) {
+  if (!c.M1 && !c.M2) return [0, W + c.tau, W];
+  const w = c.syn * 0.2,
+    Gs = [],
+    Es = [],
+    all = [],
+    N = 24,
+    F = W + c.tau,
+    // a moon that is in place less often than a window comes (from a low orbit round the Sun; or a moon that takes a year): then
+    // it decides, and the path starts from the moment when the two ends lie opposite each other
+    slow1 = c.M1 > c.P,
+    slow2 = c.M2 > c.P;
+  if (slow1) Gs.push(settle(c.C1, W - c.P / 2 + mod(outer(c.C1).p - W + c.P / 2, c.M1)));
+  else if (c.M1) {
+    const s = Math.max(c.M1, (2 * w) / N),
+      { p } = outer(c.C1),
+      g0 = W + near(p - W, c.M1);
+    for (let g = W - w + mod(p - (W - w), c.M1); g < W + w; g += Math.max(1, Math.round(s / c.M1)) * c.M1)
+      Gs.push(settle(c.C1, g));
+    for (let i = -3; i <= 3; i++) Gs.push(settle(c.C1, g0 + i * c.M1));
+  }
+  if (c.M2) {
+    const e0 = F + near(outer(c.C2).p - F, c.M2);
+    for (let i = -12; i <= 12; i++) {
+      const e = settle(c.C2, e0 + i * c.M2);
+      if (Math.abs(e - F) < (slow2 ? 0.51 * c.P : 0.35 * c.tau)) Es.push(e);
+    }
+  }
+  const add = (g, e, x) => {
+    x = Math.round(x * 100) / 100;
+    if (x < 1e6) all.push([x, e, g]);
+  };
+  if (c.M1 && c.M2) {
+    for (const g of new Set(Gs)) for (const e of Es) add(g, e, trip(c, g, e));
+  } else if (c.M1)
+    for (const g of new Set(Gs)) {
+      const e0 = g + c.tau + (slow1 ? near(c.a1 + c.w1 * g + Math.PI - c.a2 - c.w2 * (g + c.tau), TAU) / c.w2 : 0),
+        [e, x] = best((e) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), e0, slow1 ? Math.min(0.2 * c.tau, 0.1 * c.T2) : 0.2 * c.tau);
+      add(g, e, x);
+    }
+  else
+    for (const e of Es) {
+      const g0 = slow2 ? W + near((c.a2 + c.w2 * e - Math.PI - c.a1) / c.w1 - W, c.T1) : e - c.tau,
+        [g, x] = best((g) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), g0, slow2 ? Math.min(0.2 * c.tau, 0.1 * c.T1) : 0.2 * c.tau);
+      add(g, e, x);
+    }
+  return all.sort((a, b) => a[0] - b[0] || a[1] - b[1])[0];
+}
 // x: the start and end places when they are not two stations (see route.js)
 function crossGen(c, due, ph, x) {
   x = x || { TA: c.TA, TB: c.TB, s0: 0, e0: ph, up: 0, dn: 0 };
+  const none = { w: 0, n: 0, Tp: 0 };
   let j = Math.max(0, Math.floor((due - c.W0) / c.P));
   for (let z = 0; z < 400; z++, j++) {
-    const W = c.W0 + j * c.P;
-    let G = [];
-    const done = (g, e, q) => {
-      const N = { w: 0, n: 0, Tp: 0 },
-        a = x.TA ? fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0) : N,
-        L = g - x.up - a.w;
-      if (L < due - 1) return null;
-      const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - e) : N;
-      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, ok: true };
-    };
-    if (!c.M1 && !c.M2) {
-      const r = done(W, W + c.tau, 0);
-      if (r) return r;
-      continue;
-    }
-    const w = c.syn * 0.2,
-      Gs = [],
-      Es = [],
-      all = [],
-      N = 24;
-    if (c.M1) {
-      const s = Math.max(c.M1, (2 * w) / N);
-      for (let g = W - w + mod(c.p1 - (W - w), c.M1); g < W + w; g += Math.max(1, Math.round(s / c.M1)) * c.M1)
-        Gs.push(g);
-      const g0 = W + near(c.p1 - W, c.M1);
-      for (let i = -3; i <= 3; i++) Gs.push(g0 + i * c.M1);
-    }
-    const F = W + c.tau;
-    if (c.M2) {
-      const e0 = F + near(c.p2 - F, c.M2);
-      for (let i = -12; i <= 12; i++) {
-        const e = e0 + i * c.M2;
-        if (Math.abs(e - F) < 0.35 * c.tau) Es.push(e);
-      }
-    }
-    const add = (g, e, x) => {
-      x = Math.round(x * 100) / 100;
-      if (x < 1e6) all.push([x, e, g]);
-    };
-    if (c.M1 && c.M2) {
-      for (const g of new Set(Gs)) for (const e of Es) add(g, e, trip(c, g, e));
-    } else if (c.M1)
-      for (const g of new Set(Gs)) {
-        const [e, x] = best((e) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), g + c.tau, 0.2 * c.tau);
-        add(g, e, x);
-      }
-    else
-      for (const e of Es) {
-        const [g, x] = best((g) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), e - c.tau, 0.2 * c.tau);
-        add(g, e, x);
-      }
-    // the cheapest path of this window that has the moons in place: a new path to another planet is outside the 2% limit
-    const q = all.sort((a, b) => a[0] - b[0] || a[1] - b[1])[0],
-      r = q && done(q[2], q[1], q[0]);
-    if (r) return r;
+    const q = pathOf(c, j);
+    if (!q) continue;
+    const [m, E, G] = q,
+      a = x.TA ? fit(x.TA, c.la[0], c.la[1], G - x.up - x.s0) : none,
+      L = G - x.up - a.w;
+    if (L < due - 1) continue;
+    const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - E) : none;
+    return { L, G, E, dock: E + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: m, ok: true };
   }
   return null;
 }
 function crossExact(c, due, ph, maxw = 400) {
-  const tP = c.P * TOL;
+  const tP = c.P * TOL,
+    p1 = c.m1 && outer(c.C1).p,
+    p2 = c.m2 && outer(c.C2).p,
+    inner = (C, t) => C.slice(0, -1).every((q) => Math.abs(near(t - q.p, q.T)) <= q.T * TOL);
   let j = Math.max(0, Math.floor((due - c.W0 - tP) / c.P));
   for (let z = 0; z < maxw; z++, j++) {
     const W = c.W0 + j * c.P,
       a = Math.max(W - tP, due),
       e = W + tP;
     const step = c.m1 ? c.M1 : 1e99;
-    for (let g0 = c.m1 ? a - 2 * c.M1 * TOL + mod(c.p1 - (a - 2 * c.M1 * TOL), c.M1) : 0; g0 < e + c.P; g0 += step) {
+    for (let g0 = c.m1 ? a - 2 * c.M1 * TOL + mod(p1 - (a - 2 * c.M1 * TOL), c.M1) : 0; g0 < e + c.P; g0 += step) {
       const lo = c.m1 ? Math.max(a, g0 - c.M1 * TOL) : a,
         hi = c.m1 ? Math.min(e, g0 + c.M1 * TOL) : e;
       if (c.m1 && g0 - c.M1 * TOL > e) break;
       for (let k = Math.ceil(lo / c.TA); k * c.TA <= hi; k++) {
         const G = k * c.TA,
           E = G + c.tau;
-        if (c.m2 && Math.abs(near(E - c.p2, c.M2)) > c.M2 * TOL) {
-          const s = mod(c.p2 - c.M2 * TOL - E, c.M2);
+        if (c.m2 && Math.abs(near(E - p2, c.M2)) > c.M2 * TOL) {
+          const s = mod(p2 - c.M2 * TOL - E, c.M2);
           if (s > c.TA) k += Math.floor(s / c.TA) - 1;
           continue;
         }
         const x = near(E - ph, c.TB);
-        if (Math.abs(x) <= c.TB * TOL) return { L: G, G, E: E - x, dock: E - x, n: 0, nb: 0, x: 0, ok: true };
+        if (Math.abs(x) <= c.TB * TOL && inner(c.C1, G) && inner(c.C2, E)) return { L: G, G, E: E - x, dock: E - x, n: 0, nb: 0, x: 0, ok: true };
       }
       if (!c.m1) break;
     }
@@ -534,27 +522,3 @@ function mean(c, f, N = 8) {
   const R = chain((d) => f(c, d, c.kind == "same" ? c.tau + 0.37 * c.TB : 0.37 * c.TB), N);
   return R.length < 2 ? Infinity : (R[R.length - 1].dock - R[0].dock) / (R.length - 1);
 }
-// ---- the ground: seconds per turn of each body
-const TROT = {
-  Sun: 432000,
-  Moho: 1210000,
-  Eve: 80500,
-  Gilly: 28255,
-  Kerbin: 21549.425,
-  Mun: 138984.4,
-  Minmus: 40400,
-  Duna: 65517.859,
-  Ike: 65517.862,
-  Dres: 34800,
-  Jool: 36000,
-  Laythe: 52980.88,
-  Vall: 105962.09,
-  Tylo: 211926.36,
-  Bop: 544507.43,
-  Pol: 901902.62,
-  Eeloo: 19460,
-  [DOT]: O[DOT].T,
-};
-const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
-  rot = (b) => (locked(b) ? O[b].T : TROT[b]),
-  hasGround = (b) => b != "Sun" && b != "Jool";
