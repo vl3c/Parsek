@@ -94,7 +94,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToPlanet, Loop, "minmus-kpark-duna-recorded").Meets(),
             Row(Situations.MoonToPlanet, Loop, "minmus-ground-duna-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "duna-ike-recorded").Meets(),
-            Row(Situations.PlanetToFarMoon, Loop, "duna-station-ike-recorded").Gap(S5Waits, EdgeJump(5.58)).Gap(S5Real, EdgeJump(0.98), Seen(35), Jump(1.12e6)).Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToFarMoon, Loop, "duna-station-ike-recorded").Gap(S5Waits, EdgeJump(5.58)).Gap(S5Real, EdgeJump(0.98), Seen(35)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Loop, "ike-station-recorded").Gap(S5Real, Dock(1.01e6), Jump(9.42e5)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Route, "ike-station-recorded").Gap(S5Real, Dock(1.01e6), Jump(9.79e5)).Gap(S5Stay, Wait(49)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Loop, "jool-laythe-recorded").Meets(),
