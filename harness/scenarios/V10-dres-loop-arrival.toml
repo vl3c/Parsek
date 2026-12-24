@@ -418,7 +418,7 @@ required = [
   "xfer-vs-Dres@arrival=0m",
   "xfer-vs-Dres@soi=32832839m \\(SOI=32832840\\)",
   # THE CENSUS PAIR (armed iteration 5): the renderer's own arrival proof.
-  "seam-endpoint summary evaluated=1 outsideSoi=0",
+  "seam-endpoint summary evaluated=[1-9]\\d* outsideSoi=0",
   # NO `line-blink-suppressed` TOKEN since 2026-12-22_2200 (header): the turned ship has no pre-D0
   # window-exit toggle left to suppress. A real line-blink still reds through `allowedAnomalies = []`.
   # Cycle 0 re-aims to a real Dres encounter with no deviation.
@@ -455,10 +455,10 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # The two Sun arcs apart at the bend, or not readable there.
-  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
+  "seam-join pid=\\d+ recId=[0-9a-f]+ cycle=[^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
   # The cohesion fix's decline reason -- if this lane ever sees it, the fix
   # regressed and every measurement above is void.
-  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "departure turn declined: member=[\\w-]+ window=0 ",
   "no member yields a re-aim transfer",
   # The PRE-tilt-retention disposition. `state=declined` at an unreachable plane is

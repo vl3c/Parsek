@@ -126,10 +126,10 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=",
   "FORCED FAITHFUL",
-  "from=Kerbin to=Sun verdict=unmeasured",
-  "from=Kerbin to=Sun verdict=jump [^\\r\\n]*ratio=(?:0\\.0[1-9]|0\\.[1-9]|[1-9])",
-  "cycle=[uo][02] from=Kerbin to=Sun verdict=jump",
-  "from=Sun to=Eeloo verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=unmeasured",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=jump [^\\r\\n]*ratio=(?:0\\.0[1-9]|0\\.[1-9]|[1-9])",
+  "recId=[0-9a-f]+ cycle=[uo][02] from=Kerbin to=Sun verdict=jump",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Sun to=Eeloo verdict=(jump|unmeasured)",
   "reaim window fell back faithful",
 ]
 

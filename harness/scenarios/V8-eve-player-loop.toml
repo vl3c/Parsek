@@ -559,7 +559,7 @@ required  = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # The two Sun arcs apart at the bend, or not readable there.
-  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
+  "seam-join pid=\\d+ recId=[0-9a-f]+ cycle=[^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
   "timejump refused reason=backward-jump",
   # No knob step in this spec, so a faithful-mode fallback would be a silent
   # change of subject (V4's rationale, safe to gate now that iteration 1

@@ -1150,11 +1150,7 @@ namespace Parsek
                     PauseGhostAudioIfMenuOpen(state);
                     justSpawned = true;
                     if (loggedGhostSpawn.Add(recIdx))
-                        ParsekLog.Verbose("KSCGhost",
-                            $"Ghost #{recIdx} \"{rec.VesselName}\" entered range: " +
-                            $"targetUT={targetUT:F1} recUT=[{rec.StartUT:F1},{rec.EndUT:F1}] " +
-                            $"cycle={cycleIndex} loop={rec.LoopPlayback} " +
-                            $"terminal={rec.TerminalStateValue}");
+                        ParsekLog.Verbose("KSCGhost", FormatEnteredRange(recIdx, rec, targetUT, cycleIndex));
                 }
                 else if (!state.ghost.activeSelf && !IsPastKscCullDistance(state.ghost))
                 {

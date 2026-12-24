@@ -791,7 +791,7 @@ required = [
   # SHARED 5 s rate-limit key that this lane's jump 1 primed; the key is now
   # class-split (measured vs skip-only), so a skip-only pass can no longer shadow the
   # measuring one. Reproduced byte-identically on two consecutive runs.
-  "seam-endpoint summary evaluated=1 outsideSoi=0",
+  "seam-endpoint summary evaluated=[1-9]\\d* outsideSoi=0",
   # The classification: cycle 0 re-aims rather than replaying faithfully.
   "ENGAGED re-aim Kerbin->Eeloo via Sun",
   # THE BEND ITSELF (S8), measured in the game as a hand-over between the two Sun arcs: both read at the
@@ -873,8 +873,8 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # The two Sun arcs apart at the bend, or not readable there.
-  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
-  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "seam-join pid=\\d+ recId=[0-9a-f]+ cycle=[^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "departure turn declined: member=[\\w-]+ window=0 ",
   "state=declined reason=unreachable-plane",
 ]

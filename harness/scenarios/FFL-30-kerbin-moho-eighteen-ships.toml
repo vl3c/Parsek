@@ -1,0 +1,135 @@
+schema = 1
+id = "FFL-30-kerbin-moho-eighteen-ships"
+# =====================================================================================
+# A LOOPED FLIGHT FROM KERBIN TO MOHO LEAVES AT EVERY WINDOW: EIGHTEEN SHIPS UNDER WAY AT ONCE, IN EVERY SCENE.
+# AUTHORED 2026-12-24, not flown yet.
+#
+# RULES (docs/dev/route-and-loop-rules.md): one ship at every transfer window, at most 20 of one flight at once. Moho's
+# windows are 2.9 million s apart and the recorded flight took 49.7 million: the most ships any recorded flight sends.
+# Design: docs/dev/plans/plan-ships-at-every-window.md.
+#
+# HOST: `moho2-landing-stock`: the pad, a year of parking orbit, Moho, a landing; 12 rows, so 204 rows of further ships. LP-6
+# flies two launches of the recorded ship and its landing.
+#
+# STOPS: seconds after the recorded ship's launch `StartLoopPlayback` warps to (`${s0.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside a flight or between two windows does. `ReplayLaneSpecTests` flies these
+# steps dry over every ship the real builder makes of this fixture, puts the drawn orbits of each past the real crossing
+# census, runs every log pattern below over the lines the code writes, and prints the new stops when they move.
+#
+# WHAT IT PROVES:
+#   1. The builder sends 18 ships and every scene takes their rows.
+#   2. The first and the last further ship cross Kerbin's edge without a step (`#ship1` in flight, `#ship17` in the
+#      Tracking Station).
+#   3. No frame of ghost playback takes a second or more. READ, not gated: the `Playback frame budget exceeded` lines (over
+#      8 ms) of the four dwells of 30 s; bound them after the first flight.
+# NOT HERE: the arrival. Moho's step of a landing flight there is a known gap (`ArrivalTurn` of the flight matrix, LP-6).
+# A RED MEANS: a further ship drawn by the wrong clock or aim, or the clock of a unit asked again for every row.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LP-6 watches two landings and jumps over the further ships' edges.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x an edge; 30 s a scene, the period of the frame line.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 480 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Loops the recorded landing on Moho (moho2-landing-stock), which now leaves at every window: 18 ships are under way at once in the flight map, the flight view, the Space Center and the Tracking Station, and the first and last cross the edge of Kerbin without a step."
+instanceProfile = "stock-minimal"
+tags = ["FFL-30", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "performance", "seam-census", "ksc-scene", "tracking-station", "kerbin", "moho", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/moho2-landing-stock"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "c173a6905c994264a42b29064bc70996", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "c173a6905c994264a42b29064bc70996" }, label = "s0", expect = "OK", budget = 300 },
+  # Ship 1, Kerbin to Sun: 60 s before the edge, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3154445}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3154457}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3154685}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3154697}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Ship 17 has left the pad and the recorded ship is not at Moho yet: 18 under way. The map, then the ship's own view.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+49615300}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49615330}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49615360}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The same 18 from the Space Center and the Tracking Station. The loads are refused while a recorder runs.
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49615390}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49615420}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # In the Tracking Station: ship 17 over Kerbin's edge.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49847988}", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49848228}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "scene-editor", "scene-ksc", "scene-map", "scene-flight", "scene-ts", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: a loop records nothing, and no row of a further ship is ever saved.
+count = { min = 12, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=c173a6905c994264a42b29064bc70996 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Moho via Sun; ",
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "flies ships=18 one each 1 window\\(s\\) rowsPerShip=12 firstLaunches=\\[",
+  "rows of further ships: 204 after 12 committed, came=204 went=0",
+  "seam-crossing pid=\\d+ recId=[0-9a-f]+#ship1 cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "loadgame complete scene=SPACECENTER save=.* game-loaded=true expected=SpaceCenter",
+  "loadgame trackstation route: booting to TRACKSTATION save=",
+  "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
+  "ParsekTrackingStation initialized: created [1-9][0-9]* ghost vessel\\(s\\)",
+  "loadgame complete scene=TRACKSTATION [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f]+#ship17 cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "reaim window fell back faithful",
+  "keeps ONE ship",
+  "recId=[0-9a-f]+#ship(1|17) cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "Playback frame budget exceeded: [0-9]{4,}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
