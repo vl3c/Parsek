@@ -27,8 +27,20 @@ namespace Parsek
         StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid);
     }
 
-    internal sealed partial class FlightGlobalsBodyInfo : IStationGeometrySource
+    /// <summary>The game's clock for a loop-unit build, beside <see cref="IStationGeometrySource"/>: a launch
+    /// that has left is told from one still to come by it. Not a number when there is no clock.</summary>
+    internal interface ILaunchClock
     {
+        double NowUT { get; }
+    }
+
+    internal sealed partial class FlightGlobalsBodyInfo : IStationGeometrySource, ILaunchClock
+    {
+        public double NowUT => object.ReferenceEquals(Planetarium.fetch, null) ? double.NaN : ReadUniversalTimeCore();
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadUniversalTimeCore() => Planetarium.GetUniversalTime();
+
         public BodyRotation? BodyRotationOf(string bodyName)
         {
             CelestialBody body = Find(bodyName);
@@ -61,6 +73,8 @@ namespace Parsek
                 live = ReadStationOrbitCore(v);
                 live.Match = match;
             }
+            else
+                live.ReadUT = ReadClockCore();
             stationHold.Note(stationIdentities.For(vesselPid, recordedGuid), live);
             return live;
         }
@@ -161,10 +175,15 @@ namespace Parsek
                 VesselName = v.vesselName,
                 OnSurface = MissionPeriodicity.IsSurfaceAnchorSituation(v.LandedOrSplashed, v.situation),
                 Packed = v.packed,
+                ReadUT = Planetarium.GetUniversalTime(),
             };
             ReadOrbitInto(v.orbit, ref live);
             return live;
         }
+
+        // When a station was found gone: a loop finishes its run under way by this clock.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadClockCore() => Planetarium.GetUniversalTime();
 
         // The orbit's elements and the body it is round; left unset for a null orbit.
         [MethodImpl(MethodImplOptions.NoInlining)]

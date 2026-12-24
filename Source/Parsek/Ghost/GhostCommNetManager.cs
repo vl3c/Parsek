@@ -181,6 +181,8 @@ namespace Parsek
                             Exponent = antenna.CommCombinableExponent,
                             SnapshotCanComm = canComm,
                             DeployGated = deployGated,
+                            DeployEventModule = deployGated
+                                ? PartStateSeeder.DeployEventModule(prefab.Modules, mdt.DeployFxModuleIndices[0]) : null,
                             RangeCurve = antenna.CommRangeCurve,
                             ScienceCurve = antenna.CommScienceCurve,
                         });

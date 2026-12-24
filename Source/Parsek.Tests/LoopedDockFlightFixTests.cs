@@ -44,6 +44,9 @@ namespace Parsek.Tests
             MissionPeriodicity.SuppressLogging = false;
             StationLockMemo.ResetForTesting();
             StationLoopCancel.ResetForTesting();
+            // These cells are about the launch windows and the laps the phasing knob adds, which a
+            // launch from the ground that turns onto the station's pass has no use for.
+            StationLadder.GroundLaunchesTurnForTesting = false;
             StationLaunchCommitment.ResetForTesting();
             VesselNameStore.ResetForTesting();
         }
@@ -51,6 +54,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            StationLadder.GroundLaunchesTurnForTesting = null;
             StationLaunchCommitment.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -276,7 +280,13 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[StationApproach]")
                 && l.Contains("tree=" + Lsd1Tree + " station approach plan: mode=LiveApproach station=" + StationPid)
                 && l.Contains(" dock=8851.55 "));
+            // Hidden beside the live station: the docked pair and the station's own piece, which came out
+            // of the undock as another vessel. The ship itself (7f40e4ac) flies on.
+            Assert.Equal(new[] { "9e845284", "de0a6f3a" }, HiddenIds(f, plan));
         }
+
+        private static string[] HiddenIds(LoadedFixture f, LoopStationApproachPlan plan)
+            => plan.HiddenAfterDockMembers.Select(i => f.Committed[i].RecordingId.Substring(0, 8)).OrderBy(id => id).ToArray();
 
         // catches: the plan anchored on the LAST station-relative section (fable review R1): the
         // carrier's approach to the station is four Relative pieces (14 [8486.43, 8638.75],
@@ -354,9 +364,8 @@ namespace Parsek.Tests
         public void Lsd1_WithoutTheLinkRow_TheTwoIdentitiesStayTwoAnchors()
         {
             // The same tree with the undock link row gone: nothing says the station piece is
-            // the station, so the two-different-vessels rule (multi-rendezvous) still holds, and
-            // the docked station itself is not live (only the piece is), so the loop stays
-            // cancelled.
+            // the station, so the two-different-vessels rule (multi-rendezvous) still holds. The
+            // docked station itself is not live (only the piece is), so the loop flies to the recorded one.
             LoadedFixture f = Load("bdock-relative-recorded", Lsd1Tree);
             Assert.True(f != null, "the committed bdock-relative-recorded fixture is missing");
             VesselNameStore.ResetForTesting();
@@ -369,7 +378,7 @@ namespace Parsek.Tests
                 && l.Contains("support=UnsupportedRendezvous")
                 && l.Contains("multiple distinct vessel anchors (multi-rendezvous)"));
             Assert.DoesNotContain(logLines, l => l.Contains("vessel anchor merge:"));
-            Assert.Equal(0, set.Count);
+            Assert.Contains(StationPid, Assert.Single(set.UnitsByOwner.Values).StationsAsRecorded);
         }
 
         [Fact]
@@ -386,6 +395,8 @@ namespace Parsek.Tests
             Assert.Equal(StationPid, unit.StationApproach.StationPid);
             Assert.Equal("5157d6555bd3499592c46d8508dbedf4", unit.StationApproach.CarrierRecordingId);
             Assert.Equal(8949.27, unit.StationApproach.DockUT, 2);
+            // The ship's own piece after the undock (4af6cfd7) is drawn.
+            Assert.Equal(new[] { "37d0dc07", "f049901e" }, HiddenIds(f, unit.StationApproach));
         }
 
         [Fact]

@@ -64,6 +64,9 @@ namespace Parsek
         public bool Meets(double arrivalShiftSeconds, double pathDeg)
             => outer.Meets(arrivalShiftSeconds, pathDeg) && inner.Meets(arrivalShiftSeconds, pathDeg);
 
+        public bool Reaches(double arrivalShiftSeconds, double pathDeg)
+            => outer.Reaches(arrivalShiftSeconds, pathDeg) && inner.Reaches(arrivalShiftSeconds, pathDeg);
+
         public List<OrbitSegment> PutInto(
             List<OrbitSegment> turned, string recordingId, double arrivalShiftSeconds, double pathDeg)
             => inner.PutInto(outer.PutInto(turned, recordingId, arrivalShiftSeconds, pathDeg),
