@@ -1206,8 +1206,9 @@ namespace Parsek
             // The far-watch clause (design-far-watch.md 8.4, ruled): the return time and why warp
             // is held below the requested rate, on a line of its own under the hint.
             string farClause = host.BuildFarWatchOverlayClause();
-            string modeLabel = currentCameraMode == WatchCameraMode.HorizonLocked
-                ? " [Horizon]" : " [Free]";
+            string mountedName = MountedCameraNameOnScreen;
+            string modeLabel = mountedName != null ? " [" + mountedName + "]"
+                : currentCameraMode == WatchCameraMode.HorizonLocked ? " [Horizon]" : " [Free]";
             const float boxW = WatchOverlayBox.BoxWidth;
             GUIStyle titleStyle = watchOverlayStyle;
             // Mission Rewatch (design-mission-rewatch.md 2, step 3): the same box reads
@@ -1907,6 +1908,7 @@ namespace Parsek
 
         internal void EnterWatchMode(int index)
         {
+            RestoreOrbitCameraForLogic();
             var committed = RecordingStore.CommittedRecordings;
             if (index < 0 || index >= committed.Count) return;
 
@@ -1923,6 +1925,7 @@ namespace Parsek
                 return;
 
             ShowUnattendedFlightWarningIfNeeded();
+            ReleaseShipHullCamera("watch-entry");
 
             // If already watching a different recording, exit first (switch case -- preserve camera state)
             bool switching = watchedRecordingIndex >= 0 && watchedRecordingIndex != index;
@@ -2399,6 +2402,9 @@ namespace Parsek
         private void ResetWatchState(bool preserveLineageProtection, bool destroyOverlapAnchor)
         {
             watchMapViewSeen = false;
+            // A switch to another ship keeps the chosen camera when that ship has it too.
+            if (!exitingForWatchSwitch)
+                DropMountedCamera("watch-over");
             // The last flight-view camera state is one watch's: a segment transfer keeps it (it
             // captured before this reset and may transfer again in map view), any other exit drops
             // it, so a later watch never applies an earlier watch's view.
@@ -2651,6 +2657,7 @@ namespace Parsek
             // any drag before anything else, even when no ghost is watched.
             ReleaseWatchOverlayInput("watch-exit");
             if (watchedRecordingIndex < 0) return;
+            RestoreOrbitCameraForLogic();
             // An end spawn's countdown still hands the vessel over (its own exit ends the watch).
             if (TryCompleteEndSpawnCountdownEarly(WatchEndWarp.NearReasonToken(endReason), skipCameraRestore))
                 return;
@@ -3175,7 +3182,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Toggles between Free and HorizonLocked camera modes (V). The player's choice holds
+        /// Toggles between Free and HorizonLocked camera modes (V), with the watched ship's own
+        /// cameras between Horizon and Free when it has any. The player's choice holds
         /// until the next V press or the next orbit class change (7.7).
         /// </summary>
         internal void ToggleCameraMode()
@@ -3184,6 +3192,8 @@ namespace Parsek
 
             var state = FindWatchedGhostState();
             if (state == null) return;
+
+            if (TryStepMountedCamera(state)) return;
 
             WatchCameraMode nextMode = currentCameraMode == WatchCameraMode.Free
                 ? WatchCameraMode.HorizonLocked
