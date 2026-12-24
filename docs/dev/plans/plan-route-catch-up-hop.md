@@ -293,7 +293,7 @@ kept launches and docked cuts work as for any other; `MissionLoopUnitBuilder.Tim
 trajectory wrapper was needed (the map's ellipse of a stay in orbit gets the same turn as its ghost,
 `GhostTrajectoryPolylineRenderer.TurnStayOrbit`). A flight that touches nothing of its planet can leave at any time when the moon's orbit is
 round. Lines: `turns to <moon> round <planet>:` and
-`is not turned to a moon: <reason>`. A station round the moon: section 11. Not built: a start at a station round the planet.
+`is not turned to a moon: <reason>`. A station round the moon, or a start at one round the planet: section 11.
 
 **Tilted and oval moons (2026-12-24; owner 2026-12-23 20:02Z to 21:52Z, rules file section 16).** The turned path misses such
 a moon, so each coast between planet and moon gets one burn. `Missions/MoonBends.cs` reads the coasts of every ship from the
@@ -370,6 +370,9 @@ LP-13's first flight showed the fault: every jump in time moved the loaded stati
 **Loops of older saves** are timed from another first launch, so their chain of kept launches is keyed by it too (`StationLaunchCommitment.LoopChain`).
 A loop keeps a launch in the air also when it lies before the floor of the new timing.
 
+**Docked time.** The schedule takes no docked time out: the moon would go on under what is flown afterwards. A loop that goes on to a base on
+the moon plays its time there in full, and stays timed to its station.
+
 **Lines.** `meets its station round <moon>: [...] firstLaunch=...` (`meets <moon> by its station round <planet>` without one at the moon) and `is not timed to a station round a moon: <reason>`.
 
 | Fixture | Before | Now |
@@ -379,7 +382,12 @@ A loop keeps a launch in the air also when it lies before the floor of the new t
 
 | `kerbin-station-mun-station` (made up), route | Kerbin and Mun stations not timed together | launches 133698.5, 164799.3, 195900.2, waits 542, 1083 and 1625 s |
 | `mun-station-kerbin-station` (made up), route | the same | launches 241003.9, 379471.5, 517939.0, coasts 290, 580 and 871 s longer, burns 4 to 12 m/s |
+| `kerbin-station-mun-station` and `mun-station-kerbin-station`, loops | their own interval, both stations missed | the route's launches |
+| `kerbin-station-minmus-base` (made up), loop and route | first launch 128290491, one every 4 years or more | launches 309767.7 and every 9 to 15 days after |
+| `kerbin-station-mun-base` (made up), loop and route | every 138984 s | every 28231 s or a little more |
 
-**Not built.** A loop that starts at a station (planner: loops line up with their stations). A base on the moon at one end and a station round the planet at the other when the
-base is the destination (waits for the timing of bases on the ground). A station round the planet between two visits to the moon, and one on the way to
+**Loops.** A loop between a planet's station and one round its moon keeps its trip when `ReadMoonMeeting` can take it (`MissionLoopUnitBuilder.MeetsBothRoundAMoon`);
+any other loop that needs more than its two stations in place is read again without them, as before. A route to a base is timed to the station it starts at.
+
+**Not built.** A station round the planet between two visits to the moon, and one on the way to
 the moon. A base on a moon whose ground turns by itself after the station (Minmus). The recorded dock of the Mun route is up to 1.2 km off: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.

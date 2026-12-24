@@ -28,6 +28,8 @@ Not released yet.
   what they fly to and do not jump on the way. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
+- **A looped ship that docks with your station and undocks again is now shown after the undock,**
+  so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its
@@ -38,6 +40,8 @@ Not released yet.
   with it again on every launch. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
 - **Loops and routes to moons of other planets arrive when the moon is in place,** also down to the
   ground of Gilly or Minmus; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
+- **A loop that docks at a base on the ground keeps its launch time,** and a route flown straight
+  to a base on another planet lands without a wait. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
@@ -47,7 +51,7 @@ Not released yet.
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
-  fit, at both ends of a route; to Minmus with one small burn on the way. (MOON-TURN)
+  fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
@@ -293,6 +297,10 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **A looped mission to a station now leaves when the real station is in place,** from the ground
+  or from another one that lines up at least once a year. (LOOPS-FOLLOW-STATIONS)
+- **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
+  a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
   not the lost one: no long wait, no second launch. (LOOP-TIMED-FROM-REPLACED-ATTEMPT)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.

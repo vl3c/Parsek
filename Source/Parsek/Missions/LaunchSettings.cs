@@ -11,10 +11,14 @@ namespace Parsek
         private LaunchSettings(Mission mission, in UnitTiming timing)
         {
             bool route = StationLoopCancel.IsRouteBackingMissionId(mission.Id);
-            UsesTripStations = TripTiming.UsesTripStations(mission);
+            CountsFromItsAnchor = !route;
+            LoopsFollowStations = !timing.EarlierRules;
+            ReadsStationsAsFlown = !route;
+            UsesTripStations = route || LoopsFollowStations;
             MayCircle = route;
             OneShipAtATime = mission.IsRouteOwned;
-            TurnsGroundLaunch = StationLadder.GroundLaunchesTurn && mission.RouteLaunchesFromGround;
+            TurnsGroundLaunch = StationLadder.GroundLaunchesTurn
+                && (route ? mission.RouteLaunchesFromGround : LoopsFollowStations);
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             ReservesLandingRoom = timing.ReservesLandingRoom;
@@ -23,6 +27,21 @@ namespace Parsek
             KeepsLaunchChain = mission.RouteCarriesLaunchChain && !timing.StartsOver;
             LaunchesFromEveryWindow = !mission.RouteCarriesLaunchChain;
         }
+
+        /// <summary>A looped mission leaves its real start station when the next one lines up, and turns
+        /// a launch from the ground to a passing station (docs/dev/route-and-loop-rules.md, 2 to 4).
+        /// Off, a loop is timed as before 1.0.6, for a run that was under way when the timing changed
+        /// (<see cref="UnitTiming.Earlier"/>). No route reads it.</summary>
+        internal readonly bool LoopsFollowStations;
+
+        /// <summary>The stations are those of the flight, ghosts up to the tip of their recordings: a real
+        /// one that was moved or is gone never holds or stops a launch (<see cref="StationsAsFlown"/>). Off,
+        /// the flight goes to the real station and waits while that one is moved.</summary>
+        internal readonly bool ReadsStationsAsFlown;
+
+        /// <summary>The launches are numbered from the mission's own switch-on. Off, they count from the
+        /// base its owner saves (<see cref="Mission.RouteLadderBase"/>).</summary>
+        internal readonly bool CountsFromItsAnchor;
 
         /// <summary>The stations of the mission's trip time its launches.</summary>
         internal readonly bool UsesTripStations;

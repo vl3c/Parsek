@@ -77,7 +77,11 @@ namespace Parsek
             if (request.Extraction.Support != Support.Supported || !(request.Bodies is IMoonOrbitSource)
                 || !(request.Bodies is IStationGeometrySource))
                 return false;
-            if (TryFindStation(request.Extraction, request.StationLock, out PhaseConstraint destination))
+            // A route to a base has no station of its own to dock with: the one read is the one it starts at.
+            bool locksItsStart = request.Trip != null && request.Trip.StartFocus.IsSet && !request.HasDestinationStation
+                && request.StationLock.HaveCandidate
+                && request.StationLock.Candidate.StationPid == request.Trip.StartFocus.StationPid;
+            if (!locksItsStart && TryFindStation(request.Extraction, request.StationLock, out PhaseConstraint destination))
             {
                 refusal = LaunchRefusals.StationNotLocked;
                 reason = "the station is not locked";
@@ -85,7 +89,7 @@ namespace Parsek
                     return false;
                 stations.Add(new StationEnd { Lock = request.StationLock, Timing = destination, IsDestination = true });
             }
-            else if (request.StationLock.HaveCandidate && !StationLoopCancel.IsGroundMeeting(request.StationLock.Candidate))
+            else if (!locksItsStart && request.StationLock.HaveCandidate && !StationLoopCancel.IsGroundMeeting(request.StationLock.Candidate))
                 return false;
             return TryAddStartStation(request, stations, ref refusal, ref reason) && stations.Count > 0;
         }
@@ -323,13 +327,8 @@ namespace Parsek
                 return LaunchRefusals.BaseDeferred;
             MoonMeeting meeting = ReadMoonMeeting(
                 request, out MoonTrip trip, out PhaseConstraint station, out string refusal, out string reason);
-            // Time left out while docked would let the moon go on under what is flown afterwards.
-            if (meeting != null && request.LeavesDockedTimeOut)
-            {
-                refusal = LaunchRefusals.DockedTimeLeftOut;
-                reason = "docked time is left out of the run";
-                meeting = null;
-            }
+            // The schedule takes no docked time out: that would let the moon go on under what is flown
+            // afterwards. Such time is played in full (ApplyStayCuts says so), and the launch stays timed.
             if (meeting != null)
             {
                 double spacing = request.CadenceSeconds;
@@ -352,7 +351,7 @@ namespace Parsek
                     chain = StationLaunchCommitment.LoopChain(
                         request.Extraction.UT0, mission.LoopAnchorUT,
                         request.Settings.StartsOver ? mission.LoopTrueWindowsFromUT : double.NaN);
-                    pins = StationLaunchCommitment.For(mission.Id, spacing, chain);
+                    pins = StationLaunchCommitment.For(mission.Id, spacing, chain: chain);
                 }
                 if (StationLadder.TryBuildOverheadSchedule(
                         station, meeting, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, spacing,
@@ -361,7 +360,7 @@ namespace Parsek
                 {
                     if (request.Settings.AnnouncesLaunches && !double.IsNaN(nowUT)
                         && (isLoop || double.IsNaN(mission.LoopTrueWindowsFromUT)))
-                        StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain);
+                        StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain: chain);
                     launch.PhaseLocked = true;
                     launch.RelaunchSchedule = sched;
                     launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;

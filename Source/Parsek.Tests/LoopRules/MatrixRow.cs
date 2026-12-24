@@ -172,14 +172,16 @@ namespace Parsek.Tests.LoopRules
     internal static class Owner
     {
         // Steps of docs/dev/plans/plan-one-launch-planner.md; 5.x is line x of its section 4.3.
-        internal const string S2 = "step 2", S5Waits = "step 5.1", S5Real = "step 5.2", S5Moon = "step 5.3", S5Laps = "step 5.4",
+        internal const string S5Waits = "step 5.1", S5Real = "step 5.2", S5Moon = "step 5.3", S5Laps = "step 5.4",
             S5FromMoon = "step 5.5", S5Stay = "step 5.6", S5Ground = "step 5.7", S5MoonToMoon = "step 5.9", S5Landing = "step 5.12", S6 = "step 6", S7 = "step 7";
 
         // Entries of docs/dev/todo-and-known-bugs.md.
         internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
 
-        // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
-        internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";
+        // A flight that is in space before it meets Station A, and one that goes on from a Station B timed alone.
+        internal const string LoopStations = "LOOPS-FOLLOW-STATIONS";
+        // The launch fits the second station within a tolerance, and after its undock there the ship is on its own path.
+        internal const string LeavesB = "LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP";
         // A ship put in the past and flown on later: 188 s of its orbit lie between two of its recordings, in neither, and a
         // looped or route ship is hidden there. No bridge spans two recordings.
         internal const string NobodyRecorded = "LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS";
@@ -192,13 +194,6 @@ namespace Parsek.Tests.LoopRules
         // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
         internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";
 
-        // A docked base is a vessel to meet, and a vessel without an orbit is no station to time a launch by
-        // (MissionPeriodicity.ClassifyVesselOrbitalConstraint): the flight is refused whole (UnsupportedRendezvous), and the
-        // launch waits for neither the pad nor the moon, though both were found. The same flight without the dock is timed.
-        internal const string BaseNotTimed = "LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT";
-        // A route's run ends at the dock, where the ship's line ends docked and not landed, so its way in is not turned to the
-        // ground of the planet (OrbitArrivalTurn.LineEndsOnTargetSurface, not-landing): it waits at the edge and comes in with a step.
-        internal const string BaseNoLanding = "ROUTE-ENDING-AT-A-BASE-NOT-AIMED";
         // An approach recorded with the station placed beside the ship, not the ship beside the station, is drawn where it was
         // flown over the moon: it ends beside the live station by what the station passes the meeting point off.
         internal const string OldApproach = "MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING";

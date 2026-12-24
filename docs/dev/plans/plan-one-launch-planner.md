@@ -104,11 +104,11 @@ is theirs.
 | P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24 (PR 3613), eight route lanes green |
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
-| 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | NEXT |
+| 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | BUILT 2026-12-24 (PR 3684), six lanes green (todo LOOPS-FOLLOW-STATIONS); a loop already running at the update finishes its run first. Chosen, the owner may change them: an interval nobody set asks for no ships side by side, so the stations time it (`UntouchedIntervalAsksForCopies = false`); past one Kerbin year between launches Station B alone is timed (`StationLadder.LoopLongestWaitSeconds`); a turned flight may stand up to 15 km from a station on a stretched orbit at the dock (LSD-2, as LSD-19 for routes). A loop with Station A's own row left in is timed like the others. A station the player moved or lost is read as recorded and the loop goes on at the same launches (owner ruling 2026-12-24, `StationsAsFlown`, `LaunchSettings.ReadsStationsAsFlown`); a route holds |
 | 2c | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`, row `turned-to-moon`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | BUILT 2026-12-24: untilted moons (PR 3631), then tilted and oval ones (PR 3646); from the ground to a station round the moon, with a wait in the low orbit (row `moon-station`, `plan-route-catch-up-hop.md` section 11, PR 3677); stations round the planet at the start or the end, the way home, and a coast up to 5% longer or shorter where no low orbit was flown (`MoonWay`), lanes FFL-63 and FFL-64 owed |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route or loop from a moon that ends at a station, on the ground or at moons of the target BUILT the same day, its own lanes green; starts on the ground of Minmus without an orbit there, and on moons with a stretched orbit, BUILT the same day; from a moon of a moon (Outer Planets Tal) the ship is aimed past both moons, BUILT the same day, lanes FFL-14 and FFL-15 owed |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
-| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green); stations, several moons and the few launches that cannot arrive as late as the moon needs still wait there |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, a dock with a base on the ground counts as such a landing, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green); stations, several moons and the few launches that cannot arrive as late as the moon needs still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`) and loops fly them, as the row `tour` of the table of launch methods; next are waits in an orbit or on the ground for a moon and a landing place, then docks, so that routes get it |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
@@ -190,7 +190,7 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    rest of a lap is no longer spent at the edge.
 3. A planet and its own moon: the whole path turned (same plan, section 10, its six conditions). To a station round the
    moon the rest is waited out in the low orbit, or flown on a longer or shorter coast (section 11, built 2026-12-24 both ways, stations round the
-   planet included). Open: a loop that starts at a station, a station between two visits to the moon.
+   planet included, for loops and routes). Open: a station between two visits to the moon.
    Tilted moons (Minmus, Pol, Gilly, Bop) have their own rule: one burn on the way corrects the tilt,
    not in the low orbit (owner, 2026-12-23 21:52Z, "mid-flight correction burn?"). In the simulator's
    model it costs at most 41 m/s for Minmus, 130 Pol, 160 Gilly, 560 Bop from a low orbit round the planet.
@@ -202,7 +202,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    (`plan-reaim-moon-launch.md` section 15); a recorded flight of that shape and its lanes are owed.
 6. Docked stays in orbit cut to the station's lap in every shape, not only the round trip and A to B
    to C (T3.3), and a lane for a ground stop before a flight to orbit (its fixture is not recorded).
-7. The rest of a ground launch: up to 5.7 s off the pass of the station.
+7. The rest of a launch that fits its station within seconds, loops and routes: up to about 10 s late, so the
+   run says docked while the ship is still on its last 200 m, or up to 16 km off a stretched orbit.
 8. The day snap of the pad for flights that start in orbit (T4.1e).
 9. A moon of one planet to a moon of another (Mun to Ike): leave when the first moon is back in place,
    on a path aimed so that the second one is in place on arrival. Items 3 and 5 together.
@@ -270,7 +271,7 @@ Lanes, each after the step it proves:
 - T5.14: GUI-26 and V18M. T5.15: a live claw route, `ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
   `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`.
 - Row S2: a controlled child, the re-fly half of a later piece, Moho, the parking path. Row S11: what
-  is proven only in a model. LSD-1 and LSD-13 get new numbers when loops turn their ground launch.
+  is proven only in a model. LSD-1, LSD-2 and LSD-13 have new numbers since loops turn their ground launch, not flown yet.
 - T2.0c: read one old reject reason in LSD-5's archived log (low).
 - Read again before T5.7 and T5.10: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
   `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND`, `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,
@@ -309,8 +310,9 @@ not be read. Nothing is saved.
   station is the next station, and a later dock at the start station is the return dock. These are
   the route's own rules.
 
-State: built. The stations of a trip time the launches of supply routes; a loop's are only written to
-the `Mission trip:` log line until step 2b widens `TripTiming.UsesTripStations`, the one gate.
+State: built. The stations of a trip time the launches of supply routes and, since step 2b, of loops
+that go from one orbiting station to another (`LaunchSettings.UsesTripStations`).
+`TripTiming.KnowsItsStations` says which mission brings a trip of its own beside the one read.
 
 - The build reads the trip once, near its top, and hands it to everything that needs a station: the
   destination lock, the start station's reading, the return dock, the next station, the departure

@@ -67,13 +67,17 @@ namespace Parsek.Tests.LoopRules
         [InlineData("minmus-station-recorded", 50.0)]
         [InlineData("kerbin-ground-mun-station", 7.0)]
         [InlineData("kerbin-ground-minmus-station", 50.0)]
+        [InlineData("kerbin-station-mun-station", 7.0)]
+        [InlineData("kerbin-station-minmus-station", 70.0)]
+        [InlineData("kerbin-station-mun-base", 3.0)]
+        [InlineData("kerbin-station-minmus-base", 15.0)]
         public void EveryLaunch_WaitsLessThanALap_AndIsOnTime(string name, double longestDays)
         {
             foreach (bool route in new[] { false, true })
             {
                 LoopFlight l = Play(name, route);
                 MoonMeeting meeting = Meeting(l);
-                double span = l.Unit.SpanEndUT - l.Unit.SpanStartUT, last = double.NaN, longest = 0.0;
+                double span = l.Unit.SpanEndUT - l.Unit.SpanStartUT, last = double.NaN, lastExtra = 0.0, longest = 0.0;
                 for (long c = 0; c < 12; c++)
                 {
                     LadderLaunch at = LaunchOf(l, c);
@@ -83,9 +87,10 @@ namespace Parsek.Tests.LoopRules
                     Assert.InRange(wait, 0.0, 1.2 * 2.0 * Math.PI / Math.Abs(meeting.OutWay.LowOrbit.Rate));
                     Assert.Equal(0.0, at.Circling?.DeltaV ?? 0.0);
                     if (c > 0)
-                        Assert.True(at.LaunchUT - last >= span + wait - 1.0, "two at once: " + (at.LaunchUT - last).ToString("R", IC));
+                        Assert.True(at.LaunchUT - last >= span + lastExtra - 1.0, string.Format(IC, "two at once: launch {0} after {1:F1} s, the run before took {2:F1} s", c, at.LaunchUT - last, span + lastExtra));
                     longest = c > 0 ? Math.Max(longest, at.LaunchUT - last) : longest;
                     last = at.LaunchUT;
+                    lastExtra = at.Meeting.ExtraSeconds;
                 }
                 output.WriteLine(string.Format(IC, "{0} route={1} longest gap {2:F1} days", name, route, longest / 21600.0));
                 Assert.InRange(longest / 21600.0, 0.0, longestDays);
@@ -382,6 +387,19 @@ namespace Parsek.Tests.LoopRules
             public StationLiveOrbit ReadBodyOrbit(string body) => moons.ReadBodyOrbit(body);
         }
 
+        // catches: a loop that goes on to a base on the moon waiting years for its station, since the docked time at the
+        // base can be left out of a run that is timed otherwise. It is played in full here, and the launch stays timed.
+        [Fact]
+        public void DockedTimeAtABaseAfterTheStation_IsPlayedInFull_AndTheLaunchStaysTimed()
+        {
+            LoopFlight l = ForgedFlights.Play(world, "kerbin-ground-mun-station-base", false);
+            Assert.NotEmpty(l.Mission.StayCutPlan.Cuts);
+            Assert.True(l.Unit.LeavesOutBases);
+            Assert.True(l.Unit.LoiterCuts == null || l.Unit.LoiterCuts.Count == 0);
+            Assert.IsType<MoonMeeting>(l.Unit.RelaunchSchedule.LadderGrid);
+            Assert.True(l.Unit.CadenceSeconds < 2.0 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT));
+        }
+
         /// <summary>One change to a flight it takes, and the word it leaves in the log for each.</summary>
         [Fact]
         public void WhatItIsNotFor_IsLeftToTheNextMethod()
@@ -399,7 +417,6 @@ namespace Parsek.Tests.LoopRules
             Refuses("not-a-planet-and-its-moon", (ref LaunchPlanRequest r) => r.StationLock.Meeting.BodyName = "Kerbin");
             Refuses("station-out-of-reach", (ref LaunchPlanRequest r) =>
                 r.Bodies = new ChangedWorld(r.Bodies) { Orbit = o => { o.Elements.inclination = 60.0; return o; } });
-            Refuses("docked-time-left-out", (ref LaunchPlanRequest r) => r.DockedCuts = new List<GhostPlaybackLogic.LoopCut> { default });
             Refuses("no-schedule", (ref LaunchPlanRequest r) => r.ReferenceUT = double.NaN);
             taken.Mission.RouteCarriesLaunchChain = true;
             taken.Mission.RouteLadderBaseDeferred = true;
@@ -491,6 +508,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-mun-station", 0.5, -900.0)]
         [InlineData("kerbin-ground-mun-station", 1.5, 900.0)]
         [InlineData("kerbin-ground-mun-station", 3.0, 30.0)]
+        [InlineData("kerbin-station-mun-station", 1.5, 900.0)]
+        [InlineData("kerbin-station-mun-station", 3.0, -900.0)]
         public void AShipOnItsWay_FliesOnAsItLeft_WhenItsStationIsMoved(string name, double when, double aheadSeconds)
         {
             LoopFlight l = Play(name, false);
