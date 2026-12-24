@@ -243,11 +243,17 @@ namespace Parsek.Logistics
         /// cycle index instead (per-stop cursors snapped against each stop's own
         /// dock phase), while the modulo anchor still resets to -1 at all rebase
         /// sites - the first crossing after the rebase re-anchors and delivers.
-        /// Flat / zero-drift routes keep the accepted F5 one-immediate-fire -1
-        /// reset byte-identically (their window index space genuinely changes
-        /// with <c>DispatchInterval</c>; a re-aim unit's does not - the build
-        /// discards the interval, so pre/post units index windows identically
-        /// and the pre-mutation basis probe is safe).</para>
+        /// A re-aim build discards the interval, so the units before and after
+        /// index windows identically and the pre-mutation basis probe is safe.</para>
+        ///
+        /// <para><b>A flat clock and a zero-drift list</b> count launches the interval spaces, so
+        /// they start over at the launch of the run under way (<see cref="RouteIntervalSwitch"/>):
+        /// its ship flies on and no dock is paid twice. While that cannot be done the route keeps
+        /// its interval beside the new N and the tick asks again.</para>
+        ///
+        /// <para><b>A paused route with no run to finish</b> takes the interval at once, whatever
+        /// timing it was on: Activate and Send start its clock over. So does a call with no live
+        /// time, which resets the cursors to -1 and asks for a seed.</para>
         ///
         /// <para><b>A station ladder is not rebased.</b> Its cursors count the launches of its
         /// chain, which the interval only spaces, so they and the chain base stay: a run under way
@@ -277,10 +283,10 @@ namespace Parsek.Logistics
             // a ReaimWindows unit DispatchInterval is dead input, so the
             // pre-mutation unit indexes windows identically to the post-mutation
             // one). Only a resolvable ReaimWindows clock takes the windowed
-            // rebase; everything else (flat, zero-drift, unresolvable unit,
-            // pre-anchor clock, no live UT) keeps the flat -1 reset.
+            // rebase; an idle route and a call without a live UT take the -1 reset below.
             bool windowedRebase = false;
             bool handingOver = false;
+            bool idle = route.Status == RouteStatus.Paused && !RouteOrchestrator.IsRunUnderWay(route);
             double loopUT = 0.0;
             long cycleIndex = 0;
             GhostPlaybackLogic.LoopUnit windowedUnit = default(GhostPlaybackLogic.LoopUnit);
@@ -289,7 +295,9 @@ namespace Parsek.Logistics
                 GhostPlaybackLogic.LoopUnit? unitOpt =
                     RouteOrchestrator.ResolveLoopUnit(route, currentUT);
                 MissionRelaunchSchedule ladder = unitOpt?.Launches?.StationLadder;
-                if (ladder != null && unitOpt.Value.EarlierRun != null)
+                bool windows = unitOpt.HasValue
+                    && RouteLoopClock.DeriveWindowBasis(unitOpt.Value) == RouteWindowBasis.ReaimWindows;
+                if (!idle && !windows && unitOpt?.EarlierRun != null)
                 {
                     // The cursors still count the clock the run under way was started on, whose interval stays
                     // as it is until RouteOrchestrator.SettleHandOver; the chain has no launch of its own yet.
@@ -300,18 +308,28 @@ namespace Parsek.Logistics
                     route.CadenceMultiplier = clamped;
                     return true;
                 }
-                if (ladder != null)
+                if (ladder != null && unitOpt.Value.EarlierRun == null)
                 {
-                    ApplyMultiplierToLadder(route, clamped, ladder, currentUT);
+                    int laddersOldN = route.CadenceMultiplier;
+                    route.CadenceMultiplier = clamped;
+                    MoveLadderInterval(route, ladder, currentUT, laddersOldN);
                     return true;
                 }
-                if (unitOpt.HasValue
-                    && RouteLoopClock.DeriveWindowBasis(unitOpt.Value) == RouteWindowBasis.ReaimWindows)
+                if (!windows && !idle)
+                {
+                    ParsekLog.Info("Route",
+                        $"RouteCadence: route {ShortId(route.Id)} cadence {route.CadenceMultiplier}x->{clamped}x " +
+                        $"at ut={FormatR(currentUT)}, interval {FormatR(route.DispatchInterval)}");
+                    route.CadenceMultiplier = clamped;
+                    RouteIntervalSwitch.TryMove(route, currentUT);
+                    return true;
+                }
+                if (windows)
                 {
                     windowedUnit = RouteOrchestrator.CursorClock(unitOpt.Value, currentUT, out double clockUT);
                     windowedRebase = RouteLoopClock.TryGetRouteLoopState(
                         windowedUnit, clockUT, out loopUT, out cycleIndex, out _);
-                    handingOver = windowedRebase && unitOpt.Value.EarlierRun != null;
+                    handingOver = windowedRebase && !idle && unitOpt.Value.EarlierRun != null;
                 }
             }
 
@@ -369,27 +387,13 @@ namespace Parsek.Logistics
                 return true;
             }
 
-            // LST-3: rebase the loop clock when N actually changes. CadenceSeconds
-            // derives from DispatchInterval, so the same UT now resolves to a
-            // DIFFERENT span-clock cycleIndex (TryComputeSpanLoopUT). Leaving
-            // LastObservedLoopCycleIndex stale would either stall the next crossing
-            // (N raised -> smaller cycleIndex never exceeds the stale value) or snap
-            // it forward (N lowered -> larger cycleIndex jumps past several). Reset to
-            // -1 (mirrors RouteOrchestrator.TryActivate) so the clock re-anchors
-            // cleanly: the next crossing inside the span fires exactly once, no
-            // double-fire. We only reach here when N genuinely changed (the no-op
-            // same-N path returned false above), so the reset is never spurious.
+            // The cursors count launches the interval spaces, and no unit says which: they start over
+            // (Activate and Send restart an idle route's clock; the seed below serves the rest).
             route.LastObservedLoopCycleIndex = -1;
             // The reset cursors count no clock (W1 landings PR M).
             route.ClearBackingClock();
             route.ClearLadderBase();
 
-            // M4a A3 (OQ3 / C1): the per-stop fire sub-gates rebase with the
-            // route-level cursor. A multi-stop route's later windows would
-            // otherwise stall (N raised -> smaller cycleIndex never exceeds the
-            // stale per-stop LastFiredCycleIndex) or jump (N lowered) on the next
-            // crossing. Resetting all stops to -1 re-anchors the clock cleanly: each
-            // window's next in-span crossing fires exactly once, no double-fire.
             RouteOrchestrator.ResetStopFireState(route);
 
             // M5 (D3): the modulo anchor resets alongside the cursor at every
@@ -411,14 +415,15 @@ namespace Parsek.Logistics
         }
 
         // The chain is recorded first, so a launch since the last tick is in the base.
-        private static void ApplyMultiplierToLadder(
-            Route route, int multiplier, MissionRelaunchSchedule ladder, double currentUT)
+        internal static void MoveLadderInterval(
+            Route route, MissionRelaunchSchedule ladder, double currentUT, int oldN = 0)
         {
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             RouteOrchestrator.RecordLadderBase(route, ladder, currentUT);
-            int oldN = route.CadenceMultiplier;
+            int multiplier = route.CadenceMultiplier;
+            if (oldN <= 0)
+                oldN = multiplier;
             double oldInterval = route.DispatchInterval;
-            route.CadenceMultiplier = multiplier;
             route.DispatchInterval = DeriveDispatchInterval(multiplier, route.RunSeconds);
             string announced = RouteLadderChain.Format(
                 route.LadderNextCycle, route.LadderNextRung, route.LadderNextLaps, route.LadderNextUT);

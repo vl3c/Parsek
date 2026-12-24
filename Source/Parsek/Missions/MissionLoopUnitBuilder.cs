@@ -686,7 +686,8 @@ namespace Parsek
                     mission, committed, memberIndices, launch.Reaim, launch.LoiterCuts, launch.ArrivalHold,
                     launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT),
                 earlierRun: timing.EarlierRun,
-                leavesOutBases: departureExtraction.BasesLeftOut > 0 || stationLock.BasesLeftOut > 0);
+                leavesOutBases: (departureExtraction.BasesLeftOut > 0 && departureExtraction.Constraints.Count > 0)
+                    || stationLock.BasesLeftOut > 0);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -904,7 +905,7 @@ namespace Parsek
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
             plan.DepartureTurnInPlace = plan.DepartureTurnEligible && inputs.LaunchOrbitOnly;
             if (schedule.HasValue && schedule.Value.MoonLaunch != null)
-                StampMoonTurn(request, inputs, riders, schedule.Value, coupled, ref plan);
+                StampMoonTurn(request, inputs, schedule.Value, coupled, ref plan);
             return plan;
         }
 
@@ -1049,14 +1050,19 @@ namespace Parsek
             if (double.IsNaN(day) || double.IsInfinity(day) || day == 0.0)
                 return null;
             double moonDay = plan.ArrivalMoon != null ? bodyInfo.RotationPeriod(plan.ArrivalMoon) : double.NaN;
+            double outerDay = plan.ArrivalOuterMoon != null ? bodyInfo.RotationPeriod(plan.ArrivalOuterMoon) : double.NaN;
             return window =>
             {
                 Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision = decisionOf(window);
                 TurnedBodies turned = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
                     plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
-                return turned.IsNone ? null : LaunchSideTurn.AtArrival(
+                if (turned.IsNone)
+                    return null;
+                LaunchSideTurn turn = LaunchSideTurn.AtArrival(
                     decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay,
                     turned.MoonExtraDegrees);
+                return turned.OuterMoon == null ? turn
+                    : turn.Past(turned.OuterMoon, outerDay, turned.OuterExtraDegrees, turned.MoonExtraDegrees);
             };
         }
 
