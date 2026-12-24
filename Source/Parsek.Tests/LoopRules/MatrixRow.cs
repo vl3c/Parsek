@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Parsek.Logistics;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>A rule that a flight breaks today and how far off its worst launch is, in the unit of
+    /// <see cref="RuleBreak.Size"/>.</summary>
+    internal struct Off
+    {
+        internal LoopRule Rule;
+        internal double Size;
+
+        private static Off By(LoopRule rule, double size) => new Off { Rule = rule, Size = size };
+        internal static Off Ground(double metres) => By(LoopRule.Ground, metres);
+        internal static Off Dock(double metres) => By(LoopRule.Dock, metres);
+        internal static Off EdgeJump(double spheres) => By(LoopRule.EdgeJump, spheres);
+        internal static Off EdgeWait(double seconds) => By(LoopRule.EdgeWait, seconds);
+        internal static Off Wait(double seconds) => By(LoopRule.Wait, seconds);
+        internal static Off Rare(double years) => By(LoopRule.Rare, years);
+        internal static Off Parts(double seconds) => By(LoopRule.Parts, seconds);
+        internal static Off Seen(double times) => By(LoopRule.Seen, times);
+        internal static Off Jump(double metres) => By(LoopRule.Jump, metres);
+    }
+
+    /// <summary>One flight held to the rules as a loop or a route, and the rules it is known not to meet yet.</summary>
+    internal sealed class MatrixRow
+    {
+        internal string Situation, Mode, Name;
+        internal Func<LoopWorld, LoopFlight> Load;
+        /// <summary>The plan step or todo id that will meet each rule the flight breaks today, and the size measured when the row
+        /// was written. Empty: it meets them all.</summary>
+        internal readonly Dictionary<LoopRule, string> Gaps = new Dictionary<LoopRule, string>();
+        internal readonly Dictionary<LoopRule, double> Sizes = new Dictionary<LoopRule, double>();
+        /// <summary>What the product says when it makes no route of the flight; null when it makes one.</summary>
+        internal string Refusal;
+
+        internal const string And = " + ";
+        /// <summary>A break that nobody has written down yet: its row carries the finding.</summary>
+        internal const string Unfiled = "unfiled: ";
+        internal const string Loop = "loop", Route = "route";
+        /// <summary>A gap may grow by this much before its row fails.</summary>
+        private const double Slack = 1.25;
+
+        internal string Key => Situation + " " + Mode + " " + Name;
+        internal IEnumerable<string> Owners => Gaps.Values.SelectMany(g => g.Split(new[] { And }, StringSplitOptions.None));
+        internal MatrixRow Meets() => this;
+
+        /// <summary>A rule with two causes names both owners in two calls, and keeps the larger size.</summary>
+        internal MatrixRow Gap(string owner, params Off[] off)
+        {
+            foreach (Off o in off)
+            {
+                bool had = Gaps.TryGetValue(o.Rule, out string first);
+                Gaps[o.Rule] = had ? first + And + owner : owner;
+                Sizes[o.Rule] = had ? Math.Max(Sizes[o.Rule], o.Size) : o.Size;
+            }
+            return this;
+        }
+
+        /// <summary>The product makes no route of it and says so. That is right only when it delivers nothing, see
+        /// <see cref="MatrixTests.Delivers"/>.</summary>
+        internal MatrixRow Refused(string saying)
+        {
+            Refusal = saying;
+            return this;
+        }
+
+        /// <summary>What the row and the game disagree about, or null.</summary>
+        internal string Against(List<RuleBreak> broken)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            string Said(IEnumerable<LoopRule> rules) => string.Join(", ", rules.OrderBy(r => r));
+            if (Said(Gaps.Keys) != Said(broken.Select(b => b.Rule)))
+                return "the row names [" + Said(Gaps.Keys) + "], the game breaks [" + Said(broken.Select(b => b.Rule)) + "]";
+            List<string> worse = broken.Where(b => b.Size > Slack * Sizes[b.Rule])
+                .Select(b => string.Format(ic, "{0} is {1:G4}, the row has {2:G4}", b.Rule, b.Size, Sizes[b.Rule])).ToList();
+            return worse.Count > 0 ? "a known gap has grown: " + string.Join("; ", worse) : null;
+        }
+    }
+
+    /// <summary>The body every matrix class shares: a world, and one row held to the game.</summary>
+    public abstract class MatrixTests : IDisposable
+    {
+        private readonly ITestOutputHelper output;
+        private readonly LoopWorld world;
+
+        protected MatrixTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+        }
+
+        public void Dispose()
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        internal const int Launches = 5;
+
+        internal void Check(MatrixRow row)
+        {
+            LoopFlight f = row.Load(world);
+            if (row.Refusal != null)
+            {
+                output.WriteLine(f.Refusal ?? "a route");
+                Assert.StartsWith("no route: " + row.Refusal, f.Refusal ?? "");
+                return;
+            }
+            Assert.True(f.Refusal == null, row.Key + ": " + f.Refusal);
+            AuditResult audit = RuleAudit.Run(f, Launches);
+            Assert.Equal(Launches, audit.Launches.Count);
+            List<RuleBreak> broken = Situations.Judge(f, audit);
+            output.WriteLine(row.Key + " is " + Situations.Of(f, audit));
+            foreach (RuleBreak b in broken)
+                output.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0:G4} {1}", b.Size, b));
+            Assert.Equal(row.Situation, Situations.Of(f, audit));
+            string against = row.Against(broken);
+            Assert.True(against == null, row.Key + ": " + against + "\n" + string.Join("\n", broken) + "\n" + audit.Table());
+        }
+
+        /// <summary>Whether the rules want a supply route of the flight: it takes cargo on at the space center, a station or a base,
+        /// and brings it to a station that it did not start from.</summary>
+        internal static bool Delivers(Stop[] stops)
+        {
+            Stop start = stops[0];
+            bool loaded = start.Kind == StopKind.Station || start.Kind == StopKind.Ground && (start.Body == "Kerbin" || start.Name != null);
+            return loaded && stops.Skip(1).Any(s => s.Kind == StopKind.Station && s.Name != start.Name);
+        }
+
+        internal static string DocsDev => Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..", "docs", "dev");
+
+        /// <summary>Every row has an owner that is still open for each of its gaps.</summary>
+        internal static void CheckOwners(IEnumerable<MatrixRow> rows)
+        {
+            string todo = File.ReadAllText(Path.Combine(DocsDev, "todo-and-known-bugs.md"));
+            foreach (string owner in rows.SelectMany(r => r.Owners).Distinct())
+                Assert.True(Regex.IsMatch(owner, @"^step [2-8](\.([1-9]|1[0-2]))?$") || owner.StartsWith(MatrixRow.Unfiled, StringComparison.Ordinal)
+                    || Regex.IsMatch(todo, @"^## " + Regex.Escape(owner) + ":", RegexOptions.Multiline), owner);
+        }
+    }
+
+    /// <summary>Who owns the gaps of the matrix.</summary>
+    internal static class Owner
+    {
+        // Steps of docs/dev/plans/plan-one-launch-planner.md; 5.x is line x of its section 4.3.
+        internal const string S2 = "step 2", S3 = "step 3", S5Waits = "step 5.1", S5Real = "step 5.2", S5Moon = "step 5.3", S5Laps = "step 5.4",
+            S5FromMoon = "step 5.5", S5Stay = "step 5.6", S5Ground = "step 5.7", S5MoonToMoon = "step 5.9", S6 = "step 6", S7 = "step 7";
+
+        // Entries of docs/dev/todo-and-known-bugs.md.
+        internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN", PausePerDock = "ROUTE-GROUND-PAUSE-PER-DOCK",
+            MovedLanding = "LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING";
+
+        // Found by these tests, in no list yet. A ship is drawn beside a live station as long as it was recorded beside it, and
+        // then on its own recorded path, with a step of as far as the station is from its recorded place: only an approach is
+        // blended.
+        internal const string Leaving = MatrixRow.Unfiled + "leaving a station ends in a step";
+        // Back at the station it started from, the ship is drawn beside where that station's phase at the undock puts it, but
+        // the undock itself had changed the station's orbit.
+        internal const string Return = MatrixRow.Unfiled + "the return to Station A reads its phase at the undock";
+        // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
+        internal const string GoneAtDock = MatrixRow.Unfiled + "a loop hides its ship for good at its first dock";
+        // Both timed parts of the launch are the first station's; the second one is never waited for.
+        internal const string SecondStation = MatrixRow.Unfiled + "a route from the ground is not timed to its second station";
+        // The station passes over the pad twice a day, once going north and once going south; the flight fits one of them.
+        internal const string OtherPass = MatrixRow.Unfiled + "a ground launch also leaves on the station's other pass over the pad";
+        // MoonLaunchTiming refuses them by name: launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit, and
+        // moon-orbit-not-round. Both fly as recorded.
+        internal const string MinmusGround = MatrixRow.Unfiled + "a launch from Minmus's ground straight to another planet is not timed";
+        internal const string IkeOval = MatrixRow.Unfiled + "a launch from Ike is not turned, because Ike's orbit is not round";
+        // The recorder keeps the label Approach for the whole coast to the edge of an airless planet's space, so the row is cut
+        // there, and ReaimClassifier wants a transfer in one row.
+        internal const string SplitAtEdge = MatrixRow.Unfiled + "a take-off from an airless planet without an orbit is cut at its edge and never aimed";
+    }
+}

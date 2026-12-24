@@ -49,8 +49,9 @@ namespace Parsek.Tests.LoopRules
         internal string Reason;
     }
 
-    /// <summary>Where a ship waits. Circling: its recorded time stands still while it goes round the orbit.</summary>
-    internal enum WaitWhere { Ground, Docked, Orbit, Edge, Circling, Elsewhere }
+    /// <summary>Where a ship waits. Circling: its recorded time stands still while it goes round the orbit. Laps: the turns it
+    /// flies of one orbit, recorded or added. Landed: from a landing to the next liftoff.</summary>
+    internal enum WaitWhere { Ground, Docked, Orbit, Edge, Circling, Elsewhere, Laps, Landed }
 
     internal struct AuditWait
     {
@@ -60,6 +61,8 @@ namespace Parsek.Tests.LoopRules
         internal WaitWhere Where;
         /// <summary>At an edge: of the body the ship is leaving, not of the one it comes to.</summary>
         internal bool Leaving;
+        /// <summary>Laps only: how long one takes.</summary>
+        internal double LapSeconds;
     }
 
     /// <summary>What one launch did as a whole.</summary>
@@ -147,51 +150,83 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ the ship and its events
 
         /// <summary>The recordings the mission's ship flies in order, as committed indices with their drawn windows: the
-        /// product's through-line that goes to the most bodies, the longest of equals.</summary>
+        /// product's through-line that goes to the most bodies, the longest of equals, and the ones it is docked and flies
+        /// on in.</summary>
         internal static List<(int Member, double From, double To)> ShipLine(LoopFlight f)
         {
             var byId = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (int i in f.Unit.MemberIndices)
                 byId[f.Committed[i].RecordingId] = i;
             MissionStructure structure = MissionStructureBuilder.Build(f.Tree);
-            var best = new List<(int, double, double)>();
-            int bestBodies = 0;
+            HashSet<uint> stations = StationPids(f);
+            bool Docked((int Member, double From, double To) m) => stations.Contains(f.Committed[m.Member].VesselPersistentId);
+            double Length(List<(int Member, double From, double To)> l) => l.Sum(m => m.To - m.From);
+            // The pieces of the through-lines between two docks: a line itself goes on in whichever of the two weighs more.
+            var lines = new List<List<(int Member, double From, double To)>>();
+            var stays = new List<(int Member, double From, double To)>();
             foreach (MissionThroughLine line in MissionThroughLineBuilder.Build(structure).ByHeadId.Values
                          .OrderBy(l => l.StartUT).ThenBy(l => l.HeadLegId, StringComparer.Ordinal))
             {
-                var on = new List<(int, double, double)>();
+                List<(int, double, double)> on = null;
                 foreach (string id in line.MemberLegIds)
-                    if (byId.TryGetValue(id, out int i))
-                        on.Add((i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT)));
-                double Length(List<(int, double From, double To)> l) => l.Sum(m => m.To - m.From);
-                // The ship is the one that goes places: a dropped stage left in orbit can outlast it.
-                int bodies = Bodies(f, on);
-                if (bodies > bestBodies || bodies == bestBodies && Length(on) > Length(best) + 1.0)
                 {
-                    best = on;
-                    bestBodies = bodies;
+                    if (!byId.TryGetValue(id, out int i))
+                        continue;
+                    (int Member, double From, double To) m = (i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT));
+                    if (Docked(m))
+                    {
+                        stays.Add(m);
+                        on = null;
+                        continue;
+                    }
+                    if (on == null)
+                        lines.Add(on = new List<(int, double, double)>());
+                    on.Add(m);
                 }
             }
-            // A dock ends the ship's own line at the station; it goes on in the recording that undocks from there.
-            var stations = StationPids(f);
-            while (best.Count > 0 && best.Count <= f.Unit.MemberIndices.Length && stations.Contains(f.Committed[best[best.Count - 1].Item1].VesselPersistentId))
+            // The ship is the one that goes places: a dropped stage left in orbit can outlast it.
+            List<(int Member, double From, double To)> Goes(IEnumerable<List<(int Member, double From, double To)>> of)
             {
-                double undock = best[best.Count - 1].Item3;
-                var next = f.Unit.MemberIndices
-                    .Select(i => (i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT)))
-                    .Where(m => Math.Abs(m.Item2 - undock) < 0.5 && m.Item3 > m.Item2 && !best.Any(b => b.Item1 == m.i)
-                                && !stations.Contains(f.Committed[m.i].VesselPersistentId))
-                    .OrderByDescending(m => m.Item3).ToList();
-                if (next.Count == 0)
-                    break;
-                MissionThroughLine on = MissionThroughLineBuilder.Build(structure).ByHeadId.Values
-                    .FirstOrDefault(l => l.MemberLegIds.Contains(f.Committed[next[0].i].RecordingId));
-                best.Add(next[0]);
-                foreach (string id in on?.MemberLegIds.SkipWhile(x => x != f.Committed[next[0].i].RecordingId).Skip(1) ?? new string[0])
-                    if (byId.TryGetValue(id, out int i))
-                        best.Add((i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT)));
+                List<(int, double, double)> best = null;
+                int bodies = 0;
+                foreach (List<(int Member, double From, double To)> on in of)
+                {
+                    int n = Bodies(f, on);
+                    if (best == null || n > bodies || n == bodies && Length(on) > Length(best) + 1.0)
+                    {
+                        best = on;
+                        bodies = n;
+                    }
+                }
+                return best;
             }
-            return best;
+            List<(int Member, double From, double To)> ship = Goes(lines);
+            if (ship == null)
+                return new List<(int, double, double)>();
+            ship = ship.ToList();
+            // A dock ends the ship's own line at the station, and another begins where it undocks: both are its flight.
+            const double Seam = 0.5;
+            foreach (bool after in new[] { true, false })
+                while (true)
+                {
+                    (int Member, double From, double To) end = after ? ship[ship.Count - 1] : ship[0];
+                    var docked = new List<(int Member, double From, double To)>();
+                    List<(int Member, double From, double To)> next = null;
+                    while (next == null)
+                    {
+                        List<(int Member, double From, double To)> stay = stays.Where(m => !ship.Contains(m) && !docked.Contains(m)
+                            && m.To > m.From && Math.Abs(after ? m.From - end.To : m.To - end.From) < Seam).Take(1).ToList();
+                        if (stay.Count == 0)
+                            break;
+                        docked.Insert(after ? docked.Count : 0, end = stay[0]);
+                        next = Goes(lines.Where(l => !l.Any(m => ship.Contains(m) || f.Committed[m.Member].IsDebris)
+                            && Math.Abs(after ? l[0].From - end.To : l[l.Count - 1].To - end.From) < Seam));
+                    }
+                    if (next == null)
+                        break;
+                    ship.InsertRange(after ? ship.Count : 0, after ? docked.Concat(next) : next.Concat(docked));
+                }
+            return ship;
         }
 
         private static int Bodies(LoopFlight f, List<(int Member, double From, double To)> line)
@@ -444,6 +479,45 @@ namespace Parsek.Tests.LoopRules
                             Launch = cycle, LiveUT = own[k - 1].LiveUT, Seconds = own[k].LiveUT - own[k - 1].LiveUT,
                             ReplayUT = own[k - 1].Event.UT, Body = own[k].Event.Body, Where = WaitWhere.Docked,
                         });
+                    else if (own[k - 1].Event.Kind == LoopEventKind.Landing && own[k].Event.Kind == LoopEventKind.Liftoff
+                             && own[k].LiveUT - own[k - 1].LiveUT >= WaitFloorSeconds)
+                        launch.Waits.Add(new AuditWait
+                        {
+                            Launch = cycle, LiveUT = own[k - 1].LiveUT, Seconds = own[k].LiveUT - own[k - 1].LiveUT,
+                            ReplayUT = own[k].Event.UT - 1.0, Body = own[k].Event.Body, Where = WaitWhere.Landed,
+                        });
+                Laps(launch, track);
+            }
+
+            // The time on every orbit it goes round more than once, its circling left out.
+            private void Laps(AuditLaunch launch, List<Shown> track)
+            {
+                foreach ((int m, double from, double to) in line.Where(l => !stations.Contains(f.Committed[l.Member].VesselPersistentId)))
+                {
+                    List<OrbitSegment> segments = (f.Committed[m].OrbitSegments ?? new List<OrbitSegment>())
+                        .Where(o => o.endUT > from && o.startUT < to).OrderBy(o => o.startUT).ToList();
+                    for (int n = 0, end; n < segments.Count; n = end)
+                    {
+                        OrbitSegment o = segments[n];
+                        for (end = n + 1; end < segments.Count && segments[end].bodyName == o.bodyName && segments[end].startUT - segments[end - 1].endUT < 60.0
+                                          && Math.Abs(segments[end].semiMajorAxis / o.semiMajorAxis - 1.0) < 0.02;)
+                            end++;
+                        if (!(o.eccentricity < 1.0) || !(o.semiMajorAxis > 0.0))
+                            continue;
+                        double lap = 2.0 * Math.PI * Math.Sqrt(Math.Pow(o.semiMajorAxis, 3) / f.World[o.bodyName].gravParameter);
+                        double a = Math.Max(from, o.startUT) + 0.1, b = Math.Min(to, segments[end - 1].endUT) - 0.1;
+                        if (!WhenShown(track, a, m, out double first, out _) || !WhenShown(track, b, m, out _, out double last))
+                            continue;
+                        double circling = launch.Waits.Where(w => w.Where == WaitWhere.Circling && w.LiveUT >= first - 1.0 && w.LiveUT <= last)
+                            .Sum(w => w.Seconds);
+                        if (last - first - circling > 1.5 * lap)
+                            launch.Waits.Add(new AuditWait
+                            {
+                                Launch = launch.Cycle, LiveUT = first, Seconds = last - first - circling, ReplayUT = b, Body = o.bodyName,
+                                Where = WaitWhere.Laps, LapSeconds = lap,
+                            });
+                    }
+                }
             }
 
             // Live times with what is shown at each, dense wherever the recorded time stops running evenly with the live
@@ -618,7 +692,12 @@ namespace Parsek.Tests.LoopRules
                     first = last = end.Live;
                     row.ShortSeconds = ut - end.ReplayUT;
                 }
-                row.LiveUT = e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing || e.Kind == LoopEventKind.End ? first : last;
+                // A route that circles beside the station does so from the undock on: it leaves the port at the first instant.
+                bool circles = e.Kind == LoopEventKind.Undock && WhenShown(track, e.UT, e.Member, out double undocked, out _)
+                    && probe.Circling(e.Member, undocked + 1.0, e.UT);
+                if (circles)
+                    WhenShown(track, e.UT, e.Member, out first, out _);
+                row.LiveUT = circles || e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing || e.Kind == LoopEventKind.End ? first : last;
                 if (!Ship(cycle, row.LiveUT, out ProbeGhost g) || !g.Placed)
                 {
                     row.Reason = g.Reason ?? "hidden";
