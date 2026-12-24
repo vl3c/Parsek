@@ -8,13 +8,13 @@
 # [coupling] records the facts.toml lists the leaks were measured under, and the
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
-# 354 leaks in 5 modules.
-# Pinned from Parsek.dll 2026-12-23
+# 355 leaks in 5 modules.
+# Pinned from Parsek.dll 2026-12-24
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
-leaks = 354
-leaking_methods = 163
+leaks = 355
+leaking_methods = 164
 seams = 61
 top_things = [
     { thing = "game:CelestialBody", count = 68 },
@@ -32,7 +32,7 @@ modules = [
     { name = "Core", headless = true, methods = 314, reachMethods = 16, directMethods = 6, instructions = 15842, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 298, reachMethods = 19, directMethods = 10, instructions = 10703, reachInstructions = 1323, directInstructions = 782 },
     { name = "Trajectory", headless = true, methods = 400, reachMethods = 63, directMethods = 50, instructions = 27855, reachInstructions = 5187, directInstructions = 2247, leaks = 80 },
-    { name = "Missions", headless = true, methods = 1705, reachMethods = 173, directMethods = 61, instructions = 152857, reachInstructions = 32677, directInstructions = 5039, leaks = 180 },
+    { name = "Missions", headless = true, methods = 1773, reachMethods = 175, directMethods = 61, instructions = 157312, reachInstructions = 33100, directInstructions = 5039, leaks = 181 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9678, reachInstructions = 2472, directInstructions = 0, leaks = 5 },
     { name = "GameActions", headless = false, methods = 2938, reachMethods = 576, directMethods = 268, instructions = 206367, reachInstructions = 63221, directInstructions = 32685 },
     { name = "Reaim", headless = true, methods = 555, reachMethods = 57, directMethods = 33, instructions = 39174, reachInstructions = 12026, directInstructions = 6739, leaks = 75 },
@@ -44,8 +44,8 @@ modules = [
     { name = "Crew", headless = false, methods = 425, reachMethods = 100, directMethods = 73, instructions = 34279, reachInstructions = 12507, directInstructions = 7250 },
     { name = "Rendering", headless = false, methods = 219, reachMethods = 52, directMethods = 32, instructions = 17554, reachInstructions = 7744, directInstructions = 3569 },
     { name = "Display", headless = false, methods = 390, reachMethods = 90, directMethods = 71, instructions = 34701, reachInstructions = 16603, directInstructions = 14658 },
-    { name = "Ghost", headless = false, methods = 4811, reachMethods = 1606, directMethods = 1167, instructions = 371589, reachInstructions = 206961, directInstructions = 166062 },
-    { name = "UI", headless = false, methods = 2454, reachMethods = 872, directMethods = 556, instructions = 137969, reachInstructions = 77717, directInstructions = 56125 },
+    { name = "Ghost", headless = false, methods = 4827, reachMethods = 1607, directMethods = 1167, instructions = 372430, reachInstructions = 207135, directInstructions = 166062 },
+    { name = "UI", headless = false, methods = 2454, reachMethods = 872, directMethods = 556, instructions = 137805, reachInstructions = 77717, directInstructions = 56125 },
     { name = "Controllers", headless = false, methods = 5365, reachMethods = 2238, directMethods = 1514, instructions = 399683, reachInstructions = 252696, directInstructions = 187764 },
     { name = "Config", headless = false, methods = 123, reachMethods = 45, directMethods = 20, instructions = 4018, reachInstructions = 2643, directInstructions = 510 },
     { name = "Patches", headless = false, methods = 1290, reachMethods = 854, directMethods = 632, instructions = 58337, reachInstructions = 46217, directInstructions = 37608 },
@@ -293,6 +293,7 @@ leaks = [
     "Parsek.MissionControlStockUi::SyncGreyedButtons -> game:UnityEngine.Object",
     "Parsek.MissionControlStockUi::SyncGreyedButtons -> game:UnityEngine.UI.Button",
     "Parsek.MissionControlStockUi::TabForDisplayMode -> game:KSP.UI.Screens.MissionControl/DisplayMode",
+    "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnitHandingOver -> call:Parsek.GhostPlaybackLogic::TryGetRunUnderWay",
     "Parsek.ProfileLabels::Duration -> call:Parsek.ParsekTimeFormat::get_Calendar",
     "Parsek.VesselNameGhostRename::ReadSceneCore -> game:HighLogic",
     "Parsek.VesselNameGhostRename::RemoveControlLockCore -> game:InputLockManager",

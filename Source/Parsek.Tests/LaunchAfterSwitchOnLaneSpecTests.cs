@@ -45,11 +45,11 @@ namespace Parsek.Tests
         private List<string> Fly(double switchOnUT, bool fix, out GhostPlaybackLogic.LoopUnit unit, out double relaunchUT)
         {
             lines.Clear();
-            unit = DepartureTurnLaneSyncTests.Unit(Fixture, switchOnUT, out _, trueWindows: fix);
+            unit = DepartureTurnLaneSyncTests.Unit(Fixture, switchOnUT, out _, earlierRules: !fix);
             var mission = new Mission("m", Tree, "Kerbal X #2");
             MissionStore.SetLoopEnabled(mission, true, switchOnUT);
             Assert.Equal(switchOnUT, mission.LoopAnchorUT);
-            Assert.True(mission.LoopFliesTrueWindows);
+            Assert.Equal(switchOnUT, mission.LoopTrueWindowsFromUT);
 
             relaunchUT = MissionsWindowUI.ComputeNextRelaunchUT(unit, switchOnUT + 0.1);
             lines.Add("[Parsek][INFO][TestCommands] startloopplayback initiated: mission='Kerbal X #2' tree=" + Tree
@@ -87,7 +87,7 @@ namespace Parsek.Tests
             {
                 // The launch a loop switched on at the save's own time starts with.
                 double gone = GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(
-                    DepartureTurnLaneSyncTests.Unit(Fixture, 5336112610.65, out _, trueWindows: true));
+                    DepartureTurnLaneSyncTests.Unit(Fixture, 5336112610.65, out _));
                 Assert.InRange(jump - gone, 4900.0, 5100.0);
 
                 double switchOn = jump + sinceJump;

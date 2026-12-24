@@ -115,8 +115,7 @@ namespace Parsek
                     moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
                     cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
                     spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT,
-                    // As FirstDepartureNotBeforeUT: an older loop keeps the first launch it has.
-                    launchNotBeforeUT: mission.LoopFliesTrueWindows ? referenceUT : double.NaN);
+                    launchNotBeforeUT: referenceUT);
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
             }

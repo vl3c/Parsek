@@ -61,14 +61,14 @@ namespace Parsek.Tests
             "duna-ike-recorded-career ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "duna-ike-recorded-replay-scope ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "duna-long-park-landing-recorded 5d738093 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
-            "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=moon-pass",
-            "duna-park-recorded ced78481 park trig=True T=65517.859 fence=- cad=39291398 reserved=False landingTurn=solar-park",
+            "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19645699 reserved=False landingTurn=moon-pass",
+            "duna-park-recorded ced78481 direct trig=False T=65517.859 fence=left-hold cad=39291398 reserved=False landingTurn=member-at-target",
             "eeloo-orbit-recorded d4ce5c45 direct trig=False T=none fence=- cad=48883484 reserved=False landingTurn=-",
             "eve-gilly-recorded 16af6b5e direct trig=False T=388587.42 fence=- cad=29374070 reserved=False landingTurn=not-landing",
             "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False landingTurn=-",
-            "eve3-landing-stock 2361705a direct trig=False T=80500 fence=- cad=14696708 reserved=False landingTurn=debris-unlinked",
+            "eve3-landing-stock 2361705a direct trig=False T=80500 fence=- cad=14687035 reserved=False landingTurn=debris-unlinked",
             "interbody-route-recorded 54c5efe5 direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=not-landing",
-            "interbody-route-recorded 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19653076 reserved=False landingTurn=not-landing",
+            "interbody-route-recorded 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
             "jool-bop-recorded 6ec68e87 direct trig=False T=544507.43 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-laythe-bop-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-laythe-recorded 6ec68e87 direct trig=False T=52980.879 fence=- cad=30272707 reserved=False landingTurn=not-landing",
@@ -78,6 +78,7 @@ namespace Parsek.Tests
             "jool-tour-recorded 6ec68e87 direct trig=False T=211924.18 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-tylo-recorded 6ec68e87 direct trig=False T=211926.36 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-vall-recorded 6ec68e87 direct trig=False T=105962.09 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            "kerbin-return-recorded 6c0002fe direct trig=False T=none fence=- cad=40363609 reserved=False landingTurn=-",
             // The four flights that start at a moon leave when it is back in place, on the exact window
             // spacing (no snap to Kerbin's day); their arrivals are orbits.
             "minmus-duna-recorded d06940fe direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
@@ -94,6 +95,7 @@ namespace Parsek.Tests
             var rows = new List<string>();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             MissionLoopUnitBuilder.SuppressLogging = false;
+            using (new StockReaimBodies())
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 OptimizerRepeatPassSweepTests.Reset();
@@ -149,6 +151,7 @@ namespace Parsek.Tests
         public void WholeLoiterHoldRetry_CommittedUnitsItTouches_ArePinned()
         {
             var rows = new List<string>();
+            using (new StockReaimBodies())
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 OptimizerRepeatPassSweepTests.Reset();
@@ -237,6 +240,7 @@ namespace Parsek.Tests
                 }
             }
             double B(bool v) => v ? 1.0 : 0.0;
+            using (new StockReaimBodies())
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 bank = MoonLaunchFixtures.Contains(fx) ? 1 : fx == MoonGroundFixture ? 2 : 0;
@@ -254,6 +258,12 @@ namespace Parsek.Tests
                             new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
                             false, out GhostPlaybackLogic.LoopUnit unit))
                         continue;
+                    // Bank 0 reads the clock of a run started before today's launch timing, which no later change
+                    // of the launch rules may move: the digest is the one pinned before they changed.
+                    if (bank == 0 && unit.ArrivalTurnSource == null)
+                        Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(mission, trees, committed, 30.0,
+                            new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
+                            false, out unit), fx);
                     // A unit whose landing turns waits the turn by design; the pin is on every other.
                     if (unit.ArrivalTurnSource != null)
                     {

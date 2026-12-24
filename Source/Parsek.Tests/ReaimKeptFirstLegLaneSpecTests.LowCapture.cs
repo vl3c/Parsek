@@ -29,11 +29,17 @@ namespace Parsek.Tests
             var mission = new Mission("m-low", tree.Id, LowCaptureOrbitFixture.VesselName)
             {
                 LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0,
-                LoopAnchorUT = switchOnUT, LoopTrueWindowsFromUT = olderClock ? double.NaN : switchOnUT,
+                LoopAnchorUT = switchOnUT, LoopTrueWindowsFromUT = switchOnUT,
             };
-            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, new List<RecordingTree> { tree },
-                new List<Recording> { rec }, 30.0, new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true),
-                TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit));
+            var trees = new List<RecordingTree> { tree };
+            var committed = new List<Recording> { rec };
+            var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
+            GhostPlaybackLogic.LoopUnit unit;
+            Assert.True(olderClock
+                ? MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                    mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit)
+                : MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                    mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit));
             Assert.True(unit.IsReaim);
             return unit;
         }
@@ -52,7 +58,7 @@ namespace Parsek.Tests
             Assert.All(samples, p => Assert.True(double.IsNaN(p.recordedGroundClearance), $"sample at {p.ut.ToString("R", IC)}"));
         }
 
-        // A loop from before the true windows, or a supply route, keeps its early launches, so it waits beside Kerbin:
+        // A run started on the older clock keeps its early launch, so it waits beside Kerbin:
         // on Kerbin's leg, before the exit. A wait at the exit itself is drawn on the Sun leg, far off the ship's path.
         [Fact]
         public void LowCapture_OnTheOlderClock_WaitsOnKerbinsLeg_BeforeTheExit()
@@ -62,7 +68,7 @@ namespace Parsek.Tests
             {
                 GhostPlaybackLogic.LoopUnit unit = LowCaptureUnit(chain, chain.EndUT + 2000.0, out _, olderClock: true);
                 double exitUT = unit.ReaimPlan.Value.RecordedSoiExitUT;
-                Assert.True(unit.ReaimPlan.Value.DepartureTurnInPlace);
+                Assert.False(unit.ReaimPlan.Value.DepartureTurnEligible);
                 Assert.True(unit.LaunchHoldEngaged);
                 Assert.Equal(exitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds, unit.RecordedSoiExitUT, 6);
             }

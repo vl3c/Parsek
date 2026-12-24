@@ -42,6 +42,7 @@ namespace Parsek.Tests
         private static void Reset()
         {
             OrbitDepartureTurn.SwitchOffForTesting = false;
+            MissionLoopUnitBuilder.KeepsWholeDaysForTesting = KeptFirstLeg.OffForTesting = false;
             ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
             r.ResetForTesting();
             r.BuilderOverrideForTesting = null;
@@ -519,9 +520,13 @@ namespace Parsek.Tests
 
         // Every loop unit the committed fixtures build, or only the re-aimed ones; the dropped stages
         // linked as the game's optimizer pass links them.
+        // Without `prepare` the units keep whole-day windows, as one with no room for the true ones does, and
+        // no kept first leg, which only a unit that turns has: what a turn costs such a clock is measured
+        // against the same unit with the turns off.
         private static IEnumerable<Built> CommittedUnits(string fixture, bool reaimedOnly, Action<List<Recording>> mutate = null,
-            Action<Mission, RecordingTree> prepare = null)
+            Action<Mission, RecordingTree> prepare = null, bool earlier = false)
         {
+            MissionLoopUnitBuilder.KeepsWholeDaysForTesting = KeptFirstLeg.OffForTesting = prepare == null;
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
             CommittedListOptimizer.PopulateLoopSyncParentIndices(RecordingStore.CommittedRecordings);
@@ -533,9 +538,13 @@ namespace Parsek.Tests
                 var mission = new Mission("m-" + tree.Id, tree.Id, fixture)
                 { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
                 prepare?.Invoke(mission, tree);
-                if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
-                        new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
-                        false, out GhostPlaybackLogic.LoopUnit unit))
+                var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+                GhostPlaybackLogic.LoopUnit unit;
+                if (!(earlier
+                        ? MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                            mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit)
+                        : MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                            mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit)))
                     continue;
                 if (unit.IsReaim || !reaimedOnly)
                     yield return new Built { Name = fixture + " " + tree.Id.Substring(0, 8), Unit = unit, Committed = committed };
@@ -849,24 +858,17 @@ namespace Parsek.Tests
             throw new Xunit.Sdk.XunitException(at + ": copy not shown at " + ut.ToString("R", IC));
         }
 
-        // catches: the builder not stamping the room, or stamping it before the anchor has settled. The
-        // committed Moho flight has the least room of the units that turn; its last orbit runs on here until
-        // the loop's first copy starts a few hours after the flight ends (the pad snap moves the anchor a little).
+        // The committed Moho flight has the least room of the units that turn; its last orbit runs on here until
+        // the first window left would lift the copy off a few hours after the flight ends.
+        // catches: a first copy cut short by the end of the first flight, or left unturned for want of room.
         [Fact]
-        public void TheBuilder_StampsAFirstCopyWithoutRoom()
+        public void TheBuilder_StartsAtTheNextWindow_WhenTheFirstCopyHasNoRoom()
         {
-            OrbitDepartureTurn.SwitchOffForTesting = false;
             FakeWindows(w => 90.0);
-            GhostPlaybackLogic.LoopUnit before = CommittedUnits("moho-orbit-recorded", true).Single().Unit;
+            GhostPlaybackLogic.LoopUnit before = CommittedUnits("moho-orbit-recorded", true, null, AsNew).Single().Unit;
             double room = before.PhaseAnchorUT - before.SpanEndUT;
             Assert.InRange(room, 434000.0, 435000.0);
-            Assert.False(before.ReaimPlan.Value.DepartureTurnNoRoomBeforeFirst);
-            Assert.True(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(before) < before.PhaseAnchorUT - 1000.0);
-
-            var lines = new List<string>();
-            ParsekLog.TestSinkForTesting = l => lines.Add(l);
-            MissionLoopUnitBuilder.SuppressLogging = false;
-            GhostPlaybackLogic.LoopUnit Stretched() => CommittedUnits("moho-orbit-recorded", true, recs =>
+            GhostPlaybackLogic.LoopUnit after = CommittedUnits("moho-orbit-recorded", true, recs =>
             {
                 Recording last = recs.OrderBy(x => x.EndUT).Last();
                 double end = last.EndUT + room - 10000.0;
@@ -874,26 +876,15 @@ namespace Parsek.Tests
                 seg.endUT = end;
                 last.OrbitSegments[last.OrbitSegments.Count - 1] = seg;
                 last.ExplicitEndUT = end;
-            }).Single().Unit;
-            GhostPlaybackLogic.LoopUnit after = Stretched();
-            Assert.InRange(after.PhaseAnchorUT - after.SpanEndUT, 1.0, 20000.0);
-            Assert.True(after.ReaimPlan.Value.DepartureTurnEligible);
-            Assert.True(after.ReaimPlan.Value.DepartureTurnNoRoomBeforeFirst);
-            Assert.Contains(lines, l => l.Contains("departure turn ELIGIBLE (Kerbin->Moho), window 0 keeps today's departure reason=no-room-before-first"));
-            // Window 0 launches when it does today: this unit's cadence is not one synodic period any more, so
-            // it runs the launch hold, and its first launch is the one the first flight's end cuts short.
-            // Window 1 turns.
-            double first = GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(after);
-            double second = MissionsWindowUI.ComputeNextRelaunchUT(after, after.PhaseAnchorUT + 1.0);
-            OrbitDepartureTurn.SwitchOffForTesting = true;
-            GhostPlaybackLogic.LoopUnit today = Stretched();
-            Assert.True(today.LaunchHoldEngaged);
-            Assert.Null(today.ArrivalTurnSource);
-            Assert.Equal(today.SpanEndUT, GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(today));
-            Assert.Equal(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(today), first);
-            var o = new Oracle(after, w => w == 0 ? 0.0 : 90.0, false);
-            Assert.Equal(o.Launch(1), second, 2);
-            Assert.NotEqual(o.Launch(1), MissionsWindowUI.ComputeNextRelaunchUT(today, today.PhaseAnchorUT + 1.0), 0);
+            }, AsNew).Single().Unit;
+            double synodic = before.ReaimSchedule.Value.SynodicPeriodSeconds;
+            Assert.InRange(after.PhaseAnchorUT - before.PhaseAnchorUT, synodic - Day, synodic + Day);
+            Assert.True(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(after) > after.SpanEndUT + Day);
+            foreach (GhostPlaybackLogic.LoopUnit u in new[] { before, after })
+            {
+                Assert.True(u.ReaimPlan.Value.DepartureTurnEligible);
+                Assert.False(u.ReaimPlan.Value.DepartureTurnNoRoomBeforeFirst);
+            }
         }
 
         // catches: the window 0 decline not reaching the clock (it is taken where the window is built, so the
@@ -922,9 +913,6 @@ namespace Parsek.Tests
         // Loops on the true transfer windows (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT). As a player switches one on.
         private static void AsNew(Mission m, RecordingTree tree) => m.LoopTrueWindowsFromUT = m.LoopAnchorUT = 1.0;
 
-        // As an older save holds it, or a supply route builds it.
-        private static void AsOld(Mission m, RecordingTree tree) => m.LoopAnchorUT = 1.0;
-
         /// <summary>
         /// Every committed unit whose windows were whole days, switched on anew, with the turns the resolver
         /// solves: window 0 leaves when it does today (to 2 ms), window k exactly k synodic periods after it,
@@ -936,13 +924,12 @@ namespace Parsek.Tests
         {
             const long last = 100;
             var rows = new List<string>();
-            var later = new List<string>();
             var aimed = new List<string>();
             int others = 0;
             using (new StockReaimBodies())
                 foreach (string fx in FixtureCorpus.FixturesWithTrees())
                 {
-                    List<Built> old = CommittedUnits(fx, false, null, AsOld).ToList(), now = CommittedUnits(fx, false, null, AsNew).ToList();
+                    List<Built> old = CommittedUnits(fx, false).ToList(), now = CommittedUnits(fx, false, null, AsNew).ToList();
                     Assert.Equal(old.Count, now.Count);
                     for (int i = 0; i < old.Count; i++)
                     {
@@ -951,19 +938,9 @@ namespace Parsek.Tests
                         {
                             others++;
                             // Aimed from its burn round the Sun, for a new loop only (ReaimKeptFirstLegTests has its clock).
-                            if (!a.IsReaim && u.IsReaim)
+                            if (u.ReaimPlan?.KeptLeg != null)
                             {
-                                Assert.NotNull(u.ReaimPlan.Value.KeptLeg);
                                 aimed.Add(now[i].Name);
-                                continue;
-                            }
-                            // Here the first launch of the older loop stands before the flight's own end; the new one
-                            // takes a later window (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR).
-                            if (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(a) < a.SpanEndUT && a.IsReaim)
-                            {
-                                Assert.Equal(a.CadenceSeconds, u.CadenceSeconds);
-                                Assert.True(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(u) >= u.SpanEndUT, now[i].Name);
-                                later.Add(now[i].Name);
                                 continue;
                             }
                             Assert.True(Readings(old[i]).SequenceEqual(Readings(now[i])), now[i].Name);
@@ -1007,8 +984,7 @@ namespace Parsek.Tests
                     }
                 }
             Assert.True(others > 100, "others " + others);
-            Assert.Equal(new[] { "duna-park-recorded ced78481" }, later);
-            Assert.Equal(new[] { "duna3-landing-stock 3b58b100", "kerbin-return-recorded 6c0002fe", "moho2-landing-stock c173a690" }, aimed);
+            Assert.Equal(new[] { "duna-park-recorded ced78481", "duna3-landing-stock 3b58b100", "kerbin-return-recorded 6c0002fe", "moho2-landing-stock c173a690" }, aimed);
             // Degrees off the true window at the hundredth, as an older loop still flies.
             Assert.Equal(new[]
             {
@@ -1040,8 +1016,6 @@ namespace Parsek.Tests
         // The one line, and the units that keep whole days, clock and all.
         [Theory]
         [InlineData("new", "flies the TRUE WINDOWS: every ")]
-        [InlineData("old", "keeps whole-day windows reason=not-asked: they drift ")]
-        [InlineData("re-enabled by an older build", "keeps whole-day windows reason=not-asked: they drift ")]
         [InlineData("fall", "keeps whole-day windows reason=fall-past-span: they drift ")]
         [InlineData("tight", "keeps whole-day windows reason=no-room: they drift ")]
         [InlineData("tight for the wait at Duna", "landing cadence RESERVED dest=Duna every 2 windows ")] // which has no drift
@@ -1077,33 +1051,20 @@ namespace Parsek.Tests
                     last.ExplicitEndUT = seg.endUT;
                 }
             }
-            void Asked(Mission m, RecordingTree tree)
-            {
-                AsNew(m, tree);
-                if (how == "old")
-                    m.LoopTrueWindowsFromUT = double.NaN;
-                if (how == "re-enabled by an older build")
-                    m.LoopAnchorUT = 2.0; // it writes a new anchor and carries the key along
-            }
             FakeWindows(w => 90.0);
             var lines = new List<string>();
             ParsekLog.TestSinkForTesting = l => lines.Add(l);
             MissionLoopUnitBuilder.SuppressLogging = false;
-            GhostPlaybackLogic.LoopUnit unit = CommittedUnits(flight, true, Mutate, Asked).Single().Unit;
+            GhostPlaybackLogic.LoopUnit unit = CommittedUnits(flight, true, Mutate, AsNew).Single().Unit;
             MissionLoopUnitBuilder.SuppressLogging = true;
             string line = Assert.Single(lines, l => l.Contains(" windows") || l.Contains("TRUE WINDOWS"));
             Assert.Contains("[INFO][Reaim]", line);
             Assert.True(line.Contains(landing ? says : "Kerbin->Duna " + says), line + " free=" + free.ToString("R", IC) + " cuts="
                 + string.Join(",", (plain.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>()).Select(c => c.LengthSeconds.ToString("R", IC))));
-            GhostPlaybackLogic.LoopUnit old = CommittedUnits(flight, true, Mutate, AsOld).Single().Unit;
+            GhostPlaybackLogic.LoopUnit old = CommittedUnits(flight, true, Mutate).Single().Unit;
             Assert.Equal(how != "new", unit.CadenceSeconds == old.CadenceSeconds && unit.LaunchHoldEngaged == old.LaunchHoldEngaged);
-            // With the flight stretched to the window's end, the older loop's first launch stands before that end:
-            // the new loop starts at the next window, snapped to its own day (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR).
-            double laterBy = unit.PhaseAnchorUT - old.PhaseAnchorUT;
-            if (how.StartsWith("tight", StringComparison.Ordinal))
-                Assert.InRange(laterBy - plain.ReaimSchedule.Value.SynodicPeriodSeconds, -Day - 0.01, Day + 0.01);
-            else if (how != "new")
-                Assert.Equal(0.0, laterBy);
+            if (how != "new")
+                Assert.Equal(old.PhaseAnchorUT, unit.PhaseAnchorUT);
         }
 
         // Where a unit that launches early and may not turn waits, and the line that says it. The committed Eve

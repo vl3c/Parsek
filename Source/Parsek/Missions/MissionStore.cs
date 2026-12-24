@@ -490,8 +490,10 @@ namespace Parsek
         /// <see cref="Mission.LoopAnchorUT"/>, so without this the loop stays silent until the date
         /// its box was ticked on. Supply routes do the same (RouteRewindClassifier). Not during a
         /// Mission Rewatch, which goes back on purpose and puts the save back when it ends.
-        /// A loop on the true transfer windows keeps them (<see cref="Mission.LoopFliesTrueWindows"/>); an
-        /// older loop keeps the windows it flies. Returns the number of loops moved.
+        /// The date today's launch timing counts from (<see cref="Mission.LoopTrueWindowsFromUT"/>) goes
+        /// back with it, and a running loop that has none yet, or one older than its switch-on (a build
+        /// that does not know the date switched it on), gets the clock. Returns the number of loops whose
+        /// start date moved.
         /// </summary>
         internal static int RestampLoopsAheadOfClock(double clockUT, bool rewatchActive, string reason)
         {
@@ -506,16 +508,24 @@ namespace Parsek
             for (int i = 0; i < missions.Count; i++)
             {
                 Mission m = missions[i];
-                if (m == null || !m.LoopPlayback || !(m.LoopAnchorUT > clockUT))
+                if (m == null || !m.LoopPlayback)
+                    continue;
+                double timedFromUT = m.LoopTrueWindowsFromUT;
+                if (double.IsNaN(timedFromUT) || timedFromUT < m.LoopAnchorUT || timedFromUT > clockUT)
+                {
+                    ParsekLog.Info("Mission",
+                        $"loop launch timing of '{m.Name}' (tree={m.TreeId}) counts from " +
+                        $"{clockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                        $"(was {timedFromUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}) reason={reason}");
+                    m.LoopTrueWindowsFromUT = clockUT;
+                }
+                if (!(m.LoopAnchorUT > clockUT))
                     continue;
                 ParsekLog.Info("Mission",
                     $"loop start date moved back for '{m.Name}' (tree={m.TreeId}): " +
                     $"{m.LoopAnchorUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} -> " +
                     $"{clockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}, the clock went back " +
                     $"before the loop was switched on reason={reason}");
-                // A loop on the true windows stays one: its key counts only while it equals the anchor.
-                if (m.LoopFliesTrueWindows)
-                    m.LoopTrueWindowsFromUT = clockUT;
                 m.LoopAnchorUT = clockUT;
                 moved++;
             }

@@ -539,7 +539,7 @@ namespace Parsek.Tests
         }
 
         // Every other committed unit that launches early: its departure may not turn (V8 and V32T's Eve flight goes
-        // by the Mun, V25M and LH-1's Duna flight has a parking orbit round the Sun), so a jump is left at the
+        // by the Mun, a Duna flight with a parking orbit round the Sun that is not aimed from its burn), so a jump is left at the
         // departure. The wait before it is with the planet all the same.
         // catches: a ship that leaves its planet when the wait starts, to stand where the planet's centre will
         // be at the departure and be driven over by it, and a second jump.
@@ -555,7 +555,9 @@ namespace Parsek.Tests
                 var before = new List<double>(); // the largest distance from the planet during each wait
                 foreach (bool on in new[] { false, true })
                 {
+                    KeptFirstLeg.OffForTesting = reason == "solar-park"; // the shape such a flight has when its burn round the Sun is refused
                     Loop loop = Load(stock, fixture, anchor, on);
+                    KeptFirstLeg.OffForTesting = false;
                     Assert.Equal(reason, loop.Plan.DepartureTurnDecline);
                     Assert.True(loop.Unit.LaunchHoldEngaged);
                     Assert.Null(loop.Unit.ArrivalTurnSource);
