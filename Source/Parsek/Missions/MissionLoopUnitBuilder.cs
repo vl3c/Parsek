@@ -1647,6 +1647,10 @@ namespace Parsek
                                 // last build found none.
                                 sb.Append("SO:").Append(StationLockMemo.SignatureToken(
                                     StationOriginLock.MemoKey(m.Id), stationSource)).Append('@');
+                                // The third station of a loop; a route's token names its dock too.
+                                if (!TripTiming.KnowsItsStations(m))
+                                    sb.Append("NS:").Append(StationLockMemo.SignatureToken(
+                                        StationNextLock.MemoKey(m.Id), stationSource)).Append('@');
                             }
                             if (TripTiming.KnowsItsStations(m))
                             {

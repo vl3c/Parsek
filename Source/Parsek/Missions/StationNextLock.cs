@@ -2,9 +2,8 @@ using System.Collections.Generic;
 
 namespace Parsek
 {
-    // The live reading of the station a supply route flies on to from its destination
-    // (docs/dev/plans/plan-one-wait-schedule.md 4.4), read once per build of the route's backing
-    // mission beside the start station's and the destination's (StationOriginLock,
+    // The live reading of the station a supply route or a loop flies on to from its destination
+    // (docs/dev/plans/plan-one-wait-schedule.md 4.4), read once per build of the mission beside the start station's and the destination's (StationOriginLock,
     // StationPhaseLock). It times the ladder's last leg (StationLadder.AppendNextConstraint) and
     // feeds the Logistics hold (StationLoopCancel keeps it, RouteStationOrbitGate reads it).
     // Nothing is stored.
@@ -14,13 +13,13 @@ namespace Parsek
         /// Pure.</summary>
         internal static string MemoKey(string missionId) => (missionId ?? "") + "|next";
 
-        /// <summary>The station of <paramref name="trip"/> whose recorded dock the launches of
-        /// <paramref name="mission"/> wait for (<see cref="Mission.RouteNextDockUT"/>). Unset for every
-        /// other mission. Pure.</summary>
+        /// <summary>The station of <paramref name="trip"/> after the destination whose recorded dock the
+        /// launches of <paramref name="mission"/> wait for: a supply route's own
+        /// (<see cref="Mission.RouteNextDockUT"/>), a loop's the next one of its trip. Pure.</summary>
         internal static StationLockFocus FocusFor(Mission mission, MissionTrip trip)
         {
-            return mission == null || trip == null
-                ? StationLockFocus.None : trip.FocusAt(mission.RouteNextDockUT);
+            return mission == null || trip == null ? StationLockFocus.None
+                : TripTiming.KnowsItsStations(mission) ? trip.FocusAt(mission.RouteNextDockUT) : trip.NextFocus;
         }
 
         /// <summary>Reads the next station at its recorded dock (<paramref name="next"/>) against the

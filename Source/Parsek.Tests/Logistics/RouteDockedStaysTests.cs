@@ -1094,7 +1094,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(700000.0, double.PositiveInfinity)]
         public void OrbitalPeriod_MatchesTheReaimCompressor(double sma, double mu)
         {
-            double mine = RouteDockedStays.OrbitalPeriod(sma, mu);
+            double mine = DockedOrbitReader.OrbitalPeriod(sma, mu);
             double reaim = Parsek.Reaim.ReaimLoiterCompressor.OrbitalPeriod(sma, mu);
             if (double.IsNaN(reaim))
                 Assert.True(double.IsNaN(mine));

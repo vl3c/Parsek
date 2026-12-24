@@ -237,6 +237,126 @@ namespace Parsek.Tests
             Assert.Equal(launch, again.Launches.LaunchUT(n));
         }
 
+        // ---- on to a third station: lane LSD-18's flight, A 471.6, B 646.25 for two laps, C 8806.99 ----
+
+        private const uint TrioA = 2710512000u, TrioB = 2710513000u, TrioC = 2710514000u;
+        private const double TrioDockB = 646.25, TrioDockC = 8806.99;
+
+        /// <summary>The flight, Station B raised so that A and B line up more than once a year.</summary>
+        private static F.Loaded Trio()
+        {
+            ConfigNode tree = Assert.Single(FixtureCorpus.ScenarioNode(System.IO.Path.Combine(
+                FixtureCorpus.HarnessSavesRoot(), RouteThreeStationStayLaneTests.Fixture)).GetNodes("RECORDING_TREE"));
+            F.Loaded f = F.Load(RouteThreeStationStayLaneTests.Fixture, tree.GetValue("id"));
+            Change(f, TrioB, o => { o.Elements.semiMajorAxis += 350.0; return o; });
+            return f;
+        }
+
+        // Trimmed to what the tug flew from its undock at A to its dock with C.
+        private static Mission TrioLoop(F.Loaded f)
+        {
+            var m = new Mission("m", f.Tree.Id, "Tug")
+            {
+                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 20000.0, LoopAnchorUT = 16870.0,
+            };
+            foreach (MissionCompositionNode node in Nodes(MissionCompositionBuilder.Build(MissionStructureBuilder.Build(f.Tree))))
+                if (node.IsSelectable && (node.StartUT < 471.0 || node.EndUT > 8810.0 || node.HeadLegId.EndsWith("/seg1")))
+                    m.ExcludedIntervalKeys.Add(node.HeadLegId);
+            return m;
+        }
+
+        private string LoopLine() => lines.Last(l => l.Contains(" loops between its stations: "));
+
+        // The dock at C falls when the real C is where it was, by the unit's own clock, or no wait does
+        // that and the run is as recorded. These three stand on almost one orbit, where docked laps move
+        // little (StationLoopChainTests has the pairs they do) and laps of the coast after B bring C.
+        [Fact]
+        public void OnToAThirdStation_WaitsUntilItIsInPlace_OrFliesOnAsRecorded()
+        {
+            F.Loaded f = Trio();
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, TrioLoop(f)).UnitsByOwner.Values);
+            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains(" next=2710514000 in place stay=[653.43..6523.49 lap=1957.35s recorded=2] coast=[6614.63..8552.49 ", LoopLine());
+            OrbitSegment b = f.Source.Live[TrioB].Elements, c = f.Source.Live[TrioC].Elements;
+            double at = 16869.0;
+            int waited = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                at = unit.Launches.NextLaunchUT(at + 1.0);
+                Assert.True(unit.RelaunchSchedule.TryGetLadderLaunchAfter(at - 0.5, out LadderLaunch launch));
+                Assert.Equal(at, launch.LaunchUT);
+                double shift = at - unit.SpanStartUT;
+                double later = (launch.Later ?? new LadderWait[0]).Sum(w => w.Steps * w.StepSeconds);
+                Assert.InRange((At(b, TrioDockB + shift) - At(b, TrioDockB)).magnitude, 0.0, 41000.0);
+                if (later == 0.0)
+                    continue;
+                waited++;
+                Assert.InRange((At(c, TrioDockC + shift + later) - At(c, TrioDockC)).magnitude, 0.0, 41000.0);
+            }
+            Assert.InRange(waited, 5, 29);
+            Assert.Single(lines, l => l.Contains("flies on to station 2710514000 as recorded: no wait it has lines it up"));
+            // Drawn against the real station at both docks.
+            Assert.Equal(TrioB, unit.StationApproach.StationPid);
+            Assert.Equal(TrioC, unit.StationApproach.Next.StationPid);
+        }
+
+        // Going back to A, or calling somewhere before C, a wait would take that place off: none is flown.
+        [Fact]
+        public void AThirdStationAfterTheStartStationAgain_IsNotWaitedFor()
+        {
+            MissionTrip Trip(params uint[] stops)
+            {
+                var trip = new MissionTrip { StartStation = new MissionTripStation(1u, null), StartStationPid = 1u, StartUndockUT = 1.0 };
+                for (int i = 0; i < stops.Length; i++)
+                    trip.AddStop(stops[i], null, 100.0 * (i + 1), false);
+                return trip;
+            }
+            Assert.True(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u)));
+            Assert.True(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u, 4u)));
+            Assert.False(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 1u, 3u)));
+            Assert.False(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u, 1u)));
+        }
+
+        // C gone or moved stops nothing and moves nothing: the launches of A and B, C as recorded.
+        [Fact]
+        public void TheThirdStationGoneOrMoved_TheLoopFliesOnAsRecorded()
+        {
+            F.Loaded f = Trio();
+            double first = Assert.Single(Build(f, TrioLoop(f)).UnitsByOwner.Values).Launches.NextLaunchUT(16869.0);
+            foreach (Action<F.Loaded> change in new Action<F.Loaded>[]
+            {
+                g => g.Source.Live.Remove(TrioC),
+                g => Change(g, TrioC, o => { o.Elements.semiMajorAxis += 20000.0; return o; }),
+            })
+            {
+                Reset();
+                ParsekLog.TestSinkForTesting = l => lines.Add(l);
+                ParsekLog.VerboseOverrideForTesting = true;
+                f = Trio();
+                change(f);
+                GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, TrioLoop(f)).UnitsByOwner.Values);
+                Assert.Contains(" next=2710514000 ", LoopLine());
+                Assert.EndsWith(" as recorded", LoopLine());
+                Assert.Equal(first, unit.Launches.NextLaunchUT(16869.0));
+                Assert.True(unit.RelaunchSchedule.TryGetLadderLaunch(0, out LadderLaunch launch));
+                Assert.All(launch.Later ?? new LadderWait[0], w => Assert.Equal(0L, w.Steps));
+                Assert.Null(unit.StationApproach.Next);
+            }
+        }
+
+        // catches: a loop kept from before the third station moved.
+        [Fact]
+        public void TheSignature_FollowsTheThirdStation()
+        {
+            F.Loaded f = Trio();
+            Mission m = TrioLoop(f);
+            Build(f, m);
+            string first = Signature(f, m);
+            Assert.Equal(first, Signature(f, m));
+            f.Source.Live.Remove(TrioC);
+            Assert.NotEqual(first, Signature(f, m));
+        }
+
         // The setting off: the loop is timed as before 1.0.6, by no station at all here.
         [Fact]
         public void WhatIsNoTripBetweenStations_IsLeftAlone()

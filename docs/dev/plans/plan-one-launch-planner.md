@@ -103,7 +103,7 @@ is theirs.
 | P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24 (PR 3613), eight route lanes green |
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
-| 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT; the launches of a loop between stations and from the ground are built as pure schedules (`StationLadder.TryBuildLoopSchedule`, `StationLadderInput.LoopChain`, 2026-12-24), no loop uses them yet |
+| 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | BUILT 2026-12-24 except the turned Mun path, no lane flown yet (todo LOOPS-FOLLOW-STATIONS). Open: an interval nobody set keeps today's timing (`UntouchedIntervalAsksForCopies`); the hand-over of loops already running at an update |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | first PR of 6 BUILT 2026-12-24 |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in (part C, 2026-12-24) |
@@ -230,7 +230,7 @@ Lanes, each after the step it proves:
 - T5.14: GUI-26 and V18M. T5.15: a live claw route, `ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
   `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`.
 - Row S2: a controlled child, the re-fly half of a later piece, Moho, the parking path. Row S11: what
-  is proven only in a model. LSD-1 and LSD-13 get new numbers when loops turn their ground launch.
+  is proven only in a model. LSD-1, LSD-2 and LSD-13 have new numbers since loops turn their ground launch, not flown yet.
 - T2.0c: read one old reject reason in LSD-5's archived log (low).
 - Read again before T5.7 and T5.10: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
   `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND`, `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,

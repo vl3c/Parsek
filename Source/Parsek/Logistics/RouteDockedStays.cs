@@ -84,7 +84,7 @@ namespace Parsek.Logistics
         public double OrbitPeriodSeconds = double.NaN;
 
         /// <summary>The longest unbroken stretch of the stay recorded on rails on one orbit
-        /// (<see cref="RouteDockedStays.OneOrbitRelTolerance"/>), NaN when there is none.
+        /// (<see cref="DockedOrbitReader.OneOrbitRelTolerance"/>), NaN when there is none.
         /// Whole laps may only be left out inside it, by its own measured lap.</summary>
         public double OnRailsStartUT = double.NaN;
         public double OnRailsEndUT = double.NaN;
@@ -192,20 +192,6 @@ namespace Parsek.Logistics
         /// undock are the run's ends to the bit, a physics frame is 0.02 s.</summary>
         internal const double BoundaryEpsilonSeconds = 1e-3;
 
-        /// <summary>Two orbit pieces of one stay agree when their semi-major axes differ by
-        /// at most this fraction (the re-aim loiter compressor's same-orbit tolerance).</summary>
-        internal const double SameOrbitRelTolerance = 0.001;
-
-        /// <summary>Two on-rails pieces are one orbit when their semi-major axes differ by at
-        /// most this fraction. Tighter than <see cref="SameOrbitRelTolerance"/> because the lap
-        /// is multiplied by the number of laps left out: 1e-5 is about 0.03 s a lap in low
-        /// Kerbin orbit.</summary>
-        internal const double OneOrbitRelTolerance = 1e-5;
-
-        /// <summary>Two on-rails pieces are one stretch when at most this many seconds lie
-        /// between them (the recorder closes and reopens a segment at a save or a checkpoint).</summary>
-        internal const double OnRailsJoinSeconds = 1.0;
-
         /// <summary>A landed stay may hold at most this many seconds recorded off the ground (a
         /// bounce, a graze at the dock or the undock) and still read as landed. Recorded orbit
         /// inside a landed stay is never a graze.</summary>
@@ -234,11 +220,11 @@ namespace Parsek.Logistics
         internal const string ReasonStraddlesRunStart = "straddles-run-start";
         internal const string ReasonStraddlesRunEnd = "straddles-run-end";
         internal const string ReasonBodyUnknown = "body-unknown";
-        internal const string ReasonPiecesDisagree = "pieces-disagree";
-        internal const string ReasonNoOrbitData = "no-orbit-data";
-        internal const string ReasonOrbitNotClosed = "orbit-not-closed";
-        internal const string ReasonPeriodUnknown = "period-unknown";
-        internal const string ReasonLookupFailed = "body-lookup-failed";
+        internal const string ReasonPiecesDisagree = DockedOrbitReader.PiecesDisagree;
+        internal const string ReasonNoOrbitData = DockedOrbitReader.NoOrbitData;
+        internal const string ReasonOrbitNotClosed = DockedOrbitReader.OrbitNotClosed;
+        internal const string ReasonPeriodUnknown = DockedOrbitReader.PeriodUnknown;
+        internal const string ReasonLookupFailed = DockedOrbitReader.LookupFailed;
         internal const string ReasonRestUnread = "rest-unread";
         internal const string ReasonStationSearch = "station-search-not-built";
         internal const string ReasonOtherStationSearch = "other-station-search-not-built";
@@ -421,16 +407,6 @@ namespace Parsek.Logistics
             return kept < 0.0 ? 0.0 : kept;
         }
 
-        // The two-body period 2 pi sqrt(a^3 / mu), the re-aim loiter compressor's formula,
-        // kept local so this reader names no type of the re-aim module. NaN when either input
-        // is non-finite or non-positive.
-        internal static double OrbitalPeriod(double semiMajorAxis, double mu)
-        {
-            if (!IsFinite(semiMajorAxis) || semiMajorAxis <= 0.0 || !IsFinite(mu) || mu <= 0.0)
-                return double.NaN;
-            return 2.0 * Math.PI * Math.Sqrt(semiMajorAxis * semiMajorAxis * semiMajorAxis / mu);
-        }
-
         // The analysis' own source path windows plus every dock of every stop's visit,
         // deduplicated, in dock order (a visit whose net cargo is nothing is no stop, and an
         // empty claw window is dropped by the analysis, so both are listed from the path only).
@@ -577,7 +553,7 @@ namespace Parsek.Logistics
                 stay.Reason = ReasonBodyUnknown;
                 return;
             }
-            List<Recording> pieces = CollectStayPieces(recordings, entry.Carrier);
+            List<Recording> pieces = DockedOrbitReader.PiecesOf(recordings, entry.Carrier);
             if (PiecesContradictPlace(pieces, stay))
             {
                 stay.Reason = ReasonPiecesDisagree;
@@ -590,7 +566,15 @@ namespace Parsek.Logistics
                 stay.Before = ClassifyBefore(stay, windows, drawn, spanStartUT);
             }
             else
-                periodReason = ReadOrbitPeriod(pieces, stay, bodyGravParameter);
+            {
+                periodReason = DockedOrbitReader.Read(
+                    pieces, stay.DockUT, stay.UndockUT, stay.BodyName, bodyGravParameter, out DockedOrbit orbit);
+                stay.OrbitPeriodSeconds = orbit.PeriodSeconds;
+                stay.OnRailsStartUT = orbit.StartUT;
+                stay.OnRailsEndUT = orbit.EndUT;
+                stay.OnRailsLapSeconds = orbit.LapSeconds;
+                stay.OnRailsHoldUT = orbit.HoldUT;
+            }
 
             stay.Rest = ClassifyRest(stay, entry.Window, windows, drawn, spanEndUT, isStartStation,
                 out bool restLands, out bool otherOrbitVessel, out bool returnsToStart);
@@ -676,7 +660,7 @@ namespace Parsek.Logistics
                     stay.Row = RowLandedOrbit;
                     break;
             }
-            if (!TryLookup(bodyRotationPeriod, stay.BodyName, out double day))
+            if (!DockedOrbitReader.TryLookup(bodyRotationPeriod, stay.BodyName, out double day))
             {
                 stay.Reason = ReasonLookupFailed;
                 return;
@@ -684,26 +668,6 @@ namespace Parsek.Logistics
             stay.KeptSeconds = KeptAfterWholePeriods(stay.StaySeconds, Math.Abs(day));
             if (double.IsNaN(stay.KeptSeconds))
                 stay.Reason = ReasonPeriodUnknown;
-        }
-
-        // The window's carrier and its chain siblings (same chain, same branch): the
-        // combined vessel's recording, cut by the optimizer or not.
-        private static List<Recording> CollectStayPieces(IDictionary<string, Recording> recordings, Recording carrier)
-        {
-            var pieces = new List<Recording>();
-            if (carrier == null)
-                return pieces;
-            pieces.Add(carrier);
-            if (recordings == null || string.IsNullOrEmpty(carrier.ChainId))
-                return pieces;
-            foreach (Recording rec in recordings.Values)
-            {
-                if (rec == null || ReferenceEquals(rec, carrier) || rec.ChainBranch != carrier.ChainBranch
-                    || !string.Equals(rec.ChainId, carrier.ChainId, StringComparison.Ordinal))
-                    continue;
-                pieces.Add(rec);
-            }
-            return pieces;
         }
 
         // A landed stay whose pieces hold more than a graze of flight, or any recorded orbit,
@@ -751,7 +715,7 @@ namespace Parsek.Logistics
         private static void MeasureMovement(
             List<Recording> pieces, RouteDockedStay stay, Func<string, double> bodyRadius)
         {
-            if (!TryLookup(bodyRadius, stay.BodyName, out double radius) || !(radius > 0.0))
+            if (!DockedOrbitReader.TryLookup(bodyRadius, stay.BodyName, out double radius) || !(radius > 0.0))
                 return;
             var places = new List<TrajectoryPoint>();
             for (int p = 0; p < pieces.Count; p++)
@@ -795,118 +759,6 @@ namespace Parsek.Logistics
             }
             stay.MovedMeters = farthest;
             stay.TurnedDegrees = turned;
-        }
-
-        // The docked combined vessel's period from its recorded orbit segments inside the
-        // stay (the flat list and the checkpoint sections, never point velocities). Null on
-        // success with OrbitPeriodSeconds set, else the reason.
-        private static string ReadOrbitPeriod(
-            List<Recording> pieces, RouteDockedStay stay, Func<string, double> bodyGravParameter)
-        {
-            var segments = new List<OrbitSegment>();
-            for (int p = 0; p < pieces.Count; p++)
-                CollectSegmentsInside(pieces[p], stay.DockUT, stay.UndockUT, segments);
-            if (segments.Count == 0)
-                return ReasonNoOrbitData;
-            if (!TryLookup(bodyGravParameter, stay.BodyName, out double mu))
-                return ReasonLookupFailed;
-            double firstA = double.NaN;
-            double period = double.NaN;
-            for (int i = 0; i < segments.Count; i++)
-            {
-                OrbitSegment seg = segments[i];
-                if (!string.Equals(seg.bodyName, stay.BodyName, StringComparison.Ordinal))
-                    return ReasonPiecesDisagree;
-                if (!IsFinite(mu) || mu <= 0.0)
-                    return ReasonPeriodUnknown;
-                double segPeriod = OrbitalPeriod(seg.semiMajorAxis, mu);
-                if (double.IsNaN(segPeriod) || !(seg.eccentricity < 1.0))
-                    return ReasonOrbitNotClosed;
-                if (double.IsNaN(firstA))
-                {
-                    firstA = seg.semiMajorAxis;
-                    period = segPeriod;
-                }
-                else if (Math.Abs(seg.semiMajorAxis - firstA) / Math.Max(1.0, Math.Abs(firstA)) > SameOrbitRelTolerance)
-                {
-                    return ReasonPiecesDisagree;
-                }
-            }
-            stay.OrbitPeriodSeconds = period;
-            ReadOnRailsStretch(segments, stay, mu);
-            return null;
-        }
-
-        // The longest unbroken stretch on one orbit among the stay's recorded segments (the
-        // flat list and the checkpoint sections may hold the same piece twice), clipped to the
-        // stay. Its lap comes from its longest piece.
-        private static void ReadOnRailsStretch(List<OrbitSegment> segments, RouteDockedStay stay, double mu)
-        {
-            segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
-            double best = 0.0;
-            int i = 0;
-            while (i < segments.Count)
-            {
-                double start = Math.Max(segments[i].startUT, stay.DockUT);
-                double end = Math.Min(segments[i].endUT, stay.UndockUT);
-                double sma = segments[i].semiMajorAxis;
-                double longestPiece = end - start;
-                double holdUT = start + longestPiece / 2.0;
-                double lapSma = sma;
-                int j = i + 1;
-                for (; j < segments.Count; j++)
-                {
-                    if (segments[j].startUT > end + OnRailsJoinSeconds
-                        || Math.Abs(segments[j].semiMajorAxis - sma) > OneOrbitRelTolerance * Math.Abs(sma))
-                        break;
-                    double pieceEnd = Math.Min(segments[j].endUT, stay.UndockUT);
-                    double piece = pieceEnd - segments[j].startUT;
-                    if (piece > longestPiece)
-                    {
-                        longestPiece = piece;
-                        holdUT = segments[j].startUT + piece / 2.0;
-                        lapSma = segments[j].semiMajorAxis;
-                    }
-                    end = Math.Max(end, pieceEnd);
-                }
-                if (end - start > best)
-                {
-                    best = end - start;
-                    stay.OnRailsStartUT = start;
-                    stay.OnRailsEndUT = end;
-                    stay.OnRailsLapSeconds = OrbitalPeriod(lapSma, mu);
-                    stay.OnRailsHoldUT = holdUT;
-                }
-                i = j;
-            }
-        }
-
-        private static void CollectSegmentsInside(Recording rec, double dockUT, double undockUT, List<OrbitSegment> into)
-        {
-            double from = dockUT + BoundaryEpsilonSeconds;
-            double to = undockUT - BoundaryEpsilonSeconds;
-            if (rec.OrbitSegments != null)
-            {
-                for (int i = 0; i < rec.OrbitSegments.Count; i++)
-                {
-                    OrbitSegment seg = rec.OrbitSegments[i];
-                    if (!seg.isPredicted && Overlaps(seg.startUT, seg.endUT, from, to))
-                        into.Add(seg);
-                }
-            }
-            if (rec.TrackSections == null)
-                return;
-            for (int s = 0; s < rec.TrackSections.Count; s++)
-            {
-                List<OrbitSegment> checkpoints = rec.TrackSections[s].checkpoints;
-                if (checkpoints == null)
-                    continue;
-                for (int i = 0; i < checkpoints.Count; i++)
-                {
-                    if (!checkpoints[i].isPredicted && Overlaps(checkpoints[i].startUT, checkpoints[i].endUT, from, to))
-                        into.Add(checkpoints[i]);
-                }
-            }
         }
 
         // ---------------------------------------------------------------------
@@ -1207,23 +1059,6 @@ namespace Parsek.Logistics
         private static bool IsFinite(double v)
         {
             return !double.IsNaN(v) && !double.IsInfinity(v);
-        }
-
-        // A lookup that throws (no live game) is no answer; NaN is "unknown", left to the caller.
-        private static bool TryLookup(Func<string, double> lookup, string bodyName, out double value)
-        {
-            value = double.NaN;
-            if (lookup == null)
-                return true;
-            try
-            {
-                value = lookup(bodyName);
-                return true;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
         }
 
         // ---------------------------------------------------------------------

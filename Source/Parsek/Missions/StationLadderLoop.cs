@@ -5,8 +5,8 @@ namespace Parsek
 {
     // The station ladder as a looped mission flies it (owner ruling 2026-12-23, loops section of
     // docs/dev/route-and-loop-rules.md): the ship waits docked at the start station until the first
-    // one lines up, and docked there until the next one does. No circling, no changed laps on the
-    // way, no launch with the start station off its place.
+    // one lines up, and docked there until the next one does, or flies whole laps of the coast to
+    // it. No circling, no changed laps on the way to the first, no launch with the start station off.
     internal static partial class StationLadder
     {
         /// <summary>The longest a loop stands still for its two stations: one year of the stock home

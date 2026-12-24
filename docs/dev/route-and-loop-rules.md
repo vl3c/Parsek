@@ -196,8 +196,8 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | As recorded. | Waits docked, or circles, until the next station is in place. |
-| **Decided** | Same as routes, without circling (12-23 21:04). Not built. | Waits docked at B until C is in place (12-20 14:43). |
+| **Today** | Once A and B are waited for (rule 3): whole laps docked at B, and of the coast after it, until C is in place, then docks with the real C (2026-12-24, no lane flown yet). As recorded when no wait brings C, when C is gone or moved, when the ship docks elsewhere before C, and when it goes back to A. | Waits docked, or circles, until the next station is in place. |
+| **Decided** | Same as routes, without circling (12-23 21:04). Built, except a flight that comes back to A after C. | Waits docked at B until C is in place (12-20 14:43). |
 
 ## 5. `orbit-to-landing`: from an orbit to a landing on the same body
 
