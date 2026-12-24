@@ -912,7 +912,7 @@ keeps the structure facets.
     over it (T-24).
   - RACE-8 (T-25): `gaps = 0`, `brokenLinks = 0`, `latestSeq` exact (nothing exported by the
     second sync), and after the heal `changedFiles = 0`, `missingFiles = 0`, `mirrorDiffs = 0`.
-  - RACE-6 (T-28), declared since 2026-12-23, report-only until its reading runs: slot 0 (Ana) every
+  - RACE-6 (T-28), declared since 2026-12-23, armed 2026-12-24 after two reading runs: slot 0 (Ana) every
     facet, three shares or more and no fault; slot 1 (Bob) one share, so `links = 0`, no `brokenLinks`
     and no payload facet (nothing to read). `mirrorDiffs` reads the `-a` and `-b` `snapshotSaves`. Every
     window holds over the folder and the saves that `Race6LaneLogTests` makes with the game's own exchange.

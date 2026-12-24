@@ -16367,7 +16367,7 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     RACE_FOLDER_LEAK_SUBKIND,
     # Multiplayer T-21: an ARMED structure window over the shared race folder does not hold.
     # Only [expectations.race.structure] gating = true can raise it (RACE_STRUCTURE_ARMED_SPECS
-    # in test_hlib.py pins that set, empty today).
+    # in test_hlib.py pins that set).
     RACE_STRUCTURE_SUBKIND,
 )
 

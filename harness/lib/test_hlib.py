@@ -34435,7 +34435,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # The committed specs that arm the structure facets (`[expectations.race.structure]
     # gating = true`, T-21). A lane arms them after its report-only reading runs, and names
     # itself here with their run ids in the commit that does.
-    RACE_STRUCTURE_ARMED_SPECS = set()
+    # RACE-6 (T-28): 2026-12-24_0014 and 2026-12-24_0205 read every window as declared.
+    RACE_STRUCTURE_ARMED_SPECS = {"RACE-6-two-saves-in-turn.toml"}
 
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {

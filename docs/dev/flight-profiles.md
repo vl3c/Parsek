@@ -1144,6 +1144,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 294 lan
 | recordings.points | 5 |
 | recordings.sampling | 3 |
 | race.sameSession | 1 |
+| race.structure | 1 |
 | soak | 1 |
 
 ## Dimension coverage (`dimensionsCovered`)
