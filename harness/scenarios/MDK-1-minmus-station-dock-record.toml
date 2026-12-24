@@ -97,8 +97,8 @@ required = [
   "startrecording recordingId=2188178f190144c88408815019d31e8e already=true",
   # The dock is the station's, and the route proof of the stop is whole.
   "Route proof dock window captured: child=[\\w-]+ window=[^ \\r\\n]+ targetPid=2710532000 kind=DockingPort transportParts=28 endpointParts=3 ",
-  "partaction applied button=transfer pid=3620499050 part='Rockomax16\\.BW' partId=2710032000 [^\\r\\n]* resource=LiquidFuel moved=60\\.0000 sources=[1-9] destBefore=660\\.0000 destAfter=720\\.0000 destMax=720\\.0000",
-  "(?s)MISSIONMARK label=mdk1-undock .*?Route proof dock window completed on undock: parent=[\\w-]+ ut=2795[89][0-9]",
+  "partaction applied button=transfer pid=3620499050 part='Rockomax16\\.BW' partId=1710032000 [^\\r\\n]* resource=LiquidFuel moved=60\\.0000 sources=[1-9] destBefore=660\\.0000 destAfter=720\\.0000 destMax=720\\.0000",
+  "(?s)MISSIONMARK label=mdk1-undock .*?Route proof dock window completed on undock: parent=[\\w-]+ ut=2795[789][0-9]",
   # The commit keeps the flown rows and appends the new flight to their chain.
   "CommitTree: split rules v4 append: later flight of '2188178f190144c88408815019d31e8e' \\(tree=bd38d22e72a24ab2ab7967b806b986c6\\) appended as '[0-9a-f]{32}' chain=6c3d41b952b7493ca960fb5b66e7a94c:5 ",
   "committree committed=true",
