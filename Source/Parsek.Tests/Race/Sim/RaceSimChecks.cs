@@ -41,6 +41,8 @@ namespace Parsek.Tests.Race.Sim
             /// <summary>A game was killed on it, so what it sent last may not be noted.</summary>
             internal bool WasKilled;
             internal readonly Dictionary<string, int> TakenOfRival = new Dictionary<string, int>(StringComparer.Ordinal);
+            /// <summary>The rivals' standings that lay on this PC at the last look; null before the first.</summary>
+            internal HashSet<string> OfRivals;
             /// <summary>The rivals of whom a half file lay there for so long that it was taken for a wrong one.</summary>
             internal readonly HashSet<string> Withdrawn = new HashSet<string>(StringComparer.Ordinal);
             /// <summary>The standings of rivals that this game said it applied.</summary>
@@ -80,8 +82,11 @@ namespace Parsek.Tests.Race.Sim
         internal int Taken { get; private set; }
         internal int Exported => written.Count;
 
-        /// <summary>Files that are of no use are deleted in the course of the run.</summary>
-        private readonly bool deletes;
+        /// <summary>
+        /// Files that are of no use are deleted in the course of the run: it lasts for weeks, or the clock of a PC went on by the
+        /// three days that such a file is kept, which a wrong one can do in an evening.
+        /// </summary>
+        private bool deletes;
 
         internal RaceSimChecks(FakeSyncedStore store, Func<RaceSimMachine, string, Standing> rivalAsTaken, bool deletes)
         {
@@ -249,11 +254,16 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>After something this PC did.</summary>
         internal void Look(RaceSimMachine m)
         {
+            if (m.Clock.UtcNow < m.EarliestClock)
+                m.EarliestClock = m.Clock.UtcNow;
+            deletes |= m.Clock.UtcNow - m.EarliestClock >= RaceSync.DeletedAfter;
             LookAtOwn(Of(m));
             LookAtLog(Of(m));
             Look();
             if (!m.Joined)
                 return;
+            LookAtWhatCameIn(Of(m));
+            LookAtCounts(m);
             foreach (string rival in records.Select(r => r.Machine.PlayerId).Distinct())
             {
                 if (rival != m.PlayerId)
@@ -421,7 +431,8 @@ namespace Parsek.Tests.Race.Sim
             foreach (int seq in r.Own.Keys.ToArray())
             {
                 string name = RaceFileNames.Standing(seq), path = RacePaths.SharedStandings(r.Machine.PlayerId) + "/" + name;
-                if (r.Lost.Contains(RacePaths.OwnStanding(seq)) || r.Machine.Files.Files.ContainsKey(RacePaths.OwnStanding(seq)) || deletes)
+                if (r.Lost.Contains(RacePaths.OwnStanding(seq)) || r.Machine.Files.Files.ContainsKey(RacePaths.OwnStanding(seq))
+                    || deletes && r.Sent.Contains(path) && !IsSharedSeat(path) && !IsOfUse(path))
                     continue;
                 if (r.Sent.Contains(path) && !r.WasKilled)
                     throw new SimFailure("renumbered", r.Machine.Name + " took back " + name + ", which is out");
@@ -558,7 +569,7 @@ namespace Parsek.Tests.Race.Sim
             // A file that is changed, or stays cut off for days, can take a standing away again.
             if ((taken != null ? taken.Seq : 0) < before && !everTouched && !r.Withdrawn.Contains(rival))
                 throw new SimFailure("back", name + " after " + before.ToString(CultureInfo.InvariantCulture));
-            if (taken == null || taken.Seq > before)
+            if (taken != null && taken.Seq > before)
                 r.Withdrawn.Remove(rival);
             r.TakenOfRival[rival] = taken != null ? taken.Seq : 0;
             string says = MarksOn(r.Machine, rival);
@@ -572,8 +583,70 @@ namespace Parsek.Tests.Race.Sim
                 if (!touched.Contains(path) && !store.Exists(r.Machine.Name, path))
                     throw new SimFailure("incomplete", name + ", whose file " + path + " is not there");
             }
-            if (taken.Seq != before)
-                Taken++;
+            if (taken.Seq == before)
+                return;
+            Taken++;
+        }
+
+        /// <summary>
+        /// This player's standings say what he had seen when he wrote them, so what comes in before a flight that he has flown is
+        /// in one would pass for seen before it. What lies there already was seen, also when the game has yet to read it.
+        /// </summary>
+        private static void LookAtWhatCameIn(Record r)
+        {
+            string[] there = r.Machine.Files.Files.Keys.Where(IsRivalStanding).ToArray();
+            string came = r.OfRivals != null ? there.FirstOrDefault(path => !r.OfRivals.Contains(path)) : null;
+            r.OfRivals = new HashSet<string>(there, StringComparer.Ordinal);
+            if (came == null)
+                return;
+            if (r.Machine.InFlight || r.Machine.Flies)
+                throw new SimFailure("ahead", r.Machine.Name + " takes in " + came + " while a mission is flown");
+            FakePublicState.Flight waits = r.Machine.Flights.Find(f => IsNotOut(r, f));
+            if (waits != null)
+                throw new SimFailure("ahead", r.Machine.Name + " takes in " + came + " while the own flight " + waits.Id + " is in no standing yet");
+        }
+
+        private static bool IsRivalStanding(string path)
+        {
+            return path.StartsWith("rivals/", StringComparison.Ordinal) && path.Contains("/standings/");
+        }
+
+        /// <summary>
+        /// A flight that cannot be read for good keeps nobody waiting.
+        /// </summary>
+        private static bool IsNotOut(Record r, FakePublicState.Flight flight)
+        {
+            string held;
+            return !r.Own.Values.Any(o => o.Value.Recordings.Exists(x => x.Id == flight.Id && x.EndUT >= flight.EndUT))
+                && (!r.Machine.Held.TryGetValue(flight.Tree, out held) || held == "files-dirty");
+        }
+
+        /// <summary>
+        /// "Receiving: n of m files are here" (<see cref="RaceSettingsText"/>): of what each rival's standing names, those that are on
+        /// this PC, and in all their sum.
+        /// </summary>
+        private static void LookAtCounts(RaceSimMachine m)
+        {
+            SyncResult result = m.Result;
+            if (result == null)
+                return;
+            int done = 0;
+            foreach (RivalStandingVerdict verdict in result.Verdicts.Where(v => v.Shared != null))
+            {
+                string shared = RacePaths.SharedPlayer(verdict.PlayerId);
+                string[] named = Named(verdict.Shared).Distinct().ToArray();
+                int here = named.Count(path => m.Files.Files.ContainsKey(verdict.CacheDir + path.Substring(shared.Length)));
+                // What came in is counted in the next frame, which can be in the next scene.
+                bool isRight = verdict.FilesDone == here || m.IsAtWork && verdict.FilesDone < here;
+                if (!isRight || verdict.FilesTotal != named.Length)
+                    throw new SimFailure("count", string.Format(CultureInfo.InvariantCulture, "{0} counts {1} of {2} files of {3}, and {4} of {5} are there",
+                        m.Name, verdict.FilesDone, verdict.FilesTotal, verdict.PlayerId, here, named.Length));
+                done += verdict.FilesDone;
+            }
+            // No game here has an end date, so no file is counted but those of the standings in effect.
+            if (result.FilesDone != done || result.FilesDone > result.FilesTotal)
+                throw new SimFailure("count", string.Format(CultureInfo.InvariantCulture, "{0} says {1} of {2}, and its rivals' files are {3}",
+                    m.Name, result.FilesDone, result.FilesTotal, done));
         }
 
         /// <summary>
@@ -652,6 +725,8 @@ namespace Parsek.Tests.Race.Sim
                     continue;
                 if (held != "UpToDate")
                     return m.Name + " says " + held;
+                if (m.Result != null && (m.Result.IsArriving || m.Result.FilesDone != m.Result.FilesTotal))
+                    return string.Format(CultureInfo.InvariantCulture, "{0} says to be receiving, {1} of {2}", m.Name, m.Result.FilesDone, m.Result.FilesTotal);
                 if (r.Own.Count == 0)
                     return m.Name + " has no standing";
                 Standing newest = r.Own.Values.Last().Value;

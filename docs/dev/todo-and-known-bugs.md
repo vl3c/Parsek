@@ -2775,10 +2775,16 @@ was changed since, is taken for another computer's: the own one gets a second nu
 goes on with the next load. A rival who took the other computer's file of a number goes by the right ones again from the second
 standing after it.
 
-Open, found by the simulator, and there without this change too: seeds 1765 and 70296 of `LostDirectory` (`accused`: a file that stayed half
-for days marks an honest player), seeds 460 and 517 of `LongRace` (`clutter`: `rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off
+Open, found by the simulator, and there without this change too: seed 1765 of `LostDirectory` (`accused`: a file that stayed half
+for days marks an honest player; 70296 was the check's own slip, repaired 2026-12-24), seeds 460 and 517 of `LongRace` (`clutter`: `rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off
 stays), and seed 60176 of `TwoPcsOneSeat` (a copied save goes by a rival's standing before a file of it is there). All belong to the
 import (MP-WITNESS, MP-RIVAL-CLEANUP).
+
+Also seeds 3292 (`look`) and 6574 (`vanished`) of `Meddled`, found 2026-12-24, one cause: the player looks at an older save while
+this PC's own copy of an earlier standing is damaged. That standing alone says that the flights of the older save were out,
+so the game takes the visit for playing on: a flight that was taken back is shared again, or a later one leaves the
+game, until the player loads the save of today. Not looked into yet: seed 12694 of `Meddled` (one log line more in a scene than
+the check allows).
 
 Not measured: what the write times of the own subfolder's listing cost on KSP's mono in a long race.
 
@@ -2960,7 +2966,8 @@ Since MP-WITNESS `RaceSim.Rival` answers with the import's own verdict.
 
 Owed: ~~R3E-20 (one seat on two PCs)~~ (MP-SELF-HEAL).
 
-Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
+Gates: `RaceSyncSimulatorTests` (with nine planted defects that the rules have to find; since 2026-12-24
+also "receiving n of m" and no import while an own flight is not out), `FakeSyncedStoreTests`,
 `RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.
 
 ## MP-STANDING-EXPORT: a player's flights are written as a standing beside the save [BUILT 2026-12-22, branch `mp/r3e-04-write-standing`; multiplayer R3E-04 and R3E-28, design 6.1, 6.3, 6.5, 7.5; no player-visible change: only a race save writes, into its own `Parsek/Race/own/`; what leaves the PC is MP-COPY-OUT]
