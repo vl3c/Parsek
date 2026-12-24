@@ -22,13 +22,27 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT: a loop or route that docks with a base on the ground waits for neither the pad nor the moon [FILED 2026-12-24 from made-up flights (`ForgedMatrixTests`, branch `lr-next4`); computed, not looked at in the game; loops, routes, high]
+
+A ship that comes within a few hundred metres of a landed base through the air or space is recorded relative to it, so the base is a vessel to meet. `MissionPeriodicity.ClassifyVesselOrbitalConstraint` finds no closed orbit for it (`TryGetVesselOrbit` refuses a landed vessel, which is right: PERIODICITY-LANDED-ANCHOR-PHASE-LOCK) and answers `Rejected`, and `ExtractConstraints` then sets `UnsupportedRendezvous` for the whole flight. The pad, the moon and the landing place it had already found are not used.
+
+KSC to a Mun base misses the Mun by 4.7 of its spheres and jumps 1,360 km; the same landing with no dock misses by 0.02. KSC to a Minmus base: 20 to 24 spheres. KSC to a Kerbin base: up to 872 km. 15 rows name it (`Owner.BaseNotTimed`). A ship that lands farther off and drives in is recorded on the ground there and was not tried.
+
+**To fix:** a base turns with its body, so it asks for nothing beyond the landing there: a landed anchor should add no constraint instead of refusing the flight. **To prove:** those rows, then a flown lane (no recorded flight lands beside a base on the Mun yet).
+
+## ROUTE-ENDING-AT-A-BASE-NOT-AIMED: a supply route to a base on another planet waits at that planet's edge and comes in with a step [FILED 2026-12-24 from made-up flights (`ForgedMatrixTests`, branch `lr-next4`); computed, not looked at in the game; routes, medium]
+
+A route's run ends at its last dock, so the ship's line ends `Docked` and not `Landed`, and `OrbitArrivalTurn.LineEndsOnTargetSurface` answers `not-landing`: the way in is not turned to the ground. The route waits at the edge instead (40,900 s at Duna, 1.14 million s at Moho) and enters one sphere off. The same flight as a loop, whose line goes on to a landed end, is aimed. Rows with `Owner.BaseNoLanding`.
+
+**To fix:** a line that ends docked with a vessel on the ground of the planet is a landing there.
+
 ## LP-8-ICON-JUMP-AFTER-TS-LOAD: a looped ship's map icon jumps once, two frames after the Tracking Station opens [FILED 2026-12-24 from lane LP-8 `2026-12-24_0512` at `f4288d9b9` (PR 3631); map, loops, low]
 
 Loop A of LP-8 (tree 400394de, on its way from Kerbin to the Mun) moved 1382 km in one frame at 1x, two frames after the load into the Tracking Station (`icon-teleport`), and was right from then on. V24W reads the same kind on main and tolerates it. For the player it is one frame at the wrong place.
 
 Seen again by LP-10 (`2026-12-24_0603`, 2 icon-off-orbit and 1 icon-teleport), V14T, V15T and V16T.
 
-Cause (read by the flights thread): in the single frame that creates the ghost's map vessel, its icon is drawn once without the loop's clock shift. The fix is in its own PR. LP-8 and LP-10 allow no anomaly, so both prove it. The two line blinks of LP-8's flight were the lane's: at 100000x a frame of the Tracking Station is 2000 s, as long as the 2011 s orbit the line was on; the long warp now runs at the Space Center.
+Cause (read by the flights thread): in the single frame that creates the ghost's map vessel, its icon is drawn once without the loop's clock shift. The fix is in its own PR. LP-8 and LP-10 allow no anomaly, so both prove it: LP-10 green on the fix (PR #3650) `2026-12-24_0705`, LP-8 still to fly again. The two line blinks of LP-8's flight were the lane's: at 100000x a frame of the Tracking Station is 2000 s, as long as the 2011 s orbit the line was on; the long warp now runs at the Space Center.
 
 ---
 
@@ -715,7 +729,7 @@ Green today: rover routes on Kerbin (RVR lanes, with the middle-stop render RVR-
 - B7. A planet-to-planet route (Duna) flown through real warp to a real delivery, as a gated lane. Its launch windows are gated by an in-game cell only (H34); IR-5's early flights saw the KSC to Duna route fire and deliver, unpinned. The remainder of FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH (a Minmus depot route, a Duna or Ike station route, a career twin of the inter-body fixture) is part of this item; since 2026-12-24 there is a recorded flight to two Duna stations (`duna-two-stations-recorded`) and a ship with a docking port at Minmus (`minmus-dock-ship-recorded`), the depot dock there is still to fly. Proposed order (index, "Build order"): after the trajectory solver's W1 landing step, which moves delivery times, and after REAIM-S4-DELIVERY-OFFSET-COLD-CACHE. Lane IR-16 authored 2026-12-24, never flown: two deliveries of the save's Duna route, the first watched from the station; headless (`RouteTimelineLaneTests`) both land whole at whole turns of the station, and the drawn ship is about 21 m from the live station at the dock (5 m as recorded, the rest a steady 0.03 s of the wait round Duna, which has no approach plan to take it up).
 - B8. A linked round-trip pair actually dispatching in turn. Lane IR-16 (authored 2026-12-24, never flown) links the Duna and the Mun route of one save and has each fly twice, in turn; headless they do. Owed: a true pair, A to B and B back to A, and "every N loops" live. No fixture holds two flights between the same two stations in opposite directions, so it needs a recording.
 - B9. Routes on the modded installs beyond MC-6, and on the copy of the owner's own game.
-- B10. Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route; every such lane today is a surface route. F9 and cold load: lane LSD-17 green 2026-12-23. Rewind to Launch: lane LSD-20 authored 2026-12-24, never flown; headless (`RouteTimelineLaneTests`) the later deliveries come again once, at the same instants, for a launch in a wait and in a run. Re-Fly and merge: lane LSD-21 authored 2026-12-24, never flown; the same headless cells pass.
+- ~~B10. Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route.~~ DONE 2026-12-24, all green. F9 and cold load: lane LSD-17 green 2026-12-23. Rewind to Launch: lane LSD-20 green `2026-12-24_0741`; headless (`RouteTimelineLaneTests`) the later deliveries come again once, at the same instants, for a launch in a wait and in a run. Re-Fly and merge: lane LSD-21 green `2026-12-24_0744`; the same headless cells pass.
 - B11. Still owed from the trim build (ROUTE-LOOP-TRIM): the clamp half of the mining start (a launched miner that delivers more than it mined gets only the mined part), which waits for a fixture of a pad-launched miner recorded under Parsek.
 
 Old test-program entries to re-read against this list before anyone works on them, because part of each is already done: INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER, HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND, FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS, FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH (IR-5 flew the Mun half), FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING, FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING. Also open in this area: LOOPED-DOCK-LIVE-STATION (leftovers), and the cleanups and reviews of section D. ROUTE-LOOP-TRIM was closed on 2026-12-17; its owed lanes are B1 (LSD-5), B4 (a lane that applies a trim through the window) and B11 (the mining-start clamp).

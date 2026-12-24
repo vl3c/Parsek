@@ -210,9 +210,9 @@ namespace Parsek.Tests.LoopRules
         // A docked base is a vessel to meet, and a vessel without an orbit is no station to time a launch by
         // (MissionPeriodicity.ClassifyVesselOrbitalConstraint): the flight is refused whole (UnsupportedRendezvous), and the
         // launch waits for neither the pad nor the moon, though both were found. The same flight without the dock is timed.
-        internal const string BaseNotTimed = MatrixRow.Unfiled + "a dock at a base takes the launch times of the whole flight away";
+        internal const string BaseNotTimed = "LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT";
         // A route's run ends at the dock, where the ship's line ends docked and not landed, so its way in is not turned to the
         // ground of the planet (OrbitArrivalTurn.LineEndsOnTargetSurface, not-landing): it waits at the edge and comes in with a step.
-        internal const string BaseNoLanding = MatrixRow.Unfiled + "a route that ends at a base is not aimed as a landing";
+        internal const string BaseNoLanding = "ROUTE-ENDING-AT-A-BASE-NOT-AIMED";
     }
 }

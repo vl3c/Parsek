@@ -66,7 +66,7 @@ namespace Parsek.Tests
             "duna-park-recorded ced78481 direct trig=False T=65517.859 fence=left-hold cad=39291398 reserved=False landingTurn=debris-unlinked",
             "duna-second-station 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
             // The same flight on to Ike: its wait at Duna follows Ike, as duna-ike-recorded's does.
-            "duna-station-ike-recorded 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=not-landing",
+            "duna-station-ike-recorded 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=moon-off-the-turn",
             // The same flight, but nobody recorded it between its two docks at Duna (188 s), so what follows the
             // first is no unbroken way in and the trigger stays off.
             "duna-two-stations-recorded 3daf0cff direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=not-landing",
