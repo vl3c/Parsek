@@ -154,6 +154,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`LOOP-MAP-MARKER-OFF-BESIDE-A-STATION`~~ | BUILT 2026-12-24: the marker beside a station of the same flight turns with the loop |
 | ~~`FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT`~~ | BUILT 2026-12-24: in a wait the far watch reads the drawn place |
 | ~~`LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP`~~ | BUILT 2026-12-24: a loop's dock with a station of its own flight is made at the live one; lane LSD-13 re-pinned, not flown |
+| ~~`ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL`~~ | BUILT 2026-12-24: a route ship leaves only for room that ships on the way will not fill; a ship that stays home is not drawn; counted by run, ready for copies of one route between planets; no lane flown yet |
 | `LOOP-SHIP-BLINKS-BESIDE-A-STATION` | a frame or two on its own path 3 s after an undock; open |
 | ~~`FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END`~~ | done: the watch reads a dropped stage's place from its ship's loop clock; lane FW-39 green |
 | ~~`ROUTE-ENDS-BEFORE-ITS-DOCK`~~ | done 2026-12-24: a station may be behind only by the recorded final approach, so the ship is at its port when the run ends |

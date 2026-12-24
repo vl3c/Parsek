@@ -596,6 +596,8 @@ namespace Parsek.Logistics
                 if (kept.IsLoopRoute && newerRow != null && newerRow.Type == RouteEventType.RouteResumed)
                 {
                     RouteOrchestrator.RestartLoopObservation(kept, newerRow.UT);
+                    // Its ships since that press were checked in the time that went on, not at this load.
+                    kept.ClearLaunchChecks();
                     continue;
                 }
 
@@ -616,6 +618,8 @@ namespace Parsek.Logistics
                 kept.WindowAnchorCycleIndex = earlierClockOnly || respacedAtTheTick ? -1 : saved.WindowAnchorCycleIndex;
                 // The save's warp catch-up seed request goes with the save's cursors.
                 kept.CursorSeedPending = saved.CursorSeedPending;
+                // Which ships of the save had left, and which were held, goes with them too.
+                kept.CopyLaunchChecksFrom(saved);
                 // Broken at the save, so its cursors stood still there and the time owes nothing;
                 // healthy now, so no recovery (RouteStore.RevalidateSources) will ask for the seed.
                 if (kept.IsLoopRoute && RouteStore.IsSourceProblemStatus(saved.Status)

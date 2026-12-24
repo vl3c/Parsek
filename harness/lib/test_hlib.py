@@ -5776,7 +5776,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # 2 -> 3 on 2026-10-16: the IR-10 scene-switch rebuild cell.
         # 3 -> 5 on 2026-11-16: the two ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW cells
         # (docked-origin competitor holds; short pickup caps the delivery).
-        "H60-route-escrow-contention": ("RouteEscrowContention", 5),
+        # 5 -> 6 on 2026-12-24: the launch check cell (a launch waits while a ship on the
+        # way will fill the station).
+        "H60-route-escrow-contention": ("RouteEscrowContention", 6),
         # THE FOURTH RECORDED `Logistics` HOST, and the first THREE-TREE,
         # NINE-RECORDING, TWO-WINDOW forest any isolated batch has booted. Its
         # fixture `rover-relay-recorded` is the operator's 2026-09-02 two-hop
@@ -6442,7 +6444,11 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # EMPTY AGAIN 2026-11-17: H60's reading run (`2026-11-16_2354`, PASS attempt 1,
     # `total=5 passed=5 failed=0 skipped=0`) measured the predicted split; the spec pins
     # it whole and the id left this set in the same commit.
-    INTERIM_PIN_IDS: set = set()
+    # NON-EMPTY AGAIN 2026-12-24 for `H60-route-escrow-contention`: the never-flown launch
+    # check cell (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL) moved its total 5 -> 6.
+    # The reading run is predicted to measure 6/0/0; owed then: the whole pin, and the id
+    # leaves this set in the same commit.
+    INTERIM_PIN_IDS: set = {"H60-route-escrow-contention"}
 
     # id -> measured `skipped=` for members whose RUN-TIME InGameAssert.Skip guards
     # push the split above the attribute-derived floor. The attributes give a FLOOR

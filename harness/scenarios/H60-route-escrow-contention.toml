@@ -5,6 +5,17 @@ tier = "nightly"
 # TIER C ITEM 10 - TWO ROUTES COMPETING FOR ONE PHYSICAL SOURCE.
 # *** FLOWN AND READ 2026-09-02. PINNED WHOLE OFF THE RUN'S OWN BYTES. ***
 #
+# 2026-12-24: A SIXTH cell, NEVER FLOWN, the live proof for todo
+# ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL. `launch-waits-for-room`: two stored
+# Space Center routes deliver to one live station (the pad rig, set to 10 LF of room). The
+# first ship is on its way with 12 aboard when the second route's launch comes, so that
+# launch is held with `on-the-way:LiquidFuel` and no ship is shown; the first ship delivers
+# exactly 10, the held run is skipped at its dock, and after the station has used 6 the
+# second route's next ship leaves and delivers its 4. The tally moved 5 -> 6 and its split
+# is INTERIM (`total=6` exact, `failed=0` literal) until the reading run, which predicts
+# 6/0/0; then the pin goes back to whole. The same run is the first one of cells 1-5 on the
+# launch check; none of their amounts is expected to move.
+#
 # 2026-11-16: TWO MORE cells, FLOWN GREEN 2026-11-16 (see below), the live proof for todo
 # ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW. `docked-origin-holds`: the competitor is a
 # DOCKED-ORIGIN route on the shared source (cost manifest 8 LF, served by the ORIGIN
@@ -242,7 +253,7 @@ tier = "nightly"
 # exact row to add in the commit that reads those two runs green is spelled out in the
 # `[dimensionsCovered]` block below so it cannot drift into a broader claim.
 # =====================================================================================
-description = "RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run reserves its sources again after every window, a stop gets what fits up to what is aboard); no amount moves. FLOWN GREEN `2026-12-23_1433`; before it 2026-11-16_2354. Roadmap Tier C item 10: TWO STORED routes competing for ONE physical source, driven through the production RouteOrchestrator.Tick over the logi-cargo-pad rig. The isolated RouteEscrowContention batch - two self-provisioning cells that spawn a shared unloaded LiquidFuel source capped into the [12,18) band, put a MULTI-STOP holder route A (two pickup windows on that one source, summing to 10) and a single-stop competitor route B (needing 8) into RouteStore at DispatchPriority 0 and 1, and tick them. Cell 1 (phases 1-3): A's dispatch RESERVES the summed manifest (ReserveCycleEscrow reservedSources=1), fires only its first window, and the still-held second window blocks B on its OWN crossing with the M6 token source-reserved:<pid>:<name>:<routeA-name> and short-cause=escrow; then A's second window fires, releasing the hold and PHYSICALLY DEBITING the same amount in the same instant, so B stays blocked on UNCHANGED numbers with the cause flipped to physical. That flip is the reserve/release PRE-IMAGE invariant driven live - the escrow withholds exactly what the debit takes, no double-claim and no over-block - and it is why the todo's original 'B becomes eligible after ReleaseWindowEscrow' assertion was refuted and replaced. Cell 2 (phases 1-2 then 4): the only shape in which a release DOES free a competitor - RouteStore.RemoveRoute on the holder mid-cycle drops the reservation without debiting anything, and B is eligible on its next crossing and physically picks the cargo up. Cell 3 (roadmap IR-10, ROUTE-ESCROW-LOST-ON-SCENE-SWITCH): after A's first window the production scene-switch handler clears every hold; on the next tick, with no window of A due, the tick pre-pass must rebuild A's un-fired window hold before B gates, so B stays blocked on escrow and A's second window later debits its full amount. Cells 4-5 (ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW, authored 2026-11-16, flown green 2026-11-16_2354): a DOCKED-ORIGIN competitor whose cost manifest needs cargo only A's reservation covers holds with source-reserved: and leaves the source alone, so A delivers exactly what it picked up; and a source drained between A's windows caps A's delivery at what it picked up under the supply-cap Warn. total=5 passed=5 failed=0 skipped=0 is pinned whole off the reading run 2026-11-16_2354; the per-cell phase tokens carry the per-cell obligation"
+description = "SIXTH CELL AUTHORED 2026-12-24, NEVER FLOWN (launch-waits-for-room: a route launch waits while a ship on the way will fill the station; total=6, split interim); cells 1-5 as before: RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run reserves its sources again after every window, a stop gets what fits up to what is aboard); no amount moves. FLOWN GREEN `2026-12-23_1433`; before it 2026-11-16_2354. Roadmap Tier C item 10: TWO STORED routes competing for ONE physical source, driven through the production RouteOrchestrator.Tick over the logi-cargo-pad rig. The isolated RouteEscrowContention batch - two self-provisioning cells that spawn a shared unloaded LiquidFuel source capped into the [12,18) band, put a MULTI-STOP holder route A (two pickup windows on that one source, summing to 10) and a single-stop competitor route B (needing 8) into RouteStore at DispatchPriority 0 and 1, and tick them. Cell 1 (phases 1-3): A's dispatch RESERVES the summed manifest (ReserveCycleEscrow reservedSources=1), fires only its first window, and the still-held second window blocks B on its OWN crossing with the M6 token source-reserved:<pid>:<name>:<routeA-name> and short-cause=escrow; then A's second window fires, releasing the hold and PHYSICALLY DEBITING the same amount in the same instant, so B stays blocked on UNCHANGED numbers with the cause flipped to physical. That flip is the reserve/release PRE-IMAGE invariant driven live - the escrow withholds exactly what the debit takes, no double-claim and no over-block - and it is why the todo's original 'B becomes eligible after ReleaseWindowEscrow' assertion was refuted and replaced. Cell 2 (phases 1-2 then 4): the only shape in which a release DOES free a competitor - RouteStore.RemoveRoute on the holder mid-cycle drops the reservation without debiting anything, and B is eligible on its next crossing and physically picks the cargo up. Cell 3 (roadmap IR-10, ROUTE-ESCROW-LOST-ON-SCENE-SWITCH): after A's first window the production scene-switch handler clears every hold; on the next tick, with no window of A due, the tick pre-pass must rebuild A's un-fired window hold before B gates, so B stays blocked on escrow and A's second window later debits its full amount. Cells 4-5 (ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW, authored 2026-11-16, flown green 2026-11-16_2354): a DOCKED-ORIGIN competitor whose cost manifest needs cargo only A's reservation covers holds with source-reserved: and leaves the source alone, so A delivers exactly what it picked up; and a source drained between A's windows caps A's delivery at what it picked up under the supply-cap Warn. Cell 6 (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL): two Space Center routes, one live station with room for 10; the second launch is held with on-the-way:LiquidFuel while the first ship (12 aboard) flies, the first delivers exactly 10, the held run is skipped, and after the station used 6 the second route delivers 4. total=6 is attribute-exact and the split interim until the reading run; the per-cell phase tokens carry the per-cell obligation"
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "isolated-batch", "logistics", "route", "escrow",
         "contention", "tier-c", "H60"]
@@ -310,13 +321,14 @@ required  = [
   # flies automation/stock-minimal, not the `dotnet build` dev instance.
   "runtests start category=RouteEscrowContention isolated=true",
   # Emitted ONLY by PrepareBatchFlightRestoreExecution, so it proves the isolated path
-  # independently of the tally. Literal 5 = all five cells carry the restore flag.
-  "Using batch baseline slot .* for 5 restore-after-run test\\(s\\)",
+  # independently of the tally. Literal 6 = all six cells carry the restore flag.
+  "Using batch baseline slot .* for 6 restore-after-run test\\(s\\)",
   # PINNED WHOLE off census `_1314` (two cells), widened to three by the IR-10 cell
   # (flown whole at 3/3/0/0). The two ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW cells made it
   # total=5; the reading run `2026-11-16_2354` (PASS attempt 1) measured 5/5/0/0, so
-  # the pin is whole again.
-  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=RouteEscrowContention scene=FLIGHT",
+  # the pin was whole again. The launch check cell (2026-12-24) makes it total=6, INTERIM
+  # until its reading run.
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RouteEscrowContention scene=FLIGHT",
 
   # ---- PHASE 1, reserved. The production dispatch-time reserve on ONE source (both of A's
   #      pickup windows resolve to the same live pid), with one entry per window ahead: 4 and
@@ -401,6 +413,20 @@ required  = [
   "PickupDebit: route escrowA- cycle=cycle-0 SHORT at apply",
   "Delivery: route escrowA- cycle=cycle-0 stop=2 supply short this cycle - capping delivery to what is aboard: LiquidFuel=4(?![0-9.])",
   "EscrowContention: cell=short-pickup-caps-delivery reserved=1 shortPickup=1 deliveryCapped=1 routeA=escrowA- sourcePid=[0-9]+ stored=15 drainedTo=2 pickedUpWindow0=4 pickedUpWindow1=2 recordedDelivery=10 supplyDeficit=4 pickedUp=6 delivered=6",
+
+  # ---- ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL (cell 6, `launch-waits-for-room`),
+  #      AUTHORED 2026-12-24, NEVER FLOWN. Every number is a cell literal: launches at 1000
+  #      (route A), 1200 and 1700 (route B), docks at 1500, 1600 and 2100, each tick 1 s
+  #      after its event; room 10, A's cargo 12, B's cargo 4, 6 used by the station. A holds
+  #      B only while it is under way (`otherShipsUnderWay=1`, then 0). B's run is skipped at
+  #      its dock at 1600 with the reason of its launch, not of the full station it would
+  #      find by then. ----
+  "LaunchCheck: route launchA- loopCycle=0 leaves launchUT=1000 otherShipsUnderWay=0 at ut=1001",
+  "LaunchCheck: route launchB- loopCycle=0 HELD kind=DestinationFull reason=on-the-way:LiquidFuel shortfall=0 launchUT=1200 otherShipsUnderWay=1 at ut=1201",
+  "Delivery: route launchA- cycle=cycle-0 PARTIAL - delivered less than recorded: LiquidFuel 10/12(?![0-9.])",
+  "LoopRoute: route launchB- cycle=cycle-0 BLOCKED kind=DestinationFull reason=on-the-way:LiquidFuel shortfall=0",
+  "LaunchCheck: route launchB- loopCycle=1 leaves launchUT=1700 otherShipsUnderWay=0 at ut=1701",
+  "EscrowContention: cell=launch-waits-for-room heldOnTheWay=1 heldShipShown=0 skipped=1 nextShipShown=1 routeA=launchA- routeB=launchB- stationPid=[0-9]+ room=10 firstCargo=12 deliveredByA=10 roomAfterFirst=0 heldRunRows=0 emptiedBy=6 deliveredByB=4(?![0-9.])",
 
   # ---- per-cell summaries: the four phase outcomes AND the measured invariant in one
   #      grep-stable line each. `sourcePid` is per-run (census read 1592478814 /
