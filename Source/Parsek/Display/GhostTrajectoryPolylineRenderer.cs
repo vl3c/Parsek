@@ -4290,7 +4290,8 @@ namespace Parsek.Display
                 // THE STAY ELLIPSE (3.5): the head's stay drawn whole when no stock line can show it,
                 // sampled once per stay piece and drawn as a forward arc (never an ownership publish).
                 if (stayPlan.Draw)
-                    EnqueueStayEllipse(scene, stayRead.MemberId ?? rec.RecordingId, mapGroup.Group, stayPlan);
+                    EnqueueStayEllipse(scene, stayRead.MemberId ?? rec.RecordingId, mapGroup.Group,
+                        TurnStayOrbit(scene, stayRead.MemberId ?? rec.RecordingId, stayPlan));
 
                 // SEAM BRIDGES (playtest 7, generalized): for every bridge-eligible leg collected
                 // above, find the adjacent conics on both sides and arm a bridge wherever a REAL gap
@@ -4615,6 +4616,24 @@ namespace Parsek.Display
                     CachedKey(leglessFallbackLogKeys, "fwd-legless.", recordingId),
                     new StayEllipseLogState { RecordingId = recordingId, GroupIndex = -1, Reason = answer.Src },
                     LeglessFallbackFormatter, 5.0);
+
+            /// <summary>The plan with its orbit as the map draws the member's other conics, turned for a
+            /// loop whose whole path is (<see cref="GhostPlaybackLogic.TurnMapTailSegment"/>).</summary>
+            private StayEllipsePlan TurnStayOrbit(GameScenes scene, string recordingId, StayEllipsePlan plan)
+            {
+                CelestialBody body = plan.HasStayOrbit ? ResolveBodyByName(scene, plan.StayOrbit.bodyName) : null;
+                for (int mi = 0; body != null && mi < chainRunMemberTurnBackScratch.Count; mi++)
+                {
+                    Recording member = chainRunMemberScratch[mi].rec;
+                    if (member?.RecordingId != recordingId)
+                        continue;
+                    LoopTurnBack turnBack = chainRunMemberTurnBackScratch[mi];
+                    plan.StayOrbit = GhostPlaybackLogic.TurnMapTailSegment(
+                        member, plan.StayOrbit, turnBack.ReplayOffsetSeconds, body, "stay-ellipse", turnBack);
+                    break;
+                }
+                return plan;
+            }
 
             /// <summary>
             /// Enqueues the head's stay ellipse (3.5) under the recording's stay key, sampling it

@@ -329,13 +329,22 @@ namespace Parsek.Logistics
         /// before either would stall or jump the live clock.
         /// </summary>
         internal static bool ClockDefinitionMatches(Route live, Route saved)
+            => ClockDefinitionMatches(live, saved, sameInterval: true);
+
+        // A launch chain counts its own launches, which the interval only spaces: a change of the interval
+        // alone leaves its cursors good, as it does when the player makes it (RouteCadence.ApplyMultiplier).
+        private static bool OnlyTheIntervalChanged(Route live, Route saved)
+            => saved != null && saved.CountsLaunchChain && !ClockDefinitionMatches(live, saved)
+                && ClockDefinitionMatches(live, saved, sameInterval: false);
+
+        private static bool ClockDefinitionMatches(Route live, Route saved, bool sameInterval)
         {
             if (live == null || saved == null)
                 return false;
             if (!string.Equals(live.BackingMissionTreeId, saved.BackingMissionTreeId, StringComparison.Ordinal))
                 return false;
-            if (live.CadenceMultiplier != saved.CadenceMultiplier
-                || live.DispatchInterval != saved.DispatchInterval
+            if ((sameInterval && (live.CadenceMultiplier != saved.CadenceMultiplier
+                    || live.DispatchInterval != saved.DispatchInterval))
                 || live.TransitDuration != saved.TransitDuration
                 || !live.RunLengthSeconds.Equals(saved.RunLengthSeconds)
                 || live.RecordedDockUT != saved.RecordedDockUT
@@ -511,7 +520,8 @@ namespace Parsek.Logistics
                 }
 
                 RestoreRunLengthFromSave(kept, saved, logTag);
-                bool clockMatches = ClockDefinitionMatches(kept, saved);
+                bool chainRespaced = OnlyTheIntervalChanged(kept, saved);
+                bool clockMatches = chainRespaced || ClockDefinitionMatches(kept, saved);
                 RouteEvent newerRow = null;
                 newerPlayerStateRows?.TryGetValue(kept.Id, out newerRow);
                 changes.Length = 0;
@@ -566,6 +576,8 @@ namespace Parsek.Logistics
                     kept.TrueWindowsFromUT = loadedSaveUT;
                 // So does the ladder chain those cursors count in (lock plan 4.6 item 4).
                 kept.CopyLadderBaseFrom(saved);
+                if (chainRespaced && kept.HasLadderBase)
+                    kept.ClearLadderNext();
                 int stops = kept.Stops?.Count ?? 0;
                 for (int s = 0; s < stops; s++)
                 {

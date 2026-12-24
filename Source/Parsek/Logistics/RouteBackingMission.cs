@@ -1946,7 +1946,8 @@ namespace Parsek.Logistics
                 : route.DispatchInterval;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
             mission.LoopAnchorUT = route.LoopAnchorUT;
-            mission.LoopTrueWindowsFromUT = route.TrueWindowsFromUT;
+            // A stored launch chain is today's timing already.
+            mission.LoopTrueWindowsFromUT = route.CountsLaunchChain ? double.NaN : route.TrueWindowsFromUT;
             mission.EarlierCadenceSeconds = route.BackingCadenceSeconds;
             mission.EarlierPhaseAnchorUT = route.BackingPhaseAnchorUT;
 

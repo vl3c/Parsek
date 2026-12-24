@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Parsek.Display;
 using Parsek.Logistics;
 using Parsek.Tests.Generators;
 using Xunit;
@@ -466,6 +467,82 @@ namespace Parsek.Tests
             Assert.True(loop.Schedule.TryResolveActiveLaunch(late, out double launchUT, out long cycle));
             Assert.InRange(launchUT, late - 2.0 * loop.Moon.PeriodSeconds, late);
             Assert.True(cycle > StationLadder.MaxLaunchesFromBase);
+        }
+
+        // catches: the ellipse the map draws for a stay flown on recorded samples left where it was recorded,
+        // beside the ghost of a flight that is turned.
+        [Theory]
+        [InlineData("mun-landing-recorded", null)]
+        [InlineData("mun-landing-recorded-v4", null)]
+        [InlineData("mun-orbit-recorded", null)]
+        [InlineData("cs-career-mun1", "e0e9ddec")]
+        [InlineData("cs-career-mun2", "25f3f598")]
+        [InlineData("interbody-route-recorded", "400394de")]
+        public void TheMapsStayEllipse_PassesThroughTheGhost(string fixture, string tree)
+        {
+            TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => bodies.RotationPeriod(b.bodyName);
+            Loop loop = Load(fixture, tree);
+            Assert.True(loop.Moon != null, Why());
+            RecordingSectionMap map = RecordingSections.BuildForTree(
+                new MissionProfileRequest { Tree = loop.Tree, BodyFacts = RecordingOptimizer.StockBodyFacts });
+            Func<string, double> init = b => b == "Kerbin" ? 90.0 : 230.0;
+            var cache = new LoopTurnBackBodiesCache();
+            double offset = Launches(loop, 1)[0] - loop.Unit.SpanStartUT;
+            var hidden = new GhostTrajectoryPolylineRenderer.StayStockRead
+            {
+                Pid = 77u, StockLineShows = false,
+                StaySma = double.NaN, StayEcc = double.NaN, LiveSma = double.NaN, LiveEcc = double.NaN,
+            };
+            int stays = 0;
+            foreach (int m in loop.Unit.MemberIndices)
+            {
+                Recording rec = loop.Committed[m];
+                RecordingSectionLine line = map.ForRecording(rec.RecordingId)?.Line;
+                MapLineGroup[] groups = line == null ? null : MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out _);
+                foreach (MapLineGroup g in groups ?? new MapLineGroup[0])
+                {
+                    double recorded = 0.0, inTheLoop = 0.0;
+                    foreach (TrajectoryPoint p in rec.Points)
+                    {
+                        if (p.ut < g.StartUT || p.ut >= g.EndUT || p.bodyName != g.Body
+                            || rec.OrbitSegments.Any(s => p.ut >= s.startUT && p.ut < s.endUT))
+                            continue;
+                        GhostTrajectoryPolylineRenderer.StayEllipsePlan plan = GhostTrajectoryPolylineRenderer.DecideStayEllipse(
+                            g, rec.OrbitSegments, p.ut, hidden, RecordingOptimizer.StockBodyFacts, init);
+                        if (!plan.Draw)
+                            continue;
+                        var body = (CelestialBody)System.Runtime.Serialization.FormatterServices
+                            .GetUninitializedObject(typeof(CelestialBody));
+                        body.bodyName = p.bodyName;
+                        LoopTurnBack back = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                            m, p.ut + offset, p.ut, loop.Committed, loop.Units, cache);
+                        double period = bodies.RotationPeriod(p.bodyName), mu = bodies.GravParameter(p.bodyName);
+                        Vector3d Ghost(double ut) => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(
+                            p.latitude, p.longitude + init(p.bodyName) + 360.0 * ut / period, p.altitude, bodies.Radius(p.bodyName));
+                        recorded = Math.Max(recorded, Miss(plan.StayOrbit, mu, Ghost(p.ut)));
+                        inTheLoop = Math.Max(inTheLoop, Miss(
+                            GhostPlaybackLogic.TurnMapTailSegment(rec, plan.StayOrbit, offset, body, "test", back), mu,
+                            Ghost(p.ut + offset - back.BodyFixedShiftFor(p.bodyName).Seconds)));
+                        stays++;
+                    }
+                    Assert.True(inTheLoop <= recorded + 500.0,
+                        $"{rec.VesselName} at {g.Body}: {inTheLoop} m beside its ellipse, {recorded} m as recorded");
+                }
+            }
+            Assert.True(stays > 0);
+            // The drawing takes the ellipse through the same turn.
+            string source = SourceTextCache.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs"));
+            Assert.Contains("TurnStayOrbit(scene, stayRead.MemberId ?? rec.RecordingId, stayPlan)", source);
+            Assert.Contains("body, \"stay-ellipse\", turnBack)", source);
+        }
+
+        private static double Miss(OrbitSegment seg, double mu, Vector3d at)
+        {
+            double period = Tau * Math.Sqrt(seg.semiMajorAxis * seg.semiMajorAxis * seg.semiMajorAxis / mu), best = double.MaxValue;
+            for (int i = 0; i < 1440; i++)
+                best = Math.Min(best, (At(seg, mu, seg.epoch + period * i / 1440) - at).magnitude);
+            return best;
         }
     }
 }

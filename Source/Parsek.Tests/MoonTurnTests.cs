@@ -211,6 +211,21 @@ namespace Parsek.Tests
             Assert.Contains("hangs almost still", Declines(bodies, Trip(bodies, "Partner", true, true)));
             // From orbit round the planet there is no ground for it to hang over.
             Assert.True(Build(bodies, Trip(bodies, "Partner", false, true)).AnyTime);
+            // Nearer still it stays in place for years, then for centuries it does not.
+            bodies["Outer"].RotationPeriod = bodies.OrbitPeriod("Partner") * (1.0 + 9.0e-6);
+            Assert.Contains("hangs almost still", Declines(bodies, Trip(bodies, "Partner", true, true)));
+        }
+
+        // catches: steps that almost close on the moon's lap judged by the first years alone, which find the
+        // moon in place on every one; later they stand where it is not, for lifetimes.
+        [Theory]
+        [InlineData(5.0, 0.0)]
+        [InlineData(0.0, 0.1)]
+        public void AStepThatNearlyClosesOnTheMoonsLap_IsReadAHundredYearsAhead(double inclination, double eccentricity)
+        {
+            MoonSystemBodies bodies = Outer("Partner", 4.0e7, inclination, eccentricity, 3.0e6, true);
+            bodies["Outer"].RotationPeriod = 0.5 * bodies.OrbitPeriod("Partner") * (1.0 + 1.0e-4);
+            Assert.Contains("too tilted or stretched", Declines(bodies, Trip(bodies, "Partner", true, true)));
         }
 
         // ---- made-up systems, in the shapes the planet packs have ----

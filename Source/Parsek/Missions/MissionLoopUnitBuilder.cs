@@ -656,7 +656,7 @@ namespace Parsek
                 if (!timing.EarlierRules && TryTimeMoonTurn(
                         mission, tree, extraction, stationLock, memberWindowByIndex, committed, memberIndices,
                         dockedCuts, leadCuts, spanStartUT, spanEndUT, referenceUT, bodyInfo, cadence,
-                        phaseLocked && relaunchSchedule == null && effectiveOverlapCadence < span,
+                        phaseLocked && relaunchSchedule == null && effectiveOverlapCadence < span, timing,
                         out MoonTurnTiming moonTiming))
                 {
                     relaunchSchedule = moonTiming.Schedule;

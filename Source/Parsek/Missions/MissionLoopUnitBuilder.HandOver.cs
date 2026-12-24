@@ -49,6 +49,9 @@ namespace Parsek
 
             internal bool ReservesLandingRoom => !EarlierRules || earlierReserve;
 
+            /// <summary>The launches start over at a hand-over, counted from their first.</summary>
+            internal bool StartsOver => !EarlierRules && notBeforeUT > 0.0;
+
             internal double FloorLaunches(double ut) => Math.Max(ut, notBeforeUT);
         }
 

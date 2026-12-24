@@ -80,6 +80,9 @@ namespace Parsek
         /// a launch chain from the chain's base. One flight at a time: a loop that already flies several at
         /// once, one at each of its windows (<paramref name="overlapsAtItsWindows"/>), keeps them. False,
         /// with one rate-limited line naming why, leaves the mission its windows.
+        /// A chain that takes over from an earlier clock (<see cref="UnitTiming.StartsOver"/>) starts at its
+        /// first cycle, whatever its cursors count: they are the earlier clock's. Until that is settled
+        /// (<see cref="Mission.LoopTrueWindowsFromUT"/>) it announces no launch.
         /// </summary>
         private static bool TryTimeMoonTurn(
             Mission mission, RecordingTree tree, in ConstraintExtraction extraction, in StationLockResult stationLock,
@@ -87,13 +90,14 @@ namespace Parsek
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts, int leadCuts,
             double spanStartUT, double spanEndUT, double referenceUT, IBodyInfo bodyInfo, double cadence,
-            bool overlapsAtItsWindows, out MoonTurnTiming timing)
+            bool overlapsAtItsWindows, in UnitTiming rules, out MoonTurnTiming timing)
         {
             timing = default;
+            bool chainGoesOn = mission.RouteCarriesLaunchChain && !rules.StartsOver;
             string reason = null;
             if (StationOriginLock.HasOriginStation(mission))
                 reason = "the flight starts at a station in orbit";
-            else if (mission.RouteLadderBaseDeferred)
+            else if (chainGoesOn && mission.RouteLadderBaseDeferred)
                 reason = "base deferred (no usable UT for the chain's cursors yet)";
             else if (overlapsAtItsWindows && !mission.RouteCarriesLaunchChain)
                 reason = "several of its flights are under way at once, one from each of its windows";
@@ -111,7 +115,7 @@ namespace Parsek
                 // Only a launch chain has a base and launches to keep: a loop's launches all follow from
                 // its anchor.
                 IReadOnlyList<StationCommittedLaunch> pins = null;
-                if (mission.RouteCarriesLaunchChain)
+                if (chainGoesOn)
                 {
                     pins = StationLaunchCommitment.For(mission.Id, spacing);
                     if (pins == null && mission.RouteLadderNextSet)
@@ -119,10 +123,11 @@ namespace Parsek
                 }
                 if (StationLadder.TryBuildMoonSchedule(
                         moon, extraction.UT0, referenceUT, out MissionRelaunchSchedule sched, spacing, stayCuts,
-                        trip.LastCrossingUT, pins, mission.RouteLadderBase, mission.Id,
-                        mission.RouteCarriesLaunchChain ? mission.RouteLadderBuildUT : double.NaN))
+                        trip.LastCrossingUT, pins, chainGoesOn ? mission.RouteLadderBase : default, mission.Id,
+                        chainGoesOn ? mission.RouteLadderBuildUT : double.NaN))
                 {
-                    if (mission.RouteCarriesLaunchChain && !double.IsNaN(mission.RouteLadderBuildUT))
+                    if (chainGoesOn && !double.IsNaN(mission.RouteLadderBuildUT)
+                        && double.IsNaN(mission.LoopTrueWindowsFromUT))
                         StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches);
                     timing = new MoonTurnTiming(sched, PlayedSpan(stayCuts, spanEndUT - spanStartUT), spacing);
                     if (!SuppressLogging)

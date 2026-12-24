@@ -779,6 +779,9 @@ namespace Parsek.Logistics
         /// <summary>True when the route stores an announced next ladder launch.</summary>
         internal bool HasLadderNext => IsValidLadderPoint(LadderNextCycle, LadderNextUT, LadderNextRung, false);
 
+        /// <summary>True when the cursors count a launch chain, or wait for its first launch.</summary>
+        internal bool CountsLaunchChain => HasLadderBase || HasLadderNext;
+
         /// <summary>True for a stored ladder point: cycle at least 0, a finite UT, a rung a
         /// launch can be on (or 0 where a virtual point is allowed). Pure.</summary>
         internal static bool IsValidLadderPoint(long cycle, double ut, byte rung, bool allowVirtual)

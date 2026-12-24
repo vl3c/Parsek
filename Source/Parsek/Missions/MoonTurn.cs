@@ -29,7 +29,8 @@ namespace Parsek
     //
     // Only a moon on a round orbit over the equator is on the turned path every time. On any other the
     // path misses it, so each launch is asked how far off the moon is whenever the flight is near it;
-    // a moon that is mostly out of reach declines, and one that a whole lap would serve better. Nothing here names a body or knows a route. Pure.
+    // a moon that is mostly out of reach declines, one that is so for long, and one that a whole lap would
+    // serve better. Nothing here names a body or knows a route. Pure.
     internal sealed class MoonTurn : ITurnedLaunchGrid
     {
         /// <summary>How far from its place on the turned path the moon may be, as a share of the reach
@@ -46,12 +47,25 @@ namespace Parsek
 
         private const int ShareSamples = 90;
 
+        /// <summary>How far ahead a turn must hold (over a hundred years of six-hour days), and how many
+        /// steps it is asked at: steps that almost close on the moon's lap look good for years, then
+        /// stand where the moon is out of place for as long.</summary>
+        internal const double HoldsForSeconds = 1.0e9;
+        private const int MaxStepsAhead = 65536;
+
+        /// <summary>The most steps in a row the moon may be out of its place.</summary>
+        internal const int MaxSilentSteps = 40;
+
+        // One lap of the moon in quarter degrees: where in it a launch finds the moon in place.
+        private const int PhaseCells = 1440;
+
         // How finely a launch is picked when any time is one: steps to a lap of the moon.
         private const int AnyTimeSteps = 360;
         private const double TwoPi = 2.0 * Math.PI;
 
         private readonly TwoBodyOrbit moon;
         private readonly double turnRate;
+        private readonly double moonRate;
         private readonly double moonSpeed;
         private readonly double[] crossingUTs;
         // Where the moon was at each of them.
@@ -74,10 +88,15 @@ namespace Parsek
         /// stands still over its ground.</summary>
         public bool AnyTime { get; private set; }
 
+        /// <summary>The longest run of steps the moon is out of its place on.</summary>
+        internal int SilentSteps { get; private set; }
+
         public LoopPathTurn PathTurn { get; private set; }
 
-        private MoonTurn(in TwoBodyOrbit moon, double turnRate, double moonSpeed, double[] crossingUTs)
+        private MoonTurn(
+            in TwoBodyOrbit moon, double turnRate, double moonRate, double moonSpeed, double[] crossingUTs)
         {
+            this.moonRate = moonRate;
             this.moon = moon;
             this.turnRate = turnRate;
             this.moonSpeed = moonSpeed;
@@ -123,15 +142,17 @@ namespace Parsek
             bool anyTime = Math.Abs(rate) <= SamePeriod * Math.Abs(turnRate);
             double missLimit = MissShareOfReach * moonReachMeters;
             // A moon that all but hangs over the ground, and comes round it once in many years: it is in
-            // place for whole laps on end, which launches a whole turn of it apart would let pass.
-            if (!anyTime && missLimit / (moonOrbit.Elements.semiMajorAxis * Math.Abs(rate)) > moon.Period)
+            // place for whole laps on end, which launches a whole turn of it apart would let pass, and
+            // then for years it is not.
+            double staysInPlace = missLimit / (moonOrbit.Elements.semiMajorAxis * Math.Abs(rate));
+            if (anyTime ? staysInPlace < HoldsForSeconds : staysInPlace > moon.Period)
                 return Refuse("the moon hangs almost still over the planet's ground", out reason);
             var shares = new Dictionary<string, double>(StringComparer.Ordinal);
             if (!trip.TouchesPlanet)
                 shares[trip.PlanetName] = turnRate / planetRate;
             if (!sameSide)
                 shares[trip.MoonName] = turnRate / moonSpinRate;
-            var turn = new MoonTurn(moon, turnRate, TwoPi * moonOrbit.Elements.semiMajorAxis / moon.Period, crossings)
+            var turn = new MoonTurn(moon, turnRate, moonRate, TwoPi * moonOrbit.Elements.semiMajorAxis / moon.Period, crossings)
             {
                 AnyTime = anyTime,
                 PathTurn = shares.Count > 0 ? new LoopPathTurn(shares) : LoopPathTurn.WithGround,
@@ -142,7 +163,7 @@ namespace Parsek
             // One lap of the moon later it is exactly in place again, with nothing turned.
             if (anyTime && turn.UsableShare < 1.0)
                 return Refuse($"only a whole lap of the moon brings it back to its place [{turn}]", out reason);
-            if (!(turn.UsableShare >= MinUsableShare))
+            if (!(turn.UsableShare >= MinUsableShare) || turn.SilentSteps > MaxSilentSteps)
                 return Refuse($"the moon's orbit is too tilted or stretched to turn the flight [{turn}]", out reason);
             reason = null;
             return turn;
@@ -190,15 +211,52 @@ namespace Parsek
         /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>
         internal double TurnRadians(double offsetSeconds) => turnRate * offsetSeconds;
 
-        // Read at the first launches of the grid, or over one lap of the moon when any time is one.
+        // Read over one lap of the moon when any time is a launch time, else at the steps ahead. On a step
+        // the path has turned by as much as the moon has gone round, so the moon's place on its lap says
+        // all: the lap is read once and the steps are looked up in it.
         private double ReadUsableShare()
         {
             int good = 0;
-            double every = AnyTime ? PeriodSeconds * AnyTimeSteps / ShareSamples : PeriodSeconds;
-            for (int i = 0; i < ShareSamples; i++)
-                if (!double.IsNaN(LeftoverOrNaN(i * every)))
+            if (AnyTime)
+            {
+                for (int i = 0; i < ShareSamples; i++)
+                    if (!double.IsNaN(LeftoverOrNaN(i * (moon.Period / ShareSamples))))
+                        good++;
+                return good / (double)ShareSamples;
+            }
+            var inPlace = new bool[PhaseCells];
+            for (int i = 0; i < PhaseCells; i++)
+                inPlace[i] = IsInPlaceAfter((i + 0.5) / PhaseCells);
+            int steps = (int)Math.Min(MaxStepsAhead, Math.Max(ShareSamples, HoldsForSeconds / PeriodSeconds));
+            double lapsPerStep = PeriodSeconds / moon.Period;
+            int silent = 0;
+            for (int i = 0; i < steps; i++)
+            {
+                double laps = i * lapsPerStep;
+                if (i == 0 || inPlace[(int)((laps - Math.Floor(laps)) * PhaseCells) % PhaseCells])
+                {
                     good++;
-            return good / (double)ShareSamples;
+                    silent = 0;
+                }
+                else if (++silent > SilentSteps)
+                    SilentSteps = silent;
+            }
+            return good / (double)steps;
+        }
+
+        // The moon that share of a lap on from the recorded flight, against the path turned as far.
+        private bool IsInPlaceAfter(double shareOfLap)
+        {
+            double angle = TwoPi * shareOfLap * Math.Sign(moonRate), c = Math.Cos(angle), s = Math.Sin(angle);
+            for (int i = 0; i < crossingUTs.Length; i++)
+            {
+                Vector3d r = recorded[i];
+                moon.GetStateAtUT(crossingUTs[i] + shareOfLap * moon.Period, out Vector3d now, out _);
+                double dx = c * r.x - s * r.y - now.x, dy = s * r.x + c * r.y - now.y, dz = r.z - now.z;
+                if (!(dx * dx + dy * dy + dz * dz <= MissLimitMeters * MissLimitMeters))
+                    return false;
+            }
+            return true;
         }
 
         private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
@@ -209,7 +267,7 @@ namespace Parsek
             return "every=" + PeriodSeconds.ToString("F2", ic) + "s turn="
                 + (TurnRadians(PeriodSeconds) * 180.0 / Math.PI % 360.0).ToString("F2", ic) + "deg missLimit="
                 + MissLimitMeters.ToString("F0", ic) + "m usable=" + UsableShare.ToString("F3", ic)
-                + (AnyTime ? " anyTime" : "")
+                + (AnyTime ? " anyTime" : " silent=" + SilentSteps.ToString(ic))
                 + " drawn=" + PathTurn;
         }
     }
