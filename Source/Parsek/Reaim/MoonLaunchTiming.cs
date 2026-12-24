@@ -15,13 +15,14 @@ namespace Parsek.Reaim
     // of a moon that turns under its pad (Minmus) those launches come once per moon day as the planet sees
     // it: the pad and the moon's place have then turned by the same angle. A window that cannot turn there
     // launches on a whole moon day and the ship circles the moon more times until the moon is in place.
+    // A flight with no parking orbit there to circle in is timed only when its windows turn.
     //
     // PURE: plain doubles and recorded segments, no Unity.
 
     /// <summary>
     /// What a launch from the ground of a moon that turns under its pad needs besides the moon's place
     /// (<see cref="MoonLaunchTiming"/>): the moon's day, and the recorded parking orbit there that the
-    /// ship can circle a few times more.
+    /// ship can circle a few times more, or why it has none (<see cref="NoParkingReason"/>).
     /// </summary>
     internal sealed class MoonPadWait
     {
@@ -34,6 +35,22 @@ namespace Parsek.Reaim
         internal double ParkEndUT { get; }
         /// <summary>The recorded instant the ship leaves the moon's SOI.</summary>
         internal double MoonExitUT { get; }
+
+        /// <summary>Why the ship cannot circle the moon any longer than recorded, null when it can. A window
+        /// that does not turn then launches on the moon day nearest its whole moon orbit and waits for
+        /// nothing, so the moon is off its place by up to half a day's travel.</summary>
+        internal string NoParkingReason { get; }
+
+        /// <summary>A pad with nothing to wait in after it: its launches come once per turn of the ground and
+        /// the moon together, and only a unit whose windows turn may use it.</summary>
+        internal static MoonPadWait WithoutParking(double padDaySeconds, double moonExitUT, string reason)
+            => new MoonPadWait(padDaySeconds, moonExitUT, reason);
+
+        private MoonPadWait(double padDaySeconds, double moonExitUT, string reason)
+            : this(padDaySeconds, 0.0, moonExitUT, moonExitUT)
+        {
+            NoParkingReason = reason;
+        }
 
         /// <summary>How early or late the exit may be against the moon's place before the launch goes a
         /// moon day earlier for a closer one.</summary>
@@ -168,6 +185,12 @@ namespace Parsek.Reaim
         internal static double PadLaunchShiftSeconds(
             MoonPadWait pad, double exitShiftSeconds, out long revolutions, out double waitSeconds)
         {
+            if (pad.NoParkingReason != null)
+            {
+                revolutions = 0;
+                waitSeconds = 0.0;
+                return Math.Round(exitShiftSeconds / pad.PadDaySeconds) * pad.PadDaySeconds;
+            }
             double lastDay = Math.Floor(exitShiftSeconds / pad.PadDaySeconds + 1e-9);
             double launchShift = double.NaN, closest = double.PositiveInfinity;
             revolutions = 0;
@@ -319,6 +342,7 @@ namespace Parsek.Reaim
                 + "s maxOffBest=" + (MoonPeriodSeconds * 0.5).ToString("F1", ic) + "s"
                 + (Turns == null ? string.Empty : " turn0=" + WindowAt(0).TurnDegrees.ToString("F3", ic) + "deg")
                 + (Pad == null ? string.Empty
+                    : Pad.NoParkingReason != null ? " padDay=" + Pad.PadDaySeconds.ToString("F1", ic) + "s parkOrbit=none"
                     : " padDay=" + Pad.PadDaySeconds.ToString("F1", ic)
                         + "s parkOrbit=" + Pad.ParkPeriodSeconds.ToString("F1", ic)
                         + "s waitRevs0=" + WindowAt(0).WaitRevolutions.ToString(ic)
@@ -376,7 +400,7 @@ namespace Parsek.Reaim
         /// orbits; <paramref name="groundLaunch"/> then says so, because the wait between that launch and
         /// the moon exit has to keep its recorded length. From any other moon the pad needs that moon's
         /// day as well: <paramref name="needsPadDay"/> asks the caller for a parking orbit to spend the
-        /// difference in (<c>MissionLoopUnitBuilder.FindParkingRevolution</c>). Pure.
+        /// difference in (<c>MissionLoopUnitBuilder.FindParkingRevolution</c>); without one only turned windows suit it. Pure.
         /// </summary>
         internal static string DecideDecline(
             double spanStartUT, double lineStartUT,
@@ -480,7 +504,7 @@ namespace Parsek.Reaim
             if (!(cutBeforeDepartureSeconds >= 0.0) || !(cutAfterMoonExitSeconds >= 0.0)
                 || !(spanEndUT > spanStartUT))
                 return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_("degenerate span or cuts");
-            if (pad != null && (!(pad.PadDaySeconds > 0.0) || !(pad.ParkPeriodSeconds > 0.0)
+            if (pad != null && (!(pad.PadDaySeconds > 0.0) || (pad.NoParkingReason == null && !(pad.ParkPeriodSeconds > 0.0))
                 || double.IsInfinity(pad.PadDaySeconds) || double.IsInfinity(pad.ParkPeriodSeconds)
                 || !(pad.RevolutionStartUT >= spanStartUT) || !(pad.ParkEndUT <= pad.MoonExitUT)
                 || cutBeforeDepartureSeconds != cutAfterMoonExitSeconds))
