@@ -53,6 +53,8 @@ namespace Parsek
         private readonly double turnRate;
         private readonly double moonSpeed;
         private readonly double[] crossingUTs;
+        // Where the moon was at each of them.
+        private readonly Vector3d[] recorded;
 
         public double PeriodSeconds { get; private set; }
 
@@ -79,6 +81,9 @@ namespace Parsek
             this.turnRate = turnRate;
             this.moonSpeed = moonSpeed;
             this.crossingUTs = crossingUTs;
+            recorded = new Vector3d[crossingUTs.Length];
+            for (int i = 0; i < recorded.Length; i++)
+                moon.GetStateAtUT(crossingUTs[i], out recorded[i], out _);
         }
 
         /// <summary>
@@ -156,7 +161,7 @@ namespace Parsek
             double worst = 0.0;
             for (int i = 0; i < crossingUTs.Length; i++)
             {
-                moon.GetStateAtUT(crossingUTs[i], out Vector3d r, out _);
+                Vector3d r = recorded[i];
                 moon.GetStateAtUT(crossingUTs[i] + offsetSeconds, out Vector3d now, out _);
                 double dx = c * r.x - s * r.y - now.x, dy = s * r.x + c * r.y - now.y, dz = r.z - now.z;
                 worst = Math.Max(worst, Math.Sqrt(dx * dx + dy * dy + dz * dz));

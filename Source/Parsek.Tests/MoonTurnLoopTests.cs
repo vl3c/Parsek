@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Parsek.Logistics;
 using Parsek.Tests.Generators;
 using Xunit;
 
@@ -271,6 +272,128 @@ namespace Parsek.Tests
             // The same after a load: a fresh build at any time names the same launches.
             Rebuild(loop);
             Assert.Equal(launches, Launches(loop, 40));
+        }
+
+        // ---- supply routes: the same launches, counted from the route's own chain ----
+
+        // A route that carries cargo from the pad to a base on the Mun, over the recorded landing.
+        private Route MunBaseRoute(Loop loop)
+        {
+            double landedUT = loop.Committed.Where(r => r.TreeId == loop.Tree.Id && !r.IsDebris).Max(r => r.EndUT) - 1.0;
+            return new Route
+            {
+                Id = "11112222-3333-4444-5555-666677778888", Name = "Mun base", IsKscOrigin = true,
+                BackingMissionTreeId = loop.Tree.Id, RecordedDockUT = landedUT,
+                DispatchInterval = 1.0, TransitDuration = loop.Unit.SpanEndUT - loop.Unit.SpanStartUT,
+                Stops = new List<RouteStop>
+                {
+                    new RouteStop
+                    {
+                        Endpoint = new RouteEndpoint { IsSurface = true, BodyName = "Mun", VesselPersistentId = 77u },
+                        RecordedDockUT = landedUT,
+                    },
+                },
+            };
+        }
+
+        private void BuildRoute(Loop loop, Route route, double nowUT)
+        {
+            loop.Mission = RouteBackingMission.BuildMission(route, nowUT);
+            Rebuild(loop);
+        }
+
+        private static LadderLaunch LaunchOf(Loop loop, long cycle)
+        {
+            Assert.True(loop.Schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch));
+            return launch;
+        }
+
+        // catches: a route told apart from a loop. The same flight, asked for as often, leaves at the
+        // same times, and its cargo is dated by the launch it flies on.
+        [Fact]
+        public void ARouteToABaseOnTheMun_LeavesWhenTheLoopDoes()
+        {
+            Loop loop = Load("mun-landing-recorded");
+            List<double> asLoop = Launches(loop, 60);
+            Route route = MunBaseRoute(loop);
+            BuildRoute(loop, route, loop.Unit.SpanEndUT);
+            Assert.True(loop.Moon != null, Why());
+            Assert.Equal(asLoop, Launches(loop, 60));
+            Assert.True(RouteLoopClock.TryComputeLadderDockInstant(loop.Unit, route.RecordedDockUT, 7, out double dock));
+            Assert.Equal(asLoop[7] + route.RecordedDockUT - loop.Unit.SpanStartUT, dock, 3);
+        }
+
+        // catches: runs counted again or skipped when the unit is built anew. The route keeps the launch
+        // of the run under way and counts on from it, a save and a load in between.
+        [Fact]
+        public void ARoute_KeepsItsRunAndItsCount_OverARebuild()
+        {
+            Loop loop = Load("mun-landing-recorded");
+            Route route = MunBaseRoute(loop);
+            BuildRoute(loop, route, loop.Unit.SpanEndUT);
+            LadderLaunch third = LaunchOf(loop, 3), fourth = LaunchOf(loop, 4);
+            double now = third.LaunchUT + 5000.0;
+            route.LastObservedLoopCycleIndex = 2;
+            route.Stops[0].LastFiredCycleIndex = 2;
+            RouteOrchestrator.ReconcileCursorClock(route, loop.Unit, now);
+            Assert.True(route.HasLadderBase);
+            Assert.Equal(3, route.LadderBaseCycle);
+            StationLaunchCommitment.ResetForTesting();
+            BuildRoute(loop, route, now);
+            Assert.Equal(3, loop.Schedule.LadderFirstCycle);
+            Assert.Equal(third.LaunchUT, LaunchOf(loop, 3).LaunchUT);
+            Assert.Equal(fourth.LaunchUT, LaunchOf(loop, 4).LaunchUT);
+        }
+
+        // Docked time on the ground is left out before the flight and after its last meeting with the
+        // moon; the launches stay on their steps and the flight on its ground.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DockedTimeLeftOut_MovesNothingTheFlightHasToMeet(bool before)
+        {
+            TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => bodies.RotationPeriod(b.bodyName);
+            const double left = 1.0;
+            Loop loop = Load("mun-landing-recorded");
+            double start = loop.Unit.SpanStartUT, end = loop.Unit.SpanEndUT, step = loop.Moon.PeriodSeconds;
+            var cut = new GhostPlaybackLogic.LoopCut { StartUT = before ? start + 0.5 : end - 3.0, LengthSeconds = left };
+            loop.Mission.Id = "cut-backing";
+            loop.Mission.IsRouteOwned = true;
+            loop.Mission.DockedStayCuts = new[] { cut };
+            loop.Mission.DockedStayLeadCuts = before ? 1 : 0;
+            Rebuild(loop);
+            Assert.True(loop.Moon != null, Why());
+            Assert.True(loop.Schedule.CarriesStayCuts);
+            Assert.False(loop.Schedule.RefusesStayCuts);
+            for (long cycle = 0; cycle < 20; cycle++)
+            {
+                LadderLaunch launch = LaunchOf(loop, cycle);
+                double steps = (launch.LaunchUT - start - (before ? left : 0.0)) / step;
+                Assert.Equal(Math.Round(steps), steps, 5);
+                double live = launch.LaunchUT + 9000.0;
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(loop.Unit, live, out double loopUT, out long at));
+                Assert.Equal(cycle, at);
+                Assert.Equal(start + 9000.0 + (before ? left : 0.0), loopUT, 4);
+                Assert.Equal(Math.Round(steps) * step, live - loopUT, 3);
+                Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
+                    loop.Unit.OwnerIndex, live, loopUT, loop.Units));
+                double endOfRun = launch.LaunchUT + end - start - left - 0.5;
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(loop.Unit, endOfRun, out loopUT, out _));
+                Assert.Equal(end - 0.5, loopUT, 4);
+            }
+        }
+
+        // A loop left running for centuries still flies, and is still found quickly.
+        [Fact]
+        public void ALoopOfManyYears_StillLeaves()
+        {
+            Loop loop = Load("mun-landing-recorded");
+            double late = loop.Unit.SpanEndUT + 100000 * loop.Moon.PeriodSeconds;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Assert.True(loop.Schedule.TryResolveActiveLaunch(late, out double launchUT, out long cycle));
+            Assert.InRange(launchUT, late - 2.0 * loop.Moon.PeriodSeconds, late);
+            Assert.True(cycle > StationLadder.MaxLaunchesFromBase);
+            File.AppendAllText("/tmp/probe.txt", "long loop ms=" + watch.ElapsedMilliseconds + " cycle=" + cycle + "\n");
         }
     }
 }

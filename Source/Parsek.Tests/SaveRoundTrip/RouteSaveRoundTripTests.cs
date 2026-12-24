@@ -72,6 +72,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         r.RunLengthSeconds = 0.5 * r.TransitDuration;
                         r.DispatchInterval = RouteCadence.DeriveDispatchInterval(r.CadenceMultiplier, r.RunLengthSeconds);
                     }),
+                // Inside the cached loop unit only; an interface has nothing to fill.
+                new FieldSpec(typeof(StationLadderInput)).Fill("Overhead", () => null),
                 new FieldSpec(typeof(LadderCircling))
                     .Fill("Laps", () => 7L)
                     .NotPersisted("the build finds the orbit again from the recording", "Orbit"),

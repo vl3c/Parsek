@@ -183,14 +183,16 @@ namespace Parsek
         {
             if (ladderLaunches.Count == 0 || LadderIsParked)
                 return false;
-            if (ladderLaunches.Count >= StationLadder.MaxLaunchesFromBase)
+            // Only a route re-bases its chain; a player's loop counts from its anchor for good.
+            int cap = ladder.DestinationPid != 0u ? StationLadder.MaxLaunchesFromBase : MissionPeriodicity.MaxScheduleSteps;
+            if (ladderLaunches.Count >= cap)
             {
                 if (!ladderCapWarned)
                 {
                     ladderCapWarned = true;
                     ParsekLog.Warn("MissionPeriodicity",
                         $"station ladder: mission={ladder.Tag} reached " +
-                        $"{StationLadder.MaxLaunchesFromBase.ToString(CultureInfo.InvariantCulture)} launches " +
+                        $"{cap.ToString(CultureInfo.InvariantCulture)} launches " +
                         "from its base in one build; parking at the last launch until the route re-bases");
                 }
                 return false;
