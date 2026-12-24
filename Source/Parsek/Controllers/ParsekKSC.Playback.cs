@@ -609,6 +609,15 @@ namespace Parsek
                         out _,
                         out _))
                 {
+                    // Past the section's own samples: the seam the flight ghost is drawn across.
+                    List<TrajectoryPoint> seam = DebrisRelativePlaybackPolicy.RelativeEdgeSeamSamples(
+                        rec, FindKscTrackSectionIndex(rec, targetUT), targetUT, out _);
+                    if (seam != null)
+                    {
+                        usingSectionFrames = true;
+                        return seam;
+                    }
+
                     // A Relative section holds targetUT here, so the predicted tail (past every
                     // section) is out of reach: the orbit-tail pose is dispatched before this.
                     if (DebrisRelativePlaybackPolicy.ShouldRetireOutsideAuthoredRelativeCoverage(
