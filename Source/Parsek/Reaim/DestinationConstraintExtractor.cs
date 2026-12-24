@@ -19,7 +19,7 @@ namespace Parsek.Reaim
     // The topology: from all emitted constraints, the DestRotation is the Rotation constraint on the
     // TARGET body (the landing surface + arrival-orbit hand-off rule already gates its emission
     // upstream, MissionPeriodicity.cs:391-414). Each MoonConfig is an Orbital constraint on a MOON of
-    // the target (a body whose reference body is the target) that the recorded in-SOI arc actually
+    // the target (a body that goes round the target, a moon of its moon too) that the recorded in-SOI arc actually
     // enters the SOI of. A VesselOrbital ORBITING THE TARGET is the destination STATION (M4c Tier 2:
     // the arrival hold substitutes its period for T_rot); one orbiting a MOON of the target fails
     // closed; any other VesselOrbital (launch-side depot) is skipped. The target's OWN Orbital
@@ -192,8 +192,7 @@ namespace Parsek.Reaim
                             station = c;
                         continue;
                     }
-                    string stationParent = bodyInfo?.ReferenceBodyName(c.BodyName);
-                    if (stationParent == targetBody && !string.IsNullOrEmpty(targetBody))
+                    if (IsMoonOfTarget(c.BodyName, targetBody, bodyInfo))
                     {
                         moonStationReason =
                             "station orbits '" + c.BodyName + "', a moon of destination '" +
@@ -217,8 +216,7 @@ namespace Parsek.Reaim
                         if (destRotation == null)
                             destRotation = c;
                     }
-                    else if (bodyInfo?.ReferenceBodyName(c.BodyName) == targetBody
-                        && !string.IsNullOrEmpty(targetBody))
+                    else if (IsMoonOfTarget(c.BodyName, targetBody, bodyInfo))
                     {
                         moonRotationCandidates.Add(c);
                     }
@@ -229,8 +227,7 @@ namespace Parsek.Reaim
                 // Orbital (its heliocentric SOI-entry) is excluded - SOI-edge direction is irrelevant.
                 if (c.BodyName == targetBody)
                     continue;
-                string parent = bodyInfo?.ReferenceBodyName(c.BodyName);
-                if (parent == targetBody && !string.IsNullOrEmpty(targetBody) && seenMoons.Add(c.BodyName))
+                if (IsMoonOfTarget(c.BodyName, targetBody, bodyInfo) && seenMoons.Add(c.BodyName))
                     moonConfigs.Add(c);
             }
 
@@ -244,6 +241,10 @@ namespace Parsek.Reaim
                 MoonRotationCandidates = moonRotationCandidates,
             };
         }
+
+        private static bool IsMoonOfTarget(string body, string targetBody, IBodyInfo bodyInfo)
+            => bodyInfo != null && !string.IsNullOrEmpty(targetBody) && body != targetBody
+                && OrbitArrivalTurn.InDestinationSystem(body, targetBody, bodyInfo.ReferenceBodyName);
 
         /// <summary>
         /// Populates the result fields from the collected constraints, applies the M4c

@@ -17,7 +17,7 @@ namespace Parsek.Reaim
     // station-bearing duals (station+moon, a moon-orbiting station) still fail closed upstream in the
     // extractor. Pure; no Unity. See docs/dev/design-mission-phasing-alignment.md section 6 (D8) and
     // docs/dev/plans/mission-station-arrival-hold.md.
-    internal static class ArrivalHoldPlanner
+    internal static partial class ArrivalHoldPlanner
     {
         // Windows the joint solve scans for the pick. With a feasible lattice every window admits an
         // in-tolerance joint arrival (the lattice run-length bound is window-independent), so the pick
@@ -629,8 +629,13 @@ namespace Parsek.Reaim
             MissionPeriodicity.TryFindNextScheduleK(
                 pAnchor, otherPeriods, otherTolerances, 1, maxK,
                 out long foundK, out double scanResidual, out bool scanWithin);
+            double liveEntryUT = phaseAnchorUT
+                + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT);
             if (!scanWithin)
             {
+                if (TryComputeTwoPeriodMoonHold(participants, tolerances, anchorIdx, maxK, recordedArrivalUT,
+                        liveEntryUT, destSet.ConstrainedMoonCount, out ArrivalHoldResult perLaunch))
+                    return perLaunch;
                 return ArrivalHoldResult.NoneWithAmber(
                     shape + ": joint configuration (" + DescribeParticipants(participants) +
                     ") does not recur within tolerance in k*P_anchor (anchor '" +
@@ -651,6 +656,9 @@ namespace Parsek.Reaim
                     holdAlignPeriodSeconds: tConfig, maxWholeHoldPeriods: 0);
             if (!solve.WithinTolerance || solve.ChosenWindowK != 1)
             {
+                if (TryComputeTwoPeriodMoonHold(participants, tolerances, anchorIdx, maxK, recordedArrivalUT,
+                        liveEntryUT, destSet.ConstrainedMoonCount, out ArrivalHoldResult perLaunch))
+                    return perLaunch;
                 return ArrivalHoldResult.NoneWithAmber(
                     shape + ": configuration window solve declined (method=" + solve.Method +
                     " k=" + solve.ChosenWindowK.ToString(ic) +
@@ -669,8 +677,6 @@ namespace Parsek.Reaim
             // ENGAGE. A zero base hold (entry already configuration-aligned) substitutes one full
             // T_config to keep the clock's hold>0 gate engaged (the shipped joint-hold trick; the
             // per-loop formula mods it back to the true zero base, no spurious dead time).
-            double liveEntryUT = phaseAnchorUT
-                + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, loiterCuts) - spanStartUT);
             double w0 = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
                 recordedArrivalUT, liveEntryUT, tConfig);
             if (!(w0 > 0.0) || double.IsInfinity(w0))

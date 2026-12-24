@@ -2534,10 +2534,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The shared planet of a moon-rooted mission (rule 4a), or null. Non-null only when the
-        /// launch body is a MOON (its parent itself has a parent, so the parent is not the star) and
-        /// EVERY other included orbit body is that parent planet or a direct child of it (a sibling
-        /// moon). A mission that also enters a body outside the planet's SOI, or that never leaves
+        /// The shared planet of a moon-rooted mission (rule 4a), or null: the nearest body above the
+        /// launch body, short of the star, that EVERY other included orbit body is or goes round (a
+        /// sibling moon; from a moon of a moon the moon it goes round, or the planet above that).
+        /// A mission that also enters a body outside the planet's SOI, or that never leaves
         /// the launch moon, returns null and keeps the shipped extraction. Pure.
         /// </summary>
         internal static string ResolveMoonRootedFrameParent(
@@ -2545,36 +2545,38 @@ namespace Parsek
         {
             if (string.IsNullOrEmpty(launchBody) || bodyInfo == null || orbitBodies == null)
                 return null;
-            string parent = bodyInfo.ReferenceBodyName(launchBody);
-            if (string.IsNullOrEmpty(parent) || parent == launchBody)
-                return null;
-            string grandParent = bodyInfo.ReferenceBodyName(parent);
-            if (string.IsNullOrEmpty(grandParent) || grandParent == parent)
-                return null; // the launch body is a planet (its parent is the star)
-            bool any = false;
-            for (int i = 0; i < orbitBodies.Count; i++)
+            // Child to root; the root (the star) is no planet's frame, and a planet has no other above it.
+            List<string> above = AncestorChain(launchBody, bodyInfo);
+            for (int a = 1; a < above.Count - 1; a++)
             {
-                string body = orbitBodies[i].Key;
-                if (string.IsNullOrEmpty(body) || body == launchBody)
-                    continue;
-                if (body != parent && bodyInfo.ReferenceBodyName(body) != parent)
+                bool any = false, all = true;
+                for (int i = 0; i < orbitBodies.Count && all; i++)
+                {
+                    string body = orbitBodies[i].Key;
+                    if (string.IsNullOrEmpty(body) || body == launchBody)
+                        continue;
+                    any = true;
+                    all = Parsek.Reaim.OrbitArrivalTurn.InDestinationSystem(body, above[a], bodyInfo.ReferenceBodyName);
+                }
+                if (!any)
                     return null;
-                any = true;
+                if (all)
+                    return above[a];
             }
-            return any ? parent : null;
+            return null;
         }
 
         /// <summary>
-        /// A target body C is "same-parent" when it orbits the launch body directly
-        /// (C.referenceBody == launchBody). Used by rule 4 to pick the recurrence period
+        /// A target body C is "same-parent" when it goes round the launch body, a moon of its moon too:
+        /// every body between the two is entered on the way and has a constraint of its own. Used by rule 4 to pick the recurrence period
         /// (C.orbit.period for same-parent; the synodic period for cross-parent, Phase 4).
         /// </summary>
         internal static bool IsSameParentTarget(string targetBody, string launchBody, IBodyInfo bodyInfo)
         {
             if (string.IsNullOrEmpty(targetBody) || string.IsNullOrEmpty(launchBody) || bodyInfo == null)
                 return false;
-            string parent = bodyInfo.ReferenceBodyName(targetBody);
-            return !string.IsNullOrEmpty(parent) && parent == launchBody;
+            return targetBody != launchBody
+                && Parsek.Reaim.OrbitArrivalTurn.InDestinationSystem(targetBody, launchBody, bodyInfo.ReferenceBodyName);
         }
 
         // Hard cap on the body-reference walk so a malformed planet-pack graph (a cycle) can never
