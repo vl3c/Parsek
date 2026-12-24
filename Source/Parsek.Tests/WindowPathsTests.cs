@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
@@ -79,11 +80,13 @@ namespace Parsek.Tests
             return t;
         }
 
-        [Fact]
-        public void EveryPairFliesNearTheRecordedTime_ForATenthMoreThanTheCheapest()
+        public static IEnumerable<object[]> EachPlanet() => Planets.Select(p => new object[] { p });
+
+        [Theory]
+        [MemberData(nameof(EachPlanet))]
+        public void EveryPairFliesNearTheRecordedTime_ForATenthMoreThanTheCheapest(string from)
         {
             var ic = CultureInfo.InvariantCulture;
-            foreach (string from in Planets)
                 foreach (string to in Planets)
                 {
                     if (from == to)
