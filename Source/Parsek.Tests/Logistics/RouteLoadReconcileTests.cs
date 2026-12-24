@@ -335,8 +335,9 @@ namespace Parsek.Tests.Logistics
             saved.LastObservedLoopCycleIndex = 4;
             var kept = Clone(saved);
             kept.LastObservedLoopCycleIndex = -1;
-            kept.CadenceMultiplier = 2;           // cadence changed in the abandoned future
+            kept.CadenceMultiplier = 2;           // changed in the abandoned future, with the dock:
             kept.DispatchInterval = 600.0;        // the saved index is in another index space
+            kept.RecordedDockUT += 10.0;
 
             int restored = RouteLoadReconcile.RestoreLoopPositionFromSave(
                 new[] { kept }, new[] { saved }, 1200.0, 1200.0,
@@ -395,8 +396,8 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(1000.0, kept.LoopAnchorUT);
             Assert.Equal(3, kept.LastObservedLoopCycleIndex);
 
-            // Cadence changed too: the cursors stay reset (another index space), but the anchor
-            // still goes back; a post-save anchor would hold the clock until the activation UT.
+            // Cadence changed too: the anchor and the cursors go back with the save's interval, beside
+            // the player's N, which the next tick moves the route to.
             var keptRetimed = Clone(saved);
             keptRetimed.LoopAnchorUT = 2600.0;
             keptRetimed.LastObservedLoopCycleIndex = -1;
@@ -406,9 +407,12 @@ namespace Parsek.Tests.Logistics
             RouteLoadReconcile.RestoreLoopPositionFromSave(
                 new[] { keptRetimed }, new[] { saved }, 2400.0, 2400.0, out int changed, out _);
 
-            Assert.Equal(1, changed);
+            Assert.Equal(0, changed);
             Assert.Equal(1000.0, keptRetimed.LoopAnchorUT);
-            Assert.Equal(-1, keptRetimed.LastObservedLoopCycleIndex);
+            Assert.Equal(3, keptRetimed.LastObservedLoopCycleIndex);
+            Assert.Equal(300.0, keptRetimed.DispatchInterval);
+            Assert.Equal(2, keptRetimed.CadenceMultiplier);
+            Assert.True(RouteIntervalSwitch.IntervalIsStale(keptRetimed));
         }
 
         [Fact]
