@@ -1040,18 +1040,21 @@ namespace Parsek
             /// <paramref name="stationGuid"/> on the launch active at <paramref name="currentUT"/>, however far that one is from
             /// its recorded place: it brings the ship there (the approach, the docked time and the way out all belong beside
             /// it then), or it starts with the stretch beside it that began at <paramref name="stretchStartUT"/>, so that
-            /// nothing of the flight is drawn elsewhere before. Pure apart from the installed link rule.</summary>
-            internal bool VisitsLiveStation(
+            /// nothing of the flight is drawn elsewhere before. Null for a recording no loop or route draws. Pure apart
+            /// from the installed link rule.</summary>
+            internal bool? VisitsLiveStation(
                 string recordingId, uint stationPid, string stationGuid, double stretchStartUT, double currentUT,
                 IReadOnlyList<IPlaybackTrajectory> committed)
             {
                 if (string.IsNullOrEmpty(recordingId) || committed == null)
-                    return false;
+                    return null;
+                bool? visits = null;
                 foreach (LoopUnit owned in unitsByOwner.Values)
                 {
                     LoopUnit unit = owned.At(currentUT);
                     if (!Array.Exists(unit.MemberIndices, i => i >= 0 && i < committed.Count && committed[i]?.RecordingId == recordingId))
                         continue;
+                    visits = false;
                     if (unit.SpanStartUT >= stretchStartUT - LoopStationAnchor.RunGapToleranceSeconds)
                         return true;
                     if (UnitMemberOverlaps(unit))
@@ -1062,7 +1065,7 @@ namespace Parsek
                             && LaunchMeetsStation(unit, plan, currentUT))
                             return true;
                 }
-                return false;
+                return visits;
             }
 
             /// <summary>True if the given committed index is a member of any unit.</summary>

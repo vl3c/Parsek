@@ -241,10 +241,11 @@ namespace Parsek
         /// <summary>
         /// Settles where a stretch recorded beside a live station (<paramref name="station"/>) stands: beside it, up to
         /// the end of the stretch, where the anchor goes over (<see cref="StationLeaveBlend"/>) to where the ship's
-        /// own body-fixed samples put it, so the ship is on its own path when the stretch ends. A station farther
-        /// than <see cref="StationLeaveBlend.MaxGapMeters"/> from there takes no part: the whole stretch is drawn
-        /// on the ship's own samples, as what comes before and after it is, unless a loop or route has the ship at
-        /// that very station (<see cref="GhostPlaybackLogic.LoopUnitSet.VisitsLiveStation"/>).
+        /// own body-fixed samples put it, so the ship is on its own path when the stretch ends. A station that is
+        /// elsewhere takes no part: the whole stretch is drawn on the ship's own samples, as what comes before and
+        /// after it is. Elsewhere is farther than <see cref="StationLeaveBlend.MaxGapMeters"/> from there on a plain
+        /// replay, and out of docking range for a loop or route that does not bring its ship to that very station
+        /// (<see cref="GhostPlaybackLogic.LoopUnitSet.VisitsLiveStation"/>); one that does stays beside it.
         /// Every place that draws or reads the ship asks for the anchor here, so all of them agree. Keeps the
         /// live pose without such samples. False when the ship is on its own path instead of beside the station.
         /// </summary>
@@ -260,27 +261,26 @@ namespace Parsek
                 ? StationLeaveBlend.LiveWeight(targetUT, startUT, endUT) : 1.0;
             double gap = double.NaN;
             bool beside = true;
+            bool? visits = null;
             string outcome;
-            if (!TryResolveOwnPathAnchor(sections[sectionIndex], targetUT, turnBack,
+            if (!TryResolveOwnPathAnchor(sections, sectionIndex, targetUT, turnBack,
                     out Vector3d place, out Quaternion attitude))
             {
                 if (weight >= 1.0)
                     return true;
                 outcome = "no samples of its own path, stays on the live station";
             }
-            else if ((gap = (place - worldPos).magnitude) > StationLeaveBlend.MaxGapMeters)
+            else if ((gap = (place - worldPos).magnitude) > LoopStationAnchor.DockingApproachMeters
+                && IsTooFar(gap, visits = ParsekFlight.VisitsLiveStation(host?.cachedLoopUnits, recordingId, station,
+                    StationLeaveBlend.StretchStartUT(sections, sectionIndex, recordings))))
             {
-                if (ParsekFlight.VisitsLiveStation(host?.cachedLoopUnits, recordingId, station,
-                        StationLeaveBlend.StretchStartUT(sections, sectionIndex, recordings)))
-                    outcome = "the station is far from its recorded place and the ship is at it on this launch, stays beside it";
-                else
-                {
-                    outcome = "the station is too far from its recorded place, the ship stays on its own path";
-                    worldPos = place;
-                    worldRotation = attitude;
-                    beside = false;
-                }
+                outcome = "the station is too far from its recorded place, the ship stays on its own path";
+                worldPos = place;
+                worldRotation = attitude;
+                beside = false;
             }
+            else if (gap > StationLeaveBlend.MaxGapMeters)
+                outcome = "the station is far from its recorded place and the ship is at it on this launch, stays beside it";
             else if (weight < 1.0 && StationLeaveBlend.TryApply(weight, place, attitude, ref worldPos, ref worldRotation, out gap))
                 outcome = "handing over to its own path";
             else
@@ -289,6 +289,11 @@ namespace Parsek
                 LogHandBack(recordingId, targetUT, startUT, endUT, weight, gap, outcome);
             return beside;
         }
+
+        // A loop or route that does not bring its ship to the live station draws what comes before and after the
+        // stretch on the ship's own path, so standing beside the station would be a step of the whole gap.
+        private static bool IsTooFar(double gap, bool? visits)
+            => visits == false || (visits == null && gap > StationLeaveBlend.MaxGapMeters);
 
         // Every frame of a hand-over asks; the text is built only for the line that is written.
         private static void LogHandBack(
@@ -302,32 +307,37 @@ namespace Parsek
                     + " gap=" + gap.ToString("F1", CultureInfo.InvariantCulture) + "m: " + outcome,
                 1.0);
 
+        private readonly List<TrajectoryPoint> ownPathPair = new List<TrajectoryPoint>(2);
+
         /// <summary>
         /// The anchor pose that puts a Relative section's ship on its own body-fixed samples: the samples'
         /// place and attitude, turned as the ship's Absolute sections are, less the recorded offset from the
         /// anchor. Read from the ship alone: the station's recording often ends a few seconds after an undock.
         /// </summary>
         internal bool TryResolveOwnPathAnchor(
-            TrackSection section, double targetUT, LoopTurnBack turnBack, out Vector3d worldPos, out Quaternion worldRotation)
+            List<TrackSection> sections, int sectionIndex, double targetUT, LoopTurnBack turnBack, out Vector3d worldPos, out Quaternion worldRotation)
         {
             worldPos = Vector3d.zero;
             worldRotation = Quaternion.identity;
-            List<TrajectoryPoint> own = section.bodyFixedFrames;
-            if (own == null || own.Count < 2
+            TrackSection section = sections[sectionIndex];
+            List<TrajectoryPoint> own = StationLeaveBlend.OwnSamplesAt(sections, sectionIndex, targetUT, ownPathPair);
+            if (own == null
                 || !LoopStationAnchor.TryInterpolateRelativeOffset(section.frames, targetUT, out Vector3d offset, out Quaternion relative))
                 return false;
-            // A section runs a sample interval past its last sample: carried on at the speed it had.
-            double last = own[own.Count - 1].ut, sampleUT = System.Math.Min(targetUT, last);
+            // Where nothing follows, a stretch runs a sample interval past its samples: carried on at the speed it had there.
+            double sampleUT = System.Math.Max(own[0].ut, System.Math.Min(targetUT, own[own.Count - 1].ut));
             CoastArcScope coast = CoastArcScope.ForSection(section);
             int cached = 0;
             if (!TryResolvePointWorldPosition(own, ref cached, sampleUT, out Vector3d place, coastScope: coast))
                 return false;
-            double before = own[own.Count - 2].ut;
-            if (targetUT > last && last > before && targetUT - last <= LoopStationAnchor.RunGapToleranceSeconds)
+            double past = targetUT - sampleUT;
+            double beside = past > 0.0 ? own[own.Count - 2].ut : own[1].ut;
+            if (past != 0.0 && beside != sampleUT && System.Math.Abs(past) <= LoopStationAnchor.RunGapToleranceSeconds)
             {
-                if (!TryResolvePointWorldPosition(own, ref cached, before, out Vector3d earlier, coastScope: coast))
+                cached = 0;
+                if (!TryResolvePointWorldPosition(own, ref cached, beside, out Vector3d other, coastScope: coast))
                     return false;
-                place += (place - earlier) * ((targetUT - last) / (last - before));
+                place += (other - place) * (past / (beside - sampleUT));
             }
             cached = 0;
             Quaternion surface = TrajectoryMath.InterpolatePoints(own, ref cached, sampleUT,

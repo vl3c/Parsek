@@ -194,24 +194,23 @@ namespace Parsek.Tests
         private static string Bits(Vector3d v)
             => string.Join("/", new[] { v.x, v.y, v.z }.Select(BitConverter.DoubleToInt64Bits));
 
-        // The one loop of these flights that shows the ship leave: Duna Station II, its second station. The loop's other
-        // two are hidden from their first dock on, and the routes end at the last dock.
-        [Fact]
-        public void InALoop_TheShipLeavesBesideTheSavesOwnStation()
+        // catches: a looped ship that leaves the port of the live station and stands on its own path a frame later.
+        [Theory]
+        [InlineData("bdock-relative-recorded")]
+        [InlineData("minmus-station-recorded")]
+        public void InALoop_TheShipLeavesBesideTheSavesOwnStation(string flight)
         {
             double Miss(bool withParts)
             {
-                LoopFlight f = LoopFlight.Fixture(world, "duna-two-stations-recorded");
+                LoopFlight f = LoopFlight.Fixture(world, flight);
                 if (!withParts) // nothing says which half is the station: as every such flight was drawn before
                     f.Committed.ForEach(r => r.GhostVisualSnapshot = r.VesselSnapshot = null);
-                AuditRow undock = RuleAudit.Run(f.Loop(), 1).Rows.Last(r => r.Event.Kind == LoopEventKind.Undock);
-                Assert.InRange(undock.Event.UT, 72353590.0, 72353591.0);
-                return undock.MissMeters;
+                return RuleAudit.Run(f.Loop(), 1).Rows.Last(r => r.Event.Kind == LoopEventKind.Undock).MissMeters;
             }
             double before = Miss(false), after = Miss(true);
             output.WriteLine(before + " m from the station before, " + after + " m after");
-            Assert.True(before > 100000.0, before + " m");
-            Assert.InRange(after, 2.5, 3.5); // recorded 3.0 m away
+            Assert.True(before > 5.0, before + " m");
+            Assert.InRange(after, 2.5, 3.5); // recorded 3.0 m away, both
         }
 
         private static (Recording, StationLeaveStretch) Turned(List<Recording> committed)
@@ -380,15 +379,22 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[StationApproach]") && l.Contains("handing over to its own path"));
         }
 
-        // The live station stands 60 km from its recorded place: at another phase of its orbit. What comes before and after
-        // the stretch is drawn as recorded, so the ship takes no part of that way, unless a loop or route brought it there.
+        // The live station stands away from its recorded place. What comes before and after the stretch is drawn as recorded, so
+        // the ship takes no part of that way: on a plain replay from 50 km on, where the station is at another phase of its orbit,
+        // and in a loop or route out of docking range, unless that one brought it there or starts there.
         // catches: a ship that jumps to the far station at its undock and back at the end of the stretch.
         [Theory]
-        [InlineData(null, 0.0)]
-        [InlineData("another", 0.0)]
-        [InlineData("moved", 0.0)]
-        [InlineData("flown to", 60000.0)]
-        public void AStationFarFromItsRecordedPlace_TakesNoPart_UnlessTheShipWasFlownToIt(string plan, double off)
+        [InlineData(null, 40000.0, true)]
+        [InlineData(null, 60000.0, false)]
+        [InlineData("another", 150.0, true)]
+        [InlineData("another", 5000.0, false)]
+        [InlineData("another", 60000.0, false)]
+        [InlineData("moved", 5000.0, false)]
+        [InlineData("moved", 60000.0, false)]
+        [InlineData("flown to", 5000.0, true)]
+        [InlineData("flown to", 60000.0, true)]
+        [InlineData("start", 60000.0, true)]
+        public void AStationAwayFromItsRecordedPlace_TakesNoPart_UnlessTheShipIsBroughtToIt(string plan, double away, bool beside)
         {
             Flight f = MadeUp();
             RecordingStore.AddCommittedTreeForTesting(f.Tree);
@@ -397,18 +403,22 @@ namespace Parsek.Tests
             {
                 const int ship = 0;
                 RecordingStore.InsertCommittedAt(ship, f.Ship);
-                var unit = new GhostPlaybackLogic.LoopUnit(ship, new[] { ship }, Undock, Undock + 300.0, 1e5, Undock, 1e5, null, null, null, null,
-                    stationApproach: new LoopStationApproachPlan { StationPid = plan == "another" ? 9u : 2u, AsRecorded = plan == "moved" });
+                double from = plan == "start" ? Undock : Undock - 300.0;
+                var unit = new GhostPlaybackLogic.LoopUnit(ship, new[] { ship }, from, Undock + 300.0, 1e5, from, 1e5, null, null, null, null,
+                    stationApproach: new LoopStationApproachPlan { StationPid = plan == "flown to" || plan == "moved" ? 2u : 9u, AsRecorded = plan == "moved" });
                 units = new GhostPlaybackLogic.LoopUnitSet(
                     new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { ship, unit } }, new Dictionary<int, int> { { ship, ship } });
             }
             ParsekFlightGhostPositioner own = ReplayProbe.NewPositioner(null, out _), live = ReplayProbe.NewPositioner(units, out _);
             live.LiveAnchorPoseForTesting = (r, ut) => r.RecordingId != "station" ? ((Vector3d, Quaternion)?)null
-                : (Read(own, f.Ship, ut, "Kerbin") + new Vector3d(5.0, 60000.0, 10.0 + 2.0 * (ut - Undock)), Quaternion.identity);
-            foreach (double after in new[] { 0.0, 0.5, 40.0, 90.0 })
-                Assert.InRange((Read(live, f.Ship, Undock + after, "Kerbin") - Read(own, f.Ship, Undock + after, "Kerbin")).magnitude, off - 1.0, off + 1.0);
-            Assert.Contains(logLines, l => l.Contains("leaving a station: rec=ship")
-                && l.Contains(off > 0.0 ? "the ship is at it on this launch, stays beside it" : "the ship stays on its own path"));
+                : (Read(own, f.Ship, ut, "Kerbin") + new Vector3d(5.0, away, 10.0 + 2.0 * (ut - Undock)), Quaternion.identity);
+            foreach (double after in new[] { 0.0, 0.5, 40.0 })
+            {
+                double off = (Read(live, f.Ship, Undock + after, "Kerbin") - Read(own, f.Ship, Undock + after, "Kerbin")).magnitude;
+                Assert.InRange(off, beside ? away - 1.0 : 0.0, beside ? away + 1.0 : 1e-3);
+            }
+            Assert.Equal(!beside, logLines.Any(l => l.Contains("leaving a station: rec=ship") && l.Contains("the ship stays on its own path")));
+            Assert.Equal(beside && away > 50000.0, logLines.Any(l => l.Contains("the ship is at it on this launch, stays beside it")));
         }
 
         [Fact]

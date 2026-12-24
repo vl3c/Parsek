@@ -605,10 +605,10 @@ namespace Parsek
 
         /// <summary>Whether the loop or route that draws <paramref name="focusedRecordingId"/> has its ship at the live
         /// <paramref name="station"/> on the launch under way now
-        /// (<see cref="GhostPlaybackLogic.LoopUnitSet.VisitsLiveStation"/>).</summary>
-        internal static bool VisitsLiveStation(
+        /// (<see cref="GhostPlaybackLogic.LoopUnitSet.VisitsLiveStation"/>); null when no loop or route draws it.</summary>
+        internal static bool? VisitsLiveStation(
             GhostPlaybackLogic.LoopUnitSet units, string focusedRecordingId, Recording station, double stretchStartUT)
-            => units != null && station != null && units.VisitsLiveStation(
+            => units == null || station == null ? null : units.VisitsLiveStation(
                 focusedRecordingId, station.VesselPersistentId, station.RecordedVesselGuid, stretchStartUT,
                 Planetarium.GetUniversalTime(), RecordingStore.CommittedRecordings);
 

@@ -627,6 +627,7 @@ namespace Parsek.Tests.LoopRules
                 double waitFrom = double.NaN;
                 // The ship may be hidden straight after it stood still.
                 Shown stood = default;
+                double heldFrom = double.NaN;
                 for (int n = 0; n < track.Count; n++)
                 {
                     Shown s = track[n];
@@ -636,7 +637,9 @@ namespace Parsek.Tests.LoopRules
                     bool even = n > 0 && track[n - 1].Any && Math.Abs(track[n - 1].Offset - s.Offset) < 1.0;
                     if (!even && s.ReplayUT > reached + 1.0 && !Cut(launch.Cycle, reached, s.ReplayUT))
                         launch.Missing.Add((reached, s.ReplayUT));
-                    reached = Math.Max(reached, s.ReplayUT);
+                    // Docked, the ship stands on the port while the recorded stay goes by.
+                    heldFrom = !s.Held ? double.NaN : double.IsNaN(heldFrom) ? s.Live : heldFrom;
+                    reached = Math.Max(reached, s.ReplayUT + (s.Held ? s.Live - heldFrom : 0.0));
                     // Going round a parking orbit once more reads its recorded lap again; nothing else goes back.
                     if (n > 0 && track[n - 1].Any && s.ReplayUT < track[n - 1].ReplayUT - 1.0 && !OnOrbit(s))
                         launch.OutOfOrder = true;
