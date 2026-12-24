@@ -18,12 +18,24 @@ namespace Parsek.Tests.LoopRules
             /// <summary>The section ids of the rules file this flight is an example of.</summary>
             internal string[] Sections;
             internal Func<Stop[]> Stops;
+            /// <summary>The stop a lander goes to while its mother ship waits in the orbit before it; 0 with one ship.</summary>
+            internal int LanderStop;
+            /// <summary>How far through that orbit the lander is let go.</summary>
+            internal double ReleaseShare;
         }
 
         private static readonly List<Entry> entries = new List<Entry>();
 
         private static void Add(string name, string sections, Func<Stop[]> stops)
             => entries.Add(new Entry { Name = name, Sections = sections.Split(' '), Stops = stops });
+
+        // The stay on the ground is the one after which the two ships meet (MotherShip.StayToMeet).
+        private static void AddWithLander(string name, string sections, int landerStop, double releaseShare, Func<Stop[]> stops)
+        {
+            Add(name, sections, stops);
+            entries[entries.Count - 1].LanderStop = landerStop;
+            entries[entries.Count - 1].ReleaseShare = releaseShare;
+        }
 
         private static Stop[] S(params Stop[] stops) => stops;
         private static Stop Pad() => Stop.Ground("Kerbin", -0.0972, -74.5577);
@@ -50,8 +62,10 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Forges it in the world given and names it; its stations are not added to the world.</summary>
         internal static ForgedFlight Make(LoopWorld world, string name)
         {
-            ForgedFlight f = FlightForge.Forge(world, FromUT, Get(name).Stops());
+            Entry entry = Get(name);
+            ForgedFlight f = FlightForge.Forge(world, FromUT, entry.Stops());
             f.Name = name;
+            if (entry.LanderStop > 0) MotherShip.Part(f, entry.Stops(), entry.LanderStop, entry.ReleaseShare);
             return f;
         }
 
