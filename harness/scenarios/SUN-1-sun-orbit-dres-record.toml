@@ -5,7 +5,7 @@ tier = "operator"
 # SUN-1: A SHIP ON AN ORBIT ROUND THE SUN BURNS FOR DRES AND IS RECORDED FROM THERE
 # (plan-one-launch-planner.md section 4.4 step 6; plan-reaim-two-arc-trips.md section 6).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0945` PASS on attempt 1, harvested.
 #
 # WHY. A loop that starts round the Sun has no launch planet, so the re-aim classifier finds no
 # trip in it and no committed recording has the shape. Harvest it as `sun-orbit-dres-recorded`:
@@ -35,7 +35,7 @@ tier = "operator"
 # =====================================================================================
 description = "SUN-1: a nuclear ship put on a round Sun orbit between Duna and Dres is recorded from there through its burn, the coast and the capture into a Dres orbit. A fixture producer: the first recorded flight that starts round the Sun. NEVER FLOWN."
 instanceProfile = "stock-minimal"
-tags = ["orbit-start", "dres", "sun", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "pending-flight", "SUN-1"]
+tags = ["orbit-start", "dres", "sun", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "flown", "SUN-1"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/jool-park-nerv"
