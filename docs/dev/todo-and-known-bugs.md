@@ -222,12 +222,21 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LOOP-TIMED-FROM-REPLACED-ATTEMPT: after a Re-Fly the loop timing, the Missions tab and the Mission Log still use the replaced attempt [FILED 2026-12-22 from the project review, findings MIS-1 and MIS-2; missions, low-medium]
+## ~~LOOP-TIMED-FROM-REPLACED-ATTEMPT~~: after a Re-Fly the loop timing, the Missions tab and the Mission Log still use the replaced attempt [FILED 2026-12-22 from the project review, findings MIS-1 and MIS-2; FIXED 2026-12-24 (1.0.6), flight owed; missions, low-medium]
 
 - What: a looped mission waits for minutes when the lost attempt was the longest part. The tab still says Destroyed; the log shows a second Launch and the old crash.
 - Cause: `MissionLoopUnitBuilder.ComputeTrimmedMemberWindows`, `MissionStructureBuilder.Build` and `MissionEventDigest` (about 181, 408) do not drop superseded recordings.
 - Proof: tests `MIS-1`, `MIS-2` (fixture `refly-split-crewed-merged`).
-- Fix (M): skip ids of supersede rows (not a running Re-Fly's suppression) in the windows and put the supersede version in `BuildSignature`; one shared filter step for the UI readers. Traps: do not renumber interval keys, and do not filter inside `Build` (routes derive saved keys from it). After the merge show only the flight that counts with one row "Flown again from here", as the Mission Profile does (`docs/dev/design-mission-profile.md`, ruling 2026-11-22).
+- Fix: one filter step, `MissionCountingFlight`, built from the raw structure and the merged supersede rows (the predicate playback hides by; a running Re-Fly has no row, so it changes nothing before its merge). The loop takes its members and riders from it and is timed by it, and the rows of a looping tree are in `BuildSignature` (a tree no row touches keeps its signature). The Missions tab, the Log and the digest read the same step and show one `Flown again from here` where the new attempt starts. `MissionStructureBuilder.Build` and every interval key stay raw, so saved unticked boxes and route keys keep their meaning. A probe or lander that left the replaced attempt and was not flown again stays in the mission.
+- Tests: `MissionCountingFlightTests`, `MissionReflownFixtureTests`. Flight owed: no lane loops a mission after its Re-Fly merged (RF-13 merges one and does not loop it).
+- Left: `LOOP-PARTNER-REFLOWN-NOT-FOLLOWED`.
+
+---
+
+## LOOP-PARTNER-REFLOWN-NOT-FOLLOWED: a looped mission that takes a docked partner along does not show the partner's re-flown part [FILED 2026-12-24 while fixing LOOP-TIMED-FROM-REPLACED-ATTEMPT, read in the code; missions, low]
+
+- What: with a `Docked partner:` row ticked, the partner's recordings join the loop. If a part of the partner's flight before the dock was flown again, the replaced part is left out and the new attempt is not added, so the partner's ghost is missing for that stretch (it was missing before too: playback hides the replaced part).
+- Cause: the partner journey is walked over the partner tree's raw structure, where the new attempt is a root of its own. Fix: walk `MissionCountingFlight.Structure` of the partner tree and keep the raw keys.
 
 ---
 

@@ -91,6 +91,11 @@ namespace Parsek
         // rows (MissionVesselRowBuilder), not here.
         public bool IsJoinedVessel;
 
+        // True on an interval a merged Re-Fly starts with when the event that began it is another
+        // one (a separation at the same instant): the row's phrase then says both. Set by
+        // MissionCountingRows alone, never by the builder.
+        public bool FlownAgain;
+
         public readonly List<MissionCompositionNode> Children = new List<MissionCompositionNode>();
 
         // Where the interval ends for timing: its recorded end, EndUT when it has no predicted tail.

@@ -545,13 +545,17 @@ namespace Parsek
             AppendPhrasePiece(sb, !string.IsNullOrEmpty(row.UndockedFromName) && startEvent.Length > 0
                 ? startEvent + " (" + row.UndockedFromName + ")"
                 : NameEventPiece(OwnerOf(row, 0), startEvent, row.StartUT, dockPartnerResolver));
+            AppendFlownAgain(sb, row.Intervals[0]);
             for (int i = 0; i < row.Intervals.Count; i++)
             {
                 MissionCompositionNode interval = row.Intervals[i];
                 bool isLast = i == row.Intervals.Count - 1;
                 string boundaryEvent = interval.EndEvent ?? "";
                 if (boundaryEvent.Length == 0)
+                {
+                    if (!isLast) AppendFlownAgain(sb, row.Intervals[i + 1]);
                     continue;
+                }
                 if (!isLast)
                 {
                     string peeled = row.OwnSideUndockPartners.TryGetValue(i + 1, out string half)
@@ -561,6 +565,7 @@ namespace Parsek
                         ? boundaryEvent + " (" + peeled + ")"
                         : NameEventPiece(OwnerOf(row, i + 1), boundaryEvent, interval.EndUT,
                             dockPartnerResolver));
+                    AppendFlownAgain(sb, row.Intervals[i + 1]);
                 }
                 else
                 {
@@ -627,6 +632,13 @@ namespace Parsek
                     row.Intervals[index - 1], node, vesselNames);
             return MissionPresentation.BuildIntervalRowLabel(vesselName,
                 node.CompositionLabel, isFirstInterval, node.StartEvent, peeled);
+        }
+
+        // A merged Re-Fly that starts at another event's instant follows it in the phrase.
+        private static void AppendFlownAgain(StringBuilder sb, MissionCompositionNode interval)
+        {
+            if (interval.FlownAgain)
+                AppendPhrasePiece(sb, MissionCountingFlight.FlownAgainText);
         }
 
         private static void AppendPhrasePiece(StringBuilder sb, string piece)

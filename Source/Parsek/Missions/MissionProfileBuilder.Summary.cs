@@ -91,7 +91,7 @@ namespace Parsek
         }
 
         private static string ReflownSentence(ProfileRowContext ctx, double ut)
-            => "Flown again from here (Re-Fly at " + ctx.Elapsed(ut)
+            => MissionCountingFlight.FlownAgainText + " (Re-Fly at " + ctx.Elapsed(ut)
                + "). The first attempt is not shown.";
 
         private static string PhaseHover(ProfileRowContext ctx, ProfilePhase p, string label, string result)

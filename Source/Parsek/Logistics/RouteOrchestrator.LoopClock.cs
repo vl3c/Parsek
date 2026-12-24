@@ -403,8 +403,10 @@ namespace Parsek.Logistics
             // established per-frame cost; the FULL builder pipeline only runs on
             // a key change.
             var missionList = new List<Mission> { mission };
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
             string builderSignature = MissionLoopUnitBuilder.BuildSignature(
-                missionList, trees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode, forceFaithful);
+                missionList, trees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode, forceFaithful,
+                supersedes, EffectiveState.CurrentSupersedeStateVersion());
             string topologySignature = RouteBackingMission.ComputeTopologySignature(
                 RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId));
 
@@ -461,7 +463,7 @@ namespace Parsek.Logistics
             {
                 built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
                     mission, trees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode, forceFaithful,
-                    out unit);
+                    out unit, supersedes);
             }
             finally
             {

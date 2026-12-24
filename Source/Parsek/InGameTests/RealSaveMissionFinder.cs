@@ -168,7 +168,8 @@ namespace Parsek.InGameTests
                     MissionThroughLineView view = MissionThroughLineBuilder.Build(structure);
                     List<MissionCompositionNode> compRoots = MissionCompositionBuilder.Build(structure);
                     ConstraintExtraction extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
-                        view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo);
+                        view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
+                        supersedes: EffectiveState.CurrentSupersedesOrEmpty());
                     if (extraction.Constraints == null)
                         continue;
                     extracted++;
@@ -244,7 +245,8 @@ namespace Parsek.InGameTests
 
                     GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
                         new List<Mission> { probe }, trees, committed,
-                        autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode);
+                        autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
+                        supersedes: EffectiveState.CurrentSupersedesOrEmpty());
                     if (set == null || set.Count == 0)
                         continue;
                     builtUnits++;
@@ -320,7 +322,8 @@ namespace Parsek.InGameTests
 
                     GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
                         new List<Mission> { probe }, trees, committed,
-                        autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode);
+                        autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
+                        supersedes: EffectiveState.CurrentSupersedesOrEmpty());
                     if (set == null || set.Count == 0)
                         continue;
                     builtUnits++;
@@ -406,7 +409,8 @@ namespace Parsek.InGameTests
                     MissionThroughLineView view = MissionThroughLineBuilder.Build(structure);
                     List<MissionCompositionNode> compRoots = MissionCompositionBuilder.Build(structure);
                     ConstraintExtraction extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
-                        view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo);
+                        view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
+                        supersedes: EffectiveState.CurrentSupersedesOrEmpty());
                     if (extraction.Constraints == null)
                         continue;
                     extracted++;

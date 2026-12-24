@@ -220,7 +220,8 @@ namespace Parsek.TestCommands
                     mission, RecordingStore.CommittedTrees,
                     RecordingStore.CommittedRecordings, autoLoopIntervalSeconds,
                     FlightGlobalsBodyInfo.Instance, tbrMode, forceFaithful,
-                    out GhostPlaybackLogic.LoopUnit unit);
+                    out GhostPlaybackLogic.LoopUnit unit,
+                    EffectiveState.CurrentSupersedesOrEmpty());
                 if (unitBuilt)
                 {
                     phaseAnchorUt = unit.PhaseAnchorUT;

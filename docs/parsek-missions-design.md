@@ -368,7 +368,7 @@ The host pushes a fresh `LoopUnitSet` once per frame: `MissionLoopUnitBuilder.Bu
 
 1. Resolve the tree by `TreeId`.
 2. Build read models: `MissionStructureBuilder.Build` -> `MissionThroughLineBuilder.Build` -> `MissionCompositionBuilder.Build`.
-3. Compute trimmed member windows: `ComputeTrimmedMemberWindows` (`MissionMemberWindows.cs`) calls `MissionIntervalSelection.ComputeRenderWindows(compRoots, excludedIntervalKeys)` (`MissionIntervalSelection.cs`) for per-vessel `[StartUT, EndUT]`, intersects each member's recorded window, drops members entirely outside. On a route backing mission with a span floor (6.1) each window's start is also raised to the floor (`rStart = max(winStart, rec.StartUT, SpanStartFloorUT)`), and a member whose clipped window is empty is dropped, so a mining-site route's span starts at its floor. This is the single source of truth shared by the span clock, the periodicity extractor, and the UI.
+3. Compute trimmed member windows: `ComputeTrimmedMemberWindows` (`MissionMemberWindows.cs`) calls `MissionIntervalSelection.ComputeRenderWindows(compRoots, excludedIntervalKeys)` (`MissionIntervalSelection.cs`) for per-vessel `[StartUT, EndUT]`, intersects each member's recorded window, drops members entirely outside. On a route backing mission with a span floor (6.1) each window's start is also raised to the floor (`rStart = max(winStart, rec.StartUT, SpanStartFloorUT)`), and a member whose clipped window is empty is dropped, so a mining-site route's span starts at its floor. This is the single source of truth shared by the span clock, the periodicity extractor, and the UI. After a merged Re-Fly the members come from `MissionCountingFlight.BuildIndexById`, which leaves out the recordings a supersede row replaced, and every later step reads the tree and structure of `MissionCountingFlight` (edge case 8).
 4. Sort members by trimmed start; timing span = `[min start, max recorded end]` (`ComputeTimingSpanEndUT`), drawn span end = `max end`.
 5. Derive the two cadences (Section 4.2).
 6. Owner = earliest-start member.
@@ -376,7 +376,7 @@ The host pushes a fresh `LoopUnitSet` once per frame: `MissionLoopUnitBuilder.Bu
 8. Periodicity / re-aim when `bodyInfo != null` (Section 7.4 / 7.5). Strict superset: no body-info or unsupported config keeps the raw cadences byte-identical.
 9. Construct the `LoopUnit`.
 
-A cheap `BuildSignature` gates the allocating `Build` so it only runs on input change; it folds a route backing mission's span floor (`SF:<UT>`), so a trim that moves the floor rebuilds the unit.
+A cheap `BuildSignature` gates the allocating `Build` so it only runs on input change; it folds a route backing mission's span floor (`SF:<UT>`), so a trim that moves the floor rebuilds the unit, and the supersede version and rows of a looping tree a merged Re-Fly touched (`RF:`), so the merge does.
 
 ### 7.3a Where the timing rules are written (owner, 2026-12-23)
 
@@ -546,6 +546,7 @@ flags).
 5. **A genuinely new branch (e.g. a re-fly supersede split).** Under the excluded-id model it defaults to INCLUDED. Accepted for v1 (14.1).
 6. **Two looping Missions on the same tree.** Forbidden by `SetLoopEnabled` (clears same-tree siblings) and re-enforced by `NormalizeOneLoopPerTree` on load (keeps the first per tree, warns on clearing extras); a defensive first-claimant guard in the builder covers a hand-edited save.
 7. **Period < span.** The mission overlaps itself in every scene, one copy per launch.
+8. **A merged Re-Fly.** The tree keeps the replaced attempt, and nothing that is stored moves: `MissionStructureBuilder.Build`, the interval keys and a mission's or route's excluded keys stay over the whole tree. `MissionCountingFlight` (`MissionCountingFlight.cs`, `MissionCountingRows.cs`) is the one step that takes the replaced recordings out, by the supersede rows playback hides by, and joins the new attempt to the piece it flies on from. The loop unit, the Missions tab rows and summary, the mission Log and the digest read it; the tab, the Log and the digest say `Flown again from here` once, where the new attempt starts. A vessel that left the replaced attempt and was not flown again still counts and stays a member. A running Re-Fly has no row yet and changes nothing until it merges.
 8. **Loop enabled mid-flight, before the span completes once.** The first-play floor clamps the anchor to `>= spanEndUT` (the recorded end), so the first relaunch waits for the first real play to finish; a predicted fall still in the air is not waited for and keeps playing in flight.
 9. **Phase-lock config that is over-constrained.** The best-fit window's residual exceeds tolerance; the countdown carries `(!)`, still launched on cadence (fail closed to faithful).
 10. **Rendezvous / dock at another planet.** Supported for one station (M-MIS-4): the arrival is held until the station is in place, jointly with the landing site when the mission also lands. Two different stations in one mission stay `UnsupportedRendezvous` and loop on a timer.
@@ -679,6 +680,7 @@ New source files: `Mission.cs`, `MissionStore.cs`, `MissionStructure.cs`, `Missi
 | Store + lifecycle + loop control | `MissionStore.cs` (`SetLoopEnabled`, `NormalizeOneLoopPerTree`) |
 | Structure / through-line / composition | `MissionStructure.cs`, `MissionThroughLine.cs`, `MissionComposition.cs` |
 | Interval start / end trim | `MissionIntervalSelection.cs` (`ComputeRenderWindows`) |
+| The flight that counts after a merged Re-Fly | `MissionCountingFlight.cs`, `MissionCountingRows.cs` |
 | Member windows from the selection | `MissionMemberWindows.cs` (`ComputeTrimmedMemberWindows`) |
 | Mission -> loop units | `MissionLoopUnitBuilder.cs` (`Build`, `BuildSignature`) |
 | Span clock + loop-unit types | `GhostPlaybackLogic.SpanClock.cs` (`LoopUnit`, `LoopUnitSet`, `LoopCut`, `TryComputeSpanLoopUT`) |

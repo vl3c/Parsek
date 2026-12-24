@@ -332,7 +332,7 @@ Surfaces: `MissionsWindowUI` interval rows and link rows ("Docked with CD (missi
 
 `MissionEventDigest.Build(graph, tree, mission, missionNameResolver, missionIdResolver) -> List<MissionEventRow>`, pure:
 
-1. Launch row from the tree root(s) (earliest recording per disconnected root).
+1. Launch row from the tree root(s) (earliest recording per disconnected root). Launch and terminal rows read the flight that counts (`MissionCountingFlight`): a recording a merged Re-Fly replaced has neither, and the new attempt has one `Flown again from here` row in place of a second launch.
 2. One row per graph node registered under the tree (owning or resolved-into), skipping visibility-flagged nodes and debris-only undocks: "A and B undocked", "B docked with CD (mission 'CD Freighter')", "<- B (mission 'AB') docked with this vessel; combined flight recorded there".
 3. R5 gap rows: when a partner-journey link is included and the claimed recording's end precedes the dock UT by more than a threshold (60s), emit `Verb = "Gap"` with `GapSeconds` ("loiter, 2d - not recorded"). Same rule for any member window whose start is a dock the mission cannot render.
 4. Terminal row per through-line end (verb from the terminal state).

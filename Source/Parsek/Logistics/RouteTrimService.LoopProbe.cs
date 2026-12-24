@@ -43,7 +43,8 @@ namespace Parsek.Logistics
                 Mission mission = RouteBackingMission.BuildMission(scratch, 0.0);
                 built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
                     mission, new List<RecordingTree> { tree }, committed, LoopTiming.DefaultLoopIntervalSeconds,
-                    null, ParsekSettings.LandingBodyAlignmentMode, false, out unit);
+                    null, ParsekSettings.LandingBodyAlignmentMode, false, out unit,
+                    EffectiveState.CurrentSupersedesOrEmpty());
             }
             scratch.AutoExcludedNewIntervalKeys = autoExcluded;
             scratch.AutoExcludeTopologySignature = autoExcludeSignature;

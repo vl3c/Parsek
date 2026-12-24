@@ -2786,9 +2786,10 @@ namespace Parsek
             List<Mission> unioned = new List<Mission>(MissionStore.Missions);
             unioned.AddRange(routeMissions);
 
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
             string signature = MissionLoopUnitBuilder.BuildSignature(
                 unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                forceFaithful);
+                forceFaithful, supersedes, EffectiveState.CurrentSupersedeStateVersion());
             if (!string.Equals(signature, lastLoopUnitSignature, StringComparison.Ordinal))
             {
                 // Loop seam markers (design-dock-event-graph.md 7.3): the FLIGHT scene is the only
@@ -2799,7 +2800,7 @@ namespace Parsek
                 // frame. A null graph (nothing committed yet) simply yields marker-free units.
                 builtLoopUnits = MissionLoopUnitBuilder.Build(
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                    forceFaithful, DockEventGraphCache.GetOrBuild()).WithFallCopies();
+                    forceFaithful, DockEventGraphCache.GetOrBuild(), supersedes).WithFallCopies();
                 lastLoopUnitSignature = signature;
                 // The committed set / missions changed. Re-aim window entries are keyed by a digest of
                 // the member's segments, plan and schedule, so an edited recording / re-classification

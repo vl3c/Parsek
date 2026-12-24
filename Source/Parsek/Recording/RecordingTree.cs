@@ -107,7 +107,7 @@ namespace Parsek
             return clone;
         }
 
-        private static BranchPoint DeepCloneBranchPoint(BranchPoint source)
+        internal static BranchPoint DeepCloneBranchPoint(BranchPoint source)
         {
             if (source == null)
                 return null;

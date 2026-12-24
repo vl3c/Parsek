@@ -177,7 +177,7 @@ namespace Parsek
                 case ProfileEventKind.Splashdown: return "Splashdown";
                 case ProfileEventKind.Skip: return "Skip";
                 case ProfileEventKind.Pass: return "Pass " + Math.Max(1, e.Count).ToString(Ic);
-                case ProfileEventKind.Reflown: return "Flown again from here";
+                case ProfileEventKind.Reflown: return MissionCountingFlight.FlownAgainText;
                 case ProfileEventKind.Recovered: return "Recovered";
                 case ProfileEventKind.FlagPlanted: return MissionStructureListBuilder.FlagPlantedLabel(name);
                 default: return EndLabel(e.Anchor?.Terminal, endBody);

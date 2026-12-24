@@ -2626,6 +2626,11 @@ namespace Parsek.Logistics
             return LoopSpanEndUT(view, roots, recordings, excluded) < lastDockUT;
         }
 
+        // The recordings a route's loop may take a member from: the unit builder leaves out what a
+        // merged Re-Fly replaced, so a span read here has to as well.
+        private static Dictionary<string, int> CountingIndexOf(List<Recording> recordings)
+            => MissionCountingFlight.BuildIndexById(recordings, EffectiveState.CurrentSupersedesOrEmpty());
+
         // The loop unit's span end for a set of excluded keys, by the unit builder's own rule.
         private static double LoopSpanEndUT(
             MissionThroughLineView view, List<MissionCompositionNode> roots, List<Recording> recordings,
@@ -2633,7 +2638,7 @@ namespace Parsek.Logistics
         {
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
                 MissionMemberWindows.ComputeTrimmedMemberWindows(
-                    view, roots, recordings, excludedKeys, null, out _, out _);
+                    view, roots, recordings, excludedKeys, CountingIndexOf(recordings), out _, out _);
             return windows.Count == 0
                 ? double.NegativeInfinity
                 : MissionMemberWindows.ComputeTimingSpanEndUT(windows, recordings, out _);
@@ -3320,7 +3325,7 @@ namespace Parsek.Logistics
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
                 MissionMemberWindows.ComputeTrimmedMemberWindows(
                     MissionThroughLineBuilder.Build(structure), MissionCompositionBuilder.Build(structure),
-                    recordings, excludedIntervalKeys, null, out _, out _, route.SpanStartFloorUT);
+                    recordings, excludedIntervalKeys, CountingIndexOf(recordings), out _, out _, route.SpanStartFloorUT);
             if (windows.Count == 0)
                 return none;
             var drawn = new List<RouteDrawnStretch>(windows.Count);
@@ -3354,7 +3359,8 @@ namespace Parsek.Logistics
         // ghost-driving). "<no-tree>" when the tree is not committed (yet), so
         // the cache re-derives once when it appears. Internal (M-MIS-11 item 1):
         // the orchestrator's loop-unit cache reuses this EXACT signature scheme
-        // rather than inventing a second one.
+        // rather than inventing a second one. A tree with a merged Re-Fly adds its supersede rows:
+        // the docked stays and the dropped sides are read over the attempt that counts.
         internal static string ComputeTopologySignature(RecordingTree tree)
         {
             if (tree == null)
@@ -3381,7 +3387,9 @@ namespace Parsek.Logistics
                 }
             }
             return bpCount.ToString(ic) + "/" + recCount.ToString(ic) + "/"
-                 + bpHash.ToString(ic) + "/" + recHash.ToString(ic);
+                 + bpHash.ToString(ic) + "/" + recHash.ToString(ic)
+                 + MissionCountingFlight.Signature(
+                     tree, EffectiveState.CurrentSupersedesOrEmpty(), EffectiveState.CurrentSupersedeStateVersion());
         }
     }
 }

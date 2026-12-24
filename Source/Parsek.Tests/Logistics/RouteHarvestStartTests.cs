@@ -756,12 +756,12 @@ namespace Parsek.Tests.Logistics
             var compRoots = MissionCompositionBuilder.Build(structure);
             var backing = new Mission("m-route", tree.Id, "Route") { SpanStartFloorUT = 1200.0 };
 
-            var windows = MissionsWindowUI.ComputeRouteWatchMemberWindows(backing, view, compRoots, committed);
+            var windows = MissionsWindowUI.ComputeRouteWatchMemberWindows(backing, view, compRoots, committed, null);
 
             Assert.False(windows.ContainsKey(0), "the launch ends before the floor");
             Assert.Equal(1200.0, windows[1].StartUT);
             backing.SpanStartFloorUT = -1.0;
-            Assert.True(MissionsWindowUI.ComputeRouteWatchMemberWindows(backing, view, compRoots, committed)
+            Assert.True(MissionsWindowUI.ComputeRouteWatchMemberWindows(backing, view, compRoots, committed, null)
                 .ContainsKey(0));
         }
 

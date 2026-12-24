@@ -39,7 +39,7 @@ namespace Parsek
             }
             // Dropped stages and the like ride on a member's clock: they would jump too. One linked
             // to a recording the loop leaves out is not drawn.
-            List<Recording> riders = CollectLoopRiders(committed, memberIndices, tree.Id);
+            List<Recording> riders = CollectLoopRiders(committed, memberIndices, tree);
             for (int i = 0; i < riders.Count; i++)
             {
                 if (riders[i].LoopSyncParentIdx < 0 || memberWindows.ContainsKey(riders[i].LoopSyncParentIdx))
