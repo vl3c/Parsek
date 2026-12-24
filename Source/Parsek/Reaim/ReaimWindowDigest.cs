@@ -80,6 +80,10 @@ namespace Parsek.Reaim
             else if (plan.DepartureTurnInPlace)
                 h = Mix(h, plan.DepartureTurnInPlace);
 
+            // Only a flight that ends at a moon of its target carries it, so every other digest is unchanged.
+            if (plan.ArrivalMoon != null)
+                h = Mix(h, plan.ArrivalMoon);
+
             h = Mix(h, schedule.Valid);
             h = Mix(h, schedule.Reason);
             h = Mix(h, schedule.FirstDepartureUT);

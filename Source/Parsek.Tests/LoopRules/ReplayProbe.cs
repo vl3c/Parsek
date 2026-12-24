@@ -182,6 +182,28 @@ namespace Parsek.Tests.LoopRules
                 shown.Add(Running(i, live, loopUT, cycle, descent, approach));
         }
 
+        /// <summary>A dropped stage of the unit, on the clock of the member it fell from
+        /// (<c>GhostPlaybackEngine.TryUpdateLoopSyncedDebris</c>, one copy at a time). Nothing while it is not drawn.</summary>
+        internal void DroppedStage(int i, double live, List<ProbeGhost> shown)
+        {
+            Recording rec = committed[i];
+            int parent = rec.LoopSyncParentIdx;
+            if (!unit.MemberIndices.Contains(parent))
+                return;
+            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
+                live, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds, rec.StartUT, rec.EndUT,
+                out double loopUT, out long cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
+                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
+                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
+                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
+                return;
+            shown.Add(Place(i, live, loopUT, cycle, GhostPlaybackLogic.PrimaryCopyCycle,
+                GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(parent, live, loopUT, units, i),
+                unit.RelaunchSchedule == null ? unit.LaunchCutForCycle(cycle)?.ForIndex(i) : null, default(StartStationPhase)));
+        }
+
         // GhostPlaybackEngine.UpdateUnitMemberSelfOverlap and UpdateOverlapPlayback: a mission launched again before it is
         // over, every copy on its own clock and ended at its own end.
         private void Overlapping(int i, double live, double start, double end, List<ProbeGhost> shown)
@@ -294,10 +316,12 @@ namespace Parsek.Tests.LoopRules
             var state = new GhostPlaybackState { loopCycleIndex = cycle };
             GhostPlaybackLogic.StampLoopTurnBack(state,
                 GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units), live,
-                ReaimedPieceTrajectory.TurnedConicBodyOf(drawn));
+                ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn));
             state.bodyFixedShiftSeconds = shift;
             state.launchCut = cut;
             state.startStationPhase = startStation;
+            GhostPlaybackLogic.StampLandingTurnRider(state, GhostPlaybackLogic.ResolveLandingTurnRiderBody(
+                unit.ArrivalTurnSource, committed[i].RecordingId, cycle), live);
             LoopCircling circling = null;
             bool rides = copyCycle == GhostPlaybackLogic.PrimaryCopyCycle && !unit.IsDescentMember(i)
                 && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, out circling, approachLead)
@@ -335,7 +359,7 @@ namespace Parsek.Tests.LoopRules
             var state = new GhostPlaybackState();
             IPlaybackTrajectory drawn = Trajectory(i, live);
             GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units),
-                live, ReaimedPieceTrajectory.TurnedConicBodyOf(drawn));
+                live, ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn));
             if (!positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out Vector3d at))
                 return false;
             pos = at.xzy + world.BodyPos(world.Root, live);

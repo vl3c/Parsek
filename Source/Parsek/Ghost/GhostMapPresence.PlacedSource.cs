@@ -417,6 +417,7 @@ namespace Parsek
             ghostBodyFrameOrbitBounds.Remove(pid);
             ghostOrbitLoopShiftedPids.Remove(pid);
             ghostOrbitEpochShift.Remove(pid);
+            ghostOrbitLiveClockEpoch.Remove(pid);
             if (added)
             {
                 ParsekLog.Info(Tag, string.Format(ic,
