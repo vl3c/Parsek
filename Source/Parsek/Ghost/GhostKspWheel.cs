@@ -63,6 +63,19 @@ namespace Parsek
         public float writtenFraction = float.NaN;
     }
 
+    /// <summary>A track's belt. Vectors are in the ghost part's own frame.</summary>
+    internal sealed class KspWheelBelt
+    {
+        /// <summary>Its material is this ghost's own; the entry glow may swap it, so it is asked each time.</summary>
+        public Renderer renderer;
+        /// <summary>In metres, at the part's own size.</summary>
+        public float length;
+        public int direction;
+        public Vector3 position;
+        public Vector3 forward;
+        public float writtenOffset;
+    }
+
     /// <summary>An adjustable landing gear's transforms and how they stand on the model.</summary>
     internal sealed class KspWheelGearRig
     {
@@ -90,6 +103,7 @@ namespace Parsek
         public readonly List<KspWheelSteer> steers = new List<KspWheelSteer>();
         public readonly List<KspWheelStrut> struts = new List<KspWheelStrut>();
         public readonly List<KspWheelSlider> sliders = new List<KspWheelSlider>();
+        public readonly List<KspWheelBelt> belts = new List<KspWheelBelt>();
         public KspWheelGearRig gear;
         /// <summary>The part's transform constraints: its linkages, run again after a write.</summary>
         public List<LookAtConstraintGhostInfo> constraints;
@@ -125,6 +139,9 @@ namespace Parsek
     {
         /// <summary>How fast a ghost's suspensions go between hanging and resting, in travels per second.</summary>
         internal const float KspWheelSettlePerSecond = 3f;
+
+        /// <summary>A belt that ran less than this in a frame stands still.</summary>
+        private const float MinBeltMeters = 1e-5f;
 
         /// <summary>
         /// Rolls, steers and presses in the KSPWheel wheels of a ghost for this frame. A ghost without one
@@ -212,7 +229,7 @@ namespace Parsek
                 KspWheelPartGhostInfo part = set.parts[i];
                 if (!part.active) continue;
                 bool moved = PoseKspWheelPart(part, set.compression);
-                if (part.rollers.Count > 0 || part.steers.Count > 0)
+                if (part.rollers.Count > 0 || part.steers.Count > 0 || part.belts.Count > 0)
                     moved |= RollKspWheelPart(part, rolls && part.deployed && !part.broken,
                         origin, velocity, up * set.yawRate, dt);
                 if (part.gear != null)
@@ -304,6 +321,18 @@ namespace Parsek
                 if (Mathf.Abs(degrees) <= 0.0001f || r.t == null) continue;
                 r.t.localRotation = r.t.localRotation * Quaternion.AngleAxis(degrees, r.axisLocal);
                 moved = true;
+            }
+            for (int i = 0; rolls && i < part.belts.Count; i++)
+            {
+                KspWheelBelt b = part.belts[i];
+                float meters = Vector3.Dot(velocity + Vector3.Cross(turn, arm + b.position), b.forward) * dt;
+                if (Mathf.Abs(meters) < MinBeltMeters || b.renderer == null) continue;
+                b.writtenOffset = KspWheelSpec.NextBeltOffset(b.writtenOffset, meters, b.length, b.direction);
+                Material material = b.renderer.sharedMaterial;
+                if (material == null) continue;
+                var offset = new Vector2(b.writtenOffset, 0f);
+                material.SetTextureOffset("_MainTex", offset);
+                material.SetTextureOffset("_BumpMap", offset);
             }
             return moved;
         }

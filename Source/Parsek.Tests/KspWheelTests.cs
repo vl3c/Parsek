@@ -110,6 +110,91 @@ namespace Parsek.Tests
             Assert.False(spec.folds);
         }
 
+        private static KspWheelSpec Gear(string wheelAngle, string flipped, bool sideMode)
+            => KspWheelSpec.Parse(
+                Part(Module("KSPWheelBase", "suspensionTravel", "0.25"),
+                    Module("KSPWheelAdjustableGear", "wheelMeshName", "ALG-Small-Wheel", "allowFlip", "true",
+                        "sideMode", sideMode ? "true" : "false", "maxExtension", "0.5", "maxSteeringAngle", "40",
+                        "mainStrutRetractedAngle", "90", "secStrutRetractedAngle", "80", "wheelBogeyRetractedAngle", "10"),
+                    Module("KSPWheelSteering", "maxSteeringAngle", "30")),
+                Part(Module("KSPWheelBase"),
+                    Module("KSPWheelAdjustableGear", "strutRotation", "-20", "wheelRotation", wheelAngle,
+                        "strutExtension", "0.5", "isFlipped", flipped),
+                    Module("KSPWheelSteering", "steeringLimit", "0.5")));
+
+        [Fact]
+        public void ALandingGear_IsReadFromItsModuleAndTheBuild()
+        {
+            KspWheelSpec spec = Gear("0", "False", sideMode: false);
+            Assert.True(spec.folds);
+            Assert.Null(spec.foldClip);
+            Assert.Equal(0.25f, spec.foldSpeed);
+            Assert.Equal(0.25f, spec.gear.extension);
+            Assert.Equal(-20f, spec.gear.strutAngle);
+            Assert.Equal("ALG-Small-Wheel", spec.rollers.Single().transformName);
+            Assert.Equal(new Vector3(1f, 0f, 0f), spec.rollers.Single().axis);
+            // The gear's own limit counts, and a tilted wheel never steers.
+            Assert.Equal(20f, spec.steers.Single().maxDegrees);
+            Assert.Equal(0f, Gear("15", "False", sideMode: false).steers.Single().maxDegrees);
+        }
+
+        // The stages of KSPWheelAdjustableGear.updateAnimation at their ends and middles.
+        [Theory]
+        [InlineData(0f, 90f, 80f, 0f, 0f, 0f, 0f)]
+        [InlineData(0.075f, 90f, 80f, 0f, 0f, 45f, 45f)]
+        [InlineData(0.275f, 45f, 80f, 0f, 0f, 90f, 90f)]
+        [InlineData(0.5f, 0f, 40f, 0f, 0f, 90f, 90f)]
+        [InlineData(0.725f, 0f, 0f, -10f, 0.5f, 45f, 100f)]
+        [InlineData(0.9f, 0f, 0f, -20f, 1f, 0f, 110f)]
+        [InlineData(1f, 0f, 0f, -20f, 1f, 0f, 110f)]
+        public void ALandingGear_GoesThroughTheLibrarysStages(
+            float time, float strutFold, float wheelFold, float strut, float reach, float sideDoors, float rearDoor)
+        {
+            KspWheelGearPose pose = KspWheelSpec.GearPoseAt(Gear("0", "False", sideMode: false).gear, time);
+            Assert.Equal((double)strutFold, pose.strutFold, 3);
+            Assert.Equal((double)wheelFold, pose.wheelFold, 3);
+            Assert.Equal(wheelFold / 8.0, pose.bogeyFold, 3);
+            Assert.Equal((double)strut, pose.strutAngle, 3);
+            Assert.Equal((double)reach, pose.reach, 3);
+            Assert.Equal((double)sideDoors, pose.sideDoors, 3);
+            Assert.Equal((double)rearDoor, pose.rearDoor, 3);
+        }
+
+        [Theory]
+        [InlineData("False", false, -20f, 15f, 80f)]
+        [InlineData("True", false, 20f, 15f, -80f)]
+        [InlineData("True", true, -20f, -15f, 80f)]
+        public void AFlippedGear_MirrorsWhatTheLibraryMirrors(
+            string flipped, bool sideMode, float strut, float wheel, float wheelFold)
+        {
+            KspWheelGearSpec gear = Gear("15", flipped, sideMode).gear;
+            Assert.Equal(strut, KspWheelSpec.GearPoseAt(gear, 1f).strutAngle);
+            Assert.Equal(wheel, KspWheelSpec.GearPoseAt(gear, 1f).wheelAngle);
+            Assert.Equal(wheelFold, KspWheelSpec.GearPoseAt(gear, 0f).wheelFold);
+        }
+
+        [Fact]
+        public void ABelt_ReadsItsTrackAndTheSideThePlayerChose()
+        {
+            ConfigNode part = Part(Module("KSPWheelBase"), Module("KSPWheelTracks", "trackLength", "-8", "wheelIndex", "2"));
+            KspWheelBeltSpec belt = KspWheelSpec.Parse(part, null).belts.Single();
+            Assert.Equal(-8f, belt.length);
+            Assert.Equal(1, belt.direction);
+            Assert.Equal(2, belt.piece.wheelIndex);
+            Assert.Equal(-1, KspWheelSpec.Parse(part,
+                Part(Module("KSPWheelTracks", "invertTrackTexture", "True"))).belts.Single().direction);
+        }
+
+        [Theory]
+        [InlineData(0f, 2f, 8f, 1, 0.75f)]
+        [InlineData(0f, 2f, -8f, 1, 0.25f)]
+        [InlineData(0.9f, 2f, 8f, -1, 0.15f)]
+        [InlineData(0.5f, 80f, 8f, 1, 0.5f)]
+        [InlineData(0.5f, 2f, 0f, 1, 0.5f)]
+        public void ABelt_RunsWithTheGroundAndStaysWithinOneTexture(
+            float offset, float meters, float length, int direction, float expected)
+            => Assert.Equal((double)expected, KspWheelSpec.NextBeltOffset(offset, meters, length, direction), 4);
+
         [Theory]
         [InlineData("False", "0.5", 10f)]
         [InlineData("True", "0.5", 0f)]
@@ -268,7 +353,8 @@ namespace Parsek.Tests
         public void ALegIsRecordedByItsBaseModule_AndOnlyWhenThePartFolds()
         {
             ModPartModuleRow row = ModPartModuleTable.RowsOf(KspWheelSpec.BaseModuleName).Single();
-            Assert.Equal(KspWheelSpec.DeploymentModuleName, row.requiresModule);
+            Assert.True(row.AppliesTo(new[] { "KSPWheelBase", "KSPWheelAdjustableGear" }));
+            Assert.False(row.AppliesTo(new[] { "KSPWheelBase", "KSPWheelTracks" }));
             Assert.True(ModPartModuleTable.TryGetOwningRow(
                 new List<string> { "KSPWheelBase", "KSPWheelDeployment" }, 0, ModPartStateFamily.Deploy, false, out _));
             Assert.True(GhostVisualBuilder.IsModPartVisualModuleName("KSPWheelBase"));

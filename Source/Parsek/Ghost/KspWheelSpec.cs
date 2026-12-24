@@ -54,6 +54,18 @@ namespace Parsek
         public bool followsDeploy;
     }
 
+    /// <summary>A track's belt (KSPWheelTracks): a texture that runs over one skinned mesh.</summary>
+    internal struct KspWheelBeltSpec
+    {
+        public KspWheelPieceSpec piece;
+        /// <summary>Which of the part's skinned meshes.</summary>
+        public int meshIndex;
+        /// <summary>The metres of belt one texture covers, negative for one that runs the other way.</summary>
+        public float length;
+        /// <summary>1 or -1: the side the tread's pattern points to.</summary>
+        public int direction;
+    }
+
     /// <summary>
     /// An adjustable landing gear (KSPWheelAdjustableGear): the names of what it moves and the build's
     /// settings. Its whole pose is a function of one number, 0 folded to 1 out.
@@ -95,6 +107,7 @@ namespace Parsek
         internal const string SuspensionModuleName = "KSPWheelSuspension";
         internal const string SliderModuleName = "KSPWheelAdjustableDeployment";
         internal const string GearModuleName = "KSPWheelAdjustableGear";
+        internal const string TracksModuleName = "KSPWheelTracks";
         internal const string ConstraintsModuleName = "KSPWheelConstraints";
         internal const string SidedModelModuleName = "KSPWheelSidedModel";
         internal const string StateField = "persistentState";
@@ -108,6 +121,7 @@ namespace Parsek
         internal readonly List<KspWheelSteerSpec> steers = new List<KspWheelSteerSpec>();
         internal readonly List<KspWheelStrutSpec> struts = new List<KspWheelStrutSpec>();
         internal readonly List<KspWheelSliderSpec> sliders = new List<KspWheelSliderSpec>();
+        internal readonly List<KspWheelBeltSpec> belts = new List<KspWheelBeltSpec>();
         /// <summary>The part folds: its state is on the base module, its clip on this one.</summary>
         internal bool folds;
         internal string foldClip;
@@ -169,6 +183,15 @@ namespace Parsek
                         spec.foldClip = module.GetValue("animationName")?.Trim();
                         spec.foldSpeed = Number(module, "animationSpeed", 1f);
                         spec.foldInverted = Flag(module, "invertAnimation");
+                        break;
+                    case TracksModuleName:
+                        spec.belts.Add(new KspWheelBeltSpec
+                        {
+                            piece = ReadPiece(module, string.Empty, string.Empty, string.Empty, Vector3.zero),
+                            meshIndex = (int)Number(module, "smrIndex", 0f),
+                            length = Number(module, "trackLength", 10f),
+                            direction = (int)Number(module, "trackDir", 1f) * (Flag(saved, "invertTrackTexture") ? -1 : 1),
+                        });
                         break;
                     case GearModuleName:
                         spec.folds = true;
@@ -360,6 +383,17 @@ namespace Parsek
             double degrees = forwardSpeed == 0f ? (sideSpeed > 0f ? 90.0 : -90.0)
                 : Math.Atan(sideSpeed / forwardSpeed) * (180.0 / Math.PI);
             return (float)Math.Max(-maxDegrees, Math.Min(maxDegrees, degrees));
+        }
+
+        /// <summary>
+        /// Pure: where a belt's texture stands after <paramref name="meters"/> of ground
+        /// (<c>KSPWheelTracks.preWheelFrameUpdate</c>), kept within one texture.
+        /// </summary>
+        internal static float NextBeltOffset(float offset, float meters, float length, int direction)
+        {
+            if (length == 0f) return offset;
+            double next = offset - (double)meters * direction / length;
+            return (float)(next - Math.Floor(next));
         }
 
         private static float Number(ConfigNode node, string key, float missing)

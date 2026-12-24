@@ -96,6 +96,13 @@ namespace Parsek
                     steer = info.steers.Find(s => s.position == position),
                 });
             }
+            for (int i = 0; i < spec.belts.Count; i++)
+            {
+                KspWheelBelt belt = BuildKspWheelBelt(spec, spec.belts[i], Ghost, modelRoot, modelNode, partRoot,
+                    cloneMap, meters);
+                if (belt != null) info.belts.Add(belt);
+                else missing++;
+            }
             for (int i = 0; i < spec.struts.Count; i++)
             {
                 KspWheelStrutSpec strut = spec.struts[i];
@@ -136,10 +143,36 @@ namespace Parsek
             if (synthesizedMotionInfos.kspWheels == null) synthesizedMotionInfos.kspWheels = new KspWheelGhostSet();
             synthesizedMotionInfos.kspWheels.parts.Add(info);
             string line = $"KSPWheel part '{partName}' pid={persistentId}: rolling={info.rollers.Count} " +
-                $"steering={info.steers.Count} suspension={info.struts.Count} gear={info.gear != null} sliders={info.sliders.Count} " +
+                $"steering={info.steers.Count} suspension={info.struts.Count} gear={info.gear != null} belts={info.belts.Count} sliders={info.sliders.Count} " +
                 $"folds={info.folds} springs={info.springSum.ToString("0.##", CultureInfo.InvariantCulture)} missing={missing}";
             if (missing > 0) ParsekLog.WarnRateLimited("GhostVisual", $"ksp-wheel-{partName}", line, 60.0);
             else ParsekLog.VerboseRateLimited("GhostVisual", $"ksp-wheel-{partName}", line, 60.0);
+        }
+
+        /// <summary>A track's belt with a material of its own, its tread turned to its side of the craft.</summary>
+        private static KspWheelBelt BuildKspWheelBelt(KspWheelSpec spec, KspWheelBeltSpec belt,
+            System.Func<string, int, Transform> find, Transform modelRoot, Transform modelNode, Transform partRoot,
+            Dictionary<Transform, Transform> cloneMap, float meters)
+        {
+            KspWheelColliderSpec wheel = spec.WheelOf(belt.piece);
+            Transform collider = wheel != null ? find(wheel.colliderName, wheel.duplicateIndex) : null;
+            SkinnedMeshRenderer[] skinned = modelRoot.GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (collider == null || belt.meshIndex < 0 || belt.meshIndex >= skinned.Length) return null;
+            Transform ghost = MapToGhost(skinned[belt.meshIndex].transform, modelRoot, modelNode, cloneMap);
+            SkinnedMeshRenderer renderer = ghost != null ? ghost.GetComponent<SkinnedMeshRenderer>() : null;
+            Material[] slots = renderer != null ? renderer.sharedMaterials : null;
+            if (slots == null || slots.Length == 0 || slots[0] == null) return null;
+            slots[0] = GhostAssetOwner.CopyMaterial(slots[0], renderer);
+            renderer.sharedMaterials = slots;
+            Vector2 scale = slots[0].mainTextureScale;
+            slots[0].SetTextureScale("_MainTex", new Vector2(belt.direction, scale.y));
+            slots[0].SetFloat("_NormalFlipX", belt.direction);
+            return new KspWheelBelt
+            {
+                renderer = renderer, length = belt.length * meters, direction = belt.direction,
+                position = partRoot.InverseTransformPoint(collider.position),
+                forward = partRoot.InverseTransformDirection(collider.forward),
+            };
         }
 
         /// <summary>The landing gear's transforms, posed out. Null, with a count of what is missing in the

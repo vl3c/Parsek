@@ -45,7 +45,8 @@ namespace Parsek.InGameTests
             "lastValidHorizonForward",
             // What was last written to a material, whose colour is compared itself.
             "lensFlareWritten", "lensFlareWrittenOn", "writtenLevel", "writtenAngle", "writtenPosition",
-            "writtenDegrees", "writtenLength", "writtenFraction",
+            "writtenDegrees", "writtenLength", "writtenFraction", "writtenOffset",
+            "writtenTime", "writtenHang", "writtenSteering",
         };
 
         // Numbers playback reads only while another field is on: what an ended motion or a stopped

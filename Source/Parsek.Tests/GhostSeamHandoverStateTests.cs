@@ -210,9 +210,11 @@ namespace Parsek.Tests
             { typeof(ConverterLoopGhostInfo), "active:InGame activeSinceUT:InGame partPersistentId:Built transforms:Built clipLengthSeconds:Built followsDeploy:Built" },
             { typeof(SynthesizedMotionGhostInfos), "gimbals:Built controlSurfaces:Built sunTrackers:Built converterLoops:Built modSpins:Built modClips:Built attachedMeshes:Built kspWheels:Built" },
             { typeof(KspWheelGhostSet), "lastUT:Reset lastRotation:Reset yawRate:Reset compression:Reset parts:Built" },
-            { typeof(KspWheelPartGhostInfo), "active:Redriven deployed:Redriven broken:Redriven deployFraction:Redriven partPersistentId:Built partRoot:Built rollers:Built steers:Built struts:Built sliders:Built constraints:Built springSum:Built folds:Built" },
+            { typeof(KspWheelPartGhostInfo), "active:Redriven deployed:Redriven broken:Redriven deployFraction:Redriven partPersistentId:Built partRoot:Built rollers:Built steers:Built struts:Built sliders:Built belts:Built gear:Built constraints:Built springSum:Built folds:Built" },
             { typeof(KspWheelRoller), "t:Built axisLocal:Built radius:Built position:Built forward:Built right:Built steer:Built" },
-            { typeof(KspWheelSteer), "writtenDegrees:Written t:Built rest:Built axisLocal:Built maxDegrees:Built position:Built forward:Built right:Built" },
+            { typeof(KspWheelSteer), "writtenDegrees:Written byGear:Built t:Built rest:Built axisLocal:Built maxDegrees:Built position:Built forward:Built right:Built" },
+            { typeof(KspWheelBelt), "writtenOffset:Written renderer:Built length:Built direction:Built position:Built forward:Built" },
+            { typeof(KspWheelGearRig), "writtenTime:Written writtenHang:Written writtenSteering:Written spec:Built strut:Built targetArm:Built target:Built targetRotator:Built wheelContainer:Built leftDoor:Built rightDoor:Built rearDoor:Built rearDoorFlip:Built strutRest:Built targetArmRest:Built containerRest:Built leftDoorRest:Built rightDoorRest:Built rearDoorRest:Built rearDoorFlipRest:Built containerPosition:Built extension:Built travel:Built" },
             { typeof(KspWheelStrut), "writtenLength:Written t:Built rest:Built perMeter:Built travel:Built offset:Built retractedPosition:Built deployStart:Built deployEnd:Built" },
             { typeof(KspWheelSlider), "writtenFraction:Written t:Built restPosition:Built restRotation:Built restScale:Built position:Built eulerAngles:Built scale:Built" },
             { typeof(ModClipGhostInfo), "spawnDeployed:InGame spawnLevel:InGame deployed:InGame level:InGame deployReadyUT:InGame segmentStartUT:InGame segmentStartPosition:InGame segmentTarget:InGame looping:InGame writtenPosition:Written partPersistentId:Built slot:Built kind:Built onlyWhileDeployed:Built seconds:Built returnSeconds:Built deployDelay:Built limit:Built transforms:Built colors:Built" },
@@ -253,7 +255,7 @@ namespace Parsek.Tests
             typeof(NozzlePoseTrack), typeof(FairingStructureNodeGhostInfo), typeof(DeploySharedTransform),
             typeof(ModClipTransform), typeof(ModClipColor), typeof(AttachedMeshGhostInfo), typeof(AttachedMeshGroup),
             typeof(WaterfallPlumeModulePlan), typeof(WaterfallPlumeEffectPlan), typeof(WaterfallPlumeDrivePlan),
-            typeof(WaterfallControllerPlan),
+            typeof(WaterfallControllerPlan), typeof(KspWheelGearSpec),
         };
 
         public GhostSeamHandoverStateTests()
