@@ -64,6 +64,7 @@ namespace Parsek.Tests.LoopRules
         {
             Recording r = Recording.DeepClone(row);
             r.RecordingId = id;
+            r.ExplicitStartUT = ut;
             r.OrbitSegments = r.OrbitSegments.Where(s => s.endUT > ut).Select(s => { s.startUT = Math.Max(s.startUT, ut); return s; }).ToList();
             r.Points = r.Points.Where(p => p.ut >= ut).ToList();
             r.TrackSections = r.TrackSections.Where(s => s.endUT > ut).Select(s =>
@@ -80,6 +81,7 @@ namespace Parsek.Tests.LoopRules
         // The part of a row up to ut.
         private static void Until(Recording r, double ut)
         {
+            r.ExplicitEndUT = ut;
             r.OrbitSegments = r.OrbitSegments.Where(s => s.startUT < ut).Select(s => { s.endUT = Math.Min(s.endUT, ut); return s; }).ToList();
             r.Points = r.Points.Where(p => p.ut <= ut).ToList();
             r.TrackSections = r.TrackSections.Where(s => s.startUT < ut).Select(s =>
@@ -144,6 +146,7 @@ namespace Parsek.Tests.LoopRules
             s.endUT = end;
             s.checkpoints[s.checkpoints.Count - 1] = on;
             last.TrackSections[last.TrackSections.Count - 1] = s;
+            last.ExplicitEndUT = end;
             last.TerminalStateValue = TerminalState.Orbiting;
             last.TerminalPosition = null;
             last.EndpointBodyName = on.bodyName;
@@ -414,7 +417,7 @@ namespace Parsek.Tests.LoopRules
             {
                 foreach (int i in l.Unit.MemberIndices)
                     if (l.Committed[i].RecordingId.StartsWith("mate-", StringComparison.Ordinal) == mate && !l.Committed[i].IsDebris
-                        && probe.Recorded(i, ut, out ProbeGhost g))
+                        && l.Committed[i].StartUT <= ut && ut <= l.Committed[i].EndUT && probe.Recorded(i, ut, out ProbeGhost g))
                         return g.Pos;
                 throw new InvalidOperationException("nothing recorded at " + ut.ToString("R", IC));
             }
