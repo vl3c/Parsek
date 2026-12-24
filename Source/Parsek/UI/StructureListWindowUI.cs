@@ -431,15 +431,18 @@ namespace Parsek
                         MissionVesselNaming.LaunchIndex.Build(RecordingStore.CommittedTrees),
                         otherTreeId => MissionsWindowUI.ResolvePartnerMissionName(otherTreeId, null),
                         out MissionVesselNaming.Tally naming, null, partnerLegIds);
+                    MissionCountingFlight counting = MissionCountingFlight.Of(
+                        tree, structure, EffectiveState.CurrentSupersedesOrEmpty());
                     built = MissionStructureListBuilder.Build(
                         tree, structure, ResolvePartTitle,
                         (bp, viewerId) => ResolveMergePartner(treeId, bp, viewerId),
                         mission?.ExcludedIntervalKeys, vesselNames, partnerLegIds,
-                        BuildLogDetail());
+                        BuildLogDetail(), counting);
                     ParsekLog.Verbose("UI",
                         $"Structure window vessel names: tree={treeId} legs={naming.Legs} " +
                         $"partners={naming.Partners} numbered={naming.Numbered} " +
-                        $"continuations={naming.Continuations}");
+                        $"continuations={naming.Continuations} replaced={counting.ReplacedIds.Count} " +
+                        $"reflights={counting.Reflights.Count}");
                 }
             }
             SetSteps(built);
@@ -543,7 +546,8 @@ namespace Parsek
         {
             unchecked
             {
-                return (RecordingStore.StateVersion * 397 + Ledger.StateVersion) * 397
+                return ((RecordingStore.StateVersion * 397 + Ledger.StateVersion) * 397
+                        + EffectiveState.CurrentSupersedeStateVersion()) * 397
                     + ParsekTimeFormat.Calendar.GetHashCode();
             }
         }
