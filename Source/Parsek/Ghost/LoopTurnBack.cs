@@ -258,7 +258,7 @@ namespace Parsek
         /// <summary>A recorded orbit as the launch flies it at the drawn time: turned with its part of a tour, as
         /// recorded on every other placement. Pure.</summary>
         internal OrbitSegment InSpace(OrbitSegment recorded)
-            => ConicsTurned && LaunchTurn != null ? LaunchTurn.Whole.Turn(recorded) : recorded;
+            => ConicsTurned && LaunchTurn != null && !LaunchTurn.Stands ? LaunchTurn.Whole.Turn(recorded) : recorded;
 
         /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
         internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;
@@ -357,7 +357,8 @@ namespace Parsek
         // Only a sample turned back to its recorded place in space takes the window's turn: a body the
         // flight stood on has turned under it (LaunchSideTurn).
         private BodyFixedTurn WithLaunchSideTurn(double shift, LoopTurnBackBodies drawn, string bodyName)
-            => LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
+            => LaunchTurn != null && LaunchTurn.Stands ? 0.0
+                : LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
                 && drawn.IsOrbitOnly(bodyName)
                     ? new BodyFixedTurn(shift + LaunchTurn.ShiftSecondsFor(bodyName), LaunchTurn, DrawnUT, bodyName)
                     : shift;

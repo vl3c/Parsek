@@ -154,6 +154,7 @@ namespace Parsek.Tests.LoopRules
                 again.Mission = Mission.Load(node);
             }
             ForgetBuilds();
+            MissionLoopUnitBuilder.ForgetToursForTesting();
             World.TellStationsAnewAt(ut);
             if (again.Route != null)
                 again.Mission = RouteBackingMission.BuildMission(again.Route, ut);
@@ -166,7 +167,17 @@ namespace Parsek.Tests.LoopRules
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
-            MissionLoopUnitBuilder.ForgetToursForTesting();
+        }
+
+        // What the launches found for a tour do not say: the bodies they were found among. A search is seconds of work and
+        // finds the same launches again, so the tests of one flight share it, as the scenes of one game do.
+        private static string toursFoundIn;
+
+        private static void KeepToursOf(LoopWorld world)
+        {
+            if (toursFoundIn != world.Numbers)
+                MissionLoopUnitBuilder.ForgetToursForTesting();
+            toursFoundIn = world.Numbers;
         }
 
         /// <summary>The same loop or route after a change to its recordings.</summary>
@@ -187,6 +198,7 @@ namespace Parsek.Tests.LoopRules
         private LoopFlight Build()
         {
             World.BuildUT = NowUT;
+            KeepToursOf(World);
             Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
             Refusal = Units == null || Units.Count != 1 ? "the builder made " + (Units?.Count ?? 0) + " loop units" : null;
             if (Refusal == null)
