@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
+  and comes back afterwards as you had it. (TRAJECTORIES-OFF-IN-WATCH)
 - **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
