@@ -106,8 +106,8 @@ namespace Parsek.Tests
             List<ReplayLaneSpecTests.Step> steps = ReplayLaneSpecTests.Steps(spec);
             if (spec.Contains("fixtures/saves/interbody-route-recorded\""))
                 return FlyBetweenPlanets(steps, late);
-            if (ReplayLaneSpecTests.Forged(spec) != null)
-                return FlyMadeUp(spec, steps, late);
+            if (ReplayLaneSpecTests.Forged(spec) != null || spec.Contains("fixtures/saves/minmus-station-recorded\""))
+                return FlyFromCreate(spec, steps, late);
             Assert.Contains("fixtures/saves/bdock-redock-transfer-recorded\"", spec);
             F.Loaded f = F.Load();
             if (spec.Contains("addTanks"))
@@ -129,8 +129,8 @@ namespace Parsek.Tests
             return string.Join("\n", lines) + "\n";
         }
 
-        // A lane that makes its route of a flight nobody recorded, in the save its preset writes.
-        private string FlyMadeUp(string spec, List<ReplayLaneSpecTests.Step> steps, bool late)
+        // A lane that makes its route of the one flight in its save: a recorded one, or one nobody recorded that its preset writes.
+        private string FlyFromCreate(string spec, List<ReplayLaneSpecTests.Step> steps, bool late)
         {
             string preset = ReplayLaneSpecTests.Forged(spec), host = Regex.Match(spec, @"saveTemplate\s*=\s*""fixtures/saves/([^""]+)""").Groups[1].Value;
             using (var m = new ReplayLaneModel(host, null, double.NaN, preset))
@@ -141,7 +141,7 @@ namespace Parsek.Tests
                 ParsekLog.ResetRateLimitsForTesting();
                 MissionLoopUnitBuilder.SuppressLogging = false;
                 // What the player sees of the route: the unit the scene draws, and where its ships are.
-                LoopFlight drawn = LoopFlight.FromStore(m.World, preset);
+                LoopFlight drawn = LoopFlight.FromStore(m.World, preset ?? host);
                 drawn.NowUT = m.SwitchOnUT;
                 drawn = drawn.AsRoute();
                 Assert.True(drawn.Refusal == null, drawn.Refusal);
@@ -159,15 +159,21 @@ namespace Parsek.Tests
                 {
                     uint pid = uint.Parse(v.GetValue("persistentId"), IC);
                     ConfigNode[] tanks = v.GetNodes("PART").SelectMany(p => p.GetNodes("RESOURCE")).Where(r => r.GetValue("name") == dry.Env.Resource).ToArray();
-                    double held = tanks.Sum(t => double.Parse(t.GetValue("amount"), IC));
+                    // What the lane's own first reading says, for a tank it fills otherwise (`fixture.liveState`).
+                    ReplayLaneSpecTests.Step first = steps.FirstOrDefault(s => s.Cmd == "ReadVesselResources" && s.Args["pid"] == pid.ToString(IC));
+                    double held = first != null && spec.Contains("[[fixture.liveState]]\npid = " + pid.ToString(IC) + "\n") ? double.Parse(first.Args["expect"].Split(':')[1], IC)
+                        : tanks.Sum(t => double.Parse(t.GetValue("amount"), IC));
                     dry.Names[pid] = v.GetValue("name");
                     dry.Capacity[pid] = tanks.Sum(t => double.Parse(t.GetValue("maxAmount"), IC));
                     dry.Env.Stage(pid, held, dry.Capacity[pid]);
+                    ConfigNode[] parts = v.GetNodes("PART");
+                    if (parts.Length > 0) dry.Env.ByRootPart[uint.Parse(parts[int.Parse(v.GetValue("root"), IC)].GetValue("uid"), IC)] = pid;
                 }
                 List<AuditRow> docks = seen.Of(LoopEventKind.Dock).ToList();
                 List<double> events = seen.Rows.Select(r => r.LiveUT).Where(ut => !double.IsNaN(ut)).ToList();
                 dry.Near = ut => events.Any(e => Math.Abs(e - ut) < 60.0) ? ShipsNear(m.World, probe, m.Committed, dry.Loaded, ut) : Enumerable.Empty<string>();
-                dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to && d.Event.StationPid == dry.Loaded
+                dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to
+                    && RouteStore.CommittedRoutes[0].Stops.Any(x => x.Endpoint.VesselPersistentId == d.Event.StationPid && dry.Env.Pid(x.Endpoint) == dry.Loaded)
                     && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => "dock reached: member=#" + d.Event.Member.ToString(IC) + " \"ship\" cycle="
                         + d.Launch.ToString(IC) + " mode=" + drawn.Unit.StationApproachOf(d.Event.Member).Mode + " origin=window-end dockUT=" + d.Event.UT.ToString("F2", IC)
                         + " positionUT=0 ghostToStation=" + (d.MissMeters + d.Event.StationDistance).ToString("F2", IC) + "m recorded=" + d.Event.StationDistance.ToString("F2", IC) + "m ");
@@ -261,6 +267,8 @@ namespace Parsek.Tests
         [InlineData("LSD-22-route-orbital-later-runs-long-warp.toml", true)]
         [InlineData("IR-16-duna-route-two-deliveries-watched.toml", false)]
         [InlineData("IR-16-duna-route-two-deliveries-watched.toml", true)]
+        [InlineData("IR-17-minmus-route-two-deliveries-watched.toml", false)]
+        [InlineData("IR-17-minmus-route-two-deliveries-watched.toml", true)]
         [InlineData("IR-18-routes-every-second-window.toml", false)]
         [InlineData("IR-18-routes-every-second-window.toml", true)]
         [InlineData("FFL-1-forged-synchronous-station-route.toml", false)]

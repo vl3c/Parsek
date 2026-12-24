@@ -137,7 +137,7 @@ namespace Parsek.Tests
                 if (!Others.TryGetValue((pid, resource), out double first)) return;
                 before += first;
             }
-            string id = RouteStore.CommittedRoutes.Single(r => r.Stops[0].Endpoint.VesselPersistentId == pid || r.Origin.VesselPersistentId == pid).Id,
+            string id = RouteStore.CommittedRoutes.Single(r => Env.Pid(r.Stops[0].Endpoint) == pid || Env.Pid(r.Origin) == pid).Id,
                 name = Names[pid], path = " path=" + (pid == loaded ? "loaded" : "unloaded") + " parts=all";
             string Tank(double v) => v.ToString("R", IC);
             if (amount > 0.0)
