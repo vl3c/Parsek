@@ -167,7 +167,8 @@ report; headline values only here.
   RACE-8 (T-25) claims `export`: what a player shares while the shared folder is away goes out later
   under its own number, and his files in the folder are put back when somebody changed or deleted them.
   RCA-1, RCB-1 and RCA-2 (T-50, T-53) claim `campaign`: two careers fly the scripted career's own
-  flights in one race, in turn, and a first changes hands to the earlier day.
+  flights in one race, in turn, and a first changes hands to the earlier day. RCB-2 to RCB-5 and
+  RCA-3 to RCA-5 (T-57) carry both careers on to the Mun.
   RCI-1 to RCI-9 (T-55) claim `integration`: single-player lanes with rewinds, Re-Flys, loads, a save
   switch and a route keep every pin in a race with a rival in the air, and share what is committed.
 

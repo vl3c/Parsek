@@ -25,6 +25,24 @@ label = "RCA-2"
 carryCraft = ["CS Mun Flyby"]
 raceFrom = "RCB-1-earlier-orbit"
 
+[[chain.stage]]
+id = "RCA-3-mun-orbit"
+label = "RCA-3"
+carryCraft = ["CS Mun Flyby"]
+raceFrom = "RCB-2-later-mun-flyby"
+
+[[chain.stage]]
+id = "RCA-4-mun-science"
+label = "RCA-4"
+carryCraft = ["CS Mun Science"]
+raceFrom = "RCB-3-later-mun-orbit"
+
+[[chain.stage]]
+id = "RCA-5-mun-landing"
+label = "RCA-5"
+carryCraft = ["CS Mun Solar Lander"]
+raceFrom = "RCB-4-mun-science"
+
 [[chain]]
 name = "bob"
 
@@ -32,3 +50,27 @@ name = "bob"
 id = "RCB-1-earlier-orbit"
 label = "RCB-1"
 raceFrom = "RCA-1-first-orbit"
+
+[[chain.stage]]
+id = "RCB-2-later-mun-flyby"
+label = "RCB-2"
+carryCraft = ["CS Mun Flyby"]
+raceFrom = "RCA-2-mun-flyby"
+
+[[chain.stage]]
+id = "RCB-3-later-mun-orbit"
+label = "RCB-3"
+carryCraft = ["CS Mun Flyby"]
+raceFrom = "RCA-3-mun-orbit"
+
+[[chain.stage]]
+id = "RCB-4-mun-science"
+label = "RCB-4"
+carryCraft = ["CS Mun Science"]
+raceFrom = "RCA-4-mun-science"
+
+[[chain.stage]]
+id = "RCB-5-last-look"
+label = "RCB-5"
+carryCraft = []
+raceFrom = "RCA-5-mun-landing"

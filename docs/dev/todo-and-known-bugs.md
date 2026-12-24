@@ -2576,8 +2576,9 @@ Owed:
   (`_0054`, `_0110`, `_0127`, at 2a847a267). Bob's money and science at site 2 were enough, and the capsule
   gave as many recordings as at the stock site.
 - **Next:** the structure facets are armed after a second reading run.
-- **The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57) are rows of the schedule; RCA-2's
-  patterns after its flight are armed there (`gate`). T-56's rewind and Re-Fly
+- **The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57) are written 2026-12-24 and not flown;
+  RCA-2's patterns after its flight are armed with them (`gate`). The whole ladder is about 3.5 hours in
+  turn on one leased stock-tree copy. T-56's rewind and Re-Fly
   are lanes of their own (RACE-25 to RACE-27) and no rows of the schedule.
 
 ## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, ALL GREEN; multiplayer T-55; test only, no player-visible change]

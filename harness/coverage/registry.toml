@@ -831,7 +831,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # one race exchange a flight through the shared folder, and the flight leaves the race when its player
 # loads a save from before it and plays on. `campaign` (multiplayer T-50 and T-53, claimed by RCA-1-first-orbit,
 # RCB-1-earlier-orbit and RCA-2-mun-flyby): two careers fly the scripted career's own flights in one race, in
-# turn, and a first changes hands because the later turn flew it on an earlier day.
+# turn, and a first changes hands because the later turn flew it on an earlier day. RCB-2 to RCB-5 and
+# RCA-3 to RCA-5 (T-57) carry both careers on to the Mun.
 # `import` (multiplayer T-24, claimed by RACE-2-import-generator-folder): a shared folder with conflict
 # copies, a half-synced share and one of a newer Parsek is taken in as far as it can be trusted.
 # `rival-ghosts` (multiplayer T-26, claimed by RACE-3-rival-ghosts-flight): a rival's shared flights fly in

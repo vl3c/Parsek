@@ -2004,6 +2004,16 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
   then RCB-5; section 4b, "How the two run").
 - **Risk:** medium; CS-7's landing is the flakiest stage (3 PASS, 35 INVALID in the index);
   only A flies it, with `[retry] once`.
+- **As built (2026-12-24, lanes written, not flown):** seven rows of `campaigns/schedules/race-mun.toml`:
+  RCB-2 (day 7), RCA-3 (9), RCB-3 (10), RCA-4 (13), RCB-4 (14), RCA-5 (17), and RCB-5, which does not
+  fly (`flies = false`): one exchange, and Bob's board with all eight rows.
+  - The recording count of a lane is the player's count before it plus what the CS stages add to their
+    own hosts, since the day and the site may change how many pieces a flight gives.
+  - The board oracle is armed in all of them from the start: it read the first three right, and a wrong
+    board would go on into every later turn.
+  - No end date: RACE-14 (T-40) has a game that ended and its final board. A campaign game that
+    ends would need an overlay of its own, and no lane after that date.
+  - It flies in turn under a lease first. The two-slot run needs the whole machine.
 
 ### T-58 True new race from the seam and an accept-by-type selector (optional)
 

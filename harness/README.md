@@ -2875,7 +2875,13 @@ python tools/campaign_runner.py run --lease --ladder race-mun --name <run>
   load (`<mark>-synced`) and after the flight's commit (`<mark>-shared`), and one before the save;
   a `WarpToUT` in the Space Center to the launch day, before the editor; and, with `look`, a warp on
   the pad to a moment of a rival's flight, whose ghost must be in the air (`<mark>-looked`). Stages
-  that only act in the Space Center are folded into the next lane that flies.
+  that only act in the Space Center are folded into the next lane that flies. `flies = false` is a
+  turn without a flight: one exchange and a look at the board (RCB-5, the end of the game).
+- **What a lane takes over loosened**, because another day and another site change it: the recording
+  count is the player's count before plus what the CS stages add to their own hosts
+  (`recording_counts`); the science left after a tech purchase is any number while the lane has not
+  flown; a splashdown, which a CS spec forbids where an earlier stage had it, is allowed; and Bob may
+  recover from water without that milestone, which an earlier flight of his may have had.
 - **A change** of a CS spec or of the schedule reds `lib/test_race_campaign.py`, which compares every
   generated file byte for byte, until the command has run again. The keys are explained in the
   schedule itself. A schedule is refused with every problem named, among them two dates for one row
@@ -2894,7 +2900,7 @@ python tools/campaign_runner.py run --lease --ladder race-mun --name <run>
   counts the files of that share, `of=` those of the whole standing, so they differ after the first share.
 
 xUnit `RaceCampaignLaneLogTests` matches every race pattern with lines the game's own code makes for
-the three turns, and proves that 16 kinds of defect turn a lane red.
+the ten turns, and proves that 23 kinds of defect turn a lane red.
 
 **The integration lanes** `RCI-k` (T-55) come from the same command. The table
 `campaigns/integration/rival-campaign.toml` names nine single-player lanes with rewinds, Re-Flys,
