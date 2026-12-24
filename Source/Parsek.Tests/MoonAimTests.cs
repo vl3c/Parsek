@@ -326,7 +326,7 @@ namespace Parsek.Tests
             BuildRoute(loop, route, loop.Unit.SpanEndUT);
             Assert.True(loop.Moon?.Bends != null, Why());
             Assert.Equal(asLoop, Launches(loop, 30));
-            Assert.True(RouteLoopClock.TryComputeLadderDockInstant(loop.Unit, route.RecordedDockUT, 7, out double dock));
+            Assert.True(loop.Unit.Launches.TryGetEventUT(7, route.RecordedDockUT, out double dock));
             Assert.Equal(asLoop[7] + route.RecordedDockUT - loop.Unit.SpanStartUT, dock, 3);
             AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon.Bends.BurnLimit);
         }
