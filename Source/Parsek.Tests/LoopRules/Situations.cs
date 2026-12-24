@@ -18,7 +18,7 @@ namespace Parsek.Tests.LoopRules
         EdgeWait,
         /// <summary>One lap in an orbit; 10 seconds for a stop, a stop in orbit of a loop one lap.</summary>
         Wait,
-        /// <summary>No launch more than 20 years after the one before it, 30 to Eeloo.</summary>
+        /// <summary>No launch more than 20 years after the one before it, 30 to Eeloo as a planet.</summary>
         Rare,
         /// <summary>Every recorded part is played, in its order.</summary>
         Parts,
@@ -86,15 +86,15 @@ namespace Parsek.Tests.LoopRules
             if (line.Count == 0 || audit.Events.Count == 0)
                 return FitsNoRule;
             List<LoopEvent> edges = audit.Events.Where(e => e.Kind == LoopEventKind.Edge).ToList();
-            bool IsPlanet(string b) => w.ParentOf(b) == "Sun";
-            string PlanetOf(string b) => IsPlanet(b) || b == "Sun" ? b : w.ParentOf(b);
+            bool IsPlanet(string b) => w.ParentOf(b) == w.Root;
+            string PlanetOf(string b) => IsPlanet(b) || b == w.Root ? b : PlanetOf(w.ParentOf(b));
             string start = edges.Count == 0 ? audit.Events[0].Body : edges[0].Entering ? w.ParentOf(edges[0].Body) : edges[0].Body;
             string end = edges.Count == 0 ? start : edges[edges.Count - 1].Entering ? edges[edges.Count - 1].Body : w.ParentOf(edges[edges.Count - 1].Body);
             List<string> passed = Passed(f, audit, line, 0.0), bent = Passed(f, audit, line, PassTurnDeg);
             int leaves = edges.FindIndex(e => !e.Entering && IsPlanet(e.Body));
 
             // "Gravity assists, or the way back in the same recording"; an end round the Sun is in no section either.
-            if (start == "Sun" || end == "Sun")
+            if (start == w.Root || end == w.Root)
                 return FitsNoRule;
             if (leaves >= 0 && (PlanetOf(start) == PlanetOf(end) || edges.Skip(leaves + 1).Any(e => e.Entering && bent.Contains(e.Body))))
                 return FitsNoRule;
@@ -154,7 +154,7 @@ namespace Parsek.Tests.LoopRules
 
         private static bool BurnsRoundTheSun(LoopFlight f, List<(int Member, double From, double To)> line)
         {
-            List<OrbitSegment> sun = Orbits(f, line).Where(o => o.bodyName == "Sun").ToList();
+            List<OrbitSegment> sun = Orbits(f, line).Where(o => o.bodyName == f.World.Root).ToList();
             double burnt = 0.0;
             for (int n = 1; n < sun.Count; n++)
                 if (sun[n].startUT >= sun[n - 1].endUT - 1.0)
@@ -210,7 +210,7 @@ namespace Parsek.Tests.LoopRules
                 else if (rule == LoopRule.EdgeJump)
                 {
                     // "Waits beside Kerbin and jumps once": the one step a flight past a moon is allowed.
-                    if (r.SphereFraction > EdgeStepSpheres && !(past && !r.Event.Entering && f.World.ParentOf(r.Event.Body) == "Sun") && !(r.Event.Entering && r.CornerDeg > ArrivalCornerDeg))
+                    if (r.SphereFraction > EdgeStepSpheres && !(past && !r.Event.Entering && f.World.ParentOf(r.Event.Body) == f.World.Root) && !(r.Event.Entering && r.CornerDeg > ArrivalCornerDeg))
                         Break(rule, r.SphereFraction, string.Format(ic, "{0} steps {1:F0} km, {2:F4} spheres, corner {3:F1} deg", at, r.MissMeters / 1000.0, r.SphereFraction, r.CornerDeg));
                 }
                 else if (r.MissMeters > ExactMeters || rule == LoopRule.Dock && r.ShortSeconds > 0.0)
@@ -261,7 +261,7 @@ namespace Parsek.Tests.LoopRules
                     // Circling is the route's own wait and goes on until the station is there: its bound is fuel, not time.
                 }
             }
-            double years = audit.Events.Any(e => e.Body == "Eeloo") ? 30.0 : 20.0;
+            double years = audit.Events.Any(e => e.Body == "Eeloo" && f.World.ParentOf(e.Body) == f.World.Root) ? 30.0 : 20.0;
             if (audit.LongestSpacing > years * YearSeconds)
                 Break(LoopRule.Rare, audit.LongestSpacing / YearSeconds, string.Format(ic, "{0:F1} years between two launches", audit.LongestSpacing / YearSeconds));
             return breaks;
@@ -288,7 +288,7 @@ namespace Parsek.Tests.LoopRules
                         return need + (e.Body != w.Body ? station
                             : Math.Max(DockLaps * w.LapSeconds, 1.0 / Math.Max(1e-9, Math.Abs(1.0 / station - 1.0 / w.LapSeconds))));
                     case LoopEventKind.Edge:
-                        if (world.ParentOf(e.Body) != "Sun")
+                        if (world.ParentOf(e.Body) != world.Root)
                             need += Period(world, world.Row(e.Body).Sma, world.ParentOf(e.Body));
                         else
                             return w.Where == WaitWhere.Landed ? double.PositiveInfinity : need + Math.Abs(world[w.Body].rotationPeriod);
