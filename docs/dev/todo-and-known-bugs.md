@@ -22,6 +22,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## IVA-VIEW-IN-WATCH: V shows the cabin (IVA) of the watched ship [BUILT 2026-12-24, branch `agent/project-thread-ftfe6j` on the hull camera branch; watch and rewatch, owner request; OPEN until the lane has flown]
+
+Owner, 2026-12-24: "investigate if there is any way to add support for IVA view", then "build IVA view in parallel now". Built: after the hull cameras, V shows each crewed cabin from its first seat (`design-far-watch.md` 7.9). Stock's own IVA always shows the active vessel, so Parsek copies the part's interior prefab without its scripts (`GhostCabin`), seats the snapshot's crew, drives the instruments from the recording (`GhostCabinInstrument`) and draws it with a camera of its own over the flight picture (`WatchCabinView`). The owner accepted the limits the same day: no fuel gauges or warning lights, a mod's cockpit screens stay blank, the other crew sit still, a kerbal who changed parts without an EVA shows in the old one. `GhostCabinRulesTests` cover the list, the speed switch and the gauges; the in-game category `CabinView` holds the cabin against stock's own IVA. Left: the first flight of `IVA-1-cabin-view-watch-rewatch`, and a re-flight of `HUL-1` whose V round has one view more.
+
 ## HULLCAM-CAMERAS-IN-WATCH: V steps through the HullcamVDS cameras of the watched ship [BUILT 2026-12-24, branch `agent/project-thread-4cikn7`; watch and rewatch, owner request; OPEN until the lane has flown]
 
 Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. Left: the mod's release zip pinned for the harness and the first flight of a lane that presses V through a ship's cameras.

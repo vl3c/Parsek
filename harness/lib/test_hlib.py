@@ -5253,6 +5253,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "FFL-4-opm-polta-priax",
         "FGV-1-fairing-ghost-visual",
         "HUL-1-hull-cameras-watch-rewatch",
+        # IVA-1-cabin-view-watch-rewatch ENTERED on 2026-12-24 (todo IVA-VIEW-IN-WATCH: the new
+        # CabinView category, `total=2` literal with the split regexed). Not an H-series id. It
+        # leaves on its first green flight.
+        "IVA-1-cabin-view-watch-rewatch",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -11492,6 +11496,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-49-part-parity-procedural-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-procedural (todo PROCEDURAL-PART-SUPPORT): the parts of Procedural Parts, Procedural Fairings and B9 Procedural Wings as placed and reshaped beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
+        "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24, NEVER FLOWN; owed: the first flight",
         "HUL-1-hull-cameras-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the HullcamVDS cameras of a watched ship on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24, NEVER FLOWN; owed: the first flight",
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
         "CI-13-found-rover-destroyed-base-missing-part.toml": "tier=operator by the calibration discipline (the put-back second and everything after the first rewind are unmeasured), NOT debt; todo DESIGN-REVIEW-2026-12-23 (S1-G1, S14-G1, S2-G1) on MINE-13's host plus the spawn-missing-part preset: an unowned rover is recorded when driven, a ship with a part not installed is held, a base another flight destroyed stays destroyed; AUTHORED 2026-12-23, flown twice (2026-12-23_0438 and _0439), INVALID at step 17 of 43 on a wrong recording index; LIVE-PROVEN 2026-12-23 (2026-12-23_0700); owed: the ordinary promotion call",

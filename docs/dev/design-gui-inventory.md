@@ -3,6 +3,12 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-24, the cabin view in a watch (owner request, todo IVA-VIEW-IN-WATCH,
+`docs/dev/design-far-watch.md` 7.9): wording only. The same mode label and V message as for the
+hull cameras below also name a crewed cabin's view, `[IVA, Jebediah Kerman]` and
+`Camera: IVA, Jebediah Kerman (2 of 2)`, with or without a mod. No new window, dialog, overlay or
+control; the cabin's own instruments are stock's 3D props.
+
 SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-CAMERAS-IN-WATCH,
 `docs/dev/design-far-watch.md` 7.8): wording only, and only with the HullcamVDS mod. The Watching
 box's mode label reads the name of the ship's camera on screen (`[NavCam]`) in place of `[Free]` /
