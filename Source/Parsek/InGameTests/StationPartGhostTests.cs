@@ -25,10 +25,10 @@ namespace Parsek.InGameTests
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every Universal Storage bay, instrument and decoupler moves its part on its own event")]
         public void EveryUniversalStorageClipMovesItsPart()
-            => OnEveryPart("station clips", UniversalStorageModules, ClipProblem);
+            => OnEveryPart("station clips", UniversalStorageModules, ClipProblem, Category);
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Every field Parsek reads from the packs' modules is on the module, so none is dropped in silence")]
+            Description = "Every field and button Parsek reads from the packs' modules is on the module, so none is dropped in silence")]
         public void EveryFieldOfARowIsOnItsModule()
         {
             var modules = new List<string>(UniversalStorageModules) { Turbine };
@@ -49,9 +49,10 @@ namespace Parsek.InGameTests
                     foreach (string field in fields)
                         if (field != null && ModPartMember.Resolve(module, field) == null)
                             return $"{module.moduleName} has no {field}";
+                    if (module.Events[row.pressEvent] == null) return $"{module.moduleName} has no button {row.pressEvent}";
                 }
                 return null;
-            });
+            }, Category);
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
@@ -104,7 +105,7 @@ namespace Parsek.InGameTests
                     if (pivot == null || Quaternion.Angle(pivot.localRotation, saved) > 0.5f) problem = "it does not face the saved way";
                 });
                 return problem;
-            });
+            }, Category);
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every Universal Storage part shows its saved height and look and hides the others")]
@@ -123,7 +124,7 @@ namespace Parsek.InGameTests
                     if (problem != null) return $"choice {choice}: {problem}";
                 }
                 return null;
-            });
+            }, Category);
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "The ISS trusses show their roll-out array mounts only with the array stored in them")]

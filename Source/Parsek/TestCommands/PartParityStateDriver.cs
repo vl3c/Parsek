@@ -1082,9 +1082,15 @@ namespace Parsek.TestCommands
         private static AnimationState ModDeployClipState(Part part, ModPartModuleEntry e)
         {
             if (e == null || string.IsNullOrEmpty(e.deployClip)) return null;
+            // A part with several shapes has the clip on each, and the mod plays it on the shown ones only.
+            AnimationState hidden = null;
             foreach (Animation an in part.FindModelAnimators(e.deployClip))
-                if (an != null && an[e.deployClip] != null) return an[e.deployClip];
-            return null;
+            {
+                if (an == null || an[e.deployClip] == null) continue;
+                if (an.gameObject.activeInHierarchy) return an[e.deployClip];
+                hidden = hidden ?? an[e.deployClip];
+            }
+            return hidden;
         }
 
         /// <summary>A mod module's deploy clip stands at the row's deployed end: not playing, or

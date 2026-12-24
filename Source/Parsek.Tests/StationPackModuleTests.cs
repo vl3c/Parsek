@@ -69,6 +69,16 @@ namespace Parsek.Tests
         public void TheSavedModule_SaysWhereItStands(string module, string values, string state)
             => Assert.Equal(state, Saved(module, values).ToString());
 
+        // Without one the picture sweeps leave the module out.
+        [Theory]
+        [InlineData(Turbine, "ExtendEvent")]
+        [InlineData("USAnimateGeneric", "toggleEventPrimary")]
+        [InlineData("USSimpleScience", "ToggleEvent")]
+        [InlineData("USAdvancedScience", "ToggleEvent")]
+        [InlineData("USDecouple", "Decouple")]
+        public void TheSweepsPressTheModulesOwnButton(string module, string button)
+            => Assert.Equal(button, Row(module).pressEvent);
+
         // A recorded clip event names its clip by the slot, so a clip keeps the place it has here.
         [Theory]
         [InlineData("USAnimateGeneric", 0, "secondaryAnimationName", null)]

@@ -554,13 +554,14 @@ namespace Parsek
                 stateField = "deployState", onValue = "EXTENDED", offValue = "RETRACTED",
                 clipField = "animationName", layerField = "animationLayer", spinField = "turbineSpeed",
                 brokenField = "deployState", brokenValue = "BROKEN", breakObjectField = "breakName",
+                pressEvent = "ExtendEvent",
             },
             // Universal Storage 2. Its bays have two clips with a flag each, both flipped at the press.
             new ModPartModuleRow
             {
                 moduleName = "USAnimateGeneric", family = ModPartStateFamily.Deploy, stateField = "primaryDeployed",
                 clipField = "primaryAnimationName", speedField = "customAnimationSpeed", limitField = "primaryDeployLimit",
-                startMarked = true, ownClip = true, everyAnimation = true, clips = new[]
+                pressEvent = "toggleEventPrimary", startMarked = true, ownClip = true, everyAnimation = true, clips = new[]
                 {
                     new ModClipRow
                     {
@@ -577,7 +578,7 @@ namespace Parsek
             {
                 moduleName = "USDecouple", family = ModPartStateFamily.Deploy, stateField = "isDecoupled",
                 clipField = "DecoupleAnimationName", speedField = "AnimationSpeed",
-                startMarked = true, ownClip = true, everyAnimation = true, clipStartsState = true,
+                pressEvent = "Decouple", startMarked = true, ownClip = true, everyAnimation = true, clipStartsState = true,
             },
         };
 
@@ -660,6 +661,7 @@ namespace Parsek
             {
                 moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "IsDeployed",
                 clipField = "deployAnimationName", speedField = "animSpeed", startMarked = true, clips = clips,
+                pressEvent = "ToggleEvent",
             };
 
         private static ModClipRow UniversalSample(int number) => new ModClipRow

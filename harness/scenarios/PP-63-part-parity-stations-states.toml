@@ -20,13 +20,14 @@ tier = "operator"
 # WHAT TO READ FIRST. The HabTech2 solar trusses (ht2.P3.SAW, ht2.P6.SAW, ht2.S6.SAW) and the
 # triple radiator (ht2.radiatorTriple.v2) carry three to six stock deployables each. Every one
 # that names a clip is a case of its own (deployed-m<module index>).
-# WHAT GETS NONE, and prints no line saying so: the packs' own modules (Planetside's
-# ModulePETTurbine; Universal Storage 2's USAnimateGeneric, USSimpleScience, USAdvancedScience,
-# USDecouple and its mesh switches), because PartParityStateRules plans stock families only.
-# The closing StationParts batch checks those, one ghost of every loaded part that carries one,
-# and each further panel and roll-out array mount of the trusses.
+# The packs' own modules (Planetside's ModulePETTurbine; Universal Storage 2's USAnimateGeneric,
+# USSimpleScience, USAdvancedScience and USDecouple) are cases of the family mod-deploy, pressed
+# by the button their row of ModPartModuleTable names.
+# WHAT GETS NONE: a turbine without a clip, a bay's second doors, a sample, a broken turbine and
+# the mesh switches. The closing StationParts batch checks those, one ghost of every loaded part
+# that carries one, and each further panel and roll-out array mount of the trusses.
 #
-# SIZING. About 90 parts have such a module; at 2.2 to 4 s per case that is 4 to 8 minutes,
+# SIZING. About 125 parts have such a module; at 2.2 to 4 s per case that is 5 to 9 minutes,
 # plus 150 s of boot, load and controls. A run step stops itself after its `maxSeconds` and
 # the next one resumes where it stopped; a step after the sweep is done answers at once. If
 # the last step of a label answers `done=false` the run reads INVALID(parity-incomplete): add
