@@ -17,10 +17,15 @@ namespace Parsek.Reaim
         private readonly OrbitSegment[] coasts;
         private readonly MoonBend.Aim[] aims;
 
+        /// <summary>On a flight that starts at a moon of this moon: what it flies between the two, worked out as if
+        /// the path past this moon stood still. Null on every other.</summary>
+        internal AimedMoonExit Inner { get; }
+
         internal AimedMoonExit(
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, string moonName, double moonSideDegrees,
-            MoonBends bends, OrbitSegment[] coasts, MoonBend.Aim[] aims)
+            MoonBends bends, OrbitSegment[] coasts, MoonBend.Aim[] aims, AimedMoonExit inner = null)
         {
+            Inner = inner;
             this.planet = planet;
             this.moonName = moonName;
             this.moonSideDegrees = moonSideDegrees;
@@ -29,9 +34,11 @@ namespace Parsek.Reaim
             this.aims = aims;
         }
 
-        /// <summary>How much further than the path past the planet the part at the moon is turned: nothing from
-        /// an orbit, the difference to the moon's own ground from there.</summary>
-        internal double MoonSideDegrees => moonSideDegrees;
+        /// <summary>How much further than the path past the planet what was flown round
+        /// <paramref name="bodyName"/> is turned: nothing at a moon left from an orbit, the difference to the moon's
+        /// own ground from there. Pure.</summary>
+        internal double ExtraDegreesOn(string bodyName)
+            => (IsAtMoon(bodyName) ? moonSideDegrees : 0.0) + (Inner?.ExtraDegreesOn(bodyName) ?? 0.0);
 
         internal MoonBend.Aim AimOf(int bend) => aims[bend];
 
@@ -42,6 +49,8 @@ namespace Parsek.Reaim
         internal IReadOnlyList<OrbitSegment> Segments(
             string recordingId, IReadOnlyList<OrbitSegment> recorded, string groundTailBody = null)
         {
+            if (Inner != null)
+                recorded = Inner.Segments(recordingId, recorded, groundTailBody);
             return TurnAtMoon(bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn)
                 ? AimedCoast.Replace(recorded, CoastsOf(drawn), drawn.StartUT, drawn.EndUT) : recorded, groundTailBody);
         }
@@ -50,6 +59,8 @@ namespace Parsek.Reaim
         /// changes. Pure.</summary>
         internal List<TrackSection> Sections(string recordingId, List<TrackSection> recorded)
         {
+            if (Inner != null)
+                recorded = Inner.Sections(recordingId, recorded);
             List<TrackSection> result = recorded;
             if (bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn))
                 result = AimedCoast.Replace(recorded, CoastsOf(drawn), planet) ?? recorded;
@@ -70,8 +81,12 @@ namespace Parsek.Reaim
 
         /// <summary>The same for the samples outside sections. Pure.</summary>
         internal List<TrajectoryPoint> Points(string recordingId, List<TrajectoryPoint> recorded)
-            => bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn)
+        {
+            if (Inner != null)
+                recorded = Inner.Points(recordingId, recorded);
+            return bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn)
                 ? AimedCoast.Replace(recorded, CoastsOf(drawn), planet) ?? recorded : recorded;
+        }
 
         private List<OrbitSegment> CoastsOf(MoonBends.Drawn drawn)
         {
@@ -81,7 +96,11 @@ namespace Parsek.Reaim
             return own;
         }
 
-        private bool IsAtMoon(OrbitSegment s) => string.Equals(s.bodyName, moonName, StringComparison.Ordinal);
+        private bool IsAtMoon(OrbitSegment s) => IsAtMoon(s.bodyName);
+
+        // Round the moon, or round the moon of it the flight starts at.
+        private bool IsAtMoon(string bodyName)
+            => string.Equals(bodyName, moonName, StringComparison.Ordinal) || (Inner != null && Inner.IsAtMoon(bodyName));
 
         private IReadOnlyList<OrbitSegment> TurnAtMoon(IReadOnlyList<OrbitSegment> segments, string groundTailBody)
         {
@@ -104,7 +123,8 @@ namespace Parsek.Reaim
                 parts[i] = (bends.All[i].Arrives ? "to" : "from") + " ship=" + bends.All[i].Ship.ToString(ic)
                     + " ut=" + bends.All[i].StartUT.ToString("F1", ic) + "-" + bends.All[i].EndUT.ToString("F1", ic)
                     + " burn=" + AimOf(i).BurnMetersPerSecond.ToString("F1", ic) + "m/s edgeStep=" + AimOf(i).EdgeStep.ToString("F2", ic);
-            return "moonSide=" + moonSideDegrees.ToString("F2", ic) + "deg " + string.Join("; ", parts);
+            return "moonSide=" + moonSideDegrees.ToString("F2", ic) + "deg " + string.Join("; ", parts)
+                + (Inner == null ? string.Empty : " | " + Inner.moonName + " round " + moonName + ": " + Inner.Describe());
         }
     }
 
@@ -115,6 +135,9 @@ namespace Parsek.Reaim
     /// other planet asks for, and each ship changes its course once on the way from the moon's edge to it
     /// (<see cref="MoonBend"/>, rules file section 16). The time the ship leaves is no longer given by the turn:
     /// it is the one, nearest the window's best day, at which that course change costs least.
+    /// <para>From a moon of a moon (<see cref="Around"/>) both ways out are aimed. What was flown round the outer one
+    /// is turned with where the inner one stands, as if that were the outer one's ground, and the launch time is the
+    /// cheapest for both course changes.</para>
     /// Pure: the solve itself is a delegate.
     /// </summary>
     internal sealed class MoonLaunchAim
@@ -146,13 +169,26 @@ namespace Parsek.Reaim
         /// <summary>The coasts that are aimed for each launch.</summary>
         internal readonly MoonBends Bends;
 
+        internal string MoonName => moonName;
+
+        /// <summary>The way out of the moon of this moon the flight starts at; null on every other.</summary>
+        internal MoonLaunchAim Inner { get; private set; }
+
+        /// <summary>This aim with the way out of the moon the flight starts at inside it: its
+        /// <c>groundDaySeconds</c> is that moon's lap, negative on one that goes round backwards.</summary>
+        internal MoonLaunchAim Around(MoonLaunchAim inner)
+        {
+            Inner = inner;
+            return this;
+        }
+
         /// <summary>The part of <paramref name="drawn"/>, a window's orbits of recording
         /// <paramref name="recordingId"/>, that is aimed again; null for none. Pure.</summary>
         internal List<OrbitSegment> AimedPartOf(string recordingId, IReadOnlyList<OrbitSegment> drawn)
         {
+            List<OrbitSegment> part = Inner?.AimedPartOf(recordingId, drawn);
             if (drawn == null || recordingId == null || !Bends.TryGetBendsOf(recordingId, out MoonBends.Drawn own))
-                return null;
-            List<OrbitSegment> part = null;
+                return part;
             for (int i = 0; i < drawn.Count; i++)
                 foreach (int b in own.Bends)
                     if (drawn[i].startUT < Bends.All[b].EndUT && drawn[i].endUT > Bends.All[b].StartUT
@@ -180,12 +216,12 @@ namespace Parsek.Reaim
         /// <summary>
         /// Reads what is aimed for a flight that leaves <paramref name="moonName"/> at
         /// <paramref name="moonExitUT"/> and the planet's space at <paramref name="planetExitUT"/>, or null with
-        /// <paramref name="reason"/>. <paramref name="pieces"/> is every recording the flight draws. Pure.
+        /// <paramref name="reason"/>. Another ship may leave the moon later, up to <paramref name="lastCrossingUT"/>. <paramref name="pieces"/> is every recording the flight draws. Pure.
         /// </summary>
         internal static MoonLaunchAim TryRead(
             string moonName, in StationLiveOrbit moonOrbit, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
             double moonGravParameter, double moonReachMeters, double lapSeconds, double groundDaySeconds,
-            double moonExitUT, double planetExitUT, OrbitSegment atPlanetExit,
+            double moonExitUT, double planetExitUT, OrbitSegment atPlanetExit, double lastCrossingUT,
             IReadOnlyList<MoonTrip.Piece> pieces, out string reason)
         {
             if (!moonOrbit.Found || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
@@ -196,7 +232,7 @@ namespace Parsek.Reaim
                 reason = "the moon's orbit or the ship's does not propagate";
                 return null;
             }
-            MoonTrip trip = MoonTrip.ReadNear(pieces, planet.BodyName, moonName, planetExitUT);
+            MoonTrip trip = MoonTrip.ReadNear(pieces, planet.BodyName, moonName, lastCrossingUT);
             leaving.GetStateAtUT(planetExitUT, out _, out Vector3d exitVelocity);
             TwoBodyOrbit path = moon;
             path.GetStateAtUT(moonExitUT, out Vector3d recorded, out _);
@@ -224,12 +260,15 @@ namespace Parsek.Reaim
             double wholeDepartureUT, double offBestSeconds, double wholeShiftSeconds, Func<double, MoonTurnAnswer> solveAt)
         {
             double shift = 0.0;
+            // Where an inner moon stands right comes round in steps; half a lap of it more either way always holds one
+            // on each side of the turn, and is within MoonOrbits.SpreadSeconds.
+            double reach = 0.5 * (Inner == null ? lapSeconds : lapSeconds + Inner.lapSeconds);
             MoonTurnAnswer answer = solveAt(wholeDepartureUT);
             for (int round = 0; round < MaxRounds && Turns(answer); round++)
             {
-                // Never further than half a lap from the best day: the cadence keeps room for that much
+                // Never further than that from the best day: the cadence keeps room for that much
                 // (MoonLaunchTiming.SpreadOf), and two launches further apart from theirs would overlap.
-                double from = -offBestSeconds - 0.5 * lapSeconds, to = from + lapSeconds;
+                double from = -offBestSeconds - reach, to = -offBestSeconds + reach;
                 // Two times on the lap may cost the same: after the first rounds the search stays by the one it is on.
                 if (round >= 2)
                 {
@@ -263,23 +302,36 @@ namespace Parsek.Reaim
                 ? 1.0 : Math.Max(1.0, Math.Abs(lapSeconds / groundDaySeconds - 1.0));
             int samples = (int)Math.Min(MaxSamples, Math.Ceiling(SamplesPerTurn * turns * ((to - from) / lapSeconds)));
             samples = Math.Max(samples, 8);
-            double step = (to - from) / samples, best = double.NaN, least = double.PositiveInfinity;
-            void Try(double at)
+            double step = (to - from) / samples;
+            var costs = new double[samples + 1];
+            for (int i = 0; i <= samples; i++)
+                costs[i] = Cost(psiDeg, wholeShift, from + i * step);
+            // Where something under the ship turns fast the times that suit are narrower than a step, so the cheapest
+            // sample need not lie by the cheapest time: every one no dearer than its neighbours is followed down.
+            double best = double.NaN, bestCost = double.PositiveInfinity;
+            for (int i = 0; i <= samples; i++)
             {
-                double cost = Cost(psiDeg, wholeShift, at);
-                if (cost < least)
+                if (double.IsInfinity(costs[i]) || (i > 0 && costs[i - 1] < costs[i]) || (i < samples && costs[i + 1] < costs[i]))
+                    continue;
+                double at = from + i * step, cost = costs[i];
+                for (double half = 0.5 * step; half > 0.125 * SettledSeconds; half *= 0.5)
                 {
-                    least = cost;
+                    double middle = at;
+                    foreach (double next in new[] { Math.Max(from, middle - half), Math.Min(to, middle + half) })
+                    {
+                        double there = Cost(psiDeg, wholeShift, next);
+                        if (there < cost)
+                        {
+                            cost = there;
+                            at = next;
+                        }
+                    }
+                }
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
                     best = at;
                 }
-            }
-            for (int i = 0; i <= samples; i++)
-                Try(from + i * step);
-            for (; !double.IsNaN(best) && step > 0.25 * SettledSeconds; step *= 0.5)
-            {
-                double middle = best;
-                Try(Math.Max(from, middle - 0.5 * step));
-                Try(Math.Min(to, middle + 0.5 * step));
             }
             return best;
         }
@@ -294,11 +346,15 @@ namespace Parsek.Reaim
                     return double.PositiveInfinity;
                 cost += aim.BurnMetersPerSecond + aim.EdgeStep * Bends.All[i].EdgeSpeed;
             }
-            return cost;
+            return Inner == null ? cost
+                : cost + Inner.Cost(MoonSideDegrees(psiDeg, wholeShift + shift), wholeShift, shift);
         }
 
         private AimedMoonExit Aim(double psiDeg, double wholeShift, double shift)
         {
+            AimedMoonExit inner = Inner?.Aim(MoonSideDegrees(psiDeg, wholeShift + shift), wholeShift, shift);
+            if (Inner != null && inner == null)
+                return null;
             var aims = new MoonBend.Aim[Bends.All.Count];
             var coasts = new OrbitSegment[aims.Length];
             for (int i = 0; i < aims.Length; i++)
@@ -306,14 +362,17 @@ namespace Parsek.Reaim
                     || !Bends.All[i].TryWriteSegment(aims[i], planet.BodyName, out coasts[i]))
                     return null;
             return new AimedMoonExit(planet, moonName,
-                double.IsNaN(groundDaySeconds) ? 0.0 : MoonSideDegrees(psiDeg, wholeShift + shift) - psiDeg,
-                Bends, coasts, aims);
+                double.IsNaN(groundDaySeconds)
+                    ? 0.0 : OrbitArrivalTurn.Wrap180(MoonSideDegrees(psiDeg, wholeShift + shift) - psiDeg),
+                Bends, coasts, aims, inner);
         }
 
         private bool TryAim(int bend, double psiDeg, double wholeShift, double shift, out MoonBend.Aim aim)
         {
-            // The shift is counted from a whole orbit of the moon, which finds it where it was recorded.
-            moon.GetStateAtUT(Bends.All[bend].CrossingUT + shift, out Vector3d position, out Vector3d velocity);
+            // The shift is counted from a whole orbit of the moon, which finds it where it was recorded; round an
+            // inner moon it is a whole orbit of that one, and this one is past its place by what is left over.
+            double past = Inner == null ? 0.0 : Math.IEEERemainder(wholeShift, lapSeconds);
+            moon.GetStateAtUT(Bends.All[bend].CrossingUT + past + shift, out Vector3d position, out Vector3d velocity);
             return Bends.All[bend].TryAim(psiDeg * Math.PI / 180.0,
                     MoonSideDegrees(psiDeg, wholeShift + shift) * Math.PI / 180.0, position, velocity, out aim)
                 && Bends.Limit.Allow(aim);
@@ -337,8 +396,12 @@ namespace Parsek.Reaim
                 yield return b.EdgeSpeed;
                 yield return b.DearestBurn;
             }
+            if (Inner != null)
+                foreach (double value in Inner.DigestValues())
+                    yield return value;
         }
 
-        public override string ToString() => Bends.ToString();
+        public override string ToString()
+            => Inner == null ? Bends.ToString() : Bends + " | " + Inner.moonName + " round " + moonName + ": " + Inner;
     }
 }

@@ -16,9 +16,6 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public class OuterPlanetsMatrixTests : MatrixTests
     {
-        // From a moon of a moon to another planet: both moons are in place, and no window turns (a turn would have to
-        // follow two orbits at once), so the ship leaves the planet's edge the way it was recorded.
-        private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
         // From the fourth launch on Plock is too far out for the flown time ("degenerate transfer conic").
         private const string OvalPlanet = "LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT";
 
@@ -75,8 +72,10 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToPlanet, Route, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(20), Jump(1.57e6)),
             Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Meets(),
             Row(Situations.MoonToPlanet, Route, "tekto-ground-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Gap(FromMoonOfMoon, EdgeJump(0.9)),
+            Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Meets(),
             Row(Situations.MoonToPlanet, Route, "tal-ground-kerbin-orbit").Refused("MissingRouteProof"),
+            Row(Situations.MoonToPlanet, Loop, "tal-orbit-kerbin-orbit").Meets(),
+            Row(Situations.MoonToPlanet, Route, "tal-orbit-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-tekto-direct-landing").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-tekto-direct-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-eeloo-orbit").Meets(),

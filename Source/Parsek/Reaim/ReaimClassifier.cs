@@ -107,6 +107,12 @@ namespace Parsek.Reaim
         internal TurnedBodies ArrivalBodiesAt(double psiDeg)
             => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg));
 
+        /// <summary>The bodies whose orbits a turned launch turns: the planet, on a flight that starts at
+        /// <paramref name="launchMoon"/> that moon, and the one it goes round itself.</summary>
+        internal TurnedBodies LaunchBodies(string launchMoon)
+            => new TurnedBodies(LaunchBody, MoonTurnEligible ? launchMoon : null,
+                outerMoon: MoonTurnEligible && MoonExitAim?.Inner != null ? MoonExitAim.MoonName : null);
+
         // The first failing reason when LandingTurnEligible is false after the stamp ran (null
         // when it never ran). Diagnostic only.
         public string LandingTurnDecline;

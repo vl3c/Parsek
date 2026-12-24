@@ -24,7 +24,9 @@ namespace Parsek
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
         private readonly LaunchTurnAxis axis;
-        private double moonExtraDegrees;
+        // Set on a flight from a moon of a moon only: the moon that one goes round, and how much further both are turned.
+        private string outerMoon;
+        private double outerDaySeconds, outerExtraDegrees, moonExtraDegrees;
         private readonly Func<string, double, double> groundAngleDeg; // null on every turn but one OfPiece
 
         internal double Degrees { get; }
@@ -46,6 +48,18 @@ namespace Parsek
             this.moon = moon;
             this.moonDaySeconds = moonDaySeconds;
             this.axis = axis;
+        }
+
+        /// <summary>This turn on a flight that starts at a moon of <paramref name="moonOfThePlanet"/>: what was
+        /// flown round either is turned by so many degrees more than round the planet.</summary>
+        internal LaunchSideTurn Past(
+            string moonOfThePlanet, double daySeconds, double extraDegrees, double extraDegreesAtTheStart)
+        {
+            outerMoon = moonOfThePlanet;
+            outerDaySeconds = daySeconds;
+            outerExtraDegrees = extraDegrees;
+            moonExtraDegrees = extraDegreesAtTheStart;
+            return this;
         }
 
         /// <summary>The turn of the orbits round <paramref name="target"/>, and round the
@@ -113,16 +127,18 @@ namespace Parsek
         }
 
         /// <summary>The longitude shift (seconds of <paramref name="bodyName"/>'s spin, positive is back)
-        /// that turns a sample there forward by <see cref="Degrees"/>; 0 on any other body and on a turn that
+        /// that turns a sample there forward by <see cref="Degrees"/> (and what <see cref="Past"/> adds); 0 on any other body and on a turn that
         /// <see cref="Tilts"/>. Pure.</summary>
         internal double ShiftSecondsFor(string bodyName)
         {
             if (Tilts)
                 return 0.0;
-            bool atPlanet = string.Equals(bodyName, planet, StringComparison.Ordinal);
-            double day = atPlanet ? planetDaySeconds
-                : string.Equals(bodyName, moon, StringComparison.Ordinal) ? moonDaySeconds : 0.0;
-            return -(atPlanet ? Degrees : Degrees + moonExtraDegrees) / 360.0 * day;
+            if (string.Equals(bodyName, planet, StringComparison.Ordinal))
+                return -Degrees / 360.0 * planetDaySeconds;
+            if (string.Equals(bodyName, moon, StringComparison.Ordinal))
+                return -(Degrees + moonExtraDegrees) / 360.0 * moonDaySeconds;
+            return outerMoon != null && string.Equals(bodyName, outerMoon, StringComparison.Ordinal)
+                ? -(Degrees + outerExtraDegrees) / 360.0 * outerDaySeconds : 0.0;
         }
     }
 

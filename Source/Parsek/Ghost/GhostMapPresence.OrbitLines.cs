@@ -220,8 +220,7 @@ namespace Parsek
                     || decision.DepartureTurnDeg == 0.0)
                     return null;
             }
-            launchBodies.Planet = plan.LaunchBody;
-            launchBodies.Moon = plan.MoonTurnEligible ? unit.MoonLaunch?.LaunchMoon : null;
+            launchBodies = plan.LaunchBodies(unit.MoonLaunch?.LaunchMoon);
             return turned;
         }
 
