@@ -869,7 +869,7 @@ Lanes per family (rows) per timeline operation (columns).
 | StartRecording | 327 | RW 27, B 26, EVA 21, LAB 15, MINE 14, QL 12, RLH 9, SPW 9, VN 8 +88 |
 | CommitTree | 285 | RW 28, EVA 20, QL 14, MINE 11, L 9, LAB 9, SPW 9, VN 9, CS 8, B 7 +82 |
 | ListHandles | 280 | QL 23, RF 23, EVA 17, LSD 15, MINE 14, CI 13, IR 13, SPW 11, VN 11 +67 |
-| RunTests | 275 | H 71, RW 27, CS 10, V 10, PP 9, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4 +69 |
+| RunTests | 276 | H 71, RW 27, CS 10, V 10, PP 9, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4 +69 |
 | TimeJump | 210 | V 50, RVR 19, FFL 14, FW 13, LP 11, RF 9, TP 8, IR 7, QL 7, MINE 6 +36 |
 | ExitToSpaceCenter | 171 | RW 19, MRW 15, QL 10, IR 9, RLH 9, LAB 8, RF 8, S 6, ASR 5, EVA 5 +46 |
 | MissionConfig | 170 | V 65, FW 29, FFL 14, LP 12, TP 7, LSD 6, LF 5, GUI 3, LH 3, LX 3 +20 |
@@ -936,13 +936,13 @@ Lanes per family (rows) per timeline operation (columns).
 
 ## Lanes per in-game test category
 
-Categories named by `RunTests` steps (`(all)`: a step with no category). 275 lanes run at least one batch.
+Categories named by `RunTests` steps (`(all)`: a step with no category). 276 lanes run at least one batch.
 
 | category | lanes | lane ids |
 |---|---|---|
 | LedgerGroundTruth | 61 | CPR-1-contract-parameter-paid-once-after-rewind +60 |
 | LeafVesselPlacement | 25 | BOAT-1-mallard-water-taxi, EVA-15-orbiting-eva-deferred-spawn +23 |
-| Logistics | 12 | H34-logistics-inter-body, H35-logistics-route-proof, H38-logistics-isolated +9 |
+| Logistics | 13 | H34-logistics-inter-body, H35-logistics-route-proof, H38-logistics-isolated +10 |
 | MoonArrivalHold | 9 | V31T-duna-ike-continuation-ts-arrival, V32T-eve-gilly-continuation-ts-arrival +7 |
 | Rewind | 6 | R7a-rewind-session-absent, R7c-rewind-spacecenter +4 |
 | AutoRecord | 4 | H61-autorecord-isolated, H68-autorecord-orbiting, H69-autorecord-landed +1 |
@@ -2649,7 +2649,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RVR-21-rover-drive-surface-hysteresis | nightly | rover-route-recorded | seam | - | - | - | LIVE-PROVEN 2026-10-15 |
 | RVR-22-relay-middle-stop-ghost | nightly | rover-relay-c-recorded | seam | - | save, warp | - | PINS RE-TIMED 2026-12-22, RE-FLOWN GREEN... |
 | RVR-23-route-proof-survives-cold-load | nightly | miner-rover-relay | seam | Kerbin | reload, warp, scene-change | - | LIVE-PROVEN 2026-12-12 |
-| RVR-24-rover-relay-c-depot-start | nightly | rover-relay-c-recorded | seam | - | save, time-jump | - | LIVE-PROVEN 2026-12-13 |
+| RVR-24-rover-relay-c-depot-start | nightly | rover-relay-c-recorded | seam | - | save, time-jump | Logistics | LIVE-PROVEN 2026-12-13 |
 | RVR-25-rover-relay-c-depot-start-career | nightly | rover-relay-c-recorded-career | seam | - | save, time-jump | - | LIVE-PROVEN 2026-12-13 |
 | RVR-26-rover-relay-c-trimmed-only | nightly | rover-relay-c-trimmed-only | seam | - | save, time-jump | - | LIVE-PROVEN 2026-12-22 |
 | RVR-27-two-stop-short-docked-wait | nightly | rover-relay-c-recorded | seam | - | save, time-jump | - | LIVE-PROVEN 2026-12-22 |

@@ -5246,9 +5246,14 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # FFL-4-opm-polta-priax ENTERED on 2026-12-24 (the OuterPlanetsReplay category in FLIGHT, `total=2`
     # literal with the split regexed; 1 / 1 predicted: without the `outer-planets` preset its second
     # cell skips). Not an H-series id. It leaves on its first green flight.
+    # RVR-24-rover-relay-c-depot-start ENTERED on 2026-12-24 (todo
+    # RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: it now ends with the ordinary Logistics batch,
+    # `total=47` literal with the split regexed; 7 / 40 predicted in its header). Not an H-series
+    # id. It leaves on its next flight.
     INTERIM_PIN_IDS: set = {
         "FFL-4-opm-polta-priax",
         "FGV-1-fairing-ghost-visual",
+        "RVR-24-rover-relay-c-depot-start",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
