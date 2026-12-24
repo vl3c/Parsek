@@ -204,7 +204,8 @@ namespace Parsek.Tests
                 dry.Names[DunaStation] = "Depot Station Duna I";
                 dry.Names[MunStation] = "Depot";
                 dry.Capacity[DunaStation] = dry.Capacity[MunStation] = 1320.0;
-                dry.Env.Stage(MunStation, 300.0, 1080.0);
+                ReplayLaneSpecTests.Step mun = steps.FirstOrDefault(s => s.Cmd == "ReadVesselResources" && s.Args["expect"].StartsWith("LiquidFuel:", StringComparison.Ordinal) && s.Args["pid"] == MunStation.ToString(IC));
+                dry.Env.Stage(MunStation, mun == null ? 0.0 : double.Parse(mun.Args["expect"].Split(':')[1], IC), 1080.0); // the spec's own tanks
                 dry.Env.Stage(DunaStation, 443.825304, 1080.0);
                 dry.Near = ut => ShipsNearTheStation(m, ut);
                 dry.Env.Install();
@@ -260,6 +261,8 @@ namespace Parsek.Tests
         [InlineData("LSD-22-route-orbital-later-runs-long-warp.toml", true)]
         [InlineData("IR-16-duna-route-two-deliveries-watched.toml", false)]
         [InlineData("IR-16-duna-route-two-deliveries-watched.toml", true)]
+        [InlineData("IR-18-routes-every-second-window.toml", false)]
+        [InlineData("IR-18-routes-every-second-window.toml", true)]
         [InlineData("FFL-1-forged-synchronous-station-route.toml", false)]
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
@@ -299,6 +302,45 @@ namespace Parsek.Tests
                 if (!forbidden.Any(p => Regex.IsMatch(all + fired.Value, p))) missing.Add("a second one passes: " + fired.Value);
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
                 "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write"))));
+        }
+
+        // todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN, pinned as it is: each press of "every N loops" on the running Mun route
+        // delivers one run more within a tick, with no ship at the station. The Duna route does not. The fix turns this round:
+        // `extra` is 0 on every row.
+        [Theory]
+        [InlineData("Mun", new[] { 2 }, 1)]
+        [InlineData("Mun", new[] { 8 }, 1)]
+        [InlineData("Mun", new[] { 2, 1 }, 2)]
+        [InlineData("Duna", new[] { 2 }, 0)]
+        [InlineData("Duna", new[] { 2, 1, 2, 1 }, 0)]
+        public void ChangingEveryNLoopsOnARunningRoute_DeliversOnceMorePerPress(string where, int[] presses, int extra)
+        {
+            // Hours after the first dock, with days to go to the next one.
+            uint pid = where == "Mun" ? MunStation : DunaStation;
+            double at = where == "Mun" ? 96480000.0 : 111660000.0;
+            string id = where == "Mun" ? "8f644e71b1164df3bb735330127d2ee7" : "71a983a16dc04d78bc2a2b90f1d184b0";
+            ReplayLaneSpecTests.Step Do(string cmd, params string[] args)
+            {
+                var d = new Dictionary<string, string>();
+                for (int i = 0; i < args.Length; i += 2) d[args[i]] = args[i + 1];
+                return new ReplayLaneSpecTests.Step { Cmd = cmd, Args = d };
+            }
+            ReplayLaneSpecTests.Step Warp(double ut) => Do("WarpToUT", "ut", ut.ToString("R", IC), "maxRate", "100000");
+            var steps = new List<ReplayLaneSpecTests.Step>
+            {
+                Do("LoadGame", "name", "persistent"), Do("RouteCommand", "action", "pause", "route", "71a983a16dc04d78bc2a2b90f1d184b0"),
+                Do("RouteCommand", "action", "activate", "route", id), Warp(at),
+            };
+            for (int i = 0; i < presses.Length; i++)
+            {
+                steps.Add(Do("RouteCommand", "action", "set-cadence", "route", id, "cadence", presses[i].ToString(IC)));
+                steps.Add(Warp(at + 60.0 * (i + 1)));
+            }
+            FlyBetweenPlanets(steps, false);
+            string[] docks = Docks();
+            Assert.Equal(1 + extra, docks.Length);
+            Assert.All(docks, d => Assert.Equal(double.Parse(docks[0], IC), double.Parse(d, IC), 1));
+            Assert.Equal(1 + extra, lines.Count(l => l.Contains("Delivery write: ") && l.Contains("resource=LiquidFuel")));
         }
 
         [Theory]

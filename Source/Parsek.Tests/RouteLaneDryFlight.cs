@@ -232,7 +232,7 @@ namespace Parsek.Tests
                         }, double.Parse(Arg("tolerance"), IC)));
                         break;
                     case "RouteCommand":
-                        Command(Arg("action"), Arg("name") ?? Arg("route"), Arg("partner"));
+                        Command(Arg("action"), Arg("name") ?? Arg("route"), Arg("partner"), Arg("cadence"));
                         break;
                     case "WarpToUT":
                         To(double.Parse(Arg("ut"), IC), double.Parse(Arg("maxRate"), IC));
@@ -294,7 +294,7 @@ namespace Parsek.Tests
                 "new", degrees, ahead));
         }
 
-        private void Command(string action, string name, string partner)
+        private void Command(string action, string name, string partner, string cadence)
         {
             const string source = "TestCommands/ParsekTestCommandAddon.RouteCommand.cs";
             if (action == "create")
@@ -316,6 +316,17 @@ namespace Parsek.Tests
                 Typed(source, "TestCommands", "routecommand complete action=link route=" + route.Id + " partner=" + other.Id + " partnerMatch=id linkedBefore=<none> linked="
                     + route.LinkedRouteId + " partnerLinked=" + other.LinkedRouteId, "routecommand complete action=link route={0} partner={1} partnerMatch={2} ",
                     "linkedBefore={3} linked={4} partnerLinked={5}");
+                return;
+            }
+            if (action == "set-cadence")
+            {
+                int before = route.CadenceMultiplier;
+                double interval = route.DispatchInterval;
+                Assert.True(TestCommandRouteCommand.TryParseCadenceArg(cadence, out int n, out string refused), refused);
+                Assert.True(RouteCadence.ApplyMultiplier(route, n, Now));
+                Typed(source, "TestCommands", "routecommand complete action=set-cadence route=" + route.Id + " cadenceBefore=" + before.ToString(IC) + " cadence="
+                    + route.CadenceMultiplier.ToString(IC) + " intervalBefore=" + interval.ToString("R", IC) + " intervalSeconds=" + route.DispatchInterval.ToString("R", IC),
+                    "routecommand complete action=set-cadence route={0} cadenceBefore={1} ", "cadence={2} intervalBefore={3} intervalSeconds={4}");
                 return;
             }
             if (savedRoutes != null || Source != null)
