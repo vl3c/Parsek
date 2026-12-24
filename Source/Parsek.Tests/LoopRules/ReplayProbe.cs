@@ -295,14 +295,14 @@ namespace Parsek.Tests.LoopRules
         internal bool ReadAtJoint(int i, double live, double ut, out Vector3d pos)
         {
             pos = Vector3d.zero;
-            world.StandAt(live, "Sun");
+            world.StandAt(live, world.Root);
             var state = new GhostPlaybackState();
             IPlaybackTrajectory drawn = Trajectory(i, live);
             GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units),
                 live, ReaimedPieceTrajectory.TurnedConicBodyOf(drawn));
             if (!positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out Vector3d at))
                 return false;
-            pos = at.xzy + world.BodyPos("Sun", live);
+            pos = at.xzy + world.BodyPos(world.Root, live);
             return true;
         }
 

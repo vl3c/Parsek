@@ -258,7 +258,7 @@ namespace Parsek.Tests.LoopRules
         public void CirclingDuringAnApproach_IsReadAsNotCircling()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-trio-recorded").AsRoute();
-            AuditWait w = RuleAudit.Run(f, 2).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Circling)
+            AuditWait w = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Circling)
                 .OrderByDescending(x => x.Seconds).First();
             double live = w.LiveUT + 0.4 * w.Seconds;
             ProbeGhost g = new ReplayProbe(f).Flight(live).First(x => Math.Abs(x.ReplayUT - w.ReplayUT) < 1.0);
@@ -267,13 +267,13 @@ namespace Parsek.Tests.LoopRules
         }
 
         // OPEN PRODUCT BUG, pinned as it is. Station A, B and back to A: the undock from A changed A's orbit, so A's phase then
-        // (StartStationPhase.BiasSeconds) is 3 s off at the return. The live A stands where it was recorded, and the ship is
-        // drawn 6.8 km beside it from the start of its approach until the blend takes over.
+        // (StartStationPhase.BiasSeconds) is 3 s off at the return. In the fifth launch the live A stands where it was
+        // recorded, and the ship is drawn 6.8 km beside it from the start of its approach until the blend takes over.
         [Fact]
         public void BackAtStationA_TheShipIsDrawnBesideAPlaceTheStationIsNotAt()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-stay-recorded").AsRoute();
-            AuditRow dock = RuleAudit.Run(f, 3).Rows.Last(r => r.Event.Kind == LoopEventKind.Dock);
+            AuditRow dock = RuleAudit.Run(f, 5).Rows.Last(r => r.Event.Kind == LoopEventKind.Dock);
             Assert.Equal(f.Trip().StartStationPid, dock.Event.StationPid);
             Recording a = f.Tree.Recordings.Values.Single(r => r.VesselPersistentId == dock.Event.StationPid
                 && r.StartUT < dock.Event.UT - 200.0 && r.EndUT > dock.Event.UT - 1.0);

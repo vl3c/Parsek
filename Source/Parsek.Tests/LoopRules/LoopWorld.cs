@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using Parsek.Logistics;
 using Parsek.Reaim;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 
@@ -52,6 +53,7 @@ namespace Parsek.Tests.LoopRules
         private readonly Func<string, UnrecordedCoastBridge.BridgeBody?> priorCircling = GhostPlaybackLogic.CirclingBodyForTesting;
         private readonly Func<string, CelestialBody> priorMapBody = GhostMapPresence.FindBodyByNameForTesting;
         private readonly IStationApproachLiveQuery priorLive = GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting;
+        private readonly IBodyInfo priorRoutes = RouteOrchestrator.LoopUnitBodyInfoForTesting;
         private readonly Planetarium priorClock = Planetarium.fetch;
         private Planetarium clock;
 
@@ -131,6 +133,8 @@ namespace Parsek.Tests.LoopRules
                 GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
                 GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
                 GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
+                // A route reads a body here to cut its docked stays; without it every stay is kept (body-lookup-failed).
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = source;
                 clock = Alive((Planetarium)FormatterServices.GetUninitializedObject(typeof(Planetarium)));
                 Planetarium.fetch = clock;
                 LiveVesselSnapshot.BodyIndexResolverForTesting = (CelestialBody b, out int i) => { i = all.FindIndex(x => ReferenceEquals(x, b)); return i >= 0; };
@@ -169,6 +173,7 @@ namespace Parsek.Tests.LoopRules
             GhostPlaybackLogic.CirclingBodyForTesting = priorCircling;
             GhostMapPresence.FindBodyByNameForTesting = priorMapBody;
             GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = priorLive;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = priorRoutes;
             Planetarium.fetch = priorClock;
             PatchedConics.CalculatePatch = priorPatch;
             Planetarium.Zup = priorZup;
@@ -349,7 +354,7 @@ namespace Parsek.Tests.LoopRules
         internal Vector3d StationVel(uint pid, double ut) => OrbitVel(Get(pid).Orbit, ut);
 
         /// <summary>Every vessel of a save's FLIGHTSTATE as a live station, orbiting or landed (a VESSEL node's ORBIT
-        /// REF is the body's index, stock's order).</summary>
+        /// REF is the body's index, which is its place in the table).</summary>
         internal int AddStationsFromSave(ConfigNode node)
         {
             int added = 0;
@@ -359,7 +364,7 @@ namespace Parsek.Tests.LoopRules
             {
                 ConfigNode o = node.GetNode("ORBIT");
                 double N(ConfigNode n, string k) => double.Parse(n.GetValue(k), System.Globalization.CultureInfo.InvariantCulture);
-                string body = SplitRuleV4.BodyNameOfIndex((int)N(o, "REF"));
+                string body = table[(int)N(o, "REF")].Name;
                 uint pid = uint.Parse(node.GetValue("persistentId"), System.Globalization.CultureInfo.InvariantCulture);
                 string sit = node.GetValue("sit") ?? "";
                 if (sit == "LANDED" || sit == "SPLASHED" || sit == "PRELAUNCH")
