@@ -453,6 +453,17 @@ const flown = (L, G, E, a, b, dn, x) => ({
   ...(a.at ? { at: a.at } : {}),
   ...(b.at ? { at2: b.at } : {}),
 });
+// The lowest point of a pass that comes in with the speed v far out, leaves with w and is turned by d (radians) in all: its distance from the middle of
+// the body, and the burn there (m/s). lo, hi: the distances to look between.
+function lowest(mu, v, w, d, lo, hi) {
+  const f = (r) => Math.asin(1 / (1 + (r * v * v) / mu)) + Math.asin(1 / (1 + (r * w * w) / mu));
+  for (let i = 0; i < 50; i++) {
+    const r = Math.sqrt(lo * hi);
+    if (f(r) > d) lo = r;
+    else hi = r;
+  }
+  return { r: lo, burn: Math.sqrt(w * w + (2 * mu) / lo) - Math.sqrt(v * v + (2 * mu) / lo) };
+}
 // B seen from the body, s seconds after it was at M (M lies at angle 180 degrees)
 function kepE(M, e) {
   let E = e > 0.8 ? Math.PI : M;

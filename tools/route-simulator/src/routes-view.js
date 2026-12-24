@@ -58,7 +58,7 @@ function why2(p) {
     X = l.X,
     Y = l.Y;
   if (p.k == "load") return X.own ? "the lander and the mother ship are together" : "the planned stop";
-  if (p.k == "past") return `on the recorded path, turned to fit`;
+  if (p.k == "past") return `on the recorded path, turned to fit${Math.abs(r.near.burn) >= 20 ? `, with the recorded burn of ${ms(Math.abs(r.near.burn))} at its lowest point, ${lowKm(r.near, Y.b)} above the ground` : ""}`;
   if (p.k == "in" && r.way) return `past ${list(l.tour.M.slice(1))}, all in place again. A simple picture: the ship passes them at a greater distance than it really does`;
   if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
   if (p.k == "in")
@@ -110,6 +110,7 @@ function why2(p) {
   }
   return "";
 }
+const lowKm = (n, b) => km(Math.round((n.r - O[b].R) / 1e3));
 const turnedBy = (a) => some(Math.round(Math.abs(a)), "degree");
 const round2 = (v) => {
   const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1);
@@ -744,10 +745,10 @@ function burnMore(r) {
   const z = r.o[0],
     W = z.l.tour;
   if (!W) return 0;
-  const { c, X } = z.l,
-    out = (G, E) => burn(X.b, c.rA, arcOf(c, G, E).out[0], c.anc);
-  return out(z.G, r.o[0].way ? r.o[0].way.at : z.E) - out(W.rec[0], W.rec[1]);
+  return toLeave(z.l, z.G, r.o[0].way ? r.o[0].way.at : z.E) - toLeave(z.l, W.rec[0], W.rec[1]);
 }
+// the burn that leaves the low orbit for the path from G to E, m/s
+const toLeave = ({ c, X }, G, E) => burn(X.b, c.rA, arcOf(c, G, E).out[0], c.anc);
 function nums() {
   const Q = K(),
     f = E("rfig");
@@ -963,7 +964,14 @@ function orbits() {
           ".",
       );
     if (R.legs.some((l) => l.tour)) {
-      const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean);
+      const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean),
+        l = R.legs.find((l) => l.tour),
+        [r] = RU.plan || [];
+      if (r && !l.tour.M) {
+        const v = r.o[0].l,
+          at = r.o.filter((q) => q.near).map((q) => `passed ${the(q.l.Y.b)} ${lowKm(q.near, q.l.Y.b)} above the ground${Math.abs(q.near.burn) >= 20 ? ` with a burn of ${ms(Math.abs(q.near.burn))} there` : ""}`);
+        say.push(`Your recorded flight ${list([`left the low orbit of ${the(v.X.b)} with a burn of ${ms(toLeave(v, ...l.tour.rec))}`, ...at])}.`);
+      }
       say.push(
         `What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
       );

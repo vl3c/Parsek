@@ -1779,6 +1779,17 @@ const flown = (L, G, E, a, b, dn, x) => ({
   ...(a.at ? { at: a.at } : {}),
   ...(b.at ? { at2: b.at } : {}),
 });
+// The lowest point of a pass that comes in with the speed v far out, leaves with w and is turned by d (radians) in all: its distance from the middle of
+// the body, and the burn there (m/s). lo, hi: the distances to look between.
+function lowest(mu, v, w, d, lo, hi) {
+  const f = (r) => Math.asin(1 / (1 + (r * v * v) / mu)) + Math.asin(1 / (1 + (r * w * w) / mu));
+  for (let i = 0; i < 50; i++) {
+    const r = Math.sqrt(lo * hi);
+    if (f(r) > d) lo = r;
+    else hi = r;
+  }
+  return { r: lo, burn: Math.sqrt(w * w + (2 * mu) / lo) - Math.sqrt(v * v + (2 * mu) / lo) };
+}
 // B seen from the body, s seconds after it was at M (M lies at angle 180 degrees)
 function kepE(M, e) {
   let E = e > 0.8 ? Math.PI : M;
@@ -2976,7 +2987,7 @@ addEventListener("resize", () => {
 });
 
 (() => {
-const TOURS = {"eve-duna":{"q":["Kerbin","Eve","Duna"],"rec":[644109300,648432000,654005475],"fly":[[1801.374,1801.375,1.181569]],"L":[{"t":[703075781,707262806,712754606],"c":0.1,"p":77},{"t":[761899753,766096819,771506606],"c":0.2,"p":176},{"t":[820721025,824924756,830215406],"c":0.4,"p":272},{"t":[879552000,883761806,889026469],"c":0.6,"p":380},{"t":[938385591,942599531,947856853],"c":0.8,"p":488},{"t":[997220363,1001436413,1006687322],"c":1,"p":595},{"t":[1056056147,1060272450,1065517200],"c":1.2,"p":702},{"t":[1114892944,1119107813,1124346741],"c":1.4,"p":809},{"t":[1173730838,1177942669,1183176366],"c":1.6,"p":916},{"t":[1213724925,1219792500,1225317206],"c":0,"p":984},{"t":[1272636056,1278630900,1284175688],"c":0,"p":937},{"t":[1331561700,1337476472,1343104538],"c":0,"p":882},{"t":[1390472831,1396313184,1401944288],"c":0,"p":833},{"t":[1449383878,1455148884,1460774250],"c":0,"p":783},{"t":[1508298216,1513985259,1519610878],"c":0,"p":731},{"t":[1567217278,1572822900,1578459066],"c":0,"p":677}]},"eve-duna-jool":{"q":["Kerbin","Eve","Duna","Jool"],"by":["Ike"],"rec":[786314250,791043553,793511857,809397731],"fly":[[3729.159,4001.966,-0.8752172],[6078.954,6079.027,0.02940588]],"L":[{"t":[826425956,833186588,835599429,857820459],"c":0.4,"p":1253},{"t":[866930006,875343713,877690177,904936894],"c":2.7,"p":1924},{"t":[1041390169,1042457681,1045263316,1083082556],"c":13.5,"p":3827},{"t":[1139830734,1143970425,1146478592,1165082991],"c":0.1,"p":578},{"t":[1179815119,1186136409,1188569360,1213083422],"c":0.2,"p":1029},{"t":[1220172947,1228244934,1230594417,1259664666],"c":0.2,"p":1387},{"t":[1282046147,1288650938,1300475613,1321944975],"c":5.3,"p":5692},{"t":[1434474309,1438062863,1440652361,1478892094],"c":3.1,"p":3305},{"t":[1533221916,1539083025,1541539293,1568194003],"c":0,"p":772},{"t":[1573525069,1581200831,1583564360,1614557391],"c":0.1,"p":1336}]},"jool-moons":{"q":["Kerbin","Jool"],"M":["Tylo","Vall","Laythe"],"way":{"e":1.117357,"a":91600660,"s":1,"r":10750000},"rec":[104852507,129029407,129046422],"fly":[],"L":[{"t":[205765357,229904362,229921377],"c":8.7,"p":267,"w":6817.629},{"t":[316778387,341163709,341180723],"c":15.8,"p":482,"w":10116.25},{"t":[417691424,442038851,442055866],"c":5.8,"p":177,"w":13106.99},{"t":[518582033,542702091,542719105],"c":3.9,"p":121,"w":16091.46},{"t":[619495070,643577233,643594248],"c":13.9,"p":427,"w":19082.2},{"t":[730511605,755048506,755065521],"c":10.2,"p":311,"w":22387.11},{"t":[831399881,855500991,855518006],"c":2.9,"p":89,"w":25365.35},{"t":[942414903,966762330,966779344],"c":13.4,"p":409,"w":28664.11},{"t":[1043307293,1067427351,1067444365],"c":3.7,"p":114,"w":31648.71}]}};
+const TOURS = {"eve-duna":{"q":["Kerbin","Eve","Duna"],"rec":[644109300,648432000,654005475],"fly":[[1801.374,1801.375,1.181569]],"L":[{"t":[703075781,707262806,712754606],"c":0.1,"p":77},{"t":[761899753,766096819,771506606],"c":0.2,"p":176},{"t":[820721025,824924756,830215406],"c":0.4,"p":272},{"t":[879552000,883761806,889026469],"c":0.6,"p":380},{"t":[938385591,942599531,947856853],"c":0.8,"p":488},{"t":[997220363,1001436413,1006687322],"c":1,"p":595},{"t":[1056056147,1060272450,1065517200],"c":1.2,"p":702},{"t":[1114892944,1119107813,1124346741],"c":1.4,"p":809},{"t":[1173730838,1177942669,1183176366],"c":1.6,"p":916},{"t":[1213724925,1219792500,1225317206],"c":0,"p":984},{"t":[1272636056,1278630900,1284175688],"c":0,"p":937},{"t":[1331561700,1337476472,1343104538],"c":0,"p":882},{"t":[1390472831,1396313184,1401944288],"c":0,"p":833},{"t":[1449383878,1455148884,1460774250],"c":0,"p":783},{"t":[1508298216,1513985259,1519610878],"c":0,"p":731},{"t":[1567217278,1572822900,1578459066],"c":0,"p":677}]},"eve-duna-jool":{"q":["Kerbin","Eve","Duna","Jool"],"by":["Ike"],"rec":[334449253,337560497,339785866,377851922],"fly":[[2183.062,3638.897,-1.200879],[6219.823,6219.86,0.01524173]],"L":[{"t":[335632106,337733888,339848267,378325266],"c":9.4,"p":1012},{"t":[393515381,396375103,398644280,411847031],"c":3.6,"p":1447},{"t":[432513169,438590869,440668647,453903666],"c":0.3,"p":1644},{"t":[472749750,480735084,482759077,502751897],"c":0.9,"p":3029},{"t":[629422228,631544344,633889945,680822297],"c":7.8,"p":4974},{"t":[688252781,690509475,692752447,732471525],"c":8.7,"p":1310},{"t":[727066631,732716888,734843177,778425778],"c":0.4,"p":1584},{"t":[785994047,791534278,793638295,806985619],"c":1.8,"p":1896},{"t":[826118241,833685244,835729053,858412688],"c":0.7,"p":2818},{"t":[867369009,875748544,877754025,905044641],"c":10.5,"p":5195},{"t":[1040708081,1042885378,1045459023,1084522669],"c":24.5,"p":3285},{"t":[1080596869,1085657344,1087813120,1133014584],"c":0.6,"p":1483},{"t":[1139530613,1144466381,1146608325,1165785075],"c":1.2,"p":1880}]},"jool-moons":{"q":["Kerbin","Jool"],"M":["Tylo","Vall","Laythe"],"way":{"e":1.117357,"a":91600660,"s":1,"r":10750000},"rec":[104852507,129029407,129046422],"fly":[],"L":[{"t":[205765357,229904362,229921377],"c":8.7,"p":267,"w":6817.629},{"t":[316778387,341163709,341180723],"c":15.8,"p":482,"w":10116.25},{"t":[417691424,442038851,442055866],"c":5.8,"p":177,"w":13106.99},{"t":[518582033,542702091,542719105],"c":3.9,"p":121,"w":16091.46},{"t":[619495070,643577233,643594248],"c":13.9,"p":427,"w":19082.2},{"t":[730511605,755048506,755065521],"c":10.2,"p":311,"w":22387.11},{"t":[831399881,855500991,855518006],"c":2.9,"p":89,"w":25365.35},{"t":[942414903,966762330,966779344],"c":13.4,"p":409,"w":28664.11},{"t":[1043307293,1067427351,1067444365],"c":3.7,"p":114,"w":31648.71}]}};
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
 // wl, only at the start: the laps this recording waited in a low orbit before it flew up to a station round the same body.
@@ -3596,19 +3607,23 @@ function arcOf(c, G, E) {
 // the pass by a planet. f: the recorded speeds in and out, and by how much the planet turned the ship. by: its moons that the
 // flight passes too, which have to be in the picture
 function passBy(b, f, i, o, by = []) {
-  const a = O[b].mu / ((f[0] + f[1]) / 2) ** 2,
-    e = 1 / Math.sin(Math.abs(f[2]) / 2),
+  const { mu } = O[b],
+    { r, burn } = lowest(mu, f[0], f[1], Math.abs(f[2]), 0.1 * O[b].R, O[b].soi),
     s = Math.sign(f[2]),
-    far = Math.max(8 * a * (e - 1), ...by.filter((n) => O[n].par == b).map((n) => 2.4 * O[n].a)),
-    w = { e, a, s, mu: O[b].mu, far };
-  return { ...w, w: i[1] + near(o[1] - i[1], TAU) / 2 - (s * Math.PI) / 2, T: hyp(w, w.mu, far) };
+    // one half before the lowest point and one after it, which differ when the ship burned there
+    [x, y] = [f[0], f[1]].map((v) => ({ a: mu / (v * v), e: 1 + (r * v * v) / mu })),
+    [p, q] = [x, y].map((h) => s * Math.asin(1 / h.e)),
+    far = Math.max(8 * r, ...by.filter((n) => O[n].par == b).map((n) => 2.4 * O[n].a)),
+    w = i[1] + near(o[1] - i[1] - p - q, TAU) / 2 + p - (s * Math.PI) / 2;
+  return { s, w, mu, far, x, y, r, burn, T: hyp(x, mu, far), To: hyp(y, mu, far) };
 }
 // seconds from the lowest point of a hyperbola to the distance r, and the place on it t seconds after that point
 function hyp({ e, a }, mu, r) {
   const F = Math.acosh((r / a + 1) / e);
   return (e * Math.sinh(F) - F) * Math.sqrt(a ** 3 / mu);
 }
-function onPass({ e, a, s, w, mu }, t) {
+function onPass({ s, w, mu, x, y, ...one }, t) {
+  const { e, a } = x ? (t < 0 ? x : y) : one;
   const n = Math.sqrt(mu / a ** 3) * t;
   let F = Math.asinh(n / e);
   for (let i = 0; i < 30; i++) F -= (e * Math.sinh(F) - F - n) / (e * Math.cosh(F) - 1);
@@ -3759,8 +3774,8 @@ function phases(o, stops) {
     add("up", r.L, a, r);
     add("circ", a, r.G, r);
     const t = l.in ? l.in.t : r.way ? r.way.T + r.E - r.way.at : r.near ? r.near.T : 0;
-    add("trip", r.G + (r.after ? r.after.T : 0), r.E - t, r);
-    add(r.near ? "past" : "in", r.E - t, r.E + (r.near ? t : 0), r);
+    add("trip", r.G + (r.after ? r.after.To : 0), r.E - t, r);
+    add(r.near ? "past" : "in", r.E - t, r.E + (r.near ? r.near.To : 0), r);
     const e = r.dock - Y.dn;
     add("circ2", r.E, e, r);
     add("down", e, r.dock, r);
@@ -4594,7 +4609,7 @@ function why2(p) {
     X = l.X,
     Y = l.Y;
   if (p.k == "load") return X.own ? "the lander and the mother ship are together" : "the planned stop";
-  if (p.k == "past") return `on the recorded path, turned to fit`;
+  if (p.k == "past") return `on the recorded path, turned to fit${Math.abs(r.near.burn) >= 20 ? `, with the recorded burn of ${ms(Math.abs(r.near.burn))} at its lowest point, ${lowKm(r.near, Y.b)} above the ground` : ""}`;
   if (p.k == "in" && r.way) return `past ${list(l.tour.M.slice(1))}, all in place again. A simple picture: the ship passes them at a greater distance than it really does`;
   if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
   if (p.k == "in")
@@ -4646,6 +4661,7 @@ function why2(p) {
   }
   return "";
 }
+const lowKm = (n, b) => km(Math.round((n.r - O[b].R) / 1e3));
 const turnedBy = (a) => some(Math.round(Math.abs(a)), "degree");
 const round2 = (v) => {
   const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1);
@@ -5280,10 +5296,10 @@ function burnMore(r) {
   const z = r.o[0],
     W = z.l.tour;
   if (!W) return 0;
-  const { c, X } = z.l,
-    out = (G, E) => burn(X.b, c.rA, arcOf(c, G, E).out[0], c.anc);
-  return out(z.G, r.o[0].way ? r.o[0].way.at : z.E) - out(W.rec[0], W.rec[1]);
+  return toLeave(z.l, z.G, r.o[0].way ? r.o[0].way.at : z.E) - toLeave(z.l, W.rec[0], W.rec[1]);
 }
+// the burn that leaves the low orbit for the path from G to E, m/s
+const toLeave = ({ c, X }, G, E) => burn(X.b, c.rA, arcOf(c, G, E).out[0], c.anc);
 function nums() {
   const Q = K(),
     f = E("rfig");
@@ -5499,7 +5515,14 @@ function orbits() {
           ".",
       );
     if (R.legs.some((l) => l.tour)) {
-      const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean);
+      const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean),
+        l = R.legs.find((l) => l.tour),
+        [r] = RU.plan || [];
+      if (r && !l.tour.M) {
+        const v = r.o[0].l,
+          at = r.o.filter((q) => q.near).map((q) => `passed ${the(q.l.Y.b)} ${lowKm(q.near, q.l.Y.b)} above the ground${Math.abs(q.near.burn) >= 20 ? ` with a burn of ${ms(Math.abs(q.near.burn))} there` : ""}`);
+        say.push(`Your recorded flight ${list([`left the low orbit of ${the(v.X.b)} with a burn of ${ms(toLeave(v, ...l.tour.rec))}`, ...at])}.`);
+      }
       say.push(
         `What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
       );

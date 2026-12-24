@@ -31,6 +31,11 @@ function arc(a, b, g, e) {
 const low = (b) => O[b].R + Math.max(O[b].atm, 1e4) * 1.1,
   most = (b, v) => 2 * Math.asin(1 / (1 + (low(b) * v * v) / O[b].mu)),
   gap = (v, w, h) => Math.sqrt((v - w) ** 2 + v * w * (2 * Math.sin(h / 2)) ** 2);
+// Whether the recorded flight may burn at a slingshot. Without a burn no path past Eve and Duna reaches Jool for less than about 2,600 m/s
+// at Kerbin, and flying there straight costs 1,980.
+let BURN = false;
+// the burn that leaves a low orbit of Kerbin with the speed v far out
+const leave = (v) => Math.sqrt(v * v + (2 * O.Kerbin.mu) / 7e5) - Math.sqrt(O.Kerbin.mu / 7e5);
 // what does not fit at a slingshot: against a free one (no recording yet), or against the recorded one, turned as a whole
 function off(b, v, a, w, c, rec) {
   const d = wrap(c - a);
@@ -38,8 +43,13 @@ function off(b, v, a, w, c, rec) {
     const h = Math.abs(wrap(d - rec[2])) / 2;
     return gap(v, rec[0], h) + gap(w, rec[1], h);
   }
-  const s = Math.min(v, w);
-  return 3 * Math.abs(v - w) + 60 * s * Math.max(Math.abs(d) - most(b, s), 0) + (Math.abs(d) < 0.12 ? 300 : 0);
+  const s = Math.min(v, w),
+    bad = 60 * s * Math.max(Math.abs(d) - most(b, s), 0);
+  if (!BURN) return 3 * Math.abs(v - w) + bad + (Math.abs(d) < 0.12 ? 300 : 0);
+  // a burn at the lowest point, not nearer than 10 km above the air
+  const lo = O[b].R + Math.max(O[b].atm, 1e4) + 1e4,
+    p = lowest(O[b].mu, v, w, Math.abs(d), lo, O[b].soi);
+  return Math.abs(p.burn) + (p.r < lo * 1.0001 ? 60 * s * Math.max(0, Math.abs(d) - Math.asin(1 / (1 + (lo * v * v) / O[b].mu)) - Math.asin(1 / (1 + (lo * w * w) / O[b].mu))) : 0);
 }
 function price(q, t, rec) {
   let s = 0,
@@ -47,11 +57,11 @@ function price(q, t, rec) {
   for (let i = 0; i + 1 < q.length; i++) {
     if (t[i + 1] - t[i] < 40 * D) return 1e9;
     const m = arc(q[i], q[i + 1], t[i], t[i + 1]);
-    if (!i) s += rec ? Math.abs(m[0] - rec.dep) : m[0];
+    if (!i) s += rec ? Math.abs(m[0] - rec.dep) : BURN ? leave(m[0]) : m[0];
     else s += off(q[i], p[2], p[3], m[0], m[1], rec && rec.fly[i - 1]);
     p = m;
   }
-  return s + (rec ? Math.abs(p[2] - rec.arr) : 0.3 * p[2]);
+  return s + (rec ? Math.abs(p[2] - rec.arr) : (BURN ? 0.15 : 0.3) * p[2]);
 }
 function look(q, t) {
   const m = q.slice(1).map((b, i) => arc(q[i], b, t[i], t[i + 1]));
@@ -61,16 +71,19 @@ function look(q, t) {
     arr: m[m.length - 1][2],
   };
 }
-const polish = (f, t, w, hold = []) => {
+// f made as small as it gets from t on, moving one moment at a time, or two together (both), those in hold not at all
+const polish = (f, t, w, hold = [], both = false) => {
+  const go = t.flatMap((_, i) => [[i, i], ...(both ? t.map((_, j) => [i, j]).slice(i + 1) : [])]).filter((m) => !m.some((i) => hold.includes(i)));
   t = [...t];
   let p = f(t);
   for (let s = w; s > 60; s /= 2)
     for (let z = 0; z < 6; z++) {
       const was = p;
-      for (let i = 0; i < t.length; i++)
-        for (const d of hold.includes(i) ? [] : [-s, s]) {
+      for (const [i, j] of go)
+        for (const [a, b] of i == j ? [[-s, 0], [s, 0]] : [[-s, -s], [s, s], [-s, s], [s, -s]]) {
           const u = [...t];
-          u[i] += d;
+          u[i] += a;
+          u[j] += b;
           const v = f(u);
           if (v < p) {
             p = v;
@@ -107,9 +120,9 @@ function sweep(q, S, from, to, rec) {
         const z = g * a.n + k,
           v = a.x[2][z];
         if (v > 9e5) continue;
-        const own = i ? 0 : rec ? Math.abs(a.x[0][z] - rec.dep) : a.x[0][z];
+        const own = i ? 0 : rec ? Math.abs(a.x[0][z] - rec.dep) : BURN ? leave(a.x[0][z]) : a.x[0][z];
         if (i == S.length - 1) {
-          G[z] = own + (rec ? Math.abs(v - rec.arr) : 0.3 * v);
+          G[z] = own + (rec ? Math.abs(v - rec.arr) : (BURN ? 0.15 : 0.3) * v);
           continue;
         }
         const e = g + (a.lo + k * a.st) / 4,
@@ -174,8 +187,6 @@ function pick(L, at) {
 const deg = (a) => (a * 180) / Math.PI;
 // ---- slingshots past planets. moon: a moon of the planet at place `at` of the list, which the ship passes on its way out
 function planets(q, S, moon) {
-  const first = sweep(q, S, 0, 100 * YR, null).reduce((a, b) => (b.p < a.p ? b : a));
-  let r0 = first.t;
   const pass = (t, rec) => {
     if (!moon) return t;
     const m = O[moon.b];
@@ -185,12 +196,18 @@ function planets(q, S, moon) {
         T1 = 1 / (1 / m.T);
       t = [...t];
       t[moon.at] += (wrap(h.w + h.s * x.nu - ang(moon.b, t[moon.at] + x.t)) / TAU) * T1;
-      t = polish((t) => price(q, t, rec), t, D / 2, [moon.at]);
+      t = polish((t) => price(q, t, rec), t, rec ? D / 2 : 8 * D, [moon.at], !rec);
     }
     return t;
   };
-  r0 = pass(r0, null);
-  const rec = look(q, r0),
+  // the cheapest flight of 100 years, the way past the moon included
+  const r0 = sweep(q, S, 0, 100 * YR, null)
+      .sort((a, b) => a.p - b.p)
+      .slice(0, 20)
+      .map(({ t }) => pass(polish((t) => price(q, t, null), t, 32 * D, [], true), null))
+      .filter((t) => t.every((x) => x > 0))
+      .reduce((a, b) => (price(q, b, null) < price(q, a, null) ? b : a)),
+    rec = look(q, r0),
     L = sweep(q, S, r0[0] + 100 * D, r0[0] + SPAN + 15 * YR, rec).map(({ t }) => {
       t = pass(t, rec);
       const f = look(q, t).fly;
@@ -277,7 +294,7 @@ function moons(M) {
 }
 const TOURS = {
   "eve-duna": () => planets(["Kerbin", "Eve", "Duna"], [[80, 300, 4], [120, 480, 8]]),
-  "eve-duna-jool": () => planets(["Kerbin", "Eve", "Duna", "Jool"], [[80, 300, 4], [120, 480, 8], [500, 1700, 20]], { b: "Ike", at: 2 }),
+  "eve-duna-jool": () => (BURN = true) && planets(["Kerbin", "Eve", "Duna", "Jool"], [[80, 300, 4], [80, 480, 8], [500, 2100, 20]], { b: "Ike", at: 2 }),
   "jool-moons": () => moons(["Tylo", "Vall", "Laythe"]),
 };
 if (process.argv[2] == "--one") {

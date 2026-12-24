@@ -617,19 +617,23 @@ function arcOf(c, G, E) {
 // the pass by a planet. f: the recorded speeds in and out, and by how much the planet turned the ship. by: its moons that the
 // flight passes too, which have to be in the picture
 function passBy(b, f, i, o, by = []) {
-  const a = O[b].mu / ((f[0] + f[1]) / 2) ** 2,
-    e = 1 / Math.sin(Math.abs(f[2]) / 2),
+  const { mu } = O[b],
+    { r, burn } = lowest(mu, f[0], f[1], Math.abs(f[2]), 0.1 * O[b].R, O[b].soi),
     s = Math.sign(f[2]),
-    far = Math.max(8 * a * (e - 1), ...by.filter((n) => O[n].par == b).map((n) => 2.4 * O[n].a)),
-    w = { e, a, s, mu: O[b].mu, far };
-  return { ...w, w: i[1] + near(o[1] - i[1], TAU) / 2 - (s * Math.PI) / 2, T: hyp(w, w.mu, far) };
+    // one half before the lowest point and one after it, which differ when the ship burned there
+    [x, y] = [f[0], f[1]].map((v) => ({ a: mu / (v * v), e: 1 + (r * v * v) / mu })),
+    [p, q] = [x, y].map((h) => s * Math.asin(1 / h.e)),
+    far = Math.max(8 * r, ...by.filter((n) => O[n].par == b).map((n) => 2.4 * O[n].a)),
+    w = i[1] + near(o[1] - i[1] - p - q, TAU) / 2 + p - (s * Math.PI) / 2;
+  return { s, w, mu, far, x, y, r, burn, T: hyp(x, mu, far), To: hyp(y, mu, far) };
 }
 // seconds from the lowest point of a hyperbola to the distance r, and the place on it t seconds after that point
 function hyp({ e, a }, mu, r) {
   const F = Math.acosh((r / a + 1) / e);
   return (e * Math.sinh(F) - F) * Math.sqrt(a ** 3 / mu);
 }
-function onPass({ e, a, s, w, mu }, t) {
+function onPass({ s, w, mu, x, y, ...one }, t) {
+  const { e, a } = x ? (t < 0 ? x : y) : one;
   const n = Math.sqrt(mu / a ** 3) * t;
   let F = Math.asinh(n / e);
   for (let i = 0; i < 30; i++) F -= (e * Math.sinh(F) - F - n) / (e * Math.cosh(F) - 1);
@@ -780,8 +784,8 @@ function phases(o, stops) {
     add("up", r.L, a, r);
     add("circ", a, r.G, r);
     const t = l.in ? l.in.t : r.way ? r.way.T + r.E - r.way.at : r.near ? r.near.T : 0;
-    add("trip", r.G + (r.after ? r.after.T : 0), r.E - t, r);
-    add(r.near ? "past" : "in", r.E - t, r.E + (r.near ? t : 0), r);
+    add("trip", r.G + (r.after ? r.after.To : 0), r.E - t, r);
+    add(r.near ? "past" : "in", r.E - t, r.E + (r.near ? r.near.To : 0), r);
     const e = r.dock - Y.dn;
     add("circ2", r.E, e, r);
     add("down", e, r.dock, r);
