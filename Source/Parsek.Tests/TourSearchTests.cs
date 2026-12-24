@@ -375,6 +375,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ALaunchLostBySeconds_IsFlownADayLater()
+        {
+            // The pad is first put right after the time asked for, and the last turn of the orbits moves that to 18 s before it.
+            List<OrbitSegment> flown = TourForge.Fly(bodies, new[] { "Kerbin", "Moho" }, new[] { 7545.54 * Day, 7805.10 * Day });
+            TourPlan plan = Plan(flown, Ground("Kerbin", flown[0].startUT), Ground("Moho", flown[flown.Count - 1].endUT));
+            var search = new TourSearch(plan, bodies);
+            for (double asked = 7970.5305; asked < 7970.5335; asked += 10.0 / Day)
+            {
+                TourAim aim = search.Next(asked * Day, search.WaitSeconds(Year));
+                Assert.NotNull(aim);
+                Assert.InRange(aim.AnchorUT[0] - asked * Day, 0.0, 1.1 * Day);
+            }
+        }
+
+        [Fact]
         public void ASpanThatBeginsInTheParkingOrbit_LeavesOutOnlyTheLapsItPlays()
         {
             List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);

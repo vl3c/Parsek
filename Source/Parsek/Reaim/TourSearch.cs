@@ -352,6 +352,15 @@ namespace Parsek.Reaim
                     (double[])times.Clone(), bent == 0 ? hinges : aimer.ChooseHinges(times, everyArcBends: true)))
                     if ((aim = part) == null)
                         yield return null;
+            if (aim != null && aim.AnchorUT[0] < fromUT && held[0])
+            {
+                // Its ground came right a few seconds too early: the next day of the first piece.
+                times = (double[])aim.AnchorUT.Clone();
+                times[0] += ToTies(0, times[0], aim.TurnDeg[0], fromUT + 1.0);
+                foreach (TourAim part in OntoTheGround(times, aim.Hinge))
+                    if ((aim = part) == null)
+                        yield return null;
+            }
             if (aim == null || aim.AnchorUT[0] < fromUT)
                 yield break;
             for (int i = 0; i < n; i++)
