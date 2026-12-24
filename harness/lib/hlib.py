@@ -395,6 +395,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # the flight's start. No RP. Consumer:
                                         # LCO-1-dres-low-capture-orbit-loop.
                                         "low-capture-orbit",
+                                        # moho-direct-landing: ONE committed recording,
+                                        # the real flight of `moho-orbit-recorded` up to
+                                        # its last coast at Moho, then a computed descent
+                                        # to the ground the Moho 2 lander stands on.
+                                        # `--filter InjectMohoDirectLanding`; the injector
+                                        # refuses a target save past the flight's start.
+                                        # No RP. Consumer: V3M-moho-landing-loop.
+                                        "moho-direct-landing",
                                         # rewind-readback: a crewless two-slot
                                         # rewindable tree (both slots
                                         # Destroyed, slot 1 an open Unfinished

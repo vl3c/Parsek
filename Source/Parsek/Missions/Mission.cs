@@ -78,32 +78,12 @@ namespace Parsek
         // the transporter, not the station it docked to. Null = hide nothing.
         public Dictionary<string, HashSet<uint>> RouteHiddenPartPidsByRecordingId;
 
-        // Route-owned backing missions only (never saved): the orbital station a supply route
-        // starts docked at (a Stop start or a mid-tree docked origin), and the recorded undock
-        // that starts its loop. The loop-unit build reads that station against the orbit it was
-        // on at the undock (StationOriginLock), so the route pauses while it is moved off it.
-        // 0 / null / NaN = the route does not start at an orbital station.
-        public uint RouteOriginStationPid;
-        public string RouteOriginStationGuid;
-        public double RouteOriginUndockUT = double.NaN;
-
-        // Route-owned backing missions only (never saved): the orbital station a supply route is
-        // locked to, its destination (RouteBackingMission.ResolveDestinationStation), and the
-        // recorded dock with it that is the route's meeting. The loop-unit build then counts only
-        // that station as the mission's rendezvous (MissionPeriodicity.ExtractConstraints with a
-        // StationLockFocus) and locks its timing to it (StationPhaseLock.Apply), so the route is
-        // timed to the destination and holds while it is moved. 0 / null / NaN = no destination
-        // station (today's rule).
-        public uint RouteDestinationStationPid;
-        public string RouteDestinationStationGuid;
-        public double RouteDestinationDockUT = double.NaN;
-
-        // Route-owned backing missions only (never saved): the recorded dock at which a round trip
-        // comes back to its start station after the destination
-        // (RouteBackingMission.ResolveReturnDockUT). The station ladder keeps the start station in
-        // place there too on a run flown as recorded or with changed laps (lock plan 5.4).
-        // NaN = the route does not come back to its start station.
-        public double RouteReturnDockUT = double.NaN;
+        // Route-owned backing missions only (never saved): the stations the route knows from its
+        // cargo (RouteBackingMission.KnownTripFor). The loop-unit build takes its stations from the
+        // trip it reads from the recording and from this one only when that cannot be read
+        // (TripTiming.Deciding); the identity a station is followed by is this one's. Null = the
+        // route meets no orbital station.
+        public MissionTrip KnownTrip;
 
         // Route-owned backing missions only (never saved): the base of the route's station ladder
         // chain (docs/dev/plans/plan-route-destination-lock.md 4.6 item 4), copied from the route
@@ -151,11 +131,11 @@ namespace Parsek
         public bool RouteGoesBack;
         public StationLadderStay RouteLadderStay;
 
-        // Route-owned backing missions only (never saved): the one other station the route flies on
-        // to after its destination, and its recorded dock there (Logistics/RouteStayCuts, only
-        // while StationLadder.NextStationWaitsEnabled). Every launch then waits docked at the
-        // destination (RouteLadderStay) until that station lines up. Unset for every other route.
-        public StationLockFocus RouteNextStation;
+        // Route-owned backing missions only (never saved): the recorded dock at the station the run flies
+        // on to. Every launch waits docked at the destination (RouteLadderStay) until that station lines
+        // up (Logistics/RouteStayCuts, only while StationLadder.NextStationWaitsEnabled). NaN = the run
+        // flies on as recorded.
+        public double RouteNextDockUT = double.NaN;
 
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and

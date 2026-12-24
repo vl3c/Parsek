@@ -225,7 +225,7 @@ namespace Parsek.Reaim
                 return ReasonDescentTrigger;
             if (!endsOnTheGround && AnyCutEndsAfter(i.LoiterCutEndUTs, arr))
                 return ReasonCutAtTarget;
-            if (!HasRoomForATargetDay(i))
+            if (!HasRoomForATargetDay(i) && !(i.TargetRotationPeriodSeconds > LandingTurnHold.SlowTargetDaySeconds))
                 return ReasonNoRoom;
 
             if (i.ConstrainedMoonCount > 0

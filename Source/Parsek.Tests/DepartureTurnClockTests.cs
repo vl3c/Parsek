@@ -1238,15 +1238,15 @@ namespace Parsek.Tests
             }
         }
 
-        // catches: HasLaunchStation not read from the mission (a supply route that starts docked at a station).
+        // catches: HasLaunchStation not read from the mission's trip (a supply route that starts docked at a station).
         [Fact]
         public void TheBuilder_ARouteStartingAtAStation_DeclinesLaunchStation()
         {
             GhostPlaybackLogic.LoopUnit unit = BuildDunaDirect(out string line, prepare: (mission, tree) =>
             {
                 mission.Id += StationLoopCancel.RouteBackingIdSuffix;
-                mission.RouteOriginStationPid = 77u;
-                mission.RouteOriginUndockUT = 4653600.0;
+                mission.KnownTrip = MissionTripTestSupport.Trip(77u, 4653600.0);
+                MissionTripTestSupport.MakeUnreadable(tree);
             });
             AssertKeepsTodaysDeparture(unit, line, OrbitDepartureTurn.ReasonLaunchStation, "");
         }

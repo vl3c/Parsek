@@ -1,0 +1,172 @@
+# V3M-moho-landing-loop - a looped flight that lands straight on Moho, with no orbit there first. Moho turns once in 14
+# Kerbin days, so the ship never waits at the edge of Moho's space for its landing place: the recorded way in is turned
+# about Moho's axis until it ends there (docs/parsek-missions-design.md, "Turned way in"). NOT YET FLOWN.
+#
+# THE HOST. Preset `moho-direct-landing` (Source/Parsek.Tests/Generators/MohoDirectLandingFixture.cs) injects one
+# committed recording into `pad-runway-pair` (sandbox, save UT 25.26): the real flight of `moho-orbit-recorded` up to its
+# last coast at Moho, then a computed 600 s braking descent to the ground the Moho 2 lander stands on, and 60 s there. No
+# committed flight can prove it: the one recorded Moho landing drops a stage that leaves Moho, and its turn is declined.
+# The flight lies at its own UTs, so the lane jumps past its end first: to 4,350,000, because the two launches after an
+# earlier switch-on are both of the first kind.
+#
+# WHAT IT PROVES, on two launches running (one of each kind of way in):
+#   - the build turns the landing (`landing turn ELIGIBLE`), on the true windows, and reserves no launches for a wait;
+#   - launch 0, `way=turned-way-in`: the path round the Sun ends where the turned way in begins, so Moho's edge is crossed
+#     without a jump;
+#   - launch 1, `way=turned-way-in-edge-jump`: such a path would pass through Moho (`why=not-inbound`), so the path ends
+#     elsewhere on the edge and the ship steps to the way in, 1.580 spheres of Moho. By design; the step is read by size;
+#   - both: no wait at the edge, and beside the ship from its last coast into the recorded descent, which is drawn over
+#     the ground: a coast turned by a wrong angle is a jump of hundreds of km there (forbidden: `drone follow target
+#     jumped kind=SameBody`). Launch 0 is watched down to the ground.
+# WHAT IT DOES NOT PROVE: Kerbin's edge (tracers off there; V11A reads it on the same flight), a real pilot's descent, the
+# Tracking Station.
+#
+# THE ONE ALLOWED ANOMALY. The step of launch 1 is 15,240 km between two frames of the flight view, which positions ghosts
+# at any warp while the map is open. Its teleport check allows 1,000 km at 50x, so it raises `loop-seam-teleport` once,
+# at that edge. The token carries no `maxCount` (an operator arms one, off a green run); a forbidden pattern instead reds a
+# raise of any other size or at any other body, so launch 0 may raise none. The map raises nothing: its icon check leaves
+# out a change of body and its crossing census only reports.
+#
+# STOPS, live UT (MohoLandingLaneTests recomputes each from the unit the real builder makes of the preset, flies the
+# edges past the crossing census and the teleport check, and runs the patterns over the code's own lines):
+#                             launch 0      launch 1
+#   way in turned by, deg      -63.516        84.753
+#   launch                    6217795.7     9135696.2
+#   leaves Kerbin's space     6270894.5     9189240.8
+#   enters Moho's space       8717044.0    11635390.4   no wait
+#   leaves its last coast     8719945.4    11638291.8
+#   touchdown                 8720545.4    11638891.8
+# The recorded flight burns for 14 s between its two last coasts; that is one frame at 1000x and would read as a blink of
+# the map line, so it is crossed at 50x (V3L2 does the same).
+#
+# FAST-LANE CHECKLIST (harness/README.md): 1 no host has the shape. 2 every wait is a WarpToUT to a named instant. 3 each
+# slow stretch covers one event, 70 wall seconds beside the ship in all. 4, 5, 10 no mission flown. 6 retry "none",
+# deterministic. 7 one recording. 8 expected wall about 400 s. 9 flight_efficiency.py owed after the first green flight.
+
+schema = 1
+id = "V3M-moho-landing-loop"
+tier = "operator"
+description = "Loops a flight that lands straight on Moho (preset moho-direct-landing): on two launches running the way in is turned to the recorded landing place and nothing waits at Moho's edge, which launch 0 crosses without a jump and launch 1 with the one step it is built with; a far watch from the last coast to the ground"
+instanceProfile = "stock-minimal"
+tags = ["V3M", "reaim", "landing-turn", "loop-playback", "interplanetary", "moho", "map-render", "scene-map", "far-watch", "synthetic", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "moho-direct-landing"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Past the recorded flight's end, so far that the next two launches are one of each kind (header).
+  { cmd = "TimeJump", args = { ut = "4350000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionConfig", args = { tree = "tree-mohodirectlanding000000000000v3m", loop = "true" }, label = "mc", expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "tree-mohodirectlanding000000000000v3m" }, expect = "OK", budget = 300 },
+  # Launch 0, past its departure with the tracers off.
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+243085}", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  # The coast round the Sun, then Moho's edge at 50x, 300 s to each side.
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2488934}", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2489534}", maxRate = "50" }, expect = "OK", budget = 120 },
+  # The way in: the 14 s burn between its two last coasts at 50x.
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2491478}", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2491598}", maxRate = "50" }, expect = "OK", budget = 60 },
+  # 60 s before it leaves the last coast; beside the ship from there to the ground.
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2492075}", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "tree-mohodirectlanding000000000000v3m", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2492195}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2492615}", maxRate = "50" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2492765}", maxRate = "10" }, expect = "OK", budget = 240 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  # Launch 1, the same with the edge it steps over.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+3161432}", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+5407280}", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+5407880}", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+5409825}", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+5409945}", maxRate = "50" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+5410422}", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "tree-mohodirectlanding000000000000v3m", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+5410542}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["moho", "kerbin", "scene-flight", "scene-map", "sandbox"]
+
+[expectations]
+# Launch 1's step at Moho's edge, by design (header).
+allowedAnomalies = ["loop-seam-teleport"]
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=tree-mohodirectlanding000000000000v3m loop=True [^\\r\\n]*unitBuilt=True ",
+  "startloopplayback initiated: mission='[^']*' tree=tree-mohodirectlanding000000000000v3m relaunchUt=62177(9[4-7])\\.",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Moho via Sun; ",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' Kerbin->Moho flies the TRUE WINDOWS: every 2918346\\.38[0-9]*s",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Moho\\)",
+  # No wait on either launch, and which way in each flies.
+  "\\[Reaim\\] landing place: member=mohodirectlanding000000000000v3m window=0 way=turned-way-in psi=-63\\.5[12][0-9] wait=0\\.0 aimCost=228[0-9]{2}\\.[0-9] corner=41\\.[67]",
+  "\\[Reaim\\] landing place: member=mohodirectlanding000000000000v3m window=1 way=turned-way-in-edge-jump psi=84\\.75[0-9] wait=0\\.0 aimCost=160[0-9]{2}\\.[0-9] corner=103\\.[678] why=not-inbound",
+  "seam-crossing pid=\\d+ recId=mohodirectlanding000000000000v3m cycle=[uo]0 from=Sun to=Moho verdict=clean ratio=0\\.00[0-4][0-9] [^\\r\\n]*readAt=frame reaimed=true",
+  "seam-crossing pid=\\d+ recId=mohodirectlanding000000000000v3m cycle=[uo]1 from=Sun to=Moho verdict=jump ratio=1\\.5(79|80)[0-9] [^\\r\\n]*readAt=frame reaimed=true",
+  "seam-endpoint summary evaluated=[1-9][0-9]* outsideSoi=0",
+  # Beside the ship, down to the ground.
+  "\\[FarWatch\\] follow body=Moho recordingBody=Moho match=True rec=#[0-9]+",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused",
+  "warptout refused",
+  "landing cadence RESERVED",
+  "landing turn not eligible reason=",
+  "landing turn declined: member=",
+  "landing place: [^\\r\\n]* way=(edge-wait|turned-way-in-centre-leg|turned-way-in-recorded-leg) ",
+  "landing place: [^\\r\\n]* wait=(?!0\\.0 )",
+  "reaim window fell back faithful",
+  "FORCED FAITHFUL",
+  "departure turn declined: member=",
+  "from=Sun to=Moho verdict=unmeasured",
+  "cycle=[uo]0 from=Sun to=Moho verdict=jump",
+  "cycle=[uo]1 from=Sun to=Moho verdict=clean",
+  "from=Sun to=Moho verdict=jump ratio=(?!1\\.5(79|80))",
+  "reason=loop-seam-teleport (?!member=[0-9]+ seg=[0-9]+->[0-9]+ body=Moho jump=152[0-9]{5}m )",
+  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
+  "seam-endpoint summary evaluated=[0-9]+ outsideSoi=[1-9]",
+  "maxGhostDevM=[0-9]{5,}",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
