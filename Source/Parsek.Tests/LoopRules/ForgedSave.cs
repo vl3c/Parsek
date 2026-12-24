@@ -136,6 +136,7 @@ namespace Parsek.Tests.LoopRules
         {
             ConfigNode v = FixtureCorpus.LoadTextNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), StationDonorSave, "persistent.sfs"))
                 .GetNode("GAME").GetNode("FLIGHTSTATE").GetNodes("VESSEL").Single(n => n.GetValue("name") == StationDonor);
+            if (s.OnGround) throw new NotSupportedException("a base in a save: a forged landing knows no terrain height for it to stand at");
             OrbitSegment o = s.Conic.ToSegment(s.Body, ut, ut);
             v.SetValue("pid", s.LaunchGuid);
             v.SetValue("persistentId", s.Pid.ToString(IC));
