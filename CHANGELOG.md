@@ -26,8 +26,8 @@ Not released yet.
   From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
 - **Looped flights to and from a moon of a moon, such as Tal of the Outer Planets Mod,** now meet
   what they fly to and do not jump on the way. (OPM-MOON-OF-A-MOON-NOT-TIMED)
-- **Minor Planets Expansion works with replays, loops and supply routes.** Replayed ships no longer
-  vanish near its smallest planets and moons. (PLANET-MOD-SUPPORT-PRIORITY)
+- **Minor Planets Expansion works with replays, loops and supply routes,** at all 15 of its planets
+  and moons. (PLANET-MOD-SUPPORT-PRIORITY)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -343,6 +343,12 @@ Not released yet.
   before the dock. (ROUTE-RETURN-TO-START-STATION-OLD-PHASE)
 - **The map icon of a looped ship beside a station now stays with the ship,** no longer up to
   1,400 km away. (LOOP-MAP-MARKER-OFF-BESIDE-A-STATION)
+- **The map icon of a loop or route ship on its way to a moon or planet now stays on the ship,**
+  not on the path it was recorded on. (MAP-MARKER-OFF-THE-AIMED-COAST)
+- **A ghost's map icon and line no longer vanish for a moment where a burn ends** and its orbit
+  begins. (GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END)
+- **A ghost that leaves a tiny moon at high speed no longer jumps far away** until it is out of that
+  moon's space. (GHOST-FAST-ESCAPE-FROM-A-TINY-MOON)
 - **Watching a looped ship from afar now follows it through its waits,** at a planet's edge and
   while it circles toward a station. (FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT)
 - **A loop that docks with a station from its own flight now docks at the real one,** not 5 to 32 km
@@ -483,9 +489,17 @@ Not released yet.
   it,** and not an old ship that comes back at the end of its flight. (X2-G2)
 - **Sending science from a lab counts as a real visit,** so a rewind no longer pays it twice.
   (S3-G1)
+- **After two rewinds a reward is counted once and never taken back by mistake,** also when the
+  second one goes to a launch from before the first.
 
 ### Rewind
 
+- **The fee a contract pack charges for accepting a contract is held back once after a rewind,**
+  not twice, and the Timeline names it. (MOD-CONTRACT-ACCEPT-FEE-NOT-HELD-BACK)
+- **DMagic's own figure for asteroid science goes with the flight that earned it** after a rewind
+  or a Re-Fly. (DMAGIC-ASTEROID-CORRECTION-UNTAGGED)
+- **A building level you bought later comes back after a rewind** also with a mod that changes how
+  many levels buildings have, such as CustomBarnKit.
 - **A ship lost under time warp at the Space Center stays lost** after a later rewind.
   (SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED)
 - **A mod you installed after a launch now works after you rewind to that launch,** or re-fly it,

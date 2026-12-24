@@ -16681,7 +16681,8 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 184 -> 196 (2026-12-22) when the other-level-count skip landed above it.
         # The raise site itself is unchanged.
         # 196 -> 197 (2026-12-23) with main's own level cap beside it.
-        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:197",
+        # 197 -> 202 (2026-12-24) when the building's own level count landed above it.
+        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:202",
                       self.raised.get("ledger-vs-truth", []))
         # The LedgerTrace `resource` argument is also hyphenated on two call sites;
         # positional resolution must not mistake it for a reason.
@@ -16721,7 +16722,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:893"),
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:905"),
              ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3042")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "

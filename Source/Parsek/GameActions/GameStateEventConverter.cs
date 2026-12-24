@@ -791,12 +791,15 @@ namespace Parsek
                 clamped = true;
             }
 
+            int levelIndex, levelCount;
+            ReadOwnFacilityLevel(evt.detail, out levelIndex, out levelCount);
+
             ParsekLog.Verbose(Tag,
                 $"ConvertFacilityUpgraded: facility='{evt.key}' " +
                 $"valueBefore={evt.valueBefore.ToString("R", IC)} " +
                 $"valueAfter={evt.valueAfter.ToString("R", IC)} " +
                 $"toLevel={toLevel.ToString(IC)} clamped={clamped.ToString(IC)} " +
-                $"cost={cost.ToString("R", IC)}");
+                $"cost={cost.ToString("R", IC)} levels={levelCount.ToString(IC)}");
 
             return new GameAction
             {
@@ -805,8 +808,20 @@ namespace Parsek
                 RecordingId = recordingId,
                 FacilityId = evt.key,
                 ToLevel = toLevel,
+                FacilityLevelIndex = levelIndex,
+                FacilityLevelCount = levelCount,
                 FacilityCost = cost
             };
+        }
+
+        /// <summary>The level the recorder named on a building with its own number of levels
+        /// (<see cref="StockFacilityLevels.BuildOwnLevelDetail"/>), else 0 and 0.</summary>
+        private static void ReadOwnFacilityLevel(string detail, out int levelIndex, out int levelCount)
+        {
+            StockFacilityLevels.TryParseOwnLevel(
+                ExtractDetail(detail, StockFacilityLevels.OwnLevelIndexKey),
+                ExtractDetail(detail, StockFacilityLevels.OwnLevelCountKey),
+                out levelIndex, out levelCount);
         }
 
         /// <summary>
@@ -837,11 +852,14 @@ namespace Parsek
             if (toLevel < 1)
                 toLevel = 1;
 
+            int levelIndex, levelCount;
+            ReadOwnFacilityLevel(evt.detail, out levelIndex, out levelCount);
+
             ParsekLog.Verbose(Tag,
                 $"ConvertFacilityDowngraded: facility='{evt.key}' " +
                 $"valueBefore={evt.valueBefore.ToString("R", IC)} " +
                 $"valueAfter={evt.valueAfter.ToString("R", IC)} " +
-                $"toLevel={toLevel.ToString(IC)} cost={cost.ToString("R", IC)}");
+                $"toLevel={toLevel.ToString(IC)} cost={cost.ToString("R", IC)} levels={levelCount.ToString(IC)}");
 
             return new GameAction
             {
@@ -850,6 +868,8 @@ namespace Parsek
                 RecordingId = recordingId,
                 FacilityId = evt.key,
                 ToLevel = toLevel,
+                FacilityLevelIndex = levelIndex,
+                FacilityLevelCount = levelCount,
                 FacilityCost = cost,
                 FacilityDowngrade = true
             };
@@ -936,6 +956,7 @@ namespace Parsek
         {
             double deadlineUT = double.NaN;
             float advanceFunds = 0f;
+            float acceptFee = 0f;
             float fundsPenalty = 0f;
             float repPenalty = 0f;
             long stockContractId = 0;
@@ -981,6 +1002,10 @@ namespace Parsek
             if (advanceStr != null)
                 float.TryParse(advanceStr, NumberStyles.Float, IC, out advanceFunds);
 
+            string feeStr = ExtractDetail(evt.detail, GameStateRecorder.AcceptFeeDetailKey);
+            if (feeStr != null)
+                float.TryParse(feeStr, NumberStyles.Float, IC, out acceptFee);
+
             string failFundsStr = ExtractDetail(evt.detail, "failFunds");
             if (failFundsStr != null)
                 float.TryParse(failFundsStr, NumberStyles.Float, IC, out fundsPenalty);
@@ -1015,6 +1040,7 @@ namespace Parsek
                 $"contractId='{evt.key}' title='{title}' type='{contractType ?? ""}' " +
                 $"typeSource={typeSource} deadlineAbsUT={deadlineUT.ToString("R", IC)} " +
                 $"deadlineSource={deadlineSource} advance={advanceFunds} " +
+                (acceptFee > 0f ? $"fee={acceptFee.ToString("R", IC)} " : "") +
                 $"failFunds={fundsPenalty} failRep={repPenalty} stockContractId={stockContractId.ToString(IC)} " +
                 $"goal={goalKey ?? "(none)"}");
 
@@ -1028,6 +1054,7 @@ namespace Parsek
                 ContractType = contractType,
                 DeadlineUT = deadlineUT,
                 AdvanceFunds = advanceFunds,
+                AcceptFeeCharged = acceptFee,
                 FundsPenalty = fundsPenalty,
                 RepPenalty = repPenalty,
                 ContractStockId = stockContractId,

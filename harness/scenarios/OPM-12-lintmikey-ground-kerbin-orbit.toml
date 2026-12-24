@@ -2,7 +2,7 @@ schema = 1
 id = "OPM-12-lintmikey-ground-kerbin-orbit"
 # =====================================================================================
 # MINOR PLANETS: A LOOPED FLIGHT FROM THE GROUND OF LINT MIKEY, A PLANET 1.1 KM ACROSS, TO AN ORBIT OF KERBIN, BOTH EDGES ON
-# THREE LAUNCHES (TODO SHIPS-VANISH-NEAR-VERY-LIGHT-BODIES).
+# THREE LAUNCHES (TODO GHOST-FAST-ESCAPE-FROM-A-TINY-MOON).
 # AUTHORED 2026-12-24, NOT FLOWN YET.
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet from the ground, one launch per true window. Lint Mikey is the

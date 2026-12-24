@@ -2,7 +2,7 @@ schema = 1
 id = "OPM-10-kerbin-edas-landing"
 # =====================================================================================
 # MINOR PLANETS: A LOOPED LANDING ON EDAS, A PLANET 4 KM ACROSS, MEETS IT ON THREE LAUNCHES (TODO
-# SHIPS-VANISH-NEAR-VERY-LIGHT-BODIES).
+# GHOST-FAST-ESCAPE-FROM-A-TINY-MOON).
 # AUTHORED 2026-12-24, NOT FLOWN YET. FLY IT FIRST of the lanes of Minor Planets Expansion: it reads the numbers.
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet, one launch per true window, aimed at the planet, down at
