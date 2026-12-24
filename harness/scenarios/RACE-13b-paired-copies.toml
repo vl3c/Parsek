@@ -3,7 +3,7 @@ id = "RACE-13b-paired-copies"
 tier = "operator"
 # =====================================================================================
 # TWO GAMES RUN AT ONCE ON ONE SHARED FOLDER: BOB'S HALF
-# (multiplayer T-34). AUTHORED 2026-12-24, NEVER FLOWN. RACE-13a's header says what the pair proves, how it is
+# (multiplayer T-34). LIVE-PROVEN 2026-12-24 (2026-12-24_0555, first flight, 104 s). RACE-13a's header says what the pair proves, how it is
 # started, what its barriers mean and how to read a red one; this half differs in two things alone. Bob joins
 # the race that Ana's half made, after the barrier `created`, and takes in what is there before he shares
 # anything himself (`reason=first-import`).

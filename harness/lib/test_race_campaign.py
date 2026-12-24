@@ -21,8 +21,14 @@ import hlib  # noqa: E402
 import racecampaign as rc  # noqa: E402
 
 FIRST, EARLIER, FLYBY = "RCA-1-first-orbit", "RCB-1-earlier-orbit", "RCA-2-mun-flyby"
+LATER, ORBIT, SCIENCE, LANDING, LAST = (
+    "RCB-2-later-mun-flyby", "RCA-3-mun-orbit", "RCA-4-mun-science", "RCA-5-mun-landing",
+    "RCB-5-last-look")
 CS4, CS4B, CS5 = ("CS-4-career-orbit-return", "CS-4b-career-tracking-station",
                   "CS-5-career-mun-flyby")
+CS6, CS6B, CS6C, CS7 = ("CS-6-career-mun-orbit", "CS-6b-career-astronaut-complex",
+                        "CS-6c-career-mun-science", "CS-7-career-mun-landing")
+STAGES = (CS4, CS4B, CS5, CS6, CS6B, CS6C, CS7)
 UNFLOWN = "AUTHORED 2026-12-23, NEVER FLOWN"
 
 
@@ -31,7 +37,7 @@ def _table():
 
 
 def _cs():
-    return {i: tool._load("scenarios", i + ".toml") for i in (CS4, CS4B, CS5)}
+    return {i: tool._load("scenarios", i + ".toml") for i in STAGES}
 
 
 def _build(table=None, specs=None):
@@ -39,8 +45,10 @@ def _build(table=None, specs=None):
     specs = specs or _cs()
     schedule = rc.parse_schedule(table or _table(), specs)
     views = rc.board_views(schedule)
-    return schedule, views, {l.lane_id: rc.build_lane(schedule, l, views[l.lane_id], specs)
-                             for l in schedule.lanes}
+    counts = rc.recording_counts(schedule, specs, tool.host_counts(_cs()))
+    return schedule, views, {
+        l.lane_id: rc.build_lane(schedule, l, views[l.lane_id], specs, counts[l.lane_id])
+        for l in schedule.lanes}
 
 
 def _patterns(spec, key="required"):
@@ -77,9 +85,10 @@ class CommittedFilesTests(unittest.TestCase):
     def test_the_ladder_flies_them_in_turn(self):
         files = tool.generated("race-mun")
         ladder = campaign.parse_ladder(tomllib.loads(files["campaigns/race-mun.toml"]), _build()[2])
-        self.assertEqual({FIRST: "", EARLIER: FIRST, FLYBY: EARLIER},
+        lanes = [l["id"] for l in _table()["lane"]]
+        self.assertEqual(dict(zip(lanes, [""] + lanes)),
                          {s.spec_id: s.race_from for s in ladder.stages()})
-        self.assertEqual([("ana", [FIRST, FLYBY]), ("bob", [EARLIER])],
+        self.assertEqual([("ana", lanes[0::2]), ("bob", lanes[1::2])],
                          [(c.name, [s.spec_id for s in c.stages]) for c in ladder.chains])
         self.assertEqual(("CS Mun Flyby",), ladder.stage(FLYBY).carry_craft)
 
@@ -90,14 +99,15 @@ class FromTheCsSpecsTests(unittest.TestCase):
     def test_a_pin_or_a_step_that_moves_moves_the_lane(self):
         before = _build()[2]
         specs = _cs()
-        _patterns(specs[CS4])[0] += "MOVED"
+        self.assertIn("TechResearched", _patterns(specs[CS4])[2])
+        _patterns(specs[CS4])[2] += "MOVED"
         specs[CS4]["expectations"]["recordings"]["count"] = {"min": 9, "max": 9}
         specs[CS5]["driver"]["missionParams"]["ascentTimeoutSeconds"] = 1
         table = _table()
         table["lane"][1].update(status=UNFLOWN, countSlack=1)
         after = _build(table, specs)[2]
         for lane_id, count in ((FIRST, {"min": 9, "max": 9}), (EARLIER, {"min": 8, "max": 10})):
-            self.assertIn(_patterns(specs[CS4])[0], _patterns(after[lane_id]))
+            self.assertIn(_patterns(specs[CS4])[2], _patterns(after[lane_id]))
             self.assertEqual(count,
                              after[lane_id]["expectations"]["recordings"]["count"])
             self.assertNotEqual(before[lane_id], after[lane_id])
@@ -120,6 +130,52 @@ class FromTheCsSpecsTests(unittest.TestCase):
                         next(i for i, s in enumerate(steps) if s.get("cmd") == "GoToEditor"))
         self.assertEqual(1, sum(1 for s in steps if s.get("cmd") == "SaveGame"))
 
+    def test_a_count_is_what_the_stages_add_to_the_lane_before(self):
+        hosts = tool.host_counts(_cs())
+        self.assertEqual((1, 7), (hosts[CS4], hosts[CS5]))
+        own = {i: s["expectations"]["recordings"]["count"] for i, s in _cs().items()}
+        lanes = {i: s["expectations"]["recordings"]["count"] for i, s in _build()[2].items()}
+        self.assertEqual(own[CS5], lanes[FLYBY])
+        for side in ("min", "max"):
+            self.assertEqual(lanes[FLYBY][side] + own[CS6][side] - hosts[CS6], lanes[ORBIT][side])
+            self.assertEqual(lanes[ORBIT][side] + own[CS6C][side] - hosts[CS6C],
+                             lanes[SCIENCE][side])
+        self.assertEqual(lanes["RCB-4-mun-science"], lanes[LAST])
+
+    def test_the_last_turn_only_looks(self):
+        spec = _build()[2][LAST]
+        self.assertEqual("seam", spec["driver"]["kind"])
+        self.assertFalse(hlib.spec_expects_live_recording(spec))
+        self.assertTrue(all(hlib.spec_expects_live_recording(s)
+                            for i, s in _build()[2].items() if i != LAST))
+        self.assertEqual(["LoadGame", "SetSetting", "SetSetting", "RaceCommand",
+                          "ListHandles", "ListHandles", "MissionMark", "RaceCommand", "SaveGame",
+                          "FlushAndQuit"], [s["cmd"] for s in spec["driver"]["steps"]])
+        self.assertEqual(["rcb5-synced"], spec["expectations"]["race"]["board"]["readings"])
+        self.assertTrue(all("Race" in p or "listhandles" in p or "racecommand" in p
+                            for p in _patterns(spec)))
+
+    def test_a_splashdown_is_free_in_a_later_flight_and_the_first_science_too(self):
+        lanes = _build()[2]
+        for lane_id in (ORBIT, SCIENCE, LANDING):
+            self.assertFalse(any("Kerbin/Splashdown" in p
+                                 for p in _patterns(lanes[lane_id], "forbidden")), lane_id)
+        self.assertTrue(any("Kerbin/Splashdown" in p for p in _patterns(_cs()[CS6], "forbidden")))
+        exact = "observedAfter=science=5\\.5"
+        self.assertTrue(any(exact in p for p in _patterns(_cs()[CS6B])))
+        left = [p for p in _patterns(lanes[SCIENCE]) if "target=advRocketry" in p]
+        self.assertEqual([True], [p.endswith("observedAfter=science=[0-9.]+") for p in left])
+        self.assertTrue(any("science=18\\.5" in p for p in _patterns(lanes[FIRST])))
+
+    def test_a_wet_landing_after_an_earlier_one_is_no_defect_at_another_site(self):
+        lanes = _build()[2]
+        wet = "recover pressed pid=1 vessel=CS Mun Flyby situation=SPLASHED "
+        for lane_id, passes in ((FLYBY, False), (LATER, True)):
+            landing = [p for p in _patterns(lanes[lane_id]) if "recover pressed" in p]
+            self.assertEqual(1, len(landing))
+            self.assertEqual(passes, bool(re.search(landing[0], wet)), lane_id)
+            self.assertTrue(re.search(landing[0], wet.replace("SPLASHED", "LANDED")))
+
     def test_the_launch_day_is_an_exact_warp_right_before_the_flight(self):
         for lane_id, ut in ((FIRST, "43560"), (EARLIER, "21960"), (FLYBY, "87800")):
             steps = _build()[2][lane_id]["driver"]["steps"]
@@ -129,7 +185,7 @@ class FromTheCsSpecsTests(unittest.TestCase):
 
     def test_only_a_lane_that_has_not_flown_leaves_the_batch_split_open(self):
         table = _table()
-        for lane in table["lane"][1:]:
+        for lane in table["lane"][1:3]:
             lane["status"] = UNFLOWN
         lanes = _build(table)[2]
         batch = {i: [p for p in _patterns(s) if "BATCH_COMPLETE" in p] for i, s in lanes.items()}
@@ -163,6 +219,12 @@ class BoardTests(unittest.TestCase):
                          {(r, had.name, has.name) for r, had, has in flyby.synced_changes})
         self.assertEqual({"ReachedSpace": "Bob", "Kerbin/Orbit": "Bob", "Mun/Flyby": "Ana"},
                          self._held(flyby.shared))
+        # Bob comes to the Mun after her: his next load tells him that it is taken.
+        self.assertEqual((("Mun/Flyby", None, "Ana"),),
+                         tuple((r, had, has.name) for r, had, has in views[LATER].synced_changes))
+        self.assertEqual((), views[LATER].shared_changes)
+        self.assertEqual({"Bob": 2, "Ana": 6}, {
+            n: list(self._held(views[LAST].synced).values()).count(n) for n in ("Ana", "Bob")})
 
     def test_a_later_day_takes_nothing(self):
         table = _table()
@@ -174,8 +236,8 @@ class BoardTests(unittest.TestCase):
 
     def test_the_gate_leaves_out_what_follows_the_first_board(self):
         table = _table()
-        table["lane"][2]["gate"] = "shared"
-        armed, synced = _build(table)[2][FLYBY], _build()[2][FLYBY]
+        table["lane"][2]["gate"] = "synced"
+        armed, synced = _build()[2][FLYBY], _build(table)[2][FLYBY]
         extra = [p for p in _patterns(armed) if p not in _patterns(synced)]
         self.assertTrue(any("id=Mun/Flyby holders=" in p for p in extra), extra)
         self.assertTrue(all(p.startswith("MISSIONMARK label=rca2-synced") for p in extra), extra)
@@ -288,6 +350,10 @@ class ScheduleRefusalTests(unittest.TestCase):
                 ("countSlack is a number", lane(1, status=UNFLOWN, countSlack=-1)),
                 ("goes with the first flight", lane(1, countSlack=1)),
                 ("look names an earlier lane", lane(1, look={"lane": FLYBY, "after": 1})),
+                ("a turn without a flight has", lane(9, day=20)),
+                ("a turn without a flight has", lane(9, gate="shared")),
+                ("a turn without a flight has", lane(9, takes=["Mun/Flyby"])),
+                ("flies is true or false", lane(9, flies="no")),
                 ("look needs a rival's launch after its own",
                  lane(1, look={"lane": FIRST, "after": 400}, day=5))):
             with self.subTest(fragment=fragment):

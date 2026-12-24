@@ -79,7 +79,7 @@ namespace Parsek.Tests
             Assert.Equal("7, 5, 8, 6", mark.GetValue("scene"));
             Assert.True(session.Manifest.TestGame);
             Assert.Equal(link.SiteSlot == 0 ? "Ana" : "Bob", session.DisplayName);
-            string table = name.StartsWith("cs-career/", StringComparison.Ordinal) ? null : RaceOverlays.ContentTableId;
+            string table = name.StartsWith("cs-career", StringComparison.Ordinal) ? null : RaceOverlays.ContentTableId;
             Assert.Equal(new object[] { table, session.Manifest.AllowUnscoredPlay, session.Manifest.GameMode },
                 new object[] { link.ContentTableId, link.AllowUnscoredPlay, link.GameMode });
             string local = Encoding.UTF8.GetString(folder.Files[RaceManifestCodec.LocalFileName]);
@@ -91,16 +91,17 @@ namespace Parsek.Tests
         /// <c>race.cfg</c>, and each player's record there is the one in their save.
         /// </summary>
         [Theory]
-        [InlineData("campaign-start", 3)]
-        [InlineData("campaign-rival", 15)]
-        public void TheCampaignsSavesAndAFolderOfIts_AreOneRace(string name, int files)
+        [InlineData("campaign-start", "cs-career/slot0 cs-career/slot2", 3)]
+        [InlineData("campaign-rival", "cs-career/slot0 cs-career/slot2", 15)]
+        [InlineData("campaign-noretakes", "cs-career-noretakes/slot2", 7)]
+        public void TheCampaignsSavesAndAFolderOfIts_AreOneRace(string name, string saves, int files)
         {
             string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "fixtures", "race", name);
-            foreach (string slot in new[] { "slot0", "slot2" })
+            foreach (string overlay in saves.Split(' '))
             {
                 ConfigNode mark;
-                RaceLink link = Link("cs-career/" + slot, out mark);
-                string save = Path.Combine(Root, "cs-career", slot, "Race");
+                RaceLink link = Link(overlay, out mark);
+                string save = Path.Combine(Root, overlay, "Race");
                 Assert.Equal(File.ReadAllBytes(Path.Combine(folder, RaceManifestCodec.RaceFileName)),
                     File.ReadAllBytes(Path.Combine(save, RaceManifestCodec.RaceFileName)));
                 Assert.Equal(File.ReadAllBytes(Path.Combine(folder, RacePaths.SharedPlayers, link.PlayerId, RaceManifestCodec.PlayerFileName)),

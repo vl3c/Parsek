@@ -121,8 +121,9 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # Every body of the race is one of this install's, and every share in effect is of this race format.
   "marks='[^'\\n]*:(?:cannot-watch-here|not-checked-here|test-tools)[ ']",
-  # Nothing in the committed folder is refused, taken back or found changed.
-  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:KeptPrevious|NewerFormat|Refused) ",
+  # Nothing in the committed folder is refused, taken back or found changed. KeptPrevious seq=0 only says that a
+  # rival's share is not in yet: a pass that runs out of its frame's time writes it.
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:KeptPrevious seq=[1-9]|NewerFormat |Refused )",
   "\\[RaceSync\\] rival's standing withdrawn: ",
   # Told once.
   "\\[RaceSync\\] Message posted: [\\s\\S]*\\[RaceSync\\] Message posted: ",

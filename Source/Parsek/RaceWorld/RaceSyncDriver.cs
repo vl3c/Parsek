@@ -593,6 +593,7 @@ namespace Parsek
             SyncMemory memory = inputs.Memory;
             if (memory.UnsavedFiles == 0 || indexFailed || memory.FilesReason != null)
                 return;
+            memory.Files.NoteFlights(inputs.Mirror);
             byte[] bytes;
             string reason;
             if (memory.Files.TryWrite(out bytes, out reason) && folder.Replace(RacePaths.OwnIndex, bytes, out reason))

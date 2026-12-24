@@ -5,7 +5,6 @@
 # LIVE-PROVEN 2026-12-24. Ana starts from the folder RCB-1-earlier-orbit left and launches at UT 87800.
 # Holds after the load: ReachedSpace Bob, Kerbin/Orbit Bob.
 # Holds after the flight: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana.
-# The race patterns stop at the first board (`gate` in the schedule).
 # Flies only through tools/campaign_runner.py --ladder race-mun, which has that folder.
 
 schema = 1
@@ -159,7 +158,7 @@ missingFiles = 0
 changedFiles = 0
 
 [expectations.race.board]
-gating = false
+gating = true
 readings = ["rca2-synced", "rca2-shared"]
 
 [expectations.logContracts]
@@ -172,6 +171,12 @@ required = [
   "listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rca2-synced ut=",
   "\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=p_11111111111111111111111111111111 to=p_22222222222222222222222222222222 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=rca2-synced ut=",
   "\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_11111111111111111111111111111111 to=p_22222222222222222222222222222222 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=rca2-synced ut=",
+  "MISSIONMARK label=rca2-synced ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s(?:(?!shared folder: state=)[\\s\\S])*?MISSIONMARK label=rca2-shared ut=",
+  "MISSIONMARK label=rca2-synced ut=[\\s\\S]*?listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=2 held=3\\s[\\s\\S]*?MISSIONMARK label=rca2-shared ut=",
+  "MISSIONMARK label=rca2-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rca2-shared ut=",
+  "MISSIONMARK label=rca2-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rca2-shared ut=",
+  "MISSIONMARK label=rca2-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_11111111111111111111111111111111 names='Ana' [\\s\\S]*?MISSIONMARK label=rca2-shared ut=",
+  "MISSIONMARK label=rca2-synced ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby from=none to=p_11111111111111111111111111111111 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=rca2-shared ut=",
   "kscaction action=upgrade-facility target=SpaceCenter/TrackingStation applied=true manifestKind=facility-upgrade observedAfter=level=1",
   "Game state: FacilityUpgraded 'SpaceCenter/TrackingStation' 0\\.00 .{1,3} 0\\.50 \\(event-driven\\) cost=150000 costSource=observed-debit",
   "Game state: FundsChanged -150000 \\(StructureConstruction\\)",

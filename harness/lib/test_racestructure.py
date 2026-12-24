@@ -27,8 +27,8 @@ VERA = "p_d97b2b29bc9c4d5b8abc438a748281a8"
 HOME = "players/%s/" % VERA
 FIRST, SECOND = "standings/000001.pstd", "standings/000002.pstd"
 # What the golden race holds: two whole standings, the second linked to the first.
-WHOLE = {"standings": 2, "latestSeq": 2, "latestComplete": 2, "links": 1, "behind": 0,
-         "brokenLinks": 0, "gaps": 0, "unusable": 0, "missingFiles": 0, "changedFiles": 0,
+WHOLE = {"standings": 2, "latestSeq": 2, "latestComplete": 2, "links": 1, "cutFlights": 0,
+         "behind": 0, "brokenLinks": 0, "gaps": 0, "unusable": 0, "missingFiles": 0, "changedFiles": 0,
          "mirrorDiffs": 0}
 
 
@@ -78,6 +78,8 @@ class CleanFolderTests(_Base):
         # (slot, standings, latestSeq, latestComplete, links, behind, brokenLinks, unusable)
         want = {
             # Two have joined and nobody has shared a flight.
+            # Ana has flown once, Bob not yet.
+            "campaign-noretakes": [(0, 1, 1, 1, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],
             # Bob has flown three times, Ana not yet.
             "campaign-rival": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 3, 3, 3, 2, 0, 0, 0)],
             "campaign-start": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],
@@ -372,6 +374,19 @@ class SaveAndDatesTests(_Base):
                        self._judge({"supersededShared": 0}, ["gone"], joined)):
             self.assertEqual(rs.STATUS_FAIL, result.status)
             self.assertIn("nothing to read (no recording a Re-Fly replaced", result.mismatches[0])
+
+    def test_a_flight_that_was_cut_ends_earlier_in_the_newest_share(self):
+        rec, end = next((r, e) for r, e in self._newest().ends.items()
+                        if r in rs.read_standing(self.own[FIRST], VERA, 1)[0].ends)
+        text = self.own[SECOND]
+        said = re.search(rb"id = %s\b[^}]*?endUT = \S+" % rec.encode("ascii"), text).group(0)
+        for moved, cut in ((-1, 1), (0, 0), (1, 0)):
+            now = said[:said.rindex(b" ") + 1] + repr(end + moved).encode("ascii")
+            own = dict(self.own, **{SECOND: edit(text, said, now)})
+            self.assertEqual(rs.STATUS_PASS, self._judge({"cutFlights": cut}, own=own).status)
+            self.assertEqual(rs.STATUS_FAIL, self._judge({"cutFlights": 1 - cut}, own=own).status)
+        # Whole beside the Re-Fly, or gone with it: nothing was cut, and a lane that says so is red.
+        self.assertIn("cutFlights: nothing to read (0", self._judge({"cutFlights": 1}).mismatches[0])
 
     @staticmethod
     def twice(folder):

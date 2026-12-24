@@ -992,8 +992,8 @@ Dropped: replaced by R3W-29 (OV-20).
     `${<label>.<field>}`. One poll does nothing with it, the second, 45 s later, puts it back (R3E-20).
   - Last it runs `RaceExchange`, whose cells have a flight here and none on RACE-9.
   - One player is alone in the race, so the leak scan has nothing to look for and only reports.
-  - The chain and the numbers are read from the log lines and by T-21's structure facets, which report only until
-    their reading runs. `Race8LaneLogTests` plays the lane on real files; 19 kinds of defect turn it red.
+  - The chain and the numbers are read from the log lines and by T-21's structure facets, which gate since
+    2026-12-24, after two clean readings. `Race8LaneLogTests` plays the lane on real files; 19 kinds of defect turn it red.
 
 ### T-26 Lane RACE-3-rival-ghosts-flight
 
@@ -1075,6 +1075,9 @@ for: todo MP-RACE6-SECOND-FORM.
   without them). **PC:** yes.
 - **Risk:** medium; about 700 s, one of the longest RACE lanes; a quickload across a shared
   flight is exactly the case most likely to find a real defect.
+- **As built (2026-12-24):** the lane stays short. The rewatch is a step of it; the other player's ghost, a
+  held row with its points and the ledger check are held by RCB-1 and RCA-2, a row that changes hands by RACE-7
+  (todo MP-RACE6-SECOND-FORM).
 
 ### T-29 In-game race context helper and the Space Center host lane RACE-9
 
@@ -1248,15 +1251,15 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Size:** S. **Depends on:** T-54, T-21, T-30. Optional (question 3, assumed (a)).
   **PC:** yes (two slots).
 - **Risk:** medium; it is the only proof of two live writers short of two PCs.
-- **As built (2026-12-24, branch `mp/t-34-paired-copies`; not flown),** where it differs from the above:
+- **As built (2026-12-24, branch `mp/t-34-paired-copies`; both halves green on their first flight that day),** where it differs from the above:
   - Ana's half creates the race and Bob's joins it, instead of two race overlays: with the seats taken in the game the
     lane also has a join while the other player's game runs, and needs no new fixture.
   - Each has a real flight to share, RACE-6's, and not a standing alone. The barrier `flown` holds both in the flight
     scene, so both copies of it go out in the same seconds. Then one poll takes the other's in and one finds nothing.
-  - Each half pins both dates in its own board row; that the two rows are equal is compared by eye in the first
-    flight, because a lane reads its own log only. The dry check compares them.
+  - Each half pins both dates in its own board row; that the two rows are equal is compared by eye,
+    because a lane reads its own log only. The dry check compares them; so did the first flight.
   - `Race13LaneLogTests` has one game, so it plays the halves by turns between the barriers. Real concurrency is what
-    the flight is for.
+    the flight is for: Bob's copy ran from 07:57:19.343 to :21.859 and Ana's from :21.556 to :21.664, local time.
 
 ### T-35 Lane RACE-10-flight-batch (the FLIGHT host)
 
@@ -1790,7 +1793,9 @@ In MS-10, not MS-1d (2026-12-22): T-57 is the first run that cannot be checked b
   - It judges the points of each row and each player's sum too, not the holder alone.
   - It does not know rewinds, no retakes, the end date or a tool's mark. T-56's lanes and an end-date
     lane do without it, or it learns the rule first. T-57's stages have it through the generator, which
-    writes the block, report-only, into every campaign lane.
+    writes the block into every campaign lane.
+  - Armed 2026-12-24 in the three campaign lanes, after `_0324` (RCA-1), `_0340` (RCB-1) and `_0356` (RCA-2)
+    read two, four and five awards with four changes of hands and no mismatch.
   - `PARSEK-FAIL(race-board)` for a wrong board; no verdict of its own for one it cannot judge
     (`INVALID(race-parse)`).
 
@@ -1974,6 +1979,25 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
 - **Registers:** catalog, D19 `retake`, `no-retakes`, `refly`, status, tag `race`.
 - **Size:** M. **Depends on:** T-53, R6-02, R4-07, T-20. **PC:** yes.
 - **Risk:** medium; the rewind and the Re-Fly are the paths most likely to find a defect.
+- **As built (2026-12-24, branch `mp/t-56-retake-lanes`), what changed from the plan:**
+  - Three single lanes and not six stages of the campaign: `RACE-25-retake-by-rewind`,
+    `RACE-26-no-retakes-rewind` and `RACE-27-refly-seen-by-rival`. The rival's side of the first two is
+    a committed folder, so only the player who goes back has to fly.
+  - Around Kerbin and not around the Mun: the rows are ReachedSpace and Kerbin/Orbit, with RCB-1's ship and
+    mission (16 minutes and not 30). The rewind, the dates and the rule are the same code for every row.
+  - RACE-25 flies against `flown-orbit`, the folder RCA-1 left. Bob's clock is past Ana's orbit when he
+    goes back. The funds of the debug menu are given after her orbit and not between, so the save's mark is
+    read three times: before the rewind, after his orbit (kept, and not counting yet) and once the clock
+    is past it again.
+  - RACE-26 needs a folder of its own, `campaign-noretakes`: a race has one house rule for good, and a
+    flight with the mark "test tools" cannot show "seen first" (only a date that scores is marked), so
+    Ana's flight there is built and clean.
+  - RACE-27 is seam-only, on CS Flea Probe's pad split: Ana's save, Cora's save (she joins in the lane),
+    Ana's again and Cora's again. A Re-Fly is started from the flight scene, as the `InvokeRewind` verb wants.
+    A share before the flight shows that the flight itself is shared, and the new structure facet
+    `cutFlights` that the merge leaves of it only the part before the separation (`supersededShared`
+    cannot see that).
+  - Dry-checked by `RaceRetakeLaneLogTests`, with the exchange, the board and the driver's "re-fly" hold.
 
 ### T-57 Both careers to the Mun (stage S5)
 
@@ -1989,6 +2013,16 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
   then RCB-5; section 4b, "How the two run").
 - **Risk:** medium; CS-7's landing is the flakiest stage (3 PASS, 35 INVALID in the index);
   only A flies it, with `[retry] once`.
+- **As built (2026-12-24, lanes written, not flown):** seven rows of `campaigns/schedules/race-mun.toml`:
+  RCB-2 (day 7), RCA-3 (9), RCB-3 (10), RCA-4 (13), RCB-4 (14), RCA-5 (17), and RCB-5, which does not
+  fly (`flies = false`): one exchange, and Bob's board with all eight rows.
+  - The recording count of a lane is the player's count before it plus what the CS stages add to their
+    own hosts, since the day and the site may change how many pieces a flight gives.
+  - The board oracle is armed in all of them from the start: it read the first three right, and a wrong
+    board would go on into every later turn.
+  - No end date: RACE-14 (T-40) has a game that ended and its final board. A campaign game that
+    ends would need an overlay of its own, and no lane after that date.
+  - It flies in turn under a lease first. The two-slot run needs the whole machine.
 
 ### T-58 True new race from the seam and an accept-by-type selector (optional)
 
@@ -2124,9 +2158,9 @@ The schedule is the knob (design 15.10: "difficulty is the schedule"). A Kerbin 
 |---|---|---|---|---|---|
 | ReachedSpace, Kerbin/Orbit | CS-4 | B (2), A (3) | B | the first change of hands; A sees "B took" on its next sync | RCA-1, RCB-1, RCA-2 (T-53) |
 | Mun/Flyby | CS-5 | A (5), B (7) | A | the holder swings back | RCA-2, RCB-2 (T-57) |
-| Mun/Orbit | CS-6 | A (9); B on day 10 rewinds to a day-8 launch and re-flies | B, by rewind | retake by rewind (RW-15's shape on a ladder row) | RCA-3r, RCB-3r (T-56) |
-| Mun/Orbit, a second race with `noRetakes = on` | CS-6 | as above | A (B "seen first") | no retakes | RCA-3n, RCB-3n (T-56) |
-| Mun/ReturnFromOrbit | CS-6 | B opens a Re-Fly of the return after A's sync | by dates | nothing exported during a Re-Fly; a merge replaces a shared flight | RCB-3f, RCA-3f (T-56) |
+| Mun/Orbit | CS-6 | A (9); B on day 10 rewinds to a day-8 launch and re-flies | B, by rewind | retake by rewind (RW-15's shape on a ladder row) | RACE-25 (T-56) |
+| Mun/Orbit, a second race with `noRetakes = on` | CS-6 | as above | A (B "seen first") | no retakes | RACE-26 (T-56) |
+| Mun/ReturnFromOrbit | CS-6 | B opens a Re-Fly of the return after A's sync | by dates | nothing exported during a Re-Fly; a merge replaces a shared flight | RACE-27 (T-56) |
 | Mun/Landing, surface EVA and flag, Mun/ReturnFromSurface | CS-7 | A only (B stops at CS-6c) | A | a rival flag and leftover; keeps B off the flakiest stage | RCA-5 (T-57) |
 
 T-57's full race, KSC-only stages folded into the next flight lane: RCA-1 (CS-4, day 3),
@@ -2209,7 +2243,7 @@ in every campaign stage.
 RF-21-refly-sibling-crosses-mun-soi, once listed here, is dropped: its host
 `gs2-orbital-stack` is a Sandbox save on `stock-minimal`, so it cannot carry a career race
 overlay, and no lane on a `cs-career` fixture re-flies a sibling across an SOI. Re-Fly against
-a rival stays covered by RCI-3, RCI-4 and T-56's `RCB-3f` / `RCA-3f`.
+a rival stays covered by RCI-3, RCI-4 and T-56's RACE-27.
 
 ### Blockers and the task that removes each
 
@@ -2356,14 +2390,15 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-8-export-self-heal-offline | T-25 | operator (stock-tree) | no (launch) | 139 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
 | RACE-12-flown-rival-campaign | T-33 | operator | no (launch) | 200 s | A flown rival folder (RCA-1's) in another player's game: staging, orbit, reentry, recovery |
-| RACE-13a-paired-copies, RACE-13b-paired-copies | T-34 | operator (two slots) | no (launch) | 120 s | Two live writers on one folder |
+| RACE-13a-paired-copies, RACE-13b-paired-copies | T-34 | operator (two slots) | no (launch) | 104 s | Two live writers on one folder |
 | RACE-14-scoring-marks | T-40 | operator | yes | 49 s | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 32) |
 | RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
 | RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | 63 s | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
-| RCA-3r, RCB-3r, RCA-3n, RCB-3n, RCB-3f, RCA-3f | T-56 | operator | no (kRPC) | unestimated | Retake by rewind, no retakes, Re-Fly against a rival |
+| RACE-25-retake-by-rewind, RACE-26-no-retakes-rewind | T-56 | operator | no (kRPC) | 988 s and 995 s | A retake by rewind, and the same against No retakes |
+| RACE-27-refly-seen-by-rival | T-56 | operator | no (launch) | 130 s | A Re-Fly of a shared flight, as the rival gets it |
 | RCA-1 to RCA-5, RCB-1 to RCB-5 (the full race) | T-57 | operator | no (kRPC) | 8076 s (2.24 h) on two slots to RCA-5's end, then RCB-5 | Both careers to the Mun under the board oracle |
 | RCA-0, RCB-0 (optional) | T-58 | operator | no | unestimated | A campaign from a race created by the seam |
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |

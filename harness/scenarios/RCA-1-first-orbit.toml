@@ -123,7 +123,7 @@ changedFiles = 0
 mirrorDiffs = 0
 
 [expectations.race.board]
-gating = false
+gating = true
 readings = ["rca1-synced", "rca1-shared"]
 
 [expectations.logContracts]

@@ -4,13 +4,15 @@ tier = "operator"
 # =====================================================================================
 # TWO GAMES RUN AT ONCE ON ONE SHARED FOLDER: ANA'S HALF
 # (multiplayer T-34 on T-54's paired lanes; docs/dev/plans/multiplayer/test-and-harness.md; design
-# docs/dev/design-competitive-multiplayer.md 7.5, 7.15 and 11). AUTHORED 2026-12-24, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.5, 7.15 and 11). LIVE-PROVEN 2026-12-24
+# (2026-12-24_0555, first flight of both halves, 104 s each).
 #
 # RACE-13a and RACE-13b are the two halves of the group RACE-13. The parallel runner starts them together on
 # two copies of stock-tree and gives both the one folder `${raceShared}` (harness/README.md "Paired lanes"):
 #   python tools/parallel_runner.py run --name race-13 --ids RACE-13a-paired-copies --slots 2
-# That needs the whole machine: no copy lease live anywhere, and `provision.py --profile stock-tree` for both
-# copies with the same DLL.
+# That needs the whole machine: no copy lease live anywhere, and one DLL in both stock-tree copies AND in
+# stock-minimal; with another DLL there the runner refuses both halves (INVALID, drift, nothing started). Build
+# `Source/Parsek.Tests` before `provision.py`, because the runner's own test build rebuilds the mod's DLL.
 #
 # WHAT IT PROVES that no lane with one game can: two games write into one folder and read it in the same
 # seconds. In RACE-6 the two saves take turns, so no file ever changes while the other player reads.
@@ -23,7 +25,7 @@ tier = "operator"
 #              carry the teleport's mark, so nobody holds the row.
 #   quiet      One more poll of both, with nothing new, shares nothing.
 #   structure  The folder at the end, read by both halves: no gap, no broken link, every named file there and
-#              as it was written (report-only until its reading runs).
+#              as it was written (report-only until its second reading run).
 #
 # THE BARRIERS: `created` (the race is there to be joined), `joined`, `flown` (both sit in the flight scene
 # with a committed flight), `out` (both shares are in the folder), `met` (both have read the other's), `quiet`
@@ -32,8 +34,8 @@ tier = "operator"
 # first.
 #
 # BOTH BOARDS EQUAL: each half pins the row with its own date and the other's. That the two rows read the same,
-# to the digit, is for the eye after the first flight: `listhandles board row` of `id=Kerbin/Orbit` before
-# race13-met in the two logs.
+# to the digit, is for the eye: `listhandles board row` of `id=Kerbin/Orbit` before race13-met in the two
+# logs. In the first flight they did.
 #
 # THE FLIGHT is RACE-6's: a Jumping Flea is recorded for 3 s on the pad, put into orbit by the teleport,
 # recorded 10 s more and committed.
@@ -65,7 +67,7 @@ tier = "operator"
 # explicit-UT waits, each keyed on a mark, no dwell: the barriers end as soon as both are there; (3)-(5) no
 # burns, dwells or coasts; (6) every step is deterministic, retry none, as every paired lane; (7) recordings
 # {0,0}: the save the lane was staged with stays as it was; (8) operator: two copies at once; (9)
-# flight_efficiency.py is owed after the first flight.
+# flight_efficiency.py is owed.
 # =====================================================================================
 description = "Two games at once on one shared folder, Ana's half (multiplayer T-34, group RACE-13): she creates the race, both players fly a short flight that a teleport takes into orbit at the same time and share it in the same seconds, and each ends with the other's flight, all its files and both dates on the board."
 instanceProfile = "stock-tree"

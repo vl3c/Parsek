@@ -7,6 +7,7 @@ shared folder").
 
 | Folder | What it is | Made by |
 |---|---|---|
+| `campaign-noretakes` | The campaign's race with "No retakes": Ana reached space and the orbit on day 3, Bob has joined and shared nothing | `RaceFixtureFolders.CampaignNoRetakes` |
 | `campaign-rival` | `campaign-start` with three flights of Bob: a station in orbit, a lander on the Mun with a flag, and a hop on day 9 that is in the air while the integration lanes `RCI-1` to `RCI-8` fly | `RaceFixtureFolders.CampaignRival` |
 | `campaign-start` | The race campaign before anybody flew: Ana and Bob have joined; `RCA-1-first-orbit` starts here | `RaceFixtureFolders.CampaignStart` |
 | `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
@@ -23,8 +24,8 @@ shared folder").
 - The players have the sites and looks a race gives them: Ada, the creator, the stock space
   center (0) and the white suit, Bela 1, Cora 2. Each flight takes off from its player's own
   pad. A lane's own player joins as the next one and gets the next site.
-- Bob of `campaign-start` and `campaign-rival` is the exception: the campaign's second player has site 2
-  and the look 1.
+- Bob of `campaign-start`, `campaign-rival` and `campaign-noretakes` is the exception: the
+  campaign's second player has site 2 and the look 1.
 - Every race but `scoring-marks` is a test game. Its content facts are the ones of the test library, not those of an
   install.
 - `flown-orbit` is not built: it is what a game wrote in a flight, and stays as it was harvested. The

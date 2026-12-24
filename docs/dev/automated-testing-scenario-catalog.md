@@ -153,6 +153,9 @@ report; headline values only here.
   button, a retake, an unshared flight and a share after the end, on the final board of a normal race.
   RACE-13a and RACE-13b (T-34, a pair) claim `paired-copies`: two games run at once, fly and share into
   one folder in the same seconds, and each ends with the other's flight.
+  RACE-25 (T-56) claims `retake`: an orbit flown after a rewind to an earlier launch takes a rival's two
+  firsts. RACE-26 claims `no-retakes`: the same flight against the house rule takes neither. RACE-27
+  claims `refly`: a shared flight is flown again, and the rival gets the replacement with the merge.
   RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the
   shared folder, and the orbit stock paid in it reaches the other board) and `quickload-drop` (both leave
   the race when their player loads a save from before the flight and plays on).
@@ -166,7 +169,8 @@ report; headline values only here.
   RACE-8 (T-25) claims `export`: what a player shares while the shared folder is away goes out later
   under its own number, and his files in the folder are put back when somebody changed or deleted them.
   RCA-1, RCB-1 and RCA-2 (T-50, T-53) claim `campaign`: two careers fly the scripted career's own
-  flights in one race, in turn, and a first changes hands to the earlier day.
+  flights in one race, in turn, and a first changes hands to the earlier day. RCB-2 to RCB-5 and
+  RCA-3 to RCA-5 (T-57) carry both careers on to the Mun.
   RCI-1 to RCI-9 (T-55) claim `integration`: single-player lanes with rewinds, Re-Flys, loads, a save
   switch and a route keep every pin in a race with a rival in the air, and share what is committed.
 
