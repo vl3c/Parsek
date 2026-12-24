@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Xunit;
 
@@ -98,16 +97,7 @@ namespace Parsek.Tests
 
         // === Builder Info-line + ctor wiring source-text gate (DestinationLoiterTrimWiringTests pattern) ===
 
-        private static string ReadBuilderSource()
-        {
-            string projectRoot = Path.GetFullPath(Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string path = Path.Combine(projectRoot, "Source", "Parsek", "Missions", "MissionLoopUnitBuilder.cs");
-            if (!File.Exists(path))
-                path = Path.Combine(projectRoot, "Parsek", "Missions", "MissionLoopUnitBuilder.cs");
-            Assert.True(File.Exists(path), $"MissionLoopUnitBuilder.cs not found at {path}");
-            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
-        }
+        private static string ReadBuilderSource() => MissionLoopUnitBuilderSourceFiles.ReadStripped();
 
         [Fact]
         public void Builder_GatesLaunchAlignmentOnPadDeclinedSupportedAndSoiExit_AndEmitsInfoLine()
@@ -118,9 +108,9 @@ namespace Parsek.Tests
             // timed to a moon, which has no pad on the planet to align, nor on one that starts in orbit and
             // turns where it stands (ReaimMissionPlan.DepartureTurnInPlace).
             Assert.Contains("if (!pad.Applied && !moonLaunchEngaged && !TurnsInPlace(plan) && plan.Supported && soiExitValid)", src);
-            Assert.Contains("launchHoldEngaged = true", src);
-            Assert.Contains("launchHoldRotationPeriod = launchRotationPeriod", src);
-            Assert.Contains("launchHoldSoiExitUT = plan.RecordedSoiExitUT", src);
+            Assert.Contains("launch.LaunchHold.Engaged = true", src);
+            Assert.Contains("launch.LaunchHold.RotationPeriodSeconds = launchRotationPeriod", src);
+            Assert.Contains("launch.LaunchHold.SoiExitUT = plan.RecordedSoiExitUT", src);
             // The Info line mirrors the PAD-ALIGN / ARRIVAL HOLD lines (tag Reaim, sidereal day, SOI exit,
             // the reason).
             Assert.Contains("LAUNCH HOLD engaged", src);
@@ -135,7 +125,7 @@ namespace Parsek.Tests
             string src = ReadBuilderSource();
             // The three launch-alignment args (T_sid + engaged flag + SOI-exit UT) are passed to the LoopUnit
             // constructor alongside the arrival-hold args, after arrivalHold.AmberReason.
-            Assert.Contains("launchHoldRotationPeriod, launchHoldEngaged, launchHoldSoiExitUT", src);
+            Assert.Contains("launch.LaunchHold.RotationPeriodSeconds, launch.LaunchHold.Engaged, launch.LaunchHold.SoiExitUT", src);
         }
     }
 }

@@ -506,7 +506,7 @@ Not in this plan: rung 3 (R9), overlapping copies (S7), W12's day wait, re-solve
   branch of `GhostPlaybackLogic.SpanClock.cs`, `MissionRelaunchSchedule.WindowScan.cs`, zero-drift parts of
   `MissionPeriodicity.cs`.
 - Routes thread: `WaitPlan*.cs`, `StationLadder*.cs`, `MissionRelaunchSchedule.Ladder.cs`,
-  `MissionLoopUnitBuilder.StaticCuts.cs`, `TryApplyStationLadder`, the scheduled branch of the span clock, `Logistics/*`.
+  `MissionLoopUnitBuilder.StaticCuts.cs`, `TimeByBothStations`, the scheduled branch of the span clock, `Logistics/*`.
 - Shared, one PR at a time, the other thread reviews: `LaunchTimingEntry`, `WaitPlan.cs` once commit 5 uses it.
 
 ## 13. Risks
