@@ -208,6 +208,7 @@ namespace Parsek.Tests
             "fw24-switch-link-105",
             "minmus-dock-ship-recorded",
             "minmus-duna-recorded",
+            "minmus-first-station",
             "minmus-ground-duna-recorded",
             "minmus-kpark-duna-recorded",
             "moho2-landing-stock",

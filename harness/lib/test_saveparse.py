@@ -4205,6 +4205,21 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "33986f2b80f941b2927af5d86db3abfe"],
             "schemaGeneration": 4,
         },
+        # MDK-1's host: MDK-0's harvest with the first Minmus station on the ship's free port
+        # (tools/build_second_station.py, gated by lib/test_second_station.py). The second tree
+        # node is the copy the ship was still recording into.
+        "minmus-first-station": {
+            "trees": 1, "committedTrees": 1, "recordings": 12,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Orbiting": 2},
+            "branchPoints": {"JointBreak": 5},
+            "minAuthoritativeSidecars": 40,
+            "recordingIds": ["bc57d9b49c9d4f88b03541459637ec36",
+                             "c7cc3bd6a8474adf85223b14858bae0e",
+                             "2188178f190144c88408815019d31e8e"],
+            "schemaGeneration": 4,
+        },
         "rover-route-recorded": {
             "trees": 2, "committedTrees": 2, "recordings": 5,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
