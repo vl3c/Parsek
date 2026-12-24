@@ -132,6 +132,27 @@ namespace Parsek.Tests
             }
         }
 
+        // So fast that the ship would leave the Sun for good: aimed anew it is as fast, and leaves with the ground in place at every window.
+        [Fact]
+        public void AnOpenPathRoundTheSun_IsFlownAgainAtEveryWindow()
+        {
+            string[] way = { "Kerbin", "Jool" };
+            const double Trip = 9e6;
+            double leaves = Enumerable.Range(0, 300).Select(i => 2e7 + i * 4e4).OrderBy(t => TourForge.Burnt(bodies, way, new[] { t, t + Trip })).First();
+            List<OrbitSegment> flown = TourForge.Fly(bodies, way, new[] { leaves, leaves + Trip });
+            Assert.Contains(flown, s => s.bodyName == "Sun" && s.eccentricity > 1.0);
+            TourPlan plan = Plan(flown, Ground("Kerbin", flown[0].startUT));
+            Assert.True(plan.IsDirect && plan.FliesAnOpenArc);
+            double window = TourGrid.Synodic(bodies.Find("Kerbin").LapSeconds, bodies.Find("Jool").LapSeconds), last = double.NaN;
+            foreach (TourAim aim in Launches(plan, flown, 4))
+            {
+                Assert.True(TourSearch.Fits(aim), aim.CornerDeg + " degrees, " + aim.SpeedMisfit + " m/s");
+                Assert.InRange((aim.AnchorUT[1] - aim.AnchorUT[0]) / plan.Arcs[0].Seconds, 0.8, 1.2);
+                Assert.InRange(double.IsNaN(last) ? window : aim.AnchorUT[0] - last, 0.7 * window, 1.3 * window);
+                last = aim.AnchorUT[0];
+            }
+        }
+
         [Fact]
         public void OnFlatRoundOrbits_EveThenDunaComesBackEverySixYearsOrSo()
         {

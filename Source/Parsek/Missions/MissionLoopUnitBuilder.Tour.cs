@@ -16,8 +16,8 @@ namespace Parsek
 
         /// <summary>
         /// Times and draws the launches of a tour: every part near a planet turned as a whole, the arcs round the Sun aimed
-        /// anew. Not for a flight from one planet to another and no further, unless a weak pass is left out of it or it passes a moon on its
-        /// way out and all fits at its end, and not for one that docks with a station: nothing here brings the ship to the live one.
+        /// anew. Not for a flight from one planet to another and no further, unless a weak pass is left out of it, it flew an open path between
+        /// them, or it passes a moon on its way out and all fits at its end; and not for one that docks with a station: nothing here brings the ship to the live one.
         /// </summary>
         internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch)
         {
@@ -31,7 +31,7 @@ namespace Parsek
                 request.MemberWindowByIndex, request.Bodies as ITourBodies, request.SpanStartUT, request.SpanEndUT, out string reason);
             if (tour == null)
                 return reason;
-            if (tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0
+            if (tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc
                 && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
             launch.RelaunchSchedule = new MissionRelaunchSchedule(
