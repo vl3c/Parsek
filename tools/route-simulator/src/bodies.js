@@ -79,9 +79,7 @@ const SAME = 2e-3,
   // better one makes no sense (Duna and Ike; Plock and Karen, which move 5 degrees a year)
   CREEP = 1e-3,
   // the longest a route waits for its start to come back under the way to a moon before it circles instead
-  LONG = KY,
-  // a planet with a lap of more years than this is far out: a trip there may wait longer for a rare window (see rare, route.js)
-  FAR_OUT = 15;
+  LONG = KY;
 // A flight that is turned as a whole round the axis of the planet, to where its moon is now, keeps its height above the
 // planet's equator and its distance from the planet. A tilted or stretched orbit moves the moon away from there. Where that
 // can be more than the size of the moon's space, the turned flight can miss it: the moon is steep, and the ship has to change

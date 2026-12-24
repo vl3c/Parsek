@@ -224,7 +224,7 @@ const clocks = (list, at) =>
     for (let i = C.length - 2; i >= 0; i--) t += near(C[i].p - t, C[i].T);
     return t;
   };
-function cross(b1, h1, b2, h2) {
+function cross(b1, h1, b2, h2, a1 = 0, a2 = 2) {
   const u1 = up(b1),
     u2 = up(b2),
     anc = u1.find((n) => u2.includes(n)),
@@ -279,8 +279,8 @@ function cross(b1, h1, b2, h2) {
   // angles in the common frame; first moment the pair is in place
   c.w1 = TAU / c.T1;
   c.w2 = TAU / c.T2;
-  c.a1 = k1 ? O[k1].l0 : 0;
-  c.a2 = k2 ? O[k2].l0 : 2;
+  c.a1 = k1 ? O[k1].l0 : a1;
+  c.a2 = k2 ? O[k2].l0 : a2;
   if (c.turn && Math.abs(c.T1 / c.T2 - 1) < STILL) {
     // two bodies on one orbit never move against each other: the ship can leave at any time, always on the same path, which is
     // the cheapest one between two places that far apart
@@ -433,23 +433,51 @@ function cheapest(c, W) {
     }
   return all.sort((a, b) => a[0] - b[0] || a[1] - b[1])[0];
 }
-// x: the start and end places when they are not two stations (see route.js)
-function crossGen(c, due, ph, x) {
-  x = x || { TA: c.TA, TB: c.TB, s0: 0, e0: ph, up: 0, dn: 0 };
-  const none = { w: 0, n: 0, Tp: 0 };
+// Laps beside a station that turns with w (radians a second), until the angle `a` is gone: T, lo and hi are the lap of the station
+// and the shortest and longest lap of the ship.
+const NO = { w: 0, n: 0, Tp: 0 };
+// The side of a body on which the ship leaves it, or comes to it, turns with that body on its way round: the body whose place
+// counts at an end is the moon or planet itself, or, for a ship that starts at the planet of a moon, that moon. The two ends of a trip between
+// stations: before(G) and after(E) are the laps from the start until the path begins at G, and from its end E until the dock.
+// ph: when B stands where the path of window 0 needs it. On its way round the Sun a station is one of the two bodies itself.
+function stations(c, ph) {
+  const lap = (b, T, la, s, t0) => {
+    if (c.turn && b == c.anc) return () => NO;
+    const m = O[b == c.anc ? c.k1 || c.k2 : b].T;
+    return (t) => fit(T, la[0], la[1], s * (t - ph * (s < 0) - ((t - t0) * T) / m));
+  };
+  return { up: 0, dn: 0, before: lap(c.b1, c.TA, c.la, 1, c.W0), after: lap(c.b2, c.TB, c.lb, -1, c.W0 + c.tau) };
+}
+// The next launch from `due` on. x: the ends of the trip: up and dn, the seconds from the ground up to the path and down from it, and before
+// and after, as in stations().
+function crossGen(c, due, x) {
   let j = Math.max(0, Math.floor((due - c.W0) / c.P));
   for (let z = 0; z < 400; z++, j++) {
     const q = pathOf(c, j);
     if (!q) continue;
     const [m, E, G] = q,
-      a = x.TA ? fit(x.TA, c.la[0], c.la[1], G - x.up - x.s0) : none,
+      a = x.before(G),
       L = G - x.up - a.w;
-    if (L < due - 1) continue;
-    const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - E) : none;
-    return { L, G, E, dock: E + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: m, ok: true };
+    if (L >= due - 1) return flown(L, G, E, a, x.after(E), x.dn, m);
   }
   return null;
 }
+// one flight, in the form that all rules give back. L: leaves its start; G, E: start and end of the path; dock: is there. n laps of
+// Tp seconds before the path and nb laps of Tb after it; at, at2: the place of the ship on them, when they are laps of a low orbit.
+const flown = (L, G, E, a, b, dn, x) => ({
+  L,
+  G,
+  E,
+  dock: E + b.w + dn,
+  n: a.n,
+  Tp: a.Tp,
+  nb: b.n,
+  Tb: b.Tp,
+  x,
+  ok: true,
+  ...(a.at ? { at: a.at } : {}),
+  ...(b.at ? { at2: b.at } : {}),
+});
 function crossExact(c, due, ph, maxw = 400) {
   const tP = c.P * TOL,
     p1 = c.m1 && outer(c.C1).p,
@@ -503,7 +531,7 @@ function posB(c, s) {
 }
 // ---- one entry point
 const make = (b1, h1, b2, h2) => (b1 == b2 ? same(b1, [h1, h1], [h2, h2]) : cross(b1, h1, b2, h2));
-const gen = (c, d, p) => (c.kind == "same" ? sameGen : c.kind == "pad" ? padGen : crossGen)(c, d, p),
+const gen = (c, d, p) => (c.kind == "same" ? sameGen(c, d, p) : c.kind == "pad" ? padGen(c, d, p) : crossGen(c, d, stations(c, p))),
   exact = (c, d, p) => (c.kind == "cross" ? crossExact : sameExact)(c, d, p),
   now = sameNow;
 function chain(f, N, end) {

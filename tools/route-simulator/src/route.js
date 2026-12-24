@@ -85,7 +85,8 @@ function build(stops, back, wl = waits(stops), at = null) {
         l.x = { ...c, TA: X.o.T, TB: Y.o.T, tau: l.off };
       }
     } else {
-      const c = cross(X.b, X.o.h, Y.b, Y.o.h);
+      const star = (p) => (O[p.b].par ? undefined : ang(p.o, 0)), // on its way round the Sun a station is a body of the trip itself
+        c = cross(X.b, X.o.h, Y.b, Y.o.h, star(X), star(Y));
       l.kind = "cross";
       l.c = c;
       if (Y.past) l.past = Y.past;
@@ -122,7 +123,7 @@ function build(stops, back, wl = waits(stops), at = null) {
         c.W0 = g;
       }
       if (!deep(l)) {
-        const r = crossGen(c, t, 0, { up: X.up, dn: Y.dn, s0: 0, e0: 0 });
+        const r = crossGen(c, t, { up: X.up, dn: Y.dn, before: () => NO, after: () => NO });
         if (!r) return null;
         l.s0 = r.L;
         l.e0 = r.dock;
@@ -132,18 +133,10 @@ function build(stops, back, wl = waits(stops), at = null) {
       asThen(c.C1, l.G0);
       asThen(c.C2, l.E0);
       c.done = null; // the moons are timed by this flight from here on
-      l.x = {
-        TA: faces(l, X) ? 0 : X.o.T,
-        TB: faces(l, Y) ? 0 : Y.o.T,
-        s0: l.s0,
-        e0: l.e0,
-        up: X.up,
-        dn: Y.dn,
-      };
       if (l.tour) {
         const z = l.tour.rec;
-        l.s0 = l.x.s0 = z[0] - X.up - c.la[0];
-        l.e0 = l.x.e0 = z[z.length - 1] + c.lb[0] + Y.dn;
+        l.s0 = (l.G0 = z[0]) - X.up;
+        l.e0 = (l.E0 = z[z.length - 1]) + Y.dn;
       }
     }
     legs.push(l);
@@ -165,6 +158,38 @@ function build(stops, back, wl = waits(stops), at = null) {
 // the ground at this end (l.X or l.Y) always stands the same way to the path: its body shows one side to the planet that the
 // path comes from or goes to. The same ground seen from that body's own moon turns like any other.
 const faces = (l, s) => !!(s.g && locked(s.b) && (s == l.X ? l.c.k1 : l.c.k2));
+// the place at this end never has to be waited for: such ground; a mother ship, which is wherever the ship arrives; an orbit
+// where nobody is; and a station on its way round the Sun, which is one of the two bodies of the trip itself
+const clockless = (l, s) => faces(l, s) || (s == l.Y && !!s.own) || !s.o.no || !O[s.b].par;
+// ---- the laps at the two ends of a trip between two bodies
+// The side on which a ship leaves a body, or comes to it, turns with that body on its way round (its planet, for a trip to or
+// from its own moon). So at every launch the path starts and ends on the same side as in the recorded flight, and this is the angle
+// at which the ship has to stand there at t.
+const heading = (l, s, t) => {
+  const m = O[s.b == l.c.anc ? l.c.k1 || l.c.k2 : s.b];
+  return s == l.X ? l.ang(s.o, l.s0) + s.sw + (TAU * (t - l.G0)) / m.T : l.ang(s.o, l.e0) - s.sd + (TAU * (t - l.E0)) / m.T;
+};
+// Before a path that begins at G. From the ground: up at any time, then less than one lap of the low orbit, less the way the
+// ground turns meanwhile. From a station: laps of any length that is free, until the ship is back where it left.
+function before(l, G) {
+  const { X, c } = l,
+    a = heading(l, X, G);
+  if (clockless(l, X)) return NO;
+  if (!X.g) return fit(X.o.T, c.la[0], c.la[1], (l.ang(X.o, G) - a) / X.o.w);
+  const p = park(X.b, X.o.r, G, a);
+  return { w: part(a - X.sw - l.ang(X.o, G - X.up)) / (p.w - X.o.w), n: 0, Tp: p.T, at: p.at };
+}
+// after a path that ends at E, the same: down to the ground within one lap, or laps until the station comes round
+function after(l, E) {
+  const { Y, c } = l,
+    a = heading(l, Y, E);
+  if (clockless(l, Y)) return NO;
+  if (!Y.g) return fit(Y.o.T, c.lb[0], c.lb[1], (a - l.ang(Y.o, E)) / Y.o.w);
+  const p = park(Y.b, Y.o.r, E, a);
+  return { w: part(l.ang(Y.o, E + Y.dn) - Y.sd - a) / (p.w - Y.o.w), n: 1, Tp: p.T, at: p.at };
+}
+// the ends of a trip for crossGen, with laps or without
+const sides = (l, D = true, A = true) => ({ up: l.X.up, dn: l.Y.dn, before: (G) => (D ? before(l, G) : NO), after: (E) => (A ? after(l, E) : NO) });
 const own = (l) => l.kind == "cross" && !l.c.turn, // between a planet and what goes round it: no launch window
   tilt = (l) => (own(l) && O[l.c.k1 || l.c.k2].steep) || null,
   tilts = (l) => !!tilt(l) && !l.c.k1,
@@ -204,7 +229,7 @@ function ends(l) {
     const p = c.pl.length > 1;
     return { dep: [true, true], arr: [p, p] };
   }
-  if (own(l) && !deep(l)) return { dep: [tilts(l), true], arr: [!fix(Y), true] };
+  if (own(l) && !deep(l)) return { dep: [tilts(l), true], arr: [!fix(Y), !fix(Y)] };
   return { dep: [!fix(X), !fix(X) && !c.m1], arr: [!fix(Y), !fix(Y) && (!c.m2 || Y.g)] };
 }
 const on = (l, k) => {
@@ -284,9 +309,6 @@ function ownTrip(l, due, D) {
       }
       return null;
     },
-    // the laps at the target until its place stands to the turned path as in the recorded flight; t: when the path was turned
-    // to where the moon was, t0: the same moment of the recorded flight
-    home: (E, t, t0) => fit(Y.o.T, c.lb[0], c.lb[1], l.e0 + (wm * (t - t0)) / Y.o.w - Y.dn - E),
     // the flight in the form that fly gives back, with the fuel for the change of plane
     out: (r) => ({
       n: 0,
@@ -304,7 +326,7 @@ function ownTrip(l, due, D) {
 // moon's plane on the way, so the moon can be met anywhere on its orbit, and the way back does the same.
 function ownMoon(l, due, D, A) {
   const { X, Y, c } = l,
-    { moon, wm, a, f0, p, toMoon, fromMoon, home, out } = ownTrip(l, due, D),
+    { moon, wm, a, f0, p, toMoon, fromMoon, out } = ownTrip(l, due, D),
     q = Math.abs(X.o.w - wm),
     S = q / wm < 1e-5 ? 0 : TAU / q;
   // its start hardly ever comes back under the way to the moon: it circles instead
@@ -314,9 +336,8 @@ function ownMoon(l, due, D, A) {
     G = D ? a + (part(l.ang(X.o, l.s0) + X.sw - moon(l.G0) - f0 + moon(a)) / TAU) * lap : L + X.up;
   if (A || faces(l, Y)) {
     const E = G + c.tau,
-      T = per(O[Y.b].mu, Y.o.r),
-      b = !faces(l, Y) ? home(E, G, l.G0) : A ? { w: T, n: 1, Tp: T } : { w: 0, n: 0, Tp: 0 };
-    return out({ L, G, E, dock: E + b.w + Y.dn, nb: b.n, Tb: b.Tp });
+      b = after(l, E);
+    return out({ L, G, E, dock: E + b.w + Y.dn, nb: b.n, Tb: b.Tp, ...(b.at ? { at2: b.at } : {}) });
   }
   let r;
   if (c.k2) {
@@ -331,8 +352,8 @@ function ownMoon(l, due, D, A) {
 // lands. Without D and A it is the recorded flight itself (build).
 function moonsMoon(l, due, D, A) {
   const { X, Y, c } = l,
-    rec = l.x == null,
-    { moon, wm, a, toMoon, fromMoon, home, out } = ownTrip(l, due, D && !!c.m2),
+    rec = l.G0 == null,
+    { moon, wm, a, toMoon, fromMoon, out } = ownTrip(l, due, D && !!c.m2),
     C = c.m1 ? c.C1 : c.C2,
     { p, T } = outer(C),
     // the moments from t on when the inner moons are in place
@@ -347,13 +368,13 @@ function moonsMoon(l, due, D, A) {
       const o = { ...r, dock: r.E + Y.dn, aim: true };
       return out(rec || faces(l, Y) ? o : { ...o, bend: corner(l, o) });
     }
-    const b = home(r.E, r.E, l.E0);
-    return out({ ...r, dock: r.E + b.w + Y.dn, nb: b.n, Tb: b.Tp, aim: true });
+    const b = after(l, r.E);
+    return out({ ...r, dock: r.E + b.w + Y.dn, nb: b.n, Tb: b.Tp, ...(b.at ? { at2: b.at } : {}), aim: true });
   }
   const leave = inPlace(a);
   for (let z = 0; z < 400; z++) {
     const G = leave(z),
-      s = rec || faces(l, X) ? { w: 0, n: 0, Tp: 0 } : fit(X.o.T, c.la[0], c.la[1], G - X.up - l.s0 - (wm * (G - l.G0)) / X.o.w),
+      s = rec ? NO : before(l, G),
       L = G - X.up - s.w,
       E = G + c.tau;
     if (L < due - 1) continue;
@@ -362,10 +383,10 @@ function moonsMoon(l, due, D, A) {
       if (Y.o.th == null) Y.o.th = moon(G) + Math.PI + Y.sd - Y.o.w * (E + Y.dn);
       return { L, G, E, dock: E + until(l.ang(Y.o, E + Y.dn) - Y.sd - moon(G) - Math.PI, Y.o.w) + Y.dn };
     }
-    const o = { L, G, n: s.n, Tp: s.Tp };
+    const o = { L, G, n: s.n, Tp: s.Tp, ...(s.at ? { at: s.at } : {}) };
     if (A) {
-      const b = home(E, G, l.G0);
-      return out({ ...o, E, dock: E + b.w + Y.dn, nb: b.n, Tb: b.Tp });
+      const b = after(l, E);
+      return out({ ...o, E, dock: E + b.w + Y.dn, nb: b.n, Tb: b.Tp, ...(b.at ? { at2: b.at } : {}) });
     }
     const r = fromMoon((i) => (i ? NaN : G));
     if (r) return out({ ...r, ...o, dock: r.E + Y.dn, aim: true });
@@ -390,90 +411,78 @@ function round(l, due) {
     e = E + mod(l.ang(Y.o, E + Y.dn) - Y.sd - f0 - Math.PI, TAU) / (p.w - Y.o.w);
   return { L: due, G: a, E, dock: e + Y.dn, n: 0, Tp: 0, nb: 1, Tb: p.T, x: 0, at2: p.at, ok: true };
 }
-// A trip between two planets, or two moons, without an orbit at one end or both: the new path of each window leaves, or
-// arrives, when the place at that end is where it has to be. null when that costs more than `lim` m/s.
-function aimed(l, due, D, A, lim) {
-  const { c, x, X, Y } = l,
-    d1 = !D && x.TA,
-    d2 = !A && x.TB,
-    // the ship leaves and arrives on another side of the planet in every window: that side turns with the planet round `anc`, so
-    // a place on the ground, or a station, is right when it stands to that side as in the recorded flight
-    day = (s) => TAU / (s.o.w - TAU / O[s.b].T),
-    S1 = d1 && day(X),
-    S2 = d2 && day(Y),
-    list = (t, T, n) => Array.from({ length: 2 * n + 1 }, (_, i) => t + (i - n) * T);
-  for (let j = Math.max(0, Math.floor((due - c.W0) / c.P)), z = 0; z < 400; z++, j++) {
-    const W = c.W0 + j * c.P,
-      F = W + c.tau,
-      Gs = d1
-        ? list(W + near(l.G0 + (S1 * X.o.w * (x.s0 + x.up - l.G0)) / TAU - W, Math.abs(S1)), Math.abs(S1), 1)
-        : c.M1
-          ? list(W + near(outer(c.C1).p - W, c.M1), c.M1, 3).map((t) => settle(c.C1, t))
-          : null,
-      Es = (
-        d2 ? list(F + near(l.E0 + (S2 * Y.o.w * (x.e0 - x.dn - l.E0)) / TAU - F, Math.abs(S2)), Math.abs(S2), 2) : c.M2 ? list(F + near(outer(c.C2).p - F, c.M2), c.M2, 12).map((t) => settle(c.C2, t)) : []
-      ).filter((e) => Math.abs(e - F) < 0.35 * c.tau);
-    let b = null;
-    const add = (g, e, q) => {
-      if (!b || q < b.q) b = { g, e, q };
-    };
-    if (Gs && (d2 || c.M2)) for (const g of Gs) for (const e of Es) add(g, e, trip(c, g, e));
-    else if (Gs)
-      for (const g of Gs) {
-        const [e, q] = best((e) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), g + c.tau, 0.2 * c.tau);
-        add(g, e, q);
-      }
-    else
-      for (const e of Es) {
-        const [g, q] = best((g) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), e - c.tau, 0.2 * c.tau);
-        add(g, e, q);
-      }
-    if (!b || !(b.q <= lim)) return null;
-    const N = { w: 0, n: 0, Tp: 0 },
-      a = D && x.TA ? fit(x.TA, c.la[0], c.la[1], b.g - x.up - x.s0) : N,
-      L = b.g - x.up - a.w;
-    if (L < due - 1) continue;
-    const e = A && x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - b.e) : N;
-    return { L, G: b.g, E: b.e, dock: b.e + e.w + x.dn, n: a.n, Tp: a.Tp, nb: e.n, Tb: e.Tp, x: b.q, aim: true, ok: true };
+// ---- a trip between two planets, or two moons: a new path for each window
+// An end without laps has to be in place at the very moment when the path leaves it or comes to it. It stands so once for every
+// turn against the side of the ship, so it is one more clock beside those of the moons (clocks, in model.js), and the innermost one.
+const clock = (l, s, t) => (clockless(l, s) ? [] : [{ T: TAU / Math.abs(s.o.w - TAU / O[s.b].T), p: t }]);
+// the trip with the clocks of the ends that have no laps
+function timed(l, D, A) {
+  const k = +D + 2 * A,
+    { c } = l;
+  if (!l.timed) l.timed = [];
+  if (!l.timed[k]) {
+    const C1 = [...(D ? [] : clock(l, l.X, l.G0)), ...c.C1],
+      C2 = [...(A ? [] : clock(l, l.Y, l.E0)), ...c.C2],
+      M = (C) => (C.length ? outer(C).T : 0);
+    l.timed[k] = k == 3 ? c : { ...c, C1, C2, M1: M(C1), M2: M(C2), done: null, tries: null };
   }
-  return null;
+  return l.timed[k];
+}
+// Aiming at a place on the ground may cost AIM more than the path with both orbits. Above that a landing turns the recorded
+// way in to its place, which leaves a corner at the edge of the target's space (bend, degrees; above 90 the icon jumps there), and a launch
+// gets its orbit after all. A landing on a moon that has to be in place itself is always turned. A station or a moon cannot be
+// turned to another place, so it has no limit.
+function turnTrip(l, due, D, A) {
+  const far = (s) => s.g && !clockless(l, s),
+    go = (d, a, bend) => {
+      const c = timed(l, d, a || bend),
+        x = sides(l, d, a);
+      return rare(c, due, x) || crossGen(c, due, x);
+    },
+    r0 = go(true, true);
+  if (!r0) return null;
+  const dep = !D && far(l.X),
+    arr = !A && far(l.Y);
+  for (const [d, bend] of [[D, false], [true, false], [D, true], [true, true]]) {
+    if ((d != D && !dep) || (bend ? !arr : arr && l.c.m2)) continue;
+    const r = go(d, A, bend);
+    if (!r || ((dep || arr) && !(r.x <= r0.x + AIM))) continue;
+    return tag(bend ? { ...r, bend: corner(l, r) } : r, d != D && "dep");
+  }
+  return tag(r0, D ? "arr" : A ? "dep" : "both");
 }
 // To a moon of another planet by a low orbit round that planet: two trips in one. The first one no longer has to meet the
 // moon, and the ship circles the planet until the moon is in the right place. The recorded flight had that orbit, so it costs
 // nothing extra.
 function byPlanet(l, due) {
+  const { X, Y, c, i, ang } = l;
   if (!l.v) {
-    const { X, Y, c, i, ang } = l,
-      V = lowOrbit(c.k2);
+    const V = lowOrbit(c.k2),
+      t = { i, ang, kind: "cross", s0: l.s0, G0: l.G0, e0: l.e0, E0: l.E0 };
     l.v = [
-      { i, ang, X, Y: V, kind: "cross", c: cross(X.b, X.o.h, V.b, V.h), x: { ...l.x, TB: 0, e0: 0, dn: 0 }, s0: l.s0, G0: l.G0 },
-      { i, ang, X: V, Y, kind: "cross", c: cross(V.b, V.h, Y.b, Y.o.h) },
+      { ...t, X, Y: V, c: cross(X.b, X.o.h, V.b, V.h) },
+      { ...t, X: V, Y, c: cross(V.b, V.h, Y.b, Y.o.h) },
     ];
     // the same moons in place as on the whole trip
     l.v[0].c.C1 = c.C1;
     l.v[1].c.C2 = c.C2.slice(0, l.v[1].c.C2.length);
   }
   const [u, v] = l.v,
-    D = on(l, "dep"),
     A = on(l, "arr"),
-    r = (!D && aimed(u, due, D, true, AIM)) || crossGen(u.c, due, 0, u.x);
+    r = turnTrip(u, due, on(l, "dep"), true);
   if (!r) return null;
-  if (deep(v)) {
-    Object.assign(v, { s0: 0, G0: 0, e0: l.e0, E0: l.E0, x: {} });
-    const o = moonsMoon(v, r.dock, true, A);
-    return o && [{ ...r, l: u, due }, { ...level(v, o), l: v, due: r.dock }];
+  const a = r.dock;
+  let o;
+  if (deep(v)) o = moonsMoon(v, a, true, A);
+  else {
+    const m = O[c.k2],
+      p = park(v.X.b, v.X.o.r, a, 0),
+      G = a + mod(m.l0 + (TAU * (a + v.c.tau)) / m.T - Math.PI, TAU) / (p.w - TAU / m.T),
+      E = G + v.c.tau;
+    o = flown(a, G, E, { w: 0, n: 0, Tp: p.T, at: p.at }, A ? after(v, E) : NO, Y.dn, 0);
+    if (Y.g && !A && !faces(v, Y)) o.bend = corner(l, o);
   }
-  const c = v.c,
-    Y = v.Y,
-    m = O[c.k2],
-    a = r.dock,
-    p = park(v.X.b, v.X.o.r, a, 0),
-    G = a + mod(m.l0 + (TAU * (a + c.tau)) / m.T - Math.PI, TAU) / (p.w - TAU / m.T),
-    E = G + c.tau,
-    b = A && !faces(v, Y) ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 - Y.dn - E) : { w: 0, n: 0, Tp: 0 };
-  const o = { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: 0, at: p.at, ok: true, l: v, due: a };
-  if (Y.g && !A && !faces(v, Y)) o.bend = corner(l, o);
-  return [{ ...r, l: u, due }, { ...level({ ...v, e0: l.e0, E0: l.E0 }, o), l: v }];
+  return o && [{ ...r, l: u, due }, { ...o, l: v, due: a }];
 }
 // To a station round a planet by a slingshot past one of its moons (l.past): the moon has to be in place on arrival, so this
 // is a trip to that moon and one from it, without a stop. The ship comes in along a hyperbola that touches the moon's orbit
@@ -495,13 +504,14 @@ function bySling(l, due) {
     const a = m.a / (e - 1),
       F = Math.acosh((4 * m.a + a) / (a * e));
     l.in = { e, a, F, t: (e * Math.sinh(F) - F) * Math.sqrt(a ** 3 / p.mu) };
+    const t = { i, ang, kind: "cross", s0: l.s0, G0: l.G0, e0: l.e0, E0: l.E0 };
     l.v = [
-      { i, ang, X, Y: V, kind: "cross", c, x: { ...l.x, TB: 0, e0: 0, dn: 0 }, s0: l.s0, in: l.in },
-      { i, ang, X: V, Y, kind: "cross", c: cross(V.b, V.h, Y.b, Y.o.h), from: m.n },
+      { ...t, X, Y: V, c, in: l.in },
+      { ...t, X: V, Y, c: cross(V.b, V.h, Y.b, Y.o.h), from: m.n },
     ];
   }
   const [u, v] = l.v,
-    r = crossGen(u.c, due, 0, u.x);
+    r = turnTrip(u, due, true, true);
   if (!r) return null;
   const G = r.dock,
     E = G + v.c.tau,
@@ -509,7 +519,7 @@ function bySling(l, due) {
     b = fit(v.Y.o.T, v.c.lb[0], v.c.lb[1], w);
   return [
     { ...r, l: u, due },
-    { L: G, G, E, dock: E + b.w, n: 0, Tp: 0, nb: b.n, Tb: b.Tp, x: 0, ok: true, l: v, due: G },
+    { ...flown(G, G, E, NO, b, 0, 0), l: v, due: G },
   ];
 }
 // A tour: slingshots past planets, or a pass by three moons of Jool. Its launches are searched by check/tours.js (a clean one, or the
@@ -522,15 +532,15 @@ function byTour(l, due) {
   if (!l.v) {
     const V = q.slice(1, -1).map(lowOrbit),
       S = [X, ...V, Y];
-    l.v = q.slice(1).map((b, k) => ({ i, ang, X: S[k], Y: S[k + 1], kind: "cross", c: cross(S[k].b, S[k].h, S[k + 1].b, S[k + 1].h), from: k ? q[k] : null, tour: W }));
+    l.v = q.slice(1).map((b, k) => ({ i, ang, s0: l.s0, G0: l.G0, e0: l.e0, E0: l.E0, X: S[k], Y: S[k + 1], kind: "cross", c: cross(S[k].b, S[k].h, S[k + 1].b, S[k + 1].h), from: k ? q[k] : null, tour: W }));
   }
   for (const w of W.L) {
     const t = w.t,
-      a = fit(l.x.TA, l.c.la[0], l.c.la[1], t[0] - X.up - l.x.s0),
+      a = before(l, t[0]),
       L = t[0] - X.up - a.w;
     if (L < due - 1) continue;
     const m = l.v.map((v, k) => arcOf(v.c, t[k], t[k + 1])),
-      o = l.v.map((v, k) => ({ L: k ? t[k] : L, G: t[k], E: t[k + 1], dock: t[k + 1], n: k ? 0 : a.n, Tp: k ? 0 : a.Tp, nb: 0, x: 0, ok: true, l: v, due, path: m[k].at }));
+      o = l.v.map((v, k) => ({ ...flown(k ? t[k] : L, t[k], t[k + 1], k ? NO : a, NO, 0, 0), l: v, due, path: m[k].at }));
     W.fly.forEach((f, k) => {
       o[k].near = passBy(q[k + 1], f, m[k].in, m[k + 1].out, W.by);
       o[k + 1].after = o[k].near;
@@ -541,11 +551,8 @@ function byTour(l, due) {
       z.way = { ...W.way, w: w.w, mu: p.mu, at: z.E, T: hyp(W.way, p.mu, 1.6 * O[W.M[0]].a) };
       z.E = t[2];
     }
-    const b = fit(Y.o.T, l.c.lb[0], l.c.lb[1], l.x.e0 - Y.dn - z.E);
-    Object.assign(z, { dock: z.E + b.w + Y.dn, nb: b.n, Tb: b.Tp });
-    z.tilt = w.c;
-    z.speed = w.p;
-    o[n - 1] = { ...level({ ...l.v[n - 1], e0: l.x.e0, E0: W.rec[W.rec.length - 1] }, z), l: l.v[n - 1] };
+    const b = after(l, z.E);
+    Object.assign(z, { dock: z.E + b.w + Y.dn, nb: b.n, Tb: b.Tp, tilt: w.c, speed: w.p });
     return o;
   }
   return null;
@@ -612,48 +619,35 @@ function comesIn({ e, a, t }, s, g, M) {
     w = g - 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(F / 2));
   return [r * Math.cos(w), r * Math.sin(w)];
 }
-// A landing from a low orbit after a trip from another body: the page draws that orbit level, so it passes over the landing place
-// on every lap and the ship lands within one. Where it arrives over the ground follows the side it comes from: the angle of
-// the moon or planet the way in is timed by, as in the recorded flight. Bodies that always show one side need no wait.
-function level(l, r) {
-  const Y = l.Y;
-  if (l.kind != "cross" || !Y.g || faces(l, Y) || r.bend || !(r.dock - Y.dn - r.E > 1)) return r;
-  const m = O[l.c.anc == Y.b ? l.c.k1 : Y.b],
-    p0 = park(Y.b, Y.o.r, 0, 0),
-    f = l.ang(Y.o, l.e0) - Y.sd - p0.w * (l.e0 - Y.dn - l.E0) + (TAU * (r.E - l.E0)) / m.T,
-    p = park(Y.b, Y.o.r, r.E, f),
-    w = mod(l.ang(Y.o, r.E + Y.dn) - Y.sd - f, TAU) / (p.w - Y.o.w);
-  return { ...r, dock: r.E + w + Y.dn, nb: 1, Tb: p.T, at2: p.at };
-}
-// Two planets whose launch window comes less than once in 20 years, or in 30 where one of them is far out (stock: only Jool and
-// Eeloo, 34 years): a ship that would wait longer takes the cheapest path of those years.
-function rare(l, due) {
-  const { c, x } = l,
-    max = ([c.k1, c.k2].some((k) => k && O[k].T > FAR_OUT * KY) ? 30 : 20) * KY;
-  if (c.m1 || c.m2 || !(c.P > max)) return null;
-  const w = crossGen(c, due, 0, x);
-  if (w && w.G - due <= max) return null;
+// A pair of bodies whose launch window comes less often than every 20 years: a ship that would wait more than 30 years for it takes the
+// cheapest path of those 30. Stock: only Jool and Eeloo, 34 years.
+const RARE = 20 * KY,
+  YEARS = 30 * KY;
+function rare(c, due, x) {
+  if (!(c.P > RARE)) return null;
+  const w = crossGen(c, due, x);
+  if (w && w.G - due <= YEARS) return null;
   // a try every half year or so, counted from the window, so that ships that wait together leave together
-  const step = c.P / 80,
-    k0 = Math.ceil((due + 10 * KD - c.W0) / step);
+  const step = c.P / 80;
   let b = null;
-  for (let k = k0; c.W0 + k * step <= due + max; k++) {
+  for (let k = Math.ceil((due + 10 * KD - c.W0) / step); c.W0 + k * step <= due + YEARS; k++) {
     const q = tryAt(c, k, c.W0 + k * step);
-    if (!b || q.q < b.q) b = q;
+    if (q.g >= due + 10 * KD && (!b || q.q < b.q)) b = q;
   }
-  const N = { w: 0, n: 0, Tp: 0 },
-    a = x.TA ? fit(x.TA, c.la[0], c.la[1], b.g - x.up - x.s0) : N,
-    e = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - b.e) : N;
-  return { L: b.g - x.up - a.w, G: b.g, E: b.e, dock: b.e + e.w + x.dn, n: a.n, Tp: a.Tp, nb: e.n, Tb: e.Tp, x: b.q, ok: true, rare: true };
+  const a = x.before(b.g);
+  return { ...flown(b.g - x.up - a.w, b.g, b.e, a, x.after(b.e), x.dn, b.q), rare: true };
 }
 // the cheapest path that leaves at g, the k-th try: the same for every ship, so it is worked out once
 function tryAt(c, k, g) {
   if (!c.tries) c.tries = new Map();
   let b = c.tries.get(k);
   if (!b) {
+    if (c.M1) g = settle(c.C1, g + near(outer(c.C1).p - g, c.M1));
     for (let f = 0.35; f <= 2; f += 0.03) {
-      const q = trip(c, g, g + f * c.tau);
-      if (!b || q < b.q) b = { q, g, e: g + f * c.tau };
+      let e = g + f * c.tau;
+      if (c.M2) e = settle(c.C2, e + near(outer(c.C2).p - e, c.M2));
+      const q = trip(c, g, e);
+      if (!b || q < b.q) b = { q, g, e };
     }
     c.tries.set(k, b);
   }
@@ -690,31 +684,14 @@ function fly(l, due) {
   } else if (l.via) return byPlanet(l, due);
   else if (l.past) return bySling(l, due);
   else if (l.tour) return byTour(l, due);
-  else {
-    // An end that cannot be aimed for a fair price: a landing turns the recorded way in to its place, which leaves a corner
-    // at the edge of the target's space (bend, degrees; above 90 the icon jumps there). Any other end gets its orbit after all.
-    const e = ends(l),
-      d = D || !e.dep[1],
-      a = A || !e.arr[1],
-      q0 = rare(l, due),
-      r0 = q0 || crossGen(l.c, due, 0, l.x),
-      go = (d, a) => (!a && l.c.m2 ? null : aimed(l, due, d, a, (r0 ? r0.x : 0) + AIM));
-    if (!q0 && (!d || !a)) r = go(d, a) || (!d && !a && ((!l.Y.g && tag(go(false, true), "arr")) || tag(go(true, false), "dep")));
-    if (!r && !q0 && !a && l.Y.g) {
-      const u = { ...l, x: { ...l.x, TB: 0 } };
-      r = (!d && aimed(u, due, d, true, (r0 ? r0.x : 0) + AIM)) || tag(crossGen(l.c, due, 0, u.x), d ? null : "dep");
-      if (r) r = { ...r, bend: corner(l, r) };
-    }
-    if (!r) r = tag(r0, !d || !a ? (d ? "arr" : a ? "dep" : "both") : null);
-  }
-  // the mission's own mother ship is wherever the ship arrives: nothing to circle for
-  if (r && l.Y.own && l.kind == "cross") r = { ...r, dock: r.E, nb: 0 };
-  return r && { ...level(l, r), l, due };
+  else r = turnTrip(l, due, D, A);
+  return r && { ...r, l, due };
 }
 // how far the recorded way in is turned for a landing (degrees), measured from the side the ship comes from, which turns with
 // the planet
 const corner = (l, r) => 360 * near(((r.dock - l.e0) * l.Y.o.w) / TAU - (r.E - l.E0) / O[l.Y.b].T, 1);
 const tag = (r, need) => r && (need ? { ...r, need } : r);
+
 function runNew(R, due, minG = -1) {
   const go = (d) => {
     let t = d,
