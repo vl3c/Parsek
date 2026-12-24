@@ -21,7 +21,7 @@ namespace Parsek.Tests
             new Dictionary<uint, List<InventoryPayloadItem>>();
         internal readonly Dictionary<uint, int> FreeSlots = new Dictionary<uint, int>();
         private readonly Dictionary<uint, double> capacity = new Dictionary<uint, double>();
-        /// <summary>Told each move of <see cref="Resource"/>: vessel pid, resource, amount moved, amount held before.</summary>
+        /// <summary>Told each move: vessel pid, resource, amount moved, amount held before (<see cref="Others"/>: the net so far).</summary>
         internal Action<uint, string, double, double> Moved;
         private uint[] stopPids;
 
@@ -83,6 +83,7 @@ namespace Parsek.Tests
             }
             Others.TryGetValue(resource, out double was);
             Others[resource] = was + amount;
+            Moved?.Invoke(pid, resource, amount, was);
         }
 
         private Dictionary<string, double> Take(uint pid, Dictionary<string, double> manifest)

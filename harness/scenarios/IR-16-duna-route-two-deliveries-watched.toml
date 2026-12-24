@@ -1,0 +1,173 @@
+schema = 1
+id = "IR-16-duna-route-two-deliveries-watched"
+tier = "operator"
+# =====================================================================================
+# IR-16: A SUPPLY ROUTE FROM KERBIN TO A STATION ROUND DUNA DELIVERS TWICE, AND THE FIRST DOCK IS
+# WATCHED FROM THE STATION (todo ROUTES-FINISH-1-0-6 B7, plan T5.7a).
+#
+# AUTHORED 2026-12-24, never flown.
+#
+# WHAT IS NEW HERE. No lane pins a delivery to another planet: IR-5's early flights saw this route
+# deliver once, unpinned, V26T and B32 found it waiting and LP-8 only lists it. The game picks its
+# launches by the transfer window and holds the ship round Duna until the station is at the recorded
+# place; the second delivery shows that it repeats.
+#
+# HOST: `interbody-route-recorded` as committed (save UT 87625311.31). The route from the Space
+# Center to `Depot Station Duna I` (pid 1413036399, tree 3daf0cff) is active in the save for one last
+# run. Off and on again keeps it on. The Mun route stays paused.
+#
+# THE DRIVE:
+#   1. LoadGame, pause and activate the route, Space Center, warp to 111,640,800.
+#   2. Save, load focused on the station, 10x to 111,640,940, 1x over the dock at 111,640,952.17.
+#   3. Space Center, warp to 131,292,200, past the dock at 131,292,003.02.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`):
+#   Launches 103110286.75 and 122763362.51. Each dock is a whole number of the station's turns
+#        (4789.43 s; 8203 and 12306 of them) after the recorded one at 72353218.82.
+#   Cargo per run 257.834 LiquidFuel and 315.131 Oxidizer. The station holds 443.825 of 1080 and
+#        542.453 of 1320, so both runs fit whole: 701.660 / 857.584, then 959.494 / 1172.715.
+#   The ship is drawn about 21 m from the station's centre at the dock, 5 m of it as recorded and
+#        about 15 m a clock difference of 0.03 s. Left on Duna's turning ground instead of on its
+#        orbit it would be 994 km away, and the `[GhostNearVessel]` row would not exist (its reach
+#        is 500 m). The pattern takes any place within 100 m on each axis.
+#   Recordings: the fixture's 45.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here):
+#   - the delivery into a loaded station's parts right after a 10x warp;
+#   - the reload beside the drawn ship 2 min before the dock.
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 3 (true windows for routes) moves the
+# launches, and with them the docks and every UT here; fly these steps headless again then.
+#
+# A RED MEANS: a wrong `runUT=` or no FIRED: the launch window or the wait round Duna moved. No
+# near-vessel row: the ship is drawn away from the station it delivers to. A wrong tank: a lost, a
+# doubled or a part delivery.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: IR-5's drive. Not folded into LP-8, whose loops and Mun edge own its clock.
+#   2 explicit-UT waits only. 3 one 20 s stretch at 1x, for the dock. 4 43.6 million game s at
+#     100000x (about 440 s wall). 5 no burn. 6 a seam lane; retry once. 7 tight windows:
+#     recordings 45..45, cargo by `expect` reads, the counters exact. 8 tier operator (expected wall
+#     about 11 min). 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "IR-16 a supply route from Kerbin to a station round Duna delivers twice (plan T5.7a, todo ROUTES-FINISH-1-0-6 B7): on interbody-route-recorded the save's own Duna route is switched off and on again, its first dock at UT 111640952.17 is watched from the station with the drawn ship within 100 m of the live one, its second at 131292003.02 is reached from the Space Center; each brings 257.834 LiquidFuel and 315.131 Oxidizer, exact in the tanks, two runs and two deliveries on the books."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "IR-16", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/interbody-route-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",               args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "DiscardTree",            expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ExitToSpaceCenter refuses with the switch-segment session the load leaves armed (IR-5).
+  { cmd = "SetSetting",             args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  # The save holds the route active for one more run and then paused: off and on again keeps it on.
+  { cmd = "RouteCommand",           args = { action = "pause", route = "71a983a16dc04d78bc2a2b90f1d184b0" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",           args = { action = "activate", route = "71a983a16dc04d78bc2a2b90f1d184b0" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",            args = { label = "ir16-on" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:443.825304", tolerance = "0.01" }, label = "r0f", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "Oxidizer", expect = "Oxidizer:542.453070", tolerance = "0.01" }, label = "r0o", expect = "OK" },
+  { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "100000000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",               args = { ut = "111630000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",               args = { ut = "111640800", maxRate = "1000" }, expect = "OK", budget = 120 },
+  # The first dock is watched from the station itself.
+  { cmd = "SaveGame",               args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",               args = { save = "${runSave}", name = "persistent", focusPid = "1413036399", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "DiscardTree",            expect = "OK" },
+  { cmd = "MissionMark",            args = { label = "ir16-at-station" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:443.825304", tolerance = "0.01" }, label = "r1f", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "Oxidizer", expect = "Oxidizer:542.453070", tolerance = "0.01" }, label = "r1o", expect = "OK" },
+  { cmd = "WarpToUT",               args = { ut = "111640940", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting",             args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",               args = { ut = "111640960", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting",             args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark",            args = { label = "ir16-dock1" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:701.659650", tolerance = "0.01" }, label = "r2f", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "Oxidizer", expect = "Oxidizer:857.583910", tolerance = "0.01" }, label = "r2o", expect = "OK" },
+  # The second, from the Space Center.
+  { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "131280000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",               args = { ut = "131292200", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",            args = { label = "ir16-dock2" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:959.493997", tolerance = "0.01" }, label = "r3f", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "Oxidizer", expect = "Oxidizer:1172.714751", tolerance = "0.01" }, label = "r3o", expect = "OK" },
+  { cmd = "SaveGame",               expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",           expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "duna", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a route records nothing.
+count = { min = 45, max = 45 }
+
+[expectations.routes]
+# Report-only until the first green flight. The Mun route stays as the save holds it.
+count           = { min = 2, max = 2 }
+dormant         = { max = 0 }
+completedCycles = { min = 2, max = 2 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Active = { min = 1, max = 1 }, Paused = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "routecommand complete action=pause route=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' match=id statusBefore=Active status=Paused",
+  "routecommand complete action=activate route=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' match=id statusBefore=Paused status=Active",
+  "(?s)MISSIONMARK label=ir16-on (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' status=Active completed=0 skipped=0 cursor=-1 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
+  "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' status=Active completed=0 skipped=0 cursor=-1 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
+  # THE FIRST DELIVERY, on the station the player flies.
+  "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?Delivery write: route=71a983a16dc04d78bc2a2b90f1d184b0 dest=Depot Station Duna I pid=1413036399 resource=LiquidFuel requested=257\\.83[0-9]* written=257\\.83[0-9]* tankBefore=443\\.82[0-9]* tankAfter=701\\.65[0-9]* capacity=[0-9.]+ path=loaded ",
+  "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?Delivery write: route=71a983a16dc04d78bc2a2b90f1d184b0 dest=Depot Station Duna I pid=1413036399 resource=Oxidizer requested=315\\.13[0-9]* written=315\\.13[0-9]* tankBefore=542\\.45[0-9]* tankAfter=857\\.58[0-9]* capacity=[0-9.]+ path=loaded ",
+  "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?LoopRoute: route 71a983a1 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=1116409(?:49|5[0-4])\\.[0-9]+",
+  # The drawn ship is at the live station's port in the last three seconds before the dock.
+  "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?\\[GhostNearVessel\\] sample ghostRec=36c7688b8e5141f7809e2d4dbe9dc094 vesselPid=1413036399 packed=(?:True|False) ut=1116409(?:49|5[01])\\.[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
+  # THE SECOND, one Duna window later, on a station nobody has loaded.
+  "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK label=ir16-dock2 ).)*?Delivery write: route=71a983a16dc04d78bc2a2b90f1d184b0 dest=Depot Station Duna I pid=1413036399 resource=LiquidFuel requested=257\\.83[0-9]* written=257\\.83[0-9]* tankBefore=701\\.65[0-9]* tankAfter=959\\.4[89][0-9]* capacity=[0-9.]+ path=unloaded ",
+  "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK label=ir16-dock2 ).)*?Delivery write: route=71a983a16dc04d78bc2a2b90f1d184b0 dest=Depot Station Duna I pid=1413036399 resource=Oxidizer requested=315\\.13[0-9]* written=315\\.13[0-9]* tankBefore=857\\.58[0-9]* tankAfter=1172\\.71[0-9]* capacity=[0-9.]+ path=unloaded ",
+  "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK label=ir16-dock2 ).)*?LoopRoute: route 71a983a1 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=131292(?:00[0-9]|01[0-9])(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ir16-dock2 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "Origin debit: route=71a983a1",
+  "route 71a983a1 cycle=cycle-[0-9]+ BLOCKED",
+  "route 71a983a1 cycle=cycle-[0-9]+ replay backstop",
+  "DestinationHasCapacity: route 71a983a1 destination FULL",
+  "Route 71a983a1 [^\\r\\n]*reason=delivered-then-paused",
+  # Each run once, and no third.
+  "(?s)route 71a983a1 cycle=cycle-0 FIRED full cycle.*route 71a983a1 cycle=cycle-0 FIRED full cycle",
+  "(?s)route 71a983a1 cycle=cycle-1 FIRED full cycle.*route 71a983a1 cycle=cycle-1 FIRED full cycle",
+  "route 71a983a1 cycle=cycle-2 FIRED",
+]
+
+[runtime]
+# Two LoadGames 600 s, six warps of up to 540, two exits, three saves.
+budgetSeconds = 3000
+
+[retry]
+policy = "once"

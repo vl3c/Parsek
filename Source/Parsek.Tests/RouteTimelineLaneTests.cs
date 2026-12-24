@@ -13,7 +13,8 @@ namespace Parsek.Tests
     /// <summary>
     /// A supply route between two orbiting stations under the player's own moves in time, flown with no game: the
     /// route of LSD-10 / LSD-17 on its committed fixture, the production tick, and the production load paths of a
-    /// Rewind to Launch and of a Re-Fly. The numbers of the lanes that fly the same steps come from here.
+    /// Rewind to Launch and of a Re-Fly; and a route its save holds between two planets. The numbers of the lanes
+    /// that fly the same steps come from here.
     /// </summary>
     [Collection("Sequential")]
     public class RouteTimelineLaneTests : IDisposable
@@ -92,7 +93,7 @@ namespace Parsek.Tests
         // Lines only the running game writes: a lane pins one as a lane that has flown green pins it.
         private static readonly string[] FlownLanes =
         {
-            "LSD-17-route-orbital-f9-and-cold-load.toml", "IR-3-route-refly-discard-merge.toml", "IR-14-route-on-off-back-to-save.toml",
+            "LSD-17-route-orbital-f9-and-cold-load.toml", "IR-5-mun-route-dispatch-delivery.toml", "IR-3-route-refly-discard-merge.toml", "IR-14-route-on-off-back-to-save.toml",
         };
 
         private static string AnyNames(string s) => Regex.Replace(Regex.Replace(Regex.Replace(s, "[0-9a-f]{32}", "TREE"),
@@ -102,6 +103,9 @@ namespace Parsek.Tests
         private string Fly(string spec, bool late, bool forgetful)
         {
             List<ReplayLaneSpecTests.Step> steps = ReplayLaneSpecTests.Steps(spec);
+            if (spec.Contains("fixtures/saves/interbody-route-recorded\""))
+                return FlyBetweenPlanets(steps, late);
+            Assert.Contains("fixtures/saves/bdock-redock-transfer-recorded\"", spec);
             F.Loaded f = F.Load();
             if (spec.Contains("addTanks"))
                 RouteStationLadderFixtureTests.LoadShipsThatBurnRcsFuel(f);
@@ -122,6 +126,62 @@ namespace Parsek.Tests
             return string.Join("\n", lines) + "\n";
         }
 
+        private const uint DunaStation = 1413036399u;
+
+        private string FlyBetweenPlanets(List<ReplayLaneSpecTests.Step> steps, bool late)
+        {
+            using (var m = new ReplayLaneModel("interbody-route-recorded", "3daf0cff159d413794c626137cd81002"))
+            {
+                ConfigNode held = FixtureCorpus.ScenarioNode(System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), "interbody-route-recorded"));
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = m.Bodies;
+                StationLockMemo.ResetForTesting();
+                var dry = new RouteLaneDryFlight(held, m.SwitchOnUT - 5.0, lines) { BootSeconds = late ? 180.0 : 7.0, SceneSeconds = late ? 30.0 : 4.0 };
+                dry.Env.Resource = "LiquidFuel";
+                dry.Names[DunaStation] = "Depot Station Duna I";
+                dry.Capacity[DunaStation] = 1320.0;
+                dry.Env.Stage(DunaStation, 443.825304, 1080.0);
+                dry.Near = ut => ShipsNearTheStation(m, ut);
+                dry.Env.Install();
+                dry.Fly(steps);
+                return string.Join("\n", lines) + "\n";
+            }
+        }
+
+        // The route's ships within the trace's reach of the live station at an instant: each drawn on its orbit or, where it was
+        // recorded over the ground, turned back with it as the flight scene turns it (LoopTurnBackBodies.IsOrbitOnly).
+        private static IEnumerable<string> ShipsNearTheStation(ReplayLaneModel m, double ut)
+        {
+            Route route = RouteStore.CommittedRoutes.Single(x => x.Stops[0].Endpoint.VesselPersistentId == DunaStation);
+            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(RouteBackingMission.BuildMission(route, ut), RecordingStore.CommittedTrees.ToList(),
+                m.Committed, 30.0, m.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit));
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double head, out _))
+                yield break;
+            LoopTurnBackBodies bodies = GhostPlaybackLogic.BuildLoopTurnBackBodies(unit.MemberIndices, m.Committed);
+            TrajectoryMath.BoundaryFrame.BodyRotation duna = m.Bodies.BodyRotationOf("Duna").Value;
+            StationLiveOrbit live = m.Bodies.ReadStationOrbit(DunaStation, null);
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(live.Elements, live.BodyGravParameter,
+                out BallisticExtrapolator.TwoBodyOrbit orbit));
+            Vector3d station = orbit.GetPositionAtUT(ut);
+            foreach (Recording rec in unit.MemberIndices.Select(i => m.Committed[i]))
+            {
+                TrackSection section = rec.TrackSections.FirstOrDefault(x => x.startUT <= head && head < x.endUT);
+                if (section.referenceFrame != ReferenceFrame.Absolute || section.frames == null)
+                    continue;
+                int at = section.frames.FindLastIndex(x => x.ut <= head);
+                if (at < 0 || at + 1 >= section.frames.Count || section.frames[at].bodyName != "Duna")
+                    continue;
+                TrajectoryPoint a = section.frames[at], b = section.frames[at + 1];
+                double w = (head - a.ut) / (b.ut - a.ut), lat = (a.latitude + w * (b.latitude - a.latitude)) * Math.PI / 180.0,
+                    lon = (a.longitude + w * (b.longitude - a.longitude)
+                        + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(duna, bodies.IsOrbitOnly("Duna") ? head : ut)) * Math.PI / 180.0,
+                    radius = duna.Radius + a.altitude + w * (b.altitude - a.altitude);
+                Vector3d gap = new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat)) * radius - station;
+                if (gap.magnitude <= GhostNearVesselTrace.MaxDistanceMeters
+                    && GhostNearVesselTrace.TrySplit(gap, station, orbit.GetPositionAtUT(ut + 0.5) - orbit.GetPositionAtUT(ut - 0.5), out double radial, out double along, out double cross))
+                    yield return GhostNearVesselTrace.FormatLine(rec.RecordingId, DunaStation, false, ut, 1, radial, along, cross);
+            }
+        }
+
         // Late: the scene loads and the walk to the pad take far longer than on the flights measured so far.
         [Theory]
         [InlineData("LSD-20-route-orbital-rewind-to-launch.toml", false)]
@@ -130,10 +190,11 @@ namespace Parsek.Tests
         [InlineData("LSD-21-route-orbital-refly-merge.toml", true)]
         [InlineData("LSD-22-route-orbital-later-runs-long-warp.toml", false)]
         [InlineData("LSD-22-route-orbital-later-runs-long-warp.toml", true)]
+        [InlineData("IR-16-duna-route-two-deliveries-watched.toml", false)]
+        [InlineData("IR-16-duna-route-two-deliveries-watched.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
-            Assert.Contains("fixtures/saves/bdock-redock-transfer-recorded\"", spec);
             List<ReplayLaneSpecTests.Step> steps = ReplayLaneSpecTests.Steps(spec);
             List<string> want = DepartureTurnLaneSyncTests.Patterns(spec, "required"),
                 forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
@@ -154,11 +215,13 @@ namespace Parsek.Tests
                 }
                 // Without the line it ends on, a pattern must not find its proof elsewhere.
                 int end = m.Index + m.Length - 1, from = all.LastIndexOf('\n', end) + 1, to = all.IndexOf('\n', end) + 1;
-                if (Regex.IsMatch(all.Remove(from, to - from), p)) missing.Add("also matches another line: " + p);
+                string rest = p.Contains("GhostNearVessel") // a row a frame: all of them
+                    ? Regex.Replace(all, @"[^\n]*\[GhostNearVessel\][^\n]*\n", "") : all.Remove(from, to - from);
+                if (Regex.IsMatch(rest, p)) missing.Add("also matches another line: " + p);
             }
             missing.AddRange(forbidden.Where(p => Regex.IsMatch(all, p)).Select(p => "a good run writes " + p));
             // Every delivery on the timeline that holds, made twice, must red the lane.
-            int back = !steps.Any(s => s.Cmd.StartsWith("InvokeRewind", StringComparison.Ordinal)) ? 0 : all.LastIndexOf("name='" + RouteStore.CommittedRoutes.Single().Name + "' status=Active completed=1 skipped=0", StringComparison.Ordinal);
+            int back = !steps.Any(s => s.Cmd.StartsWith("InvokeRewind", StringComparison.Ordinal)) ? 0 : all.LastIndexOf("name='" + RouteStore.CommittedRoutes[0].Name + "' status=Active completed=1 skipped=0", StringComparison.Ordinal);
             Assert.True(back >= 0);
             foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* FIRED full cycle [^\n]*\n"))
                 if (!forbidden.Any(p => Regex.IsMatch(all + fired.Value, p))) missing.Add("a second one passes: " + fired.Value);

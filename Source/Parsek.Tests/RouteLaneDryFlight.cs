@@ -30,16 +30,22 @@ namespace Parsek.Tests
         internal readonly RouteLaneCargo Env = new RouteLaneCargo { Resource = "Ore" };
         internal readonly Dictionary<uint, string> Names = new Dictionary<uint, string>();
         internal readonly Dictionary<uint, double> Capacity = new Dictionary<uint, double>();
-        /// <summary>What Station A held of every other resource when it was first read.</summary>
+        /// <summary>What the vessel held of every other resource when it was first read (one vessel reads them).</summary>
         internal readonly Dictionary<string, double> Others = new Dictionary<string, double>();
         internal double Now;
         /// <summary>A go-back that forgets the routes: only the clock and the tanks are the save's.</summary>
         internal bool RoutesKeepTheirFuture;
 
+        /// <summary>With <c>ghostRenderTracing</c> on: the ghosts near the loaded vessel at an instant, a line each.</summary>
+        internal Func<double, IEnumerable<string>> Near;
+
         private readonly F.Loaded f;
+        private readonly ConfigNode savedRoutes;
         private readonly List<string> log;
         private readonly double saveUT;
-        private Save launch, split;
+        private Save launch, split, quick;
+        private uint loaded;
+        private bool tracing;
 
         /// <summary>A save: its routes and route rows, and what the stations held.</summary>
         internal sealed class Save
@@ -56,6 +62,9 @@ namespace Parsek.Tests
             this.log = log;
             Env.Moved = OnCargoMoved;
         }
+
+        /// <summary>A lane on the routes its save holds.</summary>
+        internal RouteLaneDryFlight(ConfigNode held, double saveUT, List<string> log) : this((F.Loaded)null, saveUT, log) { savedRoutes = held; }
 
         internal static Save Write(double ut, RouteLaneCargo env)
         {
@@ -113,17 +122,23 @@ namespace Parsek.Tests
 
         private void OnCargoMoved(uint pid, string resource, double amount, double before)
         {
-            string id = RouteStore.CommittedRoutes.Single().Id, name = Names[pid];
+            if (resource != Env.Resource)
+            {
+                if (!Others.TryGetValue(resource, out double first)) return;
+                before += first;
+            }
+            string id = RouteStore.CommittedRoutes.Single(r => r.Stops[0].Endpoint.VesselPersistentId == pid || r.Origin.VesselPersistentId == pid).Id,
+                name = Names[pid], path = " path=" + (pid == loaded ? "loaded" : "unloaded") + " parts=all";
             string Tank(double v) => v.ToString("R", IC);
             if (amount > 0.0)
                 Typed("Logistics/LiveDeliveryWriters.cs", "Route", "Delivery write: route=" + id + " dest=" + name + " pid=" + pid.ToString(IC)
                     + " resource=" + resource + " requested=" + Tank(amount) + " written=" + Tank(amount) + " tankBefore=" + Tank(before)
-                    + " tankAfter=" + Tank(before + amount) + " capacity=" + Tank(Capacity[pid]) + " path=unloaded parts=all",
+                    + " tankAfter=" + Tank(before + amount) + " capacity=" + Tank(Capacity[pid]) + path,
                     "Delivery write: route=", " dest=", "pid=", "resource=", " requested=", "written=", "tankBefore=", " tankAfter=", "capacity=", " path=");
             else
                 Typed("Logistics/LiveOriginDebitWriters.cs", "Route", "Origin debit: route=" + id + " origin=" + name + " pid=" + pid.ToString(IC)
                     + " resource=" + resource + " requested=" + Tank(-amount) + " debited=" + Tank(-amount) + " tankBefore=" + Tank(before)
-                    + " tankAfter=" + Tank(before + amount) + " path=unloaded parts=all",
+                    + " tankAfter=" + Tank(before + amount) + path,
                     "Origin debit: route=", " origin=", "debited=", "tankBefore=", " tankAfter=", "path=");
         }
 
@@ -133,7 +148,10 @@ namespace Parsek.Tests
         {
             Assert.True(ut > Now, "a warp back: " + ut.ToString("R", IC) + " from " + Now.ToString("R", IC));
             if (RouteStore.CommittedRoutes.Count > 0)
-                W.TickTo(Now, ut, Math.Max(1.0, rate * 0.02), rate, Env);
+                W.TickTo(Now, ut, Math.Max(1.0, rate * (rate > 50000.0 ? 0.2 : 0.02)), rate, Env); // a slow frame at the top rate, for the test's own time
+            for (double at = Now; tracing && Near != null && at < ut; at += 2.0)
+                foreach (string line in Near(at))
+                    log.Add("[Parsek][VERBOSE][GhostNearVessel] " + line);
             Now = ut;
         }
 
@@ -152,8 +170,26 @@ namespace Parsek.Tests
                 switch (s.Cmd)
                 {
                     case "LoadGame":
+                        loaded = Arg("focusPid") == null ? 0u : uint.Parse(Arg("focusPid"), IC);
+                        if (quick != null)
+                        {
+                            RouteStore.LoadRoutesFrom(quick.Node);
+                            NewScene(quick, Env);
+                            Now = quick.UT;
+                            To(Now + SceneSeconds, 1.0);
+                            break;
+                        }
                         Assert.Equal("persistent", Arg("name"));
                         Now = saveUT;
+                        if (savedRoutes == null) break;
+                        RouteStore.LoadRoutesFrom(savedRoutes);
+                        To(Now + BootSeconds, 1.0);
+                        break;
+                    case "SaveGame":
+                        quick = Write(Now, Env);
+                        break;
+                    case "SetSetting":
+                        if (Arg("name") == "ghostRenderTracing") tracing = Arg("value") == "true";
                         break;
                     case "MissionMark":
                         Info(TestCommandMissionMark.FormatMarkMessage(Arg("label"), Now));
@@ -192,6 +228,7 @@ namespace Parsek.Tests
                         break;
                     case "LaunchFromEditor":
                     case "ExitToSpaceCenter":
+                        loaded = 0u;
                         To(Now + SceneSeconds, 1.0);
                         break;
                     case "StartRecording":
@@ -245,12 +282,14 @@ namespace Parsek.Tests
                     "routecommand complete action=create tree={0} route={1} name='{2}' ", "status={3} intervalSeconds={4}");
                 return;
             }
-            Assert.Equal("activate", action);
-            Route route = RouteStore.CommittedRoutes.Single();
-            Assert.Equal(name, route.Name);
-            Assert.Equal(RouteStatus.Active, route.Status);
-            Typed(source, "TestCommands", "routecommand complete action=activate route=" + route.Id + " name='" + name
-                + "' match=name statusBefore=Paused status=Active", "routecommand complete action={0} route={1} name='{2}' match={3} ",
+            Route route = RouteStore.CommittedRoutes.Single(r => r.Name == name || r.Id == name);
+            RouteStatus was = savedRoutes == null ? RouteStatus.Paused : route.Status;
+            if (savedRoutes != null)
+                Assert.True(action == "pause" ? RouteOrchestrator.TryPause(route, Now) : RouteOrchestrator.TryActivate(route, Now));
+            Assert.Equal(action == "pause" ? RouteStatus.Paused : RouteStatus.Active, route.Status);
+            Typed(source, "TestCommands", "routecommand complete action=" + action + " route=" + route.Id + " name='" + route.Name
+                + "' match=" + (name == route.Id ? "id" : "name") + " statusBefore=" + was + " status=" + route.Status,
+                "routecommand complete action={0} route={1} name='{2}' match={3} ",
                 "statusBefore={4} status={5}");
         }
     }
