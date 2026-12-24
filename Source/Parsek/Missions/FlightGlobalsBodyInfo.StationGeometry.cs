@@ -162,10 +162,17 @@ namespace Parsek
                 OnSurface = MissionPeriodicity.IsSurfaceAnchorSituation(v.LandedOrSplashed, v.situation),
                 Packed = v.packed,
             };
-            Orbit orbit = v.orbit;
+            ReadOrbitInto(v.orbit, ref live);
+            return live;
+        }
+
+        // The orbit's elements and the body it is round; left unset for a null orbit.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ReadOrbitInto(Orbit orbit, ref StationLiveOrbit live)
+        {
             CelestialBody refBody = object.ReferenceEquals(orbit, null) ? null : orbit.referenceBody;
             if (object.ReferenceEquals(refBody, null))
-                return live;
+                return;
             live.Elements = new OrbitSegment
             {
                 bodyName = refBody.bodyName,
@@ -181,7 +188,6 @@ namespace Parsek
             live.BodyRadius = refBody.Radius;
             live.BodyHasAtmosphere = refBody.atmosphere;
             live.BodyAtmosphereDepth = refBody.atmosphereDepth;
-            return live;
         }
     }
 }

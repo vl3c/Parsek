@@ -48,8 +48,8 @@ namespace Parsek
             return false;
         }
 
-        /// <summary>True when every launch is turned with the planet it starts from.</summary>
-        internal virtual bool TurnsWithGround => false;
+        /// <summary>How the path of every launch is turned; null when each is flown as recorded.</summary>
+        internal virtual LoopPathTurn PathTurn => null;
 
         /// <summary>The shortest and longest gap of the first launches of a list; NaN for even steps,
         /// whose gap is the unit's cadence.</summary>
@@ -94,7 +94,7 @@ namespace Parsek
                 && schedule.TryGetLaunchTiming(launch, out timing);
         }
 
-        internal override bool TurnsWithGround => schedule.TurnsWithGround;
+        internal override LoopPathTurn PathTurn => schedule.PathTurn;
         internal override double MinIntervalSeconds => schedule.MinIntervalSeconds;
         internal override double MaxIntervalSeconds => schedule.MaxIntervalSeconds;
         internal override bool AllWithinTolerance => schedule.AllLaunchesWithinTolerance;
