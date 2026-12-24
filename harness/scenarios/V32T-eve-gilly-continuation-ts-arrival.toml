@@ -114,6 +114,7 @@ required  = [
   "ENGAGED re-aim Kerbin->Eve via Sun",
   "ARRIVAL HOLD dest=Eve kind=config Talign=38858[67]\\.[0-9]+s moons=1 ",
   "ARRIVAL HOLD dest=Eve kind=config .*\\(aligns the moon orbital phases, mode=",
+  "landing turn ELIGIBLE \\(Kerbin->Eve\\)[^\\r\\n]* moon=Gilly\\)",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MoonArrivalHold scene=SPACECENTER",
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",

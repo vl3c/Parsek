@@ -113,12 +113,33 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The part of a longer flight that <paramref name="pieces"/> draw near <paramref name="planet"/>, read
+        /// as a trip to <paramref name="moon"/> of it: when each ship passes between the two. Nothing else of
+        /// the answer is set but the names, and no crossing when no ship does. Pure.
+        /// </summary>
+        internal static MoonTrip ReadArrival(IReadOnlyList<MoonBends.Piece> pieces, string planet, string moon)
+        {
+            var stretches = new List<Stretch>();
+            var crossings = new List<Crossing>();
+            foreach (MoonBends.Piece piece in pieces)
+                AddStretches(piece.Recording, piece.FromUT, piece.ToUT, stretches, crossings, body =>
+                    string.Equals(body, planet, StringComparison.Ordinal) || string.Equals(body, moon, StringComparison.Ordinal));
+            AddCrossingsBetweenRecordings(stretches, crossings);
+            crossings.Sort((a, b) => a.UT.CompareTo(b.UT));
+            return new MoonTrip
+            {
+                PlanetName = planet, MoonName = moon, ShipCrossings = crossings.ToArray(), CrossingUTs = Distinct(crossings),
+            };
+        }
+
         private static bool IsParent(string planet, string moon, IBodyInfo bodyInfo)
             => string.Equals(bodyInfo.ReferenceBodyName(moon), planet, StringComparison.Ordinal);
 
         // The recording's stretches, in order; a change of body inside it is a crossing.
         private static void AddStretches(
-            Recording rec, double fromUT, double toUT, List<Stretch> into, List<Crossing> crossings)
+            Recording rec, double fromUT, double toUT, List<Stretch> into, List<Crossing> crossings,
+            Predicate<string> near = null)
         {
             if (rec == null)
                 return;
@@ -136,6 +157,8 @@ namespace Parsek
             if (rec.TrackSections == null || rec.TrackSections.Count == 0)
                 for (int i = 0; rec.Points != null && i < rec.Points.Count; i++)
                     Add(own, rec.Points[i].bodyName, rec.Points[i].ut, rec.Points[i].ut, fromUT, toUT);
+            if (near != null)
+                own.RemoveAll(s => !near(s.Body));
             own.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
             int first = into.Count;
             for (int i = 0; i < own.Count; i++)
