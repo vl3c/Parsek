@@ -170,14 +170,18 @@ class OracleTests(unittest.TestCase):
 
     def test_no_award_before_any_reading_proves_nothing(self):
         log = "\n".join([gate(ANA)] + board({}) + mark("synced", 100)) + "\n"
-        self.assertEqual(rb.STATUS_VACUOUS, self.judge(log, (), block(readings=("synced",))).status)
+        for gating in (False, True):
+            res = self.judge(log, (), block(gating, ("synced",)))
+            self.assertEqual((rb.STATUS_VACUOUS, gating), (res.status, res.unevaluable))
 
     def test_an_award_belongs_to_the_save_that_was_loaded(self):
         log = "\n".join(
             ["[Parsek][INFO][Race] Gate: not a race save reason=no-mark scene=FLIGHT mark=False"]
             + reached("Mun/Orbit", 9 * DAY)
             + [gate(ANA)] + reached("ReachedSpace", 2 * DAY)
-            + ["[Parsek][INFO][Race] Gate: cleared at main menu"] + [gate(BOB)]
+            + ["[Parsek][INFO][Race] Gate: cleared at main menu"] + reached("Mun/Flyby", 9 * DAY)
+            + [gate(ANA)] + ["[Parsek][INFO][Race] Gate: not a race save reason=no-mark scene=FLIGHT"]
+            + reached("Minmus/Flyby", 9 * DAY) + [gate(BOB)]
             + board({"ReachedSpace": (ANA, 1)}) + mark("synced", 100)) + "\n"
         res = self.judge(log, (), block(readings=("synced",)))
         self.assertEqual((rb.STATUS_PASS, ()), (res.status, res.mismatches + res.errors))

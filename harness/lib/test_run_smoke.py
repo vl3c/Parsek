@@ -9984,6 +9984,14 @@ class RaceParseRowSmokeTests(unittest.TestCase):
             self.assertIn("raceParse(report-only leak scan)", out.getvalue())
             self.assertEqual(bool(needle), "raceStructure(" in out.getvalue())
             self.assertIn(needle, out.getvalue())
+            self.assertEqual(0 if gating is None else 1, out.getvalue().count("raceStructure("))
+            self.assertNotIn("raceBoardOracle(", out.getvalue())
+        spec["expectations"]["race"] = {"structure": {"gaps": 0},
+                                        "board": {"gating": True, "readings": ["x"]}}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            run.print_dry_run_plan([spec], lambda p: self.instance, self.logger)
+        self.assertIn("raceStructure(report-only windows), raceBoardOracle(armed: ", out.getvalue())
 
     def test_a_spec_without_the_race_fixture_has_no_row(self):
         result = self._attempt(self._spec(gating=None, race=False))

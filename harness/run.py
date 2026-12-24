@@ -9268,13 +9268,13 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
             if raceparse.race_structure_armed(exp):
                 verify_line += (", raceStructure(armed: a window that does not hold -> "
                                 "PARSEK-FAIL(%s))" % hlib.RACE_STRUCTURE_SUBKIND)
+            elif racestructure.structure_block(exp.get(raceparse.RACE_BLOCK)) is not None:
+                verify_line += ", raceStructure(report-only windows)"
             race_block = exp.get(raceparse.RACE_BLOCK)
             if raceboard.board_block(race_block) is not None:
                 verify_line += ", raceBoardOracle(%s)" % (
                     "armed: a wrong board -> PARSEK-FAIL(%s)" % hlib.RACE_BOARD_SUBKIND
                     if raceboard.armed(race_block) else "report-only")
-            elif racestructure.structure_block(exp.get(raceparse.RACE_BLOCK)) is not None:
-                verify_line += ", raceStructure(report-only windows)"
         print(verify_line)
         print("")
     print("=== end plan ===")
