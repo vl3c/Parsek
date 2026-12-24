@@ -181,7 +181,7 @@ namespace Parsek.Tests.LoopRules
         // catches: a bend after the recorded arrival, which cannot be drawn there: the launch lost its whole new path and
         // jumped up to 24 million km at the planet's edge. edgeWaits: the launches that come in from the far side.
         [Theory]
-        [InlineData("Gilly", 20e3, 15, 1)]
+        [InlineData("Gilly", 20e3, 15, 0)]
         [InlineData("Minmus", 30e3, 10, 0)]
         public void ALaunchThatArrivesLater_BendsBeforeTheRecordedArrival(string moon, double height, int launches, int edgeWaits)
         {

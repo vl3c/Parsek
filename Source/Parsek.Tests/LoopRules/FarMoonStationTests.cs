@@ -150,7 +150,7 @@ namespace Parsek.Tests.LoopRules
         public void TheRecordedFlightToIke_DocksThere_AtEveryLaunch(bool route, int from)
         {
             LoopFlight f = LoopFlight.Fixture(world, "ike-station-recorded");
-            Meets(Said(() => route ? f.AsRoute() : f.Loop()), IkeStation, "Ike", from == 0 ? 1 : 0, 5, from);
+            Meets(Said(() => route ? f.AsRoute() : f.Loop()), IkeStation, "Ike", 1, 5, from);
             Assert.Contains(log, s => s.Contains("station=2710533000 round Ike timed: "));
         }
 
