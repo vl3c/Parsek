@@ -60,8 +60,6 @@ namespace Parsek.Tests.LoopRules
             using (LoopWorld world = World(preset))
             {
                 ForgedFlight f = Flight(preset, world);
-                if (IsOuterPlanets(preset) && f.Stations.Any(s => s.Body == "Eeloo"))
-                    throw new NotSupportedException("a live station at Eeloo, whose number the mod may change");
                 WriteSidecars(f, Path.Combine(saveDir, "Parsek", "Recordings"));
                 var tree = new ConfigNode("RECORDING_TREE");
                 f.Tree.Save(tree);
@@ -162,7 +160,7 @@ namespace Parsek.Tests.LoopRules
             orbit.SetValue("LAN", o.longitudeOfAscendingNode.ToString("R", IC));
             orbit.SetValue("MNA", o.meanAnomalyAtEpoch.ToString("R", IC));
             orbit.SetValue("EPH", o.epoch.ToString("R", IC));
-            orbit.SetValue("REF", BodyIndex(s.Body).ToString(IC));
+            orbit.SetValue("REF", OuterPlanetsTable.GameNumber(s.Body).ToString(IC));
             uint k = 0;
             foreach (ConfigNode part in v.GetNodes("PART"))
             {
@@ -178,14 +176,6 @@ namespace Parsek.Tests.LoopRules
                 k++;
             }
             return v;
-        }
-
-        private static int BodyIndex(string body)
-        {
-            for (int i = 0; i < 17; i++)
-                if (SplitRuleV4.BodyNameOfIndex(i) == body) return i;
-            throw new NotSupportedException("a live station at " + body + ": a save names a body by its number in the game, and no config of "
-                + "Outer Planets Mod writes the numbers of its own bodies");
         }
     }
 }
