@@ -4205,6 +4205,27 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "33986f2b80f941b2927af5d86db3abfe"],
             "schemaGeneration": 4,
         },
+        # PROVENANCE: duna-station-ike-recorded <- DSI-1-duna-station-ike-orbit-record, run
+        # 2026-12-24_0623 attempt 2. The committed tree plus its in-flight copy (the save was
+        # written while the ship was still being recorded), which counts as one tree.
+        "duna-station-ike-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 18,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 2, "Orbiting": 5},
+            "branchPoints": {"Dock": 1, "JointBreak": 6, "Launch": 1, "Undock": 1,
+                             "VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 69,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
+                             "1331a21bddfb49418be6ebec99dabf98",
+                             "ebc853b1-5892-4f63-b6ae-6591b36af26c",
+                             "46761e7ad82148e5a47cd1288e508fd1",
+                             "a74a99c908744cc9aaef3b7933cfbc2c",
+                             "e20bd4f72c2743118d5508dbc2061140"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
         # MDK-1's host: MDK-0's harvest with the first Minmus station on the ship's free port
         # (tools/build_second_station.py, gated by lib/test_second_station.py). The second tree
         # node is the copy the ship was still recording into.

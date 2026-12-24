@@ -95,7 +95,7 @@ namespace Parsek.Logistics
         /// dropped, <paramref name="droppedFutureBase"/> set, and the rule below applies). With
         /// no stored base and a consumed cursor <c>c</c> (<see cref="ConsumedCursor"/>): when the
         /// cursors carry a clock stamp and that clock's launch of cycle <c>c + 1</c>
-        /// (<c>anchor + (c + 1) * cadence</c>) is at or before <paramref name="currentUT"/>, that
+        /// (<see cref="StampedLaunchUT"/>) is at or before <paramref name="currentUT"/>, that
         /// launch is the base (rung 1, no laps: a run in flight keeps its launch); otherwise the
         /// base is virtual at <c>c</c> with <paramref name="currentUT"/> as its floor, so the
         /// first ladder launch is cycle <c>c + 1</c> at or after the build. Either way the route
@@ -133,7 +133,7 @@ namespace Parsek.Logistics
             }
             if (route.HasBackingClock)
             {
-                double launch = route.BackingPhaseAnchorUT + (c + 1) * route.BackingCadenceSeconds;
+                double launch = StampedLaunchUT(route, c + 1);
                 if (!double.IsNaN(launch) && !double.IsInfinity(launch) && launch <= currentUT)
                 {
                     source = BaseSource.StampedRunInFlight;
@@ -162,6 +162,15 @@ namespace Parsek.Logistics
                 Laps = 0,
                 Derived = true,
             };
+        }
+
+        /// <summary>When cycle <paramref name="cycle"/> of the clock <paramref name="route"/>'s cursors count
+        /// really left: on its step, or up to a day before it on a flight between planets that leaves
+        /// early, whose run is under way from then on. After a load only the step is known. Pure.</summary>
+        internal static double StampedLaunchUT(Route route, long cycle)
+        {
+            double left = route.BackingLaunches != null ? route.BackingLaunches.LaunchUT(cycle) : double.NaN;
+            return double.IsNaN(left) ? route.BackingPhaseAnchorUT + cycle * route.BackingCadenceSeconds : left;
         }
 
         /// <summary>False for a UT that is no clock reading: NaN, infinite, or the 0 of a cold

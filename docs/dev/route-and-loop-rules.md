@@ -33,6 +33,7 @@ the player doesn't like how long it takes, they can fly a different profile", an
 3. **Not done:** Parsek never leaves a part out and never invents another route. A player who wants more frequent
    deliveries flies a better mission.
 4. The player has to see the time between two deliveries when he creates the route: a slingshot route may fly once in 6 years.
+   Today: the Create Route window says "Runs about every 2y 57d", and the longest wait beside it when that is much longer.
 
 What "Ideal" means (owner, 12-23 21:00): "the direction certain abstract paths can be optimized, and we try to adjust the
 as-flown paths in that direction, per mission segment". So the Ideal column and the Ideal view of the simulator are the

@@ -167,6 +167,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::SetIsGhostedOverride(System.Func`2<uint32,bool>)",
     "Parsek.GhostPlaybackLogic::TryComputeAimAngleDegrees(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,float32&)",
     "Parsek.GhostPlaybackLogic::TryComputeLoopPlaybackUT(float64,float64,float64,float64,float64&,int64&)",
+    "Parsek.GhostPlaybackLogic::TryComputeSpanLoopUT(float64,float64,float64,float64,float64,float64&,int64&,bool&,Parsek.MissionRelaunchSchedule,System.Collections.Generic.IReadOnlyList`1<Parsek.GhostPlaybackLogic/LoopCut>,float64,float64,float64,float64,bool,float64,float64,float64,int32,Parsek.GhostPlaybackLogic/ArrivalTurnSource,Parsek.Reaim.MoonLaunchTiming)",
     "Parsek.GhostVisualBuilder::IsPartInstalled(string)",
     "Parsek.GhostVisualBuilder::TryParseCompoundPartData(ConfigNode,ConfigNode,bool,uint32,string,Parsek.CompoundPartData&)",
     "Parsek.GreyLedger::TryGet(!0,Parsek.GreyRecord&)",

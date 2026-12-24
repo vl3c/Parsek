@@ -178,7 +178,7 @@ namespace Parsek.Tests
             IReadOnlyList<OrbitSegment> segs = Drawn(rec, cycle);
             // While the clock stands and the ship flies on to an arrival that is late, the map shows the ship ahead of the head,
             // on the leg before the edge.
-            double lead = GhostPlaybackLogic.ComputeUnitSpanLoopFrame(Unit, live).CoastLeadSeconds;
+            double lead = GhostPlaybackLogic.ComputeUnitLoopFrame(Unit, live).CoastLeadSeconds;
             OrbitSegment leg = segs.Where(s => s.startUT <= head + (lead > 0.0 ? 0.0 : 1.0)).OrderByDescending(s => s.startUT).FirstOrDefault();
             if (leg.bodyName == null)
                 leg = segs[0];

@@ -1,0 +1,127 @@
+version = 1
+MILESTONE
+{
+	id = 100044efae744b60a50b88df5254ced2
+	startUT = 0
+	endUT = 72353500.359999925
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 1
+	GAME_STATE_EVENT
+	{
+		ut = 72353500.039999992
+		type = 18
+		key = Duna/Rendezvous
+		detail = funds=0;rep=0;sci=0
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 1
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72353500.039999992
+		type = 28
+		key = Duna/Rendezvous
+		detail = kind=manned
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 2
+	}
+}
+MILESTONE
+{
+	id = bb7e154678674099bb3436e4248235d5
+	startUT = 72353500.359999925
+	endUT = 72365169.0978426
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 5
+	GAME_STATE_EVENT
+	{
+		ut = 72360262.73100391
+		type = 18
+		key = Duna/Suborbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 3
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72360262.73100391
+		type = 28
+		key = Duna/Suborbit
+		detail = kind=manned
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72362040.400377169
+		type = 18
+		key = Ike/Flyby
+		detail = funds=0;rep=0;sci=0
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72362040.400377169
+		type = 28
+		key = Ike/Flyby
+		detail = kind=manned
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72362040.400377169
+		type = 18
+		key = Duna/Escape
+		detail = funds=0;rep=0;sci=0
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 7
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72362040.400377169
+		type = 28
+		key = Duna/Escape
+		detail = kind=manned
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 8
+	}
+}
+MILESTONE
+{
+	id = ed3e88c6cac64441832ade6fae53fbe5
+	startUT = 72365169.0978426
+	endUT = 72365363.4063144
+	recordingId = 3daf0cff159d413794c626137cd81002
+	committed = True
+	lastReplayedIdx = 2
+	GAME_STATE_EVENT
+	{
+		ut = 72365176.517841056
+		type = 18
+		key = Ike/Orbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 9
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72365176.517841056
+		type = 28
+		key = Ike/Orbit
+		detail = kind=manned
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 10
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72365181.57784
+		type = 28
+		key = Ike/Orbit
+		detail = kind=unmanned
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 11
+	}
+}
