@@ -327,6 +327,8 @@ namespace Parsek.TestCommands
                     ParsekWindowSet.Of(ui).GetRecordingsTableUI().WideScroll.ScrollX);
             if (key == TestCommandUiWindowState.PresetKey)
                 return ParsekWindowSet.Of(ui).GetTimelineUI().ActiveTimeRangePresetForTesting ?? string.Empty;
+            if (key == TestCommandUiWindowState.RacePlayersKey)
+                return ParsekWindowSet.Of(ui).GetSpaceRaceUI().PlayersDrawnForTesting;
             if (TestCommandUiWindowState.IsReadOnlyKey(key))
                 return ReadRaceSection(ParsekWindowSet.Of(ui).GetSettingsWindowUI().RaceSectionForTesting, key);
             return TestCommandUiWindowState.BoolToken(ReadBoolState(ui, window, key));

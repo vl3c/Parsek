@@ -65,6 +65,7 @@ namespace Parsek.Tests
         [InlineData("holder-gen2", "Ada 1/1|Bela 2/2")]
         [InlineData("noretakes-seen-first", "Ada 1/1|Bela 2/2")]
         [InlineData("rival-station", "Ada 3/3")]
+        [InlineData("scoring-marks", "Ada 2/2|Bela 3/3|Cora 2/2 gaps:1")]
         [InlineData("three-rivals", "Ada 2/2|Bela 2/2|Cora 3/3")]
         [InlineData("three-rivals-faults", "Ada 2/2 000002 (1).pstd:conflict-copy 000002 (Ana's conflicted copy 2026-12-22).pstd:conflict-copy"
             + " 000002-conflict-20261222-200000.pstd:conflict-copy|Bela 1/1 000002.pstd:still-arriving|Cora 3/3 chain-broken:3 format-newer")]

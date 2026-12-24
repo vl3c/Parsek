@@ -1,0 +1,138 @@
+schema = 1
+id = "RACE-14-scoring-marks"
+tier = "operator"
+# =====================================================================================
+# EVERY MARK THAT A DATE OF A RACE CAN CARRY, AND WHAT IT DOES TO THE POINTS (multiplayer T-40,
+# docs/dev/plans/multiplayer/test-and-harness.md; design docs/dev/design-competitive-multiplayer.md
+# 7.8, 7.10 to 7.13). AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHAT IT PROVES, in a running game that joins the race of the committed folder `scoring-marks`: a
+# normal game (no test game) with "No retakes" whose end has passed.
+#   Ada    the first orbit of Kerbin counts. A flight past the Mun with Parsek's test tools scores
+#          nothing, because this is no test game, and neither does the landing after a debug button had
+#          been pressed. Ada's header says "not scoring".
+#   Bela   reached space first, with a part outside the list and one with changed values: 0 points.
+#          Bela's earlier orbit was first shared after Bela's game had seen Ada's: "seen first", 0
+#          points. One date names no shared flight, one is no date at all, and one was shared after the
+#          end.
+#   Cora   holds the first to space, though the share that brought it is gone ("history incomplete").
+#          The orbit was flown with another tech tree: 0 points, and the header says "not scoring".
+#   late   Dan joins long after the end, so what was shared before it "arrived late", and counts.
+#   final  Ada and Cora are joint winners, in the log, in the message and in the window.
+#   Dan    `RaceCommand action=status` has nothing against Dan's own game.
+#
+# NOT IN IT: `cannot-watch-here` needs a body this install does not have and `not-checked-here` a rival
+# whose standing in effect is of a newer race format, which the import never puts in effect (RACE-2
+# reads such a share). `test-tools`, the test tools in a test game, is in the campaign lanes. All three are in
+# TestCommandBoardReadbackTests.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race14LaneLogTests (xUnit) plays these steps over the
+# committed folder through the game's own join, exchange, import, board, window texts and seam formatters, and
+# matches every pattern below, required and forbidden, against what they wrote.
+#
+# PRE-REGISTERED READINGS:
+#   - `state-not-applied` at the window step: read its `after=`. A name without "! " or a missing "not
+#     scoring" is a defect of the header; an empty name means that the window was not drawn yet.
+#   - `cannot-watch-here` on a row: the game's bodies were not read. A product defect.
+#   - no `arrived-late`: the witness did not date what this PC saw first. A product defect.
+#
+# TO LOOK AT after the flight: `race14-marks`, the final board with its marks and "Ada and Cora" as joint
+# winners.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane has a race with these rules; one folder has
+# every mark, so that one new game does; (2)-(5) no waits, burns or coasts; (6) every step is
+# deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays as it was; (8)
+# operator, as every race lane; (9) flight_efficiency.py is owed after a flight. EXPECTED 60 to 75 s: one
+# boot, one load, one new game.
+# =====================================================================================
+description = "Every mark a race date can carry, in a running game (multiplayer T-40): Dan joins an ended normal race with No retakes, where parts that do not count, a debug button, the test tools, another tech tree, a retake, an unshared flight and a share after the end keep dates from scoring, and Ada and Cora are joint winners."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-14", "career", "new-game", "board"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-dan"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/scoring-marks"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",         args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-dan" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "RaceCommand",       args = { action = "status" },                                 expect = "OK" },
+  { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race14-board" },                            expect = "OK" },
+
+  # ---- the final board in the window, whose third line says who is not scoring ----
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                      expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "spacerace" },                 expect = "OK" },
+  { cmd = "UiAction",          args = { op = "state", window = "spacerace", key = "racePlayers", value = "! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race14-marks" },                            expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race14-window" },                           expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+D19 = ["join", "scoring-marks"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- Dan is in the race, which is no test game, with nothing against the game ----
+  "\\[Race\\] Join: raceId=race_0123456789abcdef0123456789abcdef playerId=(p_[0-9a-f]{32}) save=fresh-career-dan slot=3 [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=race_0123456789abcdef0123456789abcdef playerId=\\1 slot=3 session=true race=Mun or Bust testGame=false name=Dan [^\\n]* folder=ok seats=4 [^\\n]* content=unchecked notScoring=false saveMark=none debugCompleted=0\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
+
+  # ---- every share that is there counts, with all its files ----
+  "\\[RaceSync\\] rival's history is incomplete: player=p_3{32} seq=2 reason=no-standing:1\\s[\\s\\S]*?racecommand sync: lastSync=\\d{4}-\\S+Z ownSeq=1 ownFlights=0 rivals=3 rival1=p_1{32},2,3,9/9 rival2=p_2{32},3,3,9/9 rival3=p_3{32},2,2,6/6\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
+
+  # ---- the points: one first each for Ada and Cora, none for Bela and Dan ----
+  "listhandles kind=board count=6 [^\\n]* testGame=false players=4 held=2\\s[\\s\\S]*?listhandles board player index=\\d id=p_1{32} name='Ada' seq=2 points=1\\.00 held=1\\s[\\s\\S]*?listhandles board player index=\\d id=p_2{32} name='Bela' seq=3 points=0\\.00 held=0\\s[\\s\\S]*?listhandles board player index=\\d id=p_3{32} name='Cora' seq=2 points=1\\.00 held=1\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
+  "listhandles board player index=\\d id=p_[0-9a-f]{32} name='Dan' seq=1 points=0\\.00 held=0\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
+
+  # ---- the rows, each with all its marks ----
+  "listhandles board row index=0 id=ReachedSpace holders=p_3{32} names='Cora' ut=760 points=1\\.00 marks='p_1{32}@3160:arrived-late p_2{32}@220:parts:mod\\.engine,probeCoreOcto\\.v2=changed p_2{32}@220:arrived-late p_2{32}@6160:seen-first:p_1{32}@3160 p_2{32}@6160:after-the-end p_3{32}@760:history-incomplete p_3{32}@760:arrived-late'\\s",
+  "listhandles board row index=1 id=Kerbin/Orbit holders=p_1{32} names='Ada' ut=3200 points=1\\.00 marks='p_1{32}@3200:arrived-late p_2{32}@1200:seen-first:p_1{32}@3200 p_2{32}@1200:arrived-late p_3{32}@20200:tool:ContentDiffers p_3{32}@20200:arrived-late'\\s",
+  "listhandles board row index=2 id=Mun/Flyby holders=none names='' ut=none points=0\\.00 marks='p_1{32}@38513:tool:TestTooling p_1{32}@38513:arrived-late p_2{32}@2000:unverified:flight-not-listed p_2{32}@2000:arrived-late'\\s",
+  "listhandles board row index=3 id=Mun/Orbit holders=none names='' ut=none points=0\\.00 marks='p_2{32}@-1:bad-date p_2{32}@-1:unverified:not-covered p_2{32}@-1:arrived-late'\\s",
+  "listhandles board row index=4 id=Mun/Landing holders=none names='' ut=none points=0\\.00 marks='p_1{32}@70200:save-mark:debug-progression@60000 p_1{32}@70200:arrived-late'\\s",
+  "listhandles board row index=5 id=Mun/SurfaceEVA holders=none names='' ut=none points=0\\.00 marks='p_1{32}@70300:save-mark:debug-progression@60000 p_1{32}@70300:arrived-late'\\s",
+
+  # ---- the end: the standings from before it, and who won ----
+  "\\[RaceBoard\\] Final board: winners=p_1{32},p_3{32} cutoffs=p_1{32}:2,p_2{32}:2,p_3{32}:2 held ReachedSpace=p_3{32}@760 Kerbin/Orbit=p_1{32}@3200\\s[\\s\\S]*?\\[RaceSync\\] Message posted: The race is over: Ada and Cora are joint winners\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
+
+  # ---- the header of the window ----
+  "MISSIONMARK label=race14-board ut=[\\s\\S]*?uiaction state window=spacerace key=racePlayers want=! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring after=! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring changed=false [\\s\\S]*?MISSIONMARK label=race14-window ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Every body of the race is one of this install's, and every share in effect is of this race format.
+  "marks='[^'\\n]*:(?:cannot-watch-here|not-checked-here|test-tools)[ ']",
+  # Nothing in the committed folder is refused, taken back or found changed.
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:KeptPrevious|NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  # Told once.
+  "\\[RaceSync\\] Message posted: [\\s\\S]*\\[RaceSync\\] Message posted: ",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

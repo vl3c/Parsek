@@ -1185,6 +1185,15 @@ after the end date are T-37 (wave 12).
 - **Registers:** catalog, D19 `holder-change`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-30, T-06, R4-07. **PC:** yes.
 - **Risk:** low.
+- **As built (2026-12-24, not flown):** the lane's own player is Ada, who starts over in the race, because a
+  message is posted only for a first that is or was the player's own (design 7.13): a third player would
+  see the board change and no message. A new save takes nothing back until something is done in it, so
+  Ada holds the row until Bela's newer share comes, and the lane writes no standing.
+  - `RaceCommand action=sync` only waits. A scene looks at the shared folder as it begins and then once a
+    minute, so after the folder step the lane presses "Sync now" (`UiAction op=setup setupFrom=settingsSync`).
+    The dry play found this: without the press the wait ends before Bela's share is seen.
+  - Then a second press with nothing new, and still one message and one `Holder changed:`.
+  - Dry-checked by `Race7LaneLogTests`, on the stage of RACE-2 to RACE-4 (`RaceLaneStage`).
 
 ### T-33 Lane RACE-12-flown-rival-campaign (harvest by T-59)
 
@@ -1425,6 +1434,20 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Registers:** seam doc, hlib, catalog, D19 `scoring-marks`, status, fixtures README.
 - **Size:** M. **Depends on:** T-17, T-19, T-30, R6-12, R6-02, R6-03. **PC:** yes.
 - **Risk:** low.
+- **As built (2026-12-24, branch `mp/t-40-scoring-marks`), what changed from the plan:**
+  - `ListHandles kind=board` had every mark already (R6-01, R6-02, R6-03, R6-04, R6-12 each added its own);
+    T-40 pins the three that no case read (`parts`, `save-mark`, `arrived-late`).
+  - `RaceCommand status` ends with `content`, `notScoring`, `saveMark` and `debugCompleted`, worked out
+    from the game as it is, by the code that writes them into a share.
+  - One folder, `scoring-marks`, and not four: a race that is over, where Ada, Bela and Cora carry
+    every mark between them. One new game reads them all.
+  - The window's header is read through `op=state window=spacerace key=racePlayers`, read only.
+  - Two marks cannot come up in a flight on stock: `cannot-watch-here` needs a body this install does
+    not have, and `not-checked-here` a rival whose standing in effect is of a newer race format,
+    which the import never puts in effect (it keeps the last one it can read). Both are xUnit cases.
+    The parts check against this install's table needs a content table in the folder, and the test ships
+    use an old probe core that `race-content-1` does not have; that half is `RaceSyncImportTests`.
+  - Dry-checked by `Race14LaneLogTests`.
 
 ### T-41 Lane RACE-15-content-check-launch-warning (stock-tree)
 
@@ -2306,12 +2329,12 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-3-rival-ghosts-flight | T-26 | operator | no (launch) | 150 s | Rival ghosts in flight are no vessel, collider or CommNet node (seam view); a rewind keeps them |
 | RACE-4-isolation-whole-save | T-27 | operator | no (pad) | 300 s | 6.4 whole-save isolation (the one whole-save lane) |
 | RACE-6-two-saves-in-turn | T-39, T-28 | operator | no (launch) | 145 s (without the ghost) | Real exporter to real importer; quickload drops a shared flight |
-| RACE-7-holder-change-folder-update | T-32 | operator | yes | 90 s | Holder change and its message |
+| RACE-7-holder-change-folder-update | T-32 | operator | yes | 58 s | Holder change and its message |
 | RACE-8-export-self-heal-offline | T-25 | operator | yes | 70 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
 | RACE-12-flown-rival-campaign | T-33 | operator | no (launch) | 200 s | A flown rival folder (RCA-1's) in another player's game: staging, orbit, reentry, recovery |
 | RACE-13-paired-copies | T-34 | operator (two slots) | yes | unestimated | Two live writers on one folder |
-| RACE-14-scoring-marks | T-40 | operator | yes | unestimated | Every board mark and the header marks |
+| RACE-14-scoring-marks | T-40 | operator | yes | 75 s | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 32) |
 | RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |

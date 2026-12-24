@@ -4023,6 +4023,8 @@ UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
     # expects to stand there, and another text is ERROR `state-not-applied`. `scrollY` moves
     # the sections of a window too tall for the screen, and reads back 0 where it fits.
     "settings": ("raceFolder", "raceStatus", "racePlayer", "raceSync", "scrollY"),
+    # The Space Race window's line of players, read only in the same way (T-40).
+    "spacerace": ("racePlayers",),
 }
 
 # Which half of `op=state`'s two-shaped grammar each key takes. A BOOL key takes
@@ -4032,7 +4034,7 @@ UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
 # a state nobody asked for. Reasons: `state-value-arg-not-for-key` /
 # `state-bool-arg-not-for-key`.
 UIACTION_STATE_VALUE_KEYS: Tuple[str, ...] = ("preset", "scrollY", "scrollX", "raceFolder",
-                                              "raceStatus", "racePlayer", "raceSync")
+                                              "raceStatus", "racePlayer", "raceSync", "racePlayers")
 # `key=raceFolder value=`. The path itself is never on the wire or in a log.
 UIACTION_RACE_FOLDER_VALUES: Tuple[str, ...] = ("set", "none")
 

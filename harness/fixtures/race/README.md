@@ -16,6 +16,7 @@ shared folder").
 | `noretakes-seen-first` | `holder-gen2` with "No retakes": Bela's game had Ada's orbit when Bela shared the earlier one | `RaceFixtureFolders.NoRetakesSeenFirst` |
 | `pair-handshake` | One token file for the paired lanes; no race | by hand |
 | `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag | `RaceFixtureFolders.RivalStation` |
+| `scoring-marks` | A normal game with "No retakes" that is over: every date that does not count and why (test tools, uncounted parts, another tech tree, a debug button, a retake, an unlisted flight, no date, after the end); Cora's first share is gone | `RaceFixtureFolders.ScoringMarks` |
 | `three-rivals` | Ada, Bela and Cora with eight flights; Bela and Cora reach space in the same second | `RaceFixtureFolders.ThreeRivals` |
 | `three-rivals-faults` | The same race with conflict copies (Ada), a newest standing that is half there (Bela), an older one changed by hand and a newer Parsek (Cora) | `RaceFixtureFolders.ThreeRivalsWithFaults` |
 
@@ -24,7 +25,7 @@ shared folder").
   pad. A lane's own player joins as the next one and gets the next site.
 - Bob of `campaign-start` and `campaign-rival` is the exception: the campaign's second player has site 2
   and the look 1.
-- Every race is a test game. Its content facts are the ones of the test library, not those of an
+- Every race but `scoring-marks` is a test game. Its content facts are the ones of the test library, not those of an
   install.
 - `flown-orbit` is not built: it is what a game wrote in a flight, and stays as it was harvested. The
   tests hold only its recordings to the hashes of `TrajectoryCodecIdentity/manifest.tsv`.

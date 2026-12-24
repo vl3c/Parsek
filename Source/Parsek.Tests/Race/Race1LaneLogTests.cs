@@ -156,7 +156,7 @@ namespace Parsek.Tests.Race
             RaceSession session = player == null ? null : RaceSession.Open(player.Plan.Link, player.Save.Folder);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildStatusPayload(
                 RaceGate.HasRaceMark, RaceGate.IsRaceActive, RaceGate.CurrentReason, RaceGate.CurrentLink,
-                session, session?.Runtime.ReadStatus(shared))));
+                session, session?.Runtime.ReadStatus(shared), ParsekRaceBoot.OwnDisclosure(0))));
             return session;
         }
 

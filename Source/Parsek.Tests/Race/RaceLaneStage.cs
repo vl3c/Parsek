@@ -43,6 +43,17 @@ namespace Parsek.Tests.Race
             ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => { };
             ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
             RaceSites.WorldForTesting = new FakeRaceSitesWorld();
+            LayFolder(folder);
+        }
+
+        /// <summary>
+        /// The shared folder is a copy of this one from now on, as staging and <c>raceFolder op=replace</c>
+        /// make it.
+        /// </summary>
+        protected void LayFolder(string folder)
+        {
+            if (Directory.Exists(SharedPath))
+                Directory.Delete(SharedPath, true);
             string from = Race1LaneLogTests.Repo("harness", "fixtures", "race", folder);
             foreach (string file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
             {
@@ -112,7 +123,8 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary><c>RaceSetup action=join</c>.</summary>
-        protected void Join(string name, string saveName)
+        /// <param name="startOver">The player to start over as, who keeps their name.</param>
+        protected void Join(string name, string saveName, string startOver = null)
         {
             RaceJoinView view;
             RaceJoinPlan plan;
@@ -120,7 +132,7 @@ namespace Parsek.Tests.Race
             RaceInstall install = RaceCreatePlanTests.Install();
             install.UtcNow = DateTime.UtcNow;
             Assert.True(RaceJoinView.TryRead(RaceSharedFolder.Open(SharedPath), out view, out reason), reason);
-            Assert.True(RaceJoinPlan.TryBuild(new RaceJoinRequest { DisplayName = name, SharedFolderPath = SharedPath, SaveName = saveName },
+            Assert.True(RaceJoinPlan.TryBuild(new RaceJoinRequest { DisplayName = name, StartOverPlayerId = startOver, SharedFolderPath = SharedPath, SaveName = saveName },
                 view, install, n => false, out plan, out reason), reason);
             boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
             link = plan.Link;
@@ -320,6 +332,13 @@ namespace Parsek.Tests.Race
                 session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
         }
 
+        /// <summary><c>UiAction op=setup setupFrom=settingsSync</c>: the button of the Settings window.</summary>
+        protected void PressSyncNow()
+        {
+            Assert.Null(SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.SyncNow));
+            SettingsRaceSection.Press(session, SettingsRaceButton.SyncNow);
+        }
+
         /// <summary><c>ListHandles kind=rivals</c>; in a flight at that date, with every flight opened that a warp there opens.</summary>
         protected void ListRivals(double ut = 0)
         {
@@ -366,6 +385,27 @@ namespace Parsek.Tests.Race
                 TestCommandBoardReadback.SummaryTail(payload)));
             foreach (string line in TestCommandBoardReadback.LogLines(payload, ListHandlesKind.Board))
                 ParsekLog.Info(Seam, line);
+        }
+
+        /// <summary><c>RaceCommand action=status</c>.</summary>
+        protected void Status()
+        {
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark,
+                RaceGate.IsRaceActive, RaceGate.CurrentReason, RaceGate.CurrentLink, session, session.Runtime.ReadStatus(false),
+                ParsekRaceBoot.OwnDisclosure(0))));
+        }
+
+        /// <summary>
+        /// <c>UiAction op=state window=spacerace key=racePlayers</c> over the window as it opens: after the race's end on
+        /// the final board. Names are never cut.
+        /// </summary>
+        protected void ReadPlayers(string want)
+        {
+            SpaceRaceView view = RaceBoardPresentation.Build(session.Runtime.Board, session.Manifest, session.Link.PlayerId,
+                session.Runtime.IsRivalShown, session.Runtime.Final, true);
+            string after = SpaceRaceWindowUI.PlayersLine(view, SpaceRaceText.HeaderName);
+            ParsekLog.Info(Seam, "uiaction state window=" + TestCommandUiAction.SpaceRaceWindow + " key=" + TestCommandUiWindowState.RacePlayersKey
+                + " want=" + want + " after=" + after + " changed=false frames=2");
         }
 
         /// <summary>The Tracking Station at that date: every rival's flight under way has its map vessel.</summary>
@@ -426,6 +466,22 @@ namespace Parsek.Tests.Race
         protected string[] Patterns(string key)
         {
             return SinglePlayerInertnessTests.Patterns(File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", Spec + ".toml")), key);
+        }
+
+        /// <summary>Each forbidden pattern reads its own line, put before the mark where it would stand.</summary>
+        /// <param name="cases">By pattern: tag and text of the line, with the level where it is not Info, and the mark.</param>
+        protected void AssertEveryForbiddenReads(string text, params string[][] cases)
+        {
+            string[] forbidden = Patterns("forbidden");
+            Assert.Equal(forbidden.Length, cases.Length);
+            for (int i = 0; i < cases.Length; i++)
+            {
+                string mark = "MISSIONMARK label=" + cases[i][2] + " ut=";
+                Assert.Contains(mark, text);
+                Assert.DoesNotMatch(forbidden[i], text);
+                string line = "[Parsek][" + (cases[i].Length > 3 ? cases[i][3] : "INFO") + "][" + cases[i][0] + "] " + cases[i][1] + "\n";
+                Assert.Matches(forbidden[i], Regex.Replace(text, "(.*" + mark + ")", line.Replace("$", "$$") + "$1"));
+            }
         }
 
         /// <summary>The defect changes what was written, and the lane sees it.</summary>

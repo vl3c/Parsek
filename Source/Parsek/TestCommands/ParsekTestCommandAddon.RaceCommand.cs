@@ -40,7 +40,7 @@ namespace Parsek.TestCommands
             RaceRuntime race = RaceRuntime.Current;
             List<KeyValuePair<string, string>> payload = TestCommandRaceCommand.BuildStatusPayload(
                 RaceGate.HasRaceMark, RaceGate.IsRaceActive, RaceGate.CurrentReason, RaceGate.CurrentLink,
-                race?.Session, race?.ReadStatus(OwnPlayerHasLaunched()));
+                race?.Session, race?.ReadStatus(OwnPlayerHasLaunched()), ParsekRaceBoot.OwnDisclosure(ReadUniversalTimeOrZero()));
             ParsekLog.Info(Tag, TestCommandRaceCommand.FormatLine(payload));
             SetExecResult("OK", payload, null);
         }

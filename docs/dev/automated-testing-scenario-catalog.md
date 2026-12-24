@@ -147,7 +147,10 @@ report; headline values only here.
   SITES-2 (R2-13) claims `content-check` (the question on an install that differs) and reads stock
   Kerbin and the sites again after every way from one game to the next.
   SITES-3 (R2-14) claims `launch-rules`: where a race lets a player launch from, with
-  and without the other launch sites.
+  and without the other launch sites. RACE-7 (T-32) claims `holder-change`: a rival's
+  newer share takes a first this player held, while the Space Center is open.
+  RACE-14 (T-40) claims `scoring-marks`: test tools, uncounted parts, another tech tree, a debug
+  button, a retake, an unshared flight and a share after the end, on the final board of a normal race.
   RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the
   shared folder, and the orbit stock paid in it reaches the other board) and `quickload-drop` (both leave
   the race when their player loads a save from before the flight and plays on).
