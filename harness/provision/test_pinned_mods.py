@@ -346,6 +346,28 @@ class PinnedModArtifactTests(unittest.TestCase):
                    if o.get("pin") in want}
         self.assertEqual({"modded-procedural.toml"}, holders)
 
+    def test_the_station_pack_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
+        want = {
+            "habtech2": ("1.1.0", "e65ce8aae91d3ca276a5aff55a47ab15b8b75e1d4bc5b8eb52edc49b95e8a6da",
+                         ["HabTech2", "htRobotics", "HabTechProps", "Benjee10_sharedAssets",
+                          "CommunityResourcePack"]),
+            "planetsideexploration": ("1.0.2", "8ad873b5fbea13c614a29249ed5563cf27fdac7259e70ad295a2e333ec7a3d29",
+                                      ["Benjee10_MMSEV"]),
+            "shuttleorbiterkit": ("1.1.8", "6193b8997b6adf581c90b423a04f6940fcb43e111be65734d5bcc2ba26a2062b",
+                                  ["Benjee10_shuttleOrbiter"]),
+            "universalstorage2": ("4.0.4", "2d738229c7d727305b0a853c0d79f659a1ffeb103186ac9e48680f6f6a34989c",
+                                  ["UniversalStorage2"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-stations.toml"}, holders)
+
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
         want = {
