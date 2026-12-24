@@ -22,6 +22,15 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-ENDS-AT-A-WARPED-UNDOCK~~: a rewatch warped over an undock ends within seconds although the ship flies on for hours [FILED 2026-12-24 from lane MRW-16 `2026-12-24_1139` on `ab95babb1a`; Mission Rewatch; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-p7991l`; MRW-16 green `2026-12-24_1234`]
+
+- Seen: "Mun 9 - CL2", the watched lander taken at 125x over its dock (3402852) and its undock (3402957). The camera follows the lander's own piece `1bcae28b`, which lasts 10 s and stays in orbit. The ship `bce61cff` flies on to 3430615.
+- `NextShip none source=approach step=EndRewatch why=none-flying ... candidates=32 watched=1 debris=5 noGhost=26 ... rate=125`, then `State Watching -> Ending (end:MissionEnded)`, all within 0.04 s of the undock.
+- Cause: the next ship is picked among ships with a DRAWN ghost (`RewatchDecisions.NextShip.cs`, design-mission-rewatch 14 item 2). At 125x the warp hide builds only the watched ghost and its successor, so the ship that flies on counts as not flying. 14 item 8 keeps a LOST watch alive in the same place (`its ship still flies`); this path does not ask that question.
+- The lane met it because this run was fast enough to build every short recording's ghost. In the green run of 2026-12-15 (`2026-12-15_2240`) two were skipped and the watch was lost, so item 8 caught it. The outcome depends on the frame rate.
+- Fix: a ship that flies at the clock but has no placed ghost yet is no longer read as gone: time drops to 1x and the pick waits for the ghosts, 3 s at 1x at most (design-mission-rewatch 14.1 rule 2). In the same family, a next-ship count too late for a jump before the watched ship's end ended the rewatch too: it now runs on past that end while the watched ship's real spawn waits for the camera to leave (rule 3). Tests: `MissionRewatchNextShipTests` S1c and S15.
+- The lane's verdict is INVALID(driver-verdict-mismatch): its warp step raises the rate again every frame while the end countdown lowers it, so it never arrives (9216 ledger recalculations in 9 minutes). A player cannot do that, his warp keys are locked during the countdown. `WarpToUT` now asks for no rate while a rewatch count holds 1x, and MRW-16 requires the camera on the ship after the undock and forbids the rewatch ending by itself.
+
 ## ~~H40-SHORT-SOURCE-TEST-FULL-STATION~~: the in-game test of a route with one empty depot failed because its station was full [FILED and FIXED 2026-12-24 from lane H40 `2026-12-24_0821`, branch `backlog-night-docs`; supply route tests, low]
 
 `MultiOrigin_OneSourceShort_HoldsNamingSource` failed (34 of 35 tests of the lane passed): the hold named `LiquidFuel` (destination full), not the empty depot. The station of the test has no room, and since PR 3557 (owner ruling 2026-12-23) a run whose cargo fits nowhere is held as "destination full" and no depot is asked. The rule is right; the test now makes room first, as its sibling tests do. Green `2026-12-24_1132`.

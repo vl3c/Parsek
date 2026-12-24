@@ -502,6 +502,17 @@ namespace Parsek.TestCommands
         /// </summary>
         private void ApplyWarpLadderStep(double currentUt)
         {
+            // A rewatch counting down at 1x blocks the player's warp raise; SetRate is not under
+            // that lock, so a rung asked for here every frame would hold the count at its number
+            // until the budget ran out. The ladder starts again when the block is gone.
+            if (TestCommandWarpToUT.YieldsToRewatchCountdown(RewatchSession.BlocksWarpRaise, SafeCurrentWarpRateIndex()))
+            {
+                warpLastRequestedIndex = -1;
+                ParsekLog.InfoRateLimited(Tag, "warptout-yield-rewatch",
+                    $"warptout yields: the rewatch holds the time at 1x ut={Inv(warpTargetUt)} "
+                    + $"reachedUT={Inv(currentUt)}");
+                return;
+            }
             double remaining = warpTargetUt - currentUt;
             bool physicsRequested = warpRequestedMode == WarpLadderMode.Physics;
             // A physics request selects against the PHYSICS ladder and ceiling even on a
