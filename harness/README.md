@@ -1754,7 +1754,9 @@ copies flying. One, two and three copies all ran at full speed (no slowdown),
 three with 1.7 GB of RAM free; RAM is the limit. So: 2 copies while the owner
 uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 0.7 GB on disk (Squad and SquadExpansion
 are junctions to the dev install, and the 3.7 GB of Unity asset files in `KSP_x64_Data` are hard links
-to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files").
+to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files"). A copy with a
+junction or hard link that leads out of the umbrella is refused, by provisioning and by `run.py`
+(same doc, "No copy leads out of the umbrella").
 
 **Disk floor.** `run.py` refuses a lane `INVALID(disk-floor)` before staging or booting KSP when the disk
 that holds the instance has under 15 GB free (`hlib.DISK_FLOOR_DEFAULT_GB`; `PARSEK_HARNESS_DISK_FLOOR_GB`
@@ -3342,14 +3344,15 @@ in either list is a preset by its name alone: no table here, in `hlib` or in `in
 
 - What the save gets: the tree, its sidecars and its mission entry (loop off), written by the product; the clock 100 s
   past the flight's end; and each station the flight docks at as a live vessel, `Forged Station A` (pid 2710512000) and
-  `B` (2710513000), with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A station
-  at a body of the planet pack is refused (`ForgedSave`).
+  `B` (2710513000), with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A save
+  names a station's body by its number in the running game, for the Outer Planets Mod `OuterPlanetsTable.GameNumber`; a
+  lane with a station at a body of the mod needs that body's `index=` pinned in FFL-4.
 - Ids are made from the flight's own definition, so a spec names its tree outright: `tree = "<id>"`. `ForgedSaveTests`
   prints the right one when a changed definition moves it, and reads every injected save back.
 - The tree reads sealed: `RouteCommand action=create` needs no `SealSlot`.
 - Host: a sandbox save with a craft on the pad and no recordings (`pad-runway-pair`; `gloops-airshow` on
-  `modded-planets`). The committed lanes are FFL-1 to FFL-8, FFL-17, FFL-18 and FFL-23, and their steps are flown headless by `ReplayLaneSpecTests`
-  (loops) and `RouteTimelineLaneTests` (routes): add a new one to the list there.
+  `modded-planets`). The committed lanes are the `FFL-*` specs, and their steps are flown headless by `ReplayLaneSpecTests`
+  (loops, found by themselves) and `RouteTimelineLaneTests` (routes: add a new one to the list there).
 - A flight round the Outer Planets is computed from `OuterPlanetsTable`. FFL-4 holds that table to the running game;
   a lane that flies to a body FFL-4 does not read adds the body's line (a test says which are missing).
 
@@ -3722,18 +3725,18 @@ names a real directory" form stays green when a row goes missing. Pure resolutio
 
 ## The flight profile catalog (`docs/dev/flight-profiles.md`)
 
-Every lane spec, flattened to one row and summarized for gap-hunting, lives in the
-GENERATED `docs/dev/flight-profiles.md`: lanes per family, host save, body, seam
+`python harness/tools/lane_catalog.py` writes every lane spec, flattened to one row and
+summarized for gap-hunting, into the GENERATED `docs/dev/flight-profiles.md`. The file is
+gitignored: its counts conflicted between any two branches that added a lane. It holds lanes per family, host save, body, seam
 verb, timeline operation (rewind-to-launch, Re-Fly, revert, reload, save, warp,
 time jump, scene change, vessel switch, new game), mission machine and in-game
 category; a body x timeline-operation and a family x timeline-operation matrix; and
 the seam verbs, `registry.toml` dimension values and `[InGameTest]` categories no
-lane uses. Status is quoted from `docs/dev/autotest-status.md`, which stays the
-authority. Regenerate with `python harness/tools/lane_catalog.py` (pure derivations
-in `lib/lanecatalog.py`; `--check` exits 1 when stale, `--json -` prints the per-lane
-data) after changing a spec, the registry, an in-game category or a lane's status
-row: `lib/test_lanecatalog.py` regenerates it in memory and reds while the committed
-copy differs. Bodies are a name scan and timeline operations come from seam verbs
+lane uses. Status is quoted from the status rows (`lib/statusdoc.py` reads
+`docs/dev/autotest-status.md` and the files of `docs/dev/autotest-status/`), which stay
+the authority. Pure derivations in `lib/lanecatalog.py`; `--json -` prints the per-lane
+data; `lib/test_lanecatalog.py` builds the document in memory and reds when a lane is
+missing from it. Bodies are a name scan and timeline operations come from seam verbs
 only, so a mission's own kRPC warps and an unnamed Kerbin do not show.
 
 ## Spec authoring: pinning a multi-category batch
@@ -3870,7 +3873,7 @@ added here in the same commit.
 
 `test_runindex.HealthFactSourceSyncTests` reads the files that write the run index's six performance facts (`ParsekScenario.Diagnostics.cs`, `Diagnostics/DiagnosticsComputation.cs`, `FlightRecorder.PointCommit.cs`, `FlightRecorder.StopAndFinalize.cs`: each literal and its `ParsekLog` call on the `Diagnostics` tag) and `ParsekLog.cs` (the line format, the four levels, the `| suppressed=N` suffix), so a reworded line reds instead of reading 0 on every run, and `CommittedTagMapTests` reads `scripts/arch/log_tags.json` (the tag -> module map lane health credits lines through); `GitPublishTests.test_ci_metrics_append_and_the_flight_publish_share_one_branch` imports `scripts/arch/metrics_append.py` and runs it against the flight publish on one temp branch, so a change to how CI's metrics job commits reds there if it would drop the `flights/` folder; `SnapshotSourceSyncTests` reads `Source/Parsek/Controllers/ParsekHarmony.cs` (the `SessionStart runUtc=` line on the `Init` tag), `Source/Parsek/TestCommands/ParsekTestCommandAddon.cs` (the `armed (PARSEK_TEST_COMMANDS=1)` line) and `scripts/collect-logs.py` (the folder name, `Log path:`, `Commit:` and `--- status ---` layout), the keys `run_index.py import-snapshots` reads a past run's collect-logs folder by, so a reworded one skips every snapshot instead of importing it.
 
-`test_lanecatalog.CommittedDocSyncTests` regenerates the GENERATED lane catalog `docs/dev/flight-profiles.md` from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane rows of `docs/dev/autotest-status.md`, and reds while the committed copy differs: adding or removing an in-game category, or editing a lane's status row, needs `python harness/tools/lane_catalog.py` in the same commit.
+`test_lanecatalog.CommittedTreeTests` builds the lane catalog from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane status rows, and `test_hlib.AutotestStatusLaneRowTests` holds those rows (`docs/dev/autotest-status.md` and `docs/dev/autotest-status/`) to the committed specs: one row a lane, none for a lane that is gone.
 
 ## Running the tests
 

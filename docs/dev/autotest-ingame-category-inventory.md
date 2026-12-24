@@ -1,4 +1,4 @@
-# In-game test category inventory (all 185 categories)
+# In-game test category inventory
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -17,9 +17,9 @@ Status authority for the automated-testing system as a whole is
 `docs/dev/autotest-status.md`; this file is the DETAIL it links to for the in-game
 category axis. Counts stated in both must agree.
 
-THE TABLE IS THE AUTHORITATIVE COUNT, not the headings. A heading like the title
-above is prose that a wave can leave stale; the rows are what the sync cells
-re-derive and gate. When the two disagree, read the table and fix the heading.
+THE TABLE IS THE ONLY COUNT. No total is written here: a total is one line that every
+branch adding a test must change, so two such branches always conflict. To read the totals,
+count the declarations with `hlib.parse_ingame_test_declarations`.
 
 ## What the numbers mean
 
@@ -151,6 +151,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `GuiMock` | 4 | 0 | 4 | 0 | 0 | 4 | NOT DRIVEN (P1 of the GUI state gallery, 2026-09-22). Appended to AH-1-auto-hire-reserved-applicant on 2026-11-16 by test gap audit B11 and removed again the same day on review, never flown: every Parsek window at the Space Center draws only behind `ParsekKSC.OnGUI`'s `if (!showUI) return;`, nothing in AH-1 raises it, and the cells would FAIL there, not skip (the no-scope cell asserts a cache built only in the draw; the Structure List apply cell finds no GUI tree). A host needs either a seam step that opens the Parsek UI (UiAction) before the batch or a cell-side `ParsekKSC.ShowUIForTesting` raise restored in a finally (todo TEST-GAP-AUDIT-2026-10-31-RESIDUE B11). Four SPACECENTER cells (five until the 2026-09-27 removal of the Career State window took its apply cell) proving the one thing no headless cell can reach: that a mocked view model, installed into a real window, is actually DRAWN, that the cache suppression holds across a live `onVesselChange` and a live ledger-invalidate dispatch, that a `SaveGame` attempt is refused while a scope is live, and that every declared suppression site is inert with no scope. Its OWN category for the standing reason - a cell added to an existing category moves a `BATCH_COMPLETE` tally committed specs pin - and it RE-OPENS the driven axis at 113 of 114, deliberately: P1 ships no lane (the gallery lanes and the `GalleryRun` batch verb are P2), so there is nothing to claim the row with yet and claiming it from an unrelated census lane would be a tally nobody measured. NEVER FLOWN - every pin in the file is a prediction, and each failure message prints what it measured so the first flight corrects a pin rather than guessing at one. The self-skip column is 5: every cell degrades to `InGameAssert.Skip` naming the missing context (no live `ParsekUI`, a window hidden by the current complexity mode, a state absent from the catalogue) rather than failing on a host it cannot use. Bucket **C** until a lane drives it | C |
 | `GuiTree` | 1 | 1 | 1 | 1 | 0 | 1 | GUI-1-census-ksc (one ordinary `RunTests category="GuiTree"` step added 2026-09-11, and LIVE-PROVEN the same day: reading run `2026-09-11_0548`, PASS attempt 1, 96 s wall, every verifier PASS or REPORT, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=GuiTree scene=SPACECENTER` matched verbatim and now pinned WHOLE off that run. THREE EXECUTIONS READ THE IDENTICAL LINE - runs `2026-09-10_2255` and attempt 2 `_2256` first, inside a lane that read INVALID on one unrelated seam step, then `_0548` under a verdict - with the run-time self-skip NOT firing on any of them (`repaintPasses=5`, so its probe window saw a Repaint pass well inside the 240-frame budget). The lane is the KSC GUI census, so the batch runs at SPACECENTER, where the attributes derive total=1 = 0 scene-skipped + 0 batch-skipped + 1 executable - measured exactly. It draws its own probe window, so no host fixture is at stake and the census lane was the cheapest carrier rather than a considered host choice; the flights confirm that reading, since the probe drew on the one host that was tried. PROMOTED to bucket **A** by the reading run, on the promotion rule below - the tally is pinned WHOLE *and* the lane drives the category at its own boot; GUI-1 is an ordinary single-category lane, so it joins A1's path rather than A3's. The self-skip column stays 1: the cell can still give up if no Repaint arrives, and the skip is what it falls back to) | A |
 | `HarvestCapScanLedger` | 3 | 0 | 3 | 0 | 0 | 3 | HV-2-scan-ledger-drill-rates (authored 2026-10-16, branch `claude/harvest-cap-scan-ledger-oo5vxg`, LIVE-PROVEN the same day: run `2026-10-16_0607` PASS attempt 1, `total=3 passed=3 failed=0 skipped=0` pinned whole) on `fresh-career` at the Space Center. Three SPACECENTER cells for the two mining rulings of 2026-10-15: a stock `ResourceMap.UnlockBiome` and a stock `UnlockPlanet` on Minmus each land one ownerless `ResourceScanUnlocked` ledger row and one event, stay locked under a recalc cut off before their UT after a rewind-style relock, and are re-applied by `PatchResourceScans` at the live clock with no second row (RESOURCE-SCAN-UNLOCKS-NOT-LEDGERED); and `FlightRecorder.ReadHarvestConverterRate` models every stock drill and ISRU prefab converter with a bounded rate, the drills' own `ModuleAsteroidDrill` / `ModuleCometDrill` reading as no output with no rock aboard (HARVEST-ROUTE-PLAUSIBILITY-CAP) and, since 2026-11-15, as a bounded rock drill at a synthetic abundance with a rock of its kind aboard (ROCK-DRILL-HARVEST-UNCAPPED; that check not yet flown). Each self-skips without Minmus, `ResourceMap` or a locked target and reverts the row, the event and the scan state. Its OWN category for the standing reason (a cell in `LedgerGroundTruth` would move HC-1's pinned tally) | A |
+| `CabinView` | 2 | 2 | 0 | 0 | 0 | 2 | IVA-1-cabin-view-watch-rewatch (todo IVA-VIEW-IN-WATCH; LIVE-PROVEN `2026-12-24_1345`, 2 / 0, pinned whole). Two FLIGHT cells: the interior of every loaded crew part builds with its crew and without a script, a collider or a live camera; on the flown ship the built cabin puts the eye where stock's own IVA puts it and every part of it, instruments included, stands as stock's does | A |
 | `HullcamCameras` | 2 | 2 | 0 | 0 | 0 | 2 | HUL-1-hull-cameras-watch-rewatch (todo HULLCAM-CAMERAS-IN-WATCH; LIVE-PROVEN `2026-12-24_1258`, 2 / 0, pinned whole). Two FLIGHT cells: every HullcamVDS camera on every loaded part is read with a usable lens and direction; the mod's own view from the flown ship's docking port stands where Parsek places that camera, and Parsek's release gives the flight camera back. Each skips without the mod | A |
 | `IdentityLoss` | 3 | 3 | 0 | 0 | 0 | 3 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 3 of 3 - the whole category at FLIGHT with zero skips) | A |
 | `IncompleteBallistic` | 12 | 12 | 0 | 0 | 0 | 0 | H9 (12th cell, an open path round the live Sun ends at once, added 2026-12-23, todo SUN-ESCAPE-RUNS-TO-THE-HORIZON, not yet flown) | A |
@@ -284,11 +285,12 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-24: **190 categories / 886 declarations**.
-Buckets **A 152 categories (556 declarations)**, **B 32 categories (317 declarations)**,
-**C 6 categories (13 declarations)**: on 2026-12-24 todo USI-FOUNDRIES-PARTS added the FLIGHT category
-`UsiParts` 4 (lane PP-67) in **A**, 189 -> 190 categories, 882 -> 886 declarations. Before it, the same
-day, todo TRAJECTORIES-OFF-IN-WATCH
+The last column of a row is its bucket. The paragraph below is the history of the totals up to 2026-12-24 (then 189 categories, 882 declarations); nothing is
+added to it, a new category is its table row and the entry in the branch's own file under
+`docs/dev/autotest-status/`.
+
+Buckets at that point: **A 151 categories (552 declarations)**, **B 32 categories (317 declarations)**,
+**C 6 categories (13 declarations)**: on 2026-12-24 todo TRAJECTORIES-OFF-IN-WATCH
 added the FLIGHT categories `TrajectoriesTurnOn` 1 and `TrajectoriesWatch` 1 (lane TRJ-1) in **A**.
 Before it, the same day, todo HULLCAM-CAMERAS-IN-WATCH added the FLIGHT
 category `HullcamCameras` 2 (lane HUL-1) in **A**. Before it, on 2026-12-23 todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN added

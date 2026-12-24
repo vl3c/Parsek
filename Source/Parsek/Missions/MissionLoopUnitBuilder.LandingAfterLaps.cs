@@ -14,7 +14,7 @@ namespace Parsek
         /// left out of every launch are kept only while the recorded number of laps still lands in place.
         /// Null, with one line naming why, when a landing cannot be brought back: every launch then flies
         /// its recorded laps, so the landing place is back whenever the launch site is. A landing that is
-        /// not drawn (a looped mission's after its dock with a live station) keeps the run. Pure apart
+        /// not drawn (the docked pair's, whose place the live station takes) keeps the run. Pure apart
         /// from the log.
         /// </summary>
         internal static PhasingKnobInput KeepLandingInPlace(
@@ -29,7 +29,7 @@ namespace Parsek
             AddMoonStays(landing, run, extraction, windows, committed);
             var hidden = new HashSet<int>();
             LoopStationApproachPlan approach = StationApproachPlanBuilder.Read(stationLock, tree, windows, committed, out _);
-            if (approach != null)
+            if (approach != null && !approach.AsRecorded)
                 hidden.UnionWith(approach.HiddenAfterDockMembers);
             string refusal = ReadLanding(
                 landing, run, tree, extraction, windows, committed, bodyInfo, hidden);
@@ -106,7 +106,7 @@ namespace Parsek
                     && stage.StartUT < landing.Wait.HoldUT && stage.EndUT > landing.Wait.HoldUT + 1.0;
                 bool comesDown = !double.IsNaN(stage.ContactUT);
                 bool playsOn = besideTheWait && !comesDown
-                    && GoesOnAlone(rows, landing.Wait, tree, committed, bodyInfo);
+                    && GoesOnAlone(rows, landing.Wait.HoldUT, landing.Wait.MaxGapMeters, tree, committed, bodyInfo);
                 foreach (int i in rows)
                     if (playsOn)
                         landing.AddPlaysOn(committed[i].RecordingId);
@@ -129,7 +129,8 @@ namespace Parsek
         /// wait to its own end, and nothing meets it, leaves it or breaks off it there. Such a vessel needs no place at any time: it can go on by itself while the ship waits. Pure.
         /// </summary>
         private static bool GoesOnAlone(
-            List<int> rows, LandingWait wait, RecordingTree tree, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+            List<int> rows, double holdUT, double maxGapMeters, RecordingTree tree, IReadOnlyList<Recording> committed,
+            IBodyInfo bodyInfo)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (int i in rows)
@@ -137,11 +138,11 @@ namespace Parsek
             for (int i = 0; i < (tree?.BranchPoints?.Count ?? 0); i++)
             {
                 BranchPoint bp = tree.BranchPoints[i];
-                if (bp != null && bp.UT > wait.HoldUT
+                if (bp != null && bp.UT > holdUT
                     && (ids.Overlaps(bp.ParentRecordingIds) || ids.Overlaps(bp.ChildRecordingIds)))
                     return false;
             }
-            return GoesRoundOneOrbit(rows, wait, committed, bodyInfo);
+            return GoesRoundOneOrbit(rows, holdUT, maxGapMeters, committed, bodyInfo);
         }
 
         private static bool StandsOnTheGround(List<int> rows, double fromUT, IReadOnlyList<Recording> committed)
@@ -169,19 +170,19 @@ namespace Parsek
         }
 
         private static bool GoesRoundOneOrbit(
-            List<int> rows, LandingWait wait, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+            List<int> rows, double holdUT, double maxGapMeters, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
         {
             OrbitSegment first = default;
             bool found = false;
             foreach (int i in rows)
-                found = found || GhostPlaybackLogic.TryFindFlownOrbitAt(committed[i], wait.HoldUT, out first);
+                found = found || GhostPlaybackLogic.TryFindFlownOrbitAt(committed[i], holdUT, out first);
             if (!found || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                     first, bodyInfo.GravParameter(first.bodyName), out TwoBodyOrbit orbit))
                 return false;
             foreach (int i in rows)
             {
                 // Every instant of it reads a recorded orbit, and the same one: its lead runs along that.
-                double at = Math.Max(committed[i].StartUT, wait.HoldUT);
+                double at = Math.Max(committed[i].StartUT, holdUT);
                 double end = committed[i].EndUT - 1.0;
                 while (at < end)
                 {
@@ -199,7 +200,7 @@ namespace Parsek
                     {
                         piece.GetStateAtUT(ut, out Vector3d there, out _);
                         orbit.GetStateAtUT(ut, out Vector3d expected, out _);
-                        if (!((there - expected).magnitude <= wait.MaxGapMeters))
+                        if (!((there - expected).magnitude <= maxGapMeters))
                             return false;
                     }
                     at = Math.Max(seg.endUT, at + 1.0);
@@ -342,7 +343,7 @@ namespace Parsek
                 if (!before || !after)
                     continue;
                 bool stands = StandsOnTheGround(rows, run.RunStartUT, committed);
-                bool goesOn = stands || GoesOnAlone(rows, wait, tree, committed, bodyInfo);
+                bool goesOn = stands || GoesOnAlone(rows, wait.HoldUT, wait.MaxGapMeters, tree, committed, bodyInfo);
                 if (!goesOn && drawnBeside)
                     return "another ship of the mission flies on beside it";
                 if (!goesOn)

@@ -146,20 +146,25 @@ namespace Parsek
                 int currentLevel = facility.FacilityLevel;
 
                 FacilityLevelDecision decision = ResolveFacilityLevelPatch(
-                    facilityId, currentLevel, targetLedgerLevel, facility.MaxLevel);
+                    facilityId, currentLevel, targetLedgerLevel, facility.MaxLevel,
+                    state.LevelIndex, state.LevelCount);
                 if (decision.OtherLevelCount)
                 {
                     otherLevelCount++;
                     skippedCount++;
                     ParsekLog.VerboseRateLimited(Tag, "patch-facilities-level-count|" + facilityId,
                         $"PatchFacilities: '{facilityId}' has {(facility.MaxLevel + 1).ToString(IC)} levels, " +
-                        $"not {StockFacilityLevels.LevelCountOf(facilityId).ToString(IC)}; its level stays " +
+                        $"not {(state.LevelCount > 0 ? state.LevelCount : StockFacilityLevels.LevelCountOf(facilityId)).ToString(IC)}; its level stays " +
                         $"{currentLevel.ToString(IC)} (ledgerLevel={targetLedgerLevel.ToString(IC)} names no level of it)");
                     continue;
                 }
                 targetLevel = decision.TargetKspLevel;
                 if (!decision.ShouldWrite)
                 {
+                    if (currentLevel != targetLevel)
+                        ParsekLog.VerboseRateLimited(Tag, "patch-facilities-above-ledger|" + facilityId,
+                            $"PatchFacilities: '{facilityId}' keeps level {currentLevel.ToString(IC)}, above " +
+                            $"the ledger's {targetLevel.ToString(IC)} of {state.LevelCount.ToString(IC)} levels");
                     skippedCount++;
                     continue;
                 }
@@ -608,11 +613,25 @@ namespace Parsek
         /// A ledger row stores one of the levels <see cref="StockFacilityLevels.LevelCountOf"/>
         /// names, so on a building another mod gave a different number of levels (CustomBarnKit)
         /// several levels share a tier: writing the tier's level back took a paid upgrade away.
-        /// Such a building keeps the level it has. Pure.
+        /// Such a building keeps the level it has, unless the row that set its level named one of
+        /// its own levels (<paramref name="ownLevelIndex"/> of <paramref name="ownLevelCount"/>,
+        /// <see cref="GameAction.FacilityLevelCount"/>) and the live building has that many: then
+        /// it is raised to exactly that level. It is never lowered: a level bought while Parsek
+        /// was uninstalled can share the tier the ledger already has, so no row names it
+        /// (<c>UninstallGapTakeover.SelectFacilities</c>). A count that does not match writes
+        /// nothing, because the mod may not have resized the building yet. Pure.
         /// </summary>
         internal static FacilityLevelDecision ResolveFacilityLevelPatch(
-            string facilityId, int currentKspLevel, int ledgerLevel, int liveMaxLevel)
+            string facilityId, int currentKspLevel, int ledgerLevel, int liveMaxLevel,
+            int ownLevelIndex = 0, int ownLevelCount = 0)
         {
+            if (ownLevelCount > 0 && liveMaxLevel > 0)
+            {
+                if (liveMaxLevel + 1 != ownLevelCount)
+                    return new FacilityLevelDecision(false, currentKspLevel, otherLevelCount: true);
+                int ownTarget = System.Math.Min(ownLevelIndex, liveMaxLevel);
+                return new FacilityLevelDecision(currentKspLevel < ownTarget, ownTarget);
+            }
             if (liveMaxLevel > 0 && liveMaxLevel + 1 != StockFacilityLevels.LevelCountOf(facilityId))
                 return new FacilityLevelDecision(false, currentKspLevel, otherLevelCount: true);
             return ResolveFacilityLevelPatch(currentKspLevel, ledgerLevel, liveMaxLevel);

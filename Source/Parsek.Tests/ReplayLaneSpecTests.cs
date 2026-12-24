@@ -226,35 +226,14 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>Every LP and FFL lane that switches a loop on. Read from the specs, so a new lane is flown here with
+        /// no list to add it to; two branches that each add one would write the same line of such a list.</summary>
+        public static IEnumerable<object[]> LoopLanes() => Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
+            .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
+
         [Theory]
-        [InlineData("LP-1-vall-tylo-three-launches-reload.toml")]
-        [InlineData("LP-2-laythe-tylo-warp-over-edges-ts.toml")]
-        [InlineData("LP-3-laythe-vall-ten-years-on.toml")]
-        [InlineData("LP-4-kerbin-jool-tylo-three-launches.toml")]
-        [InlineData("LP-5-kerbin-jool-bop-three-launches-reload.toml")]
-        [InlineData("LP-6-moho-landing-two-launches.toml")]
-        [InlineData("LP-7-mun-landing-v4-three-launches.toml")]
-        [InlineData("LP-8-two-loops-beside-a-mun-route.toml")]
-        [InlineData("LP-9-kerbin-duna-ike-three-launches.toml")]
-        [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
-        [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
-        [InlineData("LP-12-sun-orbit-dres-three-launches.toml")]
-        [InlineData("FFL-3-kerbin-duna-burn-round-the-sun.toml")]
-        [InlineData("FFL-7-minmus-ground-duna-orbit.toml")]
-        [InlineData("FFL-8-minmus-orbit-duna-landing.toml")]
-        [InlineData("FFL-17-bop-ground-kerbin-orbit.toml")]
-        [InlineData("FFL-18-gilly-orbit-duna-orbit.toml")]
-        [InlineData("FFL-4-opm-polta-priax.toml")]
-        [InlineData("FFL-5-opm-neidon-thatmo-orbit.toml")]
-        [InlineData("FFL-6-opm-kerbin-tal-landing.toml")]
-        [InlineData("FFL-9-kerbin-past-eve-moho.toml")]
-        [InlineData("FFL-10-kerbin-past-eve-duna-ike.toml")]
-        [InlineData("FFL-11-kerbin-duna-and-back.toml")]
-        [InlineData("FFL-12-kerbin-sun-orbit.toml")]
-        [InlineData("FFL-13-kerbin-jool-burn-round-the-sun.toml")]
-        [InlineData("FFL-14-opm-tal-kerbin-orbit.toml")]
-        [InlineData("FFL-15-opm-tal-orbit-kerbin-orbit.toml")]
-        [InlineData("FFL-23-duna-lander-mother-ship.toml")]
+        [MemberData(nameof(LoopLanes))]
         public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -380,7 +359,7 @@ namespace Parsek.Tests
             Assert.True(wrong.Count == 0, string.Join("\n", wrong));
         }
 
-        // LP-8's route: IR-5 flew its first launch at 96298494.21 and docked at 96453104.49.
+        // LP-8's route waits 519 s and 1391 s in its low orbit on the first two launches.
         [Fact]
         public void TheMunRouteOfLp8DeliversTwiceBeforeTheLoopIsLookedAt()
         {
@@ -391,7 +370,7 @@ namespace Parsek.Tests
                 Assert.True(route.RelaunchSchedule.TryGetLaunchUT(1, out double second));
                 double Dock(double launch)
                 {
-                    double lo = launch, hi = launch + 1e6;
+                    double lo = launch, hi = launch + 90000.0; // before the next launch
                     for (int i = 0; i < 60; i++)
                     {
                         double mid = 0.5 * (lo + hi);
@@ -400,8 +379,8 @@ namespace Parsek.Tests
                     }
                     return hi;
                 }
-                Assert.True(Math.Abs(first - 96298494.21) < 0.01 && Math.Abs(Dock(first) - 96453104.49) < 0.5
-                    && second > 96453104.49 && Dock(second) < 103000000.0,
+                Assert.True(Math.Abs(first - 87672398.27) < 0.01 && Math.Abs(Dock(first) - 87758271.39) < 0.5
+                    && Math.Abs(second - 87814080.54) < 0.01 && Math.Abs(Dock(second) - 87900943.08) < 0.5,
                     "launches " + first.ToString("F2", IC) + " " + second.ToString("F2", IC) + ", docks " + Dock(first).ToString("F2", IC)
                     + " " + Dock(second).ToString("F2", IC));
             }
