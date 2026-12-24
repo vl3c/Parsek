@@ -109,6 +109,33 @@ namespace Parsek.Tests
             Assert.Equal(new[] { false, true }, duna.Ties.Select(t => t.Ground));
         }
 
+        // The Mun says when the ship leaves its low orbit, and the ground when it launches: only a round, level orbit between the two
+        // gives a wait that lets both be right.
+        [Theory]
+        [InlineData(0.01, 0.5, true)]
+        [InlineData(0.05, 0.5, false)]
+        [InlineData(0.01, 5.0, false)]
+        public void AMoonAtHome_IsMetOutOfARoundLevelOrbit(double eccentricity, double inclination, bool waits)
+        {
+            List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
+            OrbitSegment way = flown[0];
+            double leaves = way.startUT + 1000.0;
+            flown[0] = Orbit("Kerbin", 7e5, eccentricity, way.startUT, leaves, inclination);
+            flown.Insert(1, Orbit("Mun", 3e5, 1.5, leaves, leaves + 5000.0));
+            flown.Insert(2, From(way, leaves + 5000.0));
+
+            TourPlan plan = TourPlan.Read(flown, new[] { Ground("Kerbin", way.startUT - 500.0) }, bodies, double.NegativeInfinity,
+                double.PositiveInfinity, out string reason, alone: (from, until) => true);
+            Assert.Null(reason);
+            Assert.True(plan.PassesAMoonAtHome);
+            // It has a launch at every window like any other flight to one planet.
+            Assert.False(plan.PassesOthers);
+            Assert.Equal(waits, plan.LowOrbit != null);
+            Assert.Equal(waits ? new[] { false } : new[] { true, false }, plan.Pieces[0].Ties.Select(t => t.Ground));
+            if (waits)
+                Assert.Equal(leaves, plan.LowOrbit.LeaveUT);
+        }
+
         [Fact]
         public void ALapBetweenTwoThingsThatHaveToBeInPlace_IsKept()
         {

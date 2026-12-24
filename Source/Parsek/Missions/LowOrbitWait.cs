@@ -89,14 +89,19 @@ namespace Parsek
             }
             if (!found)
                 return null;
-            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(last, planet.GravParameter, out TwoBodyOrbit orbit))
-            {
-                reason = "the low orbit does not propagate";
+            LowOrbitWait wait = AtTheEndOf(last, ship, planet.GravParameter);
+            reason = wait == null ? "the low orbit does not propagate" : null;
+            return wait;
+        }
+
+        /// <summary>The wait at the end of <paramref name="orbit"/>, a round and level one. Null when it does not
+        /// propagate. Pure.</summary>
+        internal static LowOrbitWait AtTheEndOf(in OrbitSegment orbit, uint ship, double gravParameter)
+        {
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, gravParameter, out TwoBodyOrbit flown))
                 return null;
-            }
-            orbit.GetStateAtUT(last.endUT, out Vector3d position, out Vector3d speed);
-            reason = null;
-            return new LowOrbitWait(ship, planet.BodyName, last.endUT, planet.GravParameter, position, speed);
+            flown.GetStateAtUT(orbit.endUT, out Vector3d position, out Vector3d speed);
+            return new LowOrbitWait(ship, orbit.bodyName, orbit.endUT, gravParameter, position, speed);
         }
 
         /// <summary>Round enough that every point of the lap is any other one, turned. Pure.</summary>
@@ -142,6 +147,9 @@ namespace Parsek
             double arc = Math.Atan2(Vector3d.Cross(place, there).magnitude, Vector3d.Dot(place, there));
             return around - part + (part > Math.PI ? TwoPi - arc : arc);
         }
+
+        /// <summary>The longest wait <see cref="SecondsFor"/> gives, but for the last of a tilt. Pure.</summary>
+        internal double MostSeconds(double turnRate) => TwoPi / Math.Abs(Rate - turnRate);
 
         /// <summary>
         /// The wait of <paramref name="seconds"/> that takes the ship to its place turned by

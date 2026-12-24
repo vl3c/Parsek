@@ -22,7 +22,8 @@ namespace Parsek.Reaim
         /// Eeloo, which goes round once in 17 years (Jool: 11).</summary>
         internal const double WaitYears = 20.0, WaitYearsSlow = 30.0, SlowLapYears = 15.0;
 
-        /// <summary>A ground tie is met when the ground stands this near, degrees: a metre or so at Kerbin's equator.</summary>
+        /// <summary>A ground tie is met when the ground stands this near, degrees: a metre or so at Kerbin's equator. So is the
+        /// one moon of a piece without a ground: some twenty metres of the way of the Mun.</summary>
         internal const double GroundExactDeg = 1e-4;
         // How near the part of a lap flown is to the angle the pieces are turned apart by.
         private const double PartOfALapExactSeconds = 1e-4;
@@ -315,7 +316,7 @@ namespace Parsek.Reaim
                             yield return null;
                 }
             if (aim == null || aim.AnchorUT[0] < fromUT || !aimer.InOrder(aim.AnchorUT)
-                || aimer.WorstTimeShare(aim.AnchorUT) > shares[share])
+                || aimer.WorstTimeShare(aim.AnchorUT) > shares[share] || !aimer.TryWaitInLowOrbit(aim))
                 yield break;
             for (int i = 0; i < n; i++)
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aimer.WorstMoonMissDeg(i, aim.AnchorUT[i], aim.TurnDeg[i]));
@@ -458,6 +459,10 @@ namespace Parsek.Reaim
             return best;
         }
 
+        // True for a moon that alone says when its piece is flown: no ground, no other moon, no laps from another piece's time.
+        private bool IsItsOnlyTie(int i, TourTie tie)
+            => plan.Pieces[i].Ties.TrueForAll(other => !other.Ground && other.Body == tie.Body) && !Follows(i);
+
         // Ends with the edge-to-edge aim with every ground exactly in place; null after each part of the work, and only
         // null when that cannot be reached. The turn of a
         // piece hardly changes within one of its days, so a step by the ground's lag comes nearer each time.
@@ -479,11 +484,13 @@ namespace Parsek.Reaim
                 for (int i = 0; i < n; i++)
                     foreach (TourTie tie in plan.Pieces[i].Ties)
                     {
-                        if (!tie.Ground)
+                        if (!tie.Ground && !IsItsOnlyTie(i, tie))
                             continue;
-                        double lag = aimer.GroundLagDeg(i, tie, times[i], aim.TurnDeg[i]);
+                        double lag = tie.Ground ? aimer.GroundLagDeg(i, tie, times[i], aim.TurnDeg[i])
+                            : aimer.MoonLagDeg(i, tie, times[i], aim.TurnDeg[i]);
                         exact &= Math.Abs(lag) <= GroundExactDeg;
-                        double day = aimer.Bodies.Find(tie.Body).DaySeconds;
+                        TourBody body = aimer.Bodies.Find(tie.Body);
+                        double day = tie.Ground ? body.DaySeconds : body.LapSeconds;
                         double move = lag / 360.0 * day;
                         if (pass > 0 && times[i] != lastTime[i])
                         {

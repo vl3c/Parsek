@@ -25,9 +25,6 @@ namespace Parsek.Reaim
         /// <summary>How much of a stay on the ground is always shown ("Landed and idle: about 10 seconds").</summary>
         internal const double KeptOnTheGroundSeconds = 10.0;
 
-        /// <summary>The most a round orbit is stretched.</summary>
-        internal const double RoundEccentricity = 0.02;
-
         /// <summary>True: the ship stands on the ground, which goes on turning, so the two pieces turn each by its own
         /// angle. False: it goes round an orbit, which stands in space.</summary>
         internal bool OnTheGround;
@@ -157,6 +154,32 @@ namespace Parsek.Reaim
         /// its own and can take about as long as it was flown (route-and-loop-rules.md G7).</summary>
         internal bool StaysAtEach { get; private set; }
 
+        /// <summary>The wait in the low orbit before the ship passes a moon of its first planet, null on every other flight. The moon
+        /// says when it leaves that orbit, and the ground it came from when it launches: the ship goes on round for the part
+        /// of a lap between them.</summary>
+        internal LowOrbitWait LowOrbit { get; private set; }
+        /// <summary>The ground the wait is for, null without one.</summary>
+        internal TourTie? LaunchGround { get; private set; }
+
+        /// <summary>True when the flight passes a moon of the planet it starts from: only its days suit then.</summary>
+        internal bool PassesAMoonAtHome { get; private set; }
+
+        /// <summary>
+        /// True when one time of arrival puts all that the last piece needs in place: one ground, or one moon, or a moon
+        /// that keeps the same side to its planet and its ground. A landing on any other moon (Gilly) has to be aimed there. Pure.
+        /// </summary>
+        internal bool OneTimeSuitsTheArrival(ITourBodies bodies)
+        {
+            List<TourTie> ties = Pieces[Pieces.Count - 1].Ties;
+            if (ties.TrueForAll(tie => tie.Ground))
+                return true;
+            TourBody body = bodies.Find(ties[0].Body);
+            return ties.TrueForAll(tie => tie.Body == body.Name)
+                && (ties.TrueForAll(tie => !tie.Ground) || Math.Abs(body.DaySeconds - body.LapSeconds) < LockedShare * body.LapSeconds);
+        }
+
+        private const double LockedShare = 1e-3;
+
         /// <summary>The planets whose weak passes were left out, in the order flown.</summary>
         internal IReadOnlyList<string> LeftOut { get; private set; }
 
@@ -267,6 +290,17 @@ namespace Parsek.Reaim
                     // Only a way on to another planet has a time it needs; out round the Sun any will do.
                     bool leadsOn = segments.FindIndex(end, s => PlanetOf(s.bodyName, root, bodies) != null) >= 0;
                     TourStay stay = leadsOn ? StayIn(piece, run, groundTouches, stands, alone, bodies) : null;
+                    IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
+                    if (at == 0 && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
+                    {
+                        plan.PassesAMoonAtHome = true;
+                        plan.LowOrbit = LowOrbitBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies);
+                        if (plan.LowOrbit != null)
+                        {
+                            plan.LaunchGround = GroundTie(FirstIn(groundTouches, piece));
+                            grounds = NotIn(groundTouches, piece);
+                        }
+                    }
                     foreach (TourPiece part in SplitAt(piece, stay))
                     {
                         if (pieces.Count > arcs.Count)
@@ -274,7 +308,7 @@ namespace Parsek.Reaim
                         pieces.Add(part);
                         // The laps of the stay itself are the launch's to leave out.
                         double lapsFromUT = stay != null && !stay.OnTheGround && part.FromUT == stay.AtUT ? stay.UntilUT : part.FromUT;
-                        reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, groundTouches, moonsMetByOthers, bodies);
+                        reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, bodies);
                         if (reason != null)
                             return null;
                     }
@@ -288,7 +322,8 @@ namespace Parsek.Reaim
             plan.Pieces = pieces;
             plan.Arcs = arcs;
             plan.IsDirect = arcs.FindAll(arc => arc.Stay == null).Count == 1 && plan.FreeEnd.Count == 0;
-            plan.PassesOthers = !plan.IsDirect || PassesAMoon(segments, pieces, bodies);
+            // The moon of the first planet is back in place within days of any launch.
+            plan.PassesOthers = !plan.IsDirect || PassesAMoon(segments.FindAll(s => s.startUT > pieces[0].ExitUT), segments[0].bodyName, bodies);
             plan.StaysAtEach = arcs.Count > 0;
             for (int a = 1; a < arcs.Count; a++)
                 plan.StaysAtEach &= arcs[a - 1].Stay != null || arcs[a].Stay != null;
@@ -537,7 +572,7 @@ namespace Parsek.Reaim
             {
                 if (!(ut >= s.startUT && ut < s.endUT))
                     continue;
-                if (!(s.eccentricity <= TourStay.RoundEccentricity) || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s, mu, out TwoBodyOrbit orbit))
+                if (!LowOrbitWait.IsRound(s) || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s, mu, out TwoBodyOrbit orbit))
                     return false;
                 orbit.GetStateAtUT(ut, out Vector3d position, out Vector3d velocity);
                 Vector3d along = Vector3d.Cross(Vector3d.Cross(position, velocity), position).normalized * Math.Sqrt(mu / position.magnitude);
@@ -588,6 +623,56 @@ namespace Parsek.Reaim
             return own;
         }
 
+        private static TourTie GroundTie(KeyValuePair<string, double> touch)
+            => new TourTie { Ground = true, Body = touch.Key, RecordedUT = touch.Value };
+
+        private static KeyValuePair<string, double> FirstIn(IReadOnlyList<KeyValuePair<string, double>> touches, TourPiece piece)
+        {
+            KeyValuePair<string, double> first = default;
+            foreach (KeyValuePair<string, double> touch in touches)
+                if (touch.Value >= piece.FromUT && touch.Value <= piece.UntilUT && (first.Key == null || touch.Value < first.Value))
+                    first = touch;
+            return first;
+        }
+
+        private static List<KeyValuePair<string, double>> NotIn(IReadOnlyList<KeyValuePair<string, double>> touches, TourPiece piece)
+        {
+            var rest = new List<KeyValuePair<string, double>>();
+            foreach (KeyValuePair<string, double> touch in touches)
+                if (!(touch.Value >= piece.FromUT && touch.Value <= piece.UntilUT))
+                    rest.Add(touch);
+            return rest;
+        }
+
+        // The wait in the round, level orbit the ship left for the first moon it passes, where it came up from the ground of
+        // its planet before and stood nowhere since. Null without one, and where another ship flies there with it.
+        private static LowOrbitWait LowOrbitBeforeTheMoon(TourPiece piece, List<OrbitSegment> run,
+            IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
+            Func<double, double, bool> alone, ITourBodies bodies)
+        {
+            int moon = run.FindIndex(s => s.bodyName != piece.Planet);
+            int low = run.FindLastIndex(moon - 1, s => LowOrbitWait.IsRound(s) && LowOrbitWait.IsLevel(s));
+            if (low < 0 || groundTouches == null || alone == null)
+                return null;
+            double leaves = run[low].endUT;
+            bool stood = false;
+            foreach (KeyValuePair<string, double> touch in groundTouches)
+            {
+                if (!(touch.Value >= piece.FromUT && touch.Value <= piece.UntilUT))
+                    continue;
+                if (touch.Key != piece.Planet || touch.Value > run[low].startUT)
+                    return null;
+                stood = true;
+            }
+            for (int i = 0; moonsMetByOthers != null && i < moonsMetByOthers.Count; i++)
+                if (moonsMetByOthers[i].Value <= leaves)
+                    return null;
+            return stood && Math.Abs(bodies.Find(piece.Planet).DaySeconds) > 0.0 && alone(leaves - AloneSeconds, leaves + AloneSeconds)
+                ? LowOrbitWait.AtTheEndOf(run[low], 0u, bodies.Find(piece.Planet).Mu) : null;
+        }
+
+        private const double AloneSeconds = 1.0;
+
         private static string ReadTiesAndCuts(TourPiece piece, List<OrbitSegment> run, double lapsFromUT,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches,
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, ITourBodies bodies)
@@ -605,7 +690,7 @@ namespace Parsek.Reaim
                 if (!(Math.Abs(body.DaySeconds) > 0.0))
                     return ReasonStillGround;
                 ground = body.Name;
-                piece.Ties.Add(new TourTie { Ground = true, Body = body.Name, RecordedUT = ut });
+                piece.Ties.Add(GroundTie(groundTouches[i]));
             }
             for (int i = 0; i < run.Count; i++)
                 if (run[i].bodyName != piece.Planet && (i == 0 || run[i - 1].bodyName != run[i].bodyName))
@@ -648,9 +733,9 @@ namespace Parsek.Reaim
             return body == piece.Planet || !(leavesMoon || piece.HasExit);
         }
 
-        private static bool PassesAMoon(List<OrbitSegment> segments, List<TourPiece> pieces, ITourBodies bodies)
+        private static bool PassesAMoon(List<OrbitSegment> segments, string first, ITourBodies bodies)
         {
-            string first = segments[0].bodyName, last = segments[segments.Count - 1].bodyName;
+            string last = segments[segments.Count - 1].bodyName;
             foreach (OrbitSegment s in segments)
                 if (s.bodyName != first && s.bodyName != last && bodies.Find(s.bodyName)?.Parent != null
                     && !GoesRound(first, s.bodyName, bodies) && !GoesRound(last, s.bodyName, bodies))

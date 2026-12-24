@@ -143,6 +143,7 @@ namespace Parsek
                 h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, met.Key), met.Value);
             // What the other ships do in it decides whether a stay may be made longer and a weak pass left out.
             h = ReaimWindowDigest.Mix(h, plan.LeftOut.Count);
+            h = ReaimWindowDigest.Mix(h, plan.LowOrbit?.LeaveUT ?? 0.0);
             foreach (TourArc link in plan.Arcs)
                 h = link.Stay == null ? ReaimWindowDigest.Mix(h, 0)
                     : ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, link.Stay.FromUT), link.Stay.UntilUT);

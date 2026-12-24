@@ -30,6 +30,10 @@ namespace Parsek.Reaim
         /// <summary>For each stay in a round orbit how much further round the ship leaves it than recorded, degrees from 0 to
         /// 360 the way it goes round.</summary>
         internal readonly double[] FurtherRoundDeg;
+        /// <summary>The wait in the low orbit before the first planet's moon (<see cref="TourPlan.LowOrbit"/>), and how much less
+        /// than the first piece the flight up to it is turned. Set once the times are exact.</summary>
+        internal LadderCircling LowOrbit;
+        internal double LowOrbitDeg;
         /// <summary>The largest corner at an edge or bend on the way, or miss of a moon, degrees.</summary>
         internal double CornerDeg;
 
@@ -468,7 +472,7 @@ namespace Parsek.Reaim
             return Wrap180(BearingDeg(now) - BearingDeg(recorded));
         }
 
-        private static readonly Vector3d Pole = new Vector3d(0.0, 0.0, 1.0);
+        internal static readonly Vector3d Pole = new Vector3d(0.0, 0.0, 1.0);
 
         // The turn that brings the plane of two speeds onto that of two others and shares what the angles between them
         // differ by. False when a pair lies on one line and so has no plane.
@@ -543,6 +547,24 @@ namespace Parsek.Reaim
             return Math.Sqrt((v - w) * (v - w) + v * w * s * s);
         }
 
+        /// <summary>Sets how long the ship goes on round the low orbit before the moon, so that it comes from its recorded ground.
+        /// False when no circle near the orbit takes it there; true without such an orbit.</summary>
+        internal bool TryWaitInLowOrbit(TourAim aim)
+        {
+            if (Plan.LowOrbit == null)
+                return true;
+            double ground = 2.0 * Math.PI / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds;
+            double behind = GroundLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]) * Math.PI / 180.0;
+            double seconds = Plan.LowOrbit.SecondsFor(behind, ground), further = behind + ground * seconds;
+            aim.LowOrbitDeg = further * 180.0 / Math.PI;
+            // A launch at the very time needs none.
+            return seconds < StayRoundsSeconds || Plan.LowOrbit.TryMake(seconds, further, out aim.LowOrbit);
+        }
+
+        /// <summary>The longest such wait, 0 without one.</summary>
+        internal double MostInLowOrbitSeconds => Plan.LowOrbit == null ? 0.0
+            : Plan.LowOrbit.MostSeconds(2.0 * Math.PI / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds);
+
         /// <summary>
         /// How far the ground of a tie is from where the turned piece needs it, degrees, positive when it has not
         /// come round far enough yet.
@@ -562,6 +584,11 @@ namespace Parsek.Reaim
             Vector3d live = MoonPlace(piece, tie.Body, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT));
             return (live - RotateZ(recorded, turnDeg)).magnitude / recorded.magnitude * 180.0 / Math.PI;
         }
+
+        /// <summary>How far a moon is behind where the turned piece passes it, degrees round the pole.</summary>
+        internal double MoonLagDeg(int piece, in TourTie tie, double anchorUT, double turnDeg)
+            => Wrap180(turnDeg + BearingDeg(MoonPlace(piece, tie.Body, tie.RecordedUT))
+                - BearingDeg(MoonPlace(piece, tie.Body, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT))));
 
         // A moon's place against the piece's planet, through every level between them.
         private Vector3d MoonPlace(int piece, string moon, double ut)

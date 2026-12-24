@@ -47,6 +47,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-past-duna-jool")]
         [InlineData("kerbin-duna-orbit-sun-orbit")]
         [InlineData("kerbin-eve-orbit-duna-orbit-and-back")]
+        [InlineData("kerbin-past-mun-duna")]
         public void EveryLaunch_KeepsTheRules(string name)
         {
             LoopFlight flight = Looped(name);
@@ -146,7 +147,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-eve-orbit-duna-ground-and-back", 1)]
         public void APartOfALap_JoinsTheTwoHalves(string name, int stays)
         {
-            LoopFlight flight = Looped(name);
+            JoinsTheTwoHalves(Looped(name), stays);
+        }
+
+        private void JoinsTheTwoHalves(LoopFlight flight, int stays)
+        {
             var probe = new ReplayProbe(flight);
             var first = LaunchTable.First(flight.Unit, 3);
             for (int launch = 0; launch < 3; launch++)
@@ -174,6 +179,24 @@ namespace Parsek.Tests.LoopRules
                         Assert.InRange((map.Pos - after.Pos).magnitude, 0.0, 5.0);
                     }
                 }
+            }
+        }
+
+        // Past the Mun on the way to Duna: the ship leaves at every window, within half a lap of the Mun of the best time, on the day the Mun
+        // stands right; it launches from its own ground and goes on round its low orbit until the Mun is met.
+        [Fact]
+        public void PastTheMun_EveryWindowHasALaunchThatMeetsIt()
+        {
+            LoopFlight flight = Looped("kerbin-past-mun-duna");
+            JoinsTheTwoHalves(flight, 1);
+            double Lap(string body) => flight.World.Bodies.OrbitPeriod(body);
+            double window = 1.0 / (1.0 / Lap("Kerbin") - 1.0 / Lap("Duna"));
+            var at = LaunchTable.First(flight.Unit, 6);
+            for (int launch = 1; launch < 6; launch++)
+            {
+                output.WriteLine(launch + " " + (at[launch].UT - at[launch - 1].UT) / 21600.0 + " days, window " + window / 21600.0);
+                // Duna's orbit is stretched, so its windows come some weeks sooner or later themselves.
+                Assert.InRange(at[launch].UT - at[launch - 1].UT, 0.9 * window, 1.1 * window);
             }
         }
 

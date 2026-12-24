@@ -26,6 +26,15 @@ namespace Parsek.Reaim
         /// <summary>When the span starts, live.</summary>
         internal double LaunchUT { get; private set; }
         internal LaunchTimingEntry Timing { get; private set; }
+        /// <summary>What is turned as one: a piece near a planet, or the part of the first one before a wait in its low orbit.</summary>
+        internal struct Part
+        {
+            internal double FromUT, UntilUT;
+            internal string Planet;
+            internal TrajectoryMath.AxisTurn Turn;
+        }
+        internal IReadOnlyList<Part> Parts { get; private set; }
+
         /// <summary>The ship's orbits, in recorded time and in the stored element frame.</summary>
         internal IReadOnlyList<OrbitSegment> Segments { get; private set; }
 
@@ -37,13 +46,17 @@ namespace Parsek.Reaim
             var cuts = new List<LoopCut>();
             var waits = new List<LoopInsert>();
             var drawn = new List<OrbitSegment>();
+            List<Part> parts = PartsOf(plan, aim);
+            if (aim.LowOrbit != null)
+                waits.Add(InThePieceBefore(aim.LowOrbit.ToInsert()));
+            foreach (Part part in parts)
+                foreach (OrbitSegment s in plan.Recorded)
+                    if (s.startUT >= part.FromUT && s.startUT < part.UntilUT)
+                        drawn.Add(part.Turn.Turn(s));
             for (int i = 0; i < plan.Pieces.Count; i++)
             {
                 TourPiece piece = plan.Pieces[i];
                 cuts.AddRange(piece.Cuts);
-                foreach (OrbitSegment s in plan.Recorded)
-                    if (IsIn(piece, s))
-                        drawn.Add(aim.Turn[i].Turn(s));
                 if (i < plan.Arcs.Count && plan.Arcs[i].Stay != null)
                 {
                     double longer = aim.AnchorUT[i + 1] - aim.AnchorUT[i] - plan.RecordedGap(i);
@@ -62,7 +75,8 @@ namespace Parsek.Reaim
             return new TourLaunch
             {
                 Aim = aim,
-                LaunchUT = aim.AnchorUT[0] + first.PlayedSinceAnchor(plan.StartUT),
+                LaunchUT = aim.AnchorUT[0] + first.PlayedSinceAnchor(plan.StartUT) - (aim.LowOrbit?.Seconds ?? 0.0),
+                Parts = parts,
                 Segments = drawn,
                 Timing = new LaunchTimingEntry
                 {
@@ -75,8 +89,22 @@ namespace Parsek.Reaim
             };
         }
 
-        private static bool IsIn(TourPiece piece, OrbitSegment s)
-            => s.startUT >= piece.FromUT && s.startUT < piece.UntilUT;
+        private static List<Part> PartsOf(TourPlan plan, TourAim aim)
+        {
+            var parts = new List<Part>();
+            for (int i = 0; i < plan.Pieces.Count; i++)
+            {
+                double from = plan.FromUT(i);
+                if (i == 0 && aim.LowOrbit != null)
+                {
+                    parts.Add(new Part { FromUT = from, UntilUT = plan.LowOrbit.LeaveUT, Planet = plan.Pieces[i].Planet,
+                        Turn = TrajectoryMath.AxisTurn.About(TourAimer.Pole, aim.TurnDeg[i] - aim.LowOrbitDeg) });
+                    from = plan.LowOrbit.LeaveUT;
+                }
+                parts.Add(new Part { FromUT = from, UntilUT = plan.UntilUT(i), Planet = plan.Pieces[i].Planet, Turn = aim.Turn[i] });
+            }
+            return parts;
+        }
 
         // A stay made longer shows a lap, or a stretch of standing there, again and again; the ground turns under a clock that
         // stands still, but what stands on it does not fall behind.
@@ -98,9 +126,17 @@ namespace Parsek.Reaim
         {
             OrbitSegment circle = stay.Round.Value;
             double lap = circle.endUT - circle.startUT;
-            circle.startUT -= InThePieceBeforeSeconds;
             circle.endUT = circle.startUT + seconds;
-            return new LoopInsert { AtUT = circle.startUT, Seconds = seconds, LapSeconds = lap, Holds = true, Circling = true, Orbit = circle };
+            return InThePieceBefore(new LoopInsert
+                { AtUT = circle.startUT, Seconds = seconds, LapSeconds = lap, Holds = true, Circling = true, Orbit = circle });
+        }
+
+        private static LoopInsert InThePieceBefore(LoopInsert circling)
+        {
+            circling.AtUT -= InThePieceBeforeSeconds;
+            circling.Orbit.startUT -= InThePieceBeforeSeconds;
+            circling.Orbit.endUT -= InThePieceBeforeSeconds;
+            return circling;
         }
 
         // While the clock stands the ship is drawn with the piece before, also when the clock's own sums come out a little
