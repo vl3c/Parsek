@@ -873,6 +873,7 @@ namespace Parsek
                 HasLaunchStation = station,
                 LaunchOrbitOnly = !coupled.Contains(plan.LaunchBody ?? ""),
                 KeepsFirstLeg = plan.KeptLeg != null,
+                FlightRows = plan.FlightRows,
                 FallsPastSpan = falls,
                 TransferMember = transferMemberIndex >= 0 && transferMemberIndex < committed.Count
                     ? committed[transferMemberIndex] : null,
@@ -1052,7 +1053,8 @@ namespace Parsek
                 TurnedBodies turned = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
                     plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 return turned.IsNone ? null : LaunchSideTurn.AtArrival(
-                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay);
+                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay,
+                    turned.MoonExtraDegrees);
             };
         }
 

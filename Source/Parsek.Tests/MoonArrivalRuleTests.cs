@@ -121,6 +121,36 @@ namespace Parsek.Tests
             Assert.NotNull(Decide(Inputs(Row("probe", On("Laythe", 1600.0, 1700.0), On("Speck", 1700.0, 2000.0)))));
         }
 
+        // catches: a moon on a stretched or tilted orbit taken for one a turn leads to, and one refused that the ships can
+        // be aimed at.
+        [Fact]
+        public void AMoonOffTheTurn_IsAimedAt_OrSaysWhyNot()
+        {
+            var m = Inputs();
+            m.OffTheTurnOf = b => 1.01 * OrbitArrivalTurn.MoonOffTheTurnSoiFraction;
+            string asked = null;
+            m.AimAt = b => { asked = b; return null; };
+            Assert.Null(Decide(m));
+            Assert.Equal("Laythe", asked);
+            m.AimAt = b => "no orbit on both sides";
+            Assert.Equal(OrbitArrivalTurn.ReasonMoonOffTheTurn + ":no orbit on both sides", Decide(m));
+
+            m = Inputs();
+            m.AimAt = b => throw new InvalidOperationException("a level round moon needs no aim");
+            Assert.Null(Decide(m));
+        }
+
+        [Fact]
+        public void ABodyThatStandsStill_IsNotDividedBy()
+        {
+            foreach (double period in new[] { 0.0, double.NaN, double.PositiveInfinity })
+            {
+                var m = Inputs();
+                m.RotationPeriodOf = b => period;
+                Assert.Equal(OrbitArrivalTurn.ReasonBodyStandsStill, Decide(m));
+            }
+        }
+
         [Fact]
         public void TheMoon_HasToGoRoundEvenly_AndShowItsPlanetOneSide()
         {
@@ -210,7 +240,7 @@ namespace Parsek.Tests
             var member = new List<OrbitSegment> { On("Sun", 0.0, Arr) };
             Assert.NotEqual(ReaimMemberKey.Compute("ship", member, plan, schedule).Digest,
                 ReaimMemberKey.Compute("ship", member, moon, schedule).Digest);
-            Assert.True(moon.ArrivalBodies.Covers("Laythe") && !plan.ArrivalBodies.Covers("Laythe"));
+            Assert.True(moon.ArrivalBodiesAt(9.0).Covers("Laythe") && !plan.ArrivalBodiesAt(9.0).Covers("Laythe"));
         }
     }
 }

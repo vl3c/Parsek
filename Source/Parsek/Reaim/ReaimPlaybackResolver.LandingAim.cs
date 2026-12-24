@@ -35,6 +35,8 @@ namespace Parsek.Reaim
         {
             engagedLine = null;
             cornerDeg = double.NaN;
+            if (IsOutOfReachOfItsMoon(plan, psiDeg, out why))
+                return false;
             why = TrySolveOrbitArrivalShell(memberId, windowIndex, plan, launchBody, targetBody, departureUT,
                 tofSeconds, prograde, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned,
                 out LiveShell aimed, psiDeg);
@@ -157,6 +159,8 @@ namespace Parsek.Reaim
             double? psiDeg, ref LiveShell shell, out double cornerDeg, out string why)
         {
             cornerDeg = double.NaN;
+            if (IsOutOfReachOfItsMoon(plan, psiDeg, out why))
+                return false;
             why = SolveFromBurn(memberSegments, plan, tofSeconds, launchBody, targetBody, burnUT, flight,
                 out LiveShell aimed, psiDeg);
             if (why == null && LandingAim.IsTooSteep(
@@ -182,7 +186,7 @@ namespace Parsek.Reaim
                 return null;
             double psi = plan.LandingHold.GroundTurn(window);
             List<OrbitSegment> turned = ReaimSegmentAssembler.TurnArrivalChain(
-                memberSegments, plan.ArrivalBodies, plan.RecordedArrivalUT, psi);
+                memberSegments, plan.ArrivalBodiesAt(psi), plan.RecordedArrivalUT, psi);
             if (turned == null)
                 return null;
             arrivalTurnDeg = psi;

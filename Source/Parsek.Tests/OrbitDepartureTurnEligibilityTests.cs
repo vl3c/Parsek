@@ -447,12 +447,14 @@ namespace Parsek.Tests
             "duna-park-recorded ced78481 ELIGIBLE",
             "duna-second-station 3daf0cff ELIGIBLE", // duna-depot-undocked's flight again
             "duna-station-ike-recorded 3daf0cff ELIGIBLE", // the same flight, on to Ike
+            "duna-station-landing-recorded 3daf0cff ELIGIBLE", // the same flight, landed at Duna
             "duna-two-stations-recorded 3daf0cff ELIGIBLE", // the same flight, on to a second station
             "duna3-landing-stock 3b58b100 ELIGIBLE",
             "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",
             "eve-gilly-recorded 16af6b5e launch-moon", // 54 minutes inside the Mun's SOI on the way out
             "eve-orbit-recorded 16af6b5e launch-moon", // the same flight
             "eve3-landing-stock 2361705a ELIGIBLE",
+            "ike-first-station 3daf0cff ELIGIBLE", // duna-station-ike-recorded's flight again
             "interbody-route-recorded 54c5efe5 ELIGIBLE",
             "interbody-route-recorded 3daf0cff ELIGIBLE", // docks at its depot at Duna, not at Kerbin
             "jool-bop-recorded 6ec68e87 ELIGIBLE",

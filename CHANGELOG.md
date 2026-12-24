@@ -18,8 +18,8 @@ Not released yet.
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it.**
   From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
-- **A looped flight to a moon of a moon, such as Tal of the Outer Planets Mod, now meets it.** It
-  waits at the planet's edge until both moons are in place. (OPM-MOON-OF-A-MOON-NOT-TIMED)
+- **Looped flights to a moon of a moon, such as Tal of the Outer Planets Mod, now meet it,** and
+  those from Tal to another planet meet that planet. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -28,8 +28,8 @@ Not released yet.
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
-- **Loops and routes to Laythe, Vall and Tylo no longer wait far out from Jool** and jump to it: the
-  ship arrives when the moon is where the flight left it. (REAIM-LANDING-ARRIVAL-TURN)
+- **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
+  the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
@@ -41,7 +41,7 @@ Not released yet.
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
-  or landing there. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+  or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is
   already turned when its next burn starts. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way
@@ -723,6 +723,8 @@ Not released yet.
   during time warp, so a reload loses none of it. (BG-SECTIONS-NOT-SAVED-AT-ONSAVE)
 - **Leaving time warp no longer cuts the orbits of ships you are not flying into hundreds of tiny
   pieces**, which bloated recordings. (BG-CHECKPOINT-PER-FRAME-WARP-EVENT)
+- **A ship you only watch coast no longer starts recording by itself** on a round or level orbit, or
+  round the Sun. (SUN-ORBIT-COAST-STARTS-A-RECORDING)
 - **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
   (POST-SWITCH-BASELINE-SEED-BACKDATED)
 - **A flight that ends in orbit after a last burn no longer keeps the orbit from before that burn**
