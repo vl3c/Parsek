@@ -229,6 +229,8 @@ RP_SIDECAR_BY_PRESET = {
     "resumed-spawn-dock": None,
     # CI-15's split flight under rp_hcr_root, whose quicksave re-admits the host's own ships.
     "hold-copy-refly": "rp_hcr_root",
+    # KSG-1's two looped probes by the pad, one of a part no install has: two trees, no RP.
+    "ksc-missing-part-loop": None,
     # FRM-1's one recording that starts after the save's clock: one committed tree, no RP.
     "future-recording-map": None,
     # FRM-2's ghost that leaves its parking orbit: one committed tree, no RP.

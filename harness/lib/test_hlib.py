@@ -11366,6 +11366,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "CI-14-resumed-spawn-docked-rewind.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: a resumed spawn that a later flight docked with stands once after the rewind; owed: the first flight",
         "CI-15-refly-hold-from-own-world.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo PROJECT-REVIEW-2026-12-22, finding SCN-1: a Re-Fly draws a held ship from its own world; owed: the first flight",
         "DKN-8-undone-dock-ship-comes-back.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row DOCK-MARK-SURVIVES-UNDONE-DOCK; owed: the first flight",
+        "KSG-1-looped-craft-of-a-missing-part.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo PROJECT-REVIEW-2026-12-22, item PAT-4; owed: the first flight",
+        "FW-41-map-focus-on-the-ending-copy.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row MAP-COPY-BOOKKEEPING; owed: the first flight",
         "FW-40-far-watch-soi-turn-in-horizon.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row WATCH-MODE-EASE-SNAPS-ROLL; owed: the first flight",
         "NCF-1-ghost-playback-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; S1.4's injected corpus and GhostPlayback batch on the install without KSPCommunityFixes",
         "NCF-2-strategies-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; L3's StrategyLifecycle batch on the install without KSPCommunityFixes",
@@ -21570,7 +21572,11 @@ class MapGeometrySeamVerbSourceSyncTests(unittest.TestCase):
                            ("PitchKey", hlib.MAPCAMERA_PITCH_KEY),
                            ("HeadingKey", hlib.MAPCAMERA_HEADING_KEY),
                            ("DistanceKey", hlib.MAPCAMERA_DISTANCE_KEY),
-                           ("HoldKey", hlib.MAPCAMERA_HOLD_KEY)):
+                           ("HoldKey", hlib.MAPCAMERA_HOLD_KEY),
+                           ("RecordingKey", hlib.MAPCAMERA_RECORDING_KEY),
+                           ("CopyKey", hlib.MAPCAMERA_COPY_KEY),
+                           ("CopyOldest", hlib.MAPCAMERA_COPY_VALUES[0]),
+                           ("CopyNewest", hlib.MAPCAMERA_COPY_VALUES[1])):
             self.assertIn('internal const string %s = "%s";' % (const, key), text)
         for const, value in (("MinPitchDeg", hlib.MAPCAMERA_PITCH_RANGE[0]),
                              ("MaxPitchDeg", hlib.MAPCAMERA_PITCH_RANGE[1]),
@@ -21645,6 +21651,8 @@ class MapGeometrySeamVerbSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"focus": "Mun", "hold": "4.5"}))
         self.assertEqual([], v(0, {"focus": "Mun", "hold": "0"}))
         self.assertEqual([], v(0, {"focus": "Mun", "hold": "10"}))
+        self.assertEqual([], v(0, {"recording": "${ca.rec0}", "copy": "oldest", "pitch": "80"}))
+        self.assertEqual([], v(0, {"recording": "abc"}))
         cases = (
             ({}, "mapcamera-focus-arg-missing"),
             ({"focus": "  "}, "mapcamera-focus-arg-missing"),
@@ -21661,6 +21669,10 @@ class MapGeometrySeamVerbSourceSyncTests(unittest.TestCase):
             ({"focus": "Kerbin", "hold": "4,5"}, "mapcamera-hold-invalid"),
             ({"focus": "Kerbin", "hold": "soon"}, "mapcamera-hold-invalid"),
             ({"focus": "Kerbin", "zoom": "1"}, "silently ignored"),
+            ({"focus": "Kerbin", "recording": "abc"}, "mapcamera-recording-invalid"),
+            ({"recording": " "}, "mapcamera-recording-invalid"),
+            ({"recording": "abc", "copy": "first"}, "mapcamera-copy-invalid"),
+            ({"focus": "Kerbin", "copy": "oldest"}, "mapcamera-copy-invalid"),
         )
         for args, needle in cases:
             with self.subTest(args=args):
