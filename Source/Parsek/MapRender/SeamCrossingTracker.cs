@@ -524,7 +524,7 @@ namespace Parsek.MapRender
         // leaves no such instant. The lead is a difference of two clocks, so on a launch that arrived later it is
         // never quite 0 again.
         private bool IsReadAtMoonEdge(in Sample from, in Sample to, double edgeUT)
-            => from.Seed.HasValue && Math.Abs(from.Seed.Value.endUT - edgeUT) <= 1e-3
+            => from.Seed.HasValue && Math.Abs(from.Seed.Value.endUT - edgeUT) <= TrajectoryMath.EdgeHoleSeconds
                 && Math.Abs(from.Shift - to.Shift) <= 1.0
                 && Math.Abs(from.LeadSeconds) <= 1.0 && Math.Abs(to.LeadSeconds) <= 1.0
                 && Usable(geometry.SoiRadius(from.Conic.bodyName)) && Usable(geometry.SoiRadius(to.Conic.bodyName));

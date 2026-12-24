@@ -402,17 +402,18 @@ namespace Parsek
             MoonLaunchAim inner = OutOf(timing.LaunchMoon, outer, groundDay, innerExitUT, timing.MoonExitUT, leaving, out reason);
             return inner == null ? null
                 : OutOf(outer, plan.LaunchBody, signedLap, timing.MoonExitUT, plan.RecordedSoiExitUT,
-                    plan.ParkingOrbit, out reason)?.Around(inner);
+                    plan.ParkingOrbit, out reason, timing.LaunchMoon)?.Around(inner);
 
             MoonLaunchAim OutOf(string moon, string planet, double day, double exitUT, double planetExitUT,
-                OrbitSegment atPlanetExit, out string why)
+                OrbitSegment atPlanetExit, out string why, string moonOfTheMoon = null)
             {
                 TrajectoryMath.BoundaryFrame.BodyRotation? at = geometry.BodyRotationOf(planet);
                 TrajectoryMath.BoundaryFrame.BodyRotation? from = geometry.BodyRotationOf(moon);
                 why = "the bodies' orbits are not known";
                 return !at.HasValue || !from.HasValue ? null
                     : MoonLaunchAim.TryRead(moon, orbits.ReadBodyOrbit(moon), at.Value, from.Value.GravParameter,
-                        bodies.SoiRadius(moon), bodies.OrbitPeriod(moon), day, exitUT, planetExitUT, atPlanetExit, lastUT, pieces, out why);
+                        bodies.SoiRadius(moon), bodies.OrbitPeriod(moon), day, exitUT, planetExitUT, atPlanetExit, lastUT, pieces, out why,
+                        moonOfTheMoon);
             }
         }
 

@@ -32,7 +32,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | seam-only lanes | 827 |
 | LIVE-PROVEN date in status row | 906 |
 | no LIVE-PROVEN date | 123 |
-| no status row | 1 |
+| no status row | 0 |
 | expectedFail armed | 0 |
 
 ## Never used by any lane
@@ -1569,7 +1569,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FFL-1-forged-synchronous-station-route | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-24 |
 | FFL-13-kerbin-jool-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Jool, Sun | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-14-opm-tal-kerbin-orbit | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
-| FFL-15-opm-tal-orbit-kerbin-orbit | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | no status row |
+| FFL-15-opm-tal-orbit-kerbin-orbit | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | FFL-17-bop-ground-kerbin-orbit | operator | pad-runway-pair +inj forged-bop... | seam | Kerbin, Jool, Bop | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-18-gilly-orbit-duna-orbit | operator | pad-runway-pair +inj forged-gil... | seam | Eve, Gilly, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp | - | AUTHORED 2026-12-24, NEVER FLOWN; turned... |

@@ -50,7 +50,7 @@ namespace Parsek
             this.axis = axis;
         }
 
-        /// <summary>This turn on a flight that starts at a moon of <paramref name="moonOfThePlanet"/>: what was
+        /// <summary>This turn on a flight that starts or ends at a moon of <paramref name="moonOfThePlanet"/>: what was
         /// flown round either is turned by so many degrees more than round the planet.</summary>
         internal LaunchSideTurn Past(
             string moonOfThePlanet, double daySeconds, double extraDegrees, double extraDegreesAtTheStart)

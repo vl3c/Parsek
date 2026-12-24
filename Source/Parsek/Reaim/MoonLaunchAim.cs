@@ -216,13 +216,15 @@ namespace Parsek.Reaim
         /// <summary>
         /// Reads what is aimed for a flight that leaves <paramref name="moonName"/> at
         /// <paramref name="moonExitUT"/> and the planet's space at <paramref name="planetExitUT"/>, or null with
-        /// <paramref name="reason"/>. Another ship may leave the moon later, up to <paramref name="lastCrossingUT"/>. <paramref name="pieces"/> is every recording the flight draws. Pure.
+        /// <paramref name="reason"/>. Another ship may leave the moon later, up to <paramref name="lastCrossingUT"/>.
+        /// <paramref name="pieces"/> is every recording the flight draws, <paramref name="moonOfTheMoon"/> as in
+        /// <see cref="MoonTrip.ReadNear"/>. Pure.
         /// </summary>
         internal static MoonLaunchAim TryRead(
             string moonName, in StationLiveOrbit moonOrbit, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
             double moonGravParameter, double moonReachMeters, double lapSeconds, double groundDaySeconds,
             double moonExitUT, double planetExitUT, OrbitSegment atPlanetExit, double lastCrossingUT,
-            IReadOnlyList<MoonTrip.Piece> pieces, out string reason)
+            IReadOnlyList<MoonTrip.Piece> pieces, out string reason, string moonOfTheMoon = null)
         {
             if (!moonOrbit.Found || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                     moonOrbit.Elements, moonOrbit.BodyGravParameter, out TwoBodyOrbit moon)
@@ -232,7 +234,7 @@ namespace Parsek.Reaim
                 reason = "the moon's orbit or the ship's does not propagate";
                 return null;
             }
-            MoonTrip trip = MoonTrip.ReadNear(pieces, planet.BodyName, moonName, lastCrossingUT);
+            MoonTrip trip = MoonTrip.ReadNear(pieces, planet.BodyName, moonName, lastCrossingUT, moonOfTheMoon);
             leaving.GetStateAtUT(planetExitUT, out _, out Vector3d exitVelocity);
             TwoBodyOrbit path = moon;
             path.GetStateAtUT(moonExitUT, out Vector3d recorded, out _);

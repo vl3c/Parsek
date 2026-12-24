@@ -445,7 +445,7 @@ namespace Parsek.Reaim
                 // also names the member's recorded post-arrival sections on the target, so the flight
                 // ghost is placed where no assembled segment covers the UT (todo
                 // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS).
-                return new ReaimedTrajectory(AimedAtItsMoon(plan, inner, resolved.OrbitArrivalTurnDeg), resolved.Segments,
+                return new ReaimedTrajectory(AimedAtItsMoon(plan, inner, windowIndex, resolved.OrbitArrivalTurnDeg), resolved.Segments,
                     retimedPartEvents, resolved.OrbitArrivalTurnDeg, plan.ArrivalBodiesAt(resolved.OrbitArrivalTurnDeg),
                     SampledArrivalBodies(plan, resolved),
                     resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg,
@@ -1045,7 +1045,7 @@ namespace Parsek.Reaim
                 arrivalTurned = true;
                 arrivalTurnDeg = landing.PsiDeg;
             }
-            if (NeedsAnotherWayToTheMoon(plan, landing, aimed, arrivalTurned ? arrivalTurnDeg : 0.0))
+            if (NeedsAnotherWayToTheMoon(plan, windowIndex, landing, aimed, arrivalTurned ? arrivalTurnDeg : 0.0))
             {
                 MeetTheMoon(
                     memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,

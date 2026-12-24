@@ -98,6 +98,8 @@ namespace Parsek.Reaim
         // the target's, and the clock waits by the moon's own way round instead of the target's day. Set only
         // with LandingTurnEligible; null on a flight that ends at the target itself.
         public string ArrivalMoon;
+        // The moon of the target that ArrivalMoon goes round, on a flight that ends at a moon of a moon; else null.
+        public string ArrivalOuterMoon;
 
         // The ships' last coast is aimed at that moon again in every window; null for a moon a turn alone
         // leads to.
@@ -105,7 +107,8 @@ namespace Parsek.Reaim
 
         /// <summary>The bodies whose orbits an arrival turned by <paramref name="psiDeg"/> turns.</summary>
         internal TurnedBodies ArrivalBodiesAt(double psiDeg)
-            => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg));
+            => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg),
+                ArrivalOuterMoon);
 
         /// <summary>The bodies whose orbits a turned launch turns: the planet, on a flight that starts at
         /// <paramref name="launchMoon"/> that moon, and the one it goes round itself.</summary>

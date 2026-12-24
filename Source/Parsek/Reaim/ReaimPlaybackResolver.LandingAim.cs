@@ -35,7 +35,7 @@ namespace Parsek.Reaim
         {
             engagedLine = null;
             cornerDeg = double.NaN;
-            if (IsOutOfReachOfItsMoon(plan, psiDeg, out why))
+            if (IsOutOfReachOfItsMoon(plan, windowIndex, psiDeg, out why))
                 return false;
             why = TrySolveOrbitArrivalShell(memberId, windowIndex, plan, launchBody, targetBody, departureUT,
                 tofSeconds, prograde, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned,
@@ -139,14 +139,14 @@ namespace Parsek.Reaim
             laterSeconds = 0.0;
             cornerDeg = double.NaN;
             LiveShell found = shell;
-            if (!TryAimFromBurn(memberSegments, plan, tofSeconds + landing.WaitSeconds, launchBody, targetBody, burnUT,
+            if (!TryAimFromBurn(memberSegments, plan, window, tofSeconds + landing.WaitSeconds, launchBody, targetBody, burnUT,
                     flight, null, ref found, out _, out why))
                 return false;
             double turn = found.Shell.PsiDeg;
             if (LeavesTheSun(found, out why)
                 || !landing.TrySettle(plan.LandingHold.HoldSeconds(window, turn), shell.Inputs,
                     t => targetBody.orbit.getOrbitalVelocityAtUT(t).xzy, EndAt(null), EndAt(targetBody), out why)
-                || !TryAimFromBurn(memberSegments, plan, tofSeconds + landing.WaitSeconds, launchBody, targetBody,
+                || !TryAimFromBurn(memberSegments, plan, window, tofSeconds + landing.WaitSeconds, launchBody, targetBody,
                     burnUT, flight, turn, ref shell, out cornerDeg, out why))
                 return false;
             arrivalTurnDeg = turn;
@@ -156,12 +156,12 @@ namespace Parsek.Reaim
 
         // The same as TryAimAtTurnedEntry for a flight aimed from its burn round the Sun, which has no launch side to solve.
         private static bool TryAimFromBurn(
-            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double tofSeconds,
+            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, long window, double tofSeconds,
             CelestialBody launchBody, CelestialBody targetBody, double burnUT, in KeptLegFlight flight,
             double? psiDeg, ref LiveShell shell, out double cornerDeg, out string why)
         {
             cornerDeg = double.NaN;
-            if (IsOutOfReachOfItsMoon(plan, psiDeg, out why))
+            if (IsOutOfReachOfItsMoon(plan, window, psiDeg, out why))
                 return false;
             why = SolveFromBurn(memberSegments, plan, tofSeconds, launchBody, targetBody, burnUT, flight,
                 out LiveShell aimed, psiDeg);
