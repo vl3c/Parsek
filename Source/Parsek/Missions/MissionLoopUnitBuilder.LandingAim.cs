@@ -11,12 +11,13 @@ namespace Parsek
         // What a window's turned way in has to cancel: the unit's own clock terms, as the span clock reads
         // them from the unit.
         private static LandingTurnHold.Terms LandingHoldTerms(
-            in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds)
+            in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds, bool atAMoon = false)
             => new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = hold.HoldSeconds,
                 CadenceSeconds = cadenceSeconds,
                 TargetDaySeconds = hold.AlignPeriodSeconds,
+                IsMoonOrbit = atAMoon,
             };
 
         // Whether a hold at the target fits the cadence: room for the longest wait, or, where every launch

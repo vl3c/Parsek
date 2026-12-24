@@ -182,7 +182,7 @@ namespace Parsek.Reaim
                 return null;
             double psi = plan.LandingHold.GroundTurn(window);
             List<OrbitSegment> turned = ReaimSegmentAssembler.TurnArrivalChain(
-                memberSegments, plan.TargetBody, plan.RecordedArrivalUT, psi);
+                memberSegments, plan.ArrivalBodies, plan.RecordedArrivalUT, psi);
             if (turned == null)
                 return null;
             arrivalTurnDeg = psi;

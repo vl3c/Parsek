@@ -860,13 +860,7 @@ namespace Parsek
             for (int c = 0; extraction.Constraints != null && c < extraction.Constraints.Count && !station; c++)
                 station = extraction.Constraints[c].Kind == ConstraintKind.VesselOrbital
                     && string.Equals(extraction.Constraints[c].BodyName, plan.LaunchBody, StringComparison.Ordinal);
-            // The set the playback's loop turn-back reads (GhostPlaybackLogic.CollectLoopReplayedSet).
-            var coupled = new HashSet<string>(StringComparer.Ordinal);
-            foreach (Recording r in members)
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled);
-            foreach (Recording r in riders)
-                if (Parsek.Reaim.OrbitArrivalTurn.RidesUnitClock(r, memberIndices))
-                    GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled);
+            HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices);
             inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
             {
                 LaunchBody = plan.LaunchBody,
@@ -1032,14 +1026,17 @@ namespace Parsek
         /// <summary>
         /// The turn each window of a flight that ends in orbit round its target gave that orbit, for the
         /// unit's shift clocks (todo REAIM-MAP-LEG-TURN-LEFTOVERS): null for a window that did not turn,
-        /// and null altogether on every other unit. A landing waits its turn out on the clock instead.
+        /// and null altogether on every other unit. A landing waits its turn out on the clock instead, but one
+        /// on a moon of the target waits the moon's way round, which is no part of the target's day: the samples
+        /// of a body only orbited take the turn there too (a body touched takes none, <see cref="LoopTurnBack"/>).
         /// </summary>
         private static Func<long, LaunchSideTurn> ArrivalOrbitTurnOf(
             IReadOnlyList<Recording> committed, int transferMemberIndex,
             ReaimMissionPlan? reaimPlan, ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys, IBodyInfo bodyInfo)
         {
-            if (!reaimPlan.HasValue || !reaimPlan.Value.OrbitArrivalTurnEligible)
+            if (!reaimPlan.HasValue
+                || (!reaimPlan.Value.OrbitArrivalTurnEligible && reaimPlan.Value.ArrivalMoon == null))
                 return null;
             var decisionOf = WindowDecisionOf(
                 committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, out _);
@@ -1049,13 +1046,14 @@ namespace Parsek
             double day = bodyInfo.RotationPeriod(plan.TargetBody);
             if (double.IsNaN(day) || double.IsInfinity(day) || day == 0.0)
                 return null;
+            double moonDay = plan.ArrivalMoon != null ? bodyInfo.RotationPeriod(plan.ArrivalMoon) : double.NaN;
             return window =>
             {
                 Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision = decisionOf(window);
-                string target = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBody(
+                TurnedBodies turned = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
                     plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
-                return target == null ? null : LaunchSideTurn.AtArrival(
-                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, target, day);
+                return turned.IsNone ? null : LaunchSideTurn.AtArrival(
+                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay);
             };
         }
 

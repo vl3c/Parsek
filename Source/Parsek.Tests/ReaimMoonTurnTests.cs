@@ -260,7 +260,7 @@ namespace Parsek.Tests
                 Recording t = u.Committed[index];
                 List<OrbitSegment> mapList = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                     index, t.RecordingId, t.OrbitSegments, unit.LaunchUTForCycle(2) + 100.0, set,
-                    out OrbitDepartureTurn.LaunchTurnBodies bodies);
+                    out TurnedBodies bodies);
                 Assert.Same(Ask(u, 2, out _), mapList);
                 Assert.True(bodies.Covers("Mun") && bodies.Covers("Kerbin"));
                 Assert.False(bodies.Covers("Duna") || bodies.Covers("Sun") || bodies.Covers(null));

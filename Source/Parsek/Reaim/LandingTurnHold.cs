@@ -21,13 +21,16 @@ namespace Parsek.Reaim
             public double FirstHoldSeconds;
             public double CadenceSeconds;
             public double TargetDaySeconds;
+            /// <summary><see cref="TargetDaySeconds"/> is a moon's way round the target, for a flight that ends
+            /// at that moon: it comes round in a few days at most, and the ship meets it by arriving then.</summary>
+            public bool IsMoonOrbit;
 
             internal bool Usable
                 => FirstHoldSeconds > 0.0 && TargetDaySeconds > 0.0 && !double.IsInfinity(TargetDaySeconds)
                     && !double.IsNaN(CadenceSeconds) && !double.IsInfinity(CadenceSeconds);
 
             /// <summary>Every window turns its way in (<see cref="SlowTargetDaySeconds"/>).</summary>
-            internal bool EveryWindowTurns => Usable && TargetDaySeconds > SlowTargetDaySeconds;
+            internal bool EveryWindowTurns => Usable && !IsMoonOrbit && TargetDaySeconds > SlowTargetDaySeconds;
 
             /// <summary>The unturned arrival's wait at the edge in window <paramref name="window"/>, by the
             /// clock's own formula.</summary>

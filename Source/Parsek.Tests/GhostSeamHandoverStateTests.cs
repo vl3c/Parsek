@@ -58,7 +58,7 @@ namespace Parsek.Tests
             { "loopReplayOffsetSeconds", Decision.Reset },
             { "landingTurnRiderBody", Decision.Reset },
             { "landingTurnRiderLiveUT", Decision.Reset },
-            { "turnedConicBody", Decision.Reset },
+            { "turnedConicBodies", Decision.Reset },
             { "startStationPhase", Decision.Reset },
             { "coastLeadSeconds", Decision.Reset },
             { "circling", Decision.Reset },

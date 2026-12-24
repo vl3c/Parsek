@@ -59,7 +59,7 @@ namespace Parsek
                 CoastLeadSeconds = state.coastLeadSeconds,
                 Circling = state.circling,
                 ShadowSections = state.shadowSections,
-                TurnedConicBody = TurnedConicBodyOf(state),
+                TurnedConicBodies = TurnedConicBodiesOf(state),
             }.WithLaunchTurn(state.launchCut, drawnUT);
         }
 
@@ -70,13 +70,13 @@ namespace Parsek
         /// is a no-op.
         /// </summary>
         internal static void StampLoopTurnBack(GhostPlaybackState state, LoopTurnBackBodies bodies, double liveUT,
-            string turnedConicBody = null)
+            TurnedBodies turnedConicBodies = default(TurnedBodies))
         {
             if (state == null)
                 return;
             state.loopTurnBackBodies = bodies;
             state.loopTurnBackLiveUT = liveUT;
-            state.turnedConicBody = turnedConicBody;
+            state.turnedConicBodies = turnedConicBodies;
             state.startStationPhase = default(StartStationPhase);
             state.coastLeadSeconds = 0.0;
             state.circling = null;
@@ -98,7 +98,7 @@ namespace Parsek
                     CoastLeadSeconds = state.coastLeadSeconds,
                     Circling = state.circling,
                     ShadowSections = state.shadowSections,
-                    TurnedConicBody = TurnedConicBodyOf(state),
+                    TurnedConicBodies = TurnedConicBodiesOf(state),
                 }.WithLaunchTurn(state.launchCut, state.loopTurnBackLiveUT - state.loopReplayOffsetSeconds);
         }
 
