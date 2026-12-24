@@ -1,0 +1,300 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using Parsek.MapRender;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The LP lanes flown dry: each spec's own steps are walked against the unit the real builder makes of its
+    /// fixture (<see cref="ReplayLaneModel"/>), the orbits the map draws go past the real crossing census at every stop,
+    /// and every log pattern runs over the lines the code writes. The stops are seconds after the launch
+    /// <c>StartLoopPlayback</c> warps to, so a new launch time does not move them; when something in the flight itself
+    /// moves, the failure prints where every edge and row now is.
+    /// </summary>
+    [Collection("Sequential")]
+    public class ReplayLaneSpecTests : IDisposable
+    {
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+        private const string Num = @"[0-9]+(?:\.[0-9]+)?";
+        private readonly List<string> lines = new List<string>();
+
+        // Lines only the running game writes. A lane may pin one only as a lane that has flown green pins it.
+        private static readonly string[] FlightOnly =
+        {
+            "missionconfig applied:", "SetLoopEnabled:", "FastForwardToEventUT:", "launchfromeditor ", "loadgame ",
+            "ParsekTrackingStation initialized", "phase=GhostCreated", "Ghost map vessels put back",
+            "Load classified:", "TryActivate:", "LoopRoute:", "Delivery write:",
+            "\\[FarWatch\\] ghost deviation",
+        };
+        private static readonly string[] FlownLanes =
+        {
+            "V20M-jool-kerbin-player-loop.toml", "V20T-jool-kerbin-ts-arrival.toml", "V3S-duna-sun-burn-landing-loop.toml",
+            "V49G-minmus-ground-duna-player-loop.toml", "IR-5-mun-route-dispatch-delivery.toml",
+            "IR-6T-route-warp-in-tracking-station.toml",
+        };
+
+        public ReplayLaneSpecTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.ResetRateLimitsForTesting();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekLog.VerboseOverrideForTesting = true;
+            // The lanes' patterns read these lines, and other test classes leave the builder silenced.
+            MissionLoopUnitBuilder.SuppressLogging = false;
+        }
+
+        public void Dispose()
+        {
+            OptimizerRepeatPassSweepTests.Reset();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private sealed class Step { internal string Cmd, Label; internal Dictionary<string, string> Args; }
+
+        private static List<Step> Steps(string spec)
+        {
+            string body = Regex.Match(spec, @"\nsteps = \[\n(.*?)\n\]", RegexOptions.Singleline).Groups[1].Value;
+            return Regex.Matches(body, @"(?m)^  \{ cmd = ""(\w+)""(.*)$").Cast<Match>().Select(m => new Step
+            {
+                Cmd = m.Groups[1].Value,
+                Label = Regex.Match(m.Groups[2].Value, @"label = ""(\w+)""").Groups[1].Value,
+                Args = Regex.Matches(Regex.Match(m.Groups[2].Value, @"args = \{(.*?) \}").Groups[1].Value, @"(\w+) = ""([^""]*)""")
+                    .Cast<Match>().ToDictionary(a => a.Groups[1].Value, a => a.Groups[2].Value),
+            }).ToList();
+        }
+
+        /// <summary>One lane's steps over one loop.</summary>
+        private sealed class DryFlight
+        {
+            private readonly ReplayLaneModel m;
+            private readonly SeamCrossingTracker census;
+            private readonly List<string> log;
+            private readonly Dictionary<string, double> labels, saves = new Dictionary<string, double>();
+            internal readonly List<(string Label, double At, long Cycle)> Launches = new List<(string, double, long)>();
+            private double now;
+            private bool watching;
+            private int watched = -1;
+
+            /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
+            internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
+            {
+                m = model;
+                this.labels = labels;
+                this.log = log;
+                now = model.SwitchOnUT;
+                census = model.NewCensus();
+            }
+
+            private double At(string ut)
+            {
+                if (double.TryParse(ut, NumberStyles.Float, IC, out double plain))
+                    return plain;
+                Match x = Regex.Match(ut, @"^\$\{(\w+)\.(relaunchUt|phaseAnchorUt)\+(" + Num + @")\}$");
+                Assert.True(x.Success, "a stop is written after a launch: " + ut);
+                return labels[x.Groups[1].Value] + double.Parse(x.Groups[3].Value, IC);
+            }
+
+            private void MoveTo(double ut, string why)
+            {
+                Assert.True(ut > now, why + " goes back: " + ut.ToString("R", IC) + " from " + now.ToString("R", IC));
+                now = ut;
+                foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now))
+                    log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
+            }
+
+            private void Follow()
+            {
+                int at = m.WatchedRowAt(now, out string body, out double head);
+                if (at == watched || at < 0) return;
+                if (watched >= 0)
+                    log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + m.Unit.OwnerIndex.ToString(IC) + " member #"
+                        + watched.ToString(IC) + "->#" + at.ToString(IC) + " at loopUT=" + head.ToString("F2", IC) + " via=same-vessel");
+                watched = at;
+                log.Add("[Parsek][INFO][FarWatch] follow body=" + body + " recordingBody=" + body + " match=True rec=#" + at.ToString(IC) + " ");
+            }
+
+            internal void Fly(IEnumerable<Step> steps)
+            {
+                foreach (Step s in steps)
+                    switch (s.Cmd)
+                    {
+                        case "MissionConfig":
+                            if (s.Args["tree"] == m.Tree.Id) labels[s.Label] = m.Unit.PhaseAnchorUT;
+                            break;
+                        case "StartLoopPlayback":
+                            if (s.Args["tree"] != m.Tree.Id) break;
+                            double launch = MissionsWindowUI.ComputeNextRelaunchUT(m.Unit, now);
+                            labels[s.Label] = launch;
+                            log.Add("[Parsek][INFO][TestCommands] startloopplayback initiated: mission='" + m.Mission.Name + "' tree=" + m.Tree.Id
+                                + " relaunchUt=" + launch.ToString("R", IC) + " nowUt=" + now.ToString("R", IC));
+                            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, launch + 1.0, out _, out long cycle));
+                            Launches.Add((s.Label, launch, cycle));
+                            MoveTo(TimeJumpManager.ApplyJumpLead(launch, now), "the warp to " + s.Label);
+                            break;
+                        case "TimeJump":
+                            MoveTo(At(s.Args["ut"]), "a jump");
+                            break;
+                        case "WarpToUT":
+                            double to = At(s.Args["ut"]);
+                            for (int i = 1; watching && i < 200; i++) // every row the watched ship flies on the way
+                            {
+                                double from = now;
+                                now = from + (to - from) * i / 200.0;
+                                Follow();
+                                now = from;
+                            }
+                            MoveTo(to, "a warp");
+                            break;
+                        case "FarWatch":
+                            watching = s.Args["op"] != "stop";
+                            watched = s.Args["op"] == "start" ? -1 : watched;
+                            if (watching) Follow();
+                            break;
+                        case "SaveGame":
+                            saves[s.Args["name"]] = now;
+                            break;
+                        case "LoadGame":
+                            log.Add("[Parsek][INFO][TestCommands] loadgame complete scene="
+                                + (s.Args.TryGetValue("scene", out string scene) ? scene.ToUpperInvariant() : "FLIGHT") + " ");
+                            if (saves.TryGetValue(s.Args["name"], out double saved)) now = saved;
+                            break;
+                    }
+                log.Add("[Parsek][VERBOSE][MapRender] " + census.FormatCensus());
+            }
+
+            internal string Where()
+            {
+                var o = new StringBuilder("switched on " + m.SwitchOnUT.ToString("R", IC) + ", launches"
+                    + string.Concat(Launches.Select(l => " " + l.Label + "=" + l.At.ToString("F1", IC) + "/u" + l.Cycle)));
+                if (Launches.Count == 0) // a lane that never warps to a launch counts from the switch-on
+                    foreach (ReplayLaneModel.Edge e in m.Edges().Take(1))
+                        for (double launch = m.Unit.PhaseAnchorUT; launch < m.Unit.PhaseAnchorUT + 2.5e7;
+                            launch = MissionsWindowUI.ComputeNextRelaunchUT(m.Unit, launch + 1.0))
+                        {
+                            GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, launch + 1.0, out _, out long c);
+                            double at = m.LiveAt(c, e.UT);
+                            o.Append("\n  u").Append(c).Append(' ').Append(e.From).Append('>').Append(e.To).Append(" +")
+                                .Append((at - m.Unit.PhaseAnchorUT).ToString("F1", IC)).Append(" = ").Append(at.ToString("F1", IC))
+                                .Append(' ').Append(m.Cross(e, c).Verdict).Append(' ').Append(m.Cross(e, c).Ratio.ToString("F4", IC));
+                        }
+                foreach ((string label, double at, long cycle) in Launches)
+                {
+                    foreach (ReplayLaneModel.Edge e in m.Edges())
+                    {
+                        SeamCrossingTracker.Crossing c = m.Cross(e, cycle);
+                        o.Append("\n  ").Append(label).Append(' ').Append(e.From).Append('>').Append(e.To).Append(" +")
+                            .Append((m.LiveAt(cycle, e.UT) - at).ToString("F1", IC)).Append(' ').Append(c.Verdict).Append(' ')
+                            .Append(c.Ratio.ToString("F4", IC));
+                    }
+                    // A window that lifts off early is a launch of its own on this clock until the ship leaves the planet.
+                    double from = m.Unit.IsReaim ? m.Edges()[0].UT : double.NegativeInfinity;
+                    foreach (int i in m.ShipRows().Where(r => m.Committed[r].EndUT > from))
+                        o.Append("\n  ").Append(label).Append(" row #").Append(i).Append(" ends +")
+                            .Append((m.LiveAt(cycle, m.Committed[i].EndUT - 0.1) - at).ToString("F1", IC)).Append(" after ")
+                            .Append((m.Committed[i].EndUT - m.Committed[i].StartUT).ToString("F1", IC));
+                }
+                return o.ToString();
+            }
+        }
+
+        [Theory]
+        [InlineData("LP-1-vall-tylo-three-launches-reload.toml")]
+        [InlineData("LP-2-laythe-tylo-warp-over-edges-ts.toml")]
+        [InlineData("LP-3-laythe-vall-ten-years-on.toml")]
+        [InlineData("LP-4-kerbin-jool-tylo-three-launches.toml")]
+        [InlineData("LP-5-kerbin-jool-bop-three-launches-reload.toml")]
+        [InlineData("LP-6-moho-landing-two-launches.toml")]
+        [InlineData("LP-7-mun-landing-v4-three-launches.toml")]
+        [InlineData("LP-8-two-loops-beside-a-mun-route.toml")]
+        [InlineData("LP-9-kerbin-duna-ike-three-launches.toml")]
+        [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
+        [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
+        public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
+        {
+            string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
+            string fixture = Regex.Match(spec, @"saveTemplate\s*=\s*""fixtures/saves/([^""]+)""").Groups[1].Value;
+            List<Step> steps = Steps(spec);
+            List<string> want = DepartureTurnLaneSyncTests.Patterns(spec, "required"),
+                forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
+            Assert.NotEmpty(want);
+            Assert.NotEmpty(forbidden);
+            var where = new StringBuilder();
+            var missing = new List<string>();
+            var labels = new Dictionary<string, double>();
+            foreach (string tree in steps.Where(s => s.Cmd == "MissionConfig").Select(s => s.Args["tree"]).Distinct())
+                using (var m = new ReplayLaneModel(fixture, tree))
+                {
+                    Assert.True(m.Built, "no loop unit for " + tree);
+                    if (!spec.Contains("count = { min = " + m.Committed.Count.ToString(IC) + ", max = " + m.Committed.Count.ToString(IC) + " }"))
+                        missing.Add("the save loads as " + m.Committed.Count + " rows");
+                    var dry = new DryFlight(m, lines, labels);
+                    try { dry.Fly(steps); }
+                    catch (Xunit.Sdk.XunitException e) { missing.Add(e.Message); }
+                    try { where.AppendLine(dry.Where()); }
+                    catch (Xunit.Sdk.XunitException e) { where.AppendLine(e.Message); }
+                }
+
+            string proven = string.Concat(FlownLanes.Select(DepartureTurnLaneSyncTests.ReadSpec).Select(AnyTree));
+            string all = string.Join("\n", lines);
+            foreach (string p in want)
+                if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))
+                {
+                    string raw = AnyTree(p.Replace("\\", "\\\\"));
+                    if (!proven.Contains("\"" + raw + "\"")) missing.Add("no flown lane pins " + p);
+                }
+                else if (!Regex.IsMatch(all, p)) missing.Add("no line for " + p);
+            missing.AddRange(forbidden.Where(p => Regex.IsMatch(all, p)).Select(p => "a good run writes " + p));
+            foreach (string bad in BadLines)
+                if (!forbidden.Any(p => Regex.IsMatch(bad, p))) missing.Add("nothing forbids " + bad);
+            // Every crossing a lane requires clean must red the lane by name when it is missed or not measured.
+            foreach (string l in lines.Where(l => l.Contains(" verdict=clean ")).Where(l => want.Any(p => p.Contains("verdict=clean") && Regex.IsMatch(l, p))))
+            {
+                foreach (string verdict in new[] { "jump", "unmeasured" })
+                    if (!forbidden.Any(p => Regex.IsMatch(l.Replace(" verdict=clean ", " verdict=" + verdict + " "), p)))
+                        missing.Add("nothing forbids " + verdict + " for " + l);
+            }
+            Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
+                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("follow body") || l.Contains("retarget"))));
+        }
+
+        // LP-8's route: IR-5 flew its first launch at 96298494.21 and docked at 96453104.49.
+        [Fact]
+        public void TheMunRouteOfLp8DeliversTwiceBeforeTheLoopIsLookedAt()
+        {
+            using (var m = new ReplayLaneModel("interbody-route-recorded", "400394def77b42d39596a86e325d8d75"))
+            {
+                GhostPlaybackLogic.LoopUnit route = m.RouteUnit("8f644e71b1164df3bb735330127d2ee7", m.SwitchOnUT, out Parsek.Logistics.Route r);
+                Assert.True(route.RelaunchSchedule.TryGetLaunchUT(0, out double first));
+                Assert.True(route.RelaunchSchedule.TryGetLaunchUT(1, out double second));
+                double Dock(double launch)
+                {
+                    double lo = launch, hi = launch + 1e6;
+                    for (int i = 0; i < 60; i++)
+                    {
+                        double mid = 0.5 * (lo + hi);
+                        if (GhostPlaybackLogic.TryComputeUnitLoopUT(route, mid, out double head, out _) && head < r.RecordedDockUT) lo = mid;
+                        else hi = mid;
+                    }
+                    return hi;
+                }
+                Assert.True(Math.Abs(first - 96298494.21) < 0.01 && Math.Abs(Dock(first) - 96453104.49) < 0.5
+                    && second > 96453104.49 && Dock(second) < 103000000.0,
+                    "launches " + first.ToString("F2", IC) + " " + second.ToString("F2", IC) + ", docks " + Dock(first).ToString("F2", IC)
+                    + " " + Dock(second).ToString("F2", IC));
+            }
+        }
+
+        private static readonly string[] BadLines =
+        {
+            "[Parsek][ERROR][Mission] x", "timejump refused reason=not-forward",
+        };
+
+        private static string AnyTree(string s) => Regex.Replace(Regex.Replace(s, "[0-9a-f]{32}", "TREE"), "cycle=cycle-[0-9]", "cycle=N");
+    }
+}

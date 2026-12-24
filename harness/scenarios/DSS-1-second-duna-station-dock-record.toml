@@ -1,0 +1,112 @@
+schema = 1
+id = "DSS-1-second-duna-station-dock-record"
+tier = "operator"
+# =====================================================================================
+# DSS-1: A SHIP FROM KERBIN'S GROUND, JUST OFF ONE DUNA STATION, DOCKS WITH A SECOND ONE
+# (plan-routes-1-0-6.md T5.0d).
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHY. No committed save holds a flight between planets with two docked stops, the shape of a
+# route that serves two stations at another planet. `duna-second-station`
+# (harness/tools/build_second_station.py) is `duna-depot-undocked`, the recorded flight from the
+# pad to the owner's Duna station 233 s after its undock, plus `Duna Station II`, whose port
+# drifts onto the ship's free one: 8 m at 0.15 m/s, the numbers DKN-2 flew.
+#
+# THE ROUTE, no mission: the load takes the committed tree up again (no StopRecording /
+# DiscardTree before StartRecording: that would drop it), the ports meet about 53 s after the
+# save's UT, 60 LiquidFuel go over, undock, commit, save. Harvest it as
+# `duna-two-stations-recorded`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save \
+#     --target-name duna-two-stations-recorded --expect-situation ORBITING --keep-parsek
+# Readers: the route rows for a trip between planets with two docked stops (T3.4, T5.10).
+# MDK-1, the Minmus depot dock, is this lane on MDK-0's harvest.
+#
+# FAST-LANE CHECKLIST: (1) no committed host has the second station; (2) explicit-UT waits; (3)
+# 90 s of 1x, 53 of them the drift; (4-5) no burn, no coast; (6) with no dock the transfer finds
+# no tank `2710031000` aboard and the lane is driver INVALID at once; (7) wide counts until the
+# first green flight; (8) about 3 to 4 min of wall.
+#
+# DRY-CHECKED: harness/lib/test_second_station.py (the geometry from the committed bytes, and
+# the patterns below against lines built from their C# format strings).
+# =====================================================================================
+description = "DSS-1: a ship recorded from Kerbin's ground to a Duna station and off it again meets a second Duna station, docks by drift, hands over 60 LiquidFuel and undocks, all in the one tree. A fixture producer. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["dock", "undock", "duna", "logistics", "tree-continuation", "fixture-producer", "pending-flight", "DSS-1"]
+
+[fixture]
+saveTemplate = "fixtures/saves/duna-second-station"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The committed tree goes on; no new one starts.
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "dss1-drift" },                         expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "72353590", maxRate = "1" },               expect = "OK", budget = 240 },
+  # The station's tank (build_second_station.py prints it), 60 short of full.
+  { cmd = "PartAction",          args = { button = "transfer", part = "Rockomax16.BW", partPid = "2710031000", resource = "LiquidFuel" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "dss1-undock" },                        expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "72353605", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "LiquidFuel", expect = "LiquidFuel:720", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship (a clone); drop it.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "dss1-committed-${c0.count}" },         expect = "OK" },
+  { cmd = "SaveGame",            args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE) before the first flight.
+D14 = ["duna", "sandbox", "scene-flight", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 13 plus the docked pair, the ship and the station after it. Pinned after flight 1.
+count = { min = 15, max = 20 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight is read.
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 15, max = 20 }
+branchPoints   = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
+
+[expectations.logContracts]
+required = [
+  "TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree 'Duna Supply 1'",
+  "startrecording recordingId=[\\w-]+ already=true",
+  # The dock is the second station's, and the route proof of the stop is whole.
+  "Route proof dock window captured: child=[\\w-]+ window=[^ \\r\\n]+ targetPid=2710531000 kind=[A-Za-z]+ transportParts=[1-9][0-9]* endpointParts=3 ",
+  "partaction applied button=transfer pid=1567898946 part='Rockomax16\\.BW' [^\\r\\n]* resource=LiquidFuel moved=60\\.0000 sources=[1-9] destBefore=660\\.0000 destAfter=720\\.0000 destMax=720\\.0000",
+  "(?s)MISSIONMARK label=dss1-undock .*?Route proof dock window completed on undock: parent=[\\w-]+ ut=723535[89][0-9]",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "startrecording recordingId=[\\w-]+ already=false",
+  "partaction rejected",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the waits 240 and 120, the commit and the save 120 each.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

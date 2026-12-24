@@ -1,0 +1,441 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
+using Parsek.Reaim;
+using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>One body of a <see cref="LoopWorld"/> table, elements as KSP writes them (degrees, mean anomaly in
+    /// radians). <see cref="TidallyLocked"/> makes the rotation period the orbit's own (stock
+    /// <c>CelestialBody.CBUpdate</c>: <c>if (tidallyLocked) rotationPeriod = orbit.period</c>).</summary>
+    internal sealed class LoopWorldBody
+    {
+        internal string Name, Parent;
+        internal double Sma, Ecc, IncDeg, LanDeg, ArgPeDeg, MeanAnomalyAtEpoch, Epoch;
+        internal double Radius, Mu, RotationPeriod, InitialRotationDeg, Soi, AtmosphereDepth;
+        internal bool TidallyLocked;
+
+        internal LoopWorldBody Copy() => (LoopWorldBody)MemberwiseClone();
+    }
+
+    /// <summary>
+    /// The bodies a loop rule test runs in, as KSP's own <c>CelestialBody</c> / <c>OrbitDriver</c> / <c>Orbit</c> objects
+    /// and as the <see cref="IBodyInfo"/> the unit builder asks, over the SAME numbers, with the live stations beside them.
+    /// The stock table is one table; a planet pack is another (<see cref="From"/>).
+    ///
+    /// <para>One frame for every position: inertial, relative to the Sun, in the axes of
+    /// <c>Orbit.getRelativePositionAtUT</c> (z = north), metres. A world made with another Zup angle turns every
+    /// position by that angle, so distances are the same and no answer may depend on it.</para>
+    ///
+    /// <para>FlightGlobals cannot initialize in a test host, so the product finds these bodies through its own test
+    /// seams; Dispose puts every seam back. Stock's <c>CalculatePatch</c> needs live scenery and answers "no
+    /// encounter" here, which is the case the synthesizer's proximity sweep exists for.</para>
+    /// </summary>
+    internal sealed class LoopWorld : IDisposable
+    {
+        private readonly Dictionary<string, CelestialBody> bodies = new Dictionary<string, CelestialBody>(StringComparer.Ordinal);
+        private readonly List<LoopWorldBody> table;
+        private readonly Source source;
+        private readonly double zupDeg;
+        private readonly Dictionary<string, Orbit> orbitsBySegment = new Dictionary<string, Orbit>(StringComparer.Ordinal);
+
+        private readonly Planetarium.CelestialFrame priorZup = Planetarium.Zup;
+        private readonly PatchedConics.CalculatePatchDelegate priorPatch = PatchedConics.CalculatePatch;
+        private readonly Func<string, CelestialBody> priorReaim = ReaimPlaybackResolver.BodyLookupForTesting;
+        private readonly List<CelestialBody> priorPlayback = ParsekFlight.PlaybackBodiesForTesting;
+        private readonly LiveVesselSnapshot.ResolveBodyByNameDelegate priorByName = LiveVesselSnapshot.BodyResolverForTesting;
+        private readonly LiveVesselSnapshot.ResolveBodyNameByIndexDelegate priorNameByIndex = LiveVesselSnapshot.BodyNameResolverForTesting;
+        private readonly LiveVesselSnapshot.ResolveBodyIndexDelegate priorIndex = LiveVesselSnapshot.BodyIndexResolverForTesting;
+        private readonly Func<string, UnrecordedCoastBridge.BridgeBody?> priorCircling = GhostPlaybackLogic.CirclingBodyForTesting;
+        private readonly Func<string, CelestialBody> priorMapBody = GhostMapPresence.FindBodyByNameForTesting;
+        private readonly IStationApproachLiveQuery priorLive = GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting;
+        private readonly Planetarium priorClock = Planetarium.fetch;
+        private Planetarium clock;
+
+        /// <summary>All 17 stock bodies.</summary>
+        internal static LoopWorld Stock(double zupAngleDeg = 0.0) => new LoopWorld(StockTable(), zupAngleDeg);
+
+        /// <summary>A planet pack. Parents may stand after their moons; the one body without a parent is the root.</summary>
+        internal static LoopWorld From(LoopWorldBody[] table, double zupAngleDeg = 0.0) => new LoopWorld(table, zupAngleDeg);
+
+        /// <summary>A fresh copy of the stock table (KSP 1.12, the frozen <c>SplitRuleV4.BodyTable</c>), to change before
+        /// <see cref="From"/>. Kerbin's rotation is its sidereal day out of a 21600 s solar day.</summary>
+        internal static LoopWorldBody[] StockTable()
+        {
+            var rows = new List<LoopWorldBody>();
+            for (int i = 0; i < 17; i++)
+            {
+                SplitRuleV4.Body b = SplitRuleV4.BodyOf(SplitRuleV4.BodyNameOfIndex(i));
+                rows.Add(new LoopWorldBody
+                {
+                    Name = b.Name, Parent = b.Parent, Sma = b.Sma, Ecc = b.Ecc, IncDeg = b.Inc, LanDeg = b.Lan,
+                    ArgPeDeg = b.ArgPe, MeanAnomalyAtEpoch = b.MeanAnomalyAtEpoch, Radius = b.Radius, Mu = b.GravParameter,
+                    RotationPeriod = b.Name == "Kerbin" ? 21549.425183089825 : b.RotationPeriod,
+                    InitialRotationDeg = StockInitialRotationDeg(b.Name), Soi = b.SoiRadius,
+                    AtmosphereDepth = b.AtmosphereDepth, TidallyLocked = StockTidallyLocked.Contains(b.Name),
+                });
+            }
+            return rows.ToArray();
+        }
+
+        private static readonly HashSet<string> StockTidallyLocked =
+            new HashSet<string>(StringComparer.Ordinal) { "Mun", "Ike", "Laythe", "Vall", "Tylo", "Bop", "Pol" };
+
+        // CelestialBody.initialRotation of the stock bodies. LoopWorldTests holds each one a committed recording can
+        // witness to that recording: a burn or climb is drawn over the ground, the coast after it on an orbit, and the
+        // two meet only when this angle is right.
+        private static double StockInitialRotationDeg(string name)
+        {
+            switch (name)
+            {
+                case "Kerbin": case "Duna": case "Laythe": return 90.0;
+                case "Mun": case "Minmus": case "Bop": return 230.0;
+                case "Moho": return 190.0;
+                case "Gilly": return 5.0;
+                case "Dres": case "Pol": case "Eeloo": return 25.0;
+                default: return 0.0;
+            }
+        }
+
+        private LoopWorld(LoopWorldBody[] rows, double zupAngleDeg)
+        {
+            zupDeg = zupAngleDeg;
+            table = rows.Select(r => r.Copy()).ToList();
+            try
+            {
+                Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, zupAngleDeg, ref Planetarium.Zup);
+                PatchedConics.CalculatePatch = (p, next, start, pars, target) => false;
+                foreach (LoopWorldBody row in table)
+                    bodies.Add(row.Name, MakeBody(row));
+                foreach (LoopWorldBody row in table.Where(r => r.Parent != null))
+                {
+                    CelestialBody b = bodies[row.Name], parent = bodies[row.Parent];
+                    var driver = Alive((OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
+                    driver.orbit = new Orbit(row.IncDeg, row.Ecc, row.Sma, row.LanDeg, row.ArgPeDeg, row.MeanAnomalyAtEpoch, row.Epoch, parent);
+                    driver.celestialBody = b;
+                    b.orbitDriver = driver;
+                    parent.orbitingBodies.Add(b);
+                    if (row.TidallyLocked)
+                        b.rotationPeriod = row.RotationPeriod = driver.orbit.period;
+                }
+                Root = table.Single(r => r.Parent == null).Name;
+                source = new Source(this);
+                List<CelestialBody> all = table.Select(r => bodies[r.Name]).ToList();
+                ReaimPlaybackResolver.BodyLookupForTesting = n => Has(n) ? bodies[n] : null;
+                ParsekFlight.PlaybackBodiesForTesting = all;
+                LiveVesselSnapshot.BodyResolverForTesting = (string n, out CelestialBody b) => { b = Has(n) ? bodies[n] : null; return Has(n); };
+                LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
+                GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
+                GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
+                GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
+                clock = Alive((Planetarium)FormatterServices.GetUninitializedObject(typeof(Planetarium)));
+                Planetarium.fetch = clock;
+                LiveVesselSnapshot.BodyIndexResolverForTesting = (CelestialBody b, out int i) => { i = all.FindIndex(x => ReferenceEquals(x, b)); return i >= 0; };
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        private static CelestialBody MakeBody(LoopWorldBody row)
+        {
+            CelestialBody b = Alive(TestBodyRegistry.CreateBody(row.Name, row.Radius, row.Mu));
+            b.sphereOfInfluence = row.Parent == null ? double.PositiveInfinity : row.Soi;
+            b.rotationPeriod = row.RotationPeriod;
+            b.initialRotation = row.InitialRotationDeg;
+            b.rotates = row.RotationPeriod != 0.0;
+            b.tidallyLocked = row.TidallyLocked;
+            b.atmosphere = row.AtmosphereDepth > 0.0;
+            b.atmosphereDepth = row.AtmosphereDepth;
+            b.orbitingBodies = new List<CelestialBody>();
+            return b;
+        }
+
+        private static T Alive<T>(T obj) where T : UnityEngine.Object
+            => StateVectorOrbitUpdateCharacterizationTests.Alive(obj);
+
+        public void Dispose()
+        {
+            ReaimPlaybackResolver.BodyLookupForTesting = priorReaim;
+            ParsekFlight.PlaybackBodiesForTesting = priorPlayback;
+            LiveVesselSnapshot.BodyResolverForTesting = priorByName;
+            LiveVesselSnapshot.BodyNameResolverForTesting = priorNameByIndex;
+            LiveVesselSnapshot.BodyIndexResolverForTesting = priorIndex;
+            GhostPlaybackLogic.CirclingBodyForTesting = priorCircling;
+            GhostMapPresence.FindBodyByNameForTesting = priorMapBody;
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = priorLive;
+            Planetarium.fetch = priorClock;
+            PatchedConics.CalculatePatch = priorPatch;
+            Planetarium.Zup = priorZup;
+        }
+
+        // ------------------------------------------------------------------ the live instant
+
+        /// <summary>Stands the game at <paramref name="liveUT"/>: its clock, every body's ground
+        /// (<c>CelestialBody.CBUpdate</c>) and every body's place, with <paramref name="origin"/> at the world's origin
+        /// as the floating origin keeps it near the ship.</summary>
+        internal void StandAt(double liveUT, string origin)
+        {
+            clock.time = liveUT;
+            Vector3d at = BodyPos(origin, liveUT);
+            foreach (LoopWorldBody row in table)
+            {
+                CelestialBody b = bodies[row.Name];
+                double turn = b.rotates ? 360.0 * (liveUT / b.rotationPeriod % 1.0) : 0.0;
+                Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, b.initialRotation + turn - zupDeg, ref b.BodyFrame);
+                PositionField.SetValue(b, (BodyPos(row.Name, liveUT) - at).xzy);
+            }
+        }
+
+        // CelestialBody.position's setter also moves the body's Unity transform, which there is none of here.
+        private static readonly FieldInfo PositionField =
+            typeof(CelestialBody).GetField("_position", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        /// <summary>The bodies the coast bridges and the circling orbits are built with.</summary>
+        internal UnrecordedCoastBridge.BridgeBody? BridgeBodyOf(string name)
+        {
+            BodyRotation? r = source.BodyRotationOf(name);
+            return r == null ? (UnrecordedCoastBridge.BridgeBody?)null : new UnrecordedCoastBridge.BridgeBody { Rotation = r.Value };
+        }
+
+        private sealed class LiveQuery : IStationApproachLiveQuery
+        {
+            private readonly LoopWorld w;
+            internal LiveQuery(LoopWorld world) { w = world; }
+            public bool IsStationLive(LoopStationApproachPlan plan, double frameUT)
+                => w.TryFindStation(plan.StationPid, plan.StationGuid, out _);
+        }
+
+        // ------------------------------------------------------------------ bodies
+
+        /// <summary>The body without a parent.</summary>
+        internal string Root { get; }
+        internal IEnumerable<string> Names => table.Select(r => r.Name);
+        internal bool Has(string name) => name != null && bodies.ContainsKey(name);
+        internal CelestialBody this[string name] => Has(name) ? bodies[name] : throw new ArgumentException("no body named " + (name ?? "(null)"));
+        internal LoopWorldBody Row(string name) => table.First(r => r.Name == name);
+        internal string ParentOf(string name) => Row(name).Parent;
+
+        /// <summary>The unit builder's body source. It is also the <see cref="IStationGeometrySource"/> and the
+        /// <see cref="IBodyOrbitLimitsSource"/>, as the live one is.</summary>
+        internal IBodyInfo Bodies => source;
+
+        internal Vector3d BodyPos(string name, double ut)
+        {
+            Vector3d p = Vector3d.zero;
+            for (string b = name; ParentOf(b) != null; b = ParentOf(b))
+                p += this[b].orbit.getRelativePositionAtUT(ut);
+            return p;
+        }
+
+        internal Vector3d BodyVel(string name, double ut)
+        {
+            Vector3d v = Vector3d.zero;
+            for (string b = name; ParentOf(b) != null; b = ParentOf(b))
+                v += this[b].orbit.getOrbitalVelocityAtUT(ut);
+            return v;
+        }
+
+        /// <summary>A place over a body's ground as it stands at <paramref name="ut"/>, relative to the Sun.</summary>
+        internal Vector3d SurfacePos(string body, double lat, double lon, double alt, double ut)
+            => BodyPos(body, ut) + SurfaceOffset(body, lat, lon, alt, ut);
+
+        /// <summary>The same relative to the body's centre.</summary>
+        internal Vector3d SurfaceOffset(string body, double lat, double lon, double alt, double ut)
+        {
+            CelestialBody b = this[body];
+            double turn = b.rotates ? 360.0 * (ut / b.rotationPeriod % 1.0) : 0.0;
+            double la = lat * Math.PI / 180.0, lo = (lon + b.initialRotation + turn - zupDeg) * Math.PI / 180.0;
+            return new Vector3d(Math.Cos(la) * Math.Cos(lo), Math.Cos(la) * Math.Sin(lo), Math.Sin(la)) * (b.Radius + alt);
+        }
+
+        // ------------------------------------------------------------------ orbits
+
+        private Orbit OrbitOf(in OrbitSegment s)
+        {
+            string key = string.Join("|", s.bodyName, s.inclination.ToString("R"), s.eccentricity.ToString("R"),
+                s.semiMajorAxis.ToString("R"), s.longitudeOfAscendingNode.ToString("R"), s.argumentOfPeriapsis.ToString("R"),
+                s.meanAnomalyAtEpoch.ToString("R"), s.epoch.ToString("R"));
+            if (!orbitsBySegment.TryGetValue(key, out Orbit o))
+                orbitsBySegment[key] = o = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
+                    s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, this[s.bodyName]);
+            return o;
+        }
+
+        /// <summary>Relative to the segment's body, whatever UT is asked (the segment's own span is not checked).</summary>
+        internal Vector3d OrbitPos(OrbitSegment s, double ut) => OrbitOf(s).getRelativePositionAtUT(ut);
+
+        internal Vector3d OrbitVel(OrbitSegment s, double ut) => OrbitOf(s).getOrbitalVelocityAtUT(ut);
+
+        // ------------------------------------------------------------------ stations
+
+        private sealed class Station
+        {
+            internal uint Pid;
+            internal string Guid, Name;
+            internal OrbitSegment Orbit;
+            internal bool OnSurface;
+            internal double Lat, Lon, Alt;
+        }
+
+        private readonly List<Station> stations = new List<Station>();
+
+        internal void AddStation(uint pid, string launchGuid, string name, OrbitSegment orbit)
+            => SetStation(new Station { Pid = pid, Guid = VesselLaunchIdentity.NormalizeGuid(launchGuid), Name = name, Orbit = orbit });
+
+        /// <summary>A landed craft: a base, a rover. No phase reference, but a real place.</summary>
+        internal void AddBase(uint pid, string launchGuid, string name, string body, double lat, double lon, double alt)
+            => SetStation(new Station
+            {
+                Pid = pid, Guid = VesselLaunchIdentity.NormalizeGuid(launchGuid), Name = name, OnSurface = true,
+                Orbit = new OrbitSegment { bodyName = body }, Lat = lat, Lon = lon, Alt = alt,
+            });
+
+        private void SetStation(Station s)
+        {
+            this[s.Orbit.bodyName].GetHashCode();
+            stations.RemoveAll(x => x.Pid == s.Pid);
+            stations.Add(s);
+        }
+
+        internal void RemoveStation(uint pid) => stations.RemoveAll(x => x.Pid == pid);
+        internal bool HasStation(uint pid) => stations.Any(x => x.Pid == pid);
+        internal IEnumerable<uint> StationPids => stations.Select(x => x.Pid);
+        internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
+        internal OrbitSegment StationOrbit(uint pid) => Get(pid).Orbit;
+        internal bool StationOnSurface(uint pid) => Get(pid).OnSurface;
+
+        private Station Get(uint pid) => stations.FirstOrDefault(x => x.Pid == pid)
+            ?? throw new ArgumentException("no live station " + pid);
+
+        /// <summary>The live station that is the recorded (pid, launch guid), by the product's own identity rule.</summary>
+        internal bool TryFindStation(uint pid, string launchGuid, out uint livePid)
+        {
+            livePid = 0;
+            LiveStationMatch m = TestLiveVesselSet.Resolve(source.Identities.For(pid, launchGuid),
+                stations.Select(s => TestLiveVessel.Of(s.Pid, s.Guid)).ToList(), out int index, out _);
+            if (m == LiveStationMatch.None)
+                return false;
+            livePid = stations[index].Pid;
+            return true;
+        }
+
+        /// <summary>Where the live station is, relative to the Sun.</summary>
+        internal Vector3d StationPos(uint pid, double ut)
+        {
+            Station s = Get(pid);
+            return s.OnSurface ? SurfacePos(s.Orbit.bodyName, s.Lat, s.Lon, s.Alt, ut) : BodyPos(s.Orbit.bodyName, ut) + OrbitPos(s.Orbit, ut);
+        }
+
+        /// <summary>Its velocity relative to the body it orbits.</summary>
+        internal Vector3d StationVel(uint pid, double ut) => OrbitVel(Get(pid).Orbit, ut);
+
+        /// <summary>Every vessel of a save's FLIGHTSTATE as a live station, orbiting or landed (a VESSEL node's ORBIT
+        /// REF is the body's index, stock's order).</summary>
+        internal int AddStationsFromSave(ConfigNode node)
+        {
+            int added = 0;
+            if (node == null)
+                return 0;
+            if (node.name == "VESSEL" && node.GetNode("ORBIT") != null && node.GetValue("persistentId") != null)
+            {
+                ConfigNode o = node.GetNode("ORBIT");
+                double N(ConfigNode n, string k) => double.Parse(n.GetValue(k), System.Globalization.CultureInfo.InvariantCulture);
+                string body = SplitRuleV4.BodyNameOfIndex((int)N(o, "REF"));
+                uint pid = uint.Parse(node.GetValue("persistentId"), System.Globalization.CultureInfo.InvariantCulture);
+                string sit = node.GetValue("sit") ?? "";
+                if (sit == "LANDED" || sit == "SPLASHED" || sit == "PRELAUNCH")
+                    AddBase(pid, node.GetValue("pid"), node.GetValue("name"), body, N(node, "lat"), N(node, "lon"), N(node, "alt"));
+                else
+                    AddStation(pid, node.GetValue("pid"), node.GetValue("name"), new OrbitSegment
+                    {
+                        bodyName = body, semiMajorAxis = N(o, "SMA"), eccentricity = N(o, "ECC"), inclination = N(o, "INC"),
+                        longitudeOfAscendingNode = N(o, "LAN"), argumentOfPeriapsis = N(o, "LPE"),
+                        meanAnomalyAtEpoch = N(o, "MNA"), epoch = N(o, "EPH"),
+                    });
+                return 1;
+            }
+            foreach (ConfigNode child in node.nodes)
+                added += AddStationsFromSave(child);
+            return added;
+        }
+
+        // ------------------------------------------------------------------ the product's body source
+
+        // What FlightGlobalsBodyInfo reads from the live game, read from this world's objects.
+        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource
+        {
+            private readonly LoopWorld w;
+            internal readonly LiveStationIdentityCache Identities = new LiveStationIdentityCache("Test", "loop-world");
+            internal Source(LoopWorld world) { w = world; }
+
+            private CelestialBody B(string n) => w.Has(n) ? w.bodies[n] : null;
+            private static bool None(CelestialBody b) => ReferenceEquals(b, null);
+            private Orbit O(string n) => w.Has(n) && w.ParentOf(n) != null ? w.bodies[n].orbitDriver.orbit : null;
+
+            public double RotationPeriod(string n) => None(B(n)) ? double.NaN : B(n).rotationPeriod;
+            public double OrbitPeriod(string n) => O(n)?.period ?? double.NaN;
+            public string ReferenceBodyName(string n) => w.Has(n) ? w.ParentOf(n) : null;
+            public double SoiRadius(string n) => None(B(n)) ? double.NaN : B(n).sphereOfInfluence;
+            public double OrbitalVelocity(string n) => O(n) == null ? double.NaN : 2.0 * Math.PI * O(n).semiMajorAxis / O(n).period;
+            public double GravParameter(string n) => None(B(n)) ? double.NaN : B(n).gravParameter;
+            public double Radius(string n) => None(B(n)) ? double.NaN : B(n).Radius;
+
+            public BodyRotation? BodyRotationOf(string n)
+            {
+                CelestialBody b = B(n);
+                if (None(b))
+                    return null;
+                var r = new BodyRotation
+                {
+                    BodyName = b.bodyName, Radius = b.Radius, GravParameter = b.gravParameter, RotationPeriod = b.rotationPeriod,
+                    InitialRotationDeg = b.initialRotation, Rotates = b.rotates,
+                };
+                return TrajectoryMath.BoundaryFrame.IsUsable(r) ? r : (BodyRotation?)null;
+            }
+
+            public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid)
+            {
+                if (vesselPid == 0 || !w.TryFindStation(vesselPid, recordedGuid, out uint pid))
+                    return default(StationLiveOrbit);
+                Station s = w.Get(pid);
+                CelestialBody b = B(s.Orbit.bodyName);
+                return new StationLiveOrbit
+                {
+                    Found = true,
+                    Match = TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
+                        new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
+                    LaunchGuid = s.Guid, VesselName = s.Name, OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
+                    BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
+                    BodyAtmosphereDepth = b.atmosphereDepth,
+                };
+            }
+
+            public bool TryGetVesselOrbit(uint vesselPid, string recordedVesselGuid, out double periodSeconds, out string orbitBodyName)
+                => FlightGlobalsBodyInfo.TryAsPhaseAnchor(ReadStationOrbit(vesselPid, recordedVesselGuid), out periodSeconds, out orbitBodyName);
+
+            public bool TryGetOrbitLimits(string n, out BodyOrbitLimits limits)
+            {
+                limits = default(BodyOrbitLimits);
+                CelestialBody b = B(n);
+                if (None(b))
+                    return false;
+                limits = new BodyOrbitLimits
+                {
+                    BodyName = n, Radius = b.Radius, GravParameter = b.gravParameter, HasAtmosphere = b.atmosphere,
+                    AtmosphereDepth = b.atmosphereDepth, SoiRadius = b.sphereOfInfluence,
+                    Moons = b.orbitingBodies.Select(m => new MoonBand
+                    {
+                        Name = m.bodyName, PeriapsisRadius = m.orbit.PeR, ApoapsisRadius = m.orbit.ApR, SoiRadius = m.sphereOfInfluence,
+                    }).ToArray(),
+                };
+                return true;
+            }
+        }
+    }
+}
