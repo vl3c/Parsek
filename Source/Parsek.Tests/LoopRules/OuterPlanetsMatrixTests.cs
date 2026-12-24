@@ -24,7 +24,7 @@ namespace Parsek.Tests.LoopRules
             Situation = situation, Mode = mode, Name = name, Load = w => ForgedFlights.Play(w, OuterPlanetsFlights.Make(w, name), mode == Route),
         };
 
-        private static readonly MatrixRow[] Rows =
+        internal static readonly MatrixRow[] Rows =
         {
             Row(Situations.GroundToOrbit, Loop, "tal-ground-orbit").Meets(),
             Row(Situations.GroundToOrbit, Route, "tal-ground-orbit").Refused("MissingRouteProof"),

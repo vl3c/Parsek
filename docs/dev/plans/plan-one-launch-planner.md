@@ -222,9 +222,13 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 - Step 6 (design: `plan-slingshot-missions.md`): slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
   flights that start round the Sun. The last three each need a recording lane first, authored
-  2026-12-24: TOF-1 (Duna in 1.6 turns) and TOF-2 (Jool on an open Sun path in 0.39 of the usual time;
-  0.3 asks for more than the ship holds), not flown yet, and SUN-1 (from a Sun orbit to Dres), recorded
-  as `sun-orbit-dres-recorded`. That loop already replays with no break: it leaves once per Dres year
+  2026-12-24 and all three recorded: TOF-1 (Duna in 1.6 turns, `duna-slow-trip-recorded`: the re-aim
+  refuses it as more than one turn, so the loop repeats the recorded path and steps 322 spheres at
+  Kerbin's edge), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:
+  the re-aim takes it but throws away every open path, so three launches of five step 96 to 255 spheres
+  at Kerbin's edge and the other two are aimed on a stretched closed path, corners of 118 to 164 degrees;
+  0.3 asks for more than the ship holds) and SUN-1 (from a Sun orbit to Dres,
+  `sun-orbit-dres-recorded`). The last loop already replays with no break: it leaves once per Dres year
   (5.2 Kerbin years), when Dres is back in its place, and flies the recorded path as it is. The
   re-aim would only let it leave more often.
   Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
