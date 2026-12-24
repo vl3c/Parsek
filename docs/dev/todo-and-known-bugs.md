@@ -458,9 +458,9 @@ In the first frame past a burn's end the clock already lies in the orbit segment
 
 ---
 
-## REWATCH-SPAWN-CHECK-ONE-SECOND-STALL: one frame of a rewatch took a second in the check whether a recording's ship should be spawned [FILED 2026-12-23 from lane MRW-15 `2026-12-23_1628`; seen once, cause not proven; performance, low]
+## ~~REWATCH-SPAWN-CHECK-ONE-SECOND-STALL~~: one frame of a rewatch took a second in the check whether a recording's ship should be spawned [FILED 2026-12-23 from lane MRW-15 `2026-12-23_1628`; seen once; CLOSED 2026-12-24: nothing in the check can take a second except writing its own log line, and such a write is now reported from 0.1 s]
 
-`Playback flags pass slow: total=988.6ms recordings=607 slowest=985.5ms index=418 rec=6a54c6877eae49a99591ef1bbc64dbcb (spawn=985.5ms)`, 95 s into the visit. The gap falls after that recording's leaf check logged and before the next recording's, so not in the one heavy step (the snapshot read, which comes earlier), and no garbage collection ran. A second test copy of KSP and a CI job were running on the PC at that second, so the process being held up from outside is the likely cause, not proven. Next step: none unless the same recording stalls again; the warning names it.
+Between that recording's leaf check line and the next one's there is no file read, node parse, reflection or contended lock, only in-memory lookups; the snapshot read comes before the line. Stock writes KSP.log on the same thread and flushes it every 20 lines, so a busy disk holds the game inside the leaf line's own write. The stall (985.5 ms) sat just under the 1 s limit of the `Log write stalled` line; the limit is now 0.1 s, so a repeat says so.
 
 ---
 
@@ -473,9 +473,12 @@ In the first frame past a burn's end the clock already lies in the orbit segment
 
 ---
 
-## REWATCH-UNEXPLAINED-SHORT-STALLS: 63 stalls of 0.1 to 0.35 s in an 11 minute rewatch that no log line explains [FILED 2026-12-23 from the log of WATCH-MAP-ZOOMS-OUT-AT-SOI; cause unknown, no Parsek line at them; performance, low]
+## REWATCH-UNEXPLAINED-SHORT-STALLS: 63 stalls of 0.1 to 0.35 s in an 11 minute rewatch that no log line explains [FILED 2026-12-23 from the log of WATCH-MAP-ZOOMS-OUT-AT-SOI; cause unknown; the log names the side since 2026-12-24 (1.0.6); OPEN: read the next rewatch log; performance, low]
 
-All 63 fell while a test copy of KSP also ran on the PC: 12 a minute with it, 2.2 a minute without. No garbage collection line stands at them. Counted again 2026-12-23 in the rewatch of the Duna landing (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC): 4.6 a minute with no test copy running and 4.2 with one, so the test copy is not the cause. GitHub's test jobs ran on the PC for most of that time; the 2.5 minutes with neither had no frame over 89 ms, in a calm part of the mission. Next: a rewatch with the PC's job runner idle. The long freezes of that rewatch belong to other mods: Parallax at Duna 3.1 s, EVE at Kerbin 1.9 s and at Duna 0.8 s, Scatterer at Duna 1.0 s.
+- Seen: about 4 to 5 a minute on the owner's modded install, with and without a test copy of KSP running (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC). The long freezes of that rewatch belong to other mods (Parallax, EVE, Scatterer).
+- Read 2026-12-24: no periodic Parsek work that could cost 50 ms was found, but every slow-pass line started above these stalls (flags pass 250 ms, log write 1 s, frame gap 2 s).
+- Built 2026-12-24: the `Frame gap:` line also reports a frame over 0.1 s that is at least 3 times the usual frame (one per 5 s, the rest counted), with the time `ParsekFlight` itself took (update, playback, late update, windows), and `Log write stalled` starts at 0.1 s.
+- Left: read those lines in the next rewatch log. Large `parsekFlight` numbers name the Parsek part; small ones with no `Log write stalled` line and no slow ledger walk mean stock, another mod or the PC, and this closes.
 
 ---
 
@@ -827,12 +830,11 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## LEDGER-CLOCK-CROSSING-STALL: a slow frame each time the flight clock reaches a committed ledger row [the bursts in a rewatch FIXED 2026-12-23 (branch `claude/project-thread-15tdhl`, lane MRW-15 `2026-12-23_1628` green); OPEN: the walks outside a rewatch]
+## ~~LEDGER-CLOCK-CROSSING-STALL~~: a slow frame each time the flight clock reaches a committed ledger row [the bursts in a rewatch FIXED 2026-12-23 (branch `claude/project-thread-15tdhl`, lane MRW-15 `2026-12-23_1628` green); the walks outside a rewatch CLOSED 2026-12-24, kept on purpose]
 
-- What is built: crew names are read once and kept, crew assignment rows are passed without a walk, and the per-row lines are summed. A calm walk now takes 26 to 30 ms in the owner's 2026-12-19 play log (median 76 ms before).
-- Bursts in a rewatch, fixed: the owner's rewatch of 2026-12-23 (`logs/2026-12-23_1658_steam-map-rewatch` on his PC) ran 49 walks in 11 minutes, 2947 ms together, 40 ms typical and 219 ms at most, about one a second at Duna, and 5 more for results of a deployed station (0.00009 science each, 60 to 212 ms). At least 44 of the 49 crossed only crew assignments and rows that move a pool or record a world-first. In a visit such rows now wait for the next walk that something else needs (`LedgerOrchestrator.ClockPassesCrewAndPoolRows`, `TryRecordKscScienceSubject`; game actions design, "Ledger walks in a Mission Rewatch visit"). xUnit `CrewRowCrossingTests`: the career after the next walk is the one that walked at each row.
-- Left: a fast warp outside a rewatch still walks at each such row, 15 to 20 within seconds, worst frame 227 ms. That career is kept, so a pass there needs its own proof.
-- Left, small: the silent projection walk, about 5 ms per crossing; its result cannot be kept as is because it writes onto shared rows. The second walk per deployed-experiment result is gone since 2026-12-22 (LEDGER-RECOVERY-RECALC-PER-SUBJECT).
+- Fixed: crew names are read once and kept, crew assignment rows are passed without a walk everywhere in flight, and in a rewatch visit the rows that only move a pool or record a world-first wait for the next walk something else needs (game actions design 15.5). A calm walk takes 26 to 30 ms.
+- Closed, the walk at each pool or world-first row outside a rewatch: the burst this entry quoted (15 to 20 walks within seconds, worst frame 227 ms) was measured at a jump INSIDE a rewatch (REWATCH-JUMP-LEDGER-WALKS), which the 2026-12-23 fix covers; no entry records one outside. Coalescing there would leave money, science and reputation stale for the window, and stock can save in it: F5 has no warp check, and the pause menu saves while the warp rate stays set. A flush inside Parsek's own save can come after stock wrote the Funding node, so it would need a save hook, a timer and a flush at every live event, for a cost nobody has measured. Reopen only with a log of such a burst outside a rewatch.
+- Closed, the silent projection walk (about 5 ms per crossing): it writes derived fields onto the shared rows, so its result cannot be kept safely, and 5 ms is not visible.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
