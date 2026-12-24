@@ -288,7 +288,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ## REAIM-LANDING-ARRIVAL-TURN: some looped landings still jump about one SOI radius where they enter the target [direct landings BUILT 2026-12-20 and flown green (V3L `2026-12-21_1301`, V3L2 `2026-12-22_0006`, M2 `2026-12-23_0822`); OPEN: the arrivals below; re-aim, loops, medium]
 
-Since 2026-12-24 a landing that can turn does not wait at the edge of a planet that turns slower than once in 24 hours (Moho), nor on a window where waiting costs more than 100 m/s: its recorded way in is turned to its landing place (`Reaim/LandingAim.cs`; `docs/parsek-missions-design.md`, "Turned way in"). What is left there by the owner's ruling is a corner at the edge, or one jump where the path would pass through the planet's space. Flight owed: a looped landing on Moho.
+Since 2026-12-24 a landing that can turn does not wait at the edge of a planet that turns slower than once in 24 hours (Moho), nor on a window where waiting costs more than 100 m/s: its recorded way in is turned to its landing place (`Reaim/LandingAim.cs`; `docs/parsek-missions-design.md`, "Turned way in"). What is left there by the owner's ruling is a corner at the edge, or one jump where the path would pass through the planet's space. Flight owed: a looped landing on Moho, lane V3M-moho-landing-loop (built 2026-12-24, never flown; checked headless by `MohoLandingLaneTests`).
 
 These arrivals do not turn and keep today's look:
 
