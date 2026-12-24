@@ -346,7 +346,7 @@ a re-aimed window never draws samples round the Sun.
   to Duna (4.6 turns) every 4 windows against 2, to Jool (1.46 turns) every 100.9 Ms against 70.6 Ms. No launch refused.
 - A loop from before 1.0.6 finishes the run under way or the launch it announced, then takes the first launch of its own
   windows after that: they are other windows, so half a window's distance (`SameWindowSeconds`) no longer applies.
-- What the ship left behind goes on over the turns left out (`KeptFirstLeg.RunOnOverTheCuts`): a probe or stage in orbit
+- What the ship left behind goes on over the turns left out (`LeftBehindShips.RunOnOverTheCuts`, for every cut of the loop clock): a probe or stage in orbit
   round the launch planet has the ship's clock, and the turns are no whole laps of its orbit. Its orbit is drawn as two
   pieces that meet at the cut, like the ship's. Lane LH-3 found it (`2026-12-24_1336`): a probe round Kerbin moved
   2,554 km on the map in one frame. Its icon in that frame is driven at the live clock

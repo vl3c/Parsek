@@ -2,30 +2,31 @@ using System.Collections.Generic;
 
 namespace Parsek.Reaim
 {
-    // What the ship left behind when it went round the Sun: a probe in orbit round the launch planet, a dropped stage.
-    // The loop clock jumps over the ship's whole turns round the Sun, and those are no whole laps of anything else.
-    internal sealed partial class KeptFirstLeg
+    // What the ship left behind round its launch planet: a probe in orbit, a dropped stage. Every ship of a mission has
+    // the same loop clock, and the laps or turns it leaves out of the one ship's orbit are no whole laps of another's.
+    internal static class LeftBehindShips
     {
         /// <summary>
-        /// Lets the orbits of a recording that does not ride the leg run on over the turns the loop clock leaves out:
+        /// Lets the orbits of a ship left behind run on over the <paramref name="cuts"/> of the loop clock:
         /// an orbit flown through a cut becomes two halves that meet where the cut starts, the second read as much
         /// earlier as the cut is long, so the ship goes on from where it was. The second half takes in the later pieces of
         /// the same orbit; an orbit the ship changed to is played as recorded. <paramref name="segments"/> and the checkpoints of
         /// <paramref name="sections"/> come back as new lists when one changed, the same ones when none did. Pure.
         /// </summary>
-        internal void RunOnOverTheCuts(ref List<OrbitSegment> segments, ref List<TrackSection> sections)
+        internal static void RunOnOverTheCuts(
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, ref List<OrbitSegment> segments, ref List<TrackSection> sections)
         {
             var one = new List<(OrbitSegment Orbit, int Section)>();
             for (int i = 0; segments != null && i < segments.Count; i++)
                 one.Add((segments[i], 0));
-            if (RunOnOverTheCuts(one))
+            if (RunOn(cuts, one))
                 segments = one.ConvertAll(o => o.Orbit);
 
             var all = new List<(OrbitSegment Orbit, int Section)>();
             for (int s = 0; sections != null && s < sections.Count; s++)
                 for (int c = 0; sections[s].checkpoints != null && c < sections[s].checkpoints.Count; c++)
                     all.Add((sections[s].checkpoints[c], s));
-            if (!RunOnOverTheCuts(all))
+            if (!RunOn(cuts, all))
                 return;
             sections = new List<TrackSection>(sections);
             for (int s = 0; s < sections.Count; s++)
@@ -38,12 +39,13 @@ namespace Parsek.Reaim
             }
         }
 
-        private bool RunOnOverTheCuts(List<(OrbitSegment Orbit, int Section)> orbits)
+        private static bool RunOn(
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, List<(OrbitSegment Orbit, int Section)> orbits)
         {
             bool changed = false;
-            for (int c = 0; c < Cuts.Count; c++)
+            for (int c = 0; c < cuts.Count; c++)
             {
-                LeftOutTurns cut = Cuts[c];
+                GhostPlaybackLogic.LoopCut cut = cuts[c];
                 int from = orbits.FindIndex(o => o.Orbit.startUT < cut.StartUT && o.Orbit.endUT >= cut.StartUT),
                     to = orbits.FindIndex(o => o.Orbit.startUT <= cut.EndUT && o.Orbit.endUT > cut.EndUT);
                 if (from < 0 || to < from || !SameOrbit(orbits[from].Orbit, orbits[to].Orbit))
@@ -59,6 +61,9 @@ namespace Parsek.Reaim
                 {
                     on.startUT = next == to ? cut.StartUT : orbits[next].Orbit.startUT;
                     on.endUT = orbits[next].Orbit.endUT;
+                    on.isPredicted = orbits[next].Orbit.isPredicted;
+                    on.orbitalFrameRotation = orbits[next].Orbit.orbitalFrameRotation;
+                    on.angularVelocity = orbits[next].Orbit.angularVelocity;
                     later.Add((on, orbits[next].Section));
                 }
                 orbits.RemoveRange(from + 1, next - from - 1);
