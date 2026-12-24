@@ -353,7 +353,7 @@ namespace Parsek
             if (body == null)
                 return false;
             Quaternion attitude = TrajectoryMath.PureMultiply(
-                body.bodyTransform != null ? body.bodyTransform.rotation : Quaternion.identity, surface);
+                ParsekFlightPlaybackHost.ResolveAnchorResolverBodyWorldRotation(a), surface);
             turnBack.ShadowSections = true;
             BodyFixedTurn shift = turnBack.BodyFixedShiftFor(a.bodyName);
             if (!shift.IsNone

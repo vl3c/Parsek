@@ -17,7 +17,7 @@ tier = "operator"
 # THE DRIVE: load on the station, loop the flight, jump to its launch, jump to 41 s before the approach is
 # drawn beside the station, then 1x until 7 s after the flight's end. Seconds after the launch, from flying
 # these steps with no game (`DockedHoldTests.Lane_Lsd24_SeesTheHoldAndTheLeave`, which reds when they move):
-#   lead +279460.9, hand-over +279462.8, dock +279512.9, undock +279552.6, end +279567.7
+#   lead +280785.6, hand-over +280787.5, dock +280837.6, undock +280877.3, end +280892.4
 #
 # A RED MEANS: no `docked hold start`: the ship is gone while docked. No `station leave turned round`: the
 # station's half was not recognised. No `drawn beside the live station`: turned, but drawn on its own path. A
@@ -47,9 +47,9 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6" }, label = "slp", expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+279420}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+280745}" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "lsd24-near" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+279575}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+280900}", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "lsd24-gone" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]

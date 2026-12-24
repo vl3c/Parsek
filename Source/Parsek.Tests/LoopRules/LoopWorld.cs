@@ -51,6 +51,7 @@ namespace Parsek.Tests.LoopRules
         private readonly PatchedConics.CalculatePatchDelegate priorPatch = PatchedConics.CalculatePatch;
         private readonly Func<string, CelestialBody> priorReaim = ReaimPlaybackResolver.BodyLookupForTesting;
         private readonly List<CelestialBody> priorPlayback = ParsekFlight.PlaybackBodiesForTesting;
+        private readonly Func<CelestialBody, UnityEngine.Quaternion> priorRotation = ParsekFlight.PlaybackBodyRotationForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyByNameDelegate priorByName = LiveVesselSnapshot.BodyResolverForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyNameByIndexDelegate priorNameByIndex = LiveVesselSnapshot.BodyNameResolverForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyIndexDelegate priorIndex = LiveVesselSnapshot.BodyIndexResolverForTesting;
@@ -137,6 +138,7 @@ namespace Parsek.Tests.LoopRules
                 List<CelestialBody> all = table.Select(r => bodies[r.Name]).ToList();
                 ReaimPlaybackResolver.BodyLookupForTesting = n => Has(n) ? bodies[n] : null;
                 ParsekFlight.PlaybackBodiesForTesting = all;
+                ParsekFlight.PlaybackBodyRotationForTesting = b => GroundAttitude(b.bodyName, clock.time);
                 LiveVesselSnapshot.BodyResolverForTesting = (string n, out CelestialBody b) => { b = Has(n) ? bodies[n] : null; return Has(n); };
                 LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
                 GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
@@ -176,6 +178,7 @@ namespace Parsek.Tests.LoopRules
         {
             ReaimPlaybackResolver.BodyLookupForTesting = priorReaim;
             ParsekFlight.PlaybackBodiesForTesting = priorPlayback;
+            ParsekFlight.PlaybackBodyRotationForTesting = priorRotation;
             LiveVesselSnapshot.BodyResolverForTesting = priorByName;
             LiveVesselSnapshot.BodyNameResolverForTesting = priorNameByIndex;
             LiveVesselSnapshot.BodyIndexResolverForTesting = priorIndex;

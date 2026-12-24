@@ -433,6 +433,9 @@ namespace Parsek
         // FlightGlobals cannot initialize under xUnit; a test hands in the bodies instead.
         internal static List<CelestialBody> PlaybackBodiesForTesting;
 
+        /// <summary>Test seam: how a body of <see cref="PlaybackBodiesForTesting"/>, which has no transform, stands now.</summary>
+        internal static Func<CelestialBody, Quaternion> PlaybackBodyRotationForTesting;
+
         /// <summary>The bodies a ghost placement reads.</summary>
         internal static List<CelestialBody> PlaybackBodies()
         {
