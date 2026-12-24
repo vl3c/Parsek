@@ -54,7 +54,6 @@
   "Parsek.PartStateSeeder::EmitEngineSeedEvents -> Info+Verbose(arg 3)",
   "Parsek.PartStateSeeder::EmitEngineShutdownSentinel -> Verbose(arg 5)",
   "Parsek.PartStateSeeder::EmitHeatSeedEvents -> Verbose(arg 3)",
-  "Parsek.PartStateSeeder::EmitPromotionStateEvents -> Info+Verbose(arg 7)",
   "Parsek.PartStateSeeder::EmitRcsSeedEvents -> Verbose(arg 3)",
   "Parsek.PartStateSeeder::SeedAnimateGeneric -> Verbose(arg 3)",
   "Parsek.PartStateSeeder::SeedAnimateHeat -> Verbose(arg 2)",
@@ -65,6 +64,7 @@
   "Parsek.PartStateSeeder::SeedEngines -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedEvaState -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedFairings -> Verbose(arg 2)",
+  "Parsek.PartStateSeeder::SeedFurtherDeployables -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedGear -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedJettisons -> Verbose(arg 3)",
   "Parsek.PartStateSeeder::SeedLadders -> Verbose(arg 2)",
@@ -74,6 +74,7 @@
   "Parsek.PartStateSeeder::SeedRcs -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedRealChuteCanopies -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedWheelDamage -> Verbose(arg 2)",
+  "Parsek.PartStateSeeder::StampSurfaceDeflection -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::StampSurfaceDeflections -> Verbose(arg 2)",
   "Parsek.PlaybackEntryFailurePause::LogFailure -> Warn+WarnRateLimited(arg 0)",
   "Parsek.Rendering.SmoothingPipeline::RegisterDedupKeyOnce -> Info(arg 5)",
@@ -84,8 +85,8 @@
  "generator": "scripts/arch/logtags.py",
  "nonLiteral": {
   "byKind": {
-   "call": 208,
-   "other": 29
+   "call": 209,
+   "other": 32
   },
   "byMethod": {
    "Parsek.FlightRecorder::LogReFlyOrbitSegmentVelocityNonFinite": 1,
@@ -104,6 +105,7 @@
    "Parsek.PartStatePoller::PollConverters": 2,
    "Parsek.PartStatePoller::PollDeployables": 3,
    "Parsek.PartStatePoller::PollFairings": 2,
+   "Parsek.PartStatePoller::PollFurtherDeployables": 1,
    "Parsek.PartStatePoller::PollGear": 1,
    "Parsek.PartStatePoller::PollJettisons": 2,
    "Parsek.PartStatePoller::PollLadders": 2,
@@ -113,11 +115,13 @@
    "Parsek.PartStatePoller::PollRobotArmScanners": 2,
    "Parsek.PartStatePoller::PollRobotics": 4,
    "Parsek.PartStatePoller::PollWheelDamage": 1,
-   "Parsek.PartStateSeeder::<EmitEvaStateSeedEvents>g__Emit|26_0": 1,
-   "Parsek.PartStateSeeder::<EmitOpenBurstStops>g__Emit|42_0": 1,
+   "Parsek.PartStateSeeder::<EmitEvaStateSeedEvents>g__Emit|31_0": 1,
+   "Parsek.PartStateSeeder::<EmitOpenBurstStops>g__Emit|47_0": 1,
+   "Parsek.PartStateSeeder::<EmitPromotionStateEvents>b__0": 1,
    "Parsek.PartStateSeeder::<EmitSeedEvents>g__EmitDeployableFromUlongSet|2": 1,
    "Parsek.PartStateSeeder::<EmitSeedEvents>g__EmitFromUintSet|1": 1,
    "Parsek.PartStateSeeder::EmitOpenBurstStops": 1,
+   "Parsek.PartStateSeeder::EmitPromotionStateEvents": 2,
    "Parsek.PartStateSeeder::EmitSeedEvents": 9,
    "Parsek.Patches.VesselCycleReFlySwitchPatch::RunCycle": 1,
    "Parsek.TestCommands.PartParityAirContext::AdvanceCase": 4,
@@ -1747,15 +1751,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 255,
+    "VERBOSE": 256,
     "WARN": 24
    },
    "modules": {
-    "Ghost": 284,
+    "Ghost": 285,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 286
+   "sites": 287
   },
   "GhostWarpFx": {
    "levels": {
@@ -2563,13 +2567,13 @@
   "Optimizer": {
    "levels": {
     "INFO": 12,
-    "VERBOSE": 71,
+    "VERBOSE": 72,
     "WARN": 11
    },
    "modules": {
-    "Recording": 94
+    "Recording": 95
    },
-   "sites": 94
+   "sites": 95
   },
   "OrbitClearance": {
    "levels": {
@@ -2593,16 +2597,16 @@
   "PartParity": {
    "helperSites": 11,
    "levels": {
-    "INFO": 34,
+    "INFO": 35,
     "VERBOSE": 12,
     "WARN": 25,
     "mixed": 9
    },
    "modules": {
     "InGameTests": 6,
-    "TestCommands": 74
+    "TestCommands": 75
    },
-   "sites": 80
+   "sites": 81
   },
   "PartPurchasePatch": {
    "levels": {
@@ -3104,21 +3108,21 @@
    "sites": 7
   },
   "Recorder": {
-   "helperSites": 10,
+   "helperSites": 9,
    "levels": {
     "ERROR": 4,
     "INFO": 75,
     "VERBOSE": 161,
     "WARN": 33,
-    "mixed": 9
+    "mixed": 8
    },
    "modules": {
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 258
+    "Recording": 257
    },
-   "sites": 282
+   "sites": 281
   },
   "Recording": {
    "levels": {
@@ -4092,16 +4096,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 503,
+    "INFO": 504,
     "VERBOSE": 236,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 946,
+    "InGameTests": 947,
     "TestCommands": 1
    },
-   "sites": 947
+   "sites": 948
   },
   "TestSub": {
    "levels": {
@@ -4416,9 +4420,9 @@
   }
  },
  "totals": {
-  "forwarders": 80,
-  "nonLiteralSites": 237,
-  "sites": 13142,
+  "forwarders": 81,
+  "nonLiteralSites": 241,
+  "sites": 13145,
   "tags": 376
  }
 }
