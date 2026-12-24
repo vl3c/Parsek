@@ -418,7 +418,7 @@ namespace Parsek.Tests.Race
                     case "RaceCommand":
                         ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark,
                             RaceGate.IsRaceActive, RaceGate.CurrentReason, RaceGate.CurrentLink, RaceSession.Current,
-                            RaceSession.Current.Runtime.ReadStatus(shared))));
+                            RaceSession.Current.Runtime.ReadStatus(shared), ParsekRaceBoot.OwnDisclosure(0))));
                         break;
                     case "MissionMark":
                         ParsekLog.Info(Seam, TestCommandMissionMark.FormatMarkMessage(step.Arg("label"), 12.5));
@@ -587,7 +587,7 @@ namespace Parsek.Tests.Race
             var game = new Game19();
             Start(game, plan);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildStatusPayload(true, true, RaceGate.CurrentReason,
-                RaceGate.CurrentLink, RaceSession.Current, RaceSession.Current.Runtime.ReadStatus(shared))));
+                RaceGate.CurrentLink, RaceSession.Current, RaceSession.Current.Runtime.ReadStatus(shared), ParsekRaceBoot.OwnDisclosure(0))));
             ToMenu(game);
             Enter(game, RunSave);
             var module = new ParsekRaceScenario();
