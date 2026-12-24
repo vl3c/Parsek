@@ -100,7 +100,7 @@ namespace Parsek
                 return false;
             using (ParsekLog.SuppressScope())
             {
-                SpanLoopFrame now = FrameAt(unit, ut);
+                SpanLoopFrame now = ComputeUnitLoopFrame(unit, ut);
                 if (!now.Resolved)
                     return false;
                 long cycle = now.CycleIndex;
@@ -136,9 +136,8 @@ namespace Parsek
 
         private static double RunLaunchUT(in LoopUnit unit, double ut, long cycle)
         {
-            if (unit.RelaunchSchedule != null)
-                return unit.RelaunchSchedule.TryResolveActiveLaunch(ut, out double launchUT, out _)
-                    ? launchUT : double.NaN;
+            if (unit.Launches.IsListed)
+                return unit.Launches.TryGetActive(ut, out long launch) ? unit.Launches.LaunchUT(launch) : double.NaN;
             return unit.LaunchUTForCycle(cycle);
         }
 
@@ -148,7 +147,7 @@ namespace Parsek
         {
             double step = Math.Max(1.0, PlayedSpanSeconds(unit));
             double lo = ut, hi = ut + step;
-            for (int i = 0; !IsPastRun(FrameAt(unit, hi), cycle); i++)
+            for (int i = 0; !IsPastRun(ComputeUnitLoopFrame(unit, hi), cycle); i++)
             {
                 if (i >= 32)
                 {
@@ -164,7 +163,7 @@ namespace Parsek
                 double mid = lo + (hi - lo) * 0.5;
                 if (mid <= lo || mid >= hi)
                     break;
-                if (IsPastRun(FrameAt(unit, mid), cycle))
+                if (IsPastRun(ComputeUnitLoopFrame(unit, mid), cycle))
                     hi = mid;
                 else
                     lo = mid;
@@ -175,14 +174,5 @@ namespace Parsek
 
         private static bool IsPastRun(in SpanLoopFrame frame, long cycle)
             => frame.Resolved && (frame.CycleIndex > cycle || frame.IsInInterCycleTail);
-
-        private static SpanLoopFrame FrameAt(in LoopUnit unit, double ut)
-            => ComputeSpanLoopFrame(
-                ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
     }
 }

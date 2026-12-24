@@ -22,14 +22,15 @@ namespace Parsek.Logistics
         /// builder stays Unity-free and byte-deterministic.
         /// </summary>
         internal static string BuildNxCellTooltip(
-            bool windowedBasis, int multiplier, string basisLabel, string formattedTransit)
+            bool windowedBasis, int multiplier, string basisLabel, string formattedTransit, string runGap = null)
         {
             if (windowedBasis)
             {
                 return string.Format(CultureInfo.InvariantCulture,
-                    "Runs {0} {1}. The route delivers on the launch windows it flies; use -/+ to deliver every Nth window.",
+                    "Runs {0} {1}{2}. The route delivers on the launch windows it flies; use -/+ to deliver every Nth window.",
                     RouteWindowBasisPresentation.FormatWindowedCadence(multiplier),
-                    basisLabel ?? string.Empty);
+                    basisLabel ?? string.Empty,
+                    string.IsNullOrEmpty(runGap) ? string.Empty : ", " + runGap);
             }
 
             // "N" binds the arithmetic to the "Nx" cell the player is hovering - it is

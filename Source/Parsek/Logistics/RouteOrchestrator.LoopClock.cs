@@ -265,8 +265,41 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// The time between two runs of a running route, on the average and at the longest
+        /// (<see cref="LaunchTimings.TryGetGaps"/>). It resolves no launch of its own, so a look at the
+        /// route's row never settles a launch early. False for a route that is not running. Read-only.
+        /// </summary>
+        internal static bool TryGetRunGaps(Route route, double nowUT, out double typicalSeconds, out double longestSeconds)
+        {
+            typicalSeconds = longestSeconds = double.NaN;
+            if (route == null || !RouteStatusPolicy.GhostDriving(route.Status))
+                return false;
+            GhostPlaybackLogic.LoopUnit? unit = ResolveLoopUnit(route, nowUT);
+            return unit.HasValue
+                && TryGetRunGaps(unit.Value, route.CadenceMultiplier, out typicalSeconds, out longestSeconds);
+        }
+
+        /// <summary>The same for a route with multiplier <paramref name="cadenceMultiplier"/> on
+        /// <paramref name="unit"/>: a multiplier the launches do not hold yet
+        /// (<see cref="RouteLoopClock.ResolveResidualCadence"/>) skips windows. NaN when false. Pure.</summary>
+        internal static bool TryGetRunGaps(
+            in GhostPlaybackLogic.LoopUnit unit, int cadenceMultiplier, out double typicalSeconds, out double longestSeconds)
+        {
+            if (!unit.Launches.TryGetGaps(out typicalSeconds, out longestSeconds))
+            {
+                typicalSeconds = longestSeconds = double.NaN;
+                return false;
+            }
+            int every = Math.Max(1, RouteLoopClock.ResolveResidualCadence(
+                RouteLoopClock.DeriveWindowBasis(unit), cadenceMultiplier));
+            typicalSeconds *= every;
+            longestSeconds *= every;
+            return true;
+        }
+
+        /// <summary>
         /// The seconds from the next launch to its dock: the route's run length plus the
-        /// extra (or minus the dropped) coast laps the station ladder announced for that launch,
+        /// extra (or minus the dropped) coast laps of that launch,
         /// or plus the time a re-aimed ship launches before its window (it waits that time out
         /// on the way, so the dock keeps its date). The plain run length for every other route and
         /// before a launch is scheduled. Read-only.
@@ -284,11 +317,7 @@ namespace Parsek.Logistics
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
                 && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out _, out _, out double earlySeconds))
                 return route.RunSeconds + earlySeconds;
-            MissionRelaunchSchedule schedule = unit?.RelaunchSchedule;
-            return schedule != null && schedule.IsStationLadder
-                && schedule.TryGetLadderLaunchAfter(nowUT, out LadderLaunch next)
-                ? route.RunSeconds + schedule.LadderExtraSeconds(next.Cycle)
-                : route.RunSeconds;
+            return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
 
         /// <summary>

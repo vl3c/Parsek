@@ -194,7 +194,7 @@ namespace Parsek
                 OnConic = IsOnConic(placed, standIn, GhostMapPresence.IsIconSuppressed(pid),
                     ReadLineActive(v.orbitRenderer) == "True", fadedOut),
                 Reaimed = inUnit && unit.IsReaim,
-                Segments = rec.OrbitSegments,
+                Segments = inUnit ? GhostPlaybackLogic.AimedOrRecordedSegments(unit, rec, currentUT) : rec.OrbitSegments,
             };
             SeamCrossings.Observe(inUnit && !GhostMapPresence.TryGetOverlapCycleForPid(pid, out int _, out long _)
                 ? SeamCrossingTracker.OnStandingClock(sample, unit, currentUT) : sample, seamCrossingScratch);

@@ -199,9 +199,8 @@ namespace Parsek
                         // Copies of a fall drawn per launch, before an edit took those cycles away.
                         DropUndrivenFallCopies(i, traj, f, ctx);
 
-                        // Pass parentUnit.RelaunchSchedule so ride-along debris rides its scheduled
-                        // parent's non-uniform launches (NOT the debris's own); null for a non-scheduled
-                        // parent keeps the uniform path. With a scheduled parent (or any unit whose
+                        // The parent's unit, so ride-along debris rides its parent's launches (NOT
+                        // the debris's own). With a scheduled parent (or any unit whose
                         // CadenceSeconds > span) the parked inter-cycle tail DOES engage between
                         // launches, so we MUST consume isInInterCycleTail and hide the debris during the
                         // gap (otherwise debris whose own end is at/after the parent's spanEnd would
@@ -230,7 +229,7 @@ namespace Parsek
                             state = null;
                             ghostActive = false;
                         }
-                        if (parentUnit.RelaunchSchedule == null)
+                        if (!parentUnit.Launches.IsListed)
                             launchCutUnit = parentUnit;
                         landingRiderBody = GhostPlaybackLogic.ResolveLandingTurnRiderBody(
                             parentUnit.ArrivalTurnSource, traj.RecordingId, parentCycle);

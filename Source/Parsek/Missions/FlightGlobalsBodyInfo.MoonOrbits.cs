@@ -11,7 +11,7 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static StationLiveOrbit ReadBodyOrbitCore(CelestialBody body)
+        internal static StationLiveOrbit ReadBodyOrbitCore(CelestialBody body)
         {
             var live = new StationLiveOrbit { Packed = true };
             ReadOrbitInto(body.orbit, ref live);

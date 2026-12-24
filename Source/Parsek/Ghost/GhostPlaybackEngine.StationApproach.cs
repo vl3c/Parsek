@@ -262,16 +262,12 @@ namespace Parsek
             };
             if (plan == null)
                 return none;
-            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            if (schedule == null
-                || !schedule.TryResolveActiveLaunch(currentUT, out double activeLaunchUT, out long cycleIndex)
-                || !(plan.IsLaterDock
-                    ? schedule.TryGetLaterStationLeftoverSeconds(cycleIndex, out double leftover)
-                    : schedule.TryGetStationLeftoverSeconds(cycleIndex, out leftover)))
+            if (!unit.Launches.TryGetActiveStationLeftover(
+                    currentUT, plan.IsLaterDock, out long launch, out double leftover))
                 return none;
-            launchUT = activeLaunchUT;
+            launchUT = unit.Launches.LaunchUT(launch);
             GhostPlaybackLogic.LoopApproachTimeline timeline = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
-                schedule, cycleIndex, currentUT, activeLaunchUT, unit.SpanStartUT, unit.SpanEndUT, spanLoopUT,
+                unit.Launches, currentUT, unit.SpanStartUT, unit.SpanEndUT, spanLoopUT,
                 GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, currentUT, spanLoopUT));
             return GhostPlaybackLogic.ComputeStationApproachFrame(plan, spanLoopUT, leftover, timeline);
         }
@@ -291,9 +287,9 @@ namespace Parsek
             in GhostPlaybackLogic.LoopUnit unit, int memberIndex, double currentUT = double.NaN)
         {
             LoopStationApproachPlan plan = unit.StationApproachOf(memberIndex);
-            if (plan == null || unit.RelaunchSchedule == null
+            if (plan == null
                 || !GhostPlaybackLogic.LaunchMeetsStation(unit, plan, currentUT)
-                || !unit.RelaunchSchedule.TryGetLadderStartStation(
+                || !unit.Launches.TryGetStartStation(
                     out uint pid, out double bias, out double period))
                 return default(StartStationPhase);
             return new StartStationPhase(pid, bias, period);

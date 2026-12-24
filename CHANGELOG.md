@@ -36,8 +36,8 @@ Not released yet.
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **Loops and routes from a moon to another planet leave with that moon** and meet the station,
   base or moon at the end. (REAIM-MOON-LAUNCH)
-- **Loops and routes to the Mun, or home from it, launch about once a day,** when the Mun stands
-  over the launch site as recorded: the whole path turns to where the Mun is now. (MOON-TURN)
+- **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
+  launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
@@ -594,6 +594,10 @@ Not released yet.
   (ROUTE-TWO-DROPS-REFUSED)
 - **The countdown of a supply route to another planet now ends when its ship really lifts off,**
   up to about 6 hours before the launch window. (ROUTE-REAIM-COUNTDOWN-LATE)
+- **Create Route and Trim now show how often the route will run,** for example "Runs about every
+  2y 57d", and say when it sometimes waits much longer. (ROUTE-TIME-BETWEEN-RUNS)
+- **The arrival date of a supply run now counts the laps it adds or leaves out on the way** to meet
+  its launch window. (ROUTE-ARRIVAL-LEFT-OUT-LAPS)
 - **When a route is changed while its ship is drawn docked at a middle stop,** station parts hidden
   for the old route show again if the new one draws them. (ROUTES-FINISH-1-0-6)
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
