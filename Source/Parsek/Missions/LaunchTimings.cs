@@ -118,6 +118,14 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>By how much time launch <paramref name="launch"/> misses the station it is timed to. False
+        /// when it meets none, and for a launch that plays its coasts for longer or shorter than recorded.</summary>
+        internal virtual bool TryGetStationLeftover(long launch, out double leftoverSeconds)
+        {
+            leftoverSeconds = double.NaN;
+            return false;
+        }
+
         /// <summary>The real station the launches start from, with where the recording had it on its orbit
         /// (<c>MissionRelaunchSchedule.TryGetLadderStartStation</c>), as read for a ship that flies to its
         /// dock at <paramref name="dockUT"/> (NaN: the first). False without one.</summary>
@@ -297,6 +305,13 @@ namespace Parsek
                 && (laterDock
                     ? schedule.TryGetLaterStationLeftoverSeconds(launch, out leftoverSeconds)
                     : schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds));
+        }
+
+        internal override bool TryGetStationLeftover(long launch, out double leftoverSeconds)
+        {
+            leftoverSeconds = double.NaN;
+            return !schedule.LaunchRetimesCoast(launch)
+                && schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds);
         }
 
         internal override bool TryGetStartStation(

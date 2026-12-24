@@ -616,6 +616,7 @@ namespace Parsek
                             $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
                             (approachReason ?? "?"));
                 }
+                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo);
                 stationApproach = AddLaterApproach(
                     stationApproach, launch.LaterDockLock, mission, tree, memberWindowByIndex, committed);
                 if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)

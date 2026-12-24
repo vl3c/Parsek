@@ -90,8 +90,8 @@ namespace Parsek
                 return unit.PathOf(windowIndex)?.OrbitsOf(committedIndex, recorded) ?? recorded;
             }
             if (GhostPlaybackLogic.TryGetAimedLaunch(
-                    unit, liveCurrentUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out long aimedCycle)
-                && moon.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out List<OrbitSegment> aimed, out _))
+                    unit, liveCurrentUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out long aimedCycle)
+                && aim.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out List<OrbitSegment> aimed, out _))
             {
                 windowIndex = aimedCycle;
                 return aimed;

@@ -191,8 +191,8 @@ namespace Parsek.Display
             if (!loopUnits.TryGetUnitForMember(recordingIndex, out GhostPlaybackLogic.LoopUnit unit))
                 return false;
             if (GhostPlaybackLogic.TryGetAimedLaunch(
-                    unit, currentUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out _)
-                && moon.TryGetAimedSegments(
+                    unit, currentUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
+                && aim.TryGetAimedSegments(
                     rec.RecordingId, rec.OrbitSegments, offsetSeconds, out _, out List<OrbitSegment> coasts))
             {
                 filter.Coasts = coasts;

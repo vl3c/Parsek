@@ -50,7 +50,7 @@ namespace Parsek
         /// <paramref name="coasts"/>, the aimed ones alone. False when none of its orbits is aimed again.
         /// <paramref name="recorded"/> may be the answer itself. Pure.
         /// </summary>
-        internal bool TryGetAimedSegments(
+        public bool TryGetAimedSegments(
             string recordingId, List<OrbitSegment> recorded, double offsetSeconds,
             out List<OrbitSegment> segments, out List<OrbitSegment> coasts)
         {
@@ -61,7 +61,7 @@ namespace Parsek
         }
 
         /// <summary><paramref name="recorded"/> as that flight draws it, or itself. Pure.</summary>
-        internal IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds)
+        public IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds)
         {
             AimedSurface surface = recorded == null ? null
                 : SurfaceOf(recorded.RecordingId, recorded.OrbitSegments, offsetSeconds);
