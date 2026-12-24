@@ -117,12 +117,16 @@ namespace Parsek
         /// than recorded, where every second of the wait asks for <paramref name="turnRate"/> more of it.
         /// Between 0 and one lap, seen from what turns at that rate. Pure.
         /// </summary>
-        internal double SecondsFor(double turnAtZeroRadians, double turnRate)
+        internal double SecondsFor(double turnAtZeroRadians, double turnRate) => SecondsFor(turnAtZeroRadians, turnRate, 0);
+
+        // The same with so many laps more.
+        private double SecondsFor(double turnAtZeroRadians, double turnRate, int moreLaps)
         {
             double rate = Rate - turnRate;
             double ahead = turnAtZeroRadians * Math.Sign(rate) % TwoPi;
             if (ahead < 0.0)
                 ahead += TwoPi;
+            ahead += moreLaps * TwoPi;
             double seconds = ahead / Math.Abs(rate);
             // The way over the pole side of a tilted lap is not quite the way round the axis: settle on it.
             for (int i = 0; i < Steps; i++)
@@ -148,8 +152,49 @@ namespace Parsek
             return around - part + (part > Math.PI ? TwoPi - arc : arc);
         }
 
-        /// <summary>The longest wait <see cref="SecondsFor"/> gives, but for the last of a tilt. Pure.</summary>
-        internal double MostSeconds(double turnRate) => TwoPi / Math.Abs(Rate - turnRate);
+        /// <summary>
+        /// The shortest wait of <see cref="SecondsFor(double, double)"/> that a circle near the recorded orbit flies. About half a
+        /// lap round the axis a tilted orbit has no such circle; what the wait asks for changes with every lap, so the
+        /// ship then goes round a few times more. <paramref name="wait"/> is null when it need not wait. Pure.
+        /// </summary>
+        internal bool TryWaitOutTurn(double turnAtZeroRadians, double turnRate, double leastSeconds, out double turnRadians, out LadderCircling wait)
+        {
+            wait = null;
+            turnRadians = turnAtZeroRadians;
+            int most = MostMoreLaps(turnRate);
+            for (int more = 0; more <= most; more++)
+            {
+                double seconds = SecondsFor(turnAtZeroRadians, turnRate, more);
+                turnRadians = turnAtZeroRadians + turnRate * seconds;
+                if (seconds < leastSeconds || TryMake(seconds, turnRadians, out wait))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The longest wait <see cref="TryWaitOutTurn"/> gives. Without a bound near the height at which the ship
+        /// stands above one place. Pure.</summary>
+        internal double MostSeconds(double turnRate)
+            => ((MostMoreLaps(turnRate) + 1) * TwoPi + 4.0 * Tilt) / Math.Abs(Rate - turnRate);
+
+        /// <summary>A lap of the circle, seconds.</summary>
+        internal double LapSeconds => TwoPi / Math.Abs(Rate);
+
+        private double Tilt => Math.Acos(Math.Min(1.0, Math.Abs(normal.z)));
+
+        // Turned by t, a plane tilted by i stands 2 i sin(t/2) off itself, and the circle through both places leaves the
+        // recorded path at i / cos(t/2) at the most: too much within `refused` of half a turn. Each lap more moves the
+        // turn on by what the ground turns in it.
+        private int MostMoreLaps(double turnRate)
+        {
+            double speedStep = (velocity - Vector3d.Cross(normal, place).normalized * Math.Sqrt(gravParameter / place.magnitude)).magnitude
+                / velocity.magnitude;
+            double left = Math.Sqrt(Math.Max(0.0, MaxSpeedStep * MaxSpeedStep - speedStep * speedStep));
+            double refused = 2.0 * Math.Asin(Math.Min(1.0, Tilt / left));
+            double perLap = TwoPi * Math.Abs(turnRate / (Rate - turnRate));
+            double laps = Math.Ceiling(2.0 * refused / perLap);
+            return laps < int.MaxValue ? (int)laps : int.MaxValue - 1;
+        }
 
         /// <summary>
         /// The wait of <paramref name="seconds"/> that takes the ship to its place turned by

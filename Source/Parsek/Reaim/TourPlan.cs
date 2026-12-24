@@ -226,7 +226,7 @@ namespace Parsek.Reaim
             IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason,
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null,
-            IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool> alone = null,
+            IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool, bool> alone = null,
             Func<string, double, bool> leftThere = null)
         {
             var segments = new List<OrbitSegment>();
@@ -526,7 +526,7 @@ namespace Parsek.Reaim
         // moon stay as recorded: the moon would carry the ship off to another place to leave it from.
         private static TourStay StayIn(TourPiece piece, List<OrbitSegment> run,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches,
-            IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool> alone, ITourBodies bodies)
+            IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone, ITourBodies bodies)
         {
             if (!piece.HasEntry || !piece.HasExit)
                 return null;
@@ -543,7 +543,7 @@ namespace Parsek.Reaim
             foreach (ReaimLoiterCompressor.LoiterRun laps in ReaimLoiterCompressor.DetectRuns(run, n => bodies.Find(n)?.Mu ?? double.NaN))
             {
                 double end = laps.StartUT + laps.WholeRevs * laps.PeriodSeconds;
-                if (laps.BodyName != piece.Planet || !(end - laps.StartUT > longest) || !(laps.StartUT > piece.EntryUT) || !alone(laps.StartUT, end))
+                if (laps.BodyName != piece.Planet || !(end - laps.StartUT > longest) || !(laps.StartUT > piece.EntryUT) || !alone(laps.StartUT, end, true))
                     continue;
                 bool before = false, after = false;
                 for (int i = 0; groundTouches != null && i < groundTouches.Count; i++)
@@ -649,7 +649,7 @@ namespace Parsek.Reaim
         // its planet before and stood nowhere since. Null without one, and where another ship flies there with it.
         private static LowOrbitWait LowOrbitBeforeTheMoon(TourPiece piece, List<OrbitSegment> run,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
-            Func<double, double, bool> alone, ITourBodies bodies)
+            Func<double, double, bool, bool> alone, ITourBodies bodies)
         {
             int moon = run.FindIndex(s => s.bodyName != piece.Planet);
             int low = run.FindLastIndex(moon - 1, s => LowOrbitWait.IsRound(s) && LowOrbitWait.IsLevel(s));
@@ -668,9 +668,17 @@ namespace Parsek.Reaim
             for (int i = 0; moonsMetByOthers != null && i < moonsMetByOthers.Count; i++)
                 if (moonsMetByOthers[i].Value <= leaves)
                     return null;
-            return stood && Math.Abs(bodies.Find(piece.Planet).DaySeconds) > 0.0 && alone(leaves - AloneSeconds, leaves + AloneSeconds)
-                ? LowOrbitWait.AtTheEndOf(run[low], 0u, bodies.Find(piece.Planet).Mu) : null;
+            // What stands on the ground counts here: after the wait it would be turned off its place with the way out.
+            TourBody planet = bodies.Find(piece.Planet);
+            if (!stood || !(Math.Abs(planet.DaySeconds) > 0.0) || !alone(leaves - AloneSeconds, leaves + AloneSeconds, false))
+                return null;
+            LowOrbitWait wait = LowOrbitWait.AtTheEndOf(run[low], 0u, planet.Mu);
+            return wait != null && wait.MostSeconds(2.0 * Math.PI / planet.DaySeconds) <= MostLapsInLowOrbit * wait.LapSeconds ? wait : null;
         }
+
+        // High up the ship hardly moves over the ground, and the place it waits for takes days to come: then the days of
+        // the launch site decide, as without a low orbit.
+        private const double MostLapsInLowOrbit = 12.0;
 
         private const double AloneSeconds = 1.0;
 

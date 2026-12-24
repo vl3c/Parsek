@@ -101,7 +101,7 @@ namespace Parsek
             List<KeyValuePair<string, double>> moons = MoonsOf(others, committed, windows, known);
             List<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = StandsOf(line, committed, windows);
             TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands,
-                (from, until) => IsAlone(line, committed, windows, from, until),
+                (from, until, maySomethingStand) => IsAlone(line, committed, windows, from, until, maySomethingStand),
                 (planet, from) => StaysAt(planet, from, others, committed, windows, known));
             if (plan == null)
                 return null;
@@ -368,7 +368,7 @@ namespace Parsek
                 happens.Sort();
                 double from = 0.0, until = 0.0;
                 for (int i = 1; i < happens.Count; i++)
-                    if (happens[i] - happens[i - 1] > until - from && IsAlone(line, committed, windows, happens[i - 1], happens[i]))
+                    if (happens[i] - happens[i - 1] > until - from && IsAlone(line, committed, windows, happens[i - 1], happens[i], true))
                     {
                         from = happens[i - 1];
                         until = happens[i];
@@ -393,10 +393,10 @@ namespace Parsek
 
         private const double StandMeetsSeconds = 1.0;
 
-        // Nothing of the mission but the ship itself is flown between two times. What stands on the ground then does not
+        // Nothing of the mission but the ship itself is flown between two times. What stands on the ground then need not
         // count: it stays there however long that is.
         private static bool IsAlone(List<Leg> line, IReadOnlyList<Recording> committed,
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, double fromUT, double untilUT)
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, double fromUT, double untilUT, bool maySomethingStand)
         {
             foreach (int index in windows.Keys)
             {
@@ -409,7 +409,7 @@ namespace Parsek
                     continue;
                 double stood = from;
                 foreach (TrackSection section in committed[index].TrackSections ?? new List<TrackSection>())
-                    if (section.environment == SegmentEnvironment.SurfaceStationary && section.startUT <= stood + StandMeetsSeconds)
+                    if (maySomethingStand && section.environment == SegmentEnvironment.SurfaceStationary && section.startUT <= stood + StandMeetsSeconds)
                         stood = Math.Max(stood, section.endUT);
                 if (stood < until)
                     return false;

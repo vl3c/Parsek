@@ -99,6 +99,8 @@ from the length of each piece.
    and has one launch for every window, the best one; not when it ends at a moon whose ground and place have to
    fit apart (`TourPlan.OneTimeSuitsTheArrival`). One moon that is all its piece has to meet is met exactly like a ground
    (`TourSearch.IsItsOnlyTie`); its orbit may be stretched, for the turn only asks where it stands seen from the planet.
+   A tilted low orbit has no smooth circle for a wait of about half a lap: the ship then goes round a few laps more, as
+   the ground turns on with each (`LowOrbitWait.TryWaitOutTurn`), so no launch is lost for it.
    A flight with no arc to aim (past the Mun and out round the Sun) goes from one day at which its ground is right to the
    next until its moons fit too.
 4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;

@@ -555,10 +555,10 @@ namespace Parsek.Reaim
                 return true;
             double ground = 2.0 * Math.PI / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds;
             double behind = GroundLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]) * Math.PI / 180.0;
-            double seconds = Plan.LowOrbit.SecondsFor(behind, ground), further = behind + ground * seconds;
-            aim.LowOrbitDeg = further * 180.0 / Math.PI;
             // A launch at the very time needs none.
-            return seconds < StayRoundsSeconds || Plan.LowOrbit.TryMake(seconds, further, out aim.LowOrbit);
+            bool waits = Plan.LowOrbit.TryWaitOutTurn(behind, ground, StayRoundsSeconds, out double further, out aim.LowOrbit);
+            aim.LowOrbitDeg = further * 180.0 / Math.PI;
+            return waits;
         }
 
         /// <summary>The longest such wait, 0 without one.</summary>
