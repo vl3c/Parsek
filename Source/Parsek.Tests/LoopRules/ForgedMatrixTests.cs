@@ -209,6 +209,23 @@ namespace Parsek.Tests.LoopRules
         [MemberData(nameof(Keys))]
         public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Check(AllRows.Single(r => r.Key == key));
 
+        // A loop never shows its ship again after a dock, so its rows cannot say where a later landing is. This one shows it: the
+        // laps added in the parking orbit to meet the station (4, 2, 0, 4 and 2 of them) turn the landing with them.
+        private static readonly MatrixRow AfterTheDock = new MatrixRow
+        {
+            Situation = Situations.GroundToStation, Mode = Loop, Name = "kerbin-ground-orbit-station-landing, shown after the dock",
+            Load = w =>
+            {
+                LoopFlight f = ForgedFlights.Play(w, "kerbin-ground-orbit-station-landing", false);
+                for (LoopStationApproachPlan p = f.Unit.StationApproach; p != null; p = p.Next)
+                    p.HiddenAfterDockMembers = new int[0];
+                return f;
+            },
+        }.Gap(MovedLanding, Ground(1.08e6)).Gap(S2, Dock(81.5), Parts(17.8)).Gap(Leaving, Jump(38600));
+
+        [Fact]
+        public void ALandingAfterADockWithAddedLaps_IsBesideItsPlace() => Check(AfterTheDock);
+
         // catches: a forged flight that no row holds to the rules.
         [Fact]
         public void EveryForgedFlight_HasARowAsALoopAndAsARoute()
