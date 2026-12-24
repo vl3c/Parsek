@@ -82,6 +82,16 @@ namespace Parsek.Logistics
                     $"part={unknownPart.ToString(CultureInfo.InvariantCulture)}");
                 return null;
             }
+            // The stay ended for the endpoint when its own body left: what is let go here is a piece
+            // the ship took off it, and cargo in that piece never reached the endpoint.
+            if (missing.Overlaps(window.EndpointPartPersistentIds)
+                && !HoldsPart(undockSnapshots, window.EndpointRootPartUId))
+            {
+                ParsekLog.Info(Tag,
+                    $"Route window of a split stay stays open: the other vessel's root part is in neither half {where} " +
+                    $"root={window.EndpointRootPartUId.ToString(CultureInfo.InvariantCulture)}");
+                return null;
+            }
             if (!RouteProofCapture.CompleteRouteConnectionWindow(window, undockUT, undockSnapshots, departed, missing))
                 return null;
             carrier.MarkFilesDirty();
@@ -233,6 +243,23 @@ namespace Parsek.Logistics
                 return false;
             }
             return true;
+        }
+
+        // False too when the part's launch-unique id (its flightID) was not read at the dock.
+        private static bool HoldsPart(ConfigNode[] snapshots, uint flightId)
+        {
+            if (flightId == 0u)
+                return false;
+            string uid = flightId.ToString(CultureInfo.InvariantCulture);
+            foreach (ConfigNode snapshot in snapshots)
+            {
+                foreach (ConfigNode part in snapshot?.GetNodes("PART") ?? Array.Empty<ConfigNode>())
+                {
+                    if (string.Equals(part.GetValue("uid"), uid, StringComparison.Ordinal))
+                        return true;
+                }
+            }
+            return false;
         }
 
         // The parts of the snapshot that are in wanted, taken out of wanted; null when none.

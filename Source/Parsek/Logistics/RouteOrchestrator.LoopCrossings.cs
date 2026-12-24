@@ -750,8 +750,10 @@ namespace Parsek.Logistics
         /// stop's) converts through <see cref="RouteLoopClock.ConvertCursorBetweenClocks"/>, the
         /// window modulo anchor resets (as the basis rebase does, so the next owed window adopts
         /// it), and the unit's clock is stamped: one Info line. A window the new clock no longer
-        /// flies is neither owed nor delivered; a cycle half-fired on the old clock resumes under
-        /// its own cycle id at the next flown window. Same cadence: only the stamp is kept in step.
+        /// flies is neither owed nor delivered, nor is one a shorter cadence would have flown since
+        /// the last delivery (<see cref="RouteLoopClock.OldestCursorAfterClockChange"/>); a cycle
+        /// half-fired on the old clock resumes under its own cycle id at the next flown window.
+        /// Same cadence: only the stamp is kept in step.
         /// Idempotent: a second call finds the stamp equal and changes nothing. Returns true when
         /// the cursors were converted.
         /// </summary>
@@ -836,8 +838,18 @@ namespace Parsek.Logistics
             long prevObserved = route.LastObservedLoopCycleIndex;
             long prevAnchor = route.WindowAnchorCycleIndex;
             int converted = 0;
-            route.LastObservedLoopCycleIndex = RouteLoopClock.ConvertCursorBetweenClocks(
-                route.LastObservedLoopCycleIndex, fromCadence, fromAnchor, toCadence, toAnchor);
+            long newest = !double.IsNaN(currentUT) && !double.IsInfinity(currentUT) && currentUT > 0.0
+                ? NewestPassedCycleDockIndex(route, unit, currentUT, out _) : -1L;
+            double firstDockUT = FirstDockInSpanUT(route, unit);
+            long Convert(long cursor)
+            {
+                long moved = RouteLoopClock.ConvertCursorBetweenClocks(
+                    cursor, fromCadence, fromAnchor, toCadence, toAnchor);
+                return cursor < 0 || moved < 0 || newest < 0 ? moved
+                    : Math.Max(moved, RouteLoopClock.OldestCursorAfterClockChange(
+                        cursor, fromCadence, fromAnchor, unit, firstDockUT, newest, currentUT));
+            }
+            route.LastObservedLoopCycleIndex = Convert(route.LastObservedLoopCycleIndex);
             if (prevObserved >= 0)
                 converted++;
             int stops = route.Stops?.Count ?? 0;
@@ -848,8 +860,7 @@ namespace Parsek.Logistics
                     continue;
                 if (s.LastFiredCycleIndex >= 0)
                     converted++;
-                s.LastFiredCycleIndex = RouteLoopClock.ConvertCursorBetweenClocks(
-                    s.LastFiredCycleIndex, fromCadence, fromAnchor, toCadence, toAnchor);
+                s.LastFiredCycleIndex = Convert(s.LastFiredCycleIndex);
             }
             route.WindowAnchorCycleIndex = -1;
             StampCursorClock(route, unit);
@@ -1149,13 +1160,18 @@ namespace Parsek.Logistics
             inSpan = false;
             if (route == null)
                 return -1L;
+            double firstDockUT = FirstDockInSpanUT(route, unit);
+            if (double.IsNaN(firstDockUT))
+                return -1L;
+            inSpan = true;
+            return RouteLoopClock.DockCycleIndexAt(unit, firstDockUT, ut);
+        }
+
+        // The recorded dock a cycle is owed from; NaN when none lies in the span.
+        private static double FirstDockInSpanUT(Route route, GhostPlaybackLogic.LoopUnit unit)
+        {
             if (route.Stops == null || route.Stops.Count <= 1)
-            {
-                if (!RouteLoopClock.IsDockUTInSpan(unit, route.RecordedDockUT))
-                    return -1L;
-                inSpan = true;
-                return RouteLoopClock.DockCycleIndexAt(unit, route.RecordedDockUT, ut);
-            }
+                return RouteLoopClock.IsDockUTInSpan(unit, route.RecordedDockUT) ? route.RecordedDockUT : double.NaN;
             double firstDockUT = double.PositiveInfinity;
             for (int i = 0; i < route.Stops.Count; i++)
             {
@@ -1164,10 +1180,7 @@ namespace Parsek.Logistics
                     && s.RecordedDockUT < firstDockUT)
                     firstDockUT = s.RecordedDockUT;
             }
-            if (double.IsPositiveInfinity(firstDockUT))
-                return -1L;
-            inSpan = true;
-            return RouteLoopClock.DockCycleIndexAt(unit, firstDockUT, ut);
+            return double.IsPositiveInfinity(firstDockUT) ? double.NaN : firstDockUT;
         }
 
         /// <summary>

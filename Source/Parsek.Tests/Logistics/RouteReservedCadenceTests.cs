@@ -417,6 +417,28 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(1, ClockLines()); // clamped once, never again
         }
 
+        // catches: a stamped route whose clock gets a much shorter cadence (its loop no longer waits
+        // out the attempt a Re-Fly replaced) paid at once for every launch of the new clock since its
+        // last delivery. It owes what the old clock owed, at least the current window.
+        [Theory]
+        [InlineData(1, 1)]  // old clock: cursor 2 delivered, launch 3 on its way
+        [InlineData(4, 3)]  // three launches of the old clock passed their dock in a warp
+        public void StampedShorterClock_OwesNoLaunchThatNeverFlew(int oldLaunchesAgo, int delivered)
+        {
+            const double oldCadence = 10 * Unreserved;
+            Route route = LoopRoute(cursor: 2);
+            Stamp(route, oldCadence, Anchor);
+            RouteStore.AddRoute(route);
+            Install(UnreservedFlatUnit());
+            double now = Anchor + (2 + oldLaunchesAgo) * oldCadence + (oldLaunchesAgo == 1 ? -100.0 : 100.0);
+
+            Assert.True(RouteOrchestrator.ReconcileCursorClock(route, UnreservedFlatUnit(), now));
+
+            long newest = RouteOrchestrator.NewestPassedCycleDockIndex(route, UnreservedFlatUnit(), now, out _);
+            Assert.Equal(newest - delivered, route.LastObservedLoopCycleIndex);
+            Assert.Equal(newest - delivered, route.Stops[0].LastFiredCycleIndex);
+        }
+
         // catches (review of PR #3323, the owes-too-many direction): an unstamped cursor counted
         // on a longer clock (2000 s, cursor 2) is far behind on the 300 s clock the route loads
         // on (window 50 at the first tick). Read verbatim it owes 48 windows (a multi-stop

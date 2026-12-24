@@ -38,6 +38,7 @@ namespace Parsek.Tests.Logistics
 
         public void Dispose()
         {
+            ParsekScenario.ResetInstanceForTesting();
             RecordingStore.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -364,6 +365,44 @@ namespace Parsek.Tests.Logistics
             var members = LoopOf(built.Route, tree, out GhostPlaybackLogic.LoopUnit unit, out Mission mission);
             AssertDraws(members, mission, ShipPieces(2, fromLaunch: true));
             Assert.True(RouteLoopClock.IsDockUTInSpan(unit, DockUT(2)));
+        }
+
+        // catches: after a merged Re-Fly from the undock at B, the new attempt is in no child list of
+        // the tree, so no child of that undock was the ship's and the station's leg was drawn again.
+        [Theory]
+        [InlineData((int)StartShape.Launch, true, true)]
+        [InlineData((int)StartShape.Launch, false, true)]
+        [InlineData((int)StartShape.Launch, true, false)]
+        [InlineData((int)StartShape.Launch, false, false)]
+        [InlineData((int)StartShape.LeavesDepotA, true, true)]
+        [InlineData((int)StartShape.DockedAtB, true, true)]
+        public void ReflownFromTheUndock_StationLegStaysHidden(int start, bool first, bool second)
+        {
+            RecordingTree tree = BuildTree("t-refly", (StartShape)start, first, second);
+            BranchPoint undock = tree.BranchPoints.Find(bp => bp.Id == "undock0");
+            undock.ChildRecordingIds[undock.ChildRecordingIds.IndexOf("tug0")] = "old-tug0";
+            tree.Recordings["old-tug0"] = new Recording
+            {
+                RecordingId = "old-tug0", TreeId = tree.Id, VesselName = "Tug", VesselPersistentId = TugPid,
+                ExplicitStartUT = UndockUT(0), ExplicitEndUT = UndockUT(0) + 40.0,
+                ParentBranchPointId = "undock0", TerminalStateValue = TerminalState.Destroyed
+            };
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario
+            {
+                RecordingSupersedes = new List<RecordingSupersedeRelation>
+                {
+                    new RecordingSupersedeRelation
+                        { RelationId = "r", OldRecordingId = "old-tug0", NewRecordingId = "tug0", UT = UndockUT(0) }
+                }
+            });
+
+            RouteIntermediateStopRender render = RouteBackingMission.ComputeIntermediateStopRender(
+                tree, new List<RouteStop> { new RouteStop { RecordedDockUT = DockUT(2) } }, "r",
+                (StartShape)start == StartShape.DockedAtB ? new[] { DockUT(1) } : new[] { DockUT(0), DockUT(1) },
+                null, (StartShape)start == StartShape.DockedAtB ? RouteTrimTests.Depot(StationPid) : (RouteEndpoint?)null);
+
+            Assert.Equal(new[] { "stationB0" }, render.HiddenLegRecordingIds.OrderBy(s => s, StringComparer.Ordinal));
+            Assert.DoesNotContain("old-tug0", render.StationLegRecordingIds);
         }
 
         // catches: a route saved by a build from before the docked stretches were kept read as one

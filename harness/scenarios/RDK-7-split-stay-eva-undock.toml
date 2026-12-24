@@ -3,8 +3,9 @@
 # UNDOCK (todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED; before it the dock's window stayed
 # open and the flight was refused as a route).
 #
-# NOT YET FLOWN (authored 2026-12-24). Every log pattern was dry-checked against a line
-# built from its C# format string.
+# FLOWN ONCE 2026-12-24 (`2026-12-24_0216`), red on this spec's own forbidden pattern: it also
+# caught the mission's first undock, which leaves the fixture's committed window open by design.
+# Every required pattern matched; 40 recordings. The pattern now starts at the redock.
 #
 # THE HOST AND THE DOCK: SD-1's. `bdock-second-dock-recorded` boots on the docked Station +
 # Kerbal X pair (pid 3620499050); mission `d5_redock` undocks it and docks the halves
@@ -119,7 +120,9 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "Route window of a split stay stays open",
+  # Only past the redock: the mission's first undock meets the fixture's own open window
+  # (dock 11794.68), whose recording is committed and so rightly stays as it is.
+  "(?s)MISSIONMARK label=rdk7-docked .*?Route window of a split stay stays open",
   "partaction rejected",
   "evaboard refused",
   "evaexit refused",

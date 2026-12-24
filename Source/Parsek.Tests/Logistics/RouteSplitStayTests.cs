@@ -35,6 +35,9 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = true;
         }
 
+        // A part's flightID, told apart from its persistentId so that no test reads one for the other.
+        private const uint FlightIdOffset = 50000u;
+
         private static ConfigNode Vessel(params (uint pid, double ore)[] parts)
         {
             var vessel = new ConfigNode("VESSEL");
@@ -43,6 +46,7 @@ namespace Parsek.Tests.Logistics
                 ConfigNode part = vessel.AddNode("PART");
                 part.AddValue("name", "tank");
                 part.AddValue("persistentId", pid.ToString(CultureInfo.InvariantCulture));
+                part.AddValue("uid", (pid + FlightIdOffset).ToString(CultureInfo.InvariantCulture));
                 ConfigNode res = part.AddNode("RESOURCE");
                 res.AddValue("name", "Ore");
                 res.AddValue("amount", ore.ToString("R", CultureInfo.InvariantCulture));
@@ -90,6 +94,7 @@ namespace Parsek.Tests.Logistics
                         VesselPersistentId = target, BodyName = "Kerbin",
                         Latitude = 1.0, Longitude = station[0], Altitude = 3.0, IsSurface = true,
                     }, 1);
+                window.EndpointRootPartUId = station[0] + FlightIdOffset;
                 child.RouteConnectionWindows = new List<RouteConnectionWindow> { window };
                 child.GhostVisualSnapshot = merged;
                 Add(bp, child);
@@ -163,6 +168,29 @@ namespace Parsek.Tests.Logistics
                 loaded.GhostVisualSnapshot = Tree.Recordings[recordingId].GhostVisualSnapshot;
                 Tree.Recordings[recordingId] = loaded;
             }
+        }
+
+        // catches: a ship that takes a module off a station and lets it go elsewhere read as a
+        // delivery to the station, which got nothing. The station's root part tells them apart; an
+        // unread one (0) leaves the window open too.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ModuleTakenOffTheStation_IsNoDeliveryToTheStation(bool rootRead)
+        {
+            const uint module = 401u;
+            var f = new Flown();
+            RouteConnectionWindow a = f.Dock(100.0, new[] { Ship }, new[] { DepotA, module },
+                Vessel((Ship, 500), (DepotA, 700), (module, 0)));
+            if (!rootRead)
+                a.EndpointRootPartUId = 0u;
+            f.Undock(150.0, Vessel((Ship, 500), (module, 0)), Vessel((DepotA, 700)));
+            f.Undock(90000.0, Vessel((Ship, 100)), Vessel((module, 400)));
+
+            Assert.Null(f.Closed);
+            Assert.False(a.IsComplete);
+            Assert.Equal(RouteAnalysisStatus.MissingRouteProof, RouteAnalysisEngine.AnalyzeTree(f.Tree).Status);
+            Assert.Contains(log, l => l.Contains("root part is in neither half"));
         }
 
         // The todo entry's flight: dock at depot A, a kerbal goes out and back in, load 500 Ore,

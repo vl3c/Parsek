@@ -520,6 +520,31 @@ namespace Parsek.Tests
             Assert.Equal(2, logLines.Count(l => l.Contains("Docked stays of the loop:")));
         }
 
+        // catches: a mission with a merged Re-Fly, built each time from a new view of its tree, working
+        // the same plan out again (and writing its line again) at every build.
+        [Fact]
+        public void ANewListOfTheSameBranchPoints_KeepsThePlan_AChangedOneDoesNot()
+        {
+            Relay relay = LoadRelay();
+            Mission mission = relay.NewMission();
+            relay.Build(mission);
+            MissionStayCutPlan plan = mission.StayCutPlan;
+            BranchPoint CopyOf(BranchPoint bp) => new BranchPoint
+            {
+                Id = bp.Id, UT = bp.UT, Type = bp.Type,
+                ParentRecordingIds = new List<string>(bp.ParentRecordingIds),
+                ChildRecordingIds = new List<string>(bp.ChildRecordingIds)
+            };
+            List<BranchPoint> view = relay.Tree.BranchPoints.Select(CopyOf).ToList();
+            Assert.True(plan.Matches(view, plan.Drawn));
+
+            view[0].UT += 1.0;
+            Assert.False(plan.Matches(view, plan.Drawn));
+            view[0] = CopyOf(relay.Tree.BranchPoints[0]);
+            view[0].ChildRecordingIds.Add("another");
+            Assert.False(plan.Matches(view, plan.Drawn));
+        }
+
         // catches: a plan kept from before the bodies were loaded.
         [Fact]
         public void BodiesNotLoadedYet_KeepTheStay_AndAreAskedAgain()

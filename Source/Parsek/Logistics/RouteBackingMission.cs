@@ -2322,6 +2322,12 @@ namespace Parsek.Logistics
                 return result;
             var ic = CultureInfo.InvariantCulture;
             string rid = routeIdForLog ?? "<no-id>";
+            // Docks, undocks and legs are read from the flight that counts: a Re-Fly's recording is in
+            // no child list of the whole tree. The interval keys below come from the whole tree, as saved.
+            RecordingTree wholeTree = tree;
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
+            if (supersedes.Count > 0)
+                tree = MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes).Tree;
 
             RouteStop last = stops[stops.Count - 1];
             BranchPoint lastDock = last != null ? FindDockBranchPoint(tree, last.RecordedDockUT) : null;
@@ -2363,7 +2369,7 @@ namespace Parsek.Logistics
                 tree, transporterLine, originDepot, last.RecordedDockUT);
             if (stationLegsByUndock.Count > 0 || originLegsByUndock.Count > 0)
             {
-                MissionStructure structure = MissionStructureBuilder.Build(tree);
+                MissionStructure structure = MissionStructureBuilder.Build(wholeTree);
                 List<MissionCompositionNode> roots = MissionCompositionBuilder.Build(structure);
                 CutStationLegs(tree, structure, roots, stationLegsByUndock,
                     transporterLine, last.RecordedDockUT, routeExcludedKeys, result.ExcludedIntervalKeys,

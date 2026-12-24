@@ -55,13 +55,43 @@ namespace Parsek
         /// <summary>True when the plan was made from these inputs.</summary>
         internal bool Matches(List<BranchPoint> branchPoints, List<DrawnRecording> drawn)
         {
-            if (MissingBody != null || !ReferenceEquals(branchPoints, BranchPoints)
-                || branchPoints.Count != BranchPointCount || drawn.Count != Drawn.Count)
+            if (MissingBody != null || branchPoints.Count != BranchPointCount || drawn.Count != Drawn.Count
+                || (!ReferenceEquals(branchPoints, BranchPoints) && !SameBranchPoints(branchPoints, BranchPoints)))
                 return false;
             for (int i = 0; i < drawn.Count; i++)
             {
                 if (!ReferenceEquals(drawn[i].Recording, Drawn[i].Recording)
                     || drawn[i].StartUT != Drawn[i].StartUT || drawn[i].EndUT != Drawn[i].EndUT)
+                    return false;
+            }
+            return true;
+        }
+
+        // A mission with a merged Re-Fly is built from a view of its tree (MissionCountingFlight),
+        // whose list, and whose copy of a branch point the Re-Fly touched, are new at every build.
+        private static bool SameBranchPoints(List<BranchPoint> a, List<BranchPoint> b)
+        {
+            if (a.Count != b.Count)
+                return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!ReferenceEquals(a[i], b[i])
+                    && (a[i] == null || b[i] == null || a[i].Id != b[i].Id || a[i].UT != b[i].UT
+                        || !SameIds(a[i].ParentRecordingIds, b[i].ParentRecordingIds)
+                        || !SameIds(a[i].ChildRecordingIds, b[i].ChildRecordingIds)))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool SameIds(List<string> a, List<string> b)
+        {
+            int count = a?.Count ?? 0;
+            if (count != (b?.Count ?? 0))
+                return false;
+            for (int i = 0; i < count; i++)
+            {
+                if (!string.Equals(a[i], b[i], StringComparison.Ordinal))
                     return false;
             }
             return true;
