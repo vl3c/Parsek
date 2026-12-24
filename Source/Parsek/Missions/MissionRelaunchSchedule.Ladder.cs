@@ -334,11 +334,9 @@ namespace Parsek
 
         private const long OverheadStepsPerSearch = 4096;
 
-        /// <summary>True when every launch flies the whole recorded flight turned with the planet
-        /// (<see cref="ITurnedLaunchGrid"/>), so its orbits are drawn turned too.</summary>
-        internal bool TurnsWithGround => PathTurn != null;
-
-        /// <summary>How that turn is drawn at each body; null when the launches do not turn.</summary>
+        /// <summary>How each body draws a schedule whose every launch flies the whole recorded flight
+        /// turned (<see cref="ITurnedLaunchGrid"/>), so its orbits are drawn turned too; null when the
+        /// launches do not turn.</summary>
         internal LoopPathTurn PathTurn => ladder?.Overhead?.PathTurn;
 
         // Searches on for a parked chain once the clock is where its last search ended: one

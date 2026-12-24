@@ -311,7 +311,7 @@ namespace Parsek.Tests
             TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => KerbinTurnSeconds;
             MissionRelaunchSchedule s = Schedule(out GhostPlaybackLogic.LoopUnit unit, out StationLiveOrbit depot,
                 out GhostPlaybackLogic.LoopUnitSet set, out IReadOnlyList<Recording> committed);
-            Assert.True(s.TurnsWithGround);
+            Assert.NotNull(s.PathTurn);
             double mu = depot.BodyGravParameter;
             var body = (CelestialBody)System.Runtime.Serialization.FormatterServices
                 .GetUninitializedObject(typeof(CelestialBody));

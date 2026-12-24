@@ -322,9 +322,14 @@ namespace Parsek
             // is only how the path turns.
             LoopTurnBackBodies bodies = host.engine?.LoopTurnBackBodiesOf(index);
             if (bodies?.PathTurn == null)
-                bodies = GhostPlaybackLogic.UnitPathTurn(index, null, units)?.StatelessBodies;
-            if (bodies == null)
-                return null;
+            {
+                LoopPathTurn turn = GhostPlaybackLogic.UnitPathTurn(index, null, units);
+                if (turn == null)
+                    return null;
+                if (!ReferenceEquals(memberlessTurnBodies?.PathTurn, turn))
+                    memberlessTurnBodies = new LoopTurnBackBodies(null, null, null) { PathTurn = turn };
+                bodies = memberlessTurnBodies;
+            }
             if (groundTurnedQueryState == null)
                 groundTurnedQueryState = new GhostPlaybackState { loopCycleIndex = 0 };
             GhostPlaybackLogic.StampLoopTurnBack(
@@ -334,6 +339,7 @@ namespace Parsek
         }
 
         private GhostPlaybackState groundTurnedQueryState;
+        private LoopTurnBackBodies memberlessTurnBodies;
 
         /// <summary>
         /// The coast lead a position query of member <paramref name="index"/> at

@@ -17,7 +17,6 @@ namespace Parsek
         internal static readonly LoopPathTurn WithGround = new LoopPathTurn(null);
 
         private readonly Dictionary<string, double> shares;
-        private LoopTurnBackBodies stateless;
 
         /// <summary>The turn whose rate at a body is <paramref name="shares"/> of the body's own; 1 at a
         /// body it does not name.</summary>
@@ -32,11 +31,6 @@ namespace Parsek
         /// turning the path does not take. Pure.</summary>
         internal double SampleShiftSeconds(string bodyName, double offsetSeconds)
             => offsetSeconds * (1.0 - ShareAt(bodyName));
-
-        /// <summary>The replay set of a position read that has no ghost state: it knows no members,
-        /// only how the path turns.</summary>
-        internal LoopTurnBackBodies StatelessBodies
-            => stateless ?? (stateless = new LoopTurnBackBodies(null, null, null) { PathTurn = this });
 
         public override string ToString()
         {

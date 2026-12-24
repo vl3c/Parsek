@@ -30,7 +30,7 @@ namespace Parsek
 
         /// <summary>
         /// True for a loop whose every launch flies the whole recorded flight turned with the
-        /// planet (<see cref="MissionRelaunchSchedule.TurnsWithGround"/>): its body-fixed samples
+        /// planet (<see cref="MissionRelaunchSchedule.PathTurn"/>): its body-fixed samples
         /// keep their places over the ground and every conic turns by the replay offset, the
         /// recorded coasts and orbits as well as a fall (owner ruling 2026-12-23).
         /// </summary>

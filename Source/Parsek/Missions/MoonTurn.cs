@@ -201,9 +201,6 @@ namespace Parsek
             return good / (double)ShareSamples;
         }
 
-        /// <summary>The mean wait between two launches.</summary>
-        internal double MeanGapSeconds => PeriodSeconds / UsableShare;
-
         private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
 
         public override string ToString()
