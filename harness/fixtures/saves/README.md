@@ -1935,6 +1935,15 @@ later ledger rows taken out; the recording sidecars are the source's bytes and t
 Built by `harness/tools/build_duna_depot_undocked.py`, drift-gated by
 `harness/lib/test_duna_depot_undocked.py`.
 
+### kerbin-park-nerv-duna, kerbin-park-nerv-jool (GAME Mode = SANDBOX, derived from jool-park-nerv)
+
+The hosts of `TOF-1-slow-duna-trip-record` and `TOF-2-fast-jool-trip-record`: the nuclear ship of
+`jool-park-nerv` alone, on a round level orbit 700 km above Kerbin, 1,800 s before the burn that the
+lane's `plannedNodeUt` / `plannedNodeProgradeMps` name. No recording. The orbit and the UT belong to
+the node: change one and the ship misses its planet. Built by
+`harness/tools/build_kerbin_park_nerv.py` (`LEGS`), drift-gated by
+`harness/lib/test_kerbin_park_nerv.py`, which also flies both nodes through a two-body model.
+
 ### duna-second-station (GAME Mode = SANDBOX, derived from duna-depot-undocked)
 
 The host of `DSS-1-second-duna-station-dock-record`: `duna-depot-undocked` byte for byte plus one

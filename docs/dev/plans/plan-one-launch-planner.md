@@ -168,9 +168,9 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 
 - Step 6: slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
-  flights that start round the Sun. The last three each need a recording lane first: a slow Duna
-  trip of 1.6 turns, a fast Jool trip in 0.3 of the usual time, a ship on a Sun orbit that burns for
-  Dres. Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
+  flights that start round the Sun. The last three each need a recording lane first, authored
+  2026-12-24 and not flown yet: TOF-1 (Duna in 1.6 turns), TOF-2 (Jool on an open Sun path in 0.39 of
+  the usual time; 0.3 asks for more than the ship holds), SUN-1 (from a Sun orbit to Dres). Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
 - Step 7: a mission longer than its window launches at every window (row S7: Dres is every 2nd
   today, Jool every 3rd, Eeloo every 5th). It is a large build in all three scenes. Then moon tours
   (row S9), with new paths aimed between the moons

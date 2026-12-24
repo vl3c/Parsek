@@ -785,6 +785,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # exist. (5 is the number to watch for in the produced save: it is what
         # `jool-orbit-recorded`, the save this was stripped from, carries.)
         "jool-park-nerv": True,
+        # TOF-1's and TOF-2's hosts: its ship alone, round Kerbin half an hour before a computed
+        # burn (tools/build_kerbin_park_nerv.py, gated by lib/test_kerbin_park_nerv.py).
+        "kerbin-park-nerv-duna": True,
+        "kerbin-park-nerv-jool": True,
         # THE FOURTH PARSEK-STRIPPED DERIVED FIXTURE, and the one that shows the
         # strip recipe is "excise every child" rather than "excise these five
         # names". `laythe-park-nerv` is `laythe-orbit-recorded` (B25's

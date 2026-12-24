@@ -129,6 +129,7 @@ INERT_ADDED_FIELDS = (", node_wait_phases=()", ", node_hold_ut=None", ", node_ho
                       ", node_hold_stall_frames=0", ", retro_stopping_time=None",
                       ", arrival_good_streak=0", ", arrival_look_frames=0",
                       ", chute_descent_warp=False", ", start_in_park=False",
+                      ", planned_node_ut=0.0", ", planned_node_dv=0.0", ", correction_hold_ut=0.0",
                       ", chute_warp=%r" % (mlib.ChuteDescentWarp(),))
 
 
