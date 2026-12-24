@@ -538,8 +538,8 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | rewind-to-launch | 165 | RW 28, EVA 16, MINE 10, SPW 9, RSQ 6, L 5, CT 4, IR 4, PADX 3 +55 |
 | re-fly | 75 | RF 25, QL 7, RW 5, CI 4, RB 4, S 4, VN 3, LAB 2, RFK 2, RFN 2 +16 |
 | revert | 28 | QL 5, IR 4, RW 4, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +5 |
-| reload | 260 | QL 28, V 27, RF 16, EVA 12, LAB 10, RW 9, SPW 9, FW 8, LSD 8 +70 |
-| save | 456 | QL 29, RW 29, MRW 23, RVR 23, V 21, EVA 18, LAB 15, LSD 15 +103 |
+| reload | 261 | QL 28, V 27, RF 16, EVA 12, LAB 10, RW 9, SPW 9, FW 8, LSD 8 +71 |
+| save | 457 | QL 29, RW 29, MRW 23, RVR 23, V 21, EVA 18, LAB 15, LSD 15 +104 |
 | warp | 558 | V 36, FW 35, PP 33, RW 29, LSD 21, MRW 21, LAB 19, QL 19, EVA 18 +127 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 199 | V 50, RVR 19, FW 13, LP 10, RF 9, TP 8, IR 7, QL 7, MINE 6, GUI 5 +36 |
@@ -560,7 +560,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Moho | 5 | - | - | - | - | 1 | 3 | - | 3 | 1 | - | - |
 | Eve | 13 | - | - | - | 4 | 4 | 4 | - | 7 | 4 | 1 | - |
 | Gilly | 7 | - | - | - | 3 | 3 | 2 | - | 4 | 2 | 1 | - |
-| Duna | 58 | 3 | - | 1 | 12 | 16 | 26 | - | 23 | 15 | 1 | - |
+| Duna | 58 | 3 | - | 1 | 13 | 17 | 26 | - | 23 | 15 | 1 | - |
 | Ike | 15 | 1 | 1 | 1 | 8 | 8 | 7 | - | 4 | 6 | 1 | - |
 | Dres | 10 | - | - | - | - | 6 | 4 | - | 4 | 1 | - | - |
 | Jool | 55 | 2 | - | - | 17 | 12 | 24 | 1 | 22 | 13 | 1 | - |
@@ -656,7 +656,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LF | 5 | 2 | - | - | 2 | 2 | 5 | - | 2 | 3 | - | - |
 | LFH | 1 | - | - | - | 1 | 1 | - | - | - | 1 | - | - |
 | LGT | 2 | - | - | - | - | - | - | - | - | - | - | - |
-| LH | 3 | - | - | - | - | - | 3 | - | 3 | 1 | - | - |
+| LH | 3 | - | - | - | 1 | 1 | 3 | - | 3 | 1 | - | - |
 | LP | 11 | - | - | - | 6 | 6 | 11 | - | 10 | 5 | - | - |
 | LS | 3 | 1 | - | - | - | 1 | 1 | - | - | 3 | 1 | - |
 | LSD | 21 | 1 | 1 | - | 8 | 15 | 21 | - | 5 | 6 | - | - |
@@ -848,7 +848,7 @@ Lanes per family (rows) per timeline operation (columns).
 | SetSetting | 1006 | H 75, V 73, B 48, PP 38, FW 35, QL 31, RF 31, RW 29, GUI 28 +177 |
 | StopRecording | 585 | V 66, FW 30, RVR 28, RW 28, RF 26, EVA 23, LSD 21, B 18, LAB 18 +115 |
 | WarpToUT | 558 | V 36, FW 35, PP 33, RW 29, LSD 21, MRW 21, LAB 19, QL 19, EVA 18 +127 |
-| SaveGame | 456 | QL 29, RW 29, MRW 23, RVR 23, V 21, EVA 18, LAB 15, LSD 15 +103 |
+| SaveGame | 457 | QL 29, RW 29, MRW 23, RVR 23, V 21, EVA 18, LAB 15, LSD 15 +104 |
 | DiscardTree | 413 | V 66, FW 30, RVR 28, B 18, EVA 18, LAB 18, LSD 18, MINE 16, H 15 +79 |
 | MissionMark | 388 | RW 29, EVA 20, LSD 19, LAB 18, MINE 14, QL 14, IR 11, SPW 11 +109 |
 | RecordingState | 351 | RF 28, V 25, QL 22, FW 20, LAB 15, MINE 14, EVA 13, VN 12, CS 11 +80 |
@@ -2016,7 +2016,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| LH-1-reaim-first-launch-on-pad | operator | duna-park-recorded | seam | Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-22 |
+| LH-1-reaim-first-launch-on-pad | operator | duna-park-recorded | seam | Duna | reload, save, warp, time-jump | - | LIVE-PROVEN 2026-12-22 |
 | LH-2-reaim-later-loop-launch-burns | operator | dres-orbit-recorded | seam | Dres | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-23 |
 | LH-3-reaim-switched-on-after-launch | operator | duna-park-recorded | seam | Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-23 |
 
@@ -3000,9 +3000,9 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V22T-kerbin-splashdown-ts-arrival | nightly | kerbin-splashdown-recorded | seam | Kerbin | reload, save, warp, time-jump, scene-change | - | SPEC CHANGED 2026-11-16, RE-FLOWN PASS 20... |
 | V23M-mun-landing-player-loop | operator | mun-landing-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-12-08 |
 | V23T-mun-landing-ts-arrival | operator | mun-landing-recorded | seam | Mun | reload, save, warp, time-jump, scene-change | - | SPEC CHANGED 2026-10-07, RE-FLOWN PASS 20... |
-| V24W-duna-one-warp-stair | operator | duna-one-recorded | m3_loop_arrival_dwell | Kerbin, Duna | - | - | DISCIPLINE-COMPLETE 2026-08-25 ACROSS SIX... |
-| V25M-duna-park-player-loop | nightly | duna-park-recorded | seam | Kerbin, Duna, Sun | time-jump | - | 2026-12-23: loop switched on with olderCl... |
-| V26T-interbody-route-ts-arrival | operator | interbody-route-recorded | seam | Kerbin, Duna | reload, save, scene-change | - | RE-FLOWN GREEN 2026-12-23_1355 PASS |
+| V24W-duna-one-warp-stair | operator | duna-one-recorded | m3_loop_arrival_dwell | Kerbin, Duna | - | - | RE-FLOWN GREEN 2026-12-24_0423 |
+| V25M-duna-park-player-loop | nightly | duna-park-recorded | seam | Kerbin, Duna, Sun | time-jump | - | 2026-12-24: olderClock takes the UT of th... |
+| V26T-interbody-route-ts-arrival | operator | interbody-route-recorded | seam | Kerbin, Duna | reload, save, scene-change | - | RE-FLOWN GREEN 2026-12-24_0422 |
 | V27M-rover-route-endpoint-substituted-map-lines | nightly | rover-route-recorded | seam | - | reload, save, warp, time-jump, scene-change | RouteGhostPlacement | RE-PINNED 2026-12-23 TO THE FILL-UNTIL-FU... |
 | V28M-tylo-player-loop | operator | tylo-orbit-recorded | seam | Jool, Tylo | warp, time-jump | - | LIVE-PROVEN 2026-09-26 |
 | V29M-bop-player-loop | operator | bop-orbit-recorded | seam | Jool, Bop | warp, time-jump | - | LIVE-PROVEN 2026-09-26 |

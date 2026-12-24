@@ -117,7 +117,7 @@ namespace Parsek
                     {
                         // Without a clock a launch let go may have been re-derived in the past: the
                         // next build must not take that one for a launch that flew.
-                        if (!double.IsNaN(mission.RouteLadderBuildUT))
+                        if (request.Settings.AnnouncesLaunches && !double.IsNaN(mission.RouteLadderBuildUT))
                             StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
                         launch.PhaseLocked = true;
                         launch.RelaunchSchedule = sched;

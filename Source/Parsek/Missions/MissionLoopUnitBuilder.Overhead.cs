@@ -125,7 +125,7 @@ namespace Parsek
                             station, overhead, extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
                             pins, mission.RouteLadderBase, mission.Id, mission.RouteLadderBuildUT))
                     {
-                        if (!double.IsNaN(mission.RouteLadderBuildUT))
+                        if (request.Settings.AnnouncesLaunches && !double.IsNaN(mission.RouteLadderBuildUT))
                             StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);
                         launch.PhaseLocked = true;
                         launch.RelaunchSchedule = sched;

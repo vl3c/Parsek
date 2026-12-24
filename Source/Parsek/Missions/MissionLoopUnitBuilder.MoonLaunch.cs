@@ -84,7 +84,7 @@ namespace Parsek
             bool groundLaunch = false, needsPadDay = false;
             if (decline == null)
                 decline = MoonLaunchPlanner.DecideDecline(
-                    request.Settings.LeavesWithItsMoon, spanStartUT, lineStartUT,
+                    spanStartUT, lineStartUT,
                     shape.LaunchMoon, moonPlan.LaunchBody, moonPlan.TargetBody,
                     moonPeriod, bodyInfo.RotationPeriod(shape.LaunchMoon),
                     extraction.Constraints, out groundLaunch, out needsPadDay);
@@ -114,8 +114,7 @@ namespace Parsek
                     moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
                     cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
                     spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT,
-                    // As FirstDepartureNotBeforeUT: an older loop keeps the first launch it has.
-                    launchNotBeforeUT: request.Settings.FliesTrueWindows ? referenceUT : double.NaN);
+                    launchNotBeforeUT: referenceUT);
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
             }

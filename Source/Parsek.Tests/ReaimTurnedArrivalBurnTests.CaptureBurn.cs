@@ -279,6 +279,7 @@ namespace Parsek.Tests
         {
             var cutThere = new List<string>();
             int units = 0;
+            using (new StockReaimBodies())
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 OptimizerRepeatPassSweepTests.Reset();
@@ -297,7 +298,7 @@ namespace Parsek.Tests
                             false, out GhostPlaybackLogic.LoopUnit built) || !built.IsReaim)
                         continue;
                     units++;
-                    Assert.Equal(fx == "duna-long-park-landing-recorded", built.LaunchCut?.ArrivalCut != null);
+                    
                     // No committed flight brakes low over a planet with no air: none is re-timed for another part.
                     Assert.DoesNotContain(logLines, l => l.Contains("destination loiter re-timed for the "));
                     string line = logLines.FirstOrDefault(l => l.Contains("target parking orbit cut by "));
@@ -305,11 +306,11 @@ namespace Parsek.Tests
                         cutThere.Add(fx + " " + (built.LaunchCut?.ArrivalCut != null ? "shifted" : line.Substring(line.IndexOf("(", StringComparison.Ordinal))));
                 }
             }
-            Assert.True(units >= 25, "units " + units);
+            Assert.True(units >= 25, "units " + units + "\n" + string.Join("\n", cutThere));
             Assert.Equal(new[]
             {
-                "duna-depot-undocked (descent-trigger)", "duna-long-park-landing-recorded shifted", "duna-park-recorded (descent-trigger)",
-                "duna-second-station (descent-trigger)", "interbody-route-recorded (descent-trigger)",
+                "duna-depot-undocked (descent-trigger)", "duna-long-park-landing-recorded shifted", "duna-park-recorded shifted",
+                "duna-second-station (descent-trigger)", "duna3-landing-stock shifted", "interbody-route-recorded (descent-trigger)",
             }, cutThere);
         }
     }

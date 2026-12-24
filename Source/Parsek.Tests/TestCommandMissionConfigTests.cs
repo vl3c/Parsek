@@ -80,6 +80,23 @@ namespace Parsek.Tests
             Assert.Equal(want, unit);
         }
 
+        [Theory]
+        [InlineData(null, true, false, double.NaN)]
+        [InlineData("", true, false, double.NaN)]
+        [InlineData("false", true, false, double.NaN)]
+        [InlineData("true", true, true, double.NaN)]
+        [InlineData("5345000000.5", true, true, 5345000000.5)]
+        [InlineData("0", false, false, double.NaN)]
+        [InlineData("-5", false, false, double.NaN)]
+        [InlineData("NaN", false, false, double.NaN)]
+        [InlineData("True", false, false, double.NaN)]
+        public void Older_clock_arg_is_a_bool_or_the_UT_of_the_hand_over(string raw, bool ok, bool older, double fromUT)
+        {
+            Assert.Equal(ok, TestCommandMissionConfig.TryParseOlderClockArg(raw, out bool gotOlder, out double gotFrom));
+            Assert.Equal(older, gotOlder);
+            Assert.Equal(fromUT, gotFrom);
+        }
+
         [Fact]
         public void Unit_to_apply_follows_the_enable_rule()
         {

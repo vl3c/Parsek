@@ -47,7 +47,7 @@ namespace Parsek.Tests
         private static OrbitArrivalTurnFixtureTests.LoadedUnit Load(string fixture)
             => OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
                 CommittedListOptimizer.PopulateLoopSyncParentIndices,
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), trueWindows: true);
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), keptLeg: true);
 
         // The map's line over the first leg ends at the burn, and over the next arc at that arc's own end.
         // The flight map and the Tracking Station both read these bounds and these lists.

@@ -54,6 +54,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         "StaySwitch")
                     .NotPersisted("looked at once per loaded route: a load must look again",
                         "OldLaunchCapChecked")
+                    .NotPersisted("the loaded clock: a load must count the hand-over from its own",
+                        "TrueWindowsFromUT")
                     .NotPersisted("lives from a run's gate to its dispatch, inside one tick",
                         "PendingCirclingFuel")
                     // The codec keeps a station ladder point only with a known rung (1 to 4;

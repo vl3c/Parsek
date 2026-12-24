@@ -259,17 +259,22 @@ namespace Parsek.Tests
         {
             LaunchPlanRequest loop = RequestOf(BuildPlanetLoop), route = RequestOf(BuildPadRoute);
             Assert.False(loop.Settings.MayCircle || loop.Settings.OneShipAtATime || loop.Settings.TurnsGroundLaunch);
-            Assert.True(loop.Settings.TimesLoneStation && loop.Settings.LeavesWithItsMoon);
+            Assert.True(loop.Settings.TimesLoneStation);
             Assert.True(route.Settings.MayCircle && route.Settings.OneShipAtATime && route.Settings.TurnsGroundLaunch);
-            Assert.False(route.Settings.TimesLoneStation || route.Settings.LeavesWithItsMoon);
+            Assert.False(route.Settings.TimesLoneStation);
             foreach (LaunchPlanRequest r in new[] { loop, route })
             {
                 Assert.Equal(TripTiming.UsesTripStations(r.Mission), r.Settings.UsesTripStations);
-                Assert.Equal(r.Mission.LoopFliesTrueWindows, r.Settings.FliesTrueWindows);
+                Assert.False(r.Settings.FollowsEarlierRules);
+                Assert.True(r.Settings.ReservesLandingRoom && r.Settings.AnnouncesLaunches);
+                LaunchSettings earlier = LaunchSettings.For(r.Mission, UnitTiming.Earlier().AsTrial());
+                Assert.True(earlier.FollowsEarlierRules);
+                Assert.False(earlier.ReservesLandingRoom || earlier.AnnouncesLaunches);
+                Assert.True(LaunchSettings.For(r.Mission, UnitTiming.Earlier(reserve: true)).ReservesLandingRoom);
             }
             LaunchSettings none = LaunchSettings.For(null);
             Assert.False(none.UsesTripStations || none.MayCircle || none.OneShipAtATime || none.TurnsGroundLaunch
-                || none.TimesLoneStation || none.LeavesWithItsMoon || none.FliesTrueWindows);
+                || none.TimesLoneStation || none.FollowsEarlierRules || none.ReservesLandingRoom || none.AnnouncesLaunches);
         }
 
         // ---- helpers ----
