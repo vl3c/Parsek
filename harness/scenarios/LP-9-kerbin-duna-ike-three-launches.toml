@@ -5,7 +5,8 @@ id = "LP-9-kerbin-duna-ike-three-launches"
 # SEEN IN THE TRACKING STATION. AUTHORED 2026-12-24, NOT FLOWN YET.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11, a moon of another planet): the ship arrives when the
-# moon stands where it stood. Today it waits at Duna's edge until Ike does, a different wait on every launch.
+# moon stands where it stood: up to one lap of Ike later than its window, the whole way from Duna's edge down turned to
+# where Ike then is, with one burn on the last way there.
 # The launches keep to the true transfer windows (19,645,697.2 s), not to whole Kerbin days. V31T looks at
 # launch 0 in the Tracking Station; no lane has looked at Ike on a later launch.
 #
@@ -20,23 +21,20 @@ id = "LP-9-kerbin-duna-ike-three-launches"
 # WHAT IT PROVES, on launch 0, 1 and 2:
 #   1. Kerbin's edge has no step: the departure turn holds on every window.
 #   2. Ike is there when the ship reaches it, twice on the map and once in the Tracking Station.
-# NOT PINNED: the crossing Sun to Duna reads about one sphere of Duna while the ghost waits there. No stop is
-# made at it and no line about it is required or forbidden.
-#
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 5 (no wait at the edge) moves the stops at Ike; both
-# crossings must stay clean.
-# A RED MEANS: at Ike, a hold worked out for the wrong instant; at Kerbin, the departure turn lost.
+#   3. The ship does not wait at Duna's edge (`Sun to Duna ... clean`), it arrives later.
+# A RED MEANS: at Ike, a turn, a burn or a wait worked out for the wrong instant; at Duna, the ship standing at the
+# edge again; at Kerbin, the departure turn lost.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: V31T opens launch 0 in the Tracking Station, on this host.
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "once", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 420 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops DD1's recorded flight from Kerbin through Duna to Ike (duna-ike-recorded) for three launches running and stops at Kerbin's edge and at Ike's, the last one in the Tracking Station: neither shows a step."
+description = "NOT FLOWN YET. Loops DD1's recorded flight from Kerbin through Duna to Ike (duna-ike-recorded) for three launches running and stops at the edges of Kerbin, Duna and Ike, the last one in the Tracking Station: none shows a step."
 instanceProfile = "stock-minimal"
 tags = ["LP-9", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "tracking-station", "kerbin", "duna", "ike", "map-render", "pending-flight"]
 
@@ -155,6 +153,7 @@ forbidden = [
   "timejump refused reason=",
   "FORCED FAITHFUL",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
   "from=Duna to=Ike verdict=(jump|unmeasured)",
   "reaim window fell back faithful",
 ]

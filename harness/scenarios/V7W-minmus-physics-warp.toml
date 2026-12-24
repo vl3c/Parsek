@@ -1,4 +1,4 @@
-# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, RE-FLIGHT OWED (`docs/dev/plans/plan-
+# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0717 (`docs/dev/plans/plan-
 # route-catch-up-hop.md` section 10): a loop from Kerbin to Minmus leaves every 21989.28
 # s it has time for, when the pad stands to Minmus as recorded, with the whole flight
 # turned about Kerbin's axis and one burn of at most 32.4 m/s on the way for the tilt.
@@ -40,7 +40,7 @@
 schema = 1
 id = "V7W-minmus-physics-warp"
 tier = "nightly"
-description = "RE-TIMED 2026-12-24 FOR THE AIMED MOON TURN, RE-FLIGHT OWED (see the top of this file); what follows is the older clock's. Ghosts replayed under PHYSICS warp (D14 warp-phys): the V7M Minmus loop subject, cycle 1, with two `WarpToUT ladder=phys` spans - one across the Kerbin->Minmus SOI seam and one inside watch mode at the park epoch - so the render manifest's dwell histogram counts physics-warp frames (warpBuckets = [warpPhys]) and a seam is traversed while physics-warped."
+description = "RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0717 (see the top of this file); what follows is the older clock's. Ghosts replayed under PHYSICS warp (D14 warp-phys): the V7M Minmus loop subject, cycle 1, with two `WarpToUT ladder=phys` spans - one across the Kerbin->Minmus SOI seam and one inside watch mode at the park epoch - so the render manifest's dwell histogram counts physics-warp frames (warpBuckets = [warpPhys]) and a seam is traversed while physics-warped."
 instanceProfile = "stock-minimal"
 tags = ["V7W", "player-loop", "watch-mode", "loop-playback", "physics-warp", "render-composition", "minmus", "moon"]
 

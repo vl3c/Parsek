@@ -906,7 +906,7 @@ namespace Parsek
                                     : "") +
                                 $"hold={launch.ArrivalHold.HoldSeconds.ToString("R", aic)}s at " +
                                 $"recordedArrivalUT={plan.RecordedArrivalUT.ToString("R", aic)} " +
-                                $"(aligns the {(launch.ArrivalHold.IsConfigHold ? (launch.ArrivalHold.ConfigMoonCount == 1 ? "moon orbital" : "multi-moon configuration") : launch.ArrivalHold.IsJointHold ? "station orbital + landing rotation" : launch.ArrivalHold.IsStationHold ? "station orbital" : "deorbit rotation")} " +
+                                $"(aligns the {(launch.ArrivalHold.IsConfigHold ? (launch.ArrivalHold.ConfigMoonCount == 1 ? "moon orbital" : "multi-moon configuration") : launch.ArrivalHold.IsJointHold ? (launch.ArrivalHold.IsStationHold ? "station orbital + landing rotation" : "two moon") : launch.ArrivalHold.IsStationHold ? "station orbital" : "deorbit rotation")} " +
                                 $"phase{(launch.ArrivalHold.IsJointHold || launch.ArrivalHold.IsConfigHold ? "s" : "")}, mode={transitedBodyRotationMode})");
                         }
                     }

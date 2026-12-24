@@ -16,11 +16,9 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public class OuterPlanetsMatrixTests : MatrixTests
     {
-        // ReaimClassifier.MoonLaunch declines "a moon of a moon" and MissionPeriodicity says UnsupportedCrossParent, so the
-        // launches follow each other without waiting for anything.
+        // From a moon of a moon to another planet: ReaimClassifier.MoonLaunch declines it, so the launches follow each
+        // other without waiting for anything.
         private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
-        // The arrival hold waits until Wal is in place ("config-hold engage dest=Urlum participants=Wal"), and nothing until Tal is.
-        private const string ToMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
         // MoonLaunchTiming refuses it as it refuses Ike: moon-orbit-not-round.
         private const string TektoOval = "LOOP-FROM-A-MOON-NOT-TIMED";
         // From the fourth launch on Plock is too far out for the flown time ("degenerate transfer conic").
@@ -63,7 +61,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Route, "eeloo-ground-slate-landing").Refused("MissingRouteProof"),
             Row(Situations.MoonToMoon, Loop, "polta-priax").Meets(),
             Row(Situations.MoonToMoon, Route, "polta-priax").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "tal-ground-polta-landing").Gap(FromMoonOfMoon, EdgeJump(42.1), Seen(3), Jump(4.86e5)),
+            Row(Situations.MoonToMoon, Loop, "tal-ground-polta-landing").Gap(S7, EdgeJump(0.262), Rare(21.1), Jump(1020)),
             Row(Situations.MoonToMoon, Route, "tal-ground-polta-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-sarnus-orbit").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-sarnus-orbit").Refused("MissingRouteProof"),
@@ -89,8 +87,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-slate-station").Gap(ArrivalTurn, EdgeJump(8.85), Seen(20)),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-sarnus-orbit-hale").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-sarnus-orbit-hale").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tal-landing").Gap(ToMoonOfMoon, EdgeJump(43.3), Jump(45100)).Gap(ArrivalTurn, EdgeJump(43.3), Seen(10))
-                .Gap(S5Waits, EdgeWait(7.74e5)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tal-landing").Gap(ArrivalTurn, EdgeJump(1.2), Seen(10)).Gap(S5Waits, EdgeWait(7.47e5)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-tal-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-thatmo-orbit").Gap(S7, Rare(29.2)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-thatmo-orbit").Refused("MissingRouteProof"),

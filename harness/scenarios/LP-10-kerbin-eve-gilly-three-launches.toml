@@ -5,7 +5,7 @@ id = "LP-10-kerbin-eve-gilly-three-launches"
 # 2026-12-24, NOT FLOWN YET.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11, a moon of another planet, and section 16, a tilted moon):
-# the ship arrives when the moon stands where it stood. Gilly has the smallest sphere in the game (126 km), an
+# the ship arrives when the moon stands where it stood, with one burn on its last way there. Gilly has the smallest sphere in the game (126 km), an
 # orbit 0.55 out of round and 12 degrees of tilt, so an arrival a minute off misses it whole. V32T looks at
 # launch 0 in the Tracking Station; no lane has looked at Gilly on a later launch.
 #
@@ -20,12 +20,11 @@ id = "LP-10-kerbin-eve-gilly-three-launches"
 # WHAT IT PROVES: Gilly is there when the ship reaches it on launch 0, 1 and 2, the third after a save and
 # an F9.
 # NOT PINNED: everything before Eve. The recording passes the Mun on its way out (rules section 12), and today
-# the loop jumps there once and waits beside Kerbin, then again at Eve's edge; step 6 of the planner removes
-# the first and step 5 the second. No stop is made at them.
+# the loop jumps there once and waits beside Kerbin. Launch 0 comes in from a side where the burn to Gilly would cost
+# too much and no later path helps, so it waits at Eve's edge; the other two arrive later. No stop is made at them.
 #
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` steps 5 and 6 move the stops at Gilly; its crossing must
-# stay clean.
-# A RED MEANS: a hold at Eve worked out for the wrong instant, or a launch lost over the F9.
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 6 moves the stops at Gilly; its crossing must stay clean.
+# A RED MEANS: a turn, a burn or a wait worked out for the wrong instant, or a launch lost over the F9.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: V32T opens launch 0 in the Tracking Station, on this host.

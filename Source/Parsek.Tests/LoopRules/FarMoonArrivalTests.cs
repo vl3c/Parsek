@@ -41,7 +41,7 @@ namespace Parsek.Tests.LoopRules
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = log.Add;
             T made = build();
-            foreach (string s in log.Where(s => s.Contains("landing turn") || s.Contains("ARRIVAL HOLD") || s.Contains("landing place") || s.Contains("aimed")))
+            foreach (string s in log.Where(s => s.Contains("landing turn") || s.Contains("ARRIVAL HOLD") || s.Contains("landing place") || s.Contains("RESERVED") || s.Contains("aimed")))
                 output.WriteLine(s);
             return made;
         }
@@ -97,6 +97,17 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = Said(() => LoopFlight.Fixture(world, fixture).Loop());
             Meets(l, moon, edgeWaits, passes);
             Assert.NotNull(l.Unit.ReaimPlan.Value.MoonAim);
+        }
+
+        // The two flights are as long as each other, some days shorter than three windows. A lap of Laythe fits into what is
+        // left before the next launch, a lap of Pol does not.
+        [Theory]
+        [InlineData("Laythe", 3.0)]
+        [InlineData("Pol", 4.0)]
+        public void AFlightWithNoRoomToWaitForItsMoon_LeavesAtFewerWindows(string moon, double windows)
+        {
+            LoopFlight l = Looped("room " + moon, Pad, Stop.Orbit(moon, 60e3, 2));
+            Assert.Equal(windows, l.Unit.CadenceSeconds / l.Unit.ReaimSchedule.Value.SynodicPeriodSeconds, 6);
         }
 
         private static readonly Stop Pad = Stop.Ground("Kerbin", -0.0972, -74.5577);
