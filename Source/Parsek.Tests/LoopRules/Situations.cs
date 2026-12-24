@@ -255,7 +255,6 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case WaitWhere.Laps:
                     case WaitWhere.Landed:
-                        // The end of the flight is no wait for anything.
                         if (w.Seconds > Need(f, audit, w) + (w.Where == WaitWhere.Laps ? 2.0 * w.LapSeconds : StopSeconds + PartSeconds))
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;

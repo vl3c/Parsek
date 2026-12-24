@@ -14,8 +14,9 @@ namespace Parsek.Tests.LoopRules
     /// <summary>
     /// The rules file, one row per flight: every situation it names, as a loop and, where the flight can be one, as a
     /// supply route, played five launches long through <see cref="RuleAudit"/>. A row states exactly the rules the game
-    /// still breaks, each with the plan step (<c>docs/dev/plans/plan-one-launch-planner.md</c>) or todo that owns it, so
-    /// it fails when a rule breaks that was met and when a gap closes: then the gap is taken out of the row.
+    /// still breaks, each with how far off it is and the plan step (<c>docs/dev/plans/plan-one-launch-planner.md</c>) or todo
+    /// that owns it, so it fails when a rule breaks that was met, when a gap grows and when it closes: then the gap is taken
+    /// out of the row. The made-up flights are in <see cref="ForgedMatrixTests"/>.
     /// </summary>
     [Collection("Sequential")]
     public class SituationMatrixTests : MatrixTests
