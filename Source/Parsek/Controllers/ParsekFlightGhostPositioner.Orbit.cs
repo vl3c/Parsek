@@ -175,7 +175,7 @@ namespace Parsek
                 return false;
             List<TrackSection> sections = reaimed.Inner.TrackSections;
             if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
-                    sections, sectionIdx, out List<TrajectoryPoint> frames, out string frameSource))
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out string frameSource, ut))
                 return false;
 
             int playbackIdx = state.playbackIndex;

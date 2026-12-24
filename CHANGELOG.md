@@ -16,6 +16,8 @@ Not released yet.
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit; a stage that cannot is not drawn. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
+- **A ghost no longer stands still for up to three seconds where one recorded piece ends,** and
+  then jumps after its orbit. (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
