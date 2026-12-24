@@ -596,10 +596,12 @@ namespace Parsek
             // A tracking mount leaves an info with the break subtree only.
             if ((deployableInfo == null || deployableInfo.transforms.Count == 0) && HasModPartVisualModule(prefab))
             {
-                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(prefab, partNode, modelNodeTransform, persistentId, partName);
+                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(
+                    prefab, partNode, modelNodeTransform, cloneMap, persistentId, partName);
                 if (modDeploy != null)
                 {
-                    modDeploy.breakSubtreeRoot = deployableInfo?.breakSubtreeRoot;
+                    if (deployableInfo?.breakSubtreeRoot != null)
+                        modDeploy.breakSubtreeRoot = deployableInfo.breakSubtreeRoot;
                     deployableInfo = modDeploy;
                 }
             }

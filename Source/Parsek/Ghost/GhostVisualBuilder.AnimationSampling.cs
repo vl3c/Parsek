@@ -530,7 +530,7 @@ namespace Parsek
         /// </summary>
         private static Animation FindAnimation(
             GameObject clone, string animName, string transformName,
-            AnimLookup mode, string label, string partKey)
+            AnimLookup mode, string label, string partKey, int ordinal = 0)
         {
             Animation anim = null;
 
@@ -580,7 +580,7 @@ namespace Parsek
                     {
                         foreach (var candidate in clone.GetComponentsInChildren<Animation>(true))
                         {
-                            if (candidate[animName] != null)
+                            if (candidate[animName] != null && ordinal-- == 0)
                             {
                                 anim = candidate;
                                 break;
@@ -602,12 +602,13 @@ namespace Parsek
         /// When <paramref name="useScoring"/> is true, <paramref name="stowedTime"/> and
         /// <paramref name="deployedTime"/> are ignored — endpoints are determined by scoring
         /// both animation endpoints against the prefab's default transform state.
+        /// <paramref name="ordinal"/> picks among several animations holding the clip.
         /// </summary>
         private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleAnimationStates(
             Part prefab, string animName, string label,
             AnimLookup lookupMode, string lookupTransformName,
-            float stowedTime, float deployedTime, bool useScoring)
+            float stowedTime, float deployedTime, bool useScoring, int ordinal = 0)
         {
             string partKey = ProceduralPartCopy.CacheName(prefab);
             Transform modelRoot = FindModelRoot(prefab);
@@ -617,7 +618,7 @@ namespace Parsek
             try
             {
                 Animation anim = FindAnimation(tempClone, animName, lookupTransformName,
-                    lookupMode, label, partKey);
+                    lookupMode, label, partKey, ordinal);
                 if (anim == null)
                 {
                     ParsekLog.Verbose("GhostVisual", $"  {label} '{partKey}': no Animation component on model clone");
@@ -1158,6 +1159,73 @@ namespace Parsek
                     $"  ModPart '{partKey}': clip '{animationName}' stowed at {stowedTime:0}, deployed at {deployedTime:0}");
             animationSampleCache[cacheKey] = result;
             return result;
+        }
+
+        // The clip lengths of SampleEveryAnimationClip's own samples, by their keys: one part holds
+        // shapes whose clips of one name differ in length.
+        private static readonly Dictionary<string, float> everyAnimationSeconds = new Dictionary<string, float>();
+
+        /// <summary>
+        /// A deploy row's clip on this placed part: on every animation of the shapes the part shows
+        /// (<see cref="ModPartModuleRow.everyAnimation"/>), and to the part's own opening limit
+        /// (<paramref name="deployedTime"/>). <see cref="SampleModPartClipStates"/> for every other row.
+        /// </summary>
+        private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+            Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleDeployRowStates(
+            Part prefab, ConfigNode partNode, ModPartModuleRow row, string animationName, float deployedTime)
+        {
+            if (!row.everyAnimation || string.IsNullOrEmpty(animationName))
+                return SampleModPartClipStates(prefab, animationName, row.StowedTime, row.deployedTime);
+            string partKey = ProceduralPartCopy.CacheName(prefab);
+            List<int> shown = ShownAnimations(prefab, partNode, animationName);
+            var all = new List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+                Vector3 dPos, Quaternion dRot, Vector3 dScale)>();
+            float seconds = 0f;
+            for (int i = 0; i < shown.Count; i++)
+            {
+                string key = string.Format(CultureInfo.InvariantCulture,
+                    "{0}|everyAnimation|{1}|{2}|{3:R}", partKey, animationName, shown[i], deployedTime);
+                if (!animationSampleCache.TryGetValue(key, out var states))
+                {
+                    states = SampleAnimationStates(prefab, animationName, "ModPart",
+                        AnimLookup.ByTransformThenClipSearch, null, row.StowedTime, deployedTime,
+                        useScoring: false, ordinal: shown[i]);
+                    animationSampleCache[key] = states;
+                    everyAnimationSeconds[key] = ResolveDeployableClipSeconds(ClipLengthKey(partKey, animationName));
+                }
+                if (states == null) continue;
+                all.AddRange(states);
+                if (everyAnimationSeconds.TryGetValue(key, out float own)) seconds = Math.Max(seconds, own);
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-every-animation-{partKey}",
+                string.Format(CultureInfo.InvariantCulture,
+                    "  ModPart '{0}': clip '{1}' on {2} shown animation(s) to {3:F2}, {4:F2}s, {5} transform(s)",
+                    partKey, animationName, shown.Count, deployedTime, seconds, all.Count), 60.0);
+            if (all.Count == 0) return null;
+            // The builders read a clip's length from these two keys.
+            animationClipLengthCache[partKey] = seconds;
+            animationClipLengthCache[ClipLengthKey(partKey, animationName)] = seconds;
+            return all;
+        }
+
+        /// <summary>The model's animations that hold the clip, by their order among those, less the ones
+        /// inside a shape the part's mesh switches hide.</summary>
+        private static List<int> ShownAnimations(Part prefab, ConfigNode partNode, string animationName)
+        {
+            var shown = new List<int>();
+            Transform modelRoot = FindModelRoot(prefab);
+            HashSet<Transform> hidden = SwitchedOffObjects(prefab.partInfo?.partConfig, partNode, modelRoot);
+            int ordinal = 0;
+            foreach (Animation candidate in modelRoot.GetComponentsInChildren<Animation>(true))
+            {
+                if (candidate[animationName] == null) continue;
+                bool off = false;
+                for (Transform t = candidate.transform; !off && hidden != null && t != null && t != modelRoot; t = t.parent)
+                    off = hidden.Contains(t);
+                if (!off) shown.Add(ordinal);
+                ordinal++;
+            }
+            return shown;
         }
 
         private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,

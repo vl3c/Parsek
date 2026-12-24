@@ -33,6 +33,22 @@ namespace Parsek
                 $"hidden={hiddenCount} shown={shownCount} textures={textures} textures not found={missing}", 60.0);
         }
 
+        /// <summary>The model's objects the part's mesh switches hide; null for a part without one.</summary>
+        private static HashSet<Transform> SwitchedOffObjects(ConfigNode partConfig, ConfigNode partNode, Transform modelRoot)
+        {
+            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(partConfig, partNode);
+            if (plan == null || modelRoot == null) return null;
+            var off = new HashSet<Transform>();
+            foreach (MeshSwitchRule rule in plan.Meshes)
+            {
+                rule.Split(name => FindTransformRecursive(modelRoot, name) != null,
+                    out List<string> hidden, out List<string> shown);
+                foreach (string name in hidden) off.UnionWith(SwitchedTransforms(modelRoot, name, rule.EveryMatch));
+                foreach (string name in shown) off.ExceptWith(SwitchedTransforms(modelRoot, name, rule.EveryMatch));
+            }
+            return off;
+        }
+
         private static int SetSwitchedObjects(
             List<string> names, bool active, bool everyMatch, Transform modelRoot,
             Dictionary<Transform, Transform> cloneMap)

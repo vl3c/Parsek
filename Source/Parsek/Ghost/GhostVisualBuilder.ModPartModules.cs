@@ -58,7 +58,8 @@ namespace Parsek
         /// row's marks its start.
         /// </summary>
         private static DeployableGhostInfo TryBuildModPartDeploy(
-            Part prefab, ConfigNode partNode, Transform modelNode, uint persistentId, string partName)
+            Part prefab, ConfigNode partNode, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
+            uint persistentId, string partName)
         {
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return null;
@@ -72,12 +73,14 @@ namespace Parsek
             }
             if (ModPartModulePoll.IsOneWay(row, module)) return null;
             string clip = ResolveModPartClipName(row, module);
+            float share = DeployLimitShare(partNode, prefab, module, row);
             DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
-                prefab, SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
+                prefab, SampleDeployRowStates(prefab, partNode, row, clip, row.deployedTime * share),
                 modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
             info = AddSecondDeployClip(info, prefab, module, row, clip, modelNode, persistentId, partName);
-            // An own clip may be all colour (a base module's light), which BuildModPartClips adds.
-            if (info == null && row.ownClip)
+            // An own clip may be all colour (a base module's light), which BuildModPartClips adds, and a
+            // turbine without a clip still breaks.
+            if (info == null && (row.ownClip || row.breakObjectField != null))
                 info = new DeployableGhostInfo
                 {
                     partPersistentId = persistentId, transforms = new List<DeployableTransformState>(),
@@ -85,12 +88,27 @@ namespace Parsek
                         ClipLengthKey(ProceduralPartCopy.CacheName(prefab), clip)),
                 };
             if (info != null && row.startMarked)
-                StampStartMarkedDeploy(info, row, module);
+                StampStartMarkedDeploy(info, row, module, share);
             else if (info != null)
                 StampEndMarkedDeployMotion(info, partName, persistentId, row.moduleName, 1f, 1f, 1f);
             else
                 LogModPartMiss(partName, persistentId, row.moduleName, $"clip '{clip ?? "<none>"}' moves nothing");
+            if (info != null && row.breakObjectField != null)
+                info.breakSubtreeRoot = ResolveModPartTransform(
+                    ModPartMember.ReadText(module, row.breakObjectField), FindModelRoot(prefab), modelNode, cloneMap, out _);
             return info;
+        }
+
+        /// <summary>The share of its clip a placed part opens to (<see cref="ModPartModuleRow.limitField"/>),
+        /// by the percent its own snapshot module saved.</summary>
+        private static float DeployLimitShare(ConfigNode partNode, Part prefab, PartModule module, ModPartModuleRow row)
+        {
+            if (row.limitField == null) return 1f;
+            int ordinal = 0;
+            for (int m = 0; m < prefab.Modules.Count && !ReferenceEquals(prefab.Modules[m], module); m++)
+                if (prefab.Modules[m] != null && prefab.Modules[m].moduleName == row.moduleName) ordinal++;
+            return ModPartModulePoll.ResolvePercent(
+                FindModuleNode(partNode, row.moduleName, ordinal)?.GetValue(row.limitField));
         }
 
         /// <summary>The clip a deploy row plays: the module's own config field, else the row's name.</summary>
