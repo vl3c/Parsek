@@ -4317,13 +4317,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # recordings, joins: 550.
         # The launches to a station round a moon (MoonMeeting, a grid of the schedule like MoonTurn) join: 551.
         # MoonStationLock (Missions/), which reads the station a flight docks with round a moon for the unit
-        # builder, joins: 552.
+        # builder, joins: 552. OrbitWaitArrivalAim (Missions/), the wait in the target's orbit: 553.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [552, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [553, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4623,11 +4623,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (529 -> 493, 493 -> 457, 457 -> 434, 434 -> 416). The three launch types of step 4 go with
         # the first cut too (532 -> 493), and so do EarlierLoopRun and UnitTiming (534 -> 493)
         # and StationLegOn (538 -> 493),
-        # and the nine tour types (547 -> 493), and MoonMeeting (548 -> 493).
+        # and the nine tour types (547 -> 493), and MoonMeeting (548 -> 493), and OrbitWaitArrivalAim (553 -> 496).
         # LapsBesideOtherShips goes with the first cut too; RouteIntervalSwitch stays after all four (549 -> 494, 494 -> 458, 458 -> 435, 435 -> 417).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 552)
+        self.assertEqual(first["sizeBefore"], 553)
         # UndockStationHalf stays after all four (550 -> 495, 495 -> 459, 459 -> 436, 436 -> 418).
         self.assertEqual(first["sizeAfter"], 496)
         # MoonStationLock stays after all four too (552 -> 496, 496 -> 460, 460 -> 437, 437 -> 419).
