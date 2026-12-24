@@ -1,0 +1,113 @@
+version = 1
+MILESTONE
+{
+	id = c81a6f512473414caceee7f06af89f00
+	startUT = 0
+	endUT = 31.619999999999965
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 1
+	GAME_STATE_EVENT
+	{
+		ut = 30.539999999999988
+		type = 18
+		key = Kerbin/Orbit
+		detail = funds=0;rep=0;sci=0
+		cseq = 1
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 30.539999999999988
+		type = 28
+		key = Kerbin/Orbit
+		detail = kind=unmanned
+		cseq = 2
+	}
+}
+MILESTONE
+{
+	id = 3b1e34c02b024e98999c3eea7513c655
+	startUT = 31.619999999999965
+	endUT = 1840.1361644744536
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 6
+	GAME_STATE_EVENT
+	{
+		ut = 1819.2161644744726
+		type = 18
+		key = Kerbin/BaseConstruction
+		detail = funds=0;rep=0;sci=0
+		recordingId = 30f79907f66749e48e5c3d50505996bf
+		cseq = 3
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1819.2161644744726
+		type = 28
+		key = Kerbin/BaseConstruction
+		detail = kind=unmanned
+		recordingId = 30f79907f66749e48e5c3d50505996bf
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1819.2161644744726
+		type = 18
+		key = Kerbin/Docking
+		detail = funds=0;rep=0;sci=0
+		recordingId = 30f79907f66749e48e5c3d50505996bf
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1819.2161644744726
+		type = 28
+		key = Kerbin/Docking
+		detail = kind=unmanned
+		recordingId = 30f79907f66749e48e5c3d50505996bf
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1840.1361644744536
+		type = 29
+		key = RecordsAltitude
+		detail = record=65.714555154554546
+		cseq = 7
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1840.1361644744536
+		type = 29
+		key = RecordsSpeed
+		detail = record=0.58041056614644482
+		cseq = 8
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1840.1361644744536
+		type = 18
+		key = RecordsDistance
+		detail = funds=0;rep=0;sci=0;band=1:0:0:0
+		cseq = 9
+	}
+}
+MILESTONE
+{
+	id = 2bb9f9d32ba64222a881255161e7f605
+	startUT = 1840.1361644744536
+	endUT = 1849.9561644744447
+	recordingId = e7f855565a644118b4ba71f36f23bf99
+	committed = True
+	lastReplayedIdx = 0
+	GAME_STATE_EVENT
+	{
+		ut = 1840.6761644744531
+		type = 29
+		key = RecordsAltitude
+		detail = record=65.762377801002
+		recordingId = 1c5d890385d340dcb44bbb7c51ddc40e
+		cseq = 12
+	}
+}

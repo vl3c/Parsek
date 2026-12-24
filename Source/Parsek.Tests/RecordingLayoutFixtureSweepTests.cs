@@ -202,14 +202,18 @@ namespace Parsek.Tests
             "duna-direct-landing-recorded",
             "duna-long-park-landing-recorded",
             "duna-station-ike-recorded", // the hop to Ike; the rest is a 1.0 flight's
+            "duna-station-landing-recorded", // the lap and the landing; the rest is a 1.0 flight's
             "duna-two-stations-recorded", // four of its seventeen; the other thirteen are a 1.0 flight's
             "duna3-landing-stock",
             "eve3-landing-stock",
             "fw24",
             "fw24-switch-link-105",
+            "ike-first-station", // the hop to Ike again
+            "miner-launch-recorded",
             "minmus-dock-ship-recorded",
             "minmus-duna-recorded",
             "minmus-first-station",
+            "minmus-station-recorded",
             "minmus-ground-duna-recorded",
             "minmus-kpark-duna-recorded",
             "moho2-landing-stock",
@@ -217,6 +221,7 @@ namespace Parsek.Tests
             "station-direct-recorded",
             "station-phasing-recorded",
             "station-stay-recorded",
+            "sun-orbit-dres-recorded",
             "station-trio-recorded",
         };
 

@@ -1212,10 +1212,11 @@ period rarely exists; the joint period is a best-fit: the smallest `P` for which
 
 ### Superseded for a planet and its own moon (2026-12-24)
 
-A flight between a planet and one of its own round, untilted moons no longer waits for both constraints: the whole
+A flight between a planet and one of its own moons no longer waits for both constraints: the whole
 flight is turned about the planet's axis to where the moon is now (`MoonTurn`), so it leaves whenever the launch
 site and the moon stand to each other as recorded, for the Mun every 25,504 s. The joint window below still times
-such a flight when it meets a station in orbit, when the moon is tilted, and wherever `TimeByMoonTurn` declines.
+such a flight when it meets a station in orbit and wherever `TimeByMoonTurn` declines. To a tilted or oval orbit
+the ship makes one burn on the way, so it still meets the moon (`MoonBends`).
 Rules: `docs/parsek-logistics-supply-routes-design.md` 8.6.
 
 ### Worked examples (same recorded Mun-landing tree, different configs)

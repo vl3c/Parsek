@@ -185,9 +185,6 @@ namespace Parsek.Tests.LoopRules
         internal const string SecondStation = "ROUTE-LATER-STATIONS-NOT-TIMED";
         // Ike's orbit is not round, so no turn carries it along: moon-orbit-not-round, launches on whole orbits.
         internal const string IkeOval = "LOOP-FROM-A-MOON-NOT-TIMED";
-        // An orbit round the Sun 30 million km out, on the way to Jool, Sarnus or Urlum: the split rules cut the flight at its
-        // burns, and the leg round the Sun is then in more than one row. At 17 and 20 million km, to Duna and Dres, it stays one row.
-        internal const string SplitAtSunBurn = "LOOP-CUT-TRANSFER-NEVER-AIMED";
         // The launch moves by whole days of the pad's planet, and Moho's day is 14 Kerbin days: the start is up to half a day
         // from the best one, and the departure is not turned either (launch-day).
         internal const string SlowPlanet = "LOOP-LAUNCH-FROM-A-SLOW-PLANET";

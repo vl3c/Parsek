@@ -16,8 +16,8 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public class OuterPlanetsMatrixTests : MatrixTests
     {
-        // From a moon of a moon to another planet: ReaimClassifier.MoonLaunch declines it, so the launches follow each
-        // other without waiting for anything.
+        // From a moon of a moon to another planet: both moons are in place, and no window turns (a turn would have to
+        // follow two orbits at once), so the ship leaves the planet's edge the way it was recorded.
         private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
         // MoonLaunchTiming refuses it as it refuses Ike: moon-orbit-not-round.
         private const string TektoOval = "LOOP-FROM-A-MOON-NOT-TIMED";
@@ -65,7 +65,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Route, "tal-ground-polta-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-sarnus-orbit").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-sarnus-orbit").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToPlanet, Loop, "plock-ground-kerbin-orbit").Gap(OvalPlanet, EdgeJump(1750), EdgeWait(1.01e5)).Gap(ArrivalTurn, Seen(3)).Gap(S7, Rare(24.1)),
+            Row(Situations.PlanetToPlanet, Loop, "plock-ground-kerbin-orbit").Gap(OvalPlanet, EdgeJump(1750), EdgeWait(1.01e5)).Gap(S7, Rare(24.1)),
             Row(Situations.PlanetToPlanet, Route, "plock-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-plock-landing").Gap(S7, Rare(67.3)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-plock-landing").Refused("MissingRouteProof"),
@@ -75,29 +75,29 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "kerbin-ground-urlum-station").Gap(S5Real, EdgeJump(1.13), Seen(20)).Gap(S5Waits, EdgeWait(7970)),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(15), Jump(1.35e7)),
             Row(Situations.StationToPlanet, Route, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(20), Jump(1.57e6)),
-            Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Gap(TektoOval, EdgeJump(1), Seen(5)),
+            Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Gap(TektoOval, EdgeJump(1)),
             Row(Situations.MoonToPlanet, Route, "tekto-ground-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Gap(FromMoonOfMoon, EdgeJump(306), Jump(51900)),
+            Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Gap(FromMoonOfMoon, EdgeJump(0.9)),
             Row(Situations.MoonToPlanet, Route, "tal-ground-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tekto-direct-landing").Gap(ArrivalTurn, EdgeJump(1.23), Seen(5)).Gap(S5Waits, EdgeWait(5.32e5)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tekto-direct-landing").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-tekto-direct-landing").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-eeloo-orbit").Gap(ArrivalTurn, EdgeJump(1.13), Seen(5)).Gap(S5Waits, EdgeWait(40200)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-eeloo-orbit").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-eeloo-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-ground-slate-station").Gap(S5Real, Jump(1.21e6)).Gap(ArrivalTurn, EdgeJump(8.85), Seen(15)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-slate-station").Gap(ArrivalTurn, EdgeJump(8.85), Seen(20)),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-sarnus-orbit-hale").Gap(ArrivalTurn, EdgeJump(1.22), Seen(15)).Gap(S5Waits, EdgeWait(23100)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-sarnus-orbit-hale").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-sarnus-orbit-hale").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-tal-landing").Gap(ArrivalTurn, EdgeJump(1.2), Seen(10)).Gap(S5Waits, EdgeWait(7.47e5)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-tal-landing").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-thatmo-orbit").Gap(ArrivalTurn, EdgeJump(1.16), Seen(5)).Gap(S5Waits, EdgeWait(2.73e5)).Gap(S7, Rare(29.2)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-thatmo-orbit").Gap(S7, Rare(29.2)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-thatmo-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-karen-orbit").Gap(S7, Rare(67.3)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-karen-orbit").Refused("MissingRouteProof"),
             Row(Situations.PastAMoon, Loop, "sarnus-past-tekto-urlum").Gap(S6, EdgeJump(15.1)).Gap(S7, Rare(43.2)),
             Row(Situations.PastAMoon, Route, "sarnus-past-tekto-urlum").Refused("MissingRouteProof"),
-            Row(Situations.PastAMoon, Loop, "urlum-past-wal-kerbin").Gap(ArrivalTurn, EdgeJump(1.17), Seen(5)).Gap(S5Waits, EdgeWait(38100)),
+            Row(Situations.PastAMoon, Loop, "urlum-past-wal-kerbin").Gap(ArrivalTurn, EdgeJump(1.17)).Gap(S5Waits, EdgeWait(38100)),
             Row(Situations.PastAMoon, Route, "urlum-past-wal-kerbin").Refused("MissingRouteProof"),
-            Row(Situations.BurnRoundTheSun, Loop, "kerbin-sarnus-burn-round-the-sun").Gap(SplitAtSunBurn, EdgeJump(320), Jump(1.36e6)),
+            Row(Situations.BurnRoundTheSun, Loop, "kerbin-sarnus-burn-round-the-sun").Meets(),
             Row(Situations.BurnRoundTheSun, Route, "kerbin-sarnus-burn-round-the-sun").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-past-jool-sarnus").Gap(S6, EdgeJump(323), Jump(1.36e6)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-jool-sarnus").Refused("MissingRouteProof"),

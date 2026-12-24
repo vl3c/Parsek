@@ -1,0 +1,161 @@
+schema = 1
+id = "IR-17-minmus-route-two-deliveries-watched"
+tier = "operator"
+# =====================================================================================
+# IR-17: A SUPPLY ROUTE FROM KERBIN'S GROUND TO A STATION ROUND MINMUS DELIVERS TWICE, AND THE FIRST
+# DOCK IS WATCHED FROM THE STATION (todo ROUTES-FINISH-1-0-6 B7, plan T5.7b).
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHAT IS NEW HERE. IR-5 pins a delivery to the Mun, whose orbit is round and level. Minmus goes round
+# at a tilt of 6 degrees, 25 times slower than Kerbin turns, and no lane delivers there. The route is
+# also the first made in the game from a docked trip that ends round Minmus.
+#
+# HOST: `minmus-station-recorded` (MDK-1's harvest, save UT 279595.29), a flight with no route. The
+# station was cut loose from the docked pair by the undock, so its pid is no longer the recorded one:
+# 2710532000 then, 3421361342 now. The loop finds it by the save's link, the delivery by its root part.
+# Its full tank is emptied to 300 of 720 LiquidFuel, or no run would have room.
+#
+# THE DRIVE:
+#   1. LoadGame on the station, make and start the route, Space Center, warp to 1,357,000.
+#   2. Save, load on the station, 10x to 1,357,316, 1x over the dock at 1,357,327.04.
+#   3. Space Center, warp to 2,435,200, past the dock at 2,435,113.88.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 1077814.2
+#   and 2155601.0, docks 279512.9 s later; 60 LiquidFuel a run, 300 to 360 to 420.
+#
+# KNOWN AND NOT PINNED: the ship crosses Minmus's edge 0.06 and 0.12 spheres off on these two launches and
+#   its icon steps 4,400 and 8,800 km for 0.6 s on the way (`SituationMatrixTests`, planner step 5.3).
+#   Nobody looks at it there in this lane.
+#
+# WHAT WILL CHANGE IT: the fix of step 5.3 moves both launches; fly these steps headless again then.
+#
+# A RED MEANS: a wrong `runUT=` or no FIRED: the launch moved. `station-off-orbit`: the station with the
+#   new pid is not found. No `dock reached` or 100 m and more: the ship is drawn off the live station. A
+#   wrong tank: a lost, a doubled or a part delivery.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: IR-16's drive on MDK-1's save. 2 explicit-UT waits only. 3 one 20 s stretch at 1x, for the dock.
+#     4 2.2 million game s at 100000x (about 40 s wall with the ramps). 5 no burn. 6 a seam lane; retry
+#     once. 7 tight windows: recordings 16..16, cargo by `expect` reads, the counters exact. 8 tier
+#     operator (expected wall about 5 min). 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "IR-17 a supply route from Kerbin's ground to a station round Minmus delivers twice (plan T5.7b, todo ROUTES-FINISH-1-0-6 B7): on minmus-station-recorded the route is made in the game, its first dock at UT 1357327.04 is watched from the station and its second at 2435113.88 comes at warp; 60 LiquidFuel each time, to a station whose pid changed at the recorded undock. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route-delivery", "live-state", "warp", "minmus", "station", "IR-17", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/minmus-station-recorded"
+injectedRecordings = "none"
+craft = []
+
+[[fixture.liveState]]
+pid = 3421361342
+partResources = [
+  { part = "Rockomax16.BW", resources = { LiquidFuel = 300, Oxidizer = 880 } },
+]
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",               args = { save = "${runSave}", name = "persistent", focusPid = "3421361342" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "DiscardTree",            expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "3421361342", resources = "LiquidFuel", expect = "LiquidFuel:300", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "RouteCommand",           args = { action = "create", tree = "bd38d22e72a24ab2ab7967b806b986c6", name = "IR17 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",           args = { action = "activate", route = "IR17 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",            args = { label = "ir17-active" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  # ExitToSpaceCenter refuses with the switch-segment session the load leaves armed (IR-5).
+  { cmd = "SetSetting",             args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "1354000", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",               args = { ut = "1357000", maxRate = "1000" }, expect = "OK", budget = 120 },
+  # The first dock is watched from the station itself.
+  { cmd = "SaveGame",               args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",               args = { save = "${runSave}", name = "persistent", focusPid = "3421361342", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "DiscardTree",            expect = "OK" },
+  { cmd = "MissionMark",            args = { label = "ir17-at-station" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "3421361342", resources = "LiquidFuel", expect = "LiquidFuel:300", tolerance = "0.01" }, label = "r1", expect = "OK" },
+  { cmd = "WarpToUT",               args = { ut = "1357316", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting",             args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",               args = { ut = "1357336", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting",             args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark",            args = { label = "ir17-dock1" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "3421361342", resources = "LiquidFuel", expect = "LiquidFuel:360", tolerance = "0.01" }, label = "r2", expect = "OK" },
+  # The second, from the Space Center.
+  { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "2432000", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",               args = { ut = "2435200", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",            args = { label = "ir17-dock2" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "3421361342", resources = "LiquidFuel", expect = "LiquidFuel:420", tolerance = "0.01" }, label = "r3", expect = "OK" },
+  { cmd = "SaveGame",               expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",           expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "minmus", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the recorded flight: watching a route records nothing.
+count = { min = 16, max = 16 }
+
+[expectations.routes]
+# Report-only until the first green flight.
+count           = { min = 1, max = 1 }
+dormant         = { max = 0 }
+stops           = { min = 1, max = 1 }
+completedCycles = { min = 2, max = 2 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Active = { min = 1, max = 1 } }
+connectionKinds = { DockingPort = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=bd38d22e72a24ab2ab7967b806b986c6 route=[^ \\r\\n]+ name='IR17 Fuel Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='IR17 Fuel Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "(?s)MISSIONMARK label=ir17-active (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='IR17 Fuel Run' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
+  "(?s)MISSIONMARK label=ir17-at-station (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='IR17 Fuel Run' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
+  # THE FIRST DELIVERY, on the station the player flies.
+  "(?s)MISSIONMARK label=ir17-at-station (?:(?!MISSIONMARK label=ir17-dock1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=13573(?:2[4-9]|30)\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir17-at-station (?:(?!MISSIONMARK label=ir17-dock1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Minmus Station pid=3421361342 resource=LiquidFuel requested=(?:60|59\\.9[0-9]*|60\\.0[0-9]*) written=(?:60|59\\.9[0-9]*|60\\.0[0-9]*) tankBefore=(?:300|299\\.9[0-9]*|300\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=ir17-at-station (?:(?!MISSIONMARK label=ir17-dock1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=279540\\.2[0-9] [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ir17-dock1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='IR17 Fuel Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
+  # THE SECOND, on a station nobody has loaded.
+  "(?s)MISSIONMARK label=ir17-dock1 (?:(?!MISSIONMARK label=ir17-dock2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=24351(?:1[0-7])(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ir17-dock1 (?:(?!MISSIONMARK label=ir17-dock2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Minmus Station pid=3421361342 resource=LiquidFuel requested=(?:60|59\\.9[0-9]*|60\\.0[0-9]*) written=(?:60|59\\.9[0-9]*|60\\.0[0-9]*) tankBefore=(?:360|359\\.9[0-9]*|360\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=ir17-dock2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='IR17 Fuel Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "Origin debit: route=",
+  "station-off-orbit",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+  # Each run once, and no third.
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+]
+
+[runtime]
+# Two LoadGames 600 s, six warps of up to 300, two exits, two saves, a route create.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"

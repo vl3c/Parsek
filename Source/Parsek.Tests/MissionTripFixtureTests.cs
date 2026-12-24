@@ -64,6 +64,7 @@ namespace Parsek.Tests
                 ("depot-route-recorded", "c9ef80ee"),
                 ("depot-route-recorded-career", "c9ef80ee"),
                 ("duna-station-ike-recorded", "3daf0cff"),
+                ("duna-station-landing-recorded", "3daf0cff"),
                 ("duna-two-stations-recorded", "3daf0cff"),
                 ("interbody-route-recorded", "02382fcd"),
                 ("interbody-route-recorded", "3daf0cff"),

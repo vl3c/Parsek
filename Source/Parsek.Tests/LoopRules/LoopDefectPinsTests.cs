@@ -100,11 +100,11 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ REAIM-LANDING-ARRIVAL-TURN
 
         // A re-aimed launch hands the engine its orbits and no samples. The launch side borrows the recorded ones
-        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections; every other burn at the target has nothing, so the
+        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections, a turned arrival its burns; every other burn at the target has nothing, so the
         // ship stands still in the flight scene while its map marker, placed from the recording, goes on.
         [Theory]
-        [InlineData("duna-ike-recorded", 9160152.7, 9160395.4)]
-        [InlineData("jool-bop-recorded", 27786849.0, 27787318.3)]
+        [InlineData("jool-tour-recorded", 28907655.5, 28908277.4)]
+        [InlineData("jool-tour-recorded", 28945545.6, 28946187.0)]
         public void ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap(string fixture, double from, double to)
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
