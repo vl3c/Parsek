@@ -547,7 +547,6 @@ keys = [
     "Parsek.MissionLoopUnitBuilder::TimeByBothStations",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit",
     "Parsek.MissionPeriodicity::ExtractConstraints",
-    "Parsek.MoonBends::Aimed",
     "Parsek.ParsekFlight::ApplyCapturedLogisticsMetadataToRecording",
     "Parsek.ParsekFlight::FinalizeIndividualRecording",
     "Parsek.ParsekFlight::OnVesselSwitchComplete",

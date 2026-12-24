@@ -985,10 +985,6 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.WindowAnchorCycleIndex):
                 case nameof(Route.ReaimWindowBasisEngaged):
                 case nameof(Route.CursorSeedPending):
-                case nameof(Route.FlownIntervalSeconds):
-                case nameof(Route.SpacedFromLaunchUT):
-                case nameof(Route.FlownIntervalTriedLaunchUT):
-                case nameof(Route.ClockIntervalSeconds):
                 case nameof(Route.BackingCadenceSeconds):
                 case nameof(Route.BackingPhaseAnchorUT):
                 case nameof(Route.BackingLaunches):

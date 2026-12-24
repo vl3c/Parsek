@@ -292,22 +292,20 @@ namespace Parsek
             out double lat, out double lon, out double alt)
         {
             lat = lon = alt = double.NaN;
-            return TryStationBodyLocalAtShadowSample(s, local, ownerIsStation, radius, out Vector3d stationLocal)
-                && TryBodyLocalToLatLonAlt(stationLocal, radius, out lat, out lon, out alt);
-        }
-
-        /// <summary>The station in the axes of the ground (<see cref="BodyLocalPosition"/>) at one shadow sample.</summary>
-        internal static bool TryStationBodyLocalAtShadowSample(
-            TrajectoryPoint s, List<TrajectoryPoint> local, bool ownerIsStation, double radius, out Vector3d stationLocal)
-        {
+            Vector3d stationLocal;
             if (ownerIsStation)
             {
                 stationLocal = BodyLocalPosition(s.latitude, s.longitude, s.altitude, radius);
-                return true;
             }
-            stationLocal = default(Vector3d);
-            int j = local == null ? -1 : FindSampleAtUT(local, s.ut);
-            return j >= 0 && TryStationBodyLocalFromRelativePair(s, local[j], radius, out stationLocal);
+            else
+            {
+                int j = FindSampleAtUT(local, s.ut);
+                if (j < 0)
+                    return false;
+                if (!TryStationBodyLocalFromRelativePair(s, local[j], radius, out stationLocal))
+                    return false;
+            }
+            return TryBodyLocalToLatLonAlt(stationLocal, radius, out lat, out lon, out alt);
         }
 
         /// <summary>

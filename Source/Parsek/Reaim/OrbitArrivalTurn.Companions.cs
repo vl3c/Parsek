@@ -148,7 +148,7 @@ namespace Parsek.Reaim
             string target = i.TargetBody;
             double arr = i.RecordedArrivalUT;
             noCutAfterUT = double.PositiveInfinity;
-            if (LineEndsOnTargetSurface(tm, pieces, target, i.DockedOnTheGroundOf))
+            if (LineEndsOnTargetSurface(tm, pieces, target))
                 return true;
             if (i.TurnsCompanions && LineLiftsOffAgain(tm, pieces, target, arr, out double groundUT))
             {

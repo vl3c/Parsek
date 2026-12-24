@@ -352,8 +352,8 @@ namespace Parsek.Tests.Logistics
         // Mirror cases: changed clock, route created after the save, no save copy
         // ------------------------------------------------------------------
 
-        // catches: a saved cursor restored into another index space. A trim after the
-        // save moves the clock; the reset stays (the next crossing fires) while the anchor
+        // catches: a saved cursor restored into another index space. A cadence change after the
+        // save rebases the cursors; the reset stays (the next crossing fires) while the anchor
         // still goes back, as on the in-session load.
         [Theory]
         [InlineData(Exit.GoBack)]
@@ -365,7 +365,8 @@ namespace Parsek.Tests.Logistics
             route.Stops[0].LastFiredCycleIndex = 3;
             RouteStore.AddRoute(route);
             Route saved = SnapshotAsSaved(route);
-            route.TransitDuration -= 50.0;                     // trimmed in the abandoned future
+            route.CadenceMultiplier = 2;                       // retimed in the abandoned future
+            route.DispatchInterval = 600.0;
             route.LoopAnchorUT = 2600.0;
             route.LastObservedLoopCycleIndex = 7;
 

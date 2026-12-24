@@ -573,25 +573,6 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("True", rewritten.GetValue("cursorSeedPending"));
         }
 
-        // catches: the interval of the run under way, or the launch the next one is spaced from, lost across a save, or
-        // written for a route whose clock runs its own interval.
-        [Fact]
-        public void RoundTrip_FlownInterval_SparseOmittedWhenNone()
-        {
-            Route route = BuildLeanSingleStopRoute("flown-interval");
-            var plain = new ConfigNode("ROUTE");
-            route.SerializeInto(plain);
-            Assert.False(plain.HasValue("flownIntervalSeconds") || plain.HasValue("spacedFromLaunchUT"));
-            Assert.Equal(route.DispatchInterval, Route.DeserializeFrom(plain).ClockIntervalSeconds);
-
-            route.FlownIntervalSeconds = 1234.5;
-            route.SpacedFromLaunchUT = 98765.4;
-            var flown = new ConfigNode("ROUTE");
-            route.SerializeInto(flown);
-            Assert.Equal(1234.5, Route.DeserializeFrom(flown).ClockIntervalSeconds);
-            Assert.Equal(98765.4, Route.DeserializeFrom(flown).SpacedFromLaunchUT);
-        }
-
         // catches (ROUTE-INTERBODY-SCOPE-NEVER-REACHABLE): the scope fix moved the
         // render authority off Route.DispatchWindowPeriod onto the endpoint bodies
         // WITHOUT touching the wire. An INTER-BODY route (origin Kerbin, stop Duna)

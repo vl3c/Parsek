@@ -11,7 +11,7 @@ namespace Parsek.Logistics
     /// <see cref="ParseAndSnapInterval"/> so the inline Interval text field can
     /// snap a typed target time to the nearest whole run-multiple.
     /// </summary>
-    internal static partial class RouteCadence
+    internal static class RouteCadence
     {
         /// <summary>
         /// Parses a player-typed target dispatch interval and snaps it UP to the
@@ -243,13 +243,11 @@ namespace Parsek.Logistics
         /// cycle index instead (per-stop cursors snapped against each stop's own
         /// dock phase), while the modulo anchor still resets to -1 at all rebase
         /// sites - the first crossing after the rebase re-anchors and delivers.
-        /// A re-aim unit's window indices do not change with <c>DispatchInterval</c>: the
-        /// build discards the interval, so pre/post units index windows identically
-        /// and the pre-mutation basis probe is safe.</para>
-        ///
-        /// <para><b>A flat clock and a launch list count on from their last launch</b>
-        /// (<see cref="ChangeIntervalFromLastLaunch"/>): their indices do change with the interval, so a cursor reset
-        /// on the kept anchor would owe a delivered run again and drop the one in the air.</para>
+        /// Flat / zero-drift routes keep the accepted F5 one-immediate-fire -1
+        /// reset byte-identically (their window index space genuinely changes
+        /// with <c>DispatchInterval</c>; a re-aim unit's does not - the build
+        /// discards the interval, so pre/post units index windows identically
+        /// and the pre-mutation basis probe is safe).</para>
         ///
         /// <para><b>A station ladder is not rebased.</b> Its cursors count the launches of its
         /// chain, which the interval only spaces, so they and the chain base stay: a run under way
@@ -279,9 +277,8 @@ namespace Parsek.Logistics
             // a ReaimWindows unit DispatchInterval is dead input, so the
             // pre-mutation unit indexes windows identically to the post-mutation
             // one). Only a resolvable ReaimWindows clock takes the windowed
-            // rebase; a flat clock and a launch list count on from their last launch;
-            // with no unit, no live UT or a pre-anchor windowed clock the cursors
-            // reset to -1.
+            // rebase; everything else (flat, zero-drift, unresolvable unit,
+            // pre-anchor clock, no live UT) keeps the flat -1 reset.
             bool windowedRebase = false;
             bool handingOver = false;
             double loopUT = 0.0;
@@ -292,12 +289,10 @@ namespace Parsek.Logistics
                 GhostPlaybackLogic.LoopUnit? unitOpt =
                     RouteOrchestrator.ResolveLoopUnit(route, currentUT);
                 MissionRelaunchSchedule ladder = unitOpt?.Launches?.StationLadder;
-                bool windowed = unitOpt.HasValue
-                    && RouteLoopClock.DeriveWindowBasis(unitOpt.Value) == RouteWindowBasis.ReaimWindows;
-                if (unitOpt?.EarlierRun != null && !windowed)
+                if (ladder != null && unitOpt.Value.EarlierRun != null)
                 {
-                    // The cursors still count the clock the run under way was started on, whose interval stays as it
-                    // is until RouteOrchestrator.SettleHandOver; today's clock has no launch of its own yet.
+                    // The cursors still count the clock the run under way was started on, whose interval stays
+                    // as it is until RouteOrchestrator.SettleHandOver; the chain has no launch of its own yet.
                     ParsekLog.Info("Route",
                         $"RouteCadence: route {ShortId(route.Id)} cadence {route.CadenceMultiplier}x->{clamped}x " +
                         $"from the timing hand-over on, interval {FormatR(route.DispatchInterval)} kept until " +
@@ -310,10 +305,8 @@ namespace Parsek.Logistics
                     ApplyMultiplierToLadder(route, clamped, ladder, currentUT);
                     return true;
                 }
-                if (unitOpt.HasValue && !windowed
-                    && ChangeIntervalFromLastLaunch(route, clamped, unitOpt.Value, currentUT))
-                    return true;
-                if (windowed)
+                if (unitOpt.HasValue
+                    && RouteLoopClock.DeriveWindowBasis(unitOpt.Value) == RouteWindowBasis.ReaimWindows)
                 {
                     windowedUnit = RouteOrchestrator.CursorClock(unitOpt.Value, currentUT, out double clockUT);
                     windowedRebase = RouteLoopClock.TryGetRouteLoopState(
@@ -329,7 +322,6 @@ namespace Parsek.Logistics
             // clock (a flight from a moon). RouteOrchestrator.SettleHandOver sets the new one.
             if (!handingOver)
                 route.DispatchInterval = DeriveDispatchInterval(clamped, route.RunSeconds);
-            route.FlownIntervalSeconds = double.NaN;
 
             long prevObserved = route.LastObservedLoopCycleIndex;
             if (windowedRebase)
@@ -377,8 +369,7 @@ namespace Parsek.Logistics
                 return true;
             }
 
-            // No clock to count on (no unit or live UT here, or a clock with no launch): LST-3,
-            // rebase the loop clock when N actually changes. CadenceSeconds
+            // LST-3: rebase the loop clock when N actually changes. CadenceSeconds
             // derives from DispatchInterval, so the same UT now resolves to a
             // DIFFERENT span-clock cycleIndex (TryComputeSpanLoopUT). Leaving
             // LastObservedLoopCycleIndex stale would either stall the next crossing

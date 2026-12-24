@@ -578,7 +578,6 @@ namespace Parsek.Tests.Logistics
             Assert.True(RouteOrchestrator.TryActivate(route, 5050.0));
             route.CadenceMultiplier = 2;
             route.DispatchInterval = 600.0;
-            route.TransitDuration -= 50.0;
 
             Route live = GoBack(exit, saved);
 
