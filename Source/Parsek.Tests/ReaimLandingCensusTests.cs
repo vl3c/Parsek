@@ -347,7 +347,9 @@ namespace Parsek.Tests
             // them the other 142 read cd8f38fe51231466 unchanged.
             // 145 units since minmus-first-station (the Minmus ship with a station beside it).
             // 146 units since the flown duna-station-ike-recorded; without it the other 145 read 5a61f9c094ac9834 unchanged.
-            Assert.Equal("146 units digest=a137199bc36f1358", Got(0));
+            // 148 units since the flown minmus-station-recorded and miner-launch-recorded (a unit each); without them
+            // the other 146 read a137199bc36f1358 unchanged.
+            Assert.Equal("148 units digest=cbaad3b11f98115a", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).

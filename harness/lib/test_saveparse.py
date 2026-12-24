@@ -2409,6 +2409,43 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "2d72b9e23ed142a0b10040d6911bd9d2"],
             "schemaGeneration": 4,
         },
+        # PROVENANCE: minmus-station-recorded <- MDK-1-minmus-station-dock-record, run
+        # 2026-12-24_0816, --keep-parsek. minmus-dock-ship-recorded's twelve rows and, appended to
+        # their chain, the hop to the first Minmus station (3b27ef85), the docked pair (c653838f),
+        # the ship and the station after the undock.
+        "minmus-station-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 16,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 2,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 4, "Destroyed": 6, "Docked": 1},
+            "branchPoints": {"JointBreak": 5, "Dock": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 60,
+            "recordingIds": ["bc57d9b49c9d4f88b03541459637ec36",
+                             "2188178f190144c88408815019d31e8e",
+                             "3b27ef8562af474a91b7ef10189b6020",
+                             "c653838fe3d54cc9b869faee8537abca",
+                             "9d4b821e14a5466693592755be930c9b",
+                             "1fee0e5d85dd4461ad0d2ea1b980f16f"],
+            "routes": NO_ROUTES_FACET,
+            "schemaGeneration": 4,
+        },
+        # --- A MINER THAT STARTS AS A LAUNCH WITH ORE ABOARD ---------------
+        # PROVENANCE: miner-launch-recorded <- MINE-17-launched-miner-mining-start-clamp, run
+        # 2026-12-24_0808, --keep-parsek; the lane's own route is not in it.
+        "miner-launch-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 4,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 1, "Landed": 2},
+            "branchPoints": {"Dock": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 14,
+            "recordingIds": ["30f79907f66749e48e5c3d50505996bf",
+                             "7e397ba4aa0a4897b6098aefbea7bec2",
+                             "7ed44dc524b34656b3c60fb5cd998a91",
+                             "1c5d890385d340dcb44bbb7c51ddc40e"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
         # --- THE EVE (INWARD-TRANSFER) LOOP-VALIDATION FIXTURE ------------
         # PROVENANCE: eve-orbit-recorded <- B16-eve-orbit, run
         # 2026-08-11_0718, PASS attempt 1, wall 1843 s / mission 1769 s

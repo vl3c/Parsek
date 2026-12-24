@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 820 |
-| LIVE-PROVEN date in status row | 896 |
-| no LIVE-PROVEN date | 126 |
+| LIVE-PROVEN date in status row | 898 |
+| no LIVE-PROVEN date | 124 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -132,10 +132,10 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | MAPBR | 1 | - | - | 1 | - | 1 | 1 |
 | MC | 7 | - | 4 | 3 | - | 1 | 6 |
 | MCI | 4 | - | 1 | 3 | - | - | 4 |
-| MDK | 2 | - | - | 2 | - | 1 | 1 |
+| MDK | 2 | - | - | 2 | - | 1 | 2 |
 | MF | 1 | - | 1 | - | - | - | 1 |
 | MFL | 1 | - | - | 1 | - | - | 1 |
-| MINE | 16 | - | 15 | 1 | - | - | 15 |
+| MINE | 16 | - | 15 | 1 | - | - | 16 |
 | MMV | 1 | - | 1 | - | - | - | 1 |
 | MRW | 23 | - | - | 23 | - | 10 | 23 |
 | MS | 1 | - | 1 | - | - | - | 1 |
@@ -513,9 +513,9 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 706 | 165 | 632 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
+| Kerbin | 706 | 165 | 633 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
 | Mun | 110 | 16 | 97 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
-| Minmus | 26 | 9 | 21 | V 9, B 8, FFL 2, MDK 2, MRW 2, AP 1, GA 1, TP 1 |
+| Minmus | 26 | 9 | 22 | V 9, B 8, FFL 2, MDK 2, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 5 | 1 | 4 | V 3, B 1, LP 1 |
 | Eve | 13 | 4 | 7 | V 7, B 4, FAR 1, LP 1 |
 | Gilly | 7 | 2 | 5 | V 3, B 2, FAR 1, LP 1 |
@@ -2134,7 +2134,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | MDK-0-minmus-docking-ship-record | operator | bdock-station-pad | b12_minmus_orbit | Kerbin, Minmus | - | - | LIVE-PROVEN 2026-12-24 |
-| MDK-1-minmus-station-dock-record | operator | minmus-first-station | seam | Minmus | save, warp | - | stock-minimal, minmus-first-station; AUTH... |
+| MDK-1-minmus-station-dock-record | operator | minmus-first-station | seam | Minmus | save, warp | - | LIVE-PROVEN 2026-12-24 |
 
 ### MF (1)
 
@@ -2159,7 +2159,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | MINE-14-rover-radiators-off-overheat | nightly | miner-rover-watched | seam | Kerbin | rewind-to-launch, reload, save, warp | - | LIVE-PROVEN 2026-10-17 |
 | MINE-15-promotion-converter-seed | nightly | miner-rover-landed | seam | Kerbin | warp | PromotionConverterSeed | LIVE-PROVEN 2026-10-24 |
 | MINE-16-rover-mining-start-trim | nightly | miner-rover-depot | seam | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-13 |
-| MINE-17-launched-miner-mining-start-clamp | operator | miner-rover-pad | seam | Kerbin | save, warp, time-jump | - | stock-minimal, miner-rover-pad; AUTHORED... |
+| MINE-17-launched-miner-mining-start-clamp | operator | miner-rover-pad | seam | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | MINE-2-rover-mine-rewind-warp-jump | nightly | miner-rover-landed | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | - | LIVE-PROVEN 2026-10-17 |
 | MINE-4-rover-docked-origin-route-rewind | nightly | miner-rover-relay | seam | Kerbin | rewind-to-launch, save, warp, time-jump | - | LIVE-PROVEN 2026-11-07 |
 | MINE-5a-rover-live-drill-harvest-cap | nightly | miner-rover-landed | seam | Kerbin | warp | MiningHarvest | LIVE-PROVEN 2026-11-07 |

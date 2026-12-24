@@ -5,7 +5,7 @@ tier = "operator"
 # MDK-1: A SHIP FROM KERBIN'S GROUND, IN ORBIT ROUND MINMUS, DOCKS WITH A STATION THERE
 # (plan-routes-1-0-6.md T5.7b, the second of two flights; MDK-0 is the first).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0816` PASS (third flight; `_0805` and the next had each one wrong pin); harvested.
 #
 # WHY. No recorded flight docks at Minmus, the moon whose orbit is tilted. `minmus-first-station`
 # (harness/tools/build_second_station.py) is `minmus-dock-ship-recorded`, the docking Kerbal X
@@ -33,9 +33,9 @@ tier = "operator"
 # DRY-CHECKED: harness/lib/test_second_station.py (the geometry and the tide from the committed
 # bytes, and every pattern below against lines built from their C# format strings).
 # =====================================================================================
-description = "MDK-1: the ship MDK-0 flew from Kerbin's pad into Minmus orbit meets the first Minmus station, docks by drift, hands over 60 LiquidFuel and undocks, all in the one tree. A fixture producer. NEVER FLOWN."
+description = "MDK-1: the ship MDK-0 flew from Kerbin's pad into Minmus orbit meets the first Minmus station, docks by drift, hands over 60 LiquidFuel and undocks, all in the one tree. A fixture producer."
 instanceProfile = "stock-minimal"
-tags = ["dock", "undock", "minmus", "logistics", "tree-continuation", "fixture-producer", "pending-flight", "MDK-1"]
+tags = ["dock", "undock", "minmus", "logistics", "tree-continuation", "fixture-producer", "flown", "MDK-1"]
 
 [fixture]
 saveTemplate = "fixtures/saves/minmus-first-station"
@@ -80,7 +80,7 @@ allowedAnomalies = []
 [expectations.recordings]
 # The host's 12 plus the piece up to the dock, the docked pair, the ship and the station after
 # it: 16. Pinned after flight 1.
-count = { min = 15, max = 19 }
+count = { min = 16, max = 16 }
 
 [expectations.recordings.structure]
 # Report-only until the first green flight is read.

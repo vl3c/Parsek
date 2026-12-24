@@ -254,7 +254,7 @@ class SecondStationTests(unittest.TestCase):
                 mark="dss1-undock", dock="72353551.159989327", undock="72353590.1399812",
                 parts=31, other="3620499050"),
             "minmus-first-station": dict(
-                station="2710532000", ship="3620499050", name="Kerbal X", tank="2710032000",
+                station="2710532000", ship="3620499050", name="Kerbal X", tank="1710032000",
                 mark="mdk1-undock", dock="279540.3084146669", undock="279580.2284146669",
                 parts=28, other="2710531000")}
         for save, f in flown.items():

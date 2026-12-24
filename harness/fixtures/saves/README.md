@@ -1983,6 +1983,20 @@ MDK-0 flew from the pad into a 41 km Minmus orbit, its tree committed and a copy
 plus one vessel, `Minmus Station`, built and placed as `duna-second-station`'s is, at UT 279489.17. The
 ship's RCS switch is off (it was on); nothing else of the source changes. Same builder, same test.
 
+### minmus-station-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `MDK-1-minmus-station-dock-record` on `minmus-first-station`. One flight from Kerbin's
+ground to a station round Minmus (60 LiquidFuel delivered) and off it again: one dock, one undock, 16
+recordings in one committed tree, no route. The first recorded flight to a station round a tilted moon.
+Harvested with `--keep-parsek`.
+
+### miner-launch-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `MINE-17-launched-miner-mining-start-clamp` on `miner-rover-pad`: V's mining rover starts
+as a launch with 40 Ore aboard, mines for half an hour, docks with the Ore depot, hands everything over and
+undocks. 4 recordings in one committed tree; the route the lane made is not in it. Harvested with
+`--keep-parsek`.
+
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 
 The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and

@@ -722,7 +722,8 @@ namespace Parsek.Tests
             // 151 since duna-two-stations-recorded (pad-snapped, turns) and minmus-dock-ship-recorded (a moon of its own planet: neither).
             // 152 since minmus-first-station (that Minmus flight with a station beside the ship).
             // 153 since duna-station-ike-recorded (pad-snapped, turns).
-            Assert.Equal("153 units, 16 pad-snapped (uniform 2), 10 held",
+            // 155 since minmus-station-recorded (that flight with its dock) and miner-launch-recorded (a drive): neither.
+            Assert.Equal("155 units, 16 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
