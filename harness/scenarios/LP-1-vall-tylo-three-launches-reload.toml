@@ -1,0 +1,156 @@
+schema = 1
+id = "LP-1-vall-tylo-three-launches-reload"
+# =====================================================================================
+# A LOOPED FLIGHT FROM VALL TO TYLO MEETS BOTH MOONS ON THREE LAUNCHES RUNNING, WITH A SAVE AND A LOAD
+# IN THE MIDDLE OF THE FIRST. AUTHORED 2026-12-24, NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 7, moon to moon round one planet): the launch waits until
+# the moons stand as recorded. Vall and Tylo circle Jool at one to two, so every fourth Vall orbit fits.
+# V43M switches this loop on and quits; no lane has flown past an edge of it or to its second launch.
+#
+# HOST: B43's `vall-tylo-recorded`: three rows, from a parking orbit round Vall to one round Tylo.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these
+# steps dry over the unit the real builder makes of this fixture, puts the drawn orbits past the real
+# crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
+# when they move.
+#
+# WHAT IT PROVES:
+#   1. Launch 0, 1 and 2: Vall is under the ship when it leaves and Tylo is there when it arrives (six
+#      crossings, each `verdict=clean`, inside 0.005 of the moon's sphere).
+#   2. A save and an F9 between the two edges of launch 0 changes nothing: the ship is still on launch 0
+#      and arrives at Tylo in place.
+# READ, NOT GATED: Tylo's ratio grows 0.0009, 0.0017, 0.0025 over the three launches (the step the schedule
+# picks is 2.2 s off a whole Tylo orbit).
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7 (aimed paths between moons). The stops stay, the
+# crossings must stay clean.
+# A RED MEANS: a crossing with `verdict=jump` is a moon missed; `cycle=u1` after the load, a loop that lost
+# its launch over a save.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: V43M switches this loop on and quits.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. Loops B43's recorded flight from Vall to Tylo (vall-tylo-recorded) for three launches running and stops on both sides of each edge, with a save and an F9 between the two edges of launch 0: both moons are in place every time."
+instanceProfile = "stock-minimal"
+tags = ["LP-1", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "quickload", "vall", "tylo", "jool", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/vall-tylo-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "91205f57dc164ab1b74caf5b574a5a43", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from Vall.
+  { cmd = "StartLoopPlayback", args = { tree = "91205f57dc164ab1b74caf5b574a5a43" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Vall to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10131}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10143}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10371}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10383}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Save and load on the way to Tylo: the loop stands in the save and keeps its launch.
+  { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 0, after the load: 60 s before the edge Jool to Tylo, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+261662}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+261674}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+261902}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+261914}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "91205f57dc164ab1b74caf5b574a5a43" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Vall to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+10131}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+10143}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+10371}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+10383}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Jool to Tylo, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+261662}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+261674}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+261902}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+261914}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # And the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "91205f57dc164ab1b74caf5b574a5a43" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Vall to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+10131}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+10143}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+10371}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+10383}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Jool to Tylo, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+261662}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+261674}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+261902}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+261914}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["vall", "tylo", "jool", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=91205f57dc164ab1b74caf5b574a5a43 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "PhaseLock APPLIED: mission='[^']*' tree=91205f57dc164ab1b74caf5b574a5a43 [^\\r\\n]*zeroDrift=yes",
+  # Launch 0, with a load of the save in the middle.
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Vall to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Vall to=Jool verdict=clean [\\s\\S]*?loadgame [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Tylo verdict=clean ",
+  # Launches 1 and 2.
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Vall to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Jool to=Tylo verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Vall to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Jool to=Tylo verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "seam-crossing pid=[^\\r\\n]*verdict=unmeasured",
+  "seam-crossing pid=[^\\r\\n]*verdict=jump",
+  "PhaseLock SKIPPED: mission=",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

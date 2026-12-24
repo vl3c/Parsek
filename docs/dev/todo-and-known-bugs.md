@@ -26,7 +26,19 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 The drone's tick summary (`[CameraDrone] ticks= ... floorClamps=`) prints at most every 5 s, and nothing printed it when the watch ended. FW-6 went down to the Mun at 100x and 50x, so the landing came after the last line and the lane could not see whether the drone had been held above the ground (PARSEK-FAIL on its `floorClamps` pin alone). Only the log was short; the floor code is unchanged.
 
-**Fix:** the hand-back prints the summary once more, outside the rate limit, with ` at=watch-end`. `FarWatchFix2Tests.HandBack_PrintsTheFinalTickSummaryOutsideTheRateLimit`.
+**Fix:** the hand-back prints the summary once more, outside the rate limit, with ` at=watch-end`. `FarWatchFix2Tests.HandBack_PrintsTheFinalTickSummaryOutsideTheRateLimit`. Flown: FW-6 red without it on main (`2026-12-24_0350`), green with it (`2026-12-24_0414`, `floorClamps=29`).
+
+## LOOP-MOON-TOUR-DRIFTS: a looped flight between two moons leaves one of them further behind on every launch, and a Mun to Minmus loop can wait 17 years [FILED 2026-12-24 from the headless replays of the recorded flights (`ReplayLaneModel`); computed, not looked at in the game; mission loops and supply routes, medium; plan-one-launch-planner.md step 7 replaces this timing]
+
+The launch schedule of a flight between two moons takes whole periods of one moon and lets the other slip as long as it stays inside its tolerance, which is about the width of that moon's sphere. How far the ghost then ends beside the moon, in spheres of it:
+
+- `vall-transfer-recorded` (Laythe to Vall, every Vall orbit): Laythe 0.0001 on launch 0, 0.050 after 2 Kerbin years, 0.249 after 10, 0.497 after 20, 0.994 after 40, 1.242 (a `jump`) after 50. Vall stays at 0.0002. Two Laythe orbits are 0.33 s short of one of Vall, and nothing takes it back.
+- `vall-tylo-recorded` and `laythe-tylo-recorded`: Tylo 0.179 and 0.232 after 10 years, 0.709 and 0.923 after 40.
+- `mun-minmus-recorded`: the Mun 0.162 on launch 0, then 0.162 more on every launch, 0.972 on launch 5 (year 2.3). Launch 6 comes at +177,756,236 s, 17 Kerbin years after launch 5, and is 0.904 off. `minmus-mun-recorded` reads the same 0.162 a launch.
+- `jool-tour-recorded` (Kerbin, Laythe, Vall, Tylo): the wait at Jool's edge keeps Vall (0.0004) and loses Laythe by 0.082 and Tylo by 0.058 a launch: 0.491 and 0.350 on launch 5. These read `jump`.
+- `jool-laythe-bop-recorded`: no wait for the moons at all; Laythe is 13.7, 9.4 and 7.3 spheres away on launches 0 to 2, Bop 205, 98 and 124.
+
+Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ## ~~COLLECT-LOGS-IGNORES-THE-RUN-COPY~~: after a flight that does not pass, the harness collects from the dev KSP install instead of the flown one [FILED 2026-12-23 from MRW-14 `2026-12-23_1659`; FIXED 2026-12-24, branch `collect-logs-run-copy`; test harness, low]
 
@@ -296,7 +308,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ## REAIM-LANDING-ARRIVAL-TURN: some looped landings still jump about one SOI radius where they enter the target [direct landings BUILT 2026-12-20 and flown green (V3L `2026-12-21_1301`, V3L2 `2026-12-22_0006`, M2 `2026-12-23_0822`); OPEN: the arrivals below; re-aim, loops, medium]
 
-Since 2026-12-24 a landing that can turn does not wait at the edge of a planet that turns slower than once in 24 hours (Moho), nor on a window where waiting costs more than 100 m/s: its recorded way in is turned to its landing place (`Reaim/LandingAim.cs`; `docs/parsek-missions-design.md`, "Turned way in"). What is left there by the owner's ruling is a corner at the edge, or one jump where the path would pass through the planet's space. Flight owed: a looped landing on Moho, lane V3M-moho-landing-loop (built 2026-12-24, never flown; checked headless by `MohoLandingLaneTests`).
+Since 2026-12-24 a landing that can turn does not wait at the edge of a planet that turns slower than once in 24 hours (Moho), nor on a window where waiting costs more than 100 m/s: its recorded way in is turned to its landing place (`Reaim/LandingAim.cs`; `docs/parsek-missions-design.md`, "Turned way in"). What is left there by the owner's ruling is a corner at the edge, or one jump where the path would pass through the planet's space. Flown green: V3M-moho-landing-loop, `2026-12-24_0218`.
+
+~~REAIM-LANDING-ARRIVES-LATER~~: the other planet landings do not wait at the edge either since 2026-12-24. The path round the Sun arrives up to one day of the target later, when the landing place has come round (same design doc, "Arrives later"). Flights owed on that build: V3L, V3L2, V3A, V3P, LCO-1, V3M, M2.
 
 These arrivals do not turn and keep today's look:
 

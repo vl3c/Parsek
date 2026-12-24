@@ -1,0 +1,136 @@
+schema = 1
+id = "LP-3-laythe-vall-ten-years-on"
+# =====================================================================================
+# A LOOPED FLIGHT FROM LAYTHE TO VALL TEN YEARS AFTER IT WAS SWITCHED ON: VALL IS STILL IN PLACE, LAYTHE HAS
+# MOVED OFF BY A QUARTER OF ITS SPHERE. AUTHORED 2026-12-24, NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 7, moon to moon round one planet): the launch waits until
+# both moons are back at their recorded places. Two Laythe orbits are 105,961.8 s and one Vall orbit is
+# 105,962.1 s, so a loop that launches every Vall orbit leaves Laythe 0.33 s further off its place each time:
+# nothing on launch 1, 287 s after 868 launches, which is 920 km of the 3,724 km of Laythe's sphere.
+# V17M and V21M look at the first two launches of a moon tour; no lane has looked at a late one.
+#
+# HOST: B17's `vall-transfer-recorded`: one row, from a parking orbit round Laythe to one round Vall.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these
+# steps dry over the unit the real builder makes of this fixture, puts the drawn orbits past the real
+# crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
+# when they move.
+#
+# WHAT IT PROVES:
+#   1. Laythe and Vall are in place on launch 0.
+#   2. On the first launch after ten Kerbin years Vall is in place too.
+#   3. Laythe's edge there is read by name and may be `clean` or `phase-locked` (the loose band the census
+#      gives a launch that the schedule accepts); it may not be a `jump`. Modelled today: 0.2489 of its sphere.
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7 (aimed paths between moons). The stops stay, the
+# crossings must stay clean.
+# A RED MEANS: Vall off its place late, or Laythe outside the band: the launches drift more than modelled.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: V17M / V17T fly launches 0 and 1 of this loop, with no census.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 200 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. Loops B17's recorded flight from Laythe to Vall (vall-transfer-recorded) and looks at both edges on launch 0 and on the first launch ten Kerbin years later: Vall is in place both times, Laythe drifts by a quarter of its sphere and is read by name."
+instanceProfile = "stock-minimal"
+tags = ["LP-3", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "long-run", "laythe", "vall", "jool", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/vall-transfer-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "9aa3c87c95a147388e6220bd36796fd9", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from Laythe.
+  { cmd = "StartLoopPlayback", args = { tree = "9aa3c87c95a147388e6220bd36796fd9" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Laythe to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6300}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6312}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6540}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6552}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Jool to Vall, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75380}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+75392}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75620}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+75632}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Ten Kerbin years later (one is 9,201,600 s).
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+92016000}" }, expect = "OK", budget = 300 },
+  # The next launch there.
+  { cmd = "StartLoopPlayback", args = { tree = "9aa3c87c95a147388e6220bd36796fd9" }, label = "s1", expect = "OK", budget = 300 },
+  # That launch: 60 s before the edge Laythe to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6300}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6312}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6540}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6552}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # That launch: 60 s before the edge Jool to Vall, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+75380}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+75392}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+75620}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+75632}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["laythe", "vall", "jool", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=9aa3c87c95a147388e6220bd36796fd9 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "PhaseLock APPLIED: mission='[^']*' tree=9aa3c87c95a147388e6220bd36796fd9 [^\\r\\n]*zeroDrift=yes",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Laythe to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Vall verdict=clean ",
+  # The launch ten years on is number 860 to 879.
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]8[67][0-9] from=Laythe to=Jool verdict=(?:clean|phase-locked) ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]8[67][0-9] from=Jool to=Vall verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "seam-crossing pid=[^\\r\\n]*verdict=unmeasured",
+  "seam-crossing pid=[^\\r\\n]*verdict=jump",
+  "PhaseLock SKIPPED: mission=",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

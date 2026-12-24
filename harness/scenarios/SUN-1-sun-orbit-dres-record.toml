@@ -1,0 +1,154 @@
+schema = 1
+id = "SUN-1-sun-orbit-dres-record"
+tier = "operator"
+# =====================================================================================
+# SUN-1: A SHIP ON AN ORBIT ROUND THE SUN BURNS FOR DRES AND IS RECORDED FROM THERE
+# (plan-one-launch-planner.md section 4.4 step 6; plan-reaim-two-arc-trips.md section 6).
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHY. A loop that starts round the Sun has no launch planet, so the re-aim classifier finds no
+# trip in it and no committed recording has the shape. Harvest it as `sun-orbit-dres-recorded`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save \
+#     --target-name sun-orbit-dres-recorded --expect-situation ORBITING --keep-parsek
+# Readers: the re-aim classifier and arc rows for a start round the Sun.
+#
+# THE FLIGHT. The Nerv ship of `jool-park-nerv` is put, before the recording starts, on a round
+# level Sun orbit of 25,000,000 km (`CheatTeleport op=orbit-direct`, which stock starts at
+# longitude 0 at that moment); then B25's machine as B33 to B35 fly it: MechJeb's transfer to
+# the target, corrections, capture, park, commit. The home body is the Sun.
+#
+# WARP TARGETS (computed from Dres's stock orbit, sma 40,839,348,203 m, ecc 0.145, inc 5, LAN
+# 280, arg 90, M0 3.14; mu Sun 1.1723328e18). Dres leaves the ship's plane by up to 5 degrees,
+# so the flight arrives at Dres's node, longitude 280, where no plane change is needed:
+#   arrival 62,081,199; transfer 16,992,450 s; burn 45,088,749 at longitude 100; the ship needs
+#   6,371,797 s from longitude 0, so the teleport is due at 38,716,952.
+# A few hundred seconds late moves the burn point by under 0.01 degree.
+#
+# DELTA-V: 748 out, about 800 to 1,000 into orbit (excess speed 1,120 m/s), corrections 50 to
+# 300: about 2,000. Aboard: 945 LiquidFuel at 800 s over 7.02 t dry, 4,040 m/s.
+#
+# FAST-LANE CHECKLIST: (1) no host flies round the Sun; (2) the 6.4 million s wait and the 17
+# million s transfer run at 100,000x (about 4 min together) and are part of what is recorded;
+# (3-4) the 60 s park dwell; (5) B19's Dres approach leads; (6) the machine's named give-ups;
+# (7) wide counts until the first green flight; (8) about 15 min of wall expected.
+# =====================================================================================
+description = "SUN-1: a nuclear ship put on a round Sun orbit between Duna and Dres is recorded from there through its burn, the coast and the capture into a Dres orbit. A fixture producer: the first recorded flight that starts round the Sun. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["orbit-start", "dres", "sun", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "pending-flight", "SUN-1"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/jool-park-nerv"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b25_laythe_orbit"
+steps = [
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                          expect = "OK" },
+  { cmd = "DiscardTree",                                                            expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "TimeJump",      args = { ut = "38716900" },                              expect = "OK", budget = 300 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Sun", sma = "25000000000" }, expect = "OK" },
+  # The ship settles on its new orbit before the recording starts.
+  { cmd = "WarpToUT",      args = { ut = "38716960", maxRate = "1" },               expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                         expect = "OK" },
+  { phase = "mission",     expect = "MISSION-OK", budget = 3600 },
+  { cmd = "FlushAndQuit",                                                           expect = "OK" },
+]
+
+[driver.missionParams]
+startInOrbit                    = true
+startInOrbitMinPeriapsisMeters  = 23000000000
+startInOrbitMaxApoapsisMeters   = 26000000000
+startInOrbitMaxEccentricity     = 0.05
+startInOrbitSituations          = ["ORBITING"]
+startInOrbitDebounceFrames      = 3
+startInOrbitSettleSeconds       = 120
+homeBodyName               = "Sun"
+targetBodyName             = "Dres"
+# Dres is 35.2 to 46.5 million km from the Sun's surface; no encounter-less burn stops short.
+transferMinApoapsisMeters  = 33000000000
+courseCorrectPeriapsisMeters = 300000
+# At once, half way, and just before the approach.
+correctionTriggerAltsMeters = [0, 33000000000, 38500000000]
+maxCorrectionDvMps         = 600
+# GAME seconds at 100,000x (B19's reading: 300 expires inside one frame).
+planTimeoutSeconds         = 300000
+planRetrySeconds           = 10
+planWarpFactor             = 2
+# The wait for the burn, or one more meeting with Dres (43.9 million s).
+transferBurnTimeoutSeconds = 55000000
+coastTimeoutSeconds        = 26000000
+flybyTimeoutSeconds        = 600000
+coastWarpFactor            = 7
+# B19's Dres approach; the native lead covers 4 polls at 100x (120 + 4 x 100 s).
+soiLeadSeconds             = 100000
+approachWindowSeconds      = 200000
+approachMaxWarpFactor      = 4
+soiNativeLeadSeconds       = 600
+flybyWarpFactor            = 3
+flybyMaxWarpFactor         = 4
+nodeArrivalMarginSeconds   = 15
+flipPhysicsWarpFactor      = 1
+targetPeriapsisFloorMeters = 50000
+captureEnabled             = true
+capturePlanTimeoutSeconds  = 300
+captureBurnTimeoutSeconds  = 400000
+parkMinPeriapsisMeters     = 50000
+parkMaxApoapsisMeters      = 20000000
+parkMaxEccentricity        = 0.25
+parkMaxAngularVelocityRadPerSec = 0.05
+parkSituations             = ["ORBITING"]
+parkDwellSeconds           = 60
+parkDebounceFrames         = 3
+parkTimeoutSeconds         = 600
+commitTimeoutSeconds       = 300
+burnStagnantSeconds        = 240
+burnNoStartSeconds         = 1200
+correctionThrottle         = 0.25
+correctionCutDvMps         = 2.0
+correctionSettleSeconds    = 10
+maxAttitudeErrorDeg        = 30
+frozenTelemetrySamples     = 10
+
+[dimensionsCovered]
+D1  = ["commit-in-foreign-soi"]
+D14 = ["dres", "warp-rails", "warp-high", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# B33 to B35 read 3 for the same shape. Pinned after the first flight.
+count = { min = 1, max = 8 }
+
+[expectations.logContracts]
+required = [
+  "cheatteleport direct: [^\\r\\n]*body=Sun ",
+  "startrecording recordingId=[\\w-]+ already=false",
+  "SOI change boundary suppressed in tree mode: Sun to Dres",
+  "CommitTreeFlight: starting tree commit at UT=",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Dres",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The recording holds no other body's edge.
+  "SOI change boundary suppressed in tree mode: (?:Jool|Duna|Kerbin) to ",
+]
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+
+[runtime]
+budgetSeconds = 4700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

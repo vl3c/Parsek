@@ -1,0 +1,321 @@
+# Schema of mission b52_planned_departure: the B5 machine from its orbit-start gate, with a
+# departure node computed in advance. Bounds are b17_duna_direct's and b25_laythe_orbit's.
+
+[params.homeBodyName]
+required = true
+type = "string"
+
+[params.targetBodyName]
+required = true
+type = "string"
+
+[params.returnBodyName]
+required = true
+type = "string"
+
+[params.viaBodyNames]
+required = true
+type = "list"
+
+[params.startInOrbit]
+required = true
+type = "bool"
+
+[params.interplanetaryTransfer]
+required = true
+type = "bool"
+
+[params.captureEnabled]
+required = true
+type = "bool"
+
+# The start gate (mlib.start_in_orbit_frame_verdict).
+
+[params.startInOrbitMinPeriapsisMeters]
+required = true
+type = "number"
+min = 0.0
+
+[params.startInOrbitMaxApoapsisMeters]
+required = true
+type = "number"
+min = 0.0
+
+[params.startInOrbitMaxEccentricity]
+required = true
+type = "number"
+min = 0.0
+max = 1.0
+
+[params.startInOrbitSituations]
+required = false
+type = "list"
+
+[params.startInOrbitDebounceFrames]
+required = false
+type = "int"
+min = 1
+max = 100
+
+[params.startInOrbitSettleSeconds]
+required = false
+type = "number"
+min = 1.0
+max = 3600.0
+
+# The departure: the node's UT and its prograde speed change, for the exact orbit of the host
+# save. The node carries no other component; the first correction pays for the plane.
+
+[params.plannedNodeUt]
+required = true
+type = "number"
+min = 1.0
+
+[params.plannedNodeProgradeMps]
+required = true
+type = "number"
+min = 1.0
+max = 6000.0
+
+# No correction round for a trip without an encounter before this UT (0 = none held).
+
+[params.correctionHoldUt]
+required = false
+type = "number"
+min = 0.0
+
+# Burns, corrections and warp.
+
+[params.transferMinApoapsisMeters]
+required = true
+type = "number"
+min = 0.0
+
+[params.ejectionEccFloor]
+required = true
+type = "number"
+min = 1.0
+max = 10.0
+
+[params.transferBurnTimeoutSeconds]
+required = true
+type = "number"
+min = 60.0
+
+[params.courseCorrectPeriapsisMeters]
+required = true
+type = "number"
+min = 0.0
+
+[params.maxCorrectionDvMps]
+required = true
+type = "number"
+min = 1.0
+max = 2000.0
+
+[params.correctionTriggerAltsMeters]
+required = true
+type = "list"
+
+[params.correctionTriggerTimeToSoiSeconds]
+required = true
+type = "list"
+
+[params.planTimeoutSeconds]
+required = true
+type = "number"
+min = 1.0
+
+[params.planRetrySeconds]
+required = true
+type = "number"
+min = 1.0
+
+[params.planWarpFactor]
+required = true
+type = "int"
+min = 0
+max = 7
+
+[params.coastTimeoutSeconds]
+required = true
+type = "number"
+min = 60.0
+
+[params.flybyTimeoutSeconds]
+required = true
+type = "number"
+min = 60.0
+
+[params.coastWarpFactor]
+required = true
+type = "int"
+min = 0
+max = 7
+
+[params.flybyWarpFactor]
+required = true
+type = "int"
+min = 0
+max = 7
+
+[params.flybyMaxWarpFactor]
+required = true
+type = "int"
+min = 0
+max = 7
+
+[params.nodeArrivalMarginSeconds]
+required = true
+type = "number"
+min = 1.0
+max = 600.0
+
+[params.soiLeadSeconds]
+required = true
+type = "number"
+min = 1.0
+
+[params.soiNativeLeadSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.approachWindowSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.approachMaxWarpFactor]
+required = false
+type = "int"
+min = 0
+max = 7
+
+[params.flipPhysicsWarpFactor]
+required = true
+type = "int"
+min = 0
+max = 3
+
+[params.targetPeriapsisFloorMeters]
+required = true
+type = "number"
+min = 0.0
+
+[params.burnStagnantSeconds]
+required = true
+type = "number"
+min = 1.0
+
+[params.burnNoStartSeconds]
+required = true
+type = "number"
+min = 1.0
+
+[params.correctionThrottle]
+required = true
+type = "number"
+min = 0.01
+max = 1.0
+
+[params.correctionCoarseThrottle]
+required = false
+type = "number"
+min = 0.01
+max = 1.0
+
+[params.correctionFineDvMps]
+required = false
+type = "number"
+min = 0.0
+max = 200.0
+
+[params.correctionCutDvMps]
+required = true
+type = "number"
+min = 0.1
+max = 20.0
+
+[params.correctionSettleSeconds]
+required = true
+type = "number"
+min = 0.0
+max = 600.0
+
+[params.maxAttitudeErrorDeg]
+required = true
+type = "number"
+min = 0.1
+max = 180.0
+
+[params.frozenTelemetrySamples]
+required = true
+type = "int"
+min = 2
+max = 1000
+
+# The capture, the park and the commit.
+
+[params.captureEllipticalApoapsisMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.capturePlanTimeoutSeconds]
+required = true
+type = "number"
+min = 1.0
+
+[params.captureBurnTimeoutSeconds]
+required = true
+type = "number"
+min = 60.0
+
+[params.parkMinPeriapsisMeters]
+required = true
+type = "number"
+min = 0.0
+
+[params.parkMaxApoapsisMeters]
+required = true
+type = "number"
+min = 1000.0
+
+[params.parkMaxEccentricity]
+required = true
+type = "number"
+min = 0.0
+max = 1.0
+
+[params.parkMaxAngularVelocityRadPerSec]
+required = true
+type = "number"
+min = 0.0
+max = 1.0
+
+[params.parkSituations]
+required = true
+type = "list"
+
+[params.parkDwellSeconds]
+required = true
+type = "number"
+min = 10.0
+
+[params.parkDebounceFrames]
+required = true
+type = "int"
+min = 1
+max = 100
+
+[params.parkTimeoutSeconds]
+required = true
+type = "number"
+min = 60.0
+
+[params.commitTimeoutSeconds]
+required = true
+type = "number"
+min = 30.0
+max = 3600.0
