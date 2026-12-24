@@ -491,6 +491,10 @@ namespace Parsek
                             pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
                             spanStartUT, spanEndUT,
                             FirstDepartureNotBeforeUT(request, plan, cuts));
+                    // A planet that turns too slowly to wait for: the launch time is the turn, as at a moon.
+                    else
+                        moonSchedule = ResolveGroundLaunch(
+                            request, plan, supportedMemberIndex, sched, cuts, roomToWaitAtTarget);
                 }
 
                 if (sched.Valid)
