@@ -748,6 +748,25 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("stops=2->1"));
         }
 
+        // catches: a trim that forgets the runs a restart dropped, so that the next ships take ids whose docks are in the
+        // log already and bring nothing.
+        [Fact]
+        public void Apply_RunsARestartDropped_CountAsSkipped_NoIdComesBack()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree();
+            Route route = BuildDefaultPausedRoute(tree);
+            route.CompletedCycles = 5;
+            route.SkippedCycles = 1;
+            route.DroppedRunIds = new List<string> { "cycle-6", "cycle-7" };
+
+            Assert.True(RouteTrimService.Apply(route, F.StopAt("w-b"), Context(tree, new List<RouteEvent>())).Applied);
+
+            Assert.Null(route.DroppedRunIds);
+            Assert.Equal(5, route.CompletedCycles);
+            Assert.Equal(3, route.SkippedCycles);
+            Assert.Equal("cycle-8", RouteOrchestrator.NextCycleId(route));
+        }
+
         // catches (R10): a trim that cannot be undone exactly by trimming back to the
         // Default choice.
         [Fact]

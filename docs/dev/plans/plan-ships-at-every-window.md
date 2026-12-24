@@ -110,7 +110,8 @@ come in turns. A route with several stops keeps a list of the runs between their
 - A save without the list has one run at most: it is found from the cursors and the dispatch row (`AdoptOpenRun`).
 - When the loop is started over (Activate, Send, a lost station found again), runs under way are dropped and the next
   runs take their ids (`Route.DroppedRunIds`, saved as `droppedRun`) before any new one: what was loaded and not
-  delivered is brought then, and nothing is loaded twice. A launch that is held in between takes a new id.
+  delivered is brought then, and nothing is loaded twice. A launch that is held in between takes a new id. A trim gives the
+  route other stops, so it counts the dropped runs as skipped.
 - While the newest ship stays home, the route shows why until the next launch; a dock of an older ship changes nothing.
 
 ## Order of the work

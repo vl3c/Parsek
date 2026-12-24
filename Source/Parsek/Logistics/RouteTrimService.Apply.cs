@@ -523,6 +523,8 @@ namespace Parsek.Logistics
             double oldSpanEnd = route.RecordedDockUT;
             int oldStops = route.Stops != null ? route.Stops.Count : 0;
 
+            // Runs a restart dropped cannot go on over other stops: they count as skipped, so that no run gets their ids.
+            route.SkippedCycles += route.DroppedRunIds?.Count ?? 0;
             CopyDefinition(scratch, route);
             ResetCaches(route);
             RouteStaySwitch.SwitchIdle(route, ctx.CurrentUT, "trim");
