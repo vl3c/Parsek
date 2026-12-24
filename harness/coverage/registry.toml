@@ -852,8 +852,11 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # share into one folder and read each other's files there.
 # `retake`, `no-retakes` and `refly` (multiplayer T-56, claimed by RACE-25, RACE-26 and RACE-27): an earlier
 # first after a rewind, the same against the house rule, and a Re-Fly as a rival sees it.
+# `gameplay-mods` (multiplayer R1-28, claimed by RACE-28-gameplay-mods): a game whose creator ticked mods is
+# closed to an install with others, and counts their parts.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",
           "rival-ghosts", "isolation", "campaign", "integration", "holder-change", "export",
-          "scoring-marks", "retake", "no-retakes", "refly", "paired-copies"]
+          "scoring-marks", "retake", "no-retakes", "refly", "paired-copies",
+          "gameplay-mods"]

@@ -268,7 +268,10 @@ difference. One lane stays on `stock-minimal` on purpose and proves the warning 
 (R2-13). A lane answers a warning only through the seam arg `unscoredConfirm` (R1-20),
 whose default `cancel` makes an unexpected warning fail the step at once. Two more lanes stay
 off `stock-tree` on purpose: RACE-16 (T-42, `modded-compat`, the refused load) and RACE-17 (T-42,
-`stock-minimal`, the refused load with play without scoring off). RACE-0 (T-07, a stock baseline) and RACE-20 (T-44, a
+`stock-minimal`, the refused load with play without scoring off). Since R1-28 (2026-12-24) an install with
+gameplay mods the game has not is refused before that comparison, so the games of SITES-2 and RACE-17 have these two mods and
+a made-up tree, and RACE-28 is the lane of the mods themselves; MechJeb2, in every profile, keeps nobody out while the
+automation is armed. RACE-0 (T-07, a stock baseline) and RACE-20 (T-44, a
 single-player save) load no race save and stay on `stock-minimal`.
 
 Tier and tag (2026-11-15): every race lane (RACE, SITES, RCA, RCB, RCI) is `tier = "operator"`, as
@@ -1505,6 +1508,8 @@ so it is flown last, and only in such a window (2026-12-22).
   - Lane `RACE-17-unscored-off-at-load` on `stock-minimal`: load a race save whose creator
     turned "allow play without scoring" off; the load is refused with R1-20's reason (edge
     32).
+    Changed 2026-12-24 (R1-28): its overlay is `career-mods-no-unscored`, a game with this install's two
+    gameplay mods and a made-up tree, so that the mods are right and the tree is not.
   - Optional cell `RACE-18-older-build-keeps-mark`: after `provision.py --parsek-dll` with
     an older build, the race save loads inert and keeps its mark (edge 22). It is flown only
     by hand, because a lane cannot provision.
@@ -2394,7 +2399,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-13a-paired-copies, RACE-13b-paired-copies | T-34 | operator (two slots) | no (launch) | 104 s | Two live writers on one folder |
 | RACE-14-scoring-marks | T-40 | operator | yes | 49 s | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
-| RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 32) |
+| RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 36) |
 | RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
 | RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | 63 s | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
@@ -2403,6 +2408,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RCA-1 to RCA-5, RCB-1 to RCB-5 (the full race) | T-57 | operator | no (kRPC) | 8076 s (2.24 h) on two slots to RCA-5's end, then RCB-5 | Both careers to the Mun under the board oracle |
 | RCA-0, RCB-0 (optional) | T-58 | operator | no | unestimated | A campaign from a race created by the seam |
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |
+| RACE-28-gameplay-mods | R1-28 | operator (stock-minimal) | no (launch) | about 100 s, not flown | A game with gameplay mods: refused by name, made, flown and joined (edges 32, 33) |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

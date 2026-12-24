@@ -11470,6 +11470,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-10-flight-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, a ship on his pad, then the flight and Tracking Station race categories that need a race save (multiplayer T-35, T-36). LIVE-PROVEN 2026-12-23_1831, with the two RaceFacts cells of R3E-09 2026-12-24_0236",
         "RACE-16-refused-load-modded-kerbin.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (modded-compat, for its Kopernicus) with the race overlay `career-no-unscored` over it: the load is refused at the main menu and the race's part of the save is as it was (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-17-unscored-off-at-load.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, for its two gameplay mods) with the race overlay `career-mods-no-unscored` over it: the mods are the game's and the tech tree is not, and the load is refused at the main menu without a question (multiplayer T-42). LIVE-PROVEN 2026-12-24_0045 without the mods; re-authored 2026-12-24 for R1-28, not flown since; owed: that flight",
+        "RACE-28-gameplay-mods.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-minimal, for its gameplay mods) with the race overlay `sandbox` over it: a game without the mods is refused at its load and at its create, one with them is made, a craft with a MechJeb case flies in it without a mark for the part, and a second player joins (multiplayer R1-28). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_1007`, 65 s, 14 pictures); the page of the gameplay mods (R1-28) added 2026-12-24, not flown since; owed: that flight",
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). LIVE-PROVEN 2026-12-23 (`2026-12-23_1011`, 3 of 3 cells, 64 s; the first flight red on the cell's own lock count); the page of the gameplay mods (R1-28) added 2026-12-24, not flown since; owed: that flight",
         "RACE-6-two-saves-in-turn.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the creator's short pad flight goes through the folder into the save of a second player, and out of the race again after the creator loads her save from before it and plays on (multiplayer T-39, the first form of T-28's lane). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
@@ -33956,7 +33957,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
     RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml",
                          "RACE-15-content-check-launch-warning.toml",
                          "RACE-16-refused-load-modded-kerbin.toml",
-                         "RACE-17-unscored-off-at-load.toml",
+                         "RACE-17-unscored-off-at-load.toml", "RACE-28-gameplay-mods.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -34251,7 +34252,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-13a-paired-copies.toml": 1, "RACE-13b-paired-copies.toml": 1,
                             "RACE-27-refly-seen-by-rival.toml": 1,
                             "RACE-12-flown-rival-campaign.toml": 1,
-                            "RACE-19-setup-screens.toml": 2,
+                            "RACE-19-setup-screens.toml": 2, "RACE-28-gameplay-mods.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
                             "SITES-3-launch-rules.toml": 3}
 
@@ -34515,7 +34516,7 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
     # The committed specs that spoil a race save of their own, or look whether a refused load
     # left it alone (`raceSave`).
     RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml", "RACE-16-refused-load-modded-kerbin.toml",
-                            "RACE-17-unscored-off-at-load.toml"}
+                            "RACE-17-unscored-off-at-load.toml", "RACE-28-gameplay-mods.toml"}
     # The single lanes that change their own folder between two steps: SITES-3 (multiplayer R2-14)
     # takes its first race out of it before it creates the second, RACE-7 (T-32) gets a rival's
     # newer share, and RACE-8 (T-25) damages its player's files in it, which her game must put back.
@@ -34589,12 +34590,14 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # flight: two players' saves, one race. SITES-3 cannot: it removes the first race's folder,
     # so that race's save has no rival id left to look for and an armed row would read INVALID.
     # So with RACE-15 to RACE-17 (T-41, T-42) and RACE-8 (T-25, read as INVALID while it was armed,
-    # 2026-12-24_0207): one player each, in an empty folder.
+    # 2026-12-24_0207): one player each, in an empty folder. RACE-28 (R1-28) takes the race out of its
+    # run save, so the produced save has no player of its own.
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-8-export-self-heal-offline.toml",
                                    "RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
                                    "RACE-15-content-check-launch-warning.toml",
                                    "RACE-16-refused-load-modded-kerbin.toml",
                                    "RACE-17-unscored-off-at-load.toml",
+                                   "RACE-28-gameplay-mods.toml",
                                    "SITES-2-sites-restore.toml", "SITES-3-launch-rules.toml"}
 
     # The committed specs that arm the structure facets (`[expectations.race.structure]
