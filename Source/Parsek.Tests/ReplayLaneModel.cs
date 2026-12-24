@@ -29,15 +29,19 @@ namespace Parsek.Tests
         internal readonly RecordingTree Tree;
         internal readonly List<Recording> Committed;
         internal readonly double SwitchOnUT;
+        /// <summary>The save's vessels.</summary>
+        internal readonly ConfigNode FlightState;
 
         /// <param name="switchOnUT">When the lane switches the loop on; NaN is 5 s after the save's own clock.</param>
         /// <param name="forged">The forged flight the lane injects into the fixture, by its preset name.</param>
-        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null)
+        /// <param name="interval">The seconds between launches the lane asks for; NaN is as often as it can.</param>
+        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null, double interval = double.NaN)
         {
             dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             if (forged != null) dir = temporary = ForgedSave.InjectIntoCopy(forged, dir);
             World = forged != null ? ForgedSave.World(forged) : LoopWorld.Stock();
-            World.AddStationsFromSave(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE"));
+            FlightState = FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE");
+            World.AddStationsFromSave(FlightState);
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(dir);
@@ -51,6 +55,11 @@ namespace Parsek.Tests
             ConfigNode saved = FixtureCorpus.ScenarioNode(dir).GetNodes("MISSION").FirstOrDefault(n => n.GetValue("treeId") == Tree.Id);
             Mission = saved != null ? Mission.Load(saved) : new Mission("m-" + Tree.Id, Tree.Id, Tree.TreeName);
             Mission.LoopPlayback = true;
+            if (!double.IsNaN(interval))
+            {
+                Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+                Mission.LoopIntervalSeconds = interval;
+            }
             Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out Unit);

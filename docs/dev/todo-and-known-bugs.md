@@ -130,6 +130,7 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 - Cause: a stay under the approach height carries the label Approach, which `MissionPeriodicity.IsRotationConstrainingEnvironment` (`Missions/MissionPeriodicity.cs:429`) counts as ground. The turn of the body becomes a second constraint, and `StationLadder` wants the station alone ("no station ladder: constraints=2").
 - Smallest fix: a stay in a closed orbit clear of the ground is no ground constraint, whatever its label.
 - Rows: `LowStation` in `ForgedMatrixTests` and `OuterPlanetsMatrixTests`.
+- Lane: `FFL-2-forged-low-mun-stations-route` (never flown) pins today's reading in the game: a first launch after 122 days, 5.9 km beside the station at the dock. The fix reds it; its header says how to turn it round.
 
 ---
 
@@ -179,6 +180,7 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 - From Tal: `tal-ground-kerbin-orbit` and `tal-ground-polta-landing` leave as if nothing had to line up, up to 306 spheres off. `ReaimClassifier.MoonLaunch.cs:46` says "starts at a moon of a moon", `MissionPeriodicity.cs:705` UnsupportedCrossParent.
 - Between Wal and Tal alone every rule is met.
 - Rows: `ToMoonOfMoon`, `FromMoonOfMoon`.
+- Lane: `FFL-6-opm-kerbin-tal-landing` (never flown) pins today's jump at Tal on three launches. The fix reds it; its header says how to turn it round.
 
 ---
 

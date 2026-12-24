@@ -54,7 +54,8 @@ namespace Parsek.Tests.LoopRules
         /// the clock into each of <paramref name="files"/> that exists.</summary>
         internal static void Inject(string preset, string saveDir, params string[] files)
         {
-            LoopFlight.ResetProduct();
+            LoopFlight.ResetStores();
+            using (ParsekLog.SuppressScope())
             using (LoopWorld world = World(preset))
             {
                 ForgedFlight f = Flight(preset, world);
@@ -72,7 +73,7 @@ namespace Parsek.Tests.LoopRules
                 foreach (string file in files.Select(n => Path.Combine(saveDir, n)).Where(File.Exists))
                     File.WriteAllText(file, SetStage(writer.InjectIntoSave(File.ReadAllText(file)), f, ClockUT(f)));
             }
-            LoopFlight.ResetProduct();
+            LoopFlight.ResetStores();
         }
 
         /// <summary>Injects the flight into a copy of a host save in a new folder outside the repo, and gives the folder.</summary>

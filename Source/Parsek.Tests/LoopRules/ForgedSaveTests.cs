@@ -70,7 +70,7 @@ namespace Parsek.Tests.LoopRules
                     LoopFlight f = ForgedFlights.Play(world, ForgedSave.Flight(preset, world), route);
                     inMemory = Launches(f);
                     kind = LaunchTable.Kind(f.Unit);
-                    rows = f.Committed.Select(Row).ToList();
+                    rows = f.Committed.Select(Row).OrderBy(r => r, StringComparer.Ordinal).ToList();
                 }
                 LoopFlight.ResetProduct();
                 using (LoopWorld world = ForgedSave.World(preset))
@@ -82,7 +82,7 @@ namespace Parsek.Tests.LoopRules
                     Mission entry = Mission.Load(mission);
                     Assert.False(entry.LoopPlayback);
                     LoopFlight f = LoopFlight.FromStore(world, preset);
-                    Assert.Equal(rows, f.Committed.Select(Row));
+                    Assert.Equal(rows, f.Committed.Select(Row).OrderBy(r => r, StringComparer.Ordinal));
                     f = route ? f.AsRoute() : f.Loop(m => m.ExcludedIntervalKeys.UnionWith(entry.ExcludedIntervalKeys));
                     fromSave = Launches(f);
                     Assert.Equal(kind, LaunchTable.Kind(f.Unit));

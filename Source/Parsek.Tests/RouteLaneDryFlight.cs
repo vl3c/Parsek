@@ -39,6 +39,16 @@ namespace Parsek.Tests
         /// <summary>With <c>ghostRenderTracing</c> on: the ghosts near the loaded vessel at an instant, a line each.</summary>
         internal Func<double, IEnumerable<string>> Near;
 
+        /// <summary>The docks between two instants that the player sees from the station: what
+        /// <c>GhostPlaybackEngine.LogStationDockReached</c> writes of each.</summary>
+        internal Func<double, double, IEnumerable<string>> Docked;
+
+        /// <summary>The vessel the player is in, 0 for none.</summary>
+        internal uint Loaded => loaded;
+
+        /// <summary>The flight a lane makes its route of when its save is no committed fixture.</summary>
+        internal RecordingTree Source;
+
         private readonly F.Loaded f;
         private readonly ConfigNode savedRoutes;
         private readonly List<string> log;
@@ -152,6 +162,9 @@ namespace Parsek.Tests
             for (double at = Now; tracing && Near != null && at < ut; at += 2.0)
                 foreach (string line in Near(at))
                     log.Add("[Parsek][VERBOSE][GhostNearVessel] " + line);
+            foreach (string line in Docked?.Invoke(Now, ut) ?? Enumerable.Empty<string>())
+                Typed("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", line,
+                    "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
             Now = ut;
         }
 
@@ -257,6 +270,17 @@ namespace Parsek.Tests
             }
         }
 
+        // The seam's create, on the flight the game holds committed.
+        private static Route CreatePaused(RecordingTree tree, double ut)
+        {
+            RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+            Assert.True(whole.IsEligible, whole.Status + " " + whole.RejectDetail);
+            Route route = RouteCreationService.CreatePausedFromCandidate(new RouteCandidate { Tree = tree, Analysis = whole }, "Lane",
+                RouteCreationDialog.ComputeRootToUndockSpan(whole, tree), Game.Modes.SANDBOX, ut, null).Route;
+            Assert.NotNull(route);
+            return route;
+        }
+
         private void MoveStation(uint pid, string op, string dDeg)
         {
             Assert.Equal("phase", op);
@@ -276,15 +300,15 @@ namespace Parsek.Tests
             if (action == "create")
             {
                 Now = saveUT + BootSeconds;
-                Route made = W.CreateAndActivate(f, Now, 0);
+                Route made = Source != null ? CreatePaused(Source, Now) : W.CreateAndActivate(f, Now, 0);
                 made.Name = name;
-                Typed(source, "TestCommands", "routecommand complete action=create tree=" + f.Tree.Id + " route=" + made.Id + " name='" + name
+                Typed(source, "TestCommands", "routecommand complete action=create tree=" + (Source ?? f.Tree).Id + " route=" + made.Id + " name='" + name
                     + "' status=Paused intervalSeconds=1 transitSeconds=1 cadence=1 stops=1 manualLoopsCleared=0",
                     "routecommand complete action=create tree={0} route={1} name='{2}' ", "status={3} intervalSeconds={4}");
                 return;
             }
             Route route = RouteStore.CommittedRoutes.Single(r => r.Name == name || r.Id == name);
-            RouteStatus was = savedRoutes == null ? RouteStatus.Paused : route.Status;
+            RouteStatus was = savedRoutes == null && Source == null ? RouteStatus.Paused : route.Status;
             if (action == "link")
             {
                 Route other = RouteStore.CommittedRoutes.Single(r => r.Id == partner);
@@ -294,7 +318,7 @@ namespace Parsek.Tests
                     "linkedBefore={3} linked={4} partnerLinked={5}");
                 return;
             }
-            if (savedRoutes != null)
+            if (savedRoutes != null || Source != null)
                 Assert.True(action == "pause" ? RouteOrchestrator.TryPause(route, Now) : RouteOrchestrator.TryActivate(route, Now));
             Assert.Equal(action == "pause" ? RouteStatus.Paused : RouteStatus.Active, route.Status);
             Typed(source, "TestCommands", "routecommand complete action=" + action + " route=" + route.Id + " name='" + route.Name

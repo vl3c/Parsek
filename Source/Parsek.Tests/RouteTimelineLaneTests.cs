@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.Logistics;
+using Parsek.Tests.LoopRules;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
 using W = Parsek.Tests.RouteWarpLaneFixtureTests;
@@ -105,6 +106,8 @@ namespace Parsek.Tests
             List<ReplayLaneSpecTests.Step> steps = ReplayLaneSpecTests.Steps(spec);
             if (spec.Contains("fixtures/saves/interbody-route-recorded\""))
                 return FlyBetweenPlanets(steps, late);
+            if (ReplayLaneSpecTests.Forged(spec) != null)
+                return FlyMadeUp(spec, steps, late);
             Assert.Contains("fixtures/saves/bdock-redock-transfer-recorded\"", spec);
             F.Loaded f = F.Load();
             if (spec.Contains("addTanks"))
@@ -124,6 +127,68 @@ namespace Parsek.Tests
             dry.Env.Install();
             dry.Fly(steps);
             return string.Join("\n", lines) + "\n";
+        }
+
+        // A lane that makes its route of a flight nobody recorded, in the save its preset writes.
+        private string FlyMadeUp(string spec, List<ReplayLaneSpecTests.Step> steps, bool late)
+        {
+            string preset = ReplayLaneSpecTests.Forged(spec), host = Regex.Match(spec, @"saveTemplate\s*=\s*""fixtures/saves/([^""]+)""").Groups[1].Value;
+            using (var m = new ReplayLaneModel(host, null, double.NaN, preset))
+            {
+                Assert.Contains("count = { min = " + m.Committed.Count.ToString(IC) + ", max = " + m.Committed.Count.ToString(IC) + " }", spec);
+                Assert.All(steps.Where(s => s.Args.ContainsKey("tree")), s => Assert.Equal(m.Tree.Id, s.Args["tree"]));
+                lines.Clear(); // what reading the fixture wrote
+                ParsekLog.ResetRateLimitsForTesting();
+                MissionLoopUnitBuilder.SuppressLogging = false;
+                // What the player sees of the route: the unit the scene draws, and where its ships are.
+                LoopFlight drawn = LoopFlight.FromStore(m.World, preset);
+                drawn.NowUT = m.SwitchOnUT;
+                drawn = drawn.AsRoute();
+                Assert.True(drawn.Refusal == null, drawn.Refusal);
+                RouteStore.ResetForTesting();
+                List<string> plans = lines.ToList();
+                AuditResult seen = RuleAudit.Run(drawn, 3);
+                var probe = new ReplayProbe(drawn);
+                lines.Clear();
+                lines.AddRange(plans);
+                ParsekLog.ResetRateLimitsForTesting();
+
+                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = late ? 180.0 : 60.0, SceneSeconds = late ? 30.0 : 4.0 };
+                dry.Env.Resource = "LiquidFuel";
+                foreach (ConfigNode v in m.FlightState.GetNodes("VESSEL"))
+                {
+                    uint pid = uint.Parse(v.GetValue("persistentId"), IC);
+                    ConfigNode[] tanks = v.GetNodes("PART").SelectMany(p => p.GetNodes("RESOURCE")).Where(r => r.GetValue("name") == dry.Env.Resource).ToArray();
+                    double held = tanks.Sum(t => double.Parse(t.GetValue("amount"), IC));
+                    dry.Names[pid] = v.GetValue("name");
+                    dry.Capacity[pid] = tanks.Sum(t => double.Parse(t.GetValue("maxAmount"), IC));
+                    dry.Env.Stage(pid, held, dry.Capacity[pid]);
+                }
+                List<AuditRow> docks = seen.Of(LoopEventKind.Dock).ToList();
+                List<double> events = seen.Rows.Select(r => r.LiveUT).Where(ut => !double.IsNaN(ut)).ToList();
+                dry.Near = ut => events.Any(e => Math.Abs(e - ut) < 60.0) ? ShipsNear(m.World, probe, m.Committed, dry.Loaded, ut) : Enumerable.Empty<string>();
+                dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to && d.Event.StationPid == dry.Loaded
+                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => "dock reached: member=#" + d.Event.Member.ToString(IC) + " \"ship\" cycle="
+                        + d.Launch.ToString(IC) + " mode=" + drawn.Unit.StationApproachOf(d.Event.Member).Mode + " origin=window-end dockUT=" + d.Event.UT.ToString("F2", IC)
+                        + " positionUT=0 ghostToStation=" + (d.MissMeters + d.Event.StationDistance).ToString("F2", IC) + "m recorded=" + d.Event.StationDistance.ToString("F2", IC) + "m ");
+                dry.Env.Install();
+                dry.Fly(steps);
+                return string.Join("\n", lines) + "\n";
+            }
+        }
+
+        private static IEnumerable<string> ShipsNear(LoopWorld world, ReplayProbe probe, List<Recording> committed, uint vessel, double ut)
+        {
+            if (vessel == 0u) yield break;
+            string body = world.StationOrbit(vessel).bodyName;
+            Vector3d station = world.StationPos(vessel, ut);
+            foreach (ProbeGhost g in probe.Flight(ut).Where(g => g.Placed))
+            {
+                Vector3d gap = g.Pos - station;
+                if (gap.magnitude <= GhostNearVesselTrace.MaxDistanceMeters
+                    && GhostNearVesselTrace.TrySplit(gap, station - world.BodyPos(body, ut), world.StationVel(vessel, ut), out double radial, out double along, out double cross))
+                    yield return GhostNearVesselTrace.FormatLine(committed[g.Member].RecordingId, vessel, false, ut, 1, radial, along, cross);
+            }
         }
 
         private const uint DunaStation = 1413036399u, MunStation = 4277041026u;
@@ -195,6 +260,10 @@ namespace Parsek.Tests
         [InlineData("LSD-22-route-orbital-later-runs-long-warp.toml", true)]
         [InlineData("IR-16-duna-route-two-deliveries-watched.toml", false)]
         [InlineData("IR-16-duna-route-two-deliveries-watched.toml", true)]
+        [InlineData("FFL-1-forged-synchronous-station-route.toml", false)]
+        [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
+        [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
+        [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
