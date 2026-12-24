@@ -50,7 +50,8 @@ namespace Parsek.Tests.LoopRules
     }
 
     /// <summary>Where a ship waits. Circling: its recorded time stands still while it goes round the orbit.</summary>
-    internal enum WaitWhere { Ground, Docked, Orbit, Edge, Circling, Elsewhere }
+    /// <summary>FlyingOn: the recorded time stands before an edge and the ship flies its orbit on meanwhile.</summary>
+    internal enum WaitWhere { Ground, Docked, Orbit, Edge, FlyingOn, Circling, Elsewhere }
 
     internal struct AuditWait
     {
@@ -550,7 +551,7 @@ namespace Parsek.Tests.LoopRules
                 LoopEvent edge = events.Where(e => e.Kind == LoopEventKind.Edge && Math.Abs(e.UT - last.ReplayUT) < 120.0)
                     .OrderBy(e => Math.Abs(e.UT - last.ReplayUT)).FirstOrDefault();
                 WaitWhere where = probe.Circling(last.Member, last.Live - 0.5 * seconds, last.ReplayUT) ? WaitWhere.Circling
-                    : edge != null ? WaitWhere.Edge
+                    : edge != null ? (FliesOn(launch.Cycle, edge.Body, from, last.Live) ? WaitWhere.FlyingOn : WaitWhere.Edge)
                     : OnGround(rec, last.ReplayUT) == true ? WaitWhere.Ground
                     : events.Any(e => (e.Kind == LoopEventKind.Dock && last.ReplayUT >= e.UT - 1.0) && last.ReplayUT <= e.UT + 30.0) ? WaitWhere.Docked
                     : OnOrbit(last) ? WaitWhere.Orbit : WaitWhere.Elsewhere;
@@ -560,6 +561,16 @@ namespace Parsek.Tests.LoopRules
                     Body = ReplayProbe.BodyAt(rec, last.ReplayUT), Where = where,
                     Leaving = edge != null && !edge.Entering,
                 });
+            }
+
+            // A ship that waits stands: with the body whose edge it is at, or round that body's own centre.
+            private bool FliesOn(long cycle, string edgeBody, double from, double to)
+            {
+                double mid = 0.5 * (from + to);
+                foreach (string body in new[] { edgeBody, f.World.ParentOf(edgeBody) })
+                    if (to - from < 4.0 || !Vel(cycle, mid - 1.0, mid + 1.0, body, out _, out Vector3d v, out _) || v.magnitude < 1.0)
+                        return false;
+                return true;
             }
 
             private bool OnOrbit(Shown s)
@@ -691,6 +702,8 @@ namespace Parsek.Tests.LoopRules
                 // A ship waiting at the edge rides with the body, so its way in is the one before the wait and its way on
                 // the one after it, and the step is what lies between the two in the body's own frame.
                 double fliesIn = StillUntil(track, lo, -1), fliesOut = StillUntil(track, hi, +1);
+                if (FliesOn(cycle, e.Body, fliesIn, lo))
+                    fliesIn = lo;
                 if (!Vel(cycle, fliesIn - Clear - Over, fliesIn - Clear, e.Body, out Vector3d p0, out Vector3d v0, out string why)
                     || !Vel(cycle, fliesOut + Clear, fliesOut + Clear + Over, e.Body, out Vector3d p1, out Vector3d v1, out why))
                 {

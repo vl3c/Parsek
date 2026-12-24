@@ -19,12 +19,16 @@ namespace Parsek.Reaim
         JumpsFromCentre = 3,
         /// <summary>The same, on a window with no new path round the Sun at all: the recorded one is drawn.</summary>
         KeepsRecordedPath = 4,
+        /// <summary>No wait: the path round the Sun arrives when the landing place has come round, and the way
+        /// in is turned to meet it.</summary>
+        ArrivesLater = 5,
     }
 
     /// <summary>
-    /// The rule for a direct landing on a target that turns too slowly to be waited or aimed for
-    /// (docs/dev/route-and-loop-rules.md, "A turned way in"; owner, 2026-12-23): the recorded way in is
-    /// turned about the target's axis until it ends on its landing place, so nothing waits. The body-fixed
+    /// The rule for a direct landing (docs/dev/route-and-loop-rules.md, "Where a wait goes" lines 4 and 5;
+    /// owner, 2026-12-23): the ship arrives when the landing place has come round. On a target that turns too
+    /// slowly for that, or in a window where it is too dear, the recorded way in is turned about the target's
+    /// axis until it ends on its landing place. Nothing waits either way. The body-fixed
     /// descent replays on its recorded ground whatever the turn; what has to agree is the angle of the
     /// drawn way in and the wait of the clock, <c>W' = (W_N + psi / 360 * day) mod day</c>
     /// (<see cref="GhostPlaybackLogic.ApplyArrivalTurnToHold"/>). <see cref="LandingTurnHold.GroundTurnDegrees"/> is the
@@ -100,13 +104,47 @@ namespace Parsek.Reaim
             public double WaitSeconds;
             /// <summary><see cref="ExtraCostOfArrivingLater"/> by that wait.</summary>
             public double AimCost;
+
+            /// <summary>The path is to arrive <see cref="WaitSeconds"/> later instead of waiting.</summary>
+            public bool ArrivesLater => !TurnsTheWayIn && WaitSeconds > 0.0 && AimCost <= MaxAimExtraMetersPerSecond;
+
+            /// <summary>The later path was refused: the way in is turned instead, as on a window where it is
+            /// too dear, so the edge is never waited at.</summary>
+            internal void TurnTheWayIn(in LandingTurnHold.Terms hold, long window)
+            {
+                TurnsTheWayIn = true;
+                PsiDeg = hold.GroundTurn(window);
+            }
+
+            /// <summary>Takes the wait of the path solved to arrive later, whose way in turns a little
+            /// differently: refused when that wait is another one (it went past a whole day of the target)
+            /// and too dear.</summary>
+            internal bool TrySettle(double waitSeconds, in OrbitArrivalTurn.ShellInputs inputs,
+                Func<double, Vector3d> targetVelocityAtUT, End launch, End target, out string why)
+            {
+                double cost = ExtraCostOfArrivingLater(inputs, targetVelocityAtUT, waitSeconds, launch, target);
+                why = cost <= MaxAimExtraMetersPerSecond ? null : ReasonTooDear;
+                if (why != null)
+                    return false;
+                WaitSeconds = waitSeconds;
+                AimCost = cost;
+                return true;
+            }
         }
+
+        /// <summary>Arriving when the place has come round costs more than
+        /// <see cref="MaxAimExtraMetersPerSecond"/>.</summary>
+        internal const string ReasonTooDear = "too-dear";
+
+        /// <summary>The later path leaves the Sun for good: the loop flies a ship on past a standing clock only
+        /// round a closed orbit (<see cref="GhostPlaybackLogic.MemberFliesOrbitAt"/>).</summary>
+        internal const string ReasonOpenPath = "open-path";
 
         /// <summary>
         /// Whether window <paramref name="window"/> turns its way in to the ground: on a slow target always;
         /// else when its path round the Sun could not be solved to the edge at all, or arriving when the place
         /// has come round would cost more than <see cref="MaxAimExtraMetersPerSecond"/>. Every other window
-        /// waits at the edge. <paramref name="met"/> is the window's arrival solved to meet its own path
+        /// is asked to arrive later (<see cref="Window.ArrivesLater"/>), and turns its way in when it cannot. <paramref name="met"/> is the window's arrival solved to meet its own path
         /// (not turned: it has none).
         /// </summary>
         internal static Window DecideWindow(in LandingTurnHold.Terms hold, long window, bool met, double metPsiDeg,
@@ -117,9 +155,8 @@ namespace Parsek.Reaim
                 return w;
             w.WaitSeconds = met ? hold.HoldSeconds(window, metPsiDeg) : hold.HoldSeconds(window);
             w.AimCost = ExtraCostOfArrivingLater(inputs, targetVelocityAtUT, w.WaitSeconds, launch, target);
-            w.TurnsTheWayIn = hold.EveryWindowTurns || !met || !(w.AimCost <= MaxAimExtraMetersPerSecond);
-            if (w.TurnsTheWayIn)
-                w.PsiDeg = hold.GroundTurn(window);
+            if (hold.EveryWindowTurns || !met || !(w.AimCost <= MaxAimExtraMetersPerSecond))
+                w.TurnTheWayIn(hold, window);
             return w;
         }
 
@@ -144,6 +181,7 @@ namespace Parsek.Reaim
                 case LandingWay.JumpsAtEdge: return "turned-way-in-edge-jump";
                 case LandingWay.JumpsFromCentre: return "turned-way-in-centre-leg";
                 case LandingWay.KeepsRecordedPath: return "turned-way-in-recorded-leg";
+                case LandingWay.ArrivesLater: return "arrives-later";
                 default: return "edge-wait";
             }
         }
@@ -152,7 +190,7 @@ namespace Parsek.Reaim
         /// way in, the wait it leaves at the edge, what aiming the arrival would have cost, the corner at the
         /// edge and, on a window whose path could not reach the turned way in, why.</summary>
         internal static string FormatLine(string memberId, long window, LandingWay way, double psiDeg,
-            double waitSeconds, double aimCost, double cornerDeg, string why)
+            double waitSeconds, double aimCost, double cornerDeg, string why, double laterSeconds = 0.0)
         {
             var ic = CultureInfo.InvariantCulture;
             return "landing place: member=" + memberId + " window=" + window.ToString(ic)
@@ -160,6 +198,7 @@ namespace Parsek.Reaim
                 + " wait=" + waitSeconds.ToString("F1", ic)
                 + " aimCost=" + aimCost.ToString("F1", ic)
                 + " corner=" + cornerDeg.ToString("F1", ic)
+                + (laterSeconds > 0.0 ? " later=" + laterSeconds.ToString("F1", ic) : "")
                 + (string.IsNullOrEmpty(why) ? "" : " why=" + why);
         }
     }

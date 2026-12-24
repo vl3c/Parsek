@@ -107,7 +107,7 @@ namespace Parsek.Tests
             const string spec = "V3A-duna-aerocapture-loop.toml";
             const double leaves = 9127699.4885;
             Check(spec, "duna-aerocapture-recorded", 9175849, new[] {
-                (leaves, -300.0 - 12253.1, 10000), (leaves, 300.0 - 12253.1, 50), (leaves, -300.0, 10000), (leaves, 300.0, 50),
+                (leaves, -300.0 - 12251.8, 10000), (leaves, 300.0 - 12251.8, 50), (leaves, -300.0, 10000), (leaves, 300.0, 50),
                 (9142923.51, -60.0, 10000), (9143199.13, 60.0, 50),    // the burn at the edge and the orbit inside it
                 (9161231.71, -60.0, 10000), (9161234.41, 60.0, 50),    // the first trim
                 (9167973.03, -60.0, 10000),                            // the watch starts before the last trim
@@ -122,12 +122,12 @@ namespace Parsek.Tests
             const string spec = "V3P-duna-long-park-landing-loop.toml";
             const double leaves = 9127624.9235;
             Check(spec, "duna-long-park-landing-recorded", 9523349, new[] {
-                (leaves, -300.0 - 11171.2, 10000), (leaves, 300.0 - 11171.2, 50), (leaves, -300.0, 10000), (leaves, 300.0, 50),
+                (leaves, -300.0 - 11170.0, 10000), (leaves, 300.0 - 11170.0, 50), (leaves, -300.0, 10000), (leaves, 300.0, 50),
                 (9159540.94, -598.0, 10000), (9159540.94, -60.0, 50), (9159728.09, 120.0, 10), // trim, capture burn, the cut
                 (9519708.08, -60.0, 10000),
                 (9523008.72, 0.0, 50), (9523347.86, -10.0, 10),
-                // Launch 1 waiting beside Duna: above 50x the flight view draws no ghost, so nothing shifts it.
-                (leaves, -300.0, 100000), (leaves, -240.0, 50) }, onNextLaunch: 2);
+                // Launch 1 just inside Duna's space: above 50x the flight view draws no ghost, so nothing shifts it.
+                (leaves, 60.0, 100000), (leaves, 120.0, 50) }, onNextLaunch: 2);
             CheckPiece(spec, "74a0cbecbf614cf99cfa3f3ee5e5589c");
             GhostPlaybackLogic.LoopCut cut = Assert.Single(unit.LoiterCuts);
             Assert.InRange(cut.StartUT, 9159728.0, 9159729.0);
