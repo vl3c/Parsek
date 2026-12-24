@@ -1,0 +1,211 @@
+schema = 1
+id = "LSD-21-route-orbital-refly-merge"
+tier = "operator"
+# =====================================================================================
+# LSD-21: A RE-FLY WHILE A SUPPLY ROUTE BETWEEN TWO ORBITING STATIONS RUNS. The route's ship is
+# under way when another craft comes apart on the pad; its delivery is taken back by the Re-Fly from
+# that separation, made once during the attempt, kept by the merge, and the next run goes on as
+# scheduled (todo ROUTES-FINISH-1-0-6 B10, plan docs/dev/plans/plan-routes-1-0-6.md T5.10, the
+# Re-Fly half; the Rewind half is LSD-20).
+#
+# AUTHORED 2026-12-24, never flown.
+#
+# WHAT IS NEW HERE. IR-3 is the Re-Fly through a GROUND route, saved before any run, whose launches
+# come from a fixed cadence. An orbital route's come from the stations' orbits and the stored base of
+# its launches, and here its ship is in flight at the rewind point.
+#
+# THE FIXTURE is LSD-20's `bdock-redock-transfer-recorded` (Station A pid 2710512000 with 150 Ore,
+# Station B pid 2710513000 with 45, 45 Ore per run in 162.38 s) with the shared craft
+# "CS Flea Probe", the craft IR-3 launches: its decoupler parts it into two controlled halves.
+#
+# NO TIME JUMP (LSD-10's header): rails warp only, with a landed craft in focus.
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station A, create "LSD21 Ore Run", activate (about UT 3960), Space Center.
+#   2. 100x to 6380: run 1 (launch 4385.25) delivers at 4547.63; run 2 (launch 6342.08) is 38 s old.
+#      Launch, record, decouple, stop and commit at 6420, stash the parted pod's slot (IR-3).
+#   3. 10x to 6520: run 2 delivers at 6504.46. A 60, B 135.
+#   4. InvokeRewind: back at the separation, one run booked, A 105, B 90. 10x to 6520: run 2
+#      delivers again.
+#   5. Merge: nothing moves. 50x to 8480: run 3 (launch 8298.90) delivers at 8461.28. A 15, B 180.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): the production
+# create, tick and Re-Fly bundle over the fixture's own route and stations. Docks 4547.63 / 6504.46 /
+#   8461.28, the same before and after the Re-Fly; the pins take LSD-17's +-3 s. Ore: A + B = 195.
+#   Recordings: the fixture's 10, the launch's two legs and the merged attempt with its split = 14 as
+#        IR-3 counted them; the window 13..15 is to be tightened on the first green flight.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here):
+#   - the reads after InvokeRewind come at the separation (about 6388): 116 s before the dock;
+#   - the launch must be on the pad before 6420, 40 s after the warp;
+#   - the recordings count; the 50x warp with the merged craft on the pad (IR-3 warps 50 s so).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LSD-20's host and route, IR-3's craft and Re-Fly. Not folded into LSD-20, which ends
+#     after the last run Station A can pay for.
+#   2 explicit-UT waits only (6380 / 6420 / 6520 / 6520 / 8480).
+#   3 one stretch at 1x, about 30 s: the recording needs some length after the separation.
+#   4 about 4,700 game s of warp (about 80 s wall). 5 no burn, no coast.
+#   6 a seam lane; retry once. 7 windows tight but the recordings count (above). 8 tier operator until
+#     the first green flight (expected wall about 6 min). 9 flight_efficiency.py owed after it.
+# =====================================================================================
+description = "LSD-21 a Re-Fly while an orbital supply route runs (todo ROUTES-FINISH-1-0-6 B10, plan T5.10): on bdock-redock-transfer-recorded a CS Flea Probe comes apart on the pad 46 s into the second run of the route from Station A to Station B, the run delivers at 6504.46, the Re-Fly from the separation takes the delivery back (A 105, B 90, one run booked), the run delivers again at 6504.46 during the attempt, the merge changes nothing, and run 3 delivers at 8461.28: three runs and three deliveries on the books, A 15, B 180."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-ladder", "refly", "merge", "timeline-ops", "LSD-21", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",               args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "DiscardTree",            expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "SealSlot",               args = { tree = "${c0.rec0tree}" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",           args = { action = "create", tree = "${c0.rec0tree}", name = "LSD21 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",           args = { action = "activate", route = "LSD21 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",            args = { label = "lsd21-active" }, expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
+  { cmd = "SetSetting",             args = { name = "autoMerge", value = "false" }, expect = "OK" },
+  # 2: run 1 delivers; 38 s into run 2 a CS Flea Probe is launched and comes apart on the pad.
+  { cmd = "WarpToUT",               args = { ut = "6380", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "GoToEditor",             args = { facility = "VAB", craft = "CS Flea Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",       expect = "OK", budget = 180 },
+  { cmd = "StartRecording",         expect = "OK", budget = 180 },
+  { cmd = "PartAction",             args = { button = "decouple", part = "radialDecoupler" }, label = "dec", expect = "OK" },
+  { cmd = "RecordingState",         expect = "OK" },
+  { cmd = "WarpToUT",               args = { ut = "6420", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "CommitTree",             expect = "OK", budget = 120 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "rewindpoints" }, label = "h", expect = "OK" },
+  { cmd = "StashSlot",              args = { rp = "${h.rp0}", slot = "0" }, expect = "OK" },
+  { cmd = "MissionMark",            args = { label = "lsd21-committed" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # 3: the delivery that the Re-Fly takes back.
+  { cmd = "WarpToUT",               args = { ut = "6520", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",            args = { label = "lsd21-future" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:60", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:135", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  # 4: the Re-Fly from the separation: run 2 is under way again and delivers during the attempt.
+  { cmd = "InvokeRewind",           args = { rp = "${h.rp0}", slot = "0" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",            args = { kind = "chains" }, expect = "OK" },
+  { cmd = "RecordingState",         args = { awaitRecorderLive = "refly" }, expect = "OK" },
+  { cmd = "MissionMark",            args = { label = "lsd21-reflying" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "r3a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r3b", expect = "OK" },
+  { cmd = "WarpToUT",               args = { ut = "6520", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",            args = { label = "lsd21-again" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:60", tolerance = "0.01" }, label = "r4a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:135", tolerance = "0.01" }, label = "r4b", expect = "OK" },
+  # 5: the merge, and the next run after it.
+  { cmd = "AnswerMergeDialog",      args = { choice = "merge" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark",            args = { label = "lsd21-merged" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:60", tolerance = "0.01" }, label = "r5a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:135", tolerance = "0.01" }, label = "r5b", expect = "OK" },
+  { cmd = "WarpToUT",               args = { ut = "8480", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",            args = { label = "lsd21-next" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "r6a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "r6b", expect = "OK" },
+  { cmd = "SaveGame",               expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",           expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's 10, the probe's two legs and the merged attempt; not measured yet.
+count = { min = 13, max = 15 }
+
+[expectations.routes]
+# Report-only until the first green flight.
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 3, max = 3 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='LSD21 Ore Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD21 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # Run 1 before the launch; run 2 under way at the rewind point.
+  "(?s)MISSIONMARK label=lsd21-active (?:(?!MISSIONMARK label=lsd21-committed ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=454[4-9]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd21-active (?:(?!MISSIONMARK label=lsd21-committed ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=1 laps=0 ut=(?:829[5-9]\\.[0-9]+|830[0-2]\\.[0-9]+) consumed=0 at ut=",
+  "RewindPoint begin: rp=(rp_[0-9a-f]{32}) bp=[0-9a-f]{32} slots=2 controllablePids=2 focusSlot=0 ut=[0-9.]+[\\s\\S]*?RewindPoint slot capture: rp=\\1 populated=2/2 disabled=0",
+  "stashslot complete rp=rp_[0-9a-f]{32} slot=0 tip=\\S+ tipMergeState=Immutable->CommittedProvisional stashed=true unfinishedFlight=true",
+  "(?s)MISSIONMARK label=lsd21-committed (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD21 Ore Run' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  # The delivery to take back.
+  "(?s)MISSIONMARK label=lsd21-committed (?:(?!MISSIONMARK label=lsd21-future ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd21-future (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD21 Ore Run' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+  # THE RE-FLY: route and tanks as at the separation, run 2 flying on from its own launch.
+  "(?s)MISSIONMARK label=lsd21-future (?:(?!MISSIONMARK label=lsd21-reflying ).)*Load classified: early=ReFlyStart refined=ReFlyStart scene=FLIGHT ",
+  "(?s)MISSIONMARK label=lsd21-reflying (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD21 Ore Run' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=lsd21-future (?:(?!MISSIONMARK label=lsd21-again ).)*?station ladder schedule: [^\\r\\n]* base=\\[cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+\\] firstCycle=1 firstLaunch=634[0-5]\\.[0-9]{2} firstRung=1 ",
+  "(?s)MISSIONMARK label=lsd21-reflying (?:(?!MISSIONMARK label=lsd21-again ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) tankBefore=(?:90|89\\.9[0-9]*|90\\.0[0-9]*) tankAfter=(?:135|134\\.9[0-9]*|135\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd21-reflying (?:(?!MISSIONMARK label=lsd21-again ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd21-again (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD21 Ore Run' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+  # THE MERGE keeps it, and run 3 is launched where it was.
+  "answermergedialog complete choice=merge result=committed",
+  "(?s)MISSIONMARK label=lsd21-merged (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD21 Ore Run' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=lsd21-merged (?:(?!MISSIONMARK label=lsd21-next ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=2 rung=1 laps=0 ut=(?:829[5-9]\\.[0-9]+|830[0-2]\\.[0-9]+) \\(was [^)\\r\\n]*\\) next cycle=3 rung=1 laps=0 ut=1025[2-9]\\.[0-9]+ consumed=1 at ut=",
+  "(?s)MISSIONMARK label=lsd21-merged (?:(?!MISSIONMARK label=lsd21-next ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) tankBefore=(?:135|134\\.9[0-9]*|135\\.0[0-9]*) tankAfter=(?:180|179\\.9[0-9]*|180\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd21-merged (?:(?!MISSIONMARK label=lsd21-next ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=3 runUT=84(?:5[89]|6[0-4])\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd21-next (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD21 Ore Run' status=Active completed=3 skipped=0 cursor=2 [^\\r\\n]* dispatched=3 debited=3 pickedUp=0 delivered=3 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "invokerewind refused",
+  "stashslot (?:refused|rejected)",
+  "Missing rewind-point quicksave",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  # A run booked before and flown again.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ replay backstop",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)MISSIONMARK label=lsd21-future .*cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "(?s)cycle=cycle-2 FIRED full cycle.*cycle=cycle-2 FIRED full cycle",
+  "cycle=cycle-3 FIRED",
+  "Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
+  # A load that turned the route off or held it, and a Re-Fly taken for a change of its source.
+  "SourceChanged/[a-z-]+-drift id=",
+  "status=SourceChanged",
+  "status=MissingSourceRecording",
+  "station-off-orbit",
+]
+
+[runtime]
+# One LoadGame (300 s), the walk and launch 420, five warps 1080, the recording and commit 300,
+# the Re-Fly 300, the merge 240, a seal, a route create, fourteen tank reads and a save.
+budgetSeconds = 3000
+
+[retry]
+policy = "once"

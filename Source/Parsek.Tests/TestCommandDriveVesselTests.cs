@@ -113,6 +113,20 @@ namespace Parsek.Tests
             Assert.Equal(expected, TestCommandDriveVessel.DecideGate(hasVessel, unpacked, onSurface, motors));
         }
 
+        [Theory]
+        [InlineData(1, true)]    // LANDED
+        [InlineData(2, true)]    // SPLASHED
+        [InlineData(4, true)]    // PRELAUNCH: a rover rolled out of the hangar
+        [InlineData(8, false)]   // FLYING
+        [InlineData(16, false)]  // SUB_ORBITAL
+        [InlineData(32, false)]  // ORBITING
+        [InlineData(64, false)]  // ESCAPING
+        [InlineData(128, false)] // DOCKED
+        public void IsOnSurface_TakesARolledOutVessel(int situation, bool expected)
+        {
+            Assert.Equal(expected, TestCommandDriveVessel.IsOnSurface(situation));
+        }
+
         [Fact]
         public void Reasons_ArePrefixedAndDistinct()
         {

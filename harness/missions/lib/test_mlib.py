@@ -3084,6 +3084,39 @@ class B5MachineTests(unittest.TestCase):
             self.assertEqual(state.phase, mlib.B5_TRANSFER_BURN)
             self.assertEqual(actions, [])
 
+    def _transfer_burn_that_never_starts(self, until, **kw):
+        """A transfer planned at UT 10 for UT 2000, then frames every 100 s of a
+        ship at 1x whose orbit never changes; the last state."""
+        still = dict(apoapsis=244_900.0, periapsis=234_900.0, body="Kerbin",
+                     node_count=1, node_ut=2000.0)
+        state = _b5_state(mlib.B5_PLAN_TRANSFER, last_plan_ut=0.0)
+        state, _ = mlib.b5_decide(state, snap(ut=10.0, **still))
+        self.assertEqual(state.phase, mlib.B5_TRANSFER_BURN)
+        ut = 100.0
+        while ut <= until and not state.done:
+            state, _ = mlib.b5_decide(state, snap(
+                ut=ut, altitude=235_000.0 + ut, **{**still, **kw}))
+            ut += 100.0
+        return state
+
+    def test_transfer_burn_that_never_starts_is_named_soon_after_its_time(self):
+        """DSI-1 flight 1 (2026-12-24): the ship could not turn to its burn, and
+        the flight sat at 1x 2280 s past the node inside a 40,000 s budget."""
+        state = self._transfer_burn_that_never_starts(4280.0)
+        self.assertTrue(state.done)
+        self.assertEqual(state.verdict, mlib.MISSION_FLAKE)
+        self.assertIn("transfer-executor-no-start", state.flake_reason)
+        self.assertIn("ut=2100", state.flake_reason)  # the first frame past the 90 s of grace
+
+    def test_transfer_burn_waiting_at_1x_before_its_time_goes_on(self):
+        """MechJeb parks at 1x up to 600 s before it lights the engine, and a
+        node may be further off than that: its own clock decides."""
+        self.assertFalse(self._transfer_burn_that_never_starts(2050.0).done)
+
+    def test_transfer_burn_that_never_starts_at_warp_is_not_counted(self):
+        self.assertFalse(self._transfer_burn_that_never_starts(
+            3900.0, warp_mode="RAILS", warp_rate=100.0).done)
+
     def test_correction_burn_alignment_giveup_consumes_round(self):
         """DIY burner: if the attitude gate never opens (AP wedged / never
         aligned), the round is given up cleanly at burnNoStartSeconds -- cut +

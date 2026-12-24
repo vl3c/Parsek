@@ -211,9 +211,9 @@ ADD_TANKS_ITEM_KEYS = ("part", "resource", "amount", "maxAmount")
 REMOVE_KEY = "remove"
 
 # `situation = "LANDED"` rewrites a PRELAUNCH vessel's `sit` to LANDED, and does
-# nothing else. It exists for ONE measured refusal: the `DriveVessel` seam verb drives
-# only a LANDED or SPLASHED vessel (`TestCommandDriveVessel.DecideGate`, "a PRELAUNCH
-# vessel's first motion belongs to the launch path"), and a rover rolled out onto the
+# nothing else. It was made for ONE measured refusal: until 2026-12-24 the `DriveVessel`
+# seam verb drove only a LANDED or SPLASHED vessel (it takes PRELAUNCH now,
+# `TestCommandDriveVessel.IsOnSurface`), and a rover rolled out onto the
 # runway is saved PRELAUNCH (`pad-runway-pair`'s `rover fuel 0`, TSS-1's first flight
 # 2026-11-17: `drivevessel rejected reason=drivevessel-not-on-surface ...
 # situation=PRELAUNCH`). The one accepted value is "LANDED" and the one accepted
