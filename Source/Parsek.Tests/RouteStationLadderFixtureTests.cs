@@ -504,11 +504,11 @@ namespace Parsek.Tests
             Assert.NotEqual(sig0, sig1);
 
             // A route that starts coming back to its start station rebuilds too.
-            backing.RouteReturnDockUT = 958.55;
+            backing.KnownTrip.AddStop(F.StationAPid, null, 958.55, false);
             string sigReturn = MissionLoopUnitBuilder.BuildSignature(missions, new[] { f.Tree }, f.Committed, 30.0, f.Source);
             Assert.NotEqual(sig1, sigReturn);
-            Assert.Contains("RR:958.55@", sigReturn);
-            backing.RouteReturnDockUT = double.NaN;
+            Assert.Contains(",s" + StationAPidText + "//958.55@", sigReturn);
+            backing.KnownTrip.Stops.RemoveAt(backing.KnownTrip.Stops.Count - 1);
             Assert.Equal(sig1, MissionLoopUnitBuilder.BuildSignature(missions, new[] { f.Tree }, f.Committed, 30.0, f.Source));
 
             StationLaunchCommitment.ResetForTesting();
@@ -1045,7 +1045,7 @@ namespace Parsek.Tests
             Assert.Equal(20L, RouteLadderChain.ConsumedCursor(route));
 
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 8000.5, out Mission backing);
-            Assert.Equal(F.StationBPid, backing.RouteDestinationStationPid);
+            Assert.Equal(F.StationBPid, backing.KnownTrip.DestinationFocus.StationPid);
             Assert.Equal(21L, backing.RouteLadderBase.Cycle);
             Assert.Equal(7666.57, backing.RouteLadderBase.LaunchUT, 6);
             Assert.True(unit.RelaunchSchedule.IsStationLadder);

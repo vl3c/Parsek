@@ -171,7 +171,7 @@ Both readings exist today and are taken once per unit build from the stations' l
 elements, never sampled per frame `[read]`:
 
 - Start station S: `StationOriginLock.Read` (`Missions/StationOriginLock.cs:56-120`) at the tree's
-  Undock branch point within 1 s of `RouteOriginUndockUT`.
+  Undock branch point within 1 s of the trip's start undock (`MissionTrip.StartFocus`).
 - Destination D: `StationPhaseLock.Apply` with the route focus (1a): the Dock branch point by the
   stop's dock UT, in this tree or another (1a `StationMeetingDiagnostic.TryFindFocusedStation`).
 
@@ -485,11 +485,12 @@ window days wide, so the solver thread can add it as one more small wait after i
 
 ## 7. Step 1a (PR #3323): what stays, changes, is dropped
 
-Stays: the three runtime `Mission.RouteDestination*` fields; `ResolveDestinationStation` (dock UT
+Stays: the three runtime `Mission.RouteDestination*` fields (since 2026-12-24 `Mission.KnownTrip` and
+the trip the build reads, `plan-one-launch-planner.md` section 5); `ResolveDestinationStation` (dock UT
 from the stop); the extraction focus (only D's anchors count, others and unresolved anchors skipped
 and counted, cross-parent left unfocused); `StationPhaseLock` focus with the dock found by UT among
 all the tree's docks and the phase offset at the dock; `RouteStationOrbitGate.FindHeldStop`; the
-`Route destination lock:` Info line; the `RD:` signature token; its CHANGELOG line (pauses while
+`Route destination lock:` Info line; the `RD:` signature token (now in `KT:`); its CHANGELOG line (pauses while
 the destination is moved), rewritten when the timing lands; the cells beside step 0's; LSD-6's
 hold half. All of it is rung 4's lock and the hold every rung needs.
 
