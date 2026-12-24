@@ -867,8 +867,8 @@ Lanes per family (rows) per timeline operation (columns).
 | EvaBoard | 27 | EVA 6, MRW 3, RCI 3, RW 3, FLG 2, RF 2, RSQ 2, CX 1, LAB 1, MV 1 +3 |
 | EvaGroundScience | 27 | EVA 12, MRW 4, GGH 2, RLH 2, SEAT 2, CX 1, KKS 1, KSW 1, PADG 1, RC 1 |
 | RaceCommand | 27 | RACE 15, RCI 9, RCA 2, RCB 1 |
+| Rewatch | 26 | MRW 23, MAPBR 1, OPM 1, RACE 1 |
 | GoToTrackingStation | 25 | RFF 6, RACE 5, RLH 4, EVA 2, LF 2, ASR 1, LS 1, LSD 1, MFL 1, OPM 1 +1 |
-| Rewatch | 25 | MRW 23, MAPBR 1, OPM 1 |
 | StashSlot | 23 | RW 5, RCI 4, RF 3, LAB 2, RFK 2, RFN 2, IR 1, LX 1, RACE 1, RLH 1 +1 |
 | ReFlyRevert | 20 | QL 5, RW 3, RCI 2, VN 2, FXR 1, IR 1, LAB 1, LX 1, RF 1, RLH 1 +2 |
 | StockScreen | 18 | RW 6, GUI 3, KB 3, L 2, KD 1, LS 1, SH 1, SITES 1 |
@@ -1144,8 +1144,8 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 295 lan
 | recordings.points | 5 |
 | race.board | 3 |
 | recordings.sampling | 3 |
+| race.structure | 2 |
 | race.sameSession | 1 |
-| race.structure | 1 |
 | soak | 1 |
 
 ## Dimension coverage (`dimensionsCovered`)

@@ -173,7 +173,7 @@ namespace Parsek.Tests
             Assert.Empty(RecordingStore.CommittedTrees);
         }
 
-        private static void AssertSame(Recording own, RivalFlightHeader h, bool linkedOldTip)
+        private static void AssertSame(Recording own, RivalFlightHeader h, bool linkedOldTip, RecordingTree sharedFrom = null)
         {
             Assert.Equal(own.RecordingId, h.RecordingId);
             Assert.Equal(own.TreeId, h.TreeId);
@@ -189,9 +189,10 @@ namespace Parsek.Tests
             Assert.Equal(own.EndpointBodyName ?? "", h.EndpointBodyName ?? "");
             AssertSame(own.TerminalPosition, h.TerminalPosition);
             AssertSame(own.SurfacePos, h.SurfacePos);
-            // Shared only for a flight that may leave a ship in space.
-            bool inSpace = !own.TerminalStateValue.HasValue || own.TerminalStateValue == TerminalState.Orbiting
-                || own.TerminalStateValue == TerminalState.SubOrbital;
+            // Shared only for a flight that may leave a ship in space: without an ending, the last piece alone.
+            bool inSpace = own.TerminalStateValue.HasValue
+                ? own.TerminalStateValue == TerminalState.Orbiting || own.TerminalStateValue == TerminalState.SubOrbital
+                : sharedFrom == null || !StandWindowQuery.GoesOnInItsMission(own, sharedFrom);
             Assert.Equal(inSpace ? own.TerminalOrbitBody ?? "" : "", h.TerminalOrbitBody ?? "");
             if (string.IsNullOrEmpty(h.TerminalOrbitBody))
                 return;
@@ -530,7 +531,8 @@ namespace Parsek.Tests
                             off.Add(save + " " + header.RecordingId + " " + header.UnplayableReason);
                             continue;
                         }
-                        AssertSame(own, header, RecordingChainQueries.IsLinkedOldTip(own));
+                        AssertSame(own, header, RecordingChainQueries.IsLinkedOldTip(own),
+                            RecordingStore.CommittedTrees.First(t => t.Id == tree.Id));
                         linked += header.EndIsLinkedOldTip ? 1 : 0;
                         anchored += header.ParentAnchored ? 1 : 0;
                     }
