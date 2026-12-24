@@ -288,7 +288,7 @@ namespace Parsek.Tests
         }
 
         // The lanes that loop these recordings, against the lines the code writes: every fold or arrival
-        // regex a lane requires matches its window-0 line, and the lane's clock stands on the second arc
+        // regex a lane requires matches its window-0 line, every tilt line one of launch 0 or 1, and the lane's clock stands on the second arc
         // after the fold (V11A plays the fold itself).
         [Theory]
         [InlineData("V8-eve-player-loop", "eve-orbit-recorded", 2)]
@@ -301,6 +301,7 @@ namespace Parsek.Tests
             string spec = ReadLane(lane);
             Assert.Matches("(?m)^saveTemplate\\s*=\\s*\"fixtures/saves/" + fixture + "\"", spec);
             var lines = new List<string>();
+            var tilts = new List<string>();
             double fold, arrival;
             // The bodies with their orbits, as the game has them: the window flies its own path.
             using (LoopWorld world = LoopWorld.StockAsTheGameReadsIt())
@@ -309,7 +310,12 @@ namespace Parsek.Tests
                     committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed), world.Bodies, optimized: true);
                 Assert.NotNull(u.Unit.PathClock);
                 ParsekLog.VerboseOverrideForTesting = true;
-                Build(new Subject { Unit = u, Member = u.Committed[u.TransferMemberIndex] }, 0, null, lines);
+                var subject = new Subject { Unit = u, Member = u.Committed[u.TransferMemberIndex] };
+                Build(subject, 1, null, lines);
+                tilts.AddRange(lines.Where(l => l.Contains("tilt-correction ")));
+                ParsekLog.VerboseOverrideForTesting = true;
+                Build(subject, 0, null, lines);
+                tilts.AddRange(lines.Where(l => l.Contains("tilt-correction ")));
                 fold = double.Parse(Token(lines, "transfer plane:", "foldUT"), IC);
                 arrival = u.Schedule.DepartureUTForWindow(0) + u.Schedule.TofForWindow(0);
             }
@@ -317,6 +323,11 @@ namespace Parsek.Tests
             Assert.Equal(pinned, pins.Count);
             foreach (string pin in pins)
                 Assert.True(lines.Any(l => Regex.IsMatch(l, pin)), pin + "\nagainst\n" + string.Join("\n", lines));
+            List<string> tiltPins = LanePins(spec, "tilt-correction ");
+            foreach (string pin in tiltPins)
+                Assert.True(tilts.Any(l => Regex.IsMatch(l, pin)), pin + "\nagainst\n" + string.Join("\n", tilts));
+            if (lane == "V10-dres-loop-arrival") // its headline: a plane out of Dres's reach is kept, seen on launch 1
+                Assert.Contains(tiltPins, p => p.Contains("state=retained reason=unreachable-plane"));
 
             List<double> jumps = Regex.Matches(spec, "(?m)^  \\{ cmd = \"TimeJump\", args = \\{ ut = \"([0-9.]+)\"").Cast<Match>()
                 .Select(m => double.Parse(m.Groups[1].Value, IC)).ToList();
