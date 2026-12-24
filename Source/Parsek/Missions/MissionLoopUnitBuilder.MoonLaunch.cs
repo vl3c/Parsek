@@ -311,6 +311,8 @@ namespace Parsek
             MoonLaunchTiming timing = schedule.MoonLaunch;
             IReadOnlyList<Recording> committed = request.Committed;
             inputs.LaunchMoon = timing.LaunchMoon;
+            inputs.StartStation = timing.LaunchMoon == null ? timing.Station : null;
+            inputs.StartStationRecordings = RecordingsOf(inputs.StartStation, committed);
             bool ofAMoon = timing.Orbits.OuterSeconds > 0.0;
             inputs.LaunchOuterMoon = ofAMoon ? request.Bodies.ReferenceBodyName(timing.LaunchMoon) : null;
             string detail = null;
@@ -318,7 +320,9 @@ namespace Parsek
             string decline = !OrbitDepartureTurn.IsSwitchOn ? "switch-off"
                 : OrbitDepartureTurn.DecideEligibility(inputs, out detail);
             MoonLaunchAim aim = null;
-            if (decline == null)
+            if (decline == null && timing.LaunchMoon == null)
+                axis = timing.Station.Axis;
+            else if (decline == null)
             {
                 decline = ofAMoon ? MoonLaunchPlanner.DeclineTwoMoons : ReaimPlaybackResolver.MoonTurnMissesTheMoon(
                     timing.LaunchMoon, plan.LaunchBody, timing.MoonExitUT, timing.MoonPeriodSeconds, out axis, out detail);
@@ -359,8 +363,8 @@ namespace Parsek
                 plan.LaunchPieces = pieces;
             else if (!SuppressLogging)
                 ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + request.Mission.Name + "' moon turn not eligible reason="
-                    + decline + (detail != null ? " at=" + detail : string.Empty) + ": leaves " + timing.LaunchMoon
-                    + " on whole orbits of it");
+                    + decline + (detail != null ? " at=" + detail : string.Empty) + ": leaves " + timing.StartName
+                    + (timing.LaunchMoon != null ? " on whole orbits of it" : " on whole laps"));
         }
 
         /// <summary>The ships of a flight that starts at <paramref name="timing"/>'s moon, aimed on the way from its
@@ -487,12 +491,12 @@ namespace Parsek
             {
                 var ic = System.Globalization.CultureInfo.InvariantCulture;
                 ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + missionName + "' moon turn ELIGIBLE ("
-                    + sched.MoonLaunch.LaunchMoon + (plan.MoonTurnAxis != null ? ", about its own orbit" : string.Empty)
+                    + sched.MoonLaunch.StartName + (plan.MoonTurnAxis != null ? ", about its own orbit" : string.Empty)
                     + (plan.MoonExitAim != null ? ", aimed on the way [" + plan.MoonExitAim + "]" : string.Empty)
                     + (sched.MoonLaunch.Pad == null ? string.Empty : ", from its ground")
                     + "): window 0 "
                     + (first.Decline == null
-                        ? "turn=" + first.TurnDegrees.ToString("F3", ic) + "deg launchShift="
+                        ? (first.ExitFixed ? "on a whole lap " : string.Empty) + "turn=" + first.TurnDegrees.ToString("F3", ic) + "deg launchShift="
                             + first.ShiftSeconds.ToString("F1", ic) + "s"
                         : "on a whole orbit reason=" + first.Decline)
                     + " offBest=" + sched.MoonLaunch.OffBestSeconds(0).ToString("F1", ic)
@@ -511,7 +515,7 @@ namespace Parsek
                 return null;
             string planet = reaimPlan.Value.LaunchBody, moon = reaimSchedule.Value.MoonLaunch.LaunchMoon;
             double endUT = reaimPlan.Value.RecordedSoiExitUT;
-            double planetDay = bodyInfo.RotationPeriod(planet), moonDay = bodyInfo.RotationPeriod(moon);
+            double planetDay = bodyInfo.RotationPeriod(planet), moonDay = moon == null ? 0.0 : bodyInfo.RotationPeriod(moon);
             LaunchTurnAxis axis = reaimPlan.Value.MoonTurnAxis;
             string outer = reaimPlan.Value.LaunchBodies(moon).OuterMoon;
             double outerDay = outer == null ? 0.0 : bodyInfo.RotationPeriod(outer);

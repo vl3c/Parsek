@@ -56,7 +56,7 @@ namespace Parsek.Reaim
                     ParsekLog.Info("Reaim",
                         $"departure turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
                         $"reason={settled.Decline} ({settled.Detail ?? "<none>"}) - " +
-                        $"leaves {moon.LaunchMoon} on a whole orbit of it this window");
+                        $"leaves {moon.StartName} on a whole orbit " + (moon.LaunchMoon != null ? "of it " : "") + "this window");
                     return null;
                 }
             }
@@ -65,7 +65,7 @@ namespace Parsek.Reaim
             // settled launch time has brought to nothing. From the ground of a turning moon the launch days
             // come in steps, so what is left stays, as a bend at the exit.
             // Ships aimed on the way leave the whole turn to the solve.
-            bool exitFixed = plan.MoonExitAim == null && (moon?.Turns != null ? moon.Pad != null : plan.MoonTurnFixed);
+            bool exitFixed = plan.MoonExitAim == null && (moon?.Turns != null ? moon.ExitIsFixed(moon.Turns.For(windowIndex)) : plan.MoonTurnFixed);
             LaunchTurnAxis axis = plan.MoonTurnEligible ? plan.MoonTurnAxis : null;
             double withTheMoon = moon?.Turns != null ? moon.Turns.For(windowIndex).TurnDegrees : plan.MoonStandsDegrees;
             if (axis != null || exitFixed)
@@ -111,7 +111,7 @@ namespace Parsek.Reaim
                 (arrivalTurned ? $" arrivePsi={arrivalTurnDeg.ToString("F3", ic)}deg" : ""));
             if (plan.MoonTurnEligible)
                 return FormatMoonTurnEngaged(memberId, windowIndex, departureTurnDeg, turn.ResidualDeg,
-                    moon?.LaunchMoon, moon?.OffBestSeconds(windowIndex) ?? 0.0);
+                    moon?.StartName, moon?.OffBestSeconds(windowIndex) ?? 0.0, moon != null && moon.LaunchMoon == null);
             return FormatDepartureTurnEngaged(memberId, windowIndex, turn.DepartPsiDeg, turn.ResidualDeg,
                 DepartureTurnAdvanceSeconds(
                     plan, schedule, windowIndex, turn.DepartPsiDeg, launchBody.rotationPeriod));

@@ -105,6 +105,15 @@ namespace Parsek.Reaim
             {
                 h = Mix(h, schedule.MoonLaunch.LaunchMoon);
                 h = Mix(h, schedule.MoonLaunch.MoonPeriodSeconds);
+                LaunchStation station = schedule.MoonLaunch.Station;
+                if (station != null)
+                {
+                    h = Mix(h, (double)station.Pid);
+                    h = Mix(h, station.LateSeconds);
+                    h = Mix(h, station.UndockUT);
+                    h = Mix(h, station.WholeLapsOnly);
+                    h = Mix(h, schedule.MoonLaunch.FirstExitShiftSeconds);
+                }
                 if (schedule.MoonLaunch.Orbits.OuterSeconds > 0.0)
                     h = Mix(Mix(h, schedule.MoonLaunch.Orbits.OuterSeconds), schedule.MoonLaunch.FirstExitShiftSeconds);
                 h = Mix(h, schedule.MoonLaunch.CadenceSeconds);

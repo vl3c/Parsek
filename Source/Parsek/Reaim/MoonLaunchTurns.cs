@@ -38,6 +38,9 @@ namespace Parsek.Reaim
         /// <summary>What the ships fly between the moon and the planet's edge in place of the recorded coasts;
         /// null where the turn alone meets the moon (<see cref="MoonLaunchAim"/>).</summary>
         public AimedMoonExit Exit;
+        /// <summary>The launch stands on a step (<see cref="MoonGroundSteps"/>) of a station no turn follows here:
+        /// the flight leaves as recorded, and what is left to turn is a bend at the planet's edge.</summary>
+        public bool ExitFixed;
     }
 
     /// <summary>What the departure solve answers for one departure instant.</summary>
@@ -49,17 +52,23 @@ namespace Parsek.Reaim
         public double PsiDeg;
     }
 
-    /// <summary>The launches a pad on a turning moon allows: whole steps from the recorded launch.</summary>
+    /// <summary>The launches a pad on a turning moon allows, or a station no turn follows: whole steps from the
+    /// recorded launch.</summary>
     internal sealed class MoonGroundSteps
     {
         internal double StepSeconds { get; }
+        /// <summary>How long after the recorded launch the first step stands
+        /// (<see cref="MoonOrbits.LateSeconds"/>); 0 for a pad.</summary>
+        internal double LateSeconds { get; }
         /// <summary>How long after the recorded one a window on its whole moon orbit launches.</summary>
         internal Func<long, double> WholeShift { get; }
         /// <summary>Whether a planet departure at a live UT solves with the moon where it stands then.</summary>
         internal Func<double, MoonTurnAnswer> SolvesAt { get; }
 
-        internal MoonGroundSteps(double stepSeconds, Func<long, double> wholeShift, Func<double, MoonTurnAnswer> solvesAt)
+        internal MoonGroundSteps(double stepSeconds, Func<long, double> wholeShift, Func<double, MoonTurnAnswer> solvesAt,
+            double lateSeconds = 0.0)
         {
+            LateSeconds = lateSeconds;
             StepSeconds = stepSeconds;
             WholeShift = wholeShift;
             SolvesAt = solvesAt;
@@ -84,6 +93,9 @@ namespace Parsek.Reaim
         private readonly Func<double, MoonTurnAnswer> solveAt;
         private readonly MoonGroundSteps ground;
         private readonly MoonLaunchAim aim;
+        // On a start at a station only: its laps, and whether the launches stand on them always.
+        private readonly MoonGroundSteps laps;
+        private readonly bool lapsOnly;
         private readonly Func<long, double> wholeShift;
         private readonly Dictionary<long, MoonWindowTurn> byWindow = new Dictionary<long, MoonWindowTurn>();
 
@@ -116,17 +128,43 @@ namespace Parsek.Reaim
             this.solveAt = solveAt;
         }
 
+        /// <summary>The launches of a flight from a real station: turned with it, and on whole
+        /// <paramref name="laps"/> of it where no turn follows it (<paramref name="lapsOnly"/>) or the turn does not
+        /// settle.</summary>
+        internal static MoonLaunchTurns FromStation(
+            Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds, double lapSeconds,
+            Func<double, MoonTurnAnswer> solveAt, MoonGroundSteps laps, bool lapsOnly)
+            => new MoonLaunchTurns(wholeDepartureUT, wholeOffBestSeconds, lapSeconds, solveAt, laps, lapsOnly);
+
+        private MoonLaunchTurns(
+            Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds, double lapSeconds,
+            Func<double, MoonTurnAnswer> solveAt, MoonGroundSteps laps, bool lapsOnly)
+            : this(wholeDepartureUT, wholeOffBestSeconds, lapSeconds, solveAt)
+        {
+            this.laps = laps;
+            this.lapsOnly = lapsOnly;
+        }
+
         internal MoonWindowTurn For(long window)
         {
             if (window < 0)
                 return default(MoonWindowTurn);
             if (!byWindow.TryGetValue(window, out MoonWindowTurn turn))
             {
-                turn = aim != null
+                turn = lapsOnly ? default(MoonWindowTurn) : aim != null
                     ? aim.Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), wholeShift(window), solveAt)
                     : Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, solveAt);
                 if (ground != null && turn.Decline == null)
                     turn = OnStep(turn, wholeDepartureUT(window), ground.WholeShift(window), moonPeriodSeconds, ground);
+                if (laps != null && (lapsOnly || turn.Decline != null))
+                {
+                    MoonWindowTurn onLap = OnStep(new MoonWindowTurn { ShiftSeconds = -wholeOffBestSeconds(window) },
+                        wholeDepartureUT(window), laps.WholeShift(window), moonPeriodSeconds, laps);
+                    onLap.ExitFixed = onLap.Decline == null;
+                    if (onLap.ExitFixed)
+                        onLap.TurnDegrees = 0.0;
+                    turn = onLap.ExitFixed || lapsOnly ? onLap : turn;
+                }
                 byWindow[window] = turn;
             }
             return turn;
@@ -140,11 +178,11 @@ namespace Parsek.Reaim
         internal static MoonWindowTurn OnStep(in MoonWindowTurn wanted, double wholeDepartureUT,
             double wholeShiftSeconds, double moonPeriodSeconds, MoonGroundSteps ground)
         {
-            double exact = (wholeShiftSeconds + wanted.ShiftSeconds) / ground.StepSeconds, nearest = Math.Round(exact);
+            double exact = (wholeShiftSeconds + wanted.ShiftSeconds - ground.LateSeconds) / ground.StepSeconds, nearest = Math.Round(exact);
             var declined = default(MoonWindowTurn);
             foreach (double step in new[] { nearest, exact >= nearest ? nearest + 1.0 : nearest - 1.0 })
             {
-                double launch = step * ground.StepSeconds, shift = launch - wholeShiftSeconds;
+                double launch = step * ground.StepSeconds + ground.LateSeconds, shift = launch - wholeShiftSeconds;
                 MoonTurnAnswer a = ground.SolvesAt(wholeDepartureUT + shift);
                 if (a.Decline == null)
                     return new MoonWindowTurn

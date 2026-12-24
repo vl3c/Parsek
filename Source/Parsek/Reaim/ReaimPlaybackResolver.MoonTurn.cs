@@ -199,12 +199,13 @@ namespace Parsek.Reaim
         /// turn's own head (<see cref="FormatDepartureTurnEngaged"/>), then the moon it leaves and how far
         /// from the window's best day. Lane V50M matches it. Pure.</summary>
         internal static string FormatMoonTurnEngaged(
-            string memberId, long window, double departPsiDeg, double residualDeg, string moon, double offBestSeconds)
+            string memberId, long window, double departPsiDeg, double residualDeg, string moon, double offBestSeconds,
+            bool isStation = false)
         {
             var ic = CultureInfo.InvariantCulture;
             return $"departure turn engaged member={memberId} window={window.ToString(ic)} " +
                 $"psiD={departPsiDeg.ToString("F3", ic)} left={residualDeg.ToString("F2", ic)} " +
-                $"moon={moon ?? "?"} offBest={offBestSeconds.ToString("F1", ic)}";
+                $"{(isStation ? "station" : "moon")}={moon ?? "?"} offBest={offBestSeconds.ToString("F1", ic)}";
         }
     }
 }

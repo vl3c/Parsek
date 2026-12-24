@@ -421,6 +421,9 @@ namespace Parsek
                 ? null
                 : ResolveMoonLaunch(
                     request, moonRefusal, roomToWaitAtTarget, ref plan, ref transferSegments, ref supportedMemberIndex, out moonCuts);
+            // One that leaves a real station is timed to it the same way.
+            if (!moonSchedule.HasValue && !request.ForceFaithful && !request.Settings.FollowsEarlierRules)
+                moonSchedule = ResolveStationLaunch(request, plan, transferSegments, roomToWaitAtTarget, out moonCuts);
 
             // Diagnostic: dump the transfer member's segments + the classifier's transfer
             // measurement so a save reload reveals the recorded structure (which segment is the

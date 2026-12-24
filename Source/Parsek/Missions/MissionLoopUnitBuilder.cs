@@ -530,6 +530,7 @@ namespace Parsek
                     Structure = structure,
                     Trip = trip,
                     TripRefusal = tripRefusal,
+                    ReadTrip = readTrip,
                     Committed = committed,
                     MemberIndices = memberIndices,
                     MemberWindowByIndex = memberWindowByIndex,
@@ -873,10 +874,12 @@ namespace Parsek
             bool falls = request.FallMembers > 0;
             for (int r = 0; r < riders.Count && !falls; r++)
                 falls = GhostPlaybackLogic.HasPredictedDataPast(riders[r], spanEndUT + LoopTiming.BoundaryEpsilon);
-            bool station = trip != null && trip.StartFocus.IsSet;
+            Parsek.Reaim.LaunchStation start = schedule?.MoonLaunch?.Station;
+            bool station = start == null && trip != null && trip.StartFocus.IsSet;
             for (int c = 0; extraction.Constraints != null && c < extraction.Constraints.Count && !station; c++)
                 station = extraction.Constraints[c].Kind == ConstraintKind.VesselOrbital
-                    && string.Equals(extraction.Constraints[c].BodyName, plan.LaunchBody, StringComparison.Ordinal);
+                    && string.Equals(extraction.Constraints[c].BodyName, plan.LaunchBody, StringComparison.Ordinal)
+                    && (start == null || extraction.Constraints[c].AnchorVesselPid != start.Pid);
             HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices, committed);
             inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
             {
