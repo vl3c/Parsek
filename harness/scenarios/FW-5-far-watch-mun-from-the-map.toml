@@ -1,5 +1,13 @@
 schema = 1
 id = "FW-5-far-watch-mun-from-the-map"
+# 2026-12-24 RE-TIMED FOR THE MOON TURN, RE-FLIGHT OWED
+# (`docs/dev/plans/plan-route-catch-up-hop.md` section 10): a loop between Kerbin and the
+# Mun now has one launch every 25503.765 s, when the pad stands under the Mun again, and
+# the whole flight is drawn turned about Kerbin's axis. PREDICTED: cycle 1 launches at
+# 25538.185 (was 280176.95). Each jump keeps its old number of seconds after its own
+# launch and is written `${slp.relaunchUt+N}`. The ghost now crosses into the Mun's sphere
+# where the Mun stands, so the jump of the follow target there should be small (it was
+# 1178785.5 m); the line is written for every change of body, whatever its size.
 # =====================================================================================
 # FAR WATCH STEP 4: THE MAP GHOST MENU'S WATCH ON A GHOST IN ANOTHER SOI STARTS A FOLLOW
 # WATCH, AND THE DRONE CROSSES INTO THE MUN SOI WITH THE GHOST.
@@ -15,9 +23,9 @@ id = "FW-5-far-watch-mun-from-the-map"
 # HOST AND GEOMETRY: TP-1's / V6M's, verbatim. `mun-orbit-recorded`, the Kerbal X parked
 # in Mun orbit (the ship: in an orbit clear of any atmosphere, so the ship-safety check
 # allows a watch), tree d18969d6121444c1a30e4a55ae87a442 looped. Cycle 1 relaunches at
-# UT 280176.95 (MEASURED by V6M: `startloopplayback initiated: relaunchUt=`), and the
-# ghost enters the Mun SOI at about UT 296548 (TP-1's measured arrival jump 296690 lands
-# "~142 s inside the Mun SOI"). At UT 296370 the ghost is on the Kerbin side of that
+# UT 25538.185 (predicted, V6M: `startloopplayback initiated: relaunchUt=`), and the
+# ghost enters the Mun SOI at about launch + 16371 (TP-1's arrival jump at launch + 16513
+# lands "~142 s inside the Mun SOI"). At launch + 16193 the ghost is on the Kerbin side of that
 # seam, about 178 s before it, so the ghost is in another SOI than the ship: the map menu
 # showed "Watch (Other SOI)" (disabled) before step 4.
 #
@@ -53,7 +61,7 @@ id = "FW-5-far-watch-mun-from-the-map"
 # phase, so it is not expected; a `ghost came near the ship` line would not red the lane).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
-#   1 reuse: TP-1's prefix and V6M's measured relaunch, no new flight.
+#   1 reuse: TP-1's prefix and V6M's relaunch, no new flight.
 #   2 no idle waits: one explicit-UT TimeJump, one explicit-UT WarpToUT across the seam.
 #   3 minimal dwells: one status read after the warp.
 #   4/5 not applicable (no burn, no coast mission).
@@ -83,22 +91,22 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
   { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "slp", expect = "OK", budget = 300 },
   # Cycle 1, about 178 s before the ghost's Mun SOI entry: the ghost is in Kerbin's SOI.
-  { cmd = "TimeJump", args = { ut = "296370" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+16193}" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", tree = "d18969d6121444c1a30e4a55ae87a442", via = "map" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   # `FarWatch op=start` answers at Following, some frames before the watch itself is entered; the
   # map closed in that gap is no watched map close (todo FW5-MAP-CLOSED-BEFORE-WATCH-ENTRY).
-  { cmd = "WarpToUT", args = { ut = "296373", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+16196}", maxRate = "1" },               expect = "OK", budget = 60 },
   # The first map close of a far watch started with the map open (item 6).
   { cmd = "ExitMapView",                                                     expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "296378", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+16201}", maxRate = "1" },               expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "fw5-first-map-close" },     expect = "OK" },
   { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
   # Across the seam to TP-1's arrival epoch, ~142 s inside the Mun SOI.
-  { cmd = "WarpToUT", args = { ut = "296690" },                              expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+16513}" },                              expect = "OK", budget = 540 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
   # The watched ghost's icon menu under the drone: no Set As Target (added 2026-12-22, not flown).
   { cmd = "FarWatch", args = { op = "iconmenu", tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK" },
@@ -132,8 +140,8 @@ required = [
   "\\[CameraDrone\\] drone body Mun -> Kerbin recordingBody=\\S+ match=\\S+ pid=[0-9]+",
   "\\[FarWatch\\] ghost crossed into another SOI from=Kerbin to=Mun rec=#[0-9]+ recordingBody=\\S+ shipBody=Mun",
   "\\[CameraDrone\\] cross-body frame cleared=\\S+ target=Mun",
-  # The hop is a jump of the follow TARGET (the looped arrival at a Mun that stands elsewhere
-  # now): kept out of maxDevM and the drone-to-ghost sample skipped for two frames, then the
+  # The hop is a jump of the follow TARGET (before 2026-12-24 the looped arrival at a Mun that
+  # stood elsewhere; its size is not pinned): kept out of maxDevM and the drone-to-ghost sample skipped for two frames, then the
   # first sample after the window under the lane's 10 km bound (flight 2026-11-28_1725 read
   # ghostDevM=236802.4 with no such window; fixed on branch far-watch-fix2, not re-flown).
   "\\[CameraDrone\\] drone follow target jumped kind=SoiHop droneMoveM=[0-9.]+ targetJumpM=n/a drawnToTargetM=\\S+ body=Mun rec=#[0-9]+ ",

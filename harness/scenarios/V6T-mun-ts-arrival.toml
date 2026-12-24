@@ -1,5 +1,12 @@
 schema = 1
 id = "V6T-mun-ts-arrival"
+# 2026-12-24 RE-TIMED FOR THE MOON TURN, RE-FLIGHT OWED
+# (`docs/dev/plans/plan-route-catch-up-hop.md` section 10): a loop between Kerbin and the
+# Mun now has one launch every 25503.765 s, when the pad stands under the Mun again, and
+# the whole flight is drawn turned about Kerbin's axis. PREDICTED: cycle 1 launches at
+# 25538.185 (was 280176.947), so the one jump lands at 42051 (was 296690), the same +16513
+# s after the launch, written `${slp.relaunchUt+16513}`. The absolute UTs and the schedule
+# arithmetic further down are the older clock's and are history.
 # =====================================================================================
 # V6T: THE TRACKING-STATION OBSERVATION OF A LOOPED **SAME-PARENT MOON** ARRIVAL.
 #
@@ -195,10 +202,10 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
   # WARP TO CYCLE 1's LAUNCH (FLIGHT-only): an instantaneous Planetarium clock set
   # through the product's FastForwardToEventUT.
-  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
-  # FORWARD TO ~142 s PAST THE PREDICTED CYCLE-1 SOI SEAM (FLIGHT-only): the ghost is
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "slp", expect = "OK", budget = 300 },
+  # FORWARD TO ~142 s PAST THE CYCLE-1 SOI SEAM (launch + 16,370.6) (FLIGHT-only): the ghost is
   # now just inside Mun's SOI.
-  { cmd = "TimeJump", args = { ut = "296690" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+16513}" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock.
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   # RE-KILL THE RECORDER immediately before the load the guard rejects (V5's measured

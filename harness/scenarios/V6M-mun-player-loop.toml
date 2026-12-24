@@ -1,5 +1,20 @@
 schema = 1
 id = "V6M-mun-player-loop"
+# 2026-12-24 RE-TIMED FOR THE MOON TURN, RE-FLIGHT OWED
+# (`docs/dev/plans/plan-route-catch-up-hop.md` section 10): a loop between Kerbin and the
+# Mun now has one launch every 25503.765 s, when the pad stands under the Mun again, and
+# the whole flight is drawn turned about Kerbin's axis. PREDICTED on this fixture with the
+# real builder: launches 25538.185 / 51041.950 / 76545.715 (they were 280176.947 /
+# 560319.475 / 969758.553), cadence 25503.765 (was 280142.527), and the Mun met on
+# every launch (`scheduleWorstResidual=0`, was 4347.5 s). Each jump
+# keeps its old number of seconds after its own launch and is written
+# `${slp.relaunchUt+N}`. ONE EXCEPTION, the three park epochs: +20300 instead of +20800.
+# The live Kerbal X keeps its place on its orbit through a jump, and with the flight drawn
+# turned the ghost at +20800 of cycle 1 would pass about 205 km from it, inside the 300 km
+# watch range, so the pinned REJECTED would answer OK. At +20300, in the same recorded Mun
+# segment, the computed distances are about 480 km (cycle 1) and 490 km (cycle 2). The
+# absolute UTs and the schedule arithmetic further down are the older clock's and are
+# history.
 # =====================================================================================
 # V6M: THE PLAYER WORKFLOW ON A **SAME-PARENT MOON** MISSION - and the first lane that
 # flies the SAME loop TWICE to ask whether cycle N still arrives where cycle 1 did.
@@ -719,7 +734,7 @@ id = "V6M-mun-player-loop"
 #
 # NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
 tier = "nightly"
-description = "THE PLAYER WORKFLOW ON A SAME-PARENT MOON MISSION, twice over: load the committed mun-orbit-recorded save, arm the loop, press Warp-to, cross cycle 1's Kerbin->Mun SOI seam, press Watch at the ghost's Mun park, then press Warp-to AGAIN for cycle 2 and cross its arrival with the same instruments. A Kerbin->Mun mission is ALWAYS phaseLocked, so ApplyReaim is unreachable: this lane pins the OTHER road (Orbital(Mun) same-parent + support=Supported + PhaseLock APPLIED with zeroDrift=yes/scheduleWithinTol=yes + factory chain reaimed=False) and FORBIDS every re-aim token V4 requires. The two-cycle shape is the desync hunt: same-body handoff, seam-teleport silence and hidden-by-zone proximity are compared cycle 1 vs cycle 2. EXTENDED 2026-08-25 with a THIRD cycle and an M-A7 render-composition capture: rendercompose closes N-1 cycles off N cycle-rollover events, so two flown cycles have only ever closed ONE anywhere in the suite - three cycles close TWO and give RC-CYCLE its first same-warp-bucket structure comparison, on the Mun, on a NON-UNIFORM zero-drift schedule. The [expectations.renderComposition] block is BARE; the reading run was taken 2026-08-25 (cycles=2, RC-CYCLE's first real evaluation, isomorphic) and the lane stays UNARMED. EXTENDED AGAIN 2026-08-26 with R12's `EnterMapView` / `ExitMapView` pair (PR #1539): that reading also raised three report-only RC-OWN FAILs whose cause is that the lane never opened the map - the TracedPath INTENT half runs from ParsekFlight's per-frame update while the PUBLISH half sits past `if (!MapView.MapIsEnabled) return;` at the end of the polyline Driver's LateUpdate - so the map is now opened immediately after the tracer settings, BEFORE the first observation bracket, and closed immediately before the export (the declarer-discipline cell pins the last two commands as [ExportRenderManifest, FlushAndQuit], so ExitMapView cannot go after it). THE MAP-OPEN RE-FLY IS DISCHARGED: `2026-08-26_1745`, PASS attempt 1, and it is THE RC-OWN CLOSURE. `ownershipChanges = 6` (three clean appear/disappear pairs, one per TracedPath dwell), `Polyline frame:` summaries present in the collected log, RC-OWN findings 0 where the 2026-08-25 reading raised three, and `ownership-publish-surface-never-ran` gone from the unevaluable reasons entirely - the stand-down that had fired on every manifest lane in the suite is lifted by evidence. OWNERSHIP IS CONSERVED ON THIS SUBJECT and the earlier three FAILs are confirmed as the instrument gap, not a leg-that-never-draws defect. The rest of the composition reproduced the reading run exactly (cycles 2 isomorphic again, dwells 5 +3 open, transitions 5, seams rigid 21 / flexible-soi 3, cycle residuals identical to the digit); only the endpoint-sample counts moved, for the shorter map-open observation. The flown shape moved, which is admissible without an armed re-validation debt only because this lane is declared-unarmed on the render-composition block. ARMED ON renderComposition 2026-08-26 off that PAIR: dwells {1,32} and cycles {min 2, max 16} (the floor no other lane in the suite can carry - N rollovers close N-1 cycles, so only this three-cycle lane closes two), unevaluable {max 300} sized off the map-open reading, requireSeamKinds [rigid, flexible-soi]. `ownershipChanges` could NOT be declared - it is a recorded facet, not one of the three windowable keys - so the RC-OWN premise is armed indirectly but completely, because gating gates on every FAIL-level finding; the missing first-class floor is filed as a harness improvement rather than invented. ARMED RE-FLIGHT DISCHARGED FOUR TIMES (`2026-08-26_1838`/`_1842`/`_1843`/`_1844`, all PASS attempt 1, zero mismatches, ownershipChanges 6 reproduced on every one). NEGATIVE CONTROL `2026-08-26_1840` PARSEK-FAIL(render-composition) off a temporary `cycles = { min = 9 }`, red on exactly that clause with every sibling row clean, reverted in the same change - AND it turned up the pass's most valuable finding: that one run alone measured dwells 4 with cycle 0 missing its ArrivalLoiter dwell, raising a genuine RC-CYCLE non-isomorphism FAIL. Recurrence measured at 1 of 6 map-open flights; arming proceeds deliberately because making that intermittent visible is what the gate is for. See the ledger row for the diagnosis."
+description = "RE-TIMED 2026-12-24 for the moon turn, re-flight owed; launch UTs and cadences named below are the older clock's. THE PLAYER WORKFLOW ON A SAME-PARENT MOON MISSION, twice over: load the committed mun-orbit-recorded save, arm the loop, press Warp-to, cross cycle 1's Kerbin->Mun SOI seam, press Watch at the ghost's Mun park, then press Warp-to AGAIN for cycle 2 and cross its arrival with the same instruments. A Kerbin->Mun mission is ALWAYS phaseLocked, so ApplyReaim is unreachable: this lane pins the OTHER road (Orbital(Mun) same-parent + support=Supported + PhaseLock APPLIED with zeroDrift=yes/scheduleWithinTol=yes + factory chain reaimed=False) and FORBIDS every re-aim token V4 requires. The two-cycle shape is the desync hunt: same-body handoff, seam-teleport silence and hidden-by-zone proximity are compared cycle 1 vs cycle 2. EXTENDED 2026-08-25 with a THIRD cycle and an M-A7 render-composition capture: rendercompose closes N-1 cycles off N cycle-rollover events, so two flown cycles have only ever closed ONE anywhere in the suite - three cycles close TWO and give RC-CYCLE its first same-warp-bucket structure comparison, on the Mun, on a NON-UNIFORM zero-drift schedule. The [expectations.renderComposition] block is BARE; the reading run was taken 2026-08-25 (cycles=2, RC-CYCLE's first real evaluation, isomorphic) and the lane stays UNARMED. EXTENDED AGAIN 2026-08-26 with R12's `EnterMapView` / `ExitMapView` pair (PR #1539): that reading also raised three report-only RC-OWN FAILs whose cause is that the lane never opened the map - the TracedPath INTENT half runs from ParsekFlight's per-frame update while the PUBLISH half sits past `if (!MapView.MapIsEnabled) return;` at the end of the polyline Driver's LateUpdate - so the map is now opened immediately after the tracer settings, BEFORE the first observation bracket, and closed immediately before the export (the declarer-discipline cell pins the last two commands as [ExportRenderManifest, FlushAndQuit], so ExitMapView cannot go after it). THE MAP-OPEN RE-FLY IS DISCHARGED: `2026-08-26_1745`, PASS attempt 1, and it is THE RC-OWN CLOSURE. `ownershipChanges = 6` (three clean appear/disappear pairs, one per TracedPath dwell), `Polyline frame:` summaries present in the collected log, RC-OWN findings 0 where the 2026-08-25 reading raised three, and `ownership-publish-surface-never-ran` gone from the unevaluable reasons entirely - the stand-down that had fired on every manifest lane in the suite is lifted by evidence. OWNERSHIP IS CONSERVED ON THIS SUBJECT and the earlier three FAILs are confirmed as the instrument gap, not a leg-that-never-draws defect. The rest of the composition reproduced the reading run exactly (cycles 2 isomorphic again, dwells 5 +3 open, transitions 5, seams rigid 21 / flexible-soi 3, cycle residuals identical to the digit); only the endpoint-sample counts moved, for the shorter map-open observation. The flown shape moved, which is admissible without an armed re-validation debt only because this lane is declared-unarmed on the render-composition block. ARMED ON renderComposition 2026-08-26 off that PAIR: dwells {1,32} and cycles {min 2, max 16} (the floor no other lane in the suite can carry - N rollovers close N-1 cycles, so only this three-cycle lane closes two), unevaluable {max 300} sized off the map-open reading, requireSeamKinds [rigid, flexible-soi]. `ownershipChanges` could NOT be declared - it is a recorded facet, not one of the three windowable keys - so the RC-OWN premise is armed indirectly but completely, because gating gates on every FAIL-level finding; the missing first-class floor is filed as a harness improvement rather than invented. ARMED RE-FLIGHT DISCHARGED FOUR TIMES (`2026-08-26_1838`/`_1842`/`_1843`/`_1844`, all PASS attempt 1, zero mismatches, ownershipChanges 6 reproduced on every one). NEGATIVE CONTROL `2026-08-26_1840` PARSEK-FAIL(render-composition) off a temporary `cycles = { min = 9 }`, red on exactly that clause with every sibling row clean, reverted in the same change - AND it turned up the pass's most valuable finding: that one run alone measured dwells 4 with cycle 0 missing its ArrivalLoiter dwell, raising a genuine RC-CYCLE non-isomorphism FAIL. Recurrence measured at 1 of 6 map-open flights; arming proceeds deliberately because making that intermittent visible is what the gate is for. See the ledger row for the diagnosis."
 instanceProfile = "stock-minimal"
 tags = ["V6", "player-loop", "watch-mode", "loop-playback", "phase-lock", "zero-drift", "mun", "moon", "render-composition", "rc-cycle", "flown"]
 
@@ -803,45 +818,46 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
   # STEP 2: "Warp to..." -> ComputeNextRelaunchUT -> FastForwardToEventUT, an
   # INSTANTANEOUS Planetarium clock set (no rails warp to budget). CYCLE 1.
-  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
-  # CYCLE-1 ARRIVAL BRACKET, strictly forward, straddling the predicted Kerbin->Mun SOI
-  # seam 296,547.5 at -177.5 / -57.5 / +142.5 s. Instantaneous, so the seam is CROSSED
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "slp", expect = "OK", budget = 300 },
+  # CYCLE-1 ARRIVAL BRACKET, strictly forward, straddling the Kerbin->Mun SOI
+  # seam (launch + 16,370.6) at -177.5 / -57.5 / +142.5 s. Instantaneous, so the seam is CROSSED
   # by the third jump rather than dwelled through.
-  { cmd = "TimeJump", args = { ut = "296370" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "296490" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "296690" }, expect = "OK", budget = 300 },
-  # CYCLE-1 PARK EPOCH: phaseAnchor + 20,800, deep inside the recorded Mun park - the
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+16193}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+16313}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+16513}" }, expect = "OK", budget = 300 },
+  # CYCLE-1 PARK EPOCH: launch + 20,300, deep inside the recorded Mun park - the
   # only epoch where the auto-select's body test can pass for a Mun-parked observer,
   # so the only place the watchable-chord question can be asked at all.
-  { cmd = "TimeJump", args = { ut = "300977" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+20300}" }, expect = "OK", budget = 300 },
   # STEP 3: "Watch", auto-select over all committed recordings. PREDICTED REJECTED (the
   # header's "71:29" odds framing is superseded - the separation is a fixed per-cycle
-  # geometric fact, not a draw); MEASURED 560,404 m; an OK is the finding.
+  # geometric fact, not a draw); COMPUTED about 480 km (560,404 m was measured on the older
+  # clock); an OK is the finding.
   # THE REFUSING TERM IS THE RANGE TERM, RE-POINTED 2026-08-28. This line used to cite
   # V7M's measured (51.5 km, 144.3 km) entry boundary alongside the 300 km cutoff. THAT
   # BRACKET IS RETIRED: it was never a threshold the entry code compared against - it
   # was a measurement of `IsGhostOnSameBody` answering from a stale spawn seed, and the
   # term was fixed (docs/dev/todo-and-known-bugs.md ->
   # WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE). The refusal here does not depend on it:
-  # 560,404 m is 1.87x outside `WatchEnterCutoffMeters` = 300,000 m
-  # (`WatchModeController.cs:71`), a hard range refusal at any body.
+  # 480 km is 1.6x outside `WatchEnterCutoffMeters` = 300,000 m, a hard range refusal at
+  # any body.
   { cmd = "EnterWatchMode",                                                  expect = "REJECTED" },
   # STEP 4: "Warp to..." AGAIN. This is the desync hunt's second half: the verb
   # rebuilds the unit and resolves NextLaunchAfter(now), so with `now` past cycle 1's
-  # arrival it lands on CYCLE 2 (predicted k=26, 560,319.470).
-  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
-  # CYCLE-2 ARRIVAL BRACKET, same -177.5 / -57.5 / +142.5 offsets about the predicted
-  # cycle-2 seam 576,690.0. Identical instrument set: whatever differs from cycle 1 is
+  # arrival it lands on CYCLE 2 (predicted 51,041.950).
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "slp2", expect = "OK", budget = 300 },
+  # CYCLE-2 ARRIVAL BRACKET, same -177.5 / -57.5 / +142.5 offsets about the
+  # cycle-2 seam. Identical instrument set: whatever differs from cycle 1 is
   # the desync signal.
-  { cmd = "TimeJump", args = { ut = "576510" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "576630" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "576830" }, expect = "OK", budget = 300 },
-  # CYCLE-2 PARK EPOCH: the same +20,800 offset off the cycle-2 anchor.
-  { cmd = "TimeJump", args = { ut = "581119" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+16193}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+16313}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+16513}" }, expect = "OK", budget = 300 },
+  # CYCLE-2 PARK EPOCH: the same +20,300 offset off the cycle-2 anchor.
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+20300}" }, expect = "OK", budget = 300 },
   # STEP 5: "Watch" again, an INDEPENDENT separation from step 3's (the anchor moved;
   # ~110 park revs of accumulated offset). Not a second draw of the same coin - see the
-  # superseded-arithmetic banner. MEASURED 561,219 m, again REJECTED, and again on the
-  # RANGE term: 1.87x outside `WatchEnterCutoffMeters` = 300,000 m. Unaffected by the
+  # superseded-arithmetic banner. COMPUTED about 490 km (561,219 m measured on the older
+  # clock), again REJECTED on the RANGE term: 1.6x outside `WatchEnterCutoffMeters` = 300,000 m. Unaffected by the
   # 2026-08-28 watch-entry change, which only moved where the SAME-BODY term reads the
   # ghost's body from.
   { cmd = "EnterWatchMode",                                                  expect = "REJECTED" },
@@ -869,45 +885,32 @@ steps = [
   # isomorphism clause compare cycle 1's role structure against cycle 2's for the first
   # time in the suite.
   #
-  # THE CYCLE-3 ANCHOR IS DERIVED THE SAME WAY THE OTHER TWO WERE, and the derivation is
-  # already validated twice over: replaying `TryFindNextScheduleK`'s filter
-  # (CircularPhaseError(k*T_anchor, T_other) <= tol_other) with the throttle
-  # `ceil((L_last + span - ut0)/T_anchor)` reproduces k=13 -> 280,176.9473801677 and
-  # k=26 -> 560,319.4747603355 to the digit against the run's MEASURED anchors, and its
-  # k=26 residual 4347.54846243246 against the product's own `scheduleWorstResidual`.
-  # The same replay continues the header's faithful-k series 13, 26, 45, 58, 71:
-  #   throttleK = ceil((560,319.475 + 21,708.120 - 34.42)/21,549.425) = 28
-  #   first k >= 28 passing the Mun filter = **k = 45** (residual 3,166.503)
-  #   PREDICTED cycle-3 relaunchUt = 34.42 + 45*21,549.425183089825 = **969,758.553**
-  # and the same two offsets off that anchor:
-  #   cycle-3 seam = 969,758.553 + 16,370.562 = 986,129.115
-  #   cycle-3 park = 969,758.553 + 20,800     = 990,558.553
-  # RE-PIN THESE THE SAME WAY AS THE OTHER TWO: read cycle 3's `relaunchUt=` off the
-  # third `startloopplayback initiated:`. A mis-pin self-detects as
-  # `timejump refused reason=backward-jump`, which is FORBIDDEN below.
+  # THE CYCLE-3 LAUNCH is one more step of the moon turn, 76,545.715 (predicted). A
+  # mis-ordered jump self-detects as `timejump refused reason=backward-jump`, which is
+  # FORBIDDEN below.
   #
   # STEP 6: "Warp to..." a THIRD time - the same real player action as steps 2 and 4.
   # `StartLoopPlayback` rebuilds the unit and resolves `NextLaunchAfter(now)`; with `now`
-  # past cycle 2's park (581,119) the next scheduled launch is k=45. The press itself
+  # past cycle 2's park the next scheduled launch is cycle 3's. The press itself
   # fast-forwards the clock onto that launch, which is the frame that emits rollover #3
   # and CLOSES cycle 2.
-  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
-  # CYCLE-3 ARRIVAL BRACKET, the same shape as cycles 1 and 2 about the predicted
-  # cycle-3 seam 986,129.115. It is NOT needed to close cycle 2 (the press above already
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "slp3", expect = "OK", budget = 300 },
+  # CYCLE-3 ARRIVAL BRACKET, the same shape as cycles 1 and 2 about the
+  # cycle-3 seam. It is NOT needed to close cycle 2 (the press above already
   # did that) - it is here so cycle 3 carries the SAME instrument set as its two
   # predecessors: the dwells it opens are what a future rollover #4 would close, and the
   # forward clock motion is what closes cycle 2's own dwells so they land in the manifest
   # as CLOSED records rather than in `openDwells` (RC-CYCLE's role structures are built
   # from closed dwells only).
-  { cmd = "TimeJump", args = { ut = "985950" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "986070" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "986270" }, expect = "OK", budget = 300 },
-  # CYCLE-3 PARK EPOCH: the same +20,800 offset off the cycle-3 anchor, well inside the
+  { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+16193}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+16313}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+16513}" }, expect = "OK", budget = 300 },
+  # CYCLE-3 PARK EPOCH: the same +20,300 offset off the cycle-3 anchor, well inside the
   # 21,708 s span. DELIBERATELY NOT FOLLOWED BY A THIRD `EnterWatchMode`: a watch attempt
   # is a PINNED VERDICT bet (header section 4), and this block is an additive
   # render-composition extension, not a new watch measurement. Adding one would put a
   # third coin-toss verdict in a lane whose flown shape is otherwise untouched.
-  { cmd = "TimeJump", args = { ut = "990558" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp3.relaunchUt+20300}" }, expect = "OK", budget = 300 },
   # CLOSE THE MAP - ADDED 2026-08-26 with the `EnterMapView` above, and the placement is
   # FORCED rather than chosen. `test_every_declarer_exports_immediately_before_teardown`
   # asserts that the LAST TWO commands of a declarer are exactly
@@ -952,8 +955,8 @@ steps = [
 #     span). It does NOT witness that the SAME ghost object is reused across cycles - no
 #     line in these logs says so (ghostlife v2's `LoopCycle mode=` line would). Gated by
 #     the unit summary
-#     `spanDur=21710.x unit=Sec cadence=280142.x overlapCadence=280142.x overlaps=no`
-#     (cadence 12.9x the span; required) plus `overlaps=yes` forbidden, and the cycle
+#     `spanDur=21710.x unit=Sec cadence=25503.x overlapCadence=25503.x overlaps=no`
+#     (cadence 1.17x the span; required) plus `overlaps=yes` forbidden, and the cycle
 #     rollover itself by the ARMED `[expectations.renderComposition] cycles >= 2` floor:
 #     N `cycle-rollover` clock events (RenderCompositionRecorder, one per new
 #     `ComputeSpanLoopFrame` CycleIndex on this unit's own clock) close N-1 cycles, and
@@ -1203,7 +1206,7 @@ required  = [
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
   # D6 loop-period-modes, mode (1): one copy at a time (period >= span).
-  "spanDur=21710\\.\\d+ unit=Sec cadence=280142\\.\\d+ overlapCadence=280142\\.\\d+ overlaps=no",
+  "spanDur=21710\\.\\d+ unit=Sec cadence=25503\\.\\d+ overlapCadence=25503\\.\\d+ overlaps=no",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

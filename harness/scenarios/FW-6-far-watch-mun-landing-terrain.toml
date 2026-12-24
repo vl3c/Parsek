@@ -15,7 +15,8 @@ id = "FW-6-far-watch-mun-landing-terrain"
 # therefore puts a fresh ship on Kerbin first (CI-6's `GoToEditor facility=SPH craft=
 # "Kerbal X"` + `LaunchFromEditor`, sandbox): the new ship sits on the runway, landed and
 # still, so the ship-safety check allows a watch with no return point. MEASURED by V23M:
-# relaunch L1 1249901.18 and touchdown at relaunch + 23091.405 s; the recording's
+# touchdown at relaunch + 23091.405 s (relaunch L1 about 25538 since 2026-12-24, was
+# 1249901.18); the recording's
 # segment-less descent tail starts about relaunch + 20932. The lane reads the relaunch
 # off its own StartLoopPlayback (`${slp.relaunchUt+N}`), so the few seconds the editor
 # trip adds cannot shift the epochs: start at relaunch + 20500 (about 2591 s before
