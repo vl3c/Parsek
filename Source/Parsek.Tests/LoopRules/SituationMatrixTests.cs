@@ -110,6 +110,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Loop, "duna3-landing-stock").Gap(ArrivalTurn, EdgeJump(4.58)).Gap(S6, EdgeJump(4.58)).Gap(S5Waits, EdgeWait(60000))
                 .Gap(S5Laps, Wait(2.65e5)),
             Row(Situations.FitsNoRule, Loop, "duna-one-recorded").Gap(ArrivalTurn, EdgeJump(1.12), Seen(15)).Gap(S5Waits, EdgeWait(56700)),
+            Row(Situations.FitsNoRule, Loop, "sun-orbit-dres-recorded").Meets(), // starts round the Sun, so it leaves once per Dres year
             Row(Situations.LongWait, Loop, "rover-route-recorded").Gap(S5Laps, Wait(80.8)),
             Row(Situations.LongWait, Route, "station-stay-recorded").Gap(S5Stay, Wait(1970)).Gap(Return, Jump(6540)).Gap(Leaving, Jump(6540)),
             Row(Situations.LongWait, Route, "station-trio-recorded").Gap(S5Stay, Wait(1970)).Gap(Leaving, Jump(10900)),

@@ -2007,6 +2007,14 @@ ground to a station round Minmus (60 LiquidFuel delivered) and off it again: one
 recordings in one committed tree, no route. The first recorded flight to a station round a tilted moon.
 Harvested with `--keep-parsek`.
 
+### sun-orbit-dres-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `SUN-1-sun-orbit-dres-record`: a nuclear ship on a round, level orbit round the Sun
+(25 million km, between Duna and Dres) waits 6.4 million s there, burns, coasts for 17 million s and
+goes into orbit round Dres. 3 recordings in one committed tree; the save also holds the tree's
+in-flight copy. The first recorded flight that starts round the Sun, so it has no planet to leave.
+Harvested with `--keep-parsek`.
+
 ### miner-launch-recorded (GAME Mode = SANDBOX, flown and recorded)
 
 Recorded by lane `MINE-17-launched-miner-mining-start-clamp` on `miner-rover-pad`: V's mining rover starts

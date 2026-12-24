@@ -221,6 +221,7 @@ namespace Parsek.Tests
             "station-direct-recorded",
             "station-phasing-recorded",
             "station-stay-recorded",
+            "sun-orbit-dres-recorded",
             "station-trio-recorded",
         };
 

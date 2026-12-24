@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 828 |
-| LIVE-PROVEN date in status row | 907 |
-| no LIVE-PROVEN date | 123 |
+| LIVE-PROVEN date in status row | 908 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -208,7 +208,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | STR | 4 | - | - | 4 | - | 2 | 4 |
 | STY | 2 | - | - | 2 | - | 2 | 2 |
 | SUB | 3 | - | - | 3 | - | 3 | 3 |
-| SUN | 1 | - | - | 1 | - | 1 | - |
+| SUN | 1 | - | - | 1 | - | 1 | 1 |
 | SURV | 2 | - | 2 | - | - | - | 2 |
 | SWC | 2 | - | - | 2 | - | - | 2 |
 | SWL | 3 | - | - | 3 | - | 1 | 3 |
@@ -529,15 +529,15 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Gilly | 7 | 2 | 5 | V 3, B 2, FAR 1, LP 1 |
 | Duna | 63 | 20 | 51 | V 20, B 11, FFL 5, FAR 4, TP 3, IR 2, LH 2, LP 2, AT 1 +13 |
 | Ike | 17 | 4 | 16 | FAR 3, V 3, B 2, DSI 2, CHEAT 1, DUP 1, FFL 1, FLY 1 +3 |
-| Dres | 10 | 7 | 4 | B 5, FORGE 1, LCO 1, LH 1, SUN 1, V 1 |
-| Jool | 56 | 20 | 47 | V 24, B 18, LP 5, SPW 2, FAR 1, FFL 1, OC 1, S 1, SUN 1 +2 |
-| Laythe | 31 | 16 | 30 | B 14, V 10, LP 2, FAR 1, LAY 1, SPW 1, SUN 1, TP 1 |
+| Dres | 10 | 7 | 5 | B 5, FORGE 1, LCO 1, LH 1, SUN 1, V 1 |
+| Jool | 56 | 20 | 48 | V 24, B 18, LP 5, SPW 2, FAR 1, FFL 1, OC 1, S 1, SUN 1 +2 |
+| Laythe | 31 | 16 | 31 | B 14, V 10, LP 2, FAR 1, LAY 1, SPW 1, SUN 1, TP 1 |
 | Vall | 13 | 5 | 13 | B 5, V 5, LP 2, TP 1 |
 | Tylo | 16 | 6 | 15 | B 6, V 6, LP 3, SPW 1 |
 | Bop | 9 | 4 | 9 | B 4, V 4, LP 1 |
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 5 | 1 | 2 | V 2, B 1, LP 1, OPM 1 |
-| Sun | 17 | 1 | 12 | TP 6, V 5, FFL 3, ASR 1, SUN 1, WL 1 |
+| Sun | 17 | 1 | 13 | TP 6, V 5, FFL 3, ASR 1, SUN 1, WL 1 |
 | (none derived) | 196 | 9 | 171 | H 62, RVR 26, IR 9, CS 8, S 8, GUI 7, VN 7, L 5, CN 4 +41 |
 
 ## Lanes per timeline operation
@@ -2898,7 +2898,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| SUN-1-sun-orbit-dres-record | operator | jool-park-nerv | b25_laythe_orbit | Dres, Jool, Laythe, Sun | warp, time-jump | - | stock-minimal, jool-park-nerv; AUTHORED 2... |
+| SUN-1-sun-orbit-dres-record | operator | jool-park-nerv | b25_laythe_orbit | Dres, Jool, Laythe, Sun | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 
 ### SURV (2)
 

@@ -2527,6 +2527,21 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # no second tree, no provisional, no orphan sixth recording, and zero
         # activeTree/ReFlySession/SwitchSegment residue. Nothing was trimmed to
         # make that true.
+        # PROVENANCE: sun-orbit-dres-recorded <- SUN-1-sun-orbit-dres-record, run
+        # 2026-12-24_0945 attempt 1. The wait round the Sun, the burn and the coast, the orbit
+        # round Dres. The save also holds the tree's in-flight copy.
+        "sun-orbit-dres-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 3,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 7,
+            "recordingIds": ["d26ffce9d46c43e88d8d721d2e4485af",
+                             "4b06ec96ba224613b04c2016850847a1",
+                             "6c8bfbfae2f74be8b2c63cf008c895d5"],
+            "schemaGeneration": 4,
+        },
         "dres-orbit-recorded": {
             "trees": 1, "committedTrees": 1, "recordings": 5,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
