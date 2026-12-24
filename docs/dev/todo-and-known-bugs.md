@@ -30,8 +30,8 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Left for the thread that builds several ships of one route in the air at once: the cycle id `cycle-(completed + skipped)` names two multi-stop runs under way the same, and the span clock gives one dock at a time. The counts here go by cycle already. What the scenes draw goes by the route's newest launch (`RouteLaunchGate`); the held launches are kept each by its own UT.
 - The start station is asked at the launch too: with less than the stops have room for, the ship stays home (rules file, "start station empty").
 - The ship of a held launch is not drawn in any scene (design 10.4), and the countdown passes over its dock. "Send once" to a full station pauses at the launch instead of days later.
-- In the real game: H60's sixth cell `launch-waits-for-room` (two Space Center routes, one live station), authored 2026-12-24, not flown.
-- Flights owed. The rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22. Lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
+- In the real game: H60's sixth cell `launch-waits-for-room` (two Space Center routes, one live station), green 2026-12-24 (`2026-12-24_1508`, 6 of 6).
+- Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22. Flights owed. Lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
 
 ## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; lanes PP-58 to PP-61 authored, never flown]
 

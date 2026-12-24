@@ -6446,9 +6446,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # it whole and the id left this set in the same commit.
     # NON-EMPTY AGAIN 2026-12-24 for `H60-route-escrow-contention`: the never-flown launch
     # check cell (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL) moved its total 5 -> 6.
-    # The reading run is predicted to measure 6/0/0; owed then: the whole pin, and the id
-    # leaves this set in the same commit.
-    INTERIM_PIN_IDS: set = {"H60-route-escrow-contention"}
+    # EMPTY AGAIN 2026-12-24: the reading run (`2026-12-24_1508`) measured 6/6/0/0; the spec
+    # pins it whole and the id left this set.
+    INTERIM_PIN_IDS: set = set()
 
     # id -> measured `skipped=` for members whose RUN-TIME InGameAssert.Skip guards
     # push the split above the attribute-derived floor. The attributes give a FLOOR
