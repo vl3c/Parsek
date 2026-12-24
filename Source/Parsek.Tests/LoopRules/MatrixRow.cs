@@ -191,13 +191,5 @@ namespace Parsek.Tests.LoopRules
         // The time docked at a base is cut to 10 s only on a flight that waits for nothing: not on one aimed at another planet
         // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
         internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";
-
-        // A docked base is a vessel to meet, and a vessel without an orbit is no station to time a launch by
-        // (MissionPeriodicity.ClassifyVesselOrbitalConstraint): the flight is refused whole (UnsupportedRendezvous), and the
-        // launch waits for neither the pad nor the moon, though both were found. The same flight without the dock is timed.
-        internal const string BaseNotTimed = "LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT";
-        // A route's run ends at the dock, where the ship's line ends docked and not landed, so its way in is not turned to the
-        // ground of the planet (OrbitArrivalTurn.LineEndsOnTargetSurface, not-landing): it waits at the edge and comes in with a step.
-        internal const string BaseNoLanding = "ROUTE-ENDING-AT-A-BASE-NOT-AIMED";
     }
 }

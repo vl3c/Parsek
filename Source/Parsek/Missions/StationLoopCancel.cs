@@ -184,6 +184,12 @@ namespace Parsek
             return best >= 0 && IsSurfaceEnvironment(sections[best].environment);
         }
 
+        /// <summary>True for a dock with a vessel standing on the ground: the ship was landed there, or the
+        /// docked stack was, after a landing straight onto the port. Pure.</summary>
+        internal static bool IsDockAtBase(StationMeetingCandidate dock)
+            => IsGroundMeeting(dock)
+                || (dock.DockedStack != null && MissionPeriodicity.StandsAt(dock.DockedStack, dock.DockedStack.StartUT));
+
         private static bool IsSurfaceEnvironment(SegmentEnvironment env)
         {
             return env == SegmentEnvironment.SurfaceMobile || env == SegmentEnvironment.SurfaceStationary;
