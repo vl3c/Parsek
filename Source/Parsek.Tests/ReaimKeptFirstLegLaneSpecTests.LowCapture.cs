@@ -86,7 +86,10 @@ namespace Parsek.Tests
             {
                 double jumpPast = Math.Ceiling(chain.EndUT / 1000.0) * 1000.0 + 1000.0;
                 GhostPlaybackLogic.LoopUnit unit = LowCaptureUnit(chain, jumpPast + 30.0, stock.Bodies, out Recording rec);
-                Assert.True(unit.PhaseAnchorUT > jumpPast + 1000.0);
+                DepartureTurnLaneSyncTests.ForgetTheWindowsOfADroppedBuild(lines);
+                // The loop is switched on while a window is open: the even step is over, the launch is not.
+                Assert.True(unit.PhaseAnchorUT < jumpPast);
+                Assert.True(unit.LaunchUTForCycle(0) > jumpPast + 1000.0);
                 var jumps = new List<double>(); var untils = new List<double>();
                 var onMap = new List<(double At, string Body, long Cycle)>();
                 void Stop(long w, double recordedUT, double by, double until, string body)
@@ -113,7 +116,7 @@ namespace Parsek.Tests
                 }
                 output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + "\n" + string.Join("\n", jumps.Zip(untils, (a, b) => a.ToString("F0", IC) + " " + b.ToString("F0", IC))));
                 Fly(unit, rec, n => stock[n], onMap);
-                foreach (string l in lines.Where(l => l.Contains("seam-"))) output.WriteLine(l);
+                foreach (string l in lines.Where(l => l.Contains("seam-") || l.Contains(" window="))) output.WriteLine(l);
                 Assert.Equal(jumps, Stops(spec, "TimeJump"));
                 Assert.Equal(untils, Stops(spec, "WarpToUT"));
                 Assert.Contains("{ cmd = \"TimeJump\", args = { ut = \"" + jumpPast.ToString("F0", IC) + "\" }", spec);

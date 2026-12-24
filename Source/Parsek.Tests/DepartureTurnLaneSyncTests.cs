@@ -99,6 +99,14 @@ namespace Parsek.Tests
         private static bool SwitchesTheLoopOn(string spec)
             => Regex.IsMatch(spec, @"\n  \{ cmd = ""MissionConfig"", +args = \{ [^}]*loop = ""true""");
 
+        // A loop switched on while a window is still open is built twice, and the build that is dropped has
+        // written its windows too: only the lines of the loop that flies may answer for a lane's pins.
+        internal static void ForgetTheWindowsOfADroppedBuild(List<string> lines)
+        {
+            lines.RemoveAll(l => l.Contains(" window=") || l.Contains("[ReaimSeam]"));
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+        }
+
         // Builds one window and returns the engaged line the resolver wrote for it.
         private string EngagedLine(GhostPlaybackLogic.LoopUnit unit, Recording transfer, long window, out double launchUT)
         {
@@ -133,6 +141,7 @@ namespace Parsek.Tests
             using (LoopWorld world = LoopWorld.StockAsTheGameReadsIt())
             {
                 GhostPlaybackLogic.LoopUnit unit = Unit(fixture, loopAnchorUT, out Recording transfer, bodies: world.Bodies);
+                ForgetTheWindowsOfADroppedBuild(lines);
                 List<string> engaged = required.Where(p => p.StartsWith("departure turn engaged ", StringComparison.Ordinal)).ToList();
                 Assert.Equal(windows, engaged.Count);
                 // The arrival's own lines: one arc or two, and the turn the first solve printed.
