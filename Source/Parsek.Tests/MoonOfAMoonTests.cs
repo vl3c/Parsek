@@ -85,7 +85,8 @@ namespace Parsek.Tests
                 double tal = b.OrbitPeriod("Tal"), wal = b.OrbitPeriod("Wal");
                 Assert.Equal(tal, r.AlignPeriodSeconds, 6);
                 Assert.Equal(wal, r.JointSecondaryPeriodSeconds, 6);
-                Assert.Equal(b.SoiRadius("Wal") / b.OrbitalVelocity("Wal"), r.JointSecondaryToleranceSeconds, 3);
+                Assert.True(0.5 * tal < b.SoiRadius("Wal") / b.OrbitalVelocity("Wal"), "half a round of Tal lies within Wal's sphere");
+                Assert.Equal(0.5 * tal, r.JointSecondaryToleranceSeconds, 6);
                 for (long n = 0; n < 200; n++)
                 {
                     double wait = GhostPlaybackLogic.ComputePerLoopJointArrivalHoldSeconds(

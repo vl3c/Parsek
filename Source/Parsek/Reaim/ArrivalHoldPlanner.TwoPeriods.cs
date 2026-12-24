@@ -34,8 +34,15 @@ namespace Parsek.Reaim
             int budget = System.Math.Min(maxWholePeriods - 1, DestinationArrivalSolver.MaxJointHoldWholePeriods);
             if (double.IsNaN(second) || budget <= 0)
                 return false;
+            // Some whole number of its periods always brings the other within half a period: take that where the
+            // sphere is wider still, so the ship is drawn into it no further off than it must be.
+            double nearest = System.Math.Min(tolerance, 0.5 * first);
             DestinationArrivalSolver.JointHoldLatticePlan lattice =
-                DestinationArrivalSolver.PlanJointHoldLattice(first, second, tolerance, budget);
+                DestinationArrivalSolver.PlanJointHoldLattice(first, second, nearest, budget);
+            if (lattice.Feasible)
+                tolerance = nearest;
+            else
+                lattice = DestinationArrivalSolver.PlanJointHoldLattice(first, second, tolerance, budget);
             if (!lattice.Feasible)
                 return false;
 
