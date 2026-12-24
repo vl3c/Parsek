@@ -3187,6 +3187,9 @@ namespace Parsek
         ///   renderHidden=false; ANY other decision (SpanClockUnresolved / HiddenInterCycleTail /
         ///   HiddenOutsideWindow) returns liveUT with renderHidden=true so the caller skips creation
         ///   / tears down the ghost / skips the marker for this frame.
+        /// - i is the row of a further ship (<see cref="PlaybackRows"/>) no unit drives now: its ship
+        ///   has not left yet, and unlike a recording it has no first run to show at the live UT ->
+        ///   renderHidden=true.
         ///
         /// A station approach's carrier is returned on its approach clock
         /// (<see cref="ResolveStationApproachMapUT"/>), not the plain loopUT.
@@ -3202,9 +3205,16 @@ namespace Parsek
             LoopUnitSet units, out bool renderHidden)
         {
             renderHidden = false;
+            LoopUnit unit = default(LoopUnit);
+            bool member = units != null && units.TryGetUnitForMember(i, out unit);
+            if (!member && PlaybackRows.IsShipRow(i))
+            {
+                renderHidden = true;
+                return liveUT;
+            }
             if (units == null)
                 return liveUT;
-            if (!units.TryGetUnitForMember(i, out LoopUnit unit))
+            if (!member)
             {
                 // A Recordings-tab loop is not a unit member: replay it on its own loop clock, the one
                 // the flight engine and KSC play its mesh on, so the map icon, orbit line, marker and
@@ -4136,6 +4146,29 @@ namespace Parsek
                     carrier = i;
             }
             return carrier;
+        }
+
+        /// <summary>
+        /// The same choice within one ship: true when row <paramref name="index"/> is the highest member of
+        /// its own unit that renders its descent slice now. Several ships of one flight can be on their way
+        /// down at once and each needs its own icon, which the one index of
+        /// <see cref="ResolveFlightDescentIconCarrier"/> cannot name. Pure.
+        /// </summary>
+        internal static bool IsDescentIconCarrierOfItsShip(
+            IReadOnlyList<Recording> rows, int index, double liveUT, LoopUnitSet units)
+        {
+            if (rows == null || units == null || index < 0 || index >= rows.Count || rows[index] == null
+                || !units.TryGetUnitForMember(index, out LoopUnit unit)
+                || !IsActiveDescentCarrierMember(units, index, liveUT, rows[index].StartUT, rows[index].EndUT))
+                return false;
+            foreach (int member in unit.MemberIndices)
+            {
+                if (member > index && member < rows.Count && rows[member] != null
+                    && IsActiveDescentCarrierMember(
+                        units, member, liveUT, rows[member].StartUT, rows[member].EndUT))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>The render outcome for the BOUNDARY-OVERLAP secondary of one member on a given frame.</summary>

@@ -964,7 +964,7 @@ namespace Parsek
                 && vesselsByChainPid.Count == 0)
                 return 0;
 
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             var byId = new Dictionary<string, Recording>(StringComparer.Ordinal);
             for (int i = 0; i < committed.Count; i++)
                 if (committed[i] != null && !string.IsNullOrEmpty(committed[i].RecordingId))
@@ -1334,7 +1334,7 @@ namespace Parsek
             index = FindRecordingIndexByVesselPid(vesselPid);
             if (index < 0)
                 return false;
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null || index >= committed.Count)
                 return false;
             trajectory = committed[index];
@@ -1377,13 +1377,13 @@ namespace Parsek
             if (mapLoopUnits == null || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds))
                 return default(LoopTurnBack);
             LoopPathTurn pathTurn = GhostPlaybackLogic.UnitPathTurn(
-                index, RecordingStore.CommittedRecordings, mapLoopUnits);
+                index, PlaybackRows.All, mapLoopUnits);
             double? conicsTurnFromUT = GhostPlaybackLogic.UnitConicsTurnFromUT(
-                index, RecordingStore.CommittedRecordings, mapLoopUnits);
+                index, PlaybackRows.All, mapLoopUnits);
             if (pathTurn == null && !(segment.startUT >= conicsTurnFromUT)
                 && (!segment.isPredicted || !mapLoopUnits.IsMember(index)))
                 return default(LoopTurnBack);
-            if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, RecordingStore.CommittedRecordings, mapLoopUnits))
+            if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, PlaybackRows.All, mapLoopUnits))
                 return new LoopTurnBack { ConicsTurned = true };
             double liveUT = CurrentUTNow();
             return new LoopTurnBack
@@ -1406,7 +1406,7 @@ namespace Parsek
             LoopTurnBackBodiesCache cache)
         {
             return GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                index, liveUT, sampleUT, RecordingStore.CommittedRecordings, units, cache);
+                index, liveUT, sampleUT, PlaybackRows.All, units, cache);
         }
 
         /// <summary>
@@ -1429,7 +1429,7 @@ namespace Parsek
                 || ReferenceEquals(vessel, null)
                 || vessel.persistentId != pid)
                 return false;
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null || idx >= committed.Count || committed[idx] == null)
                 return false;
             Recording rec = committed[idx];
@@ -1444,13 +1444,16 @@ namespace Parsek
                 rec.ChainId,
                 unitMember && unit.HasDescentTrigger && unit.IsDescentMember(idx),
                 unitMember ? unit.OwnerIndex : -1);
+            member.CarriesShipDescent = PlaybackRows.IsShipRow(idx)
+                && GhostPlaybackLogic.IsDescentIconCarrierOfItsShip(committed, idx, ut, units);
             return true;
         }
 
         /// <summary>
         /// Map icons step 10: the committed index that carries a mission loop unit's descent icon
         /// this frame (<see cref="GhostPlaybackLogic.ResolveFlightDescentIconCarrier"/>, the rule the
-        /// plain markers read), or -1.
+        /// plain markers read), or -1. The recorded flights' own rows only: a further ship's row answers
+        /// for itself (<see cref="GhostIconCarrier.Member.CarriesShipDescent"/>).
         /// </summary>
         internal static int ResolveIconCarrierDescentIndex(double ut, GhostPlaybackLogic.LoopUnitSet units)
         {
@@ -1568,7 +1571,7 @@ namespace Parsek
             out Recording recording)
         {
             return TryGetCommittedRecordingById(
-                RecordingStore.CommittedRecordings,
+                PlaybackRows.All,
                 recordingId,
                 out recordingIndex,
                 out recording);
@@ -1619,7 +1622,7 @@ namespace Parsek
 
         internal static Recording GetCommittedRecordingByRawIndex(int recordingIndex)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null || recordingIndex < 0 || recordingIndex >= committed.Count)
                 return null;
             return committed[recordingIndex];

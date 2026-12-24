@@ -38,7 +38,7 @@ namespace Parsek
             }
 
             // A state-vector or terminal-orbit copy registers no shift (CreateOverlapInstanceVessel).
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null || recIdx < 0 || recIdx >= committed.Count)
                 return true;
             Recording rec = committed[recIdx];
@@ -275,9 +275,9 @@ namespace Parsek
                 return false;
             if (instancePid != 0u)
                 return true;
-            if (suppressedIds != null && rec.RecordingId != null && suppressedIds.Contains(rec.RecordingId))
+            if (suppressedIds != null && rec.RecordingId != null && suppressedIds.Contains(ShipRowId.Recorded(rec.RecordingId)))
                 return false;
-            if (RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId)
+            if (RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(ShipRowId.Recorded(rec.RecordingId))
                 && GhostPlaybackLogic.RealVesselExistsForRecording(rec))
                 return false;
             float warpRate = warpRateForTesting ?? ReadOverlapSweepWarpRate();

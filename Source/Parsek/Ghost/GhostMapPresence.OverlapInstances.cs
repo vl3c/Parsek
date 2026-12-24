@@ -139,7 +139,7 @@ namespace Parsek
             bool liveLaunchMatchedAnchorOfActiveMember =
                 rec != null
                 && GhostPlaybackLogic.RealVesselExistsForRecording(rec)
-                && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
+                && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(ShipRowId.Recorded(rec.RecordingId));
 
             long firstCycle, lastCycle;
             GhostPlaybackLogic.GetActiveCycles(
