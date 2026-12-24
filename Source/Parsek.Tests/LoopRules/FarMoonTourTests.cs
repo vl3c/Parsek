@@ -46,14 +46,17 @@ namespace Parsek.Tests.LoopRules
         // edgeWaits: the launches whose path cannot arrive later for the price an arrival may cost, which wait for their
         // moment at the planet's edge, as a flight to one moon does. edgeJumps: the windows whose path comes in from another
         // side than the turned way in, so the icon jumps to it at the edge (route-and-loop-rules.md section 7).
+        // Ten launches a case: each is searched for, and twenty take over ten seconds on GitHub's runners.
         [Theory]
-        [InlineData("jool-tour-recorded", 0, 12, "Laythe", "Vall", "Tylo")]
-        [InlineData("jool-laythe-bop-recorded", 2, 9, "Laythe", "Bop")]
-        public void ARecordedTour_MeetsEveryMoonAtTwentyLaunches(string fixture, int edgeWaits, int edgeJumps, params string[] moons)
+        [InlineData("jool-tour-recorded", 0, 0, 7, "Laythe", "Vall", "Tylo")]
+        [InlineData("jool-tour-recorded", 10, 0, 8, "Laythe", "Vall", "Tylo")]
+        [InlineData("jool-laythe-bop-recorded", 0, 1, 5, "Laythe", "Bop")]
+        [InlineData("jool-laythe-bop-recorded", 10, 1, 6, "Laythe", "Bop")]
+        public void ARecordedTour_MeetsEveryMoonAtTwentyLaunches(string fixture, int skipped, int edgeWaits, int edgeJumps, params string[] moons)
         {
             LoopFlight l = LoopFlight.Fixture(world, fixture).Loop();
             ReaimMissionPlan plan = l.Unit.ReaimPlan.Value;
-            AuditResult audit = RuleAudit.Run(l, 20);
+            AuditResult audit = RuleAudit.Run(l, 10, skipped == 0 ? double.NegativeInfinity : LaunchTable.First(l.Unit, skipped).Last().UT + 1.0);
             foreach (string s in log.Where(s => s.Contains("landing place") || s.Contains("aimed") || s.Contains("way to the moon refused")).Distinct())
                 Write(s);
             Write(audit.Table());
@@ -62,13 +65,20 @@ namespace Parsek.Tests.LoopRules
             var aim = Assert.IsType<MoonsArrivalAim>(plan.MoonAim);
             foreach (AuditRow r in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge && moons.Contains(r.Event.Body)))
                 Assert.True(r.SphereFraction < 0.0001, r.Event.Name + " misses by " + r.MissMeters.ToString("F0", IC) + " m");
-            Assert.Equal(edgeWaits, audit.Launches.Count(a => a.Waits.Any(w => w.Where == WaitWhere.Edge && !w.Leaving && w.Seconds > 10.0)));
-            Assert.Equal(edgeJumps, log.Where(line => line.Contains("way=turned-way-in-edge-jump"))
-                .Select(line => line.Substring(line.IndexOf("window=", StringComparison.Ordinal)).Split(' ')[0]).Distinct().Count());
+            Assert.Equal((edgeWaits, edgeJumps), (audit.Launches.Count(a => a.Waits.Any(w => w.Where == WaitWhere.Edge && !w.Leaving && w.Seconds > 10.0)), log.Where(line => line.Contains("way=turned-way-in-edge-jump"))
+                .Select(line => line.Substring(line.IndexOf("window=", StringComparison.Ordinal)).Split(' ')[0]).Distinct().Count()));
             double lap = moons.Max(m => world.Bodies.OrbitPeriod(m));
             Assert.All(audit.Launches.SelectMany(a => a.Waits), w => Assert.True(w.Seconds <= lap + 10.0, w.Seconds.ToString("R", IC)));
+        }
 
-            // The same numbers give the same answer: the clock and the drawn path ask on their own, and so does a rebuilt unit.
+        // The same numbers give the same answer: the clock and the drawn path ask on their own, and so does a rebuilt unit.
+        [Theory]
+        [InlineData("jool-tour-recorded")]
+        [InlineData("jool-laythe-bop-recorded")]
+        public void ARebuiltTour_IsAimedTheSame(string fixture)
+        {
+            ReaimMissionPlan plan = LoopFlight.Fixture(world, fixture).Loop().Unit.ReaimPlan.Value;
+            var aim = Assert.IsType<MoonsArrivalAim>(plan.MoonAim);
             LoopFlight again = LoopFlight.Fixture(world, fixture).Loop();
             ReaimMissionPlan otherPlan = again.Unit.ReaimPlan.Value;
             IMoonAim other = otherPlan.MoonAim;
