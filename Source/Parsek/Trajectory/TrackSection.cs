@@ -64,7 +64,7 @@ namespace Parsek
         public List<TrajectoryPoint> bodyFixedFrames; // For Relative only: body-fixed world-coordinate primary surface
         public List<OrbitSegment> checkpoints;  // For OrbitalCheckpoint (null until initialized)
         // On a copy whose orbits are turned or aimed for one launch: the orbits as recorded, which the samples beside them
-        // still fit. Null on a recording; never saved.
+        // were flown with (only their change over a few seconds is read). Null on a recording; never saved.
         internal List<OrbitSegment> recordedCheckpoints;
         public float sampleRateHz;              // Actual recording sample rate
         public TrackSectionSource source;       // Data provenance (for diagnostics)
