@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek.Reaim
 {
@@ -178,15 +179,18 @@ namespace Parsek.Reaim
             return true;
         }
 
-        // A window that got no new path round the Sun, on a unit that leaves its launches no room to wait
-        // (LandingTurnHold.Terms.EveryWindowTurns): the recorded segments with the way in turned to its ground.
+        // A window that got no new path round the Sun, on a unit whose clock does not wait for the landing place
+        // (LandingTurnHold.Terms.TurnsWithoutAPath): the recorded segments with the way in turned to its ground.
         // Null for every other unit, whose clock waits such a window out.
         private static List<OrbitSegment> TurnOnlyTheWayIn(string memberId, IReadOnlyList<OrbitSegment> memberSegments,
             in ReaimMissionPlan plan, long window, ref double arrivalTurnDeg)
         {
-            if (!plan.LandingHold.EveryWindowTurns || !ShouldSolveLandingTurn(plan) || memberSegments == null)
+            if (!plan.LandingHold.TurnsWithoutAPath || !ShouldSolveLandingTurn(plan) || memberSegments == null)
                 return null;
-            double psi = plan.LandingHold.GroundTurn(window);
+            double psi = plan.LandingHold.TurnWithoutAPath(window);
+            if (plan.LandingHold.GroundTurnsByItself)
+                psi = TurnsThatMeetTheMoon(plan, window, 0.0, false).Concat(TurnsThatMeetTheMoon(plan, window, 0.0, true))
+                    .DefaultIfEmpty(psi).First();
             List<OrbitSegment> turned = ReaimSegmentAssembler.TurnArrivalChain(
                 memberSegments, plan.ArrivalBodiesAt(psi), plan.RecordedArrivalUT, psi);
             if (turned == null)

@@ -591,10 +591,11 @@ namespace Parsek.Reaim
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
                             out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _,
                             out thrustTurn, out arrivesLaterSeconds);
-                        if (built == null)
-                            built = TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg);
                         built = TrajectoryMath.CloseEdgeHoles(built);
                     }
+                    if (built == null)
+                        built = TrajectoryMath.CloseEdgeHoles(
+                            TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg));
                     built = AimedAtItsMoon(memberId, built, plan, window, orbitArrivalTurnDeg);
                     built = ReaimFlightRows.PartOf(plan.FlightRows, memberId, built);
                 }

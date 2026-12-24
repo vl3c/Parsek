@@ -55,7 +55,8 @@ namespace Parsek.Tests
             Committed = RecordingStore.CommittedRecordings.ToList();
             CommittedListOptimizer.PopulateLoopSyncParentIndices(Committed);
             List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
-            Tree = treeId == null ? trees.Single() : trees.Single(t => t.Id == treeId);
+            Tree = treeId == null ? trees.Single() : trees.SingleOrDefault(t => t.Id == treeId)
+                ?? throw new ArgumentException("no tree " + treeId + ", the save holds " + string.Join(" ", trees.Select(t => t.Id)));
             SwitchOnUT = double.IsNaN(switchOnUT) ? SaveUT(dir) + 5.0 : switchOnUT;
             ConfigNode saved = FixtureCorpus.ScenarioNode(dir).GetNodes("MISSION").FirstOrDefault(n => n.GetValue("treeId") == Tree.Id);
             Mission = saved != null ? Mission.Load(saved) : new Mission("m-" + Tree.Id, Tree.Id, Tree.TreeName);
