@@ -41,7 +41,8 @@ namespace Parsek.Tests.Race
             Setup(create);
             Sync();
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark,
-                RaceGate.IsRaceActive, RaceGate.CurrentReason, RaceGate.CurrentLink, session, session.Runtime.ReadStatus(RaceSharedFolder.Open(SharedPath)))));
+                RaceGate.IsRaceActive, RaceGate.CurrentReason, RaceGate.CurrentLink, session, session.Runtime.ReadStatus(RaceSharedFolder.Open(SharedPath)),
+                ParsekRaceBoot.OwnDisclosure(0))));
             Label("race8-created");
 
             CutOff("offline", true);
