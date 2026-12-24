@@ -540,13 +540,16 @@ namespace Parsek.Tests.LoopRules
                         grid.Add(from + 1.5 * flight * n / GridPerLaunch);
                 }
                 Follow();
-                // A recording that starts after a hole in the flight can be shown and over between two instants of the grid.
+                // The first recording, or one that starts after a hole in the flight, can be shown and over between two
+                // instants of the grid.
                 bool more = false;
                 foreach ((int m, double start, double end) in line.Where(l => track.All(s => !s.Any || s.Member != l.Member)))
                 {
                     Shown before = track.LastOrDefault(s => s.Any && s.ReplayUT < start);
+                    if (!before.Any)
+                        before = track.FirstOrDefault(s => s.Any && s.ReplayUT > end);
                     double live = before.Live + 0.5 * (start + end) - before.ReplayUT;
-                    if (before.Any && live < to && At(cycle, live).Member == m)
+                    if (before.Any && live > from && live < to && At(cycle, live).Member == m)
                         more |= grid.Add(live);
                 }
                 if (more)
