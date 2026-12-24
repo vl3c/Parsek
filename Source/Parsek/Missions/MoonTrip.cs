@@ -51,10 +51,12 @@ namespace Parsek
             var stretches = new List<Stretch>();
             var crossings = new List<double>();
             var touched = new HashSet<string>(StringComparer.Ordinal);
+            bool coasts = false;
             foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in memberWindows)
             {
                 Recording rec = committed[member.Key];
                 AddStretches(rec, member.Value.StartUT, member.Value.EndUT, stretches, crossings);
+                coasts |= rec?.OrbitSegments?.Count > 0;
                 GhostPlaybackLogic.CollectSurfaceCoupledBodies(rec, touched);
             }
             for (int i = 0; riders != null && i < riders.Count; i++)
@@ -71,6 +73,18 @@ namespace Parsek
                 reason = "the flight is not between two bodies";
                 return false;
             }
+            AddCrossingsBetweenRecordings(stretches, crossings);
+            if (crossings.Count == 0)
+            {
+                reason = "the flight never passes from one body to the other";
+                return false;
+            }
+            // Loose points do not say when it changed bodies.
+            if (!coasts)
+            {
+                reason = "the recording holds no coast";
+                return false;
+            }
             var two = new string[2];
             bodies.CopyTo(two);
             int moon = IsParent(two[1], two[0], bodyInfo) ? 0 : 1;
@@ -83,12 +97,6 @@ namespace Parsek
             trip.PlanetName = two[1 - moon];
             trip.TouchesPlanet = touched.Contains(trip.PlanetName);
             trip.TouchesMoon = touched.Contains(trip.MoonName);
-            AddCrossingsBetweenRecordings(stretches, crossings);
-            if (crossings.Count == 0)
-            {
-                reason = "the flight never passes from one body to the other";
-                return false;
-            }
             trip.CrossingUTs = Sorted(crossings);
             reason = null;
             return true;

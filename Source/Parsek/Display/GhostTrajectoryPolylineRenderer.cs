@@ -4290,8 +4290,7 @@ namespace Parsek.Display
                 // THE STAY ELLIPSE (3.5): the head's stay drawn whole when no stock line can show it,
                 // sampled once per stay piece and drawn as a forward arc (never an ownership publish).
                 if (stayPlan.Draw)
-                    EnqueueStayEllipse(scene, stayRead.MemberId ?? rec.RecordingId, mapGroup.Group,
-                        TurnStayOrbit(scene, stayRead.MemberId ?? rec.RecordingId, stayPlan));
+                    EnqueueStayEllipse(scene, stayRead.MemberId ?? rec.RecordingId, mapGroup.Group, stayPlan);
 
                 // SEAM BRIDGES (playtest 7, generalized): for every bridge-eligible leg collected
                 // above, find the adjacent conics on both sides and arm a bridge wherever a REAL gap
@@ -4645,6 +4644,7 @@ namespace Parsek.Display
                 StayEllipsePlan plan)
             {
                 if (string.IsNullOrEmpty(recordingId) || group == null || !plan.HasStayOrbit) return;
+                plan = TurnStayOrbit(scene, recordingId, plan);
                 string dictKey = CachedKey(stayEllipseDictKeys, null, recordingId);
                 var key = new StayEllipseKey
                 {
