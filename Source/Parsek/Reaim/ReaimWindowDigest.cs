@@ -83,6 +83,7 @@ namespace Parsek.Reaim
             // Only a flight that ends at a moon of its target carries it, so every other digest is unchanged.
             if (plan.ArrivalMoon != null)
                 h = Mix(h, plan.ArrivalMoon);
+            plan.FlightRows?.ForEachBound((id, startUT, endUT) => h = Mix(Mix(Mix(h, id), startUT), endUT));
 
             h = Mix(h, schedule.Valid);
             h = Mix(h, schedule.Reason);
