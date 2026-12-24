@@ -181,6 +181,68 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(Windows().Count, Windows().Select(e => e.RunUT.ToString("0.0")).Distinct().Count());
         }
 
+        // catches: docks of launches in the past paid at the press, on a route that has launched nothing yet and
+        // whose list, built again for the new interval, begins earlier (its station flies another orbit since).
+        [Fact]
+        public void NChangedBeforeTheFirstLaunch_NoLaunchOfThePastIsPaid()
+        {
+            Route route = RunningRelay();
+            Func<Route, double, LoopUnit?> laterForOneRun = null;
+            laterForOneRun = (r, ut) =>
+            {
+                double anchor = r.LoopAnchorUT;
+                RouteOrchestrator.LoopUnitResolverForTesting = null;
+                if (Math.Abs(r.DispatchInterval - Cut) < 1.0)
+                    r.LoopAnchorUT = Start + 50 * Cut;
+                LoopUnit? unit = RouteOrchestrator.ResolveLoopUnit(r, ut);
+                r.LoopAnchorUT = anchor;
+                RouteOrchestrator.LoopUnitResolverForTesting = laterForOneRun;
+                return unit;
+            };
+            RouteOrchestrator.LoopUnitResolverForTesting = laterForOneRun;
+            double pressUT = Start + 4 * Cut + 60.0;
+            Tick(Start + 1.0, pressUT);
+            Assert.Equal("", Flown());
+
+            Assert.True(RouteCadence.ApplyMultiplier(route, 2, pressUT));
+            Tick(pressUT, pressUT + 1.0);
+            Assert.Equal("", Flown());
+            Tick(pressUT + 2.0, pressUT + Cut + 1.0);
+            Assert.Equal(DocksOf(pressUT), Flown());
+            RouteOrchestrator.LoopUnitResolverForTesting = null;
+        }
+
+        // catches: a dock paid twice after going back to a save written while the new interval still waited,
+        // with N back where the save's interval already is.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(3)]
+        public void GoingBackToASaveWhoseIntervalWaited_NothingIsPaidAgain(int then)
+        {
+            Route route = RunningRelay();
+            double saveUT = Start + 2 * Cut + 60.0;
+            Tick(Start + 1.0, saveUT);
+            string before = Flown();
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => null;
+            Assert.True(RouteCadence.ApplyMultiplier(route, 2, saveUT));
+            var node = new ConfigNode("ROUTE");
+            route.SerializeInto(node);
+            Route saved = Route.DeserializeFrom(node);
+            Assert.True(RouteCadence.ApplyMultiplier(route, then, saveUT));
+            RouteOrchestrator.LoopUnitResolverForTesting = null;
+            Tick(saveUT + 1.0, saveUT + 200.0);
+
+            RouteEventLog.RetireFutureRouteActionsAtRewind(saveUT, out _);
+            RouteRewindClassifier.ResetCycleStateForRewind(route, saveUT);
+            RouteLoadReconcile.RestoreLoopPositionFromSave(
+                new List<Route> { route }, new List<Route> { saved }, saveUT, saveUT, out _, out _);
+            Tick(saveUT + 1.0, saveUT + 1.0);
+            Assert.Equal(before, Flown());
+            Assert.Equal(then * Cut, route.DispatchInterval, 3);
+            Tick(saveUT + 2.0, Start + (3 + then) * Cut + 1.0);
+            Assert.EndsWith(DocksOf(Start + 2 * Cut, Start + (2 + then) * Cut), Flown());
+        }
+
         // catches: a press while the route's loop cannot be built (its recording is being read again) paying the
         // last dock once more when it can, or the N lost by a save in between.
         [Theory]

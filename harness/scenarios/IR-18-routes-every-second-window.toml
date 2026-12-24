@@ -6,6 +6,7 @@ tier = "operator"
 #
 # AUTHORED 2026-12-24. First flight `2026-12-24_1023` red on one line, the Duna route's interval after
 # "every 2nd" (todo ROUTE-INTERVAL-KEPT-AFTER-HAND-OVER, fixed since); all deliveries were right.
+# LIVE-PROVEN 2026-12-24_1229 (attempt 1, 885 s, ceedbef29).
 #
 # WHAT IS NEW HERE. No lane has a route on "every N loops". The game reads N in two ways: a route to
 # the Mun keeps at least N runs between two launches, a route to another planet delivers on every Nth
@@ -39,12 +40,12 @@ tier = "operator"
 #   1 reuse: IR-16's drive, not folded into it: its linked pair owns the Mun route's turns.
 #   2 explicit-UT waits only. 3 no stretch at 1x. 4 63 million game s at 100000x (about 640 s wall).
 #     5 no burn. 6 a seam lane; retry once. 7 tight windows: recordings 45..45, cargo by `expect`
-#     reads, the counters exact. 8 tier operator (expected wall about 14 min).
+#     reads, the counters exact. 8 tier operator (measured wall 885 s).
 #     9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT GREEN YET. IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 96453104.49 and 97430523.76); the Duna route on every second window delivers at 111640952.17, lets 131287213.58 go and delivers at 150933474.99. Tanks exact after each step."
+description = "IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 96453104.49 and 97430523.76); the Duna route on every second window delivers at 111640952.17, lets 131287213.58 go and delivers at 150933474.99. Tanks exact after each step."
 instanceProfile = "stock-minimal"
-tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "mun", "IR-18", "pending-flight"]
+tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "mun", "IR-18", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/interbody-route-recorded"

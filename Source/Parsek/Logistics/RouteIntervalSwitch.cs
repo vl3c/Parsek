@@ -31,12 +31,16 @@ namespace Parsek.Logistics
         /// of them. Any other interval is no player's choice and is left alone. Pure.</summary>
         internal static bool IsIntervalOfAnotherN(double interval, double runSeconds, int multiplier)
         {
+            return IsWholeRuns(interval, runSeconds)
+                && Math.Round(interval / runSeconds) != Route.ClampCadenceMultiplier(multiplier);
+        }
+
+        /// <summary>True for an interval of one or more whole runs. Pure.</summary>
+        internal static bool IsWholeRuns(double interval, double runSeconds)
+        {
             double runs = interval / runSeconds;
-            if (!(runSeconds > 0.0) || !(runs > 0.5) || double.IsInfinity(runs))
-                return false;
-            double whole = Math.Round(runs);
-            return Math.Abs(runs - whole) <= WholeRunsTolerance
-                && whole != Route.ClampCadenceMultiplier(multiplier);
+            return runSeconds > 0.0 && runs > 0.5 && !double.IsInfinity(runs)
+                && Math.Abs(runs - Math.Round(runs)) <= WholeRunsTolerance;
         }
 
         /// <summary>How many runs an interval is: its own whole number, or <paramref name="multiplier"/> when
@@ -100,9 +104,10 @@ namespace Parsek.Logistics
                 return Wait(route, "owes-a-window", currentUT);
             if (!RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out long cycle, out bool parked))
             {
-                // Nothing has launched on this clock: its first launch does not depend on the interval.
+                // Nothing has launched on this clock. A launch list built again for the new interval may have a
+                // launch before now, when its station flies another orbit since: only those from now on count.
                 route.DispatchInterval = toInterval;
-                route.ClearBackingClock();
+                RouteOrchestrator.RestartLoopObservation(route, Math.Max(route.LoopAnchorUT, currentUT));
                 Log(route, fromInterval, "before the first launch", currentUT);
                 return true;
             }

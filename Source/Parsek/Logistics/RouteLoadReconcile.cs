@@ -425,7 +425,7 @@ namespace Parsek.Logistics
             kept.DispatchInterval = saved.DispatchInterval;
             kept.RunLengthSeconds = saved.RunLengthSeconds;
             if (ClockDefinitionMatches(kept, saved, sameInterval: false)
-                && RouteIntervalSwitch.IntervalIsStale(kept))
+                && RouteIntervalSwitch.IsWholeRuns(kept.DispatchInterval, kept.RunSeconds))
             {
                 ParsekLog.Info(LogTag,
                     $"Route reconcile: route {RouteIds.Short(kept.Id)} takes the save's interval " +
