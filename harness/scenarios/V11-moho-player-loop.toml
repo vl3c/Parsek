@@ -268,7 +268,7 @@ required = [
   "ENGAGED re-aim Kerbin->Moho via Sun",
   # Its launches are timed to Kerbin's ground, on the true spacing (2026-12-24, NOT FLOWN), and the first one turns.
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch Kerbin->Moho TIMED to its ground: ground launch: planet=Kerbin day=21549\\.4s cadence=2918346\\.4s",
-  "ground launch turn ELIGIBLE \\(Kerbin\\): window 0 turn=108\\.90[0-9]deg launchShift=6518\\.[0-9]s offBest=1870\\.[0-9]s phaseAnchor=3368255\\.4",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch turn ELIGIBLE \\(Kerbin\\): window 0 turn=108\\.90[0-9]deg launchShift=6518\\.[0-9]s offBest=1870\\.[0-9]s phaseAnchor=3368255\\.4",
   # Schedule: cadence == ONE synodic period, the Kepler one (Dres landed on two).
   "synodic=2918346\\.381[0-9]*",
   "cadence=2918346\\.381[0-9]*",
