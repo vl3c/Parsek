@@ -3130,6 +3130,7 @@ namespace Parsek
             ParsekLog.Verbose("Flight",
                 $"Committed recording #{index} ('{removed?.VesselName}', id={removed?.RecordingId}) " +
                 "removing - destroying its ghost state");
+            watchMode.OnShipRowLeaving(index, removed);
             PlaybackHost.DestroyAllOverlapGhosts(index);
             engine.DestroyGhost(index, reason: "committed-recording-removed");
             GhostMapPresence.HandleCommittedRecordingRemoving(index);

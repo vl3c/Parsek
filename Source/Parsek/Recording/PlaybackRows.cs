@@ -142,6 +142,11 @@ namespace Parsek
 
         internal static bool HasShipRows => ships.Count > 0;
 
+        /// <summary>Another object whenever the rows after the committed list are others. A cache that keeps
+        /// a row index keys on it beside <see cref="RecordingStore.StateVersion"/>, which rows of further
+        /// ships do not move.</summary>
+        internal static object ShipRowsKey => ships;
+
         internal static IReadOnlyList<Recording> All => ships.Count == 0 ? Committed : Rows;
 
         /// <summary>True for the row of a further ship: never spawned, saved, scored or recorded into.</summary>

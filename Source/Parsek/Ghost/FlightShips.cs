@@ -84,6 +84,15 @@ namespace Parsek
                 => byOwner.TryGetValue(recordedOwnerIndex, out ships);
         }
 
+        /// <summary>The live UT the run <paramref name="unit"/> plays at <paramref name="nowUT"/> was
+        /// launched at, an earlier run being finished included; NaN before the first.</summary>
+        internal static double LastLoopLaunchUT(in LoopUnit unit, double nowUT)
+        {
+            if (unit.EarlierRun != null && nowUT < unit.EarlierRun.UntilUT)
+                return LastLoopLaunchUT(unit.EarlierRun.Unit, nowUT);
+            return unit.Launches.TryGetActive(nowUT, out long launch) ? unit.Launches.LaunchUT(launch) : double.NaN;
+        }
+
         /// <summary>
         /// True for the row of a further ship that no loop unit drives now: its ship has not left for the
         /// first time yet, or it is a stage nothing carries. Such a row is not drawn at all, where a

@@ -38,7 +38,7 @@ namespace Parsek
         /// </summary>
         internal bool TryFollowControlAtContinuingSplit()
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             int idx = watchedRecordingIndex;
             if (idx < 0 || idx >= committed.Count || committed[idx] == null)
             {
@@ -125,15 +125,15 @@ namespace Parsek
             ParsekLog.Info("CameraFollow",
                 "Control left the watched vessel at split " + FormatControlSplit(fromIdx, d)
                     + " to=#" + target.ToString(CultureInfo.InvariantCulture)
-                    + " id=" + RecordingStore.CommittedRecordings[target].RecordingId
+                    + " id=" + PlaybackRows.All[target].RecordingId
                     + " identity=" + (d.CarrierGuid ?? "unknown")
                     + " (was " + (watchedIdentityGuid ?? "unknown") + ")");
             // The transfer keeps the session's identity, which is the uncontrolled piece's guid:
             // the ship the watch follows from here on is the carrier.
             watchedIdentityGuid = d.CarrierGuid;
             ResetControlSplitFollow(
-                watchedRecordingIndex >= 0 && watchedRecordingIndex < RecordingStore.CommittedRecordings.Count
-                    ? RecordingStore.CommittedRecordings[watchedRecordingIndex].RecordingId
+                watchedRecordingIndex >= 0 && watchedRecordingIndex < PlaybackRows.All.Count
+                    ? PlaybackRows.All[watchedRecordingIndex].RecordingId
                     : null,
                 nowUT);
             return true;
@@ -150,6 +150,9 @@ namespace Parsek
             // headless host as destroyed.
             if (host.ShouldLoopPlaybackForWatch(rec))
                 return "looped";
+            // A further ship is always a loop unit's, also while it waits between two runs.
+            if (rec.ShipRowOf != null)
+                return "loop-unit-member";
             if (host.Engine != null
                 && host.TryResolveUnitMemberPlaybackUTForWatch(idx, nowUT, rec.StartUT, rec.EndUT, out _))
                 return "loop-unit-member";

@@ -278,11 +278,11 @@ namespace Parsek.Tests
         {
             string menu = StripComments(ReadSource("Controllers", "ParsekFlightMapMarkers.GhostMenu.cs"));
             int recheck = menu.IndexOf(
-                "IsGhostMarkerMenuRecordingStillAt(RecordingStore.CommittedRecordings, recIndex, recId)",
+                "IsGhostMarkerMenuRecordingStillAt(PlaybackRows.All, recIndex, recId)",
                 StringComparison.Ordinal);
             int refused = menu.IndexOf("FormatGhostMarkerMenuWatchRefusedLine(", recheck, StringComparison.Ordinal);
             int watch = menu.IndexOf("GhostMapWatchHelper.HandleWatchRequest(", StringComparison.Ordinal);
-            Assert.True(recheck >= 0, "the Watch press must re-check the committed slot");
+            Assert.True(recheck >= 0, "the Watch press must re-check the drawn row");
             Assert.True(refused > recheck && watch > refused,
                 "a moved slot must close the menu before the press can watch");
         }
