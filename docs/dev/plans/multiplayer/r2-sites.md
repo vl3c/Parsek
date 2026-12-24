@@ -1,9 +1,9 @@
 # The four sites (R2) - implementation plan
 
-Status: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main). The spikes that decide it flew
+Status: BUILT, its three lanes green 2026-12-24 (planned 2026-11-14; reviewed 2026-12-22 against the merged main). The spikes that decide it flew
 on 2026-12-22 and passed: the space center moves at a scene change, and three full copies cost
 nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). By 2026-12-23
-every task is merged but R2-13 (in review, #3547); R2-10 is dropped. Design sections covered:
+every task is merged (the last lane, SITES-2, flew green on 2026-12-24); R2-10 is dropped. Design sections covered:
 `docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of section 12, 7.14 (science
 parity), 15.6 and 15.7 where they name the sites, section 8 cases 16, 16a, 22, 23, 24, 25, 26 and 31,
 prerefactor P1 (consumer side). Phase R2 ("the world of the race, still without rivals").
@@ -1004,6 +1004,7 @@ Logging (tag `RaceSites`, design section 10):
   in `IngameBatchWiringGroupTests.INTERIM_PIN_IDS` until the first flight.
 - **Registers:** as SITES-1, plus `CommittedBatchTallySourceSyncTests` pins for
   `RaceSitesStock` and the new category in the lane catalog.
+- **Flown 2026-12-24:** `2026-12-24_0051` PASS on its first flight, 87 s, `total=5 passed=5 failed=0 skipped=0`.
 - **Size:** M. **Depends on:** R2-12, T-07, R1-20; soft: T-46 (the tolerance comparator).
 - **PC:** yes.
 - **Risk:** low.

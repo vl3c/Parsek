@@ -1439,7 +1439,7 @@ Decided in it:
 **Flown 2026-12-23** by a throwaway spec per site (race, single player, race again): the in-game categories
 `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` pass at sites 1, 2 and 3, with
 pictures of the space center, both launch areas and every copy; a race save with an unknown site table is
-turned back at the main menu. Lanes that host them: RACE-9 and SITES-2 (R2-13, its first flight is owed);
+turned back at the main menu. Lanes that host them: RACE-9 and SITES-2 (R2-13, green on its first flight `2026-12-24_0051`);
 RACE-10 and RACE-11 will. Lane
 SITES-1 (R2-12), green the same day, launches, recovers and visits the Space Center at all four sites.
 
@@ -2101,7 +2101,8 @@ Decided in it:
 
 Flown: RACE-9 with `ContentProbeMatchesRnD` and `PhysicsChangeIsNamed` (`2026-12-23_1139`), the check at
 `result=pass differences=0` against `race-content-1` there and in RACE-1, on stock and with ReStock and ReStock+.
-Owed, on an install that differs: the second `Game.Start` after Continue at the main menu (SITES-2), the refused load (RACE-17, authored 2026-12-23), and the
+On an install that differs, SITES-2 (`2026-12-24_0051`) proved the second `Game.Start` after Continue at the main menu.
+Owed there: the refused load (RACE-17, authored 2026-12-23), and the
 question on the Create and Join pages (a step of RACE-19 on an install that differs).
 
 Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
