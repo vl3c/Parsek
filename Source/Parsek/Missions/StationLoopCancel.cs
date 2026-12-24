@@ -731,6 +731,18 @@ namespace Parsek
                 ParsekLog.Verbose(Tag, $"Station route hold memory dropped: id={routeId} (the route is not running)");
         }
 
+        /// <summary>Forgets every reading and launch the loop build of a mission that is not kept (the
+        /// Create Route window's trial route) left under its id, so none of them reaches the next one.</summary>
+        internal static void ForgetTrialBuild(string backingMissionId)
+        {
+            if (backingMissionId == null)
+                return;
+            byRouteBacking.Remove(backingMissionId);
+            byRouteBackingOrigin.Remove(backingMissionId);
+            byRouteBackingNext.Remove(backingMissionId);
+            StationLaunchCommitment.Forget(backingMissionId);
+        }
+
         /// <summary>The last station reading of a route's backing mission
         /// (<paramref name="backingMissionId"/>, <c>&lt;routeId&gt;-backing</c>); false when that
         /// mission was not read since the last load or meets no station.</summary>

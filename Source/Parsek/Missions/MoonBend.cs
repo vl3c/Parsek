@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    /// <summary>
+    /// One coast of a ship between a planet and its moon, aimed again on every launch by one burn on the
+    /// way (owner ruling 2026-12-23): the path is flown as recorded up to <see cref="JointUT"/>, from there
+    /// to the edge of the moon's space on a new coast that takes as long as the recorded one, and past the
+    /// edge as recorded again. On the way back the other way round. Everything is worked out as if the path
+    /// stood still and the moon had moved: the caller turns the result with the rest of the path. Pure.
+    /// </summary>
+    internal sealed class MoonBend
+    {
+        /// <summary>The ship, and whether it flies to the moon (true) or back from it.</summary>
+        public readonly uint Ship;
+        public readonly bool Arrives;
+        /// <summary>Where the ship passes the edge of the moon's space.</summary>
+        public readonly double CrossingUT;
+        /// <summary>Where the new coast meets the recorded path on the planet's side: the burn.</summary>
+        public readonly double JointUT;
+
+        /// <summary>The largest burn over one lap of the moon (m/s), for the log.</summary>
+        public double DearestBurn;
+
+        private readonly double gravParameter;
+        private readonly Vector3d jointPosition;
+        private readonly Vector3d jointVelocity;
+        // Against the moon, where the ship passes the edge.
+        private readonly Vector3d edgePosition;
+        private readonly Vector3d edgeVelocity;
+
+        public double StartUT => Arrives ? JointUT : CrossingUT;
+        public double EndUT => Arrives ? CrossingUT : JointUT;
+
+        /// <summary>The new coast for one place of the moon.</summary>
+        internal struct Aim
+        {
+            /// <summary>The ship's state at <see cref="StartUT"/>, about the planet.</summary>
+            public Vector3d Position;
+            public Vector3d Velocity;
+            /// <summary>The burn where the coast meets the recorded path (m/s).</summary>
+            public double BurnMetersPerSecond;
+            /// <summary>How far the ship's velocity against the moon steps at the edge, as a share of it:
+            /// the path there stays the recorded one.</summary>
+            public double EdgeStep;
+        }
+
+        internal MoonBend(
+            uint ship, bool arrives, double crossingUT, double jointUT, double gravParameter,
+            Vector3d jointPosition, Vector3d jointVelocity, Vector3d edgePosition, Vector3d edgeVelocity)
+        {
+            Ship = ship;
+            Arrives = arrives;
+            CrossingUT = crossingUT;
+            JointUT = jointUT;
+            this.gravParameter = gravParameter;
+            this.jointPosition = jointPosition;
+            this.jointVelocity = jointVelocity;
+            this.edgePosition = edgePosition;
+            this.edgeVelocity = edgeVelocity;
+        }
+
+        /// <summary>
+        /// The coast that meets the moon standing at <paramref name="moonPosition"/> when the ship passes its
+        /// edge, on a path turned by <paramref name="pathTurnRadians"/> whose part at the moon is turned by
+        /// <paramref name="moonSideTurnRadians"/>. False when there is none, or when it would dip lower over
+        /// the planet than the recorded one.
+        /// </summary>
+        internal bool TryAim(
+            double pathTurnRadians, double moonSideTurnRadians, Vector3d moonPosition, Vector3d moonVelocity,
+            out Aim aim)
+        {
+            aim = default;
+            double sideTurn = moonSideTurnRadians - pathTurnRadians;
+            Vector3d edge = Turn(moonPosition, -pathTurnRadians) + Turn(edgePosition, sideTurn);
+            Vector3d wanted = Turn(moonVelocity, -pathTurnRadians) + Turn(edgeVelocity, sideTurn);
+            Vector3d from = Arrives ? jointPosition : edge, to = Arrives ? edge : jointPosition;
+            if (!UvLambert.Solve(gravParameter, from, to, EndUT - StartUT, true,
+                    Vector3d.Cross(jointPosition, jointVelocity), out Vector3d leaving, out Vector3d arriving))
+                return false;
+            if (Vector3d.Dot(from, leaving) < 0.0 && Vector3d.Dot(to, arriving) > 0.0
+                && LowPoint(from, leaving) < 0.9 * LowPoint(jointPosition, jointVelocity))
+                return false;
+            aim.Position = from;
+            aim.Velocity = leaving;
+            aim.BurnMetersPerSecond = ((Arrives ? leaving : arriving) - jointVelocity).magnitude;
+            aim.EdgeStep = ((Arrives ? arriving : leaving) - wanted).magnitude / edgeVelocity.magnitude;
+            return IsFinite(aim.BurnMetersPerSecond) && IsFinite(aim.EdgeStep);
+        }
+
+        /// <summary>The coast as an orbit segment of the recorded path (stored element frame).</summary>
+        internal bool TryWriteSegment(in Aim aim, string planetName, out OrbitSegment segment)
+        {
+            segment = default;
+            if (!TwoBodyOrbit.TryCreate(aim.Position, aim.Velocity, gravParameter, StartUT, out TwoBodyOrbit orbit))
+                return false;
+            segment = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, planetName, StartUT, EndUT);
+            return true;
+        }
+
+        private double LowPoint(Vector3d position, Vector3d velocity)
+            => TwoBodyOrbit.TryCreate(position, velocity, gravParameter, 0.0, out TwoBodyOrbit orbit)
+                ? orbit.SemiMajorAxis * (1.0 - orbit.Eccentricity) : 0.0;
+
+        /// <summary>Turns a vector about the planet's axis (z of the stored element frame).</summary>
+        internal static Vector3d Turn(Vector3d v, double radians)
+        {
+            double c = Math.Cos(radians), s = Math.Sin(radians);
+            return new Vector3d(c * v.x - s * v.y, s * v.x + c * v.y, v.z);
+        }
+
+        private static bool IsFinite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
+
+        public override string ToString()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return (Arrives ? "to" : "from") + " ship=" + Ship.ToString(ic) + " burnUT=" + JointUT.ToString("F1", ic)
+                + " edgeUT=" + CrossingUT.ToString("F1", ic)
+                + " burn<=" + DearestBurn.ToString("F1", ic) + "m/s";
+        }
+    }
+}

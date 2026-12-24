@@ -37,7 +37,7 @@ namespace Parsek
         /// own round the Sun waits there, as it does beside a ship that waits at the edge. The ship's path is the
         /// window's own, closed by the resolver's check; the recorded one, which the map asks with, may be open.</summary>
         internal static bool StandsForAimedArrival(in LoopUnit unit, double loopUT)
-            => unit.RelaunchSchedule == null && unit.ArrivalTurnSource != null
+            => unit.ArrivalTurnSource != null && !unit.Launches.IsListed
                 && Math.Abs(loopUT - (unit.ArrivalHoldAtUT - AimedArrivalStandSeconds)) <= CoastLeadAgreeSeconds;
 
         /// <summary>
@@ -48,9 +48,9 @@ namespace Parsek
         internal static bool TryGetAimedArrivalHold(in LoopUnit unit, double currentUT, out LoopInsert hold)
         {
             hold = default(LoopInsert);
-            if (unit.RelaunchSchedule != null || unit.ArrivalTurnSource == null || double.IsNaN(unit.ArrivalHoldAtUT))
+            if (unit.ArrivalTurnSource == null || unit.Launches.IsListed || double.IsNaN(unit.ArrivalHoldAtUT))
                 return false;
-            SpanLoopFrame frame = ComputeUnitSpanLoopFrame(unit, currentUT);
+            SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
             double later = frame.Resolved ? unit.ArrivalTurnSource.ArrivesLaterSeconds(frame.CycleIndex) : 0.0;
             if (!(later > 0.0))
                 return false;
