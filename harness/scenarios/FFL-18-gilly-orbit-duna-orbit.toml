@@ -3,7 +3,7 @@ id = "FFL-18-gilly-orbit-duna-orbit"
 # =====================================================================================
 # A LOOPED FLIGHT FROM AN ORBIT ROUND GILLY TO DUNA: THE MOST STRETCHED ORBIT OF ANY STOCK MOON, WITH THE SMALLEST
 # SPHERE. ALL THREE EDGES ON THREE LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day (2026-12-24_1057, on b921ea396).
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 10 and 16): the ship leaves its moon where the moon is, one launch
 # per window, and changes its course once on the way to the edge of the planet's space. Gilly stands between 14 and 48
@@ -37,9 +37,9 @@ id = "FFL-18-gilly-orbit-duna-orbit"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-gilly-orbit-duna-orbit) from an orbit round Gilly, whose own orbit is the most stretched of any stock moon, to Duna, looped for three launches running: the ship is aimed on its way out each time, with no step at the edge of Gilly, of Eve or of Duna."
+description = "A made-up flight (preset forged-gilly-orbit-duna-orbit) from an orbit round Gilly, whose own orbit is the most stretched of any stock moon, to Duna, looped for three launches running: the ship is aimed on its way out each time, with no step at the edge of Gilly, of Eve or of Duna."
 instanceProfile = "stock-minimal"
-tags = ["FFL-18", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "gilly", "eve", "duna", "map-render", "pending-flight"]
+tags = ["FFL-18", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "gilly", "eve", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

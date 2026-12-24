@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 826 |
-| LIVE-PROVEN date in status row | 904 |
-| no LIVE-PROVEN date | 124 |
+| LIVE-PROVEN date in status row | 906 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -85,7 +85,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | EX | 2 | - | 2 | - | - | - | 2 |
 | FAR | 6 | - | - | 6 | - | - | 6 |
 | FFC | 1 | - | - | 1 | - | - | 1 |
-| FFL | 12 | - | - | 12 | - | - | 9 |
+| FFL | 12 | - | - | 12 | - | - | 11 |
 | FGV | 1 | - | - | 1 | - | - | 1 |
 | FLG | 2 | - | 2 | - | - | - | 2 |
 | FLY | 7 | - | 6 | 1 | - | - | 7 |
@@ -519,20 +519,20 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 710 | 165 | 636 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
+| Kerbin | 710 | 165 | 637 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
 | Mun | 110 | 16 | 98 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
 | Minmus | 27 | 9 | 22 | V 9, B 8, FFL 2, MDK 2, MRW 2, AP 1, GA 1, IR 1, TP 1 |
 | Moho | 5 | 1 | 4 | V 3, B 1, LP 1 |
-| Eve | 14 | 4 | 7 | V 7, B 4, FAR 1, FFL 1, LP 1 |
-| Gilly | 8 | 2 | 5 | V 3, B 2, FAR 1, FFL 1, LP 1 |
-| Duna | 62 | 20 | 49 | V 20, B 11, FAR 4, FFL 4, TP 3, IR 2, LH 2, LP 2, AT 1 +13 |
+| Eve | 14 | 4 | 8 | V 7, B 4, FAR 1, FFL 1, LP 1 |
+| Gilly | 8 | 2 | 6 | V 3, B 2, FAR 1, FFL 1, LP 1 |
+| Duna | 62 | 20 | 50 | V 20, B 11, FAR 4, FFL 4, TP 3, IR 2, LH 2, LP 2, AT 1 +13 |
 | Ike | 16 | 4 | 15 | FAR 3, V 3, B 2, DSI 2, CHEAT 1, DUP 1, FLY 1, FW 1, LP 1 +1 |
 | Dres | 10 | 7 | 5 | B 5, FORGE 1, LCO 1, LH 1, SUN 1, V 1 |
-| Jool | 57 | 20 | 48 | V 24, B 18, LP 5, FFL 2, SPW 2, FAR 1, OC 1, S 1, SUN 1 +2 |
+| Jool | 57 | 20 | 49 | V 24, B 18, LP 5, FFL 2, SPW 2, FAR 1, OC 1, S 1, SUN 1 +2 |
 | Laythe | 31 | 16 | 31 | B 14, V 10, LP 2, FAR 1, LAY 1, SPW 1, SUN 1, TP 1 |
 | Vall | 13 | 5 | 13 | B 5, V 5, LP 2, TP 1 |
 | Tylo | 16 | 6 | 15 | B 6, V 6, LP 3, SPW 1 |
-| Bop | 10 | 4 | 9 | B 4, V 4, FFL 1, LP 1 |
+| Bop | 10 | 4 | 10 | B 4, V 4, FFL 1, LP 1 |
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 5 | 1 | 2 | V 2, B 1, LP 1, OPM 1 |
 | Sun | 16 | 1 | 12 | TP 6, V 5, FFL 2, ASR 1, SUN 1, WL 1 |
@@ -1568,8 +1568,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FFL-1-forged-synchronous-station-route | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-24 |
 | FFL-13-kerbin-jool-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Jool, Sun | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-14-opm-tal-kerbin-orbit | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
-| FFL-17-bop-ground-kerbin-orbit | operator | pad-runway-pair +inj forged-bop... | seam | Kerbin, Jool, Bop | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
-| FFL-18-gilly-orbit-duna-orbit | operator | pad-runway-pair +inj forged-gil... | seam | Eve, Gilly, Duna | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| FFL-17-bop-ground-kerbin-orbit | operator | pad-runway-pair +inj forged-bop... | seam | Kerbin, Jool, Bop | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
+| FFL-18-gilly-orbit-duna-orbit | operator | pad-runway-pair +inj forged-gil... | seam | Eve, Gilly, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp | - | AUTHORED 2026-12-24, NEVER FLOWN; turned... |
 | FFL-3-kerbin-duna-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Duna, Sun | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-4-opm-polta-priax | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | OuterPlanetsReplay | LIVE-PROVEN 2026-12-24 |
