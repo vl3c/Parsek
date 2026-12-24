@@ -1,0 +1,130 @@
+schema = 1
+id = "LX-3-loop-after-merged-refly"
+# =====================================================================================
+# LX-3: A MISSION LOOPED AFTER ITS RE-FLY WAS MERGED IS TIMED BY AND SHOWS THE FLIGHT THAT COUNTS
+# (todo LOOP-TIMED-FROM-REPLACED-ATTEMPT, fixed 2026-12-24 by `MissionCountingFlight`).
+#
+# AUTHORED 2026-12-24, NEVER FLOWN. No lane loops a mission after its Re-Fly merged: RF-13 merges one
+# and does not loop it, FXR-1 re-flies this host's ship and does not loop it.
+#
+# HOST: `refly-split-crewed-merged`, a recorded flight (RF-13's produced save, clock UT 314.1). Kerbal X
+# leaves the pad at 29.92, drops six boosters from 60.88 and its probe at 117.96. The first attempt after
+# the split, 2e31fb1e (118.40 to 139.32), was lost. The Re-Fly rec_92498045 (from 118.80) made orbit; the
+# load cuts it at 186.12 and it ends at 313.54.
+#
+# THE LOOP (switched on by the seam, every 300 s so that no two runs overlap): `ReflightLoopLaneSpecTests`
+# builds it from this fixture with the mod's own builder. Without a ground or orbit constraint a launch may
+# come every 5 s, so launch 0 is at most 5 s after the switch-on: `${mc.phaseAnchorUt}` = L.
+#   L + 88.48  the lost attempt would start; L + 109.40 it would end
+#   L + 88.88  the new attempt starts; L + 156.20 its cut; L + 283.62 the end of the span
+#
+# WHAT IT PROVES:
+#   1. The loop leaves the lost attempt out: `leaves out replaced=1 for reflights=1`, four members, one
+#      skipped. Before the fix: no such line, five members. The span (29.92 to 313.54, 283.62 s) is pinned as
+#      computed; it does not tell the two apart here, because the new attempt is the longer one.
+#   2. The new attempt's ghost is drawn both while the lost one would be up (L + 91 to 106) and after the
+#      moment it was lost (L + 111 to 125), and the lost one's ghost is never drawn.
+#   3. The mission's Log has one `Launch` and one `Flown again from here`.
+# WHAT IT DOES NOT PROVE: a loop that starts too late because the lost attempt was the longest part (this
+# host's was not; xUnit MIS-1 holds it), nor the summary line of the Missions tab (xUnit
+# `SplitCrewed_SummaryLine_ReadsTheShipThatWasSaved`).
+#
+# FAST-LANE CHECKLIST (harness/README.md):
+#   1 reuse: no lane loops a mission with a merged Re-Fly. FW-39 loops this host too, but flies Kerbal X in
+#     orbit, 700 km from these ghosts, where none of them is drawn; kept apart.   2 waits: explicit UTs.
+#   3 dwells: 15 s and 14 s at 1x, each over one 10 s census heartbeat; the rest at up to 10x.
+#   4/5 no burn and no coast of ours.   6 fail fast: retry "none", deterministic.   7 windows: count exact.
+#   8 tier operator; expected wall about 2 min.   9 flight_efficiency.py owed after the first green flight.
+#   10 no canopy.
+# =====================================================================================
+tier = "operator"
+description = "On refly-split-crewed-merged (a Kerbal X whose lost attempt was flown again and merged) the mission is looped from a Jumping Flea on the pad. Gates that the loop leaves the lost attempt out, that the new attempt's ghost is drawn past the point of the re-flight and the lost one's never, and that the mission's Log has one Launch and one 'Flown again from here' row."
+instanceProfile = "stock-minimal"
+tags = ["LX-3", "player-loop", "loop-playback", "re-fly", "supersede", "missions-window", "structure-list", "kerbin", "sandbox", "editor-route",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-split-crewed-merged"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the ghost census writes only while this is on; the loop's own lines are Verbose.
+  { cmd = "SetSetting",       args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },     expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },    expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                         expect = "OK", budget = 180 },
+  # The mission's Log, before the loop is on: its rows do not depend on it.
+  { cmd = "UiAction",         args = { op = "complexity", mode = "advanced" },        expect = "OK" },
+  { cmd = "UiAction",         args = { op = "open", window = "main" },                expect = "OK" },
+  { cmd = "UiAction",         args = { op = "target", window = "structure", mission = "Kerbal X" }, expect = "OK" },
+  { cmd = "UiAction",         args = { op = "find", window = "structure", text = "Flown again from here" }, expect = "OK" },
+  { cmd = "UiAction",         args = { op = "find", window = "structure", text = "Launch" }, expect = "OK" },
+  { cmd = "UiAction",         args = { op = "close", window = "structure" },          expect = "OK" },
+  { cmd = "MissionConfig",    args = { tree = "d9f85dd590e848989344b68d473c5fa7", loop = "true", unit = "sec", intervalSeconds = "300" }, label = "mc", expect = "OK" },
+  # Past the start of both attempts.
+  { cmd = "WarpToUT",         args = { ut = "${mc.phaseAnchorUt+86}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "${mc.phaseAnchorUt+91}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "lx3-both" },                          expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${mc.phaseAnchorUt+106}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "lx3-both-end" },                      expect = "OK" },
+  # Past the moment the first attempt was lost.
+  { cmd = "WarpToUT",         args = { ut = "${mc.phaseAnchorUt+111}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "lx3-past-loss" },                     expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${mc.phaseAnchorUt+125}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "lx3-done" },                          expect = "OK" },
+  { cmd = "FlushAndQuit",                                                             expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# 10 on disk plus the cut of the new attempt at 186.12 (RF-13R's pin); this lane records nothing.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  # 3. The Log.
+  "uiaction target window=structure target=mission id=\\S+ title=[^\\r\\n]* steps=[1-9][0-9]* ",
+  "Structure window vessel names: tree=d9f85dd590e848989344b68d473c5fa7 [^\\r\\n]*replaced=1 reflights=1",
+  "uiaction find window=structure text=Flown again from here ctrl=label match=exact matches=1 ",
+  "uiaction find window=structure text=Launch ctrl=label match=exact matches=1 ",
+  # 1. The loop.
+  "MissionLoopUnit: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 leaves out replaced=1 for reflights=1",
+  "MissionLoopUnit: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 members=4 foreignMembers=0 skipped=1 span=\\[29\\.9199[0-9]*,313\\.5400[0-9]*\\] spanDur=283\\.6200[0-9]* unit=Sec cadence=300 overlapCadence=300 overlaps=no ",
+  "missionconfig applied: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 loop=True intervalSeconds=300 [^\\r\\n]*unitBuilt=True phaseAnchorUt=[0-9.]+ spanSeconds=283\\.6200[0-9]* ",
+  # 2. The new attempt is drawn while the lost one would be, and after it was lost.
+  "\\[GhostCensus\\] name idx=[0-9]+ rec=rec_9249 recId=rec_92498045bde0451ebb7a7a1038a0d06c debris=F ",
+  "(?s)MISSIONMARK label=lx3-both (?:(?!MISSIONMARK label=lx3-both-end ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:rec_9249:drawn:[1-9][0-9]*/[0-9]+/[0-9]+",
+  "(?s)MISSIONMARK label=lx3-past-loss (?:(?!MISSIONMARK label=lx3-done ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:rec_9249:drawn:[1-9][0-9]*/[0-9]+/[0-9]+",
+  "MISSIONMARK label=lx3-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warptout refused",
+  # The loop as it was before the fix.
+  "MissionLoopUnit: mission='Kerbal X' tree=d9f85dd590e848989344b68d473c5fa7 members=(?!4 )[0-9]+ ",
+  # The lost attempt's ghost.
+  "\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:2e31fb1e:(?:drawn|extra|pending|missing):",
+  "\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:rec_9249:missing:",
+]
+
+[runtime]
+# A load at the Space Center, an editor launch, about 90 s of game time at up to 10x and 39 s at 1x.
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

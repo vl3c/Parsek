@@ -32,7 +32,7 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = true;
         }
 
-        private static List<RecordingSupersedeRelation> Rows(string fixture)
+        internal static List<RecordingSupersedeRelation> Rows(string fixture)
         {
             string dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             return FixtureCorpus.ScenarioNodes(dir)

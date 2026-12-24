@@ -1,0 +1,134 @@
+schema = 1
+id = "FW-39-far-watch-looped-dropped-stage"
+# =====================================================================================
+# FW-39: A FAR WATCH OF A STAGE A LOOPED MISSION DROPS MOVES WITH THE STAGE
+# (todo FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END, fixed 2026-12-24; found by lane V3S `2026-12-23_1551`).
+#
+# AUTHORED 2026-12-24, NEVER FLOWN. No lane watches a dropped stage: V3S met one by accident, and since then
+# `FarWatch tree=` takes a ship first. `FarWatch rec=<recording id>` names any committed recording, a stage
+# too, so nothing new was needed in the seam.
+#
+# HOST: `bdock-relative-recorded` (LSD-1's), a small recorded launch instead of V3S's Duna flight. Mission
+# `Kerbal X` (tree f8090c31, UT 27.30 to 385.99) drops the booster 913d1313 at 75.26; its samples run without a
+# gap to 115.00, 9 to 12 km above the pad, and its fall to 149.39. The save opens on another Kerbal X (pid
+# 1575386027) in a 102 x 117 km orbit at UT 8855.67. LX-3's host does not serve: its boosters were followed for
+# 17 s only, and no ghost is drawn after that.
+#
+# THE RUN: the seam switches the mission's loop on and jumps to 15 s before its launch ("Warp to..."). The loop
+# launches once per Kerbin day, when the pad is where it was: UT 21576.73 (27.30 plus one turn of Kerbin), which is
+# `${mc.phaseAnchorUt}` = L; `ReflightLoopLaneSpecTests` builds the loop from the fixture with the mod's own
+# builder. The ship is then 900 to 1300 km from the booster, past the 200 km a near watch reaches: 910 to 960 km
+# if it flew its orbit through the jump, about 1250 km if the jump left it where it was.
+#   L + 47.96  the booster drops (its clock 75.26); L + 51 the far watch starts (78.30)
+#   L + 83     status and stop (110.30); L + 122.09 the booster's end (149.39)
+#
+# WHAT IT PROVES: the watch reads the booster's place from its looping parent's clock, early and late in the
+# flight (`loopUT` 78 to 89, then 103 to 111), the drone stays beside the drawn ghost, and nothing says the
+# watch is past the recording's end. Before the fix the watch took the game's clock (UT 21627 against an
+# end at 149.39), wrote `follow past the recording end: drone hold=` at once and stood still while the ghost
+# flew on.
+# WHAT IT DOES NOT PROVE: the player's road into such a watch (the row's W button is off for debris, so the
+# seam's own start is used), and a stage that falls after the mission's end (`FarWatchLoopedDebrisClockTests`).
+#
+# FAST-LANE CHECKLIST (harness/README.md):
+#   1 reuse: LSD-1 has this boot but loops the other tree and is at the station then; V3S and FW-13 make no stop
+#     in a stage's flight.   2 waits: explicit UTs.   3 dwells: 9 s before the start and the 32 s between the
+#     two clock reads at 1x; the day before the launch is one jump.   4/5 not applicable.   6 fail fast: retry "none",
+#     deterministic.   7 windows: count exact.   8 tier operator; expected wall about 2 min.
+#   9 flight_efficiency.py owed after the first green flight.   10 no canopy.
+# =====================================================================================
+tier = "operator"
+description = "On bdock-relative-recorded a Kerbal X launch loops while another Kerbal X is flown in orbit; a far watch follows the booster 913d1313 from 3 s after it drops. Gates that the watch reads the booster's time from its looping parent's clock at both ends of the leg, that the drone stays beside the ghost, and that it is never held at the recording's end."
+instanceProfile = "stock-minimal"
+tags = ["FW-39", "player-loop", "far-watch", "watch-mode", "loop-playback", "debris", "kerbin", "sandbox",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-relative-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",      args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # The ship is the tip of the other committed tree: the scene entry takes a copy of it to record on.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",    args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the watch clock lines are Verbose.
+  { cmd = "SetSetting",    args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "ExitMapView",                                                                  expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "f8090c31dc494aea98986fbf195f9078", loop = "true" }, label = "mc", expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "f8090c31dc494aea98986fbf195f9078" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",      args = { ut = "${mc.phaseAnchorUt+42}", maxRate = "10" },     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",      args = { ut = "${mc.phaseAnchorUt+51}", maxRate = "1" },      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",   args = { label = "fw39-start" },                               expect = "OK" },
+  { cmd = "FarWatch",      args = { op = "start", rec = "913d13133c314280bc877d2252335660", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",      args = { ut = "${mc.phaseAnchorUt+83}", maxRate = "1" },      expect = "OK", budget = 120 },
+  { cmd = "FarWatch",      args = { op = "status" },                                      expect = "OK" },
+  { cmd = "FarWatch",      args = { op = "stop" },                                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",   args = { label = "fw39-done" },                                expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# LSD-1's measured pin on this host; this lane records nothing.
+count = { min = 22, max = 22 }
+
+[expectations.logContracts]
+required = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "MissionLoopUnit: mission='Kerbal X' tree=f8090c31dc494aea98986fbf195f9078 members=3 foreignMembers=0 skipped=0 [^\\r\\n]*cadence=21549\\.4[0-9]* [^\\r\\n]*overlaps=no owner=[0-9]+ scheduled=no phaseAnchor=21576\\.7[0-9]*",
+  "startloopplayback initiated: mission='Kerbal X' tree=f8090c31dc494aea98986fbf195f9078 relaunchUt=21576\\.7",
+  "farwatch start index=[0-9]+ mode=follow via=seam tree=",
+  "\\[FarWatchSafety\\] verdict=Allowed reason=None ",
+  "\\[FarWatch\\] FarWatch transition from=HandoverOut to=Following reason=None ghostRec=913d13133c314280bc877d2252335660 ",
+  "farwatch start complete ",
+  "\\[FarWatch\\] follow body=Kerbin recordingBody=Kerbin match=True rec=#[0-9]+ ",
+  # The clock: the same rider, the game's UT raw, the booster's own UT early and then late in its fall.
+  "(?s)MISSIONMARK label=fw39-start (?:(?!MISSIONMARK label=fw39-done ).)*?Watch UT resolved via looping parent's clock: rec #([0-9]+) parent #[0-9]+ rawUT=216[2-6][0-9]\\.[0-9]+ loopUT=(?:7[89]|8[0-9])\\.(?:(?!MISSIONMARK label=fw39-done ).)*?Watch UT resolved via looping parent's clock: rec #\\1 parent #[0-9]+ rawUT=216[2-6][0-9]\\.[0-9]+ loopUT=(?:10[3-9]|11[01])\\.",
+  "farwatch status state=Following dronePid=[1-9][0-9]* shipPid=1575386027 ghostIndex=[0-9]+ mode=follow ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ghostRec=913d13133c314280bc877d2252335660",
+  "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=SeamStop ",
+  "\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=SeamStop ",
+  "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "warptout refused",
+  "startloopplayback (?:rejected|error|timeout) ",
+  "farwatch rejected reason=",
+  # The defect: held where the recording ends.
+  "follow past the recording end: drone hold=",
+  "past-end hold ended reason=",
+  "drone follow target jumped",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "follow watch lost its watch-mode target",
+  "takeover refused reason=",
+  "FarWatch transition from=[A-Za-z]+ to=[A-Za-z]+ reason=(WatchExit|GhostNearShip|GhostGone|InvalidState|ShipUnsafe|ReturnPoint)",
+  "invalid drone state",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "rails=restore-refused",
+]
+
+[runtime]
+# One load, one jump, 57 s of game time at up to 10x, 41 s at 1x, the start and the hand-back.
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

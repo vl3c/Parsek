@@ -28,12 +28,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END~~: a far watch of a looped mission's dropped stage stands at the end of its path at once [FILED 2026-12-23 from lane V3S `2026-12-23_1551`, FIXED 2026-12-24 (1.0.6), a watch lane on a dropped stage owed; far watch, low]
+## ~~FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END~~: a far watch of a looped mission's dropped stage stands at the end of its path at once [FILED 2026-12-23 from lane V3S `2026-12-23_1551`, FIXED 2026-12-24 (1.0.6), flight owed (lane FW-39); far watch, low]
 
 - Seen: the lane's watch took the dropped stage #3 of the loop; the follow read its clock as the game's (`playbackUT=169166328.84 endUT=66368967.29`) and held it at its end from the first tick, while the ghost flew on.
 - Cause: `WatchModeController.ResolveWatchPlaybackUT` knew a mission member's clock and a recording's own loop. A dropped stage has neither: the engine draws it on its parent's clock (`TryUpdateLoopSyncedDebris`). The near watch's entry sync and the W list's body test read the same wrong clock.
 - Fix: `GhostPlaybackEngine.TryResolveLoopRiderPlaybackUT` (`GhostPlaybackEngine.LoopRiderClock.cs`), built from the helpers the renderer now shares (shown part of the parent, copies per launch, span clock, fall after the mission's end); the ghost census asks it too and lost its own copy of the rule. Tests `FarWatchLoopedDebrisClockTests` compare it with the UT the renderer draws, on `duna3-landing-stock` too.
-- Reach: the W button of the stage's own row in the Recordings tab. The lanes' `FarWatch tree=` pick takes a ship first since 2026-12-23, so no lane watches one yet.
+- Reach: corrected 2026-12-24. The Recordings row's W button is off for a dropped stage (`RecordingsTableUI.IsWatchButtonEnabled`) and the W cycle passes over one, so the far watch reaches it only through the lanes' `FarWatch op=start rec=<recording id>`. Lane `FW-39-far-watch-looped-dropped-stage` (authored 2026-12-24, first flight owed) uses it on the booster of a looped launch, `bdock-relative-recorded`.
 
 ---
 
@@ -43,7 +43,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~Fix:~~ `GroundDockPause.SecondsPerStop` (was `SecondsPerDock`) and `GroundDockPause.Stops`, read by loops (`MissionStayCuts`) and routes (`RouteStayCuts`): the stop's first dock keeps the 10 s, because the cargo arrives there; a first dock shorter than that leaves the rest to the next one; every later dock keeps 0.5 s (`TouchSeconds`). Not zero: a recording of a docked half ends or starts up to 0.06 s beside the dock or undock, and a cut may not run into it. The flight between the docks plays as recorded.
 - One stop: every dock in a row of the same two ships at one place (100 m). A dock with another ship, or mining, in between starts a new stop, and so does any doubt (it only waits longer). Loops read it from the branch points (`MissionStayCuts.NumberStops`), routes from the cargo windows (`RouteVisits.IsSameStop`). Known difference: a third ship docking with the depot in between ends the stop for a loop; a route sees only its own ship's docks.
 - Existing routes: a run under way on the per-dock run ends that way (`RouteStayCutPlan.PausingAtEveryDock`), then `RouteStaySwitch` moves the route to the shorter one. Loops save no plan and are planned again at the load.
-- Open: no recorded fixture docks the same two ships twice on the ground, so no lane covers it. Wanted: a rover that docks at a depot, undocks, docks there again and drives on, as a route and as a loop.
+- Open: no lane covers it. All committed fixtures were read again on 2026-12-24 and none docks the same two ships twice on the ground. The recording lane that would make one:
+  - Host: a copy of `rover-relay-c-recorded` with rover C put at B's port, its Parsek data stripped. No mission script drives a rover: add one shaped like `harness/missions/boat1_water_taxi.py`, whose speed governor drives the wheels instead of the jets.
+  - It docks C at B, takes 50 LiquidFuel, undocks, backs off 5 m straight and docks again, takes 50 more, undocks and drives to A (731 m away), docks there and gives the fuel. The transfers and undocks are the seam's `PartAction`, as in `station_pair_dock.py`.
+  - Expected in the fixture: two docks with B in a row, then A. The route and the loop then wait 10 s at B once and 10 s at A.
 
 ---
 
@@ -228,7 +231,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - Cause: `MissionLoopUnitBuilder.ComputeTrimmedMemberWindows`, `MissionStructureBuilder.Build` and `MissionEventDigest` (about 181, 408) do not drop superseded recordings.
 - Proof: tests `MIS-1`, `MIS-2` (fixture `refly-split-crewed-merged`).
 - Fix: one filter step, `MissionCountingFlight`, built from the raw structure and the merged supersede rows (the predicate playback hides by; a running Re-Fly has no row, so it changes nothing before its merge). The loop takes its members and riders from it and is timed by it, and the rows of a looping tree are in `BuildSignature` (a tree no row touches keeps its signature). The Missions tab, the Log and the digest read the same step and show one `Flown again from here` where the new attempt starts. `MissionStructureBuilder.Build` and every interval key stay raw, so saved unticked boxes and route keys keep their meaning. A probe or lander that left the replaced attempt and was not flown again stays in the mission.
-- Tests: `MissionCountingFlightTests`, `MissionReflownFixtureTests`. Flight owed: no lane loops a mission after its Re-Fly merged (RF-13 merges one and does not loop it).
+- Tests: `MissionCountingFlightTests`, `MissionReflownFixtureTests`. Lane `LX-3-loop-after-merged-refly` (authored 2026-12-24 on `refly-split-crewed-merged`, first flight owed) plays one loop run past the re-flight; `ReflightLoopLaneSpecTests` checks its numbers and patterns against the real loop unit.
 - Left: `LOOP-PARTNER-REFLOWN-NOT-FOLLOWED`.
 
 ---
@@ -399,6 +402,11 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 What: a looped run that docks at a station, undocks, docks there again and flies on to another stop drew the station's recorded leg between the two docks as a ghost over the real station, when the recorded docked stack kept the station's identity. Cutting that leg by its interval key would take the second docked stretch, or the whole flight on, out of the loop, because the keys give a vessel one unbroken window. The same happened for a flight that starts docked at a station and docks back to it before it flies on.
 
 Fix: a window with a hole. The leg is always whole recordings of its own, and a loop's members are recordings, so `RouteBackingMission.RemoveLinesCarryingTransport` collects the station's legs on a line it may not cut (`RouteIntermediateStopRender.HiddenLegRecordingIds`; `CollectOriginDepotLegs` adds the depot the flight starts docked at), `Mission.RouteHiddenRecordingIds` carries them (runtime only) and `MissionMemberWindows.ComputeTrimmedMemberWindows` leaves them out. The windows of the other members and the loop's span do not change, and the unit's build signature holds the ids. The part mask was not used: it hides parts and their sounds only, and a loop member with no visible part keeps its map icon, label, lines, Tracking Station marker, CommNet node and place as a watch target. Every one of those reads unit membership, so a leg that is no member shows nothing anywhere, like the station legs a key cuts. The summary line `IntermediateStopRender:` ends in `hiddenStationLegs=N [ids]`. A vessel the ship itself undocks and picks up again, neither a stop nor the origin, stays drawn. Tests `RouteRedockStationLegTests`.
+
+No fixture has the shape (all read on 2026-12-24): `bdock-redock-transfer-recorded` and `bdock-origin-redock-recorded` dock twice at one station, but their runs hold no such leg (their start, or their last stop, is that station), and `station-stay-recorded` goes A, B, A. The recording lane that would make one:
+- Extend `harness/missions/station_pair_dock.py`: let `redockSecondTarget` run together with `returnToFirstTarget` and `thirdTargetName`, which it does not today, so the tug docks with Station A, twice in a row with Station B, then with Station C (STY-1's host `station-trio-rcs-lko` and its return lap).
+- Cargo by the spec's seam steps: 20 Ore loaded at A, 5 given at each dock at B, 10 at C. The docked stack at B must keep B's identity, as it does in STY-1. Harvest it unsealed like `station-trio-recorded`.
+- The route lane then pins `IntermediateStopRender: ... hiddenStationLegs=1` with that leg's id, and no ghost of Station B between its two docks.
 
 ---
 
