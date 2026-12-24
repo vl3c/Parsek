@@ -61,7 +61,7 @@ namespace Parsek.Tests
                     }
         }
 
-        /// <summary>A landing whose windows do not turn (here for a stage left on the parking orbit) keeps its
+        /// <summary>A landing whose windows do not turn (here for a stage flown beside a real station) keeps its
         /// recorded orbits, and the map draws its capture burn on them too. (The ghost of such a window has no
         /// samples to fly between two orbits and stands where the first one ended, as it did before.)</summary>
         [Fact]
@@ -71,8 +71,9 @@ namespace Parsek.Tests
             {
                 Recording stage = Beside(c, "stage", true, SegmentEnvironment.ExoBallistic, "Duna", CaptureUT, CaptureUT + 20.0);
                 stage.OrbitSegments.Add(c[0].OrbitSegments.Last(s => s.bodyName == "Duna" && s.startUT < CaptureUT + 100.0));
+                stage.LoopAnchorVesselId = 42u;
             });
-            Assert.Equal("debris-before-loiter-cut", u.Plan.LandingTurnDecline);
+            Assert.Equal("debris-loop-anchor", u.Plan.LandingTurnDecline);
             Assert.False(ReaimPlaybackResolver.ShouldSolveLandingTurn(u.Plan));
             CutAtTheTarget();
             TheMapsLegs_LieOnTheOrbits();

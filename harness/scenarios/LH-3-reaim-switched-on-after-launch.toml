@@ -34,8 +34,11 @@ id = "LH-3-reaim-switched-on-after-launch"
 # skipped the next window.
 #
 # The stops after the first picture are held by ReaimKeptFirstLegLaneSpecTests.DunaPark.cs, which
-# flies them past the crossing census. Duna's edge keeps its one step of one sphere: a member of
-# the crew stands on Duna when the flight arrives there, so its arrival may not turn.
+# flies them past the crossing census. The landing turns with the path round the Sun: the ship gets
+# to Duna 30,000 s later on the first launch and 1,400 s later on the second, meets its way in at
+# the edge without a step or a wait, and comes down over the ground it was flown over. (Before,
+# a crew member standing on Duna kept the arrival where it was recorded: one step of one sphere at
+# the edge after a wait of 27,314 s there.)
 #
 # The game's own numbers may differ in the second decimal, so the patterns pin whole seconds.
 #
@@ -43,7 +46,7 @@ id = "LH-3-reaim-switched-on-after-launch"
 # it; no loop unit live at the switch-on (before the fix the unit went live there); the unit live
 # from the launch; cycle 0 played with its advance; EnterWatchMode on the tree OK 5 s after the
 # launch, as on LH-1. Then on two launches running: both windows aimed from the burn, no jump at
-# Kerbin's edge, the first leg meeting the aimed arc at the burn, one sphere at Duna's edge; and
+# Kerbin's edge, the first leg meeting the aimed arc at the burn, no jump at Duna's edge; and
 # the far watch beside the ship on its recorded samples through the burn and down to the ground.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
@@ -100,15 +103,15 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13793543}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13793555}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Both sides of Duna's edge.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+23177398}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+23177410}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+23177638}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+23177650}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+23207131}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+23207143}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+23207371}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+23207383}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Beside the ship from the last orbit through the air to the ground.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+23270453}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+23286623}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", rec = "aa48920e43fb4bf483940e0d8191a1ce", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+23270763}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+23286933}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -121,10 +124,10 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+53084629}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+53084937}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+53084949}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+62468793}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+62468805}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+62469033}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+62469045}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+62470208}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+62470220}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+62470448}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+62470460}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -143,16 +146,18 @@ required = [
   "enterwatchmode initiated:",
   "capturescreenshot ok label=lh-3-next-window-launch-on-pad bytes=",
   # The flight parks round the Sun before it leaves for Duna: both launches fly that orbit and join it.
-  "kept first leg: mission='[^']*' member=\\S+ loop=aimed reason=none exitUT=2547568544\\.1 burnUT=2561070900\\.0 [^\\r\\n]*arrival=member-at-target launch=early refusedLaunches=0/11",
+  "kept first leg: mission='[^']*' member=\\S+ loop=aimed reason=none exitUT=2547568544\\.1 burnUT=2561070900\\.0 [^\\r\\n]*arrival=turned launch=early refusedLaunches=0/11",
   "departure turn ELIGIBLE \\(Kerbin->Duna\\), launch pieces=1 ",
   "descent trigger left path=direct reason=hold dest=Duna shape=landing hold=rotation Talign=65517\\.859[0-9]*s",
   "kept first leg: member=\\S+ window=0 verdict=aimed reason=none psi=88\\.15[0-9]* burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+",
   "kept first leg: member=\\S+ window=1 verdict=aimed reason=none psi=-174\\.95[0-9]* burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+",
-  # Kerbin's edge joins, and Duna's edge is one step of one sphere (a crew member stands on Duna already), on both.
+  "landing place: member=\\S+ window=0 way=arrives-later psi=88\\.8[0-9]* wait=0\\.0 ",
+  "landing place: member=\\S+ window=1 way=arrives-later psi=-172\\.9[0-9]* wait=0\\.0 ",
+  # Kerbin's edge and Duna's edge join, on both.
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean [^\\r\\n]*reaimed=true",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=jump ratio=(0\\.999[5-9]|1\\.000[0-4]) [^\\r\\n]*reaimed=true",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=clean [^\\r\\n]*reaimed=true",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean [^\\r\\n]*reaimed=true",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=jump ratio=(0\\.999[5-9]|1\\.000[0-4]) [^\\r\\n]*reaimed=true",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=clean [^\\r\\n]*reaimed=true",
   "seam-join pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 body=Sun verdict=clean gap=[0-9]+m tol=1000m recordedUT=2561070900\\.0 ",
   "seam-join pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 body=Sun verdict=clean gap=[0-9]+m tol=1000m recordedUT=2561070900\\.0 ",
   "target parking orbit cut by 7993\\.4s: recorded samples before it shifted to stay on their orbit from arrival=2570454935\\.6",
@@ -177,8 +182,8 @@ forbidden = [
   "reaim window fell back faithful",
   "departure turn declined: member=",
   "seam-crossing pid=[^\\r\\n]*from=Kerbin to=Sun verdict=(jump|unmeasured)",
-  "seam-crossing pid=[^\\r\\n]*from=Sun to=Duna verdict=unmeasured",
-  "seam-crossing pid=[^\\r\\n]*from=Sun to=Duna verdict=jump ratio=(?!0\\.999|1\\.000)",
+  "seam-crossing pid=[^\\r\\n]*from=Sun to=Duna verdict=(jump|unmeasured)",
+  "landing place: member=[\\w-]+ window=[01] way=(edge-wait|turned-way-in)",
   "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
   "maxGhostDevM=[0-9]{5,}",
   "drone follow target jumped kind=SameBody",

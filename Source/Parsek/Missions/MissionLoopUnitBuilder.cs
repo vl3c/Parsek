@@ -775,12 +775,8 @@ namespace Parsek
         {
             if (!plan.HasValue || bodyInfo == null)
                 return null;
-            string target = plan.Value.TargetBody;
-            bool holdsForTheGround = hold.Applied && !hold.IsStationHold && !hold.IsJointHold && !hold.IsConfigHold
-                && hold.AlignPeriodSeconds == bodyInfo.RotationPeriod(target);
-            ArrivalCutShift shift = GhostPlaybackLogic.DecideArrivalCutShift(
-                cuts, plan.Value.RecordedArrivalUT, target, descentTrigger, holdsForTheGround, committed,
-                memberIndices, bodyInfo.ReferenceBodyName, out double removed, out string reason, retimedForUT);
+            ArrivalCutShift shift = ArrivalCutShiftOf(committed, memberIndices, plan.Value, cuts, hold, descentTrigger,
+                bodyInfo, retimedForUT, out double removed, out string reason);
             if (removed > 0.0 && !SuppressLogging)
                 ParsekLog.Info("Reaim",
                     $"MissionLoopUnit: mission='{mission.Name}' target parking orbit cut by " +
