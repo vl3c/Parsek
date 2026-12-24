@@ -67,10 +67,17 @@ namespace Parsek.Reaim
                 AddSide(1.0);
                 AddSide(-1.0);
             }
-            turns.Sort((a, b) => Away(a).CompareTo(Away(b)));
+            turns.Sort((a, b) =>
+            {
+                double fromA = OrbitArrivalTurn.Wrap180(a - ownPsiDeg), fromB = OrbitArrivalTurn.Wrap180(b - ownPsiDeg);
+                int nearer = Away(fromA).CompareTo(Away(fromB));
+                return nearer != 0 ? nearer : fromB.CompareTo(fromA);
+            });
             return turns;
 
-            double Away(double psi) => Math.Abs(OrbitArrivalTurn.Wrap180(psi - ownPsiDeg));
+            // Each step has a turn on either side, just as far away. Their last bits must not choose: a launch settled on
+            // the one turn (MoonLaunchTurns) would be built with the other.
+            double Away(double from) => Math.Round(Math.Abs(from), 6);
 
             // The first one in reach on this side, then every step on from it.
             void AddSide(double side)

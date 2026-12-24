@@ -64,7 +64,7 @@ namespace Parsek.Tests.LoopRules
             for (int i = 0; i < 2; i++)
                 l = Staying(stay += Left(l) - leftSeconds);
             Assert.Equal(leftSeconds, Left(l), 1);
-            foreach (string s in log.Where(s => s.Contains(" windows") || s.Contains("TRUE WINDOWS") || s.Contains("ARRIVAL HOLD")))
+            foreach (string s in log.Where(s => s.Contains(" windows") || s.Contains(" ground launch ") || s.Contains("TRUE WINDOWS") || s.Contains("ARRIVAL HOLD")))
                 output.WriteLine(s);
             return l;
 
@@ -89,7 +89,8 @@ namespace Parsek.Tests.LoopRules
 
         private void Flies(LoopFlight l, bool trueWindows, int everyNth = 1)
         {
-            Assert.Equal(trueWindows, log.Any(s => s.Contains("flies the TRUE WINDOWS")));
+            Assert.Equal(trueWindows, log.Any(s => s.Contains("TIMED to its ground")));
+            Assert.Equal(!trueWindows, log.Any(s => s.Contains(" keeps whole days: reason=no-room")));
             Assert.Equal(everyNth, (int)Math.Round(l.Unit.CadenceSeconds / Synodic(l)));
             if (everyNth == 1)
                 Assert.Equal(trueWindows, Math.Abs(l.Unit.CadenceSeconds - Synodic(l)) < 0.01);
@@ -98,7 +99,7 @@ namespace Parsek.Tests.LoopRules
         // catches: the room of a flight to a moon asked for by the planet's day. Gilly goes round Eve in 4.8 days of Eve: the
         // loop took the true windows, had no room there for a launch day and a lap, and launched every second window.
         [Theory]
-        [InlineData(GillyLap - 15000.0, false, 2)] // whole days leave 9,673 s more
+        [InlineData(GillyLap - 15000.0, true, 2)] // no room every window either way
         [InlineData(GillyLap - 5000.0, false, 1)]
         [InlineData(GillyLap + 5000.0, false, 1)]
         [InlineData(GillyLap + KerbinDay - 500.0, false, 1)]

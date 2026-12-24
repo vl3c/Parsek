@@ -165,7 +165,7 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData(0.0, 20e3, 2.0, 0)]
         [InlineData(0.0, 20e3, 0.4, 0)]
-        [InlineData(0.0, 0.0, 0.0, 1)] // no orbit there: straight down under power
+        [InlineData(0.0, 0.0, 0.0, 2)] // no orbit there: straight down under power
         [InlineData(200e3, 20e3, 1.0, 0)]
         public void ALandingOnAMoonThatTurnsByItself_FindsItsPlaceUnderIt(double park, double height, double laps, int edgeWaits)
         {

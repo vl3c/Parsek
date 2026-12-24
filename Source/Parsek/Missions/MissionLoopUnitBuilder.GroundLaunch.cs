@@ -14,12 +14,15 @@ namespace Parsek
         /// The schedule of a flight whose launches are timed to the ground they start on, or null (and nothing
         /// changed) for every flight that does not start on ground or whose launch cannot turn: such a one launches on
         /// whole days of its planet. <paramref name="cuts"/> are the laps the unit leaves out. Pure apart from the log.
+        /// The hour moves a launch by up to a day, so it needs that much more room between two of them. A flight
+        /// without it would skip windows, and stays on whole days where those skip fewer.
         /// </summary>
         private static ReaimWindowPlanner.ReaimWindowSchedule? ResolveGroundLaunch(
             in LaunchPlanRequest request, ReaimMissionPlan plan, int transferMemberIndex,
-            ReaimWindowPlanner.ReaimWindowSchedule even, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, bool roomToWaitAtTarget)
+            ReaimWindowPlanner.ReaimWindowSchedule even, List<GhostPlaybackLogic.LoopCut> cuts,
+            List<GhostPlaybackLogic.LoopCut> launchSideCuts, bool keepFirstLeg, string moonRefusal, bool roomToWaitAtTarget, LaunchPlan launch)
         {
-            if (request.Settings.FollowsEarlierRules || GroundLaunch.OffForTesting)
+            if (request.Settings.FollowsEarlierRules || GroundLaunch.OffForTesting || launch.KeepsWholeDays)
                 return null;
             DecideDepartureTurn(
                 request, request.Extraction, plan, transferMemberIndex, even,
@@ -32,18 +35,26 @@ namespace Parsek
             if (decline == null)
             {
                 IBodyInfo bodies = request.Bodies;
-                double cutBeforeDeparture = GhostPlaybackLogic.TotalCutLength(cuts) < request.Span
+                LaunchPlan first = launch.Copy();
+                bool cut = cuts.Count > 0 && GhostPlaybackLogic.TotalCutLength(cuts) < request.Span;
+                double cutBeforeDeparture = cut
                     ? plan.RecordedDepartureUT - GhostPlaybackLogic.CompressSpanUT(plan.RecordedDepartureUT, cuts) : 0.0;
+                first.PhaseAnchorUT = even.PhaseAnchorUT + cutBeforeDeparture;
+                first.LoiterCuts = cut ? cuts : null;
                 sched = MoonLaunchPlanner.Plan(
                     null, Math.Abs(inputs.LaunchDaySeconds),
                     bodies.OrbitPeriod(plan.LaunchBody), bodies.OrbitPeriod(plan.TargetBody),
                     plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds, cutBeforeDeparture, cutBeforeDeparture,
                     request.SpanStartUT, request.SpanEndUT, request.ReferenceUT, moonExitUT: request.SpanStartUT,
                     launchNotBeforeUT: request.ReferenceUT,
-                    waitAtTargetSeconds: LongestWaitAtTarget(request, plan.TargetBody, roomToWaitAtTarget),
+                    waitAtTargetSeconds: WaitToKeepRoomFor(
+                        request, plan, launchSideCuts, first, even.SynodicPeriodSeconds, roomToWaitAtTarget, out _),
                     ground: new GroundLaunch(plan.LaunchBody, inputs.LaunchDaySeconds, OrbitDepartureTurn.IsLongDay(inputs)));
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
+                else if (!sched.MoonLaunch.Ground.LongDay
+                    && FliesMoreWindowsOnWholeDays(request, sched, keepFirstLeg, moonRefusal, roomToWaitAtTarget, launch))
+                    decline = "no-room";
                 else
                 {
                     LaterPieceSet pieces = LaunchPiecesOf(request.Committed, inputs, sched, plan);
@@ -56,6 +67,21 @@ namespace Parsek
                     + (decline == null ? "TIMED to its ground: " + sched.MoonLaunch.Describe()
                         : $"keeps whole days: reason={decline}" + (detail != null ? $" at={detail}" : string.Empty)));
             return decline == null ? sched : (ReaimWindowPlanner.ReaimWindowSchedule?)null;
+        }
+
+        // Asked only of a flight that the day costs a window; the unit is then worked out unseen on whole days.
+        private static bool FliesMoreWindowsOnWholeDays(
+            in LaunchPlanRequest request, in ReaimWindowPlanner.ReaimWindowSchedule byTheHour,
+            bool keepFirstLeg, string moonRefusal, bool roomToWaitAtTarget, LaunchPlan launch)
+        {
+            double window = byTheHour.SynodicPeriodSeconds;
+            if (byTheHour.CadenceSeconds <= (Math.Max(1.0, Math.Ceiling(request.Span / window - 1e-9)) + 0.5) * window)
+                return false;
+            LaunchPlan trial = launch.Copy();
+            trial.KeepsWholeDays = true;
+            using (ParsekLog.SuppressScope())
+                ApplyReaim(request, keepFirstLeg, moonRefusal, roomToWaitAtTarget, trial);
+            return trial.Reaim.HasValue && trial.CadenceSeconds < byTheHour.CadenceSeconds - 0.5 * window;
         }
 
         /// <summary>

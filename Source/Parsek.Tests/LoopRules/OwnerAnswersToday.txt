@@ -39,7 +39,7 @@ past-a-moon loop urlum-past-wal-kerbin: LeavingEdge=35902 EveryWindow=13
 planet-to-far-moon loop jool-bop-recorded: EveryWindow=3
 planet-to-far-moon loop jool-laythe-bop-recorded: EveryWindow=3
 planet-to-far-moon loop jool-laythe-recorded: EveryWindow=3
-planet-to-far-moon loop jool-pol-recorded: EveryWindow=4
+planet-to-far-moon loop jool-pol-recorded: EveryWindow=3
 planet-to-far-moon loop jool-tour-recorded: EveryWindow=3
 planet-to-far-moon loop jool-tylo-recorded: EveryWindow=3
 planet-to-far-moon loop jool-vall-recorded: EveryWindow=3

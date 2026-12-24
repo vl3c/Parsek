@@ -567,9 +567,9 @@ namespace Parsek.Reaim
         /// orbits from the recorded exit (the exact instant, no quantizing to the planet's day: nothing
         /// in the flight is fixed to the planet's ground). The first window is the first whose flown
         /// departure is at or after <paramref name="referenceUT"/>. The cadence is the smallest synodic
-        /// multiple with room for the recorded span and one moon orbit, so a launch that slides by its
-        /// offset never starts before the previous one has ended. <see cref="ReaimWindowPlanner.ReaimWindowSchedule.PhaseAnchorUT"/>
-        /// already carries the loiter cuts. Pure.
+        /// multiple with room for the recorded span, and for one moon orbit beside what is played of it, so a
+        /// launch that slides by its offset never starts before the previous one has ended.
+        /// <see cref="ReaimWindowPlanner.ReaimWindowSchedule.PhaseAnchorUT"/> already carries the loiter cuts. Pure.
         /// </summary>
         /// <param name="cutBeforeDepartureSeconds">All loiter-cut time before the planet departure.</param>
         /// <param name="cutAfterMoonExitSeconds">The part of it after the moon exit.</param>
@@ -606,8 +606,10 @@ namespace Parsek.Reaim
 
             double synodic = even.SynodicPeriodSeconds;
             double room = MoonLaunchTiming.SpreadOf(orbits, pad, ground) + Math.Max(0.0, waitAtTargetSeconds);
-            double cadence = Math.Max(1.0,
-                Math.Ceiling((spanEndUT - spanStartUT + room) / synodic - 1e-9)) * synodic;
+            // The day and the wait come on top of what a launch plays, and none plays the parking laps that are cut.
+            double span = spanEndUT - spanStartUT;
+            double cadence = Math.Max(1.0, Math.Ceiling(
+                Math.Max(span, span - cutBeforeDepartureSeconds + room) / synodic - 1e-9)) * synodic;
             // The departure the recorded moon exit leads to once the parking after it is cut.
             double baseDepartureUT = recordedDepartureUT - cutAfterMoonExitSeconds;
             double j = Math.Max(0.0, Math.Floor((referenceUT - orbits.SpreadSeconds - recordedDepartureUT) / synodic));
