@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 398
+bound = 397
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -349,7 +349,6 @@ keys = [
     "Parsek.Reaim.ReaimedPieceTrajectory::get_TurnDeg()",
     "Parsek.Reaim.TourLaunches::get_Item(int32)",
     "Parsek.Reaim.TourPath::TryGetTurnAt(float64,Parsek.TrajectoryMath/AxisTurn&)",
-    "Parsek.Reaim.TourSearch::get_Aimer()",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
     "Parsek.Recording::CapturePreReFlyAnchorTrajectory(string)",
     "Parsek.RecordingEndpointResolver::GetPreferredEndpointBodyName(Parsek.Recording)",
