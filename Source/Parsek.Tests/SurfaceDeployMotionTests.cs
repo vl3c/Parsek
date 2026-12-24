@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Parsek;
 using Parsek.TestCommands;
 using UnityEngine;
@@ -416,6 +417,35 @@ namespace Parsek.Tests
             PartStateSeeder.EmitPromotionStateEvents(live, new List<PromotionPartFacts> { fact },
                 new List<PartEvent>(), promoted, 50.0, 60.0, 100.0, "Recorder", v);
             Assert.Equal(-60f, Assert.Single(promoted).value);
+        }
+
+        // A ship that splits off with a flap open has no start snapshot and no deploy event yet: the
+        // snapshot its ghost spawns from says open, but not to which side (todo SPLIT-OFF-OPEN-FLAP-WRONG-SIDE).
+        [Theory]
+        [InlineData(false, 60f, true)]
+        // The start seeds already wrote the side, or there is none to write.
+        [InlineData(true, 60f, false)]
+        [InlineData(false, 0f, false)]
+        public void Promotion_OfASplitOffShip_WritesTheSideOfAnOpenSurface(bool recorded, float angle, bool written)
+        {
+            var fixedModule = ModPartModuleTests.Module<ModuleAeroSurface>("ModuleAeroSurface");
+            fixedModule.aeroDeployAngle = angle;
+            fixedModule.ctrlSurfaceRange = 60f;
+            fixedModule.deployInvert = true;
+            Vessel v = ModPartModuleTests.MakeVessel("brake", fixedModule);
+            uint pid = v.parts[0].persistentId;
+            var live = new PartTrackingSets();
+            live.deployedAeroSurfaceModules.Add(FlightRecorder.EncodeEngineKey(pid, 0));
+            var fact = new PromotionPartFacts { pid = pid, partName = "brake", aeroSurfaceIndex = 0 };
+            var events = new List<PartEvent>();
+            if (recorded)
+                events.Add(new PartEvent { ut = 50.0, partPersistentId = pid, eventType = PartEventType.DeployableExtended, value = -60f });
+
+            var emitted = new List<PartEvent>();
+            PartStateSeeder.EmitPromotionStateEvents(live, new List<PromotionPartFacts> { fact },
+                events, emitted, 50.0, 60.0, 100.0, "Recorder", v);
+            Assert.Equal(written ? new[] { -60f } : new float[0], emitted.Select(e => e.value));
+            Assert.All(emitted, e => Assert.Equal((PartEventType.DeployableExtended, 0), (e.eventType, e.moduleIndex)));
         }
 
         [Fact]

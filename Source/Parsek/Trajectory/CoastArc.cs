@@ -24,9 +24,27 @@ namespace Parsek
     internal delegate bool CoastArcBodyLookup(string bodyName, out CoastArcBody body);
 
     /// <summary>
-    /// The samples of one recorded section that may be drawn on their coast arc: an ExoBallistic
-    /// section's own body-fixed samples. The default value allows nothing, so a caller that does
-    /// not name a section keeps the straight line between samples.
+    /// What bends the path between two samples. The default is a coast: gravity, read at the pair.
+    /// Under thrust it is half the velocity change the two samples recorded, held in axes that turn
+    /// with the body (<see cref="CoastArc.TryReadBurnKick"/>), so a loop that turns the pair about
+    /// the pole turns it along.
+    /// </summary>
+    internal readonly struct CoastArcKick
+    {
+        internal readonly bool FromVelocities;
+        internal readonly Vector3d HalfVelocityChange;
+
+        internal CoastArcKick(Vector3d halfVelocityChange)
+        {
+            FromVelocities = true;
+            HalfVelocityChange = halfVelocityChange;
+        }
+    }
+
+    /// <summary>
+    /// The samples of one recorded section that may be drawn on their curve: an ExoBallistic or
+    /// ExoPropulsive section's own body-fixed samples. The default value allows nothing, so a caller
+    /// that does not name a section keeps the straight line between samples.
     /// </summary>
     internal readonly struct CoastArcScope
     {
@@ -34,17 +52,21 @@ namespace Parsek
         // from the list a caller interpolates: a flat point list can hold another section's
         // anchor-local metres at this section's first or last UT.
         internal readonly List<TrajectoryPoint> Samples;
+        /// <summary>The section burns: its pairs bend by their recorded velocities, not by gravity.</summary>
+        internal readonly bool Burns;
 
-        private CoastArcScope(List<TrajectoryPoint> samples)
+        private CoastArcScope(List<TrajectoryPoint> samples, bool burns)
         {
             Samples = samples;
+            Burns = burns;
         }
 
-        internal bool IsCoast => Samples != null;
+        internal bool HasCurve => Samples != null;
 
         internal static CoastArcScope ForSection(TrackSection section)
         {
-            if (section.environment != SegmentEnvironment.ExoBallistic)
+            bool burns = section.environment == SegmentEnvironment.ExoPropulsive;
+            if (!burns && section.environment != SegmentEnvironment.ExoBallistic)
                 return default(CoastArcScope);
             // A RELATIVE section's frames are anchor-local metres; only its body-fixed shadow
             // is a path around the body.
@@ -52,9 +74,9 @@ namespace Parsek
                 section.referenceFrame == ReferenceFrame.Absolute ? section.frames
                 : section.referenceFrame == ReferenceFrame.Relative ? section.bodyFixedFrames
                 : null;
-            return own == null || own.Count < 3
+            return own == null || own.Count < (burns ? 2 : 3)
                 ? default(CoastArcScope)
-                : new CoastArcScope(own);
+                : new CoastArcScope(own, burns);
         }
 
         /// <summary>
@@ -71,7 +93,7 @@ namespace Parsek
 
         internal bool Contains(TrajectoryPoint point)
         {
-            return IsCoast && point.ut >= Samples[0].ut - 1e-6
+            return HasCurve && point.ut >= Samples[0].ut - 1e-6
                 && point.ut <= Samples[Samples.Count - 1].ut + 1e-6;
         }
     }
@@ -86,6 +108,9 @@ namespace Parsek
     /// the two positions and the body's gravity, NOT from the recorded velocities: those are
     /// stored in the world axes of the moment they were recorded, and in the rotating or the
     /// inertial frame depending on altitude, so at playback they point somewhere else.
+    /// Under thrust gravity does not say how the path bends, and only the change between the two
+    /// recorded velocities does; they are turned into today's axes first, by the pair's own
+    /// positions (<see cref="TryReadBurnKick"/>).
     /// Both ends of the pair stay exactly on their samples, so a pair drawn on the arc next to a
     /// pair drawn straight leaves no step.
     /// </summary>
@@ -101,6 +126,12 @@ namespace Parsek
         internal const double MaxAccelerationDeviationFraction = 0.10;
         // A shorter neighbouring gap turns millimetres of sample noise into a large acceleration.
         internal const double MinNeighbourGapSeconds = 0.05;
+        /// <summary>
+        /// A burning pair is drawn on its curve only when its two recorded velocities, turned into
+        /// today's axes, average to the motion between its two positions within this fraction of the
+        /// velocity change. An engine that starts or stops inside the pair does not.
+        /// </summary>
+        internal const double MaxBurnVelocityMismatchFraction = 0.09;
 
         /// <summary>
         /// Acceleration of a free-falling body as seen from the rotating body: gravity, Coriolis
@@ -118,14 +149,15 @@ namespace Parsek
 
         /// <summary>
         /// Whether the pair (<paramref name="before"/>, <paramref name="after"/>) is drawn on its
-        /// arc: two neighbouring samples of <paramref name="scope"/>, one body, a dip of at least
+        /// arc, and by which <paramref name="kick"/>: in a section that burns, the one its velocities
+        /// give (<see cref="TryReadBurnKick"/>). In a coast, two neighbouring samples of <paramref name="scope"/>, one body, a dip of at least
         /// <see cref="MinSagMeters"/>, and the measured acceleration at each end that has a usable
         /// neighbour within <see cref="MaxAccelerationDeviationFraction"/> of gravity (at least one
         /// end must have one). <paramref name="a"/> / <paramref name="b"/> are the two samples'
         /// positions from <paramref name="worldPosition"/>. The answer depends on the samples
         /// alone, so it is the same for every UT inside the pair and for every reader. Pure.
         /// </summary>
-        internal static bool IsCoastPair(
+        internal static bool IsCurvedPair(
             CoastArcScope scope,
             int indexHint,
             TrajectoryPoint before,
@@ -134,8 +166,10 @@ namespace Parsek
             Vector3d b,
             in CoastArcBody body,
             Func<TrajectoryPoint, Vector3d> worldPosition,
+            out CoastArcKick kick,
             out string reason)
         {
+            kick = default(CoastArcKick);
             if (!scope.Contains(before) || !scope.Contains(after))
             {
                 reason = "not-a-coast-section";
@@ -146,6 +180,15 @@ namespace Parsek
             {
                 reason = "pair-invalid";
                 return false;
+            }
+            if (scope.Burns)
+            {
+                if (FindPairIndex(scope.Samples, indexHint, before, after) < 0)
+                {
+                    reason = "pair-not-in-section";
+                    return false;
+                }
+                return TryReadBurnKick(before.velocity, after.velocity, a, b, dt, body, out kick, out reason);
             }
             Vector3d expected = Acceleration(body, (a + b) * 0.5, (b - a) / dt);
             double expectedMagnitude = expected.magnitude;
@@ -190,17 +233,122 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The point of the arc through two world positions at fraction <paramref name="t"/>.
-        /// False keeps the caller's straight line. Pure.
+        /// Half the velocity change of a burning pair, over the surface and in the pair's own axes
+        /// (<see cref="TryGetPairAxes"/>). The recorder stores a velocity over the surface at low
+        /// altitude and an inertial one above, in world axes that have since turned about the pole
+        /// by an angle nobody stored; both readings are tried, the angle is the one that lays their
+        /// average along the motion between the two positions, and the reading that then misses that
+        /// motion least counts, when it does within <see cref="MaxBurnVelocityMismatchFraction"/>.
+        /// Pure.
+        /// </summary>
+        internal static bool TryReadBurnKick(Vector3 velocityBefore, Vector3 velocityAfter,
+            Vector3d a, Vector3d b, double dt, in CoastArcBody body, out CoastArcKick kick, out string reason)
+        {
+            kick = default(CoastArcKick);
+            Vector3d middle = (a + b) * 0.5 - body.Center;
+            if (!TryGetPairAxes(middle, body, out Vector3d outward, out Vector3d pole, out Vector3d east))
+            {
+                reason = "no-pair-axes";
+                return false;
+            }
+            Vector3d before = new Vector3d(velocityBefore.x, velocityBefore.y, velocityBefore.z);
+            Vector3d after = new Vector3d(velocityAfter.x, velocityAfter.y, velocityAfter.z);
+            Vector3d chord = (b - a) / dt;
+            Vector3d w = body.AngularVelocity;
+            Vector3d change = Vector3d.zero;
+            double mismatch = double.PositiveInfinity;
+            double turnedSpeed = 0.0;
+            for (int inertial = 0; inertial < 2; inertial++)
+            {
+                // Seen from the body, inertial axes turn back by the spin; the average stands midway.
+                double halfSpin = inertial == 0 ? 0.0 : w.magnitude * dt * 0.5;
+                Vector3d v0 = TurnAboutPole(before, pole, halfSpin);
+                Vector3d v1 = TurnAboutPole(after, pole, -halfSpin);
+                Vector3d mean = (v0 + v1) * 0.5;
+                Vector3d target = inertial == 0 ? chord : chord + Vector3d.Cross(w, middle);
+                double turn = Math.Atan2(Vector3d.Dot(target, east), Vector3d.Dot(target, outward))
+                    - Math.Atan2(Vector3d.Dot(mean, east), Vector3d.Dot(mean, outward));
+                double miss = (TurnAboutPole(mean, pole, turn) - target).magnitude;
+                if (!(miss < mismatch))
+                    continue;
+                mismatch = miss;
+                turnedSpeed = (mean - pole * Vector3d.Dot(mean, pole)).magnitude;
+                change = TurnAboutPole(v1 - v0, pole, turn);
+                if (inertial == 1)
+                    change -= Vector3d.Cross(w, b - a);
+            }
+            double changed = change.magnitude;
+            if (!(changed * dt * 0.125 >= MinSagMeters))
+            {
+                // Also the exit for a missing velocity and for a NaN anywhere above.
+                reason = "dip-below-threshold";
+                return false;
+            }
+            // The angle is read off the speed across the pole, which has to carry it.
+            if (!(turnedSpeed >= changed))
+            {
+                reason = "too-slow-to-read-the-turn";
+                return false;
+            }
+            if (!(mismatch <= changed * MaxBurnVelocityMismatchFraction))
+            {
+                reason = "velocities-do-not-fit-the-positions";
+                return false;
+            }
+            change *= 0.5;
+            kick = new CoastArcKick(new Vector3d(
+                Vector3d.Dot(change, outward), Vector3d.Dot(change, pole), Vector3d.Dot(change, east)));
+            reason = "burn";
+            return true;
+        }
+
+        // Axes that turn with a pair when the pair is turned about the pole: away from the pole,
+        // along it, and the third.
+        private static bool TryGetPairAxes(Vector3d fromCenter, in CoastArcBody body,
+            out Vector3d outward, out Vector3d pole, out Vector3d east)
+        {
+            outward = east = Vector3d.zero;
+            double spin = body.AngularVelocity.magnitude;
+            pole = body.AngularVelocity / spin;
+            if (!(spin > 0.0))
+                return false;
+            outward = fromCenter - pole * Vector3d.Dot(fromCenter, pole);
+            double distance = outward.magnitude;
+            if (!(distance > fromCenter.magnitude * 1e-3))
+                return false;
+            outward /= distance;
+            east = Vector3d.Cross(pole, outward);
+            return true;
+        }
+
+        private static Vector3d TurnAboutPole(Vector3d v, Vector3d pole, double angle)
+        {
+            double cos = Math.Cos(angle);
+            return v * cos + Vector3d.Cross(pole, v) * Math.Sin(angle)
+                + pole * (Vector3d.Dot(pole, v) * (1.0 - cos));
+        }
+
+        /// <summary>
+        /// The point of the arc through two world positions at fraction <paramref name="t"/>, bent by
+        /// the <paramref name="kick"/> of <see cref="IsCurvedPair"/>. False keeps the caller's straight
+        /// line. Pure.
         /// </summary>
         internal static bool TryEvaluate(Vector3d posBefore, Vector3d posAfter, double dt, float t,
-            in CoastArcBody body, out Vector3d position)
+            in CoastArcBody body, in CoastArcKick kick, out Vector3d position)
         {
             position = Vector3d.zero;
             if (!(dt > 1e-6))
                 return false;
             Vector3d chordVelocity = (posAfter - posBefore) / dt;
-            Vector3d halfKick = Acceleration(body, (posBefore + posAfter) * 0.5, chordVelocity) * (0.5 * dt);
+            Vector3d halfKick;
+            if (!kick.FromVelocities)
+                halfKick = Acceleration(body, (posBefore + posAfter) * 0.5, chordVelocity) * (0.5 * dt);
+            else if (TryGetPairAxes((posBefore + posAfter) * 0.5 - body.Center, body,
+                out Vector3d outward, out Vector3d pole, out Vector3d east))
+                halfKick = outward * kick.HalfVelocityChange.x + pole * kick.HalfVelocityChange.y
+                    + east * kick.HalfVelocityChange.z;
+            else
+                return false;
             // The bow of the Hermite built from these two velocities is 4 t (1 - t) of the dip,
             // so a deviation over the dip can only be a broken input.
             double dip = halfKick.magnitude * dt * 0.25;
