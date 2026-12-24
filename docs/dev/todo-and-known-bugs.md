@@ -490,7 +490,7 @@ The start, rails-span and promotion events carry the signed deploy angle of an o
 
 ## FLIGHTS-OWED-BY-FINISHED-FIXES: finished fixes the game has not shown yet [FILED 2026-12-23 from the todo close-out; test flights only, low]
 
-Each fix below is on main with unit tests, and no flight log of the 2,159 runs archived 2026-12-10 to 2026-12-23 shows it at work. None is known to be broken. The full entries are in `done/todo-and-known-bugs-v13.md` under the same ids. When a lane, or a player's log, shows the line, delete the row; a flight that contradicts one files a new entry.
+Each fix below is on main with unit tests, and no flight log archived 2026-12-10 to 2026-12-24 shows it at work (the last three days read again on 2026-12-24). None is known to be broken. The full entries are in `done/todo-and-known-bugs-v13.md` under the same ids. When a lane, or a player's log, shows the line, delete the row; a flight that contradicts one files a new entry.
 
 | Fix | What to fly | Proof in KSP.log |
 | --- | --- | --- |
@@ -503,7 +503,7 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 | ABANDONED-STAGE-REALCHUTE-LOADED | a flight by hand on the RealChute install (`modded-realchute`): a stage left loaded under its open canopy; no committed ship carries a RealChute part | `RealChute read: ... source=loaded-reflection`, the stage is judged as under chutes |
 | ROUTE-LONG-LAST-STAY-CUTS-HOP | a route whose last stay is longer than the hop to it; needs a recorded flight of that shape | both stops deliver in one run |
 | REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK | a landing at Dres, Moho or Eeloo whose capture burn is low, under 120 s and ends as the orbit closes, then more than two laps; looped | the two lines its entry names, the ship on its orbit through both burns |
-| LOOPED-DOCK-LIVE-STATION | LSD-1 again (7 min; it now dumps the map just before and after its dock) and LSD-2 again (11 min) | `protoGhosts=0 ... markersDrawn=0` right after the dock, the icon on the station in the picture before it; LSD-2 reads `speedFrom=SectionSamples` (LSD-0 read it once on the same recording, `2026-12-12_2322`) |
+| LOOPED-DOCK-LIVE-STATION | LSD-1 again (7 min; it now dumps the map just before and after its dock). LSD-2 is done: `speedFrom=SectionSamples` in `2026-12-22_2249` | `protoGhosts=0 ... markersDrawn=0` right after the dock, the icon on the station in the picture before it |
 
 ---
 
@@ -528,12 +528,12 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 
 ---
 
-## LANE-REVIEW-LEFTOVERS: small items the 2026-12-22 lane review left [FILED 2026-12-23; test lanes, low]
+## LANE-REVIEW-LEFTOVERS: small items the 2026-12-22 lane review left [FILED 2026-12-23; OPEN: six report-only save blocks; test lanes, low]
 
-- `windows=13` has not been seen in flight by GUI-9 and 10 (last green at 12, 9 to 12 December); the other census lanes are green on it since 22 December (GUI-2, 3, 5, 7, 8, 12, 15, 17, 18, 19 and 21 on 2026-12-24). MRW-6 last flew 2026-12-15, green. Read them off the next run that has them; no flight of their own is needed.
-- 15 report-only save blocks have a single green reading: arm them after a second one (`docs/dev/research/lane-review-2026-12-22.md`).
-- The results archive has small gaps, so "latest run" read from `index.jsonl` can miss a flight: about 35 `.<runId>.archive-tmp` folders since 5 December are copies whose last step, the rename, Windows refused ("Access is denied"). `run.py` now tries that six times (`_replace_dir_patiently`); `archive_results.py --from <results>` copies an older run in. Provisional shared-boot runs are left out of the index on purpose.
-- The next saving: 94 pure batch lanes on 15 shared hosts, about 63 s of boot and quit each (section 1.3). `run.py --shared-boot` is built and off by default; a wider flight comes before any tier uses it.
+- Done 2026-12-24: the census lanes GUI-9 (`2026-12-24_1208`) and GUI-10 (`2026-12-24_1211`) are green at `windows=13` and MRW-6 is green (`2026-12-24_1157`); 23 save blocks of 17 lanes gate now, each off two matching green runs named in its spec.
+- Left, report-only: DBR-1, LFH-1 and PHC-0 have one green reading each; the structure blocks of ASR-3, ASR-4 and ASR-8 were last read before split rule 4. Compare `observed` in the next green result with the block, then set `gating = true` and add the lane to `ARMED_ALLOWLIST`. No flight of their own is needed.
+- The results archive misses some flights: about 35 `.<runId>.archive-tmp` folders since 5 December are copies whose rename Windows refused. `run.py` now tries six times; `archive_results.py --from <results>` copies an older run in.
+- Boot sharing between batch lanes is HARNESS-LANE-BOOT-COST.
 
 ---
 
@@ -599,20 +599,15 @@ Texts, small: S2-G6, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S
 
 Closed 2026-12-23, the reasons and tests are in `done/todo-and-known-bugs-v13.md` under this id: PAT-2, PAT-5, SCN-5, GPE1-4, GPE2-3, MAP1-6, MAP2-5 and GAP4-1 fixed (PAT-5: `S0.14` drives that switch and must stay green); LED2-5, LED2-6, REC1-2, SCN-4, RWD2-5, GPE2-4, REC2-7, PERF-8, REC1-3, FLT-5, GUI-7 and PERF-4 not worth it.
 
+Closed 2026-12-24: GPE1-7 (the loop-anchor walk of a debris ghost allocates nothing per frame) and GUI-14 (a typed loop period no longer lands on another recording when the rows move) fixed; the eight route findings LOG1-1 to LOG1-4 and LOG2-1 to LOG2-4 fixed by the supply route PRs, each with its own archived entry; SCN-2 (a throw in an in-session load skips the restore loop) not worth it, no input that throws there is known; REC1-5 seen in the game (`Recording started on rails on the surface (sit=LANDED)` right after a save was loaded, QL-4 `2026-12-24_1213`).
+
 Small items, listed only here ("once" = read once, not checked again):
 
-- Recording and saving
-  - SCN-2: a throw in an in-session load skips the restore loop.
-- Ghosts, map and Tracking Station
-  - Log noise and garbage (once): GPE1-7.
-- Career, rewind and routes
-
-  - The eight route findings LOG1-1 to LOG1-4 and LOG2-1 to LOG2-4 are filed by the supply route PRs that fix them.
 - Left by small items that are fixed and archived
   - Engine burns across a recording seam (GAP3-1): split rule 4's `EngineFirings` keeps its unstable sort, which is frozen; it waits for a rule version 5.
-  - Flights owed: FLT-2 (F5 while a kerbal holds a part, F9; `Held part: released` with `reason=quickload-resume`); REC1-5 (F9 a landed lander on the Mun while recording; `Recording started on rails on the surface`); REC2-3 (a collision in which both ships shed pieces; `piece already recorded by the same separation` or `came off another vessel`); REC2-5 (crash a background ship near you; `small crash fragment not recorded`); REC2-6 (undock a background ship from EVA and watch the replay); SCN-1 (Rewind-to-Launch with a claimed station, then a Re-Fly; `Rewind-save copies dropped`, ghost `from=despawn`); PAT-4 (Space Center on a save whose looped craft uses only a part the install lacks; one `its build made no ghost` line); GPE2-5 (a lane with a test-only hook that makes one recording throw; the others still spawn).
+  - Flights owed: FLT-2 (F5 while a kerbal holds a part, F9; `Held part: released` with `reason=quickload-resume`); REC2-3 (a collision in which both ships shed pieces; `piece already recorded by the same separation` or `came off another vessel`); REC2-5 (crash a background ship near you; `small crash fragment not recorded`); REC2-6 (undock a background ship from EVA and watch the replay); SCN-1 (Rewind-to-Launch with a claimed station, then a Re-Fly, ghost `from=despawn`; `Rewind-save copies dropped` itself was seen on cold loads, MRW-21 `2026-12-23_0158`); PAT-4 (Space Center on a save whose looped craft uses only a part the install lacks; one `its build made no ghost` line); GPE2-5 (a lane with a test-only hook that makes one recording throw; the others still spawn).
 - Windows and upkeep
-  - GUI-14 (once): leftovers.
+  - From GUI-14: the 26 px period field of a looped mission needs a look in the game; `RecordingsTableUI.ScrollToRecording` has only test callers and goes with the dead code.
   - ARC-3 (once): the old flight preview can never start; see DEAD-CODE-TEST-ONLY-METHODS-PARKED. ARC-4 (once): this file and `autotest-status.md` need a scripted rotation. Refactors: `findings/ARC.md`.
 
 ---
@@ -1017,10 +1012,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## PROFILE-SECTION-EDGE-UNKNOWN-ORBIT: a Mission Profile section starts late when the burn that opens it is followed by another burn before any time warp [OPEN: CS-7 owes one flight]
+## ~~PROFILE-SECTION-EDGE-UNKNOWN-ORBIT~~: a Mission Profile section starts late when the burn that opens it is followed by another burn before any time warp [DONE 2026-12-24]
 
-- All code is built, and B13, B46, BDOCK-1, B14, B11, B5, B6, B15, V3C, RF-21 and B7 (`2026-12-13_1116`) are green on it.
-- CS-6 flew green 2026-12-22, CS-5 (`2026-12-24_0041`) and KSS-1 (`2026-12-24_0057`) on 2026-12-24. Left: fly CS-7 (window 49-55, longhaul, about 2 hours) on stock-tree; no code first. A red is most likely a count pin to measure again. The same flight is owed for the 2026-12-22 parachute and warp-step changes.
+- The last owed flight, CS-7, is green (`2026-12-23_0350`, attempt 2, on `f2adafa6f`, which has the split rule 4 and the 2026-12-22 parachute and warp-step changes).
+
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1032,10 +1027,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ABANDONED-STAGE-MANY-BOOSTERS-COST: the cost of many abandoned boosters at once is not measured in the game [FILED 2026-11-18 (review edge case "Many staged boosters"); OPEN: one log search on the PC, no flight]
+## ~~ABANDONED-STAGE-MANY-BOOSTERS-COST~~: the cost of many abandoned boosters at once was not measured in the game [FILED 2026-11-18 (review edge case "Many staged boosters"); MEASURED and FIXED 2026-12-24 (1.0.6)]
 
-- Measured headless 2026-12-24 (mono, Kerbin and the Mun, terrain answered at once): one tail guess costs 0.05 ms for a booster that falls back (33 to 39 terrain lookups) and 1.1 ms for one whose orbit dips low enough for the peaks scan (721 lookups). Ten falling boosters are 0.5 ms every 5 s plus the terrain lookups.
-- The game already logs the real number: `scene-exit finalization applied to '<rec>' (... elapsedMs=<ms>)` times the same guess, terrain included, for each vessel at every scene exit. Left: read those values from the archived logs (`zgrep -ho "scene-exit finalization applied.*elapsedMs=[0-9.]*" automation/results-archive/*/KSP.log.gz`). Close this when a booster costs under 2 ms; else spread the refreshes over several frames.
+- Measured in the game (102 scene exits archived since 2026-12-20): one guess takes 4.9 ms at the median, 11.9 ms at p95, 30.7 ms at most. Headless it was 0.05 to 1.1 ms; the rest is the live vessel, the terrain and the first call of a session.
+- Boosters dropped together came due on the same frame every 5 s, so eight of them could cost 40 ms at once. A periodic refresh now waits for the next physics step when its step already carried one (`RecordingFinalizationCacheProducer.PeriodicRefreshWaitsForNextStep`); a changed situation, body, atmosphere or thrust is never delayed.
 
 ---
 
@@ -1062,9 +1057,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby entered Ike's SOI and lost its first attempt [OPEN: two or three more nightly results]
+## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby entered Ike's SOI and lost its first attempt [OPEN: one or two more green flights]
 
-- Re-aimed to 10,000 km on 2026-12-13 and green on attempt 1 (`2026-12-13_1116`), one reading so far. Not a Parsek defect. Left: read the next two or three nightly results, then archive.
+- Re-aimed to 10,000 km on 2026-12-13 and green on attempt 1 (`2026-12-13_1116`), one reading so far (archive read 2026-12-24). Not a Parsek defect. Left: one or two more flights of B7 (about 14 minutes), then archive.
+
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1088,72 +1084,37 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: a fix and its lane, one owed flight]
+## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: one lane to build, one owed flight; the bug FIXED 2026-12-24 (1.0.6)]
 
-- Resume a real spawn, commit, dock a second launch, rewind, expect one ship: a lane would be red today, because two places compare launch ids without the spawn link (read 2026-12-24, both shown by a scratch xUnit). `TreeCommitService.IsDockMergeAbsorbedLeaf` then does not mark the resumed recording superseded by the dock, and `ClaimedVesselHoldGhost.CoveredByRecording` draws a hold ghost beside the recording's own. Fix: `GuidsConclusivelyDifferAllowingLinks` at both. Then the lane (CI-14, stock-minimal, about 8 minutes): `eva2-lko-crewed`, a preset like `chain-tip-dock`'s target as the root of its own tree, CI-9's dock, one spawn of the docked stack, `covered-by-recording-node` for `chain:<pid>`.
-- Routes: RVR-24 runs the cell that skips in RVR-1, H35, H38, H39, H40, H73, H76 and H78 since 2026-12-24. Owed: one flight (nightly, about 2 minutes) with `PASSED: LogisticsRouteProducerRuntimeTests.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof`.
+- Resume a real spawn, commit, dock a second launch, rewind: the ship could stand twice or show a second ghost, because four places compared launch ids without the spawn link (`TreeCommitService.IsDockMergeAbsorbedLeaf`, `ShouldMarkSupersededTerminalSpawn`, `ClaimedVesselHoldGhost.CoveredByRecording`, `ParsekFlightSpawnHost.IsChainOwnRecording`). All use `GuidsConclusivelyDifferAllowingLinks` now; `DockIntoResumedSpawnLinkTests` holds each with its unlinked mirror.
+- Left, to build: lane CI-14 (stock-minimal, about 8 minutes) on `eva2-lko-crewed`: a preset like `chain-tip-dock`'s target as the root of its own tree, CI-9's dock, a rewind, then one spawn of the docked stack and `covered-by-recording-node` for `chain:<pid>`.
+- Routes: RVR-24 runs the cell that skips in RVR-1, H35, H38, H39, H40, H73, H76 and H78. Owed: one flight (nightly, about 2 minutes) with `PASSED: LogisticsRouteProducerRuntimeTests.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof`.
 
-Full history: `done/todo-and-known-bugs-v13.md`.
-
----
-
-## TEST-GAP-AUDIT-2026-10-31-RESIDUE: what the 2026-10-31 test gap audit still leaves open [OPEN: only its route lanes]
-
-- Everything outside the routes is built or closed. The two rows left ask for route lanes and belong to ROUTES-FINISH-1-0-6; archive this entry with them.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER: supply routes are tested almost only in isolation [FILED 2026-10-06 from the integration-coverage research, branch `ccr-77f23eb2-dbqh6i`. OPEN; test program]
+## ~~TEST-GAP-AUDIT-2026-10-31-RESIDUE~~: what the 2026-10-31 test gap audit still left open [CLOSED 2026-12-24]
 
-Research: `docs/dev/research/integration-coverage-gaps-2026-10-06.md`. Of the 54 specs that
-drive `RouteCommand`, none also drives a real Re-Fly, real warp, Real Spawn Control,
-`MissionConfig` or a KSC action; every live dispatch is a Kerbin surface rover after a seam
-`TimeJump`; no inter-body or moon route has dispatched live; the ledger oracle is never run on
-a route or a rewind lane. The code read behind the research found the five defects filed
-below, all in that untested space.
+- Everything outside the routes is built or closed. The two rows left ask for route lanes and are held by ROUTES-FINISH-1-0-6.
 
-Fix: the phased program in the research doc - Phase A headless red tests for the confirmed
-defects, then the harness capabilities (route-aware ledger oracle that survives a rewind, a
-mid-run route read-back, career route fixtures with a rewind handle, a dispatchable moon
-route), then the IR-1..IR-11 pair lanes and the IC-1..IC-4 campaign lanes.
 
-Progress: Phase A rows A2 (ROUTE-ENDPOINT-CHAIN-GHOST-PROXIMITY-REBIND) and A5
-(ROUTE-DELIVERY-INTO-DOCKED-VISITOR) landed with their fixes on `fix-route-endpoint-writes`.
-
-Checked 2026-11-06 (branch `routecons`): `H58-route-rewind-to-launch` is NOT IR-7. It rewinds a
-tree the lane records itself (`InvokeRewindToLaunch tree=latest`), never the route's backing tree
-`73e50f1e`, which has no rewind save (C4, ROUTE-REWIND-TO-LAUNCH-UNREACHABLE-ON-COMMITTED-FIXTURES).
-IR-9 is not reachable either: no seam verb docks two vessels, and no committed route host has a
-visitor docked at a route endpoint. [Superseded 2026-11-07: `DriveVessel untilDocked=true` docks
-two landed vessels, and both lanes are authored inside `MINE-4-rover-docked-origin-route-rewind`
-(branch `claude/project-thread-1ckuhv`, LIVE-PROVEN `2026-11-07_1209`) on the scripted `miner-rover-relay`: the lane
-records the route's tree itself, so IR-7 rewinds to its own launch quicksave, and IR-9's visitor is
-the miner docked back to the route's silo. The harvest described next is no longer needed.] It needs a harvested fixture: a route host (sealed, route
-candidate) whose destination has a SECOND vessel, not a route transport, hard-docked to it at
-save time, with known fill on both, so a lane can create the route, deliver, and read the visitor
-unchanged and the endpoint's own parts credited. Docking a visitor rover onto `rover-route-recorded`'s
-`rover fuel 0` (its one `dockingPort2`, `Ready` at save time) by hand and harvesting is the shortest path.
+Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH: no moon or inter-body route has ever dispatched live [FILED 2026-10-06 for the logistics integration program (C5), branch `ccr-77f23eb2-dbqh6i`. OPEN, fixture / lanes]
+## ~~INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER~~: supply routes were tested almost only in isolation [FILED 2026-10-06 from the integration-coverage research; CLOSED 2026-12-24, the rest is on the roadmap]
 
-Every live dispatch is a Kerbin surface rover. `interbody-route-recorded` (sandbox, UT 87.6M)
-carries a Paused KSC -> Mun route (transit 85,354 s) and an Active KSC -> Duna re-aim route
-(transit 8.53 Ms) but they are only rendered (B32, V26M, V26T) or photographed (GUI-3, GUI-25).
-No fixture has a route at Minmus, Ike or a Jool moon, and there is no career inter-body route.
+- Research: `docs/dev/research/integration-coverage-gaps-2026-10-06.md`. Flown green: IR-1, IR-2, IR-3, IR-5, IR-6, IR-6T, IR-6b and IR-12 to IR-18; IR-7 and IR-9 inside MINE-4, IR-10 inside H60. IR-11 was dropped.
+- Never built, listed in `autotest-roadmap.md` and `supply-routes-index.md`: IR-8 (needs a surface base with a neighbour within 500 m) and the campaign lanes IC-1 to IC-4.
 
-Fix: lane IR-5 first, AUTHORED 2026-10-16 as `IR-5-mun-route-dispatch-delivery` (branch
-`claude/lanes-rc6-ql6-ir5-nh7w10`), LIVE-PROVEN `2026-10-16_0652` PASS attempt 1: the Mun station
-took LiquidFuel 281.959 and Oxidizer 344.617 on the unloaded path and the route paused
-`delivered-then-paused`. Reading before the flight: send-once does not
-rebase the loop clock, so the first tick after it owes a long-past dock crossing and fires cycle-0
-at once (no day-long jump is needed); the Mun station has less room than the manifest, so the lane
-lowers its two tanks with the new `[[fixture.liveState]] partResources` form (the per-vessel form
-refuses a multi-tank vessel by design). Then harvest a Minmus depot route and a Duna or Ike station route, and a career twin of
-the inter-body fixture, for IC-1 / IC-3.
+---
+
+## ~~FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH~~: no moon or inter-body route had ever dispatched live [FILED 2026-10-06 for the logistics integration program (C5); DONE 2026-12-24]
+
+- Routes to the Mun (IR-5, last green `2026-12-24_1326`) and IR-16, IR-17 (`2026-12-24_1321`) and IR-18 dispatch and deliver live.
+- Optional, not planned: a career twin of the inter-body save, item B7 of ROUTES-FINISH-1-0-6.
 
 ---
 
@@ -1216,45 +1177,30 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## M-A7-RENDER-COMPOSITION-PHASES-3-AND-4: what the render-composition manifest still owes [OPEN: two items]
+## ~~M-A7-RENDER-COMPOSITION-PHASES-3-AND-4~~: what the render-composition manifest still owed [CLOSED 2026-12-24, both questions answered]
 
-- Tolerances: V25M allows nothing since 2026-12-24 (six archived flights from `2026-12-22_1106` on read zero of all three tokens). V24W allows only `loop-seam-teleport` (1 per flight): its icon-teleport 2 and icon-off-orbit 2 were GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN (`2026-12-24_0708` raises neither). V16T allows nothing either since that day. Left: find out what raises V24W's one, or bound it.
-- Dwells with a time jump: the number is fixed (2026-12-22, `jumpUtStep` apart from `maxUtStep`), but RC-COVER, RC-HOLD and RC-CUT still judge such a dwell at the width of the jump, so they pass almost anything there. Left: replay the archived manifests of the armed jump lanes (V8, V14M, V25M) on the PC with the frame step alone, then tighten the rule if they stay green.
+- Tolerances: V24W's one `loop-seam-teleport` is the looped Duna landing's jump of about 42,447 km at the edge of Duna's space (the log says `orbit-arrival turn not eligible reason=landing`). When the landing no longer jumps there, take the token out of V24W; its spec says so.
+- Dwells with a time jump: 18 archived manifests of the jump lanes were replayed with the frame step alone. V24W turns red (6,390 s of a 35,444 s hold drawn, the rest jumped over) and so does one V6M flight (0.04 s), both correct flights. The rule keeps the width of the jump.
 
-Full history: `done/todo-and-known-bugs-v13.md`.
-
----
-
-## TODO - Missions feature completion milestones [OPEN: one lane, and one row owned by the loop solver]
-
-- Several satellites released at once: lane SAT-1 is written (stock-minimal, about 5 minutes) and owes its first flight. Proof: 5 recordings on one stage press, `MISSIONMARK label=sat1-spawned-count-5-true-true-true-true-true-end`, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5`, and four `Ghost: Kerbal X Probe` map vessels in the loop.
-- A loop of a mission that STARTS on a moon's surface is unit tested and not flown; it belongs to the loop solver work (moon launches).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## Post-cutover map/TS render backlog (next version)
+## TODO - Missions feature completion milestones [OPEN: one lane owes its flight]
 
-The map/TS render cutover is COMPLETE (see the DONE entry above): the modular Director pipeline is the single render path; this file has no open map/TS render bugs (the render entries above are all RESOLVED/CLOSED). This is the consolidated list of what remains in this area for a future version. NOTHING here blocks the current release.
+- Several satellites released at once: lane SAT-1 (stock-minimal, about 5 minutes) owes its first flight. Proof: 5 recordings on one stage press, `MISSIONMARK label=sat1-spawned-count-5-true-true-true-true-true-end`, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5`, and four `Ghost: Kerbal X Probe` map vessels in the loop.
+- Loops that start on a moon's surface are flown and green (FFL-7 `2026-12-24_1110` and others).
 
-**1. Re-aim destination phase-lock for looped INTERPLANETARY missions (the one substantial piece).** ~~Re-aim aligns the launch body but not the destination's moons~~ Re-stated 2026-11-07 against the code: the destination ROTATION hold ("Duna One", PR #1030), the destination loiter re-timer (M-MIS-2 P4), the station holds (M-MIS-4) and the 2+-moon configuration hold (M-MIS-6, built, waiting on the looped Jool playtest) all ship; the lone-moon arrival (one moon, no planet landing) is LOOP-LONE-MOON-ARRIVAL-NOT-ALIGNED below (fixed). What remains: atmo-direct entry (no captured destination orbit, classifier-declined), a landing on the planet PLUS a non-tidally-locked moon (the rotation hold aligns the landing and the moon still drifts), the heliocentric-parking departure (F2 path) shifting the planet-bodied capture conics by `captureShift` while moon-bodied segments keep their recorded times, and moon-to-moon loops (MOON-TO-MOON-LOOP-NOT-RETIMED below). WARNING: this sits on the re-aim seam, a known high-cost area - build the failing test and measure before any knob math, and treat "the faithful render is good enough" as a valid outcome (do not stack speculative fixes on a working baseline).
 
-**2. Robustness / needs-in-game confirms (deferred during the cutover, non-blocking).**
-- Tracer second cut: the decision-side inc/LAN/argPe-vs-transform reconciliation layer (the reconciler core exists; see the "In progress ... tracer SECOND CUT" entry at the top of this file).
-- Sec 15.1 proto re-seed latency and Sec 15.2 per-scene patched-conic divergence (deferred, need in-game characterization; details in `docs/dev/done/plans/maprender-rewrite-status.md`).
-- Phase 7b make-before-break swap-settle: the proto-vessel swap timing on scene/treatment swaps (a brief reseed window, ~0.5s).
-- Tracking-Station render-delay confirm: the 1-2s TS proto-vessel gap fix (the same-body intra-block carry) is believed working; wants a TS playtest to confirm.
+Full history: `done/todo-and-known-bugs-v13.md`.
 
-**3. Minor polish (low value, all currently suppressed or sub-visual).**
-- icon-off-orbit residual ~1-3 deg on looped re-aim (the core ~96.5 deg bug is fixed; this is the leftover).
-- no-fresh-seed create-frame transient: 1 frame, the proto is suppressed that frame so it is invisible; the fix touches the re-aim seam, so it was skipped during the closeout.
-- polyline-orbit-overlap grace transient: the OrbitLineGrace debounce, cosmetic.
-- cosmetic test-name cleanup: a couple of in-game test methods still read "...LiveGate..." after the `mapRenderDirectorDrive` gate was dropped.
+---
 
-**4. Architectural / cleanliness (nice-to-have, not needed for function).**
-- Modularize the no-conic fallback as a proper Director "fallback treatment" instead of the kept patch-level path in `GhostOrbitLinePatch` (the icon floor + `ghostsWithSuppressedIcon` + `IsIconSuppressed`). The current kept fallback is correct and working; this is purity, not function.
-- Standalone ghost-mod readiness for the render side (the `IPlaybackTrajectory` boundary).
+## ~~Post-cutover map/TS render backlog~~ [CLOSED 2026-12-24]
+
+- Its one large piece, the arrival of looped flights between planets, was built with the loop work of December 2026 (`docs/dev/route-and-loop-rules.md`); what is left there has its own entries.
+- The rest was optional or below what a player sees, with no report since the cutover: the tracer's second cut, the proto swap gap, a one-frame create transient that is hidden, the debounce overlap, two test names, and the no-conic fallback as its own treatment. File a new entry when one of them is seen.
 
 ---
 

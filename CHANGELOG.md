@@ -646,6 +646,8 @@ Not released yet.
 
 ### Performance
 
+- **Many stages dropped at once no longer do their crash guesses on the same frame,** which could
+  cost a short hitch every few seconds while they fell. (ABANDONED-STAGE-MANY-BOOSTERS-COST)
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 - **Flight runs faster in a big career with flights stored in many pieces.**
@@ -722,6 +724,8 @@ Not released yet.
   and rows with nothing under them have no fold triangle. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
 - **Clicking inside a name or number you are editing no longer closes the field,** and opening a
   loop period no longer changes its value. (EDIT-FIELD-CLICK-AWAY)
+- **A loop period you are typing in the Recordings tab no longer lands on another recording** when
+  the list changes meanwhile. (PROJECT-REVIEW-2026-12-22)
 - **The Timeline's Last Day, 7d, 30d and This Year keep Space Center actions** made after your last
   flight, and a flight clicked in Kerbals is found and shown. (TIMELINE-ROWS-NOT-FOUND)
 - **A kerbal who died outside a recorded flight shows as Lost in the Kerbals window,** no longer

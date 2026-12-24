@@ -14288,7 +14288,24 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
                        "VN-7-preupgrade-spawn-backfill-rewind.toml",
                        "VN-8-control-part-leaves-staging.toml",
                        "VN-9-refly-rename-retry.toml",
-                       "WRC-1-watch-row-change-overlap-loop.toml"}
+                       "WRC-1-watch-row-change-overlap-loop.toml",
+                       # Armed 2026-12-24 on the second matching reading (todo LANE-REVIEW-LEFTOVERS);
+                       # each block names its two runs.
+                       "ASR-8b-immediate-exit-keeps-rewind-point.toml",
+                       "EVA-19-scene-exit-eva-kerbal-kept.toml",
+                       "LSD-5-route-start-station-moved.toml",
+                       "MINE-16-rover-mining-start-trim.toml",
+                       "RDK-0-redock-transfer-record.toml",
+                       "RDK-1-redock-route-net-delivery.toml",
+                       "RDK-2-redock-bounce-route-offered.toml",
+                       "RS-2-route-rewind-respawned-depot-runway-rover.toml",
+                       "RSQ-5-rescue-pod-held-until-pickup.toml",
+                       "SPL-1-ghost-splash-mallard.toml",
+                       "SWL-2-saved-by-105-crewed-ship-link-left.toml",
+                       "AIR-3-plane-drone-midair-collision.toml",
+                       "BDOCK-1-station-interceptor.toml",
+                       "LSD-6-route-destination-lock.toml",
+                       "RVR-23-route-proof-survives-cold-load.toml"}
 
     def test_no_committed_spec_arms_gating(self):
         armed = []
