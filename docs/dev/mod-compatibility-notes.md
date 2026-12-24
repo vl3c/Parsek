@@ -149,7 +149,7 @@ the part, turns off its colliders and renderers. Not checked on a modded install
 ## CustomBarnKit
 CustomBarnKit modifies facility upgrade costs and tier counts. Parsek's FacilitiesModule stores facility levels as integers from KSP's normalized values. The dynamic slot limit mapping in LedgerOrchestrator assumes stock 3-tier progression (levels 0/1/2). CustomBarnKit compatibility requires verifying that the normalized-to-integer level conversion still produces correct values with non-standard tier counts.
 
-**Status:** Untested. The conversion formula `(int)Math.Round(valueAfter * 2)` may produce incorrect levels with CustomBarnKit's modified tier structure.
+**Status:** Not tried in game. Guarded since 1.0.6 (2026-12-22): on a building without three levels a recalculation never undoes a paid level (`FacilityStatePatcher`). Left: a level bought later on the timeline does not come back by itself after a rewind on such a building.
 
 ## Strategia
 Strategia completely replaces the stock strategy system. StrategiesModule tracks strategy activate/deactivate actions and applies contract reward transforms. If Strategia uses different strategy IDs or transform mechanics, the module may produce incorrect results.
