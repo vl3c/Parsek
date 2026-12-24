@@ -194,7 +194,7 @@ namespace Parsek
                 string laterPieceTransferRecordingId = null,
                 IReadOnlyList<OrbitSegment> laterPieceTransferSegments = null,
                 double launchCutShiftEndUT = double.NaN,
-                Func<double, LaunchSideTurn> launchSideTurnOf = null,
+                Func<Parsek.Reaim.MoonWindowTurn, LaunchSideTurn> launchSideTurnOf = null,
                 Func<long, LaunchSideTurn> arrivalOrbitTurnOf = null,
                 Func<long, LaunchSideTurn> launchOrbitTurnOf = null,
                 int[] launchSideMemberIndices = null,
@@ -264,6 +264,23 @@ namespace Parsek
                 (Launches as SteppedLaunches)?.Bind(this);
             }
 
+            private LoopUnit(in LoopUnit from, LoopStationApproachPlan stationApproach, uint[] stationsAsRecorded)
+            {
+                this = from;
+                StationApproach = stationApproach;
+                StationsAsRecorded = stationsAsRecorded;
+            }
+
+            /// <summary>This unit, on the same clock, with other station approaches. Pure.</summary>
+            internal LoopUnit WithStationApproach(LoopStationApproachPlan stationApproach)
+                => new LoopUnit(this, stationApproach, StationsAsRecorded);
+
+            /// <summary>The stations this loop flies to as its recordings left them, the real ones being
+            /// elsewhere (<see cref="StationsAsFlown"/>); null for none and for a route. Runtime-only.</summary>
+            internal uint[] StationsAsRecorded { get; }
+
+            internal LoopUnit WithStationsAsRecorded(uint[] pids) => new LoopUnit(this, StationApproach, pids);
+
             /// <summary>When this unit launches, whichever schedule times it. A new reader asks this,
             /// not <see cref="RelaunchSchedule"/>, <see cref="ReaimSchedule"/> or <see cref="MoonLaunch"/>.
             /// Runtime-only, never persisted.</summary>
@@ -286,7 +303,28 @@ namespace Parsek
             /// launch or its arrival orbits by its own angle, so the shift is a question about one
             /// cycle.</summary>
             internal bool LaunchCutVariesByCycle
-                => moonWaitClocks != null || moonTurnClocks != null || arrivalTurnClocks != null;
+                => moonWaitClocks != null || moonTurnClocks != null || arrivalTurnClocks != null || DrawsEachLaunch;
+
+            /// <summary>True on a tour, where each launch draws every recording its own way
+            /// (<see cref="PathOf"/>).</summary>
+            internal bool DrawsEachLaunch => RelaunchSchedule != null && RelaunchSchedule.DrawsEachLaunch;
+
+            /// <summary>True when a launch flies orbits of its own between planets: aimed for its window, or for its
+            /// launch of a tour.</summary>
+            internal bool FliesAimedOrbits => IsReaim || DrawsEachLaunch;
+
+            /// <summary>The body those orbits go round, null on a unit with none.</summary>
+            internal string AimedRootBody => DrawsEachLaunch ? RelaunchSchedule.AimedRootBody
+                : ReaimPlan.HasValue ? ReaimPlan.Value.CommonAncestor : null;
+
+            /// <summary>True when the body-fixed samples are shifted by <see cref="LaunchCutForCycle"/>, false when by what
+            /// the launch of a schedule re-timed.</summary>
+            internal bool TakesLaunchCut => RelaunchSchedule == null || DrawsEachLaunch;
+
+            /// <summary>How launch <paramref name="launch"/> of a tour draws the recordings; null when there is no such
+            /// launch, and on every other unit. Pure.</summary>
+            internal ILaunchPath PathOf(long launch)
+                => DrawsEachLaunch && RelaunchSchedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing) ? timing.Path : null;
 
             /// <summary>
             /// The body-fixed shift clock of cycle <paramref name="cycle"/>: <see cref="LaunchCut"/>, or,
@@ -295,7 +333,8 @@ namespace Parsek
             /// resolver's cache.
             /// </summary>
             internal LaunchCutClock LaunchCutForCycle(long cycle)
-                => arrivalTurnClocks != null
+                => DrawsEachLaunch ? PathOf(cycle)?.Clock
+                    : arrivalTurnClocks != null
                     ? arrivalTurnClocks.ForCycle(cycle, LaunchSideClock(cycle)) : LaunchSideClock(cycle);
 
             private LaunchCutClock LaunchSideClock(long cycle)
@@ -980,6 +1019,22 @@ namespace Parsek
             /// <summary>Number of distinct units in this set.</summary>
             internal int Count => unitsByOwner.Count;
 
+            /// <summary>The stations the loop that draws recording <paramref name="recordingId"/> of
+            /// <paramref name="committed"/> flies to as its recordings left them, the real ones being elsewhere
+            /// (<see cref="LoopUnit.StationsAsRecorded"/>): none of ITS ghosts is placed beside a real one. Another
+            /// flight to the same station has its own answer. Null for none.</summary>
+            internal uint[] StationsAsRecordedFor(string recordingId, IReadOnlyList<IPlaybackTrajectory> committed)
+            {
+                if (string.IsNullOrEmpty(recordingId) || committed == null)
+                    return null;
+                foreach (LoopUnit unit in unitsByOwner.Values)
+                    if (unit.StationsAsRecorded != null)
+                        foreach (int i in unit.MemberIndices)
+                            if (i >= 0 && i < committed.Count && committed[i]?.RecordingId == recordingId)
+                                return unit.StationsAsRecorded;
+                return null;
+            }
+
             /// <summary>True if the given committed index is a member of any unit.</summary>
             internal bool IsMember(int index)
             {
@@ -1145,6 +1200,9 @@ namespace Parsek
         /// </summary>
         internal static bool IsLoopUnitBeforeFirstInstance(double currentUT, LoopUnit unit)
         {
+            // The search for the first launch of a tour goes on after the anchor.
+            if (unit.DrawsEachLaunch && !double.IsNaN(currentUT))
+                return !unit.Launches.TryGetActive(currentUT, out _);
             if (!(unit.SpanEndUT > unit.SpanStartUT)
                 || double.IsNaN(unit.PhaseAnchorUT)
                 || double.IsNaN(currentUT)
@@ -1822,7 +1880,7 @@ namespace Parsek
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit))
                 return 0.0;
-            if (!unit.Launches.IsListed)
+            if (unit.TakesLaunchCut)
                 return unit.LaunchCutAt(currentUT)?.ForIndex(riderIndex >= 0 ? riderIndex : committedIndex)
                     .ShiftAt(loopUT) ?? 0.0;
             // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),

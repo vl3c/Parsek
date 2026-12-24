@@ -32,7 +32,7 @@ namespace Parsek
     // a moon that is mostly out of reach declines, one that is so for long, and one that a whole lap would
     // serve better. A moon that declines is asked again with the ship aimed at it on the way
     // (MoonTurn.Bend.cs). Nothing here names a body or knows a route. Pure.
-    internal sealed partial class MoonTurn : ITurnedLaunchGrid
+    internal sealed partial class MoonTurn : ITurnedLaunchGrid, IAimedLaunch
     {
         /// <summary>How far from its place on the turned path the moon may be, as a share of the reach
         /// of its gravity. The path steps by that much where the moon's gravity begins.</summary>
@@ -100,6 +100,9 @@ namespace Parsek
         internal int SilentSteps { get; private set; }
 
         public LoopPathTurn PathTurn { get; private set; }
+
+        /// <summary>How long the moon takes round its planet, negative against the planet's own way round.</summary>
+        internal double MeanLapSeconds => TwoPi / moonRate;
 
         private MoonTurn(
             in TwoBodyOrbit moon, double turnRate, double moonRate, double moonSpeed, double[] crossingUTs)

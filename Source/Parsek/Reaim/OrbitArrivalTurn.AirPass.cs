@@ -119,8 +119,8 @@ namespace Parsek.Reaim
         /// <summary>True when the clock's wait at the SOI edge serves this line, so its later pieces and its
         /// turn are a landing's: it ends on the target's ground or in orbit after an air pass. Pure.</summary>
         internal static bool LineIsTimedToTheGround(Recording tm, IReadOnlyList<Recording> pieces,
-            string target, double arrivalUT, Func<Recording, string> dockedOnTheGroundOf)
-            => LineEndsOnTargetSurface(tm, pieces, target, dockedOnTheGroundOf)
+            string target, double arrivalUT)
+            => LineEndsOnTargetSurface(tm, pieces, target)
                 || LineEndsInOrbitAfterAirPass(tm, pieces, target, arrivalUT, out _);
 
         private static string FlownEndBodyOf(Recording rec)

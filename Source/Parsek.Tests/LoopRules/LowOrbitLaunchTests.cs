@@ -63,10 +63,7 @@ namespace Parsek.Tests.LoopRules
             return flight;
         }
 
-        // The ship leaves its low orbit at another place than recorded, and the path after it is turned about the planet's
-        // axis alone. The orbit from the space center is tilted 0.1 degrees, so at another place its plane is up to 2.4 km
-        // off that path's at 700 km from the center (todo LOW-ORBIT-LEFT-WITH-A-SMALL-STEP).
-        private const double ReleaseStepMeters = 2400.0;
+        private static LowOrbitLaunch LowOrbitOf(LoopFlight f) => f.Unit.RelaunchSchedule.LadderGrid as LowOrbitLaunch;
 
         // catches: a station that seldom passes the launch site still served once a day or less; a launch, a dock or a
         // landing off its place for it.
@@ -89,31 +86,45 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight f = Fly(shape, route);
             Assert.Contains(log, l => l.Contains("method=longer-low-orbit"));
-            Assert.NotNull(f.Unit.RelaunchSchedule.LowOrbit);
+            LowOrbitLaunch low = LowOrbitOf(f);
+            Assert.NotNull(low);
             double[] gaps = Gaps(f);
             Assert.True(gaps.Average() <= meanHours * 3600.0, "a launch every " + (gaps.Average() / 3600.0) + " h");
             AuditResult audit = RuleAudit.Run(f, 4);
             Assert.True(audit.Worst(LoopEventKind.Dock) < 1.0, audit.Table());
             Assert.True(audit.Worst(LoopEventKind.Liftoff) < 1.0, audit.Table());
             Assert.True(!shape.EndsWith("landing") || route || audit.Worst(LoopEventKind.Landing) < 1.0, audit.Table());
-            Assert.True(audit.WorstJump < ReleaseStepMeters, audit.Table());
+            // The wait before a landing ends beside the way down (todo LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP).
+            Assert.True(audit.WorstJump < (shape.EndsWith("landing") && !route ? 2400.0 : 5.0), audit.Table());
             for (long k = 0; k < 4; k++)
                 if (f.Unit.RelaunchSchedule.TryGetLadderLaunch(k, out LadderLaunch l))
-                    Assert.InRange(l.LowOrbitSeconds, 0.0, LowOrbitLaunch.MaxLaps * f.Unit.RelaunchSchedule.LowOrbit.LapSeconds);
+                {
+                    // A lap over the turning ground at the most, and never without the station in place.
+                    double lap = 2.0 * Math.PI / Math.Abs(low.LowOrbit.Rate);
+                    Assert.InRange(l.Circling?.Seconds ?? 0.0, 0.0, lap / (1.0 - lap / world.Bodies.RotationPeriod("Kerbin")) + 1.0);
+                }
         }
 
         // catches: a longer orbit where a launch without it is as soon.
         [Theory]
         [InlineData("level", false)]
         [InlineData("level", true)]
-        [InlineData("tilted-low-orbit", false)]
-        [InlineData("tilted-low-orbit", true)]
         public void AStationMetAsSoonWithoutIt_KeepsItsLaunches(string shape, bool route)
+            => KeepsItsLaunches(shape, route, LaunchRefusals.NoSooner);
+
+        // catches: a tilted orbit turned about the planet's axis, which is another orbit.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ATiltedLowOrbit_IsNotStayedInLonger(bool route)
+            => KeepsItsLaunches("tilted-low-orbit", route, LaunchRefusals.NoLowOrbit);
+
+        private void KeepsItsLaunches(string shape, bool route, string refusal)
         {
             LoopFlight f = Fly(shape, route);
-            Assert.True(log.Any(l => l.Contains("longer-low-orbit: " + LaunchRefusals.NoSooner)),
+            Assert.True(log.Any(l => l.Contains("longer-low-orbit: " + refusal)),
                 string.Join("\n", log.Where(l => l.Contains("Launch plan:") || l.Contains("MissionLoopUnit"))));
-            Assert.Null(f.Unit.RelaunchSchedule.LowOrbit);
+            Assert.Null(LowOrbitOf(f));
             Assert.True(Gaps(f).Average() < 6.1 * 3600.0);
         }
 
@@ -133,18 +144,19 @@ namespace Parsek.Tests.LoopRules
             LoopFlight f = Fly(shape, false);
             MissionRelaunchSchedule s = f.Unit.RelaunchSchedule;
             Assert.True(s.TryGetLadderLaunch(1, out LadderLaunch l));
-            Assert.True(l.LowOrbitSeconds > 100.0);
+            Assert.True(l.Circling.Seconds > 100.0);
+            double holdUT = LowOrbitOf(f).LowOrbit.LeaveUT;
             var probe = new ReplayProbe(f);
-            double hold = l.LaunchUT + s.LowOrbit.HoldUT - f.Unit.SpanStartUT;
+            double hold = l.LaunchUT + holdUT - f.Unit.SpanStartUT;
             var seen = new List<Vector3d>();
-            for (double t = 5.0; t < l.LowOrbitSeconds; t += l.LowOrbitSeconds / 7.0)
+            for (double t = 5.0; t < l.Circling.Seconds; t += l.Circling.Seconds / 7.0)
             {
                 List<ProbeGhost> flight = probe.Flight(hold + t).Where(g => g.Placed && g.Beside == 0 && !f.Committed[g.Member].IsDebris).ToList();
                 ProbeGhost ship = Assert.Single(flight);
                 Assert.True(probe.Map(ship.Member, hold + t, out ProbeGhost onMap));
                 Assert.True((onMap.Pos - ship.Pos).magnitude < 1.0, "map " + (onMap.Pos - ship.Pos).magnitude + " m off");
                 seen.Add(ship.Pos);
-                Assert.InRange(ship.ReplayUT - s.LowOrbit.HoldUT, -1.0, 1.0);
+                Assert.InRange(ship.ReplayUT - holdUT, -1.0, 1.0);
             }
             Assert.True(seen.Zip(seen.Skip(1), (a, b) => (a - b).magnitude).All(d => d > 1000.0));
         }
@@ -160,8 +172,8 @@ namespace Parsek.Tests.LoopRules
             MissionRelaunchSchedule before = f.Unit.RelaunchSchedule;
             Assert.True(before.TryGetLadderLaunch(1, out LadderLaunch first));
             Assert.True(before.TryGetLadderLaunch(2, out LadderLaunch second));
-            Assert.True(first.LowOrbitSeconds > 0.0);
-            double now = first.LaunchUT + before.LowOrbit.HoldUT - f.Unit.SpanStartUT + 0.5 * first.LowOrbitSeconds;
+            Assert.True(first.Circling.Seconds > 0.0);
+            double now = first.LaunchUT + LowOrbitOf(f).LowOrbit.LeaveUT - f.Unit.SpanStartUT + 0.5 * first.Circling.Seconds;
             Assert.True(RouteOrchestrator.RecordLadderBase(f.Route, before, now));
             var node = new ConfigNode("ROUTE");
             RouteCodec.SerializeInto(f.Route, node);
@@ -177,7 +189,7 @@ namespace Parsek.Tests.LoopRules
             {
                 Assert.True(after.TryGetLadderLaunch(l.Cycle, out LadderLaunch again));
                 Assert.Equal(l.LaunchUT, again.LaunchUT, 3);
-                Assert.Equal(l.LowOrbitSeconds, again.LowOrbitSeconds, 3);
+                Assert.Equal(l.Circling.Seconds, again.Circling.Seconds, 3);
             }
         }
 
@@ -191,62 +203,119 @@ namespace Parsek.Tests.LoopRules
         public void TheWaitWithoutIt_IsReadOffTheTurnsThatFit(double day, double lap, double ahead, double wait)
             => Assert.Equal(wait, StationOverhead.UnturnedMeanDelaySeconds(day, lap, 5.0, ahead), 6);
 
+        // catches: a part of the path turned with the ground that is not, or the other way round.
         [Fact]
-        public void TheTurn_IsTheLaunchesOwnUntilItLeaves_ThenOneAngle()
+        public void ThePath_TurnsWithTheGroundUpToTheWaitAndFromTheLandingOn_AndKeepsOneAngleBetween()
         {
-            MissionRelaunchSchedule s = Fly("high", false).Unit.RelaunchSchedule;
-            LowOrbitLaunch low = s.LowOrbit;
-            Assert.True(low.Anywhere);
-            const double launch = 9000.0, wait = 1200.0;
-            Assert.Equal(launch, low.TurnSecondsAt(launch, launch, wait, 0.0, false));
-            Assert.Equal(launch, low.TurnSecondsAt(launch + wait - 1.0, launch, wait, 0.0, false));
-            double after = low.TurnSecondsAt(launch + wait, launch, wait, 0.0, false);
-            Assert.NotEqual(launch, after);
-            // A second wait before a landing gives the ground its own turn back; not for a ship that stays up.
-            Assert.Equal(launch + wait + 500.0, low.TurnSecondsAt(launch + wait + 500.0, launch, wait, 500.0, false));
-            Assert.Equal(after, low.TurnSecondsAt(launch + wait + 500.0, launch, wait, 500.0, true));
-            // No wait: the whole flight keeps the launch's turn.
-            Assert.Equal(launch, low.TurnSecondsAt(launch + 5000.0, launch, 0.0, 0.0, false));
-            Assert.True(double.IsNaN(low.WaitSecondsAt(double.NaN)));
-            Assert.Equal(1.0, low.OffTheGroundSeconds(world.Bodies.RotationPeriod("Kerbin") + 1.0), 3);
+            LoopFlight f = Fly("stretched-landing", false);
+            MissionRelaunchSchedule s = f.Unit.RelaunchSchedule;
+            LowOrbitLaunch low = LowOrbitOf(f);
+            Assert.False(low.Anywhere);
+            Assert.True(s.TryGetLadderLaunch(1, out LadderLaunch l));
+            Assert.True(l.Circling != null && l.LandingSeconds > 0.0);
+            LoopPathTurn turn = f.Unit.Launches.PathTurn;
+            double leave = low.LowOrbit.LeaveUT, hold = low.Landing.Wait.HoldUT, x = l.LaunchUT - f.Unit.SpanStartUT;
+            Assert.Same(LoopPathTurn.WithGround, turn.At(leave));
+            Assert.Same(LoopPathTurn.WithGround, turn.At(hold + LandingWait.HoldBeforeEndSeconds));
+            Assert.Same(turn, turn.At(leave + 1.0));
+            Assert.Same(turn, turn.At(hold));
+            // A ship that stays up keeps the angle.
+            Assert.Same(low.PathTurnInOrbit, low.PathTurnInOrbit.At(hold + 5000.0));
+            double angle = low.TurnedSeconds(x, l.Circling.Seconds);
+            foreach (double late in new[] { l.Circling.Seconds, l.Circling.Seconds + 0.5 * l.LandingSeconds, l.Circling.Seconds + l.LandingSeconds })
+                Assert.Equal(angle, (x + late) * turn.ShareAt("Kerbin", x + late), 3);
+            // The station of a stretched orbit is met at its recorded place: the path is not turned at all.
+            Assert.Equal(0.0, Math.IEEERemainder(angle, world.Bodies.RotationPeriod("Kerbin")), 3);
+            Assert.True(f.Unit.Launches.TryGetEventUT(1, hold + 1.0, out double down));
+            Assert.Equal(l.LaunchUT + hold + 1.0 - f.Unit.SpanStartUT + l.Circling.Seconds + l.LandingSeconds, down, 3);
+            Assert.Contains("until ", turn.ToString());
         }
 
+        // catches: a line of the launch drawn as late as the ship is now, and not as late as it is there.
         [Fact]
-        public void TheWait_IsSavedWithItsLaunch()
+        public void ALineOfTheLaunch_TakesTheWaitsBeforeItAlone()
         {
-            LowOrbitLaunch low = Fly("high", false).Unit.RelaunchSchedule.LowOrbit;
-            Assert.Null(low.ToSaved(0.0));
-            Assert.Equal(812.5, LowOrbitLaunch.ReadSaved(low.ToSaved(812.5)));
-            Assert.Equal(0.0, LowOrbitLaunch.ReadSaved(null));
-            Assert.Equal(0.0, LowOrbitLaunch.ReadSaved(new[] { new LadderWait { Kind = WaitKind.CoastLaps, StepSeconds = 5.0, Steps = 1 } }));
-            Assert.Equal(0.0, LowOrbitLaunch.ReadSaved(new[] { new LadderWait { Kind = WaitKind.LowOrbit, StepSeconds = double.NaN, Steps = 1 } }));
+            var turn = new LoopPathTurn(new Dictionary<string, double> { { "Kerbin", 0.5 } }).From(100.0).Until(200.0);
+            var bodies = new LoopTurnBackBodies(null, null, null) { PathTurn = turn };
+            LoopTurnBack At(double drawn, double late, double flown, double landing) => new LoopTurnBack(1000.0 + late, bodies, drawn)
+            {
+                PathWait = new LoopPathTurn.Wait
+                {
+                    Seconds = 40.0, FlownSeconds = flown, IsOver = turn.IsPastWait(drawn), LandingSeconds = 7.0, LandingFlownSeconds = landing,
+                },
+            };
+            foreach (LoopTurnBack head in new[] { At(50.0, 0.0, 0.0, 0.0), At(150.0, 40.0, 40.0, 0.0), At(199.0, 43.0, 40.0, 3.0), At(250.0, 47.0, 40.0, 7.0) })
+            {
+                Assert.Equal(1000.0, head.For(90.0).ReplayOffsetSeconds, 9);
+                Assert.Equal(1040.0, head.For(150.0).ReplayOffsetSeconds, 9);
+                Assert.Equal(1047.0, head.For(210.0).ReplayOffsetSeconds, 9);
+            }
         }
+
+        // catches: a route or a loop whose coast to the station is not aimed on such a launch.
+        [Theory]
+        [InlineData("high")]
+        [InlineData("tilted")]
+        public void TheCoastToTheStation_IsAimedOnItsTurnedPath(string shape)
+        {
+            LoopFlight f = Fly(shape, false);
+            Assert.NotNull(f.Unit.StationApproach.Coast);
+            Assert.True(f.Unit.RelaunchSchedule.TryGetLadderLaunch(1, out LadderLaunch l));
+            Assert.True(f.Unit.Launches.TryGetStationTurn(1, out double offset, out double turned, out _));
+            Assert.Equal(LowOrbitOf(f).TurnedSeconds(offset, l.Circling?.Seconds ?? 0.0), turned, 6);
+        }
+
+        // ---- the low orbit ----
+
+        private LowOrbitWait Find(IEnumerable<OrbitSegment> line, double beforeUT, bool first = true)
+        {
+            var rec = new Recording { RecordingId = "ship", VesselPersistentId = 7, OrbitSegments = line.ToList() };
+            var pieces = new List<MoonTrip.Piece> { new MoonTrip.Piece { Recording = rec, FromUT = 0.0, ToUT = 1e6 } };
+            return LowOrbitWait.TryFind(pieces, 7, ((IStationGeometrySource)world.Bodies).BodyRotationOf("Kerbin").Value, beforeUT, out _, first);
+        }
+
+        private static OrbitSegment Piece(double sma, double from, double to, double eccentricity = 0.0, double inclination = 0.0)
+            => new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = eccentricity, inclination = inclination, startUT = from, endUT = to };
 
         [Theory]
-        [InlineData(700e3, 0.0, true)]
-        [InlineData(700e3, 0.009, true)]
-        [InlineData(700e3, 0.02, false)]     // not round
-        [InlineData(660e3, 0.0, false)]      // in the air
-        public void OnlyARoundOrbitClearOfTheAir_IsStayedInLonger(double sma, double eccentricity, bool fits)
+        [InlineData(0.0, 0.0, true)]
+        [InlineData(0.019, 1.9, true)]
+        [InlineData(0.021, 0.0, false)]     // not round
+        [InlineData(0.0, 2.1, false)]       // not level
+        [InlineData(0.0, 178.5, true)]      // level the other way round
+        public void OnlyARoundLevelOrbit_IsStayedInLonger(double eccentricity, double inclination, bool fits)
         {
-            BodyOrbitLimits limits = MissionLoopUnitBuilder.OrbitLimitsOf(world.Bodies, "Kerbin").Value;
-            var orbit = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = eccentricity, startUT = 0.0, endUT = 3000.0 };
-            Assert.Equal(fits, LowOrbitLaunch.IsRoundEnough(orbit, limits));
-            Assert.Equal(fits, MissionLoopUnitBuilder.TryFindLowOrbit(new List<OrbitSegment> { orbit }, 5000.0, limits, out _));
-            Assert.False(MissionLoopUnitBuilder.TryFindLowOrbit(new List<OrbitSegment> { orbit }, 2000.0, limits, out _));
+            OrbitSegment orbit = Piece(700e3, 0.0, 3000.0, eccentricity, inclination);
+            Assert.Equal(fits, Find(new[] { orbit }, 5000.0) != null);
+            Assert.Null(Find(new[] { orbit }, 2000.0));
             orbit.isPredicted = true;
-            Assert.False(LowOrbitLaunch.IsRoundEnough(orbit, limits));
+            Assert.Null(Find(new[] { orbit }, 5000.0));
         }
 
-        // A warp or a scene change cuts one orbit into pieces: the ship waits at the end of the last.
+        // A warp or a scene change cuts one orbit into pieces: the ship waits at the end of the last. Near a high station
+        // it may go round once more, where a lap takes hours.
         [Fact]
-        public void TheWait_IsAtTheEndOfTheLastPieceOfTheOrbit()
+        public void TheWait_IsAtTheEndOfTheFirstOrbit()
         {
-            BodyOrbitLimits limits = MissionLoopUnitBuilder.OrbitLimitsOf(world.Bodies, "Kerbin").Value;
-            OrbitSegment Piece(double sma, double from, double to) => new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = sma, startUT = from, endUT = to };
-            var line = new List<OrbitSegment> { Piece(700e3, 0, 100), Piece(701e3, 110, 200), Piece(900e3, 210, 300), Piece(700e3, 310, 400) };
-            Assert.True(MissionLoopUnitBuilder.TryFindLowOrbit(line, 1000.0, limits, out OrbitSegment low));
-            Assert.Equal(200.0, low.endUT);
+            var line = new[] { Piece(700e3, 0, 100), Piece(701e3, 110, 200), Piece(900e3, 210, 300, 0.2), Piece(2600e3, 310, 400) };
+            Assert.Equal(200.0, Find(line, 1000.0).LeaveUT);
+            Assert.Equal(400.0, Find(line, 1000.0, first: false).LeaveUT);
+        }
+
+        // catches: a kept launch turned by another angle than the one its wait was worked out for.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(1.9)]
+        [InlineData(178.5)]
+        public void TheTurnOfAWait_IsReadBackFromItsLength(double inclination)
+        {
+            LowOrbitWait low = Find(new[] { Piece(700e3, 0, 1234.5, 0.0, inclination) }, 1e5);
+            double ground = 2.0 * Math.PI / world.Bodies.RotationPeriod("Kerbin");
+            for (double turn = -3.0; turn < 3.0; turn += 0.37)
+            {
+                double seconds = low.SecondsFor(turn, ground);
+                Assert.Equal(0.0, Math.IEEERemainder(low.TurnAfter(seconds) - (turn + ground * seconds), 2.0 * Math.PI), 9);
+            }
         }
     }
 }

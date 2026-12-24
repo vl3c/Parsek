@@ -1,0 +1,434 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The cameras mounted on the watched ship (HullcamVDS parts, then its crewed cabins), stepped
+    /// through with V after Free and Horizon (owner request 2026-12-24, docs/dev/design-far-watch.md
+    /// 7.8 and 7.9). The normal watch camera keeps running underneath; only the picture
+    /// is shown from the mounted camera (<see cref="WatchMountedCameraRig"/>), so a watch switch,
+    /// the map, the watch's end and a scene change need no camera hand-back of their own.
+    /// </summary>
+    internal partial class WatchModeController
+    {
+        internal const string MountedCameraLockId = "ParsekWatchHullCamera";
+        // The frame after the choice whose picture is checked against the ship's part, and logged.
+        private const int MountedCheckDelayFrames = 3;
+
+        private readonly HullcamBridge hullcam = new HullcamBridge();
+        private readonly WatchCabinView cabinView = new WatchCabinView();
+        private readonly WatchMountedCameraRig mountedRig = new WatchMountedCameraRig();
+        private readonly StockVesselLabelPlacer stockLabels = new StockVesselLabelPlacer();
+
+        // The watched ghost's cameras, read again when its ghost or snapshot is another object.
+        private List<WatchMountedCamera> mountedCameras = new List<WatchMountedCamera>();
+        private GameObject mountedCamerasGhost;
+        private ConfigNode mountedCamerasSnapshot;
+
+        private WatchMountedCamera mountedChoice;
+        private float mountedFov;
+        private int mountedMissingFrames;
+        private bool mountedShown;
+        private string mountedSuspendReason;
+        private int mountedFrame = -1;
+        private int mountedRenderFrame = -1;
+        private int mountedCheckFrame = -1;
+        private int mountedFilter;
+        private bool mountedLockHeld;
+
+        /// <summary>The mounted camera on screen, or null while the normal watch view is.</summary>
+        internal string MountedCameraNameOnScreen => mountedShown && mountedChoice != null ? mountedChoice.Name : null;
+
+        /// <summary>For the seam: the chosen camera (shown or suspended) and how many the ship has.</summary>
+        internal void ReadMountedCameraForSeam(out string name, out int index, out int count)
+        {
+            List<WatchMountedCamera> usable = UsableMountedCameras(FindWatchedGhostState());
+            name = mountedChoice != null ? mountedChoice.Name : null;
+            index = WatchMountedCameraRules.IndexOf(usable, mountedChoice);
+            count = usable.Count;
+        }
+
+        /// <summary>Turns the head in the shown cabin as far as it goes; false with no cabin chosen
+        /// or another word than up, down, left, right, ahead.</summary>
+        internal bool TryTurnCabinHeadForSeam(string direction, out float pitch, out float yaw)
+        {
+            pitch = yaw = 0f;
+            return mountedChoice != null && mountedChoice.Cabin != null
+                && cabinView.TryTurnHeadToLimit(direction, out pitch, out yaw);
+        }
+
+        /// <summary>
+        /// V's step among the mounted cameras. False when this press is the plain Free / Horizon
+        /// toggle, which the caller then does.
+        /// </summary>
+        private bool TryStepMountedCamera(GhostPlaybackState state)
+        {
+            List<WatchMountedCamera> usable = UsableMountedCameras(state);
+            int chosen = WatchMountedCameraRules.IndexOf(usable, mountedChoice);
+            bool horizon = currentCameraMode == WatchCameraMode.HorizonLocked;
+            WatchCameraKeyStep step = WatchMountedCameraRules.NextKeyStep(horizon, chosen, usable.Count, out int next);
+            switch (step)
+            {
+                case WatchCameraKeyStep.MountedCamera:
+                    ChooseMountedCamera(usable, next);
+                    return true;
+                case WatchCameraKeyStep.BackToFree:
+                    DropMountedCamera("v-key");
+                    // From Horizon the toggle itself goes to Free, with its own message.
+                    if (horizon)
+                        return false;
+                    ParsekLog.ScreenMessage("Camera: Free", 2f);
+                    return true;
+                default:
+                    DropMountedCamera("v-key");
+                    return false;
+            }
+        }
+
+        private void ChooseMountedCamera(List<WatchMountedCamera> usable, int index)
+        {
+            mountedChoice = usable[index];
+            mountedFov = mountedChoice.FovStart > 0f ? mountedChoice.FovStart : mountedChoice.FovMax;
+            cabinView.ResetLook();
+            if (mountedChoice.Cabin == null)
+                cabinView.Close("another view");
+            mountedMissingFrames = 0;
+            mountedShown = false;
+            mountedSuspendReason = null;
+            EnsureMountedFrameHooks();
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch mounted camera chosen: rec=#{0} {1} index={2}/{3} fov={4:F1} fovRange={5:F1}..{6:F1} near={7:F2} filter={8} watchMode={9}",
+                watchedRecordingIndex, mountedChoice, index + 1, usable.Count, mountedFov,
+                mountedChoice.FovMin, mountedChoice.FovMax, mountedChoice.NearClip, mountedChoice.Filter, currentCameraMode));
+            ParsekLog.ScreenMessage(WatchMountedCameraRules.ChosenMessage(mountedChoice.Name, index, usable.Count), 2f);
+        }
+
+        /// <summary>Back to the normal watch view with nothing chosen.</summary>
+        private void DropMountedCamera(string reason)
+        {
+            if (mountedChoice == null) return;
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch mounted camera left: {0} reason={1}", mountedChoice, reason));
+            mountedChoice = null;
+            HideMountedView();
+            cabinView.Close(reason);
+        }
+
+        // The view goes back to the normal watch camera: pose, lens, filter and the input lock.
+        private void HideMountedView()
+        {
+            mountedShown = false;
+            mountedFrame = -1;
+            mountedCheckFrame = -1;
+            RestoreOrbitCameraForLogic();
+            cabinView.SetShown(false);
+            SetMountedFilter(0);
+            SetMountedLock(false);
+        }
+
+        /// <summary>
+        /// Puts the normal watch camera's pose back now, for code that reads the camera between
+        /// the picture and the next frame (a click on a Parsek window). The picture, when this
+        /// frame's is still to come, gets the mounted view again.
+        /// </summary>
+        internal void RestoreOrbitCameraForLogic()
+        {
+            if (mountedRig.Applied)
+                mountedRig.Restore();
+        }
+
+        /// <summary>One of HullcamVDS's own views on the player's ship is closed before a watch
+        /// reads or moves the flight camera.</summary>
+        internal void ReleaseShipHullCamera(string context) => ReleaseShipHullCameraCore(hullcam, context);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ReleaseShipHullCameraCore(HullcamBridge bridge, string context)
+        {
+            bridge.ReleaseLiveCamera(context);
+        }
+
+        private void EnsureMountedFrameHooks()
+        {
+            if (host == null) return;
+            GameObject owner = host.gameObject;
+            if (owner.GetComponent<WatchMountedCameraFrameStart>() == null)
+                owner.AddComponent<WatchMountedCameraFrameStart>().Run = RestoreOrbitCameraForLogic;
+            if (owner.GetComponent<WatchMountedCameraFrameEnd>() == null)
+                owner.AddComponent<WatchMountedCameraFrameEnd>().Run = TickMountedCamera;
+        }
+
+        // ---- the ship's cameras ----
+
+        private List<WatchMountedCamera> UsableMountedCameras(GhostPlaybackState state)
+        {
+            RefreshMountedCameras(state);
+            var usable = new List<WatchMountedCamera>();
+            for (int i = 0; i < mountedCameras.Count; i++)
+                if (FindMountedPart(state, mountedCameras[i]) != null)
+                    usable.Add(mountedCameras[i]);
+            return usable;
+        }
+
+        private void RefreshMountedCameras(GhostPlaybackState state)
+        {
+            GameObject ghost = state != null ? state.ghost : null;
+            ConfigNode snapshot = state != null ? state.decoupleSnapshot : null;
+            if (ghost == null || snapshot == null)
+            {
+                mountedCameras.Clear();
+                mountedCamerasGhost = null;
+                mountedCamerasSnapshot = null;
+                return;
+            }
+            if (ReferenceEquals(ghost, mountedCamerasGhost) && ReferenceEquals(snapshot, mountedCamerasSnapshot))
+                return;
+            mountedCamerasGhost = ghost;
+            mountedCamerasSnapshot = snapshot;
+            mountedCameras = hullcam.IsLoaded
+                ? WatchMountedCameraRules.ReadShipCameras(snapshot, GhostVisualBuilder.TryExtractPartName, hullcam.CamerasOfPart)
+                : new List<WatchMountedCamera>();
+            int hullCameras = mountedCameras.Count;
+            mountedCameras.AddRange(cabinView.ReadCabinCameras(snapshot, GhostVisualBuilder.TryExtractPartName));
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch mounted cameras read: rec=#{0} vessel='{1}' cameras={2} cabins={3}",
+                watchedRecordingIndex, state.vesselName, hullCameras, mountedCameras.Count - hullCameras));
+        }
+
+        // The part on the ghost while it is still on the ship: a part staged off or destroyed is
+        // switched off by the replay.
+        private static Transform FindMountedPart(GhostPlaybackState state, WatchMountedCamera camera)
+        {
+            Transform part = GhostVisualBuilder.FindGhostPartTransform(state.ghost, camera.PartPid);
+            return part != null && part.gameObject.activeSelf ? part : null;
+        }
+
+        private static bool IsGhostDrawnForMountedCamera(GhostPlaybackState state)
+        {
+            if (state == null || state.ghost == null || !state.ghost.activeInHierarchy) return false;
+            Transform parts = GhostVisualBuilder.GetGhostPartContainer(state.ghost.transform);
+            return parts != null && parts.gameObject.activeSelf;
+        }
+
+        // ---- the view, frame by frame ----
+
+        private void TickMountedCamera()
+        {
+            if (mountedChoice == null) return;
+            if (watchedRecordingIndex < 0)
+            {
+                DropMountedCamera("watch-over");
+                return;
+            }
+            GhostPlaybackState state = FindWatchedGhostState();
+            bool flightView = CameraManager.Instance != null
+                && CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.Flight
+                && !MapView.MapIsEnabled;
+            bool ghostDrawn = IsGhostDrawnForMountedCamera(state);
+            Transform part = null;
+            if (ghostDrawn)
+            {
+                RefreshMountedCameras(state);
+                // The same camera on another ghost of the ship (the next piece of a flight, the
+                // next lap of a loop) is another object with the same part and module.
+                int index = WatchMountedCameraRules.IndexOf(mountedCameras, mountedChoice);
+                part = index >= 0 ? FindMountedPart(state, mountedCameras[index]) : null;
+                if (part != null)
+                    mountedChoice = mountedCameras[index];
+                mountedMissingFrames = part != null ? 0 : mountedMissingFrames + 1;
+            }
+            WatchMountedCameraView view = WatchMountedCameraRules.DecideView(
+                flightView, ghostDrawn, part != null, mountedMissingFrames, out string reason);
+            if (view == WatchMountedCameraView.Drop)
+            {
+                DropMountedCamera(reason);
+                return;
+            }
+            if (view == WatchMountedCameraView.Suspend)
+            {
+                if (mountedShown || mountedSuspendReason != reason)
+                    ParsekLog.Verbose("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                        "Watch mounted camera view waits: {0} reason={1}", mountedChoice, reason));
+                mountedSuspendReason = reason;
+                HideMountedView();
+                return;
+            }
+
+            if (mountedChoice.Cabin != null)
+            {
+                if (!cabinView.Ensure(mountedChoice))
+                {
+                    mountedCamerasGhost = null; // read again, without this interior
+                    DropMountedCamera("cabin-not-built");
+                    return;
+                }
+                cabinView.StepLook(IsPointerOverWindow());
+                cabinView.ShowReadings(state, ResolveBody(state), part);
+            }
+            StepMountedZoom();
+            if (!WriteMountedView(part))
+            {
+                cabinView.SetShown(false); // no cabin over a picture that is not its own
+                return;
+            }
+            mountedFrame = Time.frameCount;
+            if (!mountedShown)
+            {
+                mountedShown = true;
+                mountedSuspendReason = null;
+                mountedCheckFrame = mountedFrame + MountedCheckDelayFrames;
+                ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                    "Watch mounted camera view on: rec=#{0} {1}", watchedRecordingIndex, mountedChoice));
+            }
+            SetMountedLock(true);
+            SetMountedFilter(mountedChoice.Filter);
+            if (mountedChoice.Filter == HullcamBridge.DockingFilter)
+                hullcam.HideDockingNumbers();
+            stockLabels.PlaceForCurrentCamera();
+        }
+
+        /// <summary>
+        /// The picture's own step, before each camera draws: the ghosts are placed once more for
+        /// the picture (ParsekFlight.OnCameraPreCull), so the view is written again from them.
+        /// </summary>
+        internal void PlaceMountedCameraForPicture(Camera camera)
+        {
+            if (mountedChoice == null || !mountedShown) return;
+            int frame = Time.frameCount;
+            if (mountedFrame != frame) return;
+            if (mountedRenderFrame != frame || !mountedRig.Applied)
+            {
+                mountedRenderFrame = frame;
+                Transform part = FindChosenPart();
+                if (part != null)
+                    WriteMountedView(part);
+            }
+            if (mountedCheckFrame == frame && FlightCamera.fetch != null && camera == FlightCamera.fetch.mainCamera)
+            {
+                mountedCheckFrame = -1;
+                LogMountedPictureCheck(camera);
+            }
+        }
+
+        private Transform FindChosenPart()
+        {
+            GhostPlaybackState state = FindWatchedGhostState();
+            return state != null && state.ghost != null ? FindMountedPart(state, mountedChoice) : null;
+        }
+
+        private bool WriteMountedView(Transform part)
+        {
+            return PlaceMountedChoice(part, out Vector3 position, out Quaternion rotation)
+                && mountedRig.Apply(position, rotation, mountedFov, mountedChoice.NearClip);
+        }
+
+        private bool PlaceMountedChoice(Transform part, out Vector3 position, out Quaternion rotation)
+        {
+            if (mountedChoice.Cabin != null)
+                return cabinView.Place(part, mountedFov, out position, out rotation);
+            MountedPose(part, mountedChoice, out position, out rotation);
+            return true;
+        }
+
+        /// <summary>The camera's world pose on a ghost part, as the mod places it on a real one:
+        /// a child of the part (or of its named model transform) at the config place.</summary>
+        internal static void MountedPose(Transform part, WatchMountedCamera camera, out Vector3 position, out Quaternion rotation)
+        {
+            Quaternion look = Quaternion.LookRotation(camera.Forward, camera.Up);
+            Transform seat = camera.TransformName.Length > 0 ? FindDescendant(part, camera.TransformName) : part;
+            if (seat != null)
+            {
+                position = seat.TransformPoint(camera.Position);
+                rotation = seat.rotation * look;
+                return;
+            }
+            position = part.TransformPoint(camera.TransformPosition + camera.TransformRotation * camera.Position);
+            rotation = part.rotation * camera.TransformRotation * look;
+        }
+
+        private static Transform FindDescendant(Transform root, string name)
+        {
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform child = root.GetChild(i);
+                if (child.name == name) return child;
+                Transform found = FindDescendant(child, name);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private void StepMountedZoom()
+        {
+            int direction = ReadMountedZoomDirection();
+            if (direction == 0) return;
+            float fov = WatchMountedCameraRules.ZoomedFov(mountedFov, direction, mountedChoice);
+            if (fov == mountedFov) return;
+            mountedFov = fov;
+            ParsekLog.VerboseRateLimited("CameraFollow", "watch-mounted-zoom", string.Format(CultureInfo.InvariantCulture,
+                "Watch mounted camera zoom: {0} fov={1:F1}", mountedChoice, mountedFov), 1.0);
+        }
+
+        // The zoom keys and the wheel, as the mod reads them. The keys are read past the camera
+        // lock this view holds itself; the wheel over a window scrolls the window.
+        private static int ReadMountedZoomDirection()
+        {
+            if (InputFocusGuard.IsTextFieldFocused()) return 0;
+            if (GameSettings.ZOOM_IN.GetKeyDown(true)) return 1;
+            if (GameSettings.ZOOM_OUT.GetKeyDown(true)) return -1;
+            float wheel = Input.GetAxis("Mouse ScrollWheel");
+            if (wheel == 0f) return 0;
+            if (IsPointerOverWindow()) return 0;
+            return wheel > 0f ? 1 : -1;
+        }
+
+        private static bool IsPointerOverWindow()
+        {
+            Vector3 mouse = Input.mousePosition;
+            return ParsekUiScale.DrawnWindowIdAt(new Vector2(mouse.x, Screen.height - mouse.y)) >= 0
+                || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject());
+        }
+
+        // The hidden watch camera must not turn or zoom while the player looks through a ship's.
+        private void SetMountedLock(bool hold)
+        {
+            if (hold == mountedLockHeld) return;
+            mountedLockHeld = hold;
+            if (hold)
+                InputLockManager.SetControlLock(ControlTypes.CAMERACONTROLS, MountedCameraLockId);
+            else
+                InputLockManager.RemoveControlLock(MountedCameraLockId);
+        }
+
+        private void SetMountedFilter(int filter)
+        {
+            if (filter == mountedFilter) return;
+            mountedFilter = filter;
+            hullcam.SetFilter(filter);
+        }
+
+        // The picture against the ship's part, read when the main camera is about to draw: the
+        // planets' camera must look the same way, or the planet would show from the old view.
+        private void LogMountedPictureCheck(Camera camera)
+        {
+            Transform part = FindChosenPart();
+            if (part == null || !PlaceMountedChoice(part, out Vector3 position, out Quaternion rotation)) return;
+            ScaledCamera scaled = ScaledCamera.Instance;
+            float planets = scaled != null ? Quaternion.Angle(scaled.transform.rotation, rotation) : -1f;
+            float sky = scaled != null && scaled.galaxyCamera != null
+                ? Quaternion.Angle(scaled.galaxyCamera.transform.rotation, rotation) : -1f;
+            float orbitDistance = FlightCamera.fetch.transform.parent != null
+                ? Vector3.Distance(position, FlightCamera.fetch.transform.parent.position) : -1f;
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch mounted camera picture check: {0} posErrM={1:F3} turnErrDeg={2:F2} planetsTurnErrDeg={3:F2} skyTurnErrDeg={4:F2} fov={5:F1} near={6:F2} fromShipCentreM={7:F1}",
+                mountedChoice, Vector3.Distance(camera.transform.position, position),
+                Quaternion.Angle(camera.transform.rotation, rotation), planets, sky,
+                camera.fieldOfView, camera.nearClipPlane, orbitDistance));
+            if (mountedChoice.Cabin != null)
+                ParsekLog.Info("CameraFollow", "Watch cabin picture check: " + mountedChoice + " " + cabinView.DescribePicture(camera));
+        }
+    }
+}

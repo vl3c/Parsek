@@ -44,7 +44,35 @@ namespace Parsek
         /// schedule). Reads the live station at most once.
         /// </summary>
         internal static StationLockResult Read(
-            MissionTrip trip, RecordingTree tree, IStationGeometrySource source)
+            MissionTrip trip, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IStationGeometrySource source)
+        {
+            StationLockResult result = ReadMeeting(trip, tree, windows, source != null ? source.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null);
+            if (!result.HaveMeeting)
+                return result;
+            StationLiveOrbit live = source.ReadStationOrbit(result.Candidate.StationPid, result.Candidate.StationGuid);
+            StationOrbitMatchResult match = StationOrbitMatch.Classify(result.Meeting, result.Candidate.StationGuid, live);
+            result.LiveRead = true;
+            result.AsRecorded = live.AsRecorded;
+            result.Match = match;
+            result.StationName = live.Found ? live.VesselName : null;
+            if (match.Class != StationOrbitClass.Match)
+            {
+                result.State = StationLockState.NotMatched;
+                result.Reason = match.Reason;
+                return result;
+            }
+            result.State = StationLockState.NoConstraint;
+            result.Reason = "origin station matches; read only (no constraint)";
+            return result;
+        }
+
+        /// <summary>The recorded half of <see cref="Read"/>: where the start station was at the recorded
+        /// undock, from the recording alone (<see cref="StationLockResult.HaveMeeting"/>). Pure.</summary>
+        internal static StationLockResult ReadMeeting(
+            MissionTrip trip, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> bodies)
         {
             var result = new StationLockResult
             {
@@ -54,7 +82,7 @@ namespace Parsek
                 BiasSeconds = double.NaN,
             };
             StationLockFocus start = trip?.StartFocus ?? StationLockFocus.None;
-            if (source == null || tree == null || !start.IsSet)
+            if (bodies == null || tree == null || !start.IsSet)
                 return result;
 
             uint pid = start.StationPid;
@@ -85,7 +113,7 @@ namespace Parsek
 
             if (result.Candidate.Carrier == null
                 || !StationMeetingDiagnostic.TryReadMeetingPoint(
-                    result.Candidate, source.BodyRotationOf, out StationMeetingPoint meeting))
+                    result.Candidate, tree, windows, bodies, out StationMeetingPoint meeting))
             {
                 result.State = StationLockState.NoMeetingPoint;
                 result.Reason = "origin undock point unresolved";
@@ -93,20 +121,6 @@ namespace Parsek
             }
             result.HaveMeeting = true;
             result.Meeting = meeting;
-
-            StationLiveOrbit live = source.ReadStationOrbit(pid, guid);
-            StationOrbitMatchResult match = StationOrbitMatch.Classify(meeting, guid, live);
-            result.LiveRead = true;
-            result.Match = match;
-            result.StationName = live.Found ? live.VesselName : null;
-            if (match.Class != StationOrbitClass.Match)
-            {
-                result.State = StationLockState.NotMatched;
-                result.Reason = match.Reason;
-                return result;
-            }
-            result.State = StationLockState.NoConstraint;
-            result.Reason = "origin station matches; read only (no constraint)";
             return result;
         }
 
@@ -169,7 +183,7 @@ namespace Parsek
             result.HaveDock = true;
             result.Dock = dock;
             if (!StationMeetingDiagnostic.TryReadMeetingPoint(
-                    candidate, source.BodyRotationOf, out StationMeetingPoint meeting))
+                    candidate, tree, timingWindows, source.BodyRotationOf, out StationMeetingPoint meeting))
             {
                 result.State = StationLockState.NoMeetingPoint;
                 result.Reason = unresolved;
@@ -179,6 +193,7 @@ namespace Parsek
             result.Meeting = meeting;
             StationLiveOrbit live = source.ReadStationOrbit(focus.StationPid, focus.StationGuid);
             result.LiveRead = true;
+            result.AsRecorded = live.AsRecorded;
             result.Match = StationOrbitMatch.Classify(meeting, focus.StationGuid, live);
             result.StationName = live.Found ? live.VesselName : null;
             // The approach's own lead only: the dock's tolerance does not read it.

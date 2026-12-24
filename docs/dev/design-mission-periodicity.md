@@ -1106,10 +1106,7 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
    a `VesselOrbital` lock from a parked rover and had its cadence stretched 3.4x
    (PERIODICITY-LANDED-ANCHOR-PHASE-LOCK, 2026-09-03; the situation-list form shipped
    first and was replaced by the orbit test, which subsumes it, when the review
-   pointed out that an aircraft would lock a mission just the same). A vessel that stood
-   on the ground at every recorded meeting is not classified at all when the flight has an
-   orbit in it: it asks for `Rotation` of the body it stood on, whether it is still there
-   or not (`TakeOutGroundAnchors`, LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT, 2026-12-24).
+   pointed out that an aircraft would lock a mission just the same).
 
 2. **Inertial orbit segment around body B** -> by itself imposes **no** phase
    constraint (B is always there; an inertial orbit is faithful at any UT). Its only
@@ -1217,8 +1214,10 @@ period rarely exists; the joint period is a best-fit: the smallest `P` for which
 
 A flight between a planet and one of its own moons no longer waits for both constraints: the whole
 flight is turned about the planet's axis to where the moon is now (`MoonTurn`), so it leaves whenever the launch
-site and the moon stand to each other as recorded, for the Mun every 25,504 s. The joint window below still times
-such a flight when it meets a station in orbit and wherever `TimeByMoonTurn` declines. To a tilted or oval orbit
+site and the moon stand to each other as recorded, for the Mun every 25,504 s. A flight from the ground to a station
+round the moon is timed to that station, once per lap of it, and waits the rest, less than a lap, in the low orbit it
+flew first (`MoonMeeting`, `plans/plan-route-catch-up-hop.md` section 11). The joint window below still times the way back
+from such a station and every flight that `TimeByMoonMeeting` and `TimeByMoonTurn` decline. To a tilted or oval orbit
 the ship makes one burn on the way, so it still meets the moon (`MoonBends`).
 Rules: `docs/parsek-logistics-supply-routes-design.md` 8.6.
 

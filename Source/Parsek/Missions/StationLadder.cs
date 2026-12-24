@@ -195,6 +195,9 @@ namespace Parsek
         /// stands on the turned path. The start grid is then that of its passes, and no other rung is
         /// flown. Null for a run that is not turned.</summary>
         public ITurnedLaunchGrid Overhead;
+        /// <summary>A mission loop's chain: counted from its anchor for good, never from a saved base, and
+        /// nothing is owed for a run that is not flown.</summary>
+        public bool IsLoop;
         /// <summary>With no good launch in reach the chain parks and searches on.</summary>
         public bool Parks => MeetsNext || Overhead != null;
         /// <summary>The launches are counted from the floor alone, with no saved base: the ship waits
@@ -203,6 +206,9 @@ namespace Parsek
         public bool LoopChain;
         /// <summary>How far one search of a loop's chain goes.</summary>
         public double LoopSearchSeconds;
+        /// <summary>The stations of a loop line up less often than one search goes: with no line-up in
+        /// it, the launch with the smallest error at the first station is taken.</summary>
+        public bool LoopTakesClosest;
         public double CapSeconds;
         /// <summary>Which of several good launches a run takes.</summary>
         public LadderLaunchRule Rule;
@@ -279,17 +285,16 @@ namespace Parsek
         /// <summary>The circling of rung 3, null on the others: the run docks and ends
         /// <see cref="LadderCircling.Seconds"/> later.</summary>
         public LadderCircling Circling;
+        /// <summary>The wait in the last orbit before a landing after a longer low orbit
+        /// (<see cref="LowOrbitLaunch.LandingSeconds"/>); 0 for none. Never saved: it follows from the
+        /// circling.</summary>
+        public double LandingSeconds;
         /// <summary>Changed laps per later place (<see cref="StationLadderInput.Later"/>); null when
         /// every one is as recorded.</summary>
         public long[] LaterSteps;
         /// <summary>The circling of the leg after the docked wait, null for none.</summary>
         public LadderCircling CirclingBack;
-        /// <summary>How long the run stays in the low orbit it began with
-        /// (<see cref="LowOrbitLaunch"/>); 0 on every other schedule.</summary>
-        public double LowOrbitSeconds;
-        /// <summary>How long it then waits before its landing (<see cref="LowOrbitLaunch.LandingSeconds"/>).</summary>
-        public double LandingSeconds;
-        /// <summary>All of them as the route saves them.</summary>
+        /// <summary>Both as the route saves them.</summary>
         public LadderWait[] Later;
         public StationLadderGrid Grid;
         public long GridK;
@@ -642,15 +647,17 @@ namespace Parsek
         /// The schedule of a flight from the ground to <paramref name="station"/>: every launch on a
         /// pass of <paramref name="overhead"/>, spaced and numbered like every other chain;
         /// <paramref name="next"/> is the leg on to one more station, null for none, and
-        /// <paramref name="loopChain"/> counts them as a loop's (<see cref="StationLadderInput.LoopChain"/>). False
+        /// <paramref name="loopChain"/> counts them as a loop's (<see cref="StationLadderInput.LoopChain"/>).
+        /// <paramref name="spanSeconds"/> is the recorded run's length, asked for only when a launch can wait
+        /// before its dock (<see cref="LowOrbitMeeting"/>). False
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildOverheadSchedule(
             in PhaseConstraint station, ITurnedLaunchGrid overhead, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
-            string tag, double buildUT = double.NaN, StationLegOn next = null, bool loopChain = false,
-            double spanSeconds = double.NaN)
+            string tag, double buildUT = double.NaN, StationLegOn next = null, double spanSeconds = double.NaN,
+            bool isLoop = false, bool loopChain = false)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -668,9 +675,10 @@ namespace Parsek
                 DestinationBiasSeconds = station.LivePhaseBiasSeconds,
                 Strict = new[] { ToStrict(destination, ut0, overhead) },
                 Overhead = overhead,
-                SpanSeconds = spanSeconds,
                 LoopChain = loopChain,
-                LoopSearchSeconds = LoopLongestWaitSeconds,
+                LoopSearchSeconds = LoopOverheadSearchSeconds,
+                IsLoop = isLoop,
+                SpanSeconds = spanSeconds,
                 CapSeconds = WaitCapSeconds,
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,

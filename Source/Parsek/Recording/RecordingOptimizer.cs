@@ -1776,6 +1776,40 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether the samples either side of a cut can be blended into one on the cut: they
+        /// must hold numbers of the same kind. Two bodies' lat/lon/alt, a Relative offset
+        /// (metres) beside a body-fixed sample (degrees), and offsets from two anchors blend
+        /// into a place that belongs to neither.
+        /// </summary>
+        internal static bool CanBlendSamplesAcrossCut(
+            IList<TrackSection> sections, TrajectoryPoint before, TrajectoryPoint after, out string reason)
+        {
+            reason = null;
+            if (!string.Equals(before.bodyName, after.bodyName, StringComparison.Ordinal))
+            {
+                reason = $"samples of two bodies ({before.bodyName ?? "(none)"} -> {after.bodyName ?? "(none)"})";
+                return false;
+            }
+
+            FlatPointFrameDispatch.Classify(sections, before, out _, out int beforeSection);
+            FlatPointFrameDispatch.Classify(sections, after, out _, out int afterSection);
+            if (beforeSection == afterSection)
+                return true;
+            if (beforeSection < 0 || afterSection < 0)
+            {
+                reason = "one sample is an offset from another vessel, the other a place on the body";
+                return false;
+            }
+            TrackSection a = sections[beforeSection];
+            TrackSection b = sections[afterSection];
+            if (string.Equals(a.anchorRecordingId, b.anchorRecordingId, StringComparison.Ordinal)
+                && a.anchorVesselId == b.anchorVesselId)
+                return true;
+            reason = "the samples are offsets from two different vessels";
+            return false;
+        }
+
+        /// <summary>
         /// Splits a recording at the given TrackSection boundary index.
         /// Returns the new Recording (second half). The original is mutated to keep the first half.
         /// Caller must assign chain linkage, save files, and add to store.
@@ -1827,7 +1861,15 @@ namespace Parsek
             {
                 var before = original.Points[splitPointIdx - 1];
                 var after = original.Points[splitPointIdx];
-                if (before.ut < splitUT && after.ut > splitUT)
+                if (before.ut < splitUT && after.ut > splitUT
+                    && !CanBlendSamplesAcrossCut(original.TrackSections, before, after, out string noBlendReason))
+                {
+                    // Each half then ends (or starts) at its own sample.
+                    ParsekLog.Verbose("Optimizer",
+                        $"SplitAtSection: no boundary point at UT={splitUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                        $"for {original.RecordingId}: {noBlendReason}");
+                }
+                else if (before.ut < splitUT && after.ut > splitUT)
                 {
                     double t = (splitUT - before.ut) / (after.ut - before.ut);
                     float tf = (float)t;

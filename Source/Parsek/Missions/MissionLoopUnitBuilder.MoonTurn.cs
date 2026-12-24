@@ -22,7 +22,7 @@ namespace Parsek
         {
             trip = default;
             refusal = LaunchRefusals.NotAPlanetAndItsMoon;
-            if (!(bodyInfo is IMoonOrbitSource orbits) || !(bodyInfo is IStationGeometrySource geometry))
+            if (!(bodyInfo is IMoonOrbitSource) || !(bodyInfo is IStationGeometrySource))
             {
                 reason = "the moons' orbits are not known";
                 return null;
@@ -38,8 +38,17 @@ namespace Parsek
                 reason = "the flight meets a station in orbit";
                 return null;
             }
-            if (!MoonTrip.TryRead(memberWindows, committed, riders, bodyInfo, out trip, out reason))
-                return null;
+            List<MoonTrip.Piece> pieces = DrawnPieces(memberWindows, committed, riders);
+            return MoonTrip.TryRead(pieces, GroundOf(pieces, committed), bodyInfo, out trip, out reason)
+                ? TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason) : null;
+        }
+
+        // The launches on which the moon of `trip` is on the turned path, or can be aimed at.
+        private static MoonTurn TurnToMoon(
+            in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason)
+        {
+            var orbits = (IMoonOrbitSource)bodyInfo;
+            var geometry = (IStationGeometrySource)bodyInfo;
             refusal = LaunchRefusals.MoonOutOfPlace;
             TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(trip.PlanetName);
             if (!planet.HasValue)
@@ -55,7 +64,7 @@ namespace Parsek
                 // Not on the turned path every time: the ship is aimed at it on the way.
                 TrajectoryMath.BoundaryFrame.BodyRotation? moon = geometry.BodyRotationOf(trip.MoonName);
                 MoonTurn aimed = MoonTurn.TryBuildAimed(
-                    trip, DrawnPieces(memberWindows, committed, riders), moonOrbit, planet.Value,
+                    trip, pieces, moonOrbit, planet.Value,
                     moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed);
                 turned = aimed ?? turned;
                 reason = turned != null ? null : reason + "; " + notAimed;
@@ -65,11 +74,22 @@ namespace Parsek
             return turned;
         }
 
-        private static List<MoonBends.Piece> DrawnPieces(
+        /// <summary>The bodies whose ground <paramref name="pieces"/> have to stay over. Pure.</summary>
+        private static HashSet<string> GroundOf(IReadOnlyList<MoonTrip.Piece> pieces, IReadOnlyList<Recording> committed)
+        {
+            var touched = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < pieces.Count; i++)
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(pieces[i].Recording, touched, committed);
+            return touched;
+        }
+
+        /// <summary>What a loop of <paramref name="memberWindows"/> (committed index to the drawn part of it)
+        /// and <paramref name="riders"/> draws. Pure.</summary>
+        internal static List<MoonTrip.Piece> DrawnPieces(
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders)
         {
-            var pieces = new List<MoonBends.Piece>();
+            var pieces = new List<MoonTrip.Piece>();
             foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in memberWindows)
                 pieces.Add(DrawnPiece(committed[member.Key], member.Value.StartUT, member.Value.EndUT));
             for (int i = 0; riders != null && i < riders.Count; i++)
@@ -77,8 +97,8 @@ namespace Parsek
             return pieces;
         }
 
-        private static MoonBends.Piece DrawnPiece(Recording rec, double fromUT, double toUT)
-            => new MoonBends.Piece { Recording = rec, FromUT = fromUT, ToUT = toUT, Bridges = CoastBridgePlayback.Bridges(rec) };
+        private static MoonTrip.Piece DrawnPiece(Recording rec, double fromUT, double toUT)
+            => new MoonTrip.Piece { Recording = rec, FromUT = fromUT, ToUT = toUT, Bridges = CoastBridgePlayback.Bridges(rec) };
 
         private static bool MeetsStationInOrbit(in ConstraintExtraction extraction, in StationLockResult stationLock)
         {

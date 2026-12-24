@@ -510,7 +510,79 @@ namespace Parsek.Tests
             // IsDirectorTracking). A regression that re-gated the stamp (a consumer would then read a
             // missing signal) is caught here.
             string normalized = CollapseWhitespace(StripLineComments(ReadShadowRenderDriverSource()));
-            Assert.Contains("tracedPathIntentByPid[pid] = UnityFrame();", normalized);
+            Assert.Contains("else if (intent.Treatment == Treatment.TracedPath) { tracedPathIntentByPid[pid] = frame; }", normalized);
+            Assert.Contains("StampIntent(pid, UnityFrame(), intent, inUnit, seedUnit);", normalized);
+        }
+
+        // ---- The frame a burn ends in: the conic takes the traced stamp away ----
+
+        // One frame of the driver: the decision at the recorded instant, and its stamp.
+        private static void Frame(uint pid, int frame, double currentUT)
+            => ShadowRenderDriver.StampIntent(
+                pid, frame, Decide(currentUT), inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+        [Theory]
+        [InlineData(10.0)]   // the very instant the orbit starts
+        [InlineData(10.02)]  // the first frame past it
+        public void StampIntent_TheOrbitOwnsTheFrameItsSegmentStartsIn(double firstOrbitUT)
+        {
+            // catches: the last burn frame's stamp, fresh for SeedFreshnessFrames, still turning the stock line and
+            // icon off in the first orbit frame, where the path has no leg: nothing drew the ghost.
+            const uint pid = 4011u;
+            try
+            {
+                Frame(pid, 69, 7.9);
+                Assert.True(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 69));
+                Assert.False(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 69, out _, out _));
+
+                Frame(pid, 70, firstOrbitUT);
+                Assert.False(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 70));
+                Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 70, out OrbitSegment seg, out string body));
+                Assert.Equal(700000.0, seg.semiMajorAxis);
+                Assert.Equal("Kerbin", body);
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+            }
+        }
+
+        [Fact]
+        public void StampIntent_ABurnOwnsItsFirstFrame_AndAHiddenFrameTakesNothingAway()
+        {
+            const uint pid = 4012u;
+            try
+            {
+                Frame(pid, 70, 29.9);
+                Frame(pid, 71, 32.0); // the arrival's traced run: its stamp wins over the older seed
+                Assert.True(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 71));
+
+                Frame(pid, 72, 50.0); // past the window: hidden
+                Assert.True(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 71 + ShadowRenderDriver.SeedFreshnessFrames));
+                Assert.False(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 72 + ShadowRenderDriver.SeedFreshnessFrames));
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+            }
+        }
+
+        [Fact]
+        public void StampIntent_KeepsTheLoopUnitOnlyWhileTheGhostIsInOne()
+        {
+            const uint pid = 4013u;
+            try
+            {
+                Assert.True(OverlapUnitFullSpan().TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+                ShadowRenderDriver.StampIntent(pid, 70, Decide(20.0), inUnit: true, unit: unit);
+                Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeedLoopUnit(pid, 70, out _));
+                Frame(pid, 71, 20.0);
+                Assert.False(ShadowRenderDriver.TryGetFreshStockConicSeedLoopUnit(pid, 71, out _));
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+            }
         }
 
         // ---- Phase 4b origin / 5b collapse: the IMGUI marker draw's TracedPath disjunct ----

@@ -29,6 +29,12 @@ namespace Parsek
 
         private const double PostSwitchOrbitAngleThresholdDegrees = 0.01;
 
+        // The size and the shape of an orbit read back from a loaded ship move with nobody touching
+        // it: by the grain of the velocity it is read from, and by about half a physics step of
+        // gravity whenever the active ship changes (0.07 m/s in low Kerbin orbit, lane DKN-4). So a
+        // change has to be worth this much speed, and one whole step of the local gravity.
+        private const double PostSwitchOrbitSpeedThresholdMetersPerSecond = 1e-3;
+
         private const float PostSwitchAttitudeChangeThresholdDegrees = 3f;
 
         private const double PostSwitchAttitudeChangeDebounceSeconds = 0.2;
@@ -523,12 +529,6 @@ namespace Parsek
         // End Phase C: stock-action intent consume.
         // ---------------------------------------------------------------------
 
-        private static double NormalizeAngleDeltaDegrees(double a, double b)
-        {
-            double delta = Math.Abs(a - b) % 360.0;
-            return delta > 180.0 ? 360.0 - delta : delta;
-        }
-
         private static ParsekFlight.PostSwitchOrbitSnapshot CapturePostSwitchOrbitSnapshot(Vessel v)
         {
             if (v == null || v.orbit == null || v.mainBody == null)
@@ -542,7 +542,10 @@ namespace Parsek
                 Eccentricity = v.orbit.eccentricity,
                 Inclination = v.orbit.inclination,
                 LongitudeOfAscendingNode = v.orbit.LAN,
-                ArgumentOfPeriapsis = v.orbit.argumentOfPeriapsis
+                ArgumentOfPeriapsis = v.orbit.argumentOfPeriapsis,
+                GravParameter = v.mainBody.gravParameter,
+                Speed = v.obt_speed,
+                PhysicsStepSeconds = TimeWarp.fixedDeltaTime
             };
         }
 
@@ -658,6 +661,10 @@ namespace Parsek
                     ModuleDeployablePart.DeployState ds = deployable.deployState;
                     if (ds == ModuleDeployablePart.DeployState.EXTENDED)
                         tokens.Add($"deployable:{p.persistentId}");
+                    for (int m = 1; m < p.Modules.Count; m++)
+                        if (PartStateSeeder.IsFurtherDeployable(p.Modules, m)
+                            && PartStateSeeder.TryClassifyDeployable((ModuleDeployablePart)p.Modules[m], out bool isOut) && isOut)
+                            tokens.Add($"deployable:{p.persistentId}:{m}");
                 }
 
                 var fairing = p.FindModuleImplementing<ModuleProceduralFairing>();
@@ -1148,13 +1155,27 @@ namespace Parsek
                 }
             }
 
-            return v.situation != Vessel.Situations.LANDED
-                && v.situation != Vessel.Situations.SPLASHED
-                && v.mainBody != null
-                && (!v.mainBody.atmosphere || v.altitude > v.mainBody.atmosphereDepth)
-                && HasMeaningfulOrbitChange(
-                    state.BaselineOrbit,
-                    CapturePostSwitchOrbitSnapshot(v));
+            if (v.situation == Vessel.Situations.LANDED
+                || v.situation == Vessel.Situations.SPLASHED
+                || v.mainBody == null
+                || (v.mainBody.atmosphere && v.altitude <= v.mainBody.atmosphereDepth))
+                return false;
+
+            ParsekFlight.PostSwitchOrbitSnapshot now = CapturePostSwitchOrbitSnapshot(v);
+            if (!HasMeaningfulOrbitChange(state.BaselineOrbit, now))
+                return false;
+            ParsekLog.VerboseRateLimited("Flight", "post-switch-orbit-change",
+                $"Post-switch orbit change: pid={state.VesselPid} " +
+                $"from=({FormatPostSwitchOrbit(state.BaselineOrbit)}) to=({FormatPostSwitchOrbit(now)})", 1.0);
+            return true;
+        }
+
+        private static string FormatPostSwitchOrbit(ParsekFlight.PostSwitchOrbitSnapshot orbit)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "body={0} sma={1:R} ecc={2:R} inc={3:R} lan={4:R} argPe={5:R} speed={6:R}",
+                orbit.BodyName, orbit.SemiMajorAxis, orbit.Eccentricity, orbit.Inclination,
+                orbit.LongitudeOfAscendingNode, orbit.ArgumentOfPeriapsis, orbit.Speed);
         }
 
         private void PrepareActiveTreeForFreshPostSwitchRecording(
@@ -1897,23 +1918,75 @@ namespace Parsek
             if (!string.Equals(baseline.BodyName, current.BodyName, StringComparison.Ordinal))
                 return true;
 
-            if (Math.Abs(current.SemiMajorAxis - baseline.SemiMajorAxis) >=
-                PostSwitchOrbitSemiMajorAxisThresholdMeters)
+            // The node of a level orbit and the periapsis of a round one point anywhere, so the
+            // plane and the periapsis are compared as directions, not as LAN and argument.
+            OrbitDirections(baseline, out Vector3d planeBefore, out Vector3d periapsisBefore);
+            OrbitDirections(current, out Vector3d planeNow, out Vector3d periapsisNow);
+            if (AngleDegrees(planeBefore, planeNow) >= PostSwitchOrbitAngleThresholdDegrees)
                 return true;
-            if (Math.Abs(current.Eccentricity - baseline.Eccentricity) >=
-                PostSwitchOrbitEccentricityThreshold)
-                return true;
-            if (NormalizeAngleDeltaDegrees(
-                    current.Inclination,
-                    baseline.Inclination) >= PostSwitchOrbitAngleThresholdDegrees)
-                return true;
-            if (NormalizeAngleDeltaDegrees(
-                    current.LongitudeOfAscendingNode,
-                    baseline.LongitudeOfAscendingNode) >= PostSwitchOrbitAngleThresholdDegrees)
-                return true;
-            return NormalizeAngleDeltaDegrees(
-                current.ArgumentOfPeriapsis,
-                baseline.ArgumentOfPeriapsis) >= PostSwitchOrbitAngleThresholdDegrees;
+
+            // In the orbit's plane alone: a tilt is judged above.
+            Vector3d shape = periapsisNow * current.Eccentricity - periapsisBefore * baseline.Eccentricity;
+            double shapeChange = (shape - planeNow * Vector3d.Dot(shape, planeNow)).magnitude;
+            double sizeChange = 1.0 / baseline.SemiMajorAxis - 1.0 / current.SemiMajorAxis;
+            // At both places: a step taken low stays in the elements while the ship climbs to where
+            // the same numbers are worth more, and the reverse.
+            bool sizeChanged = Math.Abs(current.SemiMajorAxis - baseline.SemiMajorAxis)
+                    >= PostSwitchOrbitSemiMajorAxisThresholdMeters
+                && IsSizeChangeWorthAPush(baseline, sizeChange) && IsSizeChangeWorthAPush(current, sizeChange);
+            bool shapeChanged = shapeChange >= PostSwitchOrbitEccentricityThreshold
+                && IsShapeChangeWorthAPush(baseline, shapeChange) && IsShapeChangeWorthAPush(current, shapeChange);
+            return sizeChanged || shapeChanged;
+        }
+
+        // Vis-viva at one place: v dv = mu/2 * (1/a - 1/a').
+        private static bool IsSizeChangeWorthAPush(
+            ParsekFlight.PostSwitchOrbitSnapshot place, double inverseSmaChange)
+        {
+            return !TryGetLeastPushSpeed(place, out _, out double least)
+                || place.GravParameter * Math.Abs(inverseSmaChange) / (2.0 * place.Speed) >= least;
+        }
+
+        // The least change of speed at this place that moves the eccentricity vector this far:
+        // mu de = 2 r v dv along the motion, half of that or less across it.
+        private static bool IsShapeChangeWorthAPush(
+            ParsekFlight.PostSwitchOrbitSnapshot place, double eccentricityChange)
+        {
+            return !TryGetLeastPushSpeed(place, out double radius, out double least)
+                || place.GravParameter * eccentricityChange / (2.0 * radius * place.Speed) >= least;
+        }
+
+        // False when the reading carries no gravity or speed: the change then counts as it stands.
+        private static bool TryGetLeastPushSpeed(
+            ParsekFlight.PostSwitchOrbitSnapshot place, out double radius, out double leastSpeed)
+        {
+            double mu = place.GravParameter, speed = place.Speed;
+            radius = 2.0 * mu / (speed * speed + mu / place.SemiMajorAxis);
+            leastSpeed = Math.Max(PostSwitchOrbitSpeedThresholdMetersPerSecond,
+                mu / (radius * radius) * place.PhysicsStepSeconds);
+            return mu > 0.0 && speed > 0.0 && radius > 0.0 && !double.IsInfinity(radius);
+        }
+
+        // Unit vectors of the orbit's normal and of its periapsis in the frame the elements are in.
+        private static void OrbitDirections(
+            ParsekFlight.PostSwitchOrbitSnapshot orbit, out Vector3d normal, out Vector3d periapsis)
+        {
+            double inc = orbit.Inclination * Math.PI / 180.0;
+            double lan = orbit.LongitudeOfAscendingNode * Math.PI / 180.0;
+            double arg = orbit.ArgumentOfPeriapsis * Math.PI / 180.0;
+            double sinInc = Math.Sin(inc), cosInc = Math.Cos(inc);
+            double sinLan = Math.Sin(lan), cosLan = Math.Cos(lan);
+            double sinArg = Math.Sin(arg), cosArg = Math.Cos(arg);
+            normal = new Vector3d(sinInc * sinLan, -sinInc * cosLan, cosInc);
+            periapsis = new Vector3d(
+                cosLan * cosArg - sinLan * sinArg * cosInc,
+                sinLan * cosArg + cosLan * sinArg * cosInc,
+                sinArg * sinInc);
+        }
+
+        private static double AngleDegrees(Vector3d a, Vector3d b)
+        {
+            return Math.Atan2(Vector3d.Cross(a, b).magnitude, Vector3d.Dot(a, b)) * 180.0 / Math.PI;
         }
 
         internal static int CountMeaningfulCrewDelta(Dictionary<string, int> delta)

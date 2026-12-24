@@ -125,11 +125,6 @@ The `VesselOrbital` constraint's period (and phase reference) derives, per loop-
    (PERIODICITY-LANDED-ANCHOR-PHASE-LOCK, 2026-09-03; the situation-list form of the
    guard shipped first and was replaced by the orbit test, which subsumes it, once the
    review observed that an aircraft locks a mission just as meaninglessly).
-   **A vessel that stood on the ground when it was met** never reaches the classifier
-   when the flight has an orbit in it: `MissionPeriodicity.TakeOutGroundAnchors` takes
-   it out and adds the `Rotation` of the body it stood on, if the landing there has not
-   already (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT, 2026-12-24). So the reject is left
-   for a vessel met in orbit that has landed since, and for flights with no orbit.
    A cheap situation pre-check, `MissionPeriodicity.IsSurfaceAnchorSituation`, runs
    first for ONE reason: so a surface rejection names itself in the flight log
    (`TryGetVesselOrbit: skipped landed anchor ...`, the line harness lane RVR-9 reads)
@@ -484,7 +479,7 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
   changed` for a spacing change. Runtime only: every scenario load clears it
   (`StationLaunchCommitment.ResetForLoad`), since a load starts another timeline. A launch is
   never kept outside the station tolerance: a station that really moved in phase moves the
-  launch (or, off its orbit, cancels the loop, 5.8). With the first-fit search a launch still
+  launch (off its orbit it is read as recorded by a loop, 5.8, and holds a route, 5.9). With the first-fit search a launch still
   admitted by every constraint can only move EARLIER on a re-read (or take another rev shift
   at the same k), never later; a launch that moves later was released.
 - **Leftover.** Each scheduled launch stores the station's signed leftover in (-T/2, T/2]
@@ -581,6 +576,13 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
 
 ### 5.6 Looped docking to another mission's live station: owner decisions (2026-12-10)
 
+**Replaced for loops by the owner on 2026-12-24 (11:08, 11:16 and 11:17Z):** the pause of Q2 (built, 5.8), and
+"docks and disappears" of Q4 (the ship is shown again when it undocks; built). A loop is timed to the real station and docks with it while that one still flies where the
+recording left it; when it was moved or is gone the loop goes on with a ghost of the station, without a wait, a stop or a message. Near the
+station the ship is drawn relative to it coming, docked and going, and then flies on to its end (relative while docked and going: not built). A supply route keeps the hold (5.9): it
+needs the real station, because the cargo has to arrive there. The rule and its cases: "Ghosts for loops, real ships for routes" in
+`route-and-loop-rules.md`. What follows are the decisions of 2026-12-10.
+
 The owner's request of 2026-12-10 (todo LOOPED-DOCK-LIVE-STATION): a looped launch that docks
 with a station launched by another mission launches when the live station and the launch site
 line up as recorded, the way a moon mission waits for its moon. Decided:
@@ -597,8 +599,8 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
   at the meeting point that a worst-direction impulse of about 0.4 m/s can make
   (`StationOrbitMatch.StationMoveToleranceDeltaV`, `ComputeMoveLimitMeters`), about 500 m in low
   Kerbin orbit and more around the Mun. A phase shift alone never counts as moved (it is the
-  bias). A station moved to a new orbit (miss above the limit, class `Moved`) cancels the loop's
-  availability.
+  bias). A station moved to a new orbit (miss above the limit, class `Moved`) holds a supply
+  route (5.9); a loop flies on to the recorded one (5.8).
 - **Q5 amended, the speed at the meeting point** (owner ruling 2026-12-12, fable review E1). A
   station that burned AT the meeting point still passes it, so the miss alone cannot see it.
   Where the live orbit passes nearest the meeting point (the pass instant of 5.5), its velocity
@@ -720,80 +722,90 @@ section records only how it hangs off the station lock.
   never while there are no rows, never when a live vessel carries the recorded guid), so the
   scan of the live vessels is Guid compares and allocates nothing.
 
-### 5.8 The loop stops while the station is off its orbit (step 6)
+### 5.8 A loop flies to its stations as its flight knows them
 
-A looped mission that meets one station outside it loops only while the live station still
-passes the recorded meeting point. When the lock of 5.5 reads the station `NotMatched` (class
-Gone, NotAnOrbit, OtherBody, or Moved past the orbit-scaled limit of Q5),
-`MissionLoopUnitBuilder.TryBuildMissionUnit` builds no unit for the mission
-(`Missions/StationLoopCancel.cs`): no ghost of its loop, nothing scheduled, the T- countdown
-reads "not aligned". Before step 6 such a mission kept its unit, unlocked, and went on looping
-at the recorded phase against a station that was no longer there.
+Owner ruling 2026-12-24 (it replaces the stop of step 6, owner rulings V and Q2 of 2026-12-10,
+which built no unit while the station was off its orbit and said so on screen):
 
-- **Derived, never stored** (owner rulings V and Q2). The decision is re-read from the station
-  on every build: no save key, `Mission.LoopPlayback` untouched, no committed row changed. When
-  the station matches again the next build makes the unit again by itself. A ghost changes no
-  game state either way.
-- **The rebuild signature** folds the station's class and, for any class but Match, its miss
-  rounded to whole 100 m (`StationLockMemo.SignatureToken`: `pid=Class[@bias][~miss100]`), so a
-  cancel or a resume reaches the scene on the next frame. A Match token leaves the miss out and
-  stays the same for as long as the reading stays Match: a loaded station's noise across a 100 m
-  boundary would otherwise rebuild the unit for nothing (a rebuild keeps a live approach of
-  5.7 only when its plan is unchanged). An on-rails station is classified once per change of its
-  elements; a loaded one (its elements carry physics noise every frame) at most once per second
-  of its orbit epoch or every 60 calls, and an unchanged token is the same string, so the
-  per-frame signature allocates nothing.
-- **A cycle in flight** does not finish on the old schedule: the unit leaves the set at the next
-  build, and the engine treats it as a loop turned off (the members fall back to ordinary
-  playback, the ghost is torn down, a loop-cycle watch exits through
-  `ShouldExitWatchForLeftLoopUnit`, and `SetLoopUnits` drops the station approach state of
-  5.7, since the new set has no plan for the carrier). Carrying the old unit to the cycle's end would need the previous unit and the clock in
-  the pure builder and would let the Missions countdown and the Logistics clock read a unit the
-  build refused.
-- **Not cancelled:** a mission that meets two or more vessels outside it, or none (unchanged); a
-  route's backing mission (id `<route>-backing`; the Logistics read side, step 7, section 5.9,
-  decides those); and a meeting recorded on the ground (the carrier's track section at the meeting is
-  landed or splashed, a rover docking with a base), whose target reads NotAnOrbit live by
-  construction.
-- **What the player sees** (inside the no-new-UI rule; owner request 2026-12-12: say why a loop
-  or route stopped, so the player understands that changing the station it was recorded against
-  is what stopped it): one screen message when a loop stops, naming the cause and the fix, and
-  one when it resumes. The cause reads the class: "Loop stopped: <station> was moved off the
-  orbit <mission> docked with. Put it back on that orbit to resume." (Moved; the owner's wording,
-  2026-12-12), "... now passes the point where <mission> docked at a different speed. Put it
-  back on its old orbit to resume." (Moved by the speed alone), "... now orbits another body.
-  Put it back on the orbit <mission> docked with to resume.", "... is no longer in a stable
-  orbit. ..." and "<station> is gone. <mission> cannot loop without it."; the resume is "Loop
-  resumed: <station> is back on the orbit <mission> docked with." A mission that only met the station (a station-relative
-  approach, no dock) reads "met it on" / "met it" in place of "docked with" / "docked". A
-  message posts at its transition or never: at most one per mission every 10 real seconds, so
-  a station flickering across the limit posts no message per frame, and a transition inside the
-  window is logged as suppressed and counts as announced; no later build posts it (scene hosts
-  rebuild only when the signature changes, so a held message would surface late, on an
-  unrelated rebuild, about something no longer happening). The memory of what was announced is
-  runtime only and cleared on every scenario load (`StationLoopCancel.ResetForLoad`), so the
-  first reading after a load seeds it without a message. While stopped, the Missions tab's
-  summary hover carries the standing reason in place of the generic "Not aligned" explanation:
-  the stop message's words for "the mission" (the hover sits on its row), with the miss of a
-  station moved off its orbit, e.g. "Loop stopped: <station> was moved off the orbit the
-  mission docked with (it now passes 1.2 km away). Put it back on that orbit to resume."
-- **Logs** (`[MissionPeriodicity]`): `Station loop seeded:` on the first reading of a mission
-  after a load, `Station loop cancelled:` / `Station loop still cancelled, reading changed:` /
-  `Station loop resumed:` once per change, with the class, miss, limit, reason and the speed
-  difference (`speedDelta=` / `speedLimit=` / `speedFrom=`, appended) and the lock state
-  last (`lock=<State>`, also the whole reading when no live read ran), rate-limited
-  over the same 10 s with the mission and the new state in the key (the Missions window rebuilds
-  every frame, so a loaded station at the limit would otherwise log every frame; a real change
-  still prints at once), and `Station loop screen message:` / `... suppressed` for the message.
+> a mission can be continued by moving the vessel when it becomes real at the tip of the
+> recordings; a station with which a mission interacted is made a ghost up to its recording tip;
+> so a loop always works with ghosts, not real vessels, which means that loops by definition
+> don't have to wait; routes on the other hand - they're sending ghosts to vessels which can be
+> real; this is by design, so the player can actually use the resources delivered at any time
+
+**Why the two differ.** A recorded station is a ghost until the end of its recordings; there the
+real vessel takes over, and what the player does with it from then on is a new part of its
+story. A loop replays the old part. Nothing that happens after the recordings can make that
+replay wrong, so nothing the player does to the real station may stop it, delay it or announce
+anything. A supply route is not a replay of its station: its ship is a ghost, but the station it
+fills is the real one, whose tanks the player uses, so the route has to go where that station is
+and waits while it is somewhere else (5.9).
+
+**The one question a loop asks the real station**: is it still on the orbit its recording left
+it on (`StationOrbitMatch.Classify`, class Match, the limits of Q5)? Routes ask the same. The orbit at
+the meeting is compared first; a station off that one is compared with the last orbit the repeated
+pieces of the flight hold of it (`StationLeftOrbit`, at the end of the repeated part or 60 s after the
+undock): the station's own piece, or the docked pair when it has none. So a push by the recorded
+flight is part of the flight, and a later Fly in the same tree is the player's own.
+
+| The real station | The loop is timed by | At the dock |
+|---|---|---|
+| on that orbit (a phase shift included) | the real one: it is the continuation of its own ghost | the ship closes in on the real one and docks with it (5.7); the recorded one is not drawn beside it |
+| moved, landed, round another body, gone, or not readable | the recorded orbit, its phase carried on from the recording | recorded ghosts alone: no live approach, and the station's own recorded pieces and the docked pair are drawn |
+
+- **The seam** is `Missions/StationsAsFlown.cs`, handed to the unit builder in place of the live
+  source when `LaunchSettings.ReadsStationsAsFlown` is on (every loop, no route). It is the one
+  place a loop's build reads a live station; whatever comes after it (the periodicity
+  extraction, the lock, the start station, the way on to a third one, the ground launch, the
+  approach plans) reads the station as the flight knows it and has no rule of its own.
+- **The recorded orbit** is the latest one the recordings hold of the station (the one a
+  recording ends on, or a coast in it) that passes every meeting the loop is timed by. An
+  untouched real station is on that very orbit, so moving it moves no launch: the launch times
+  of the committed station flights are the same to 0.1 s before and after
+  (`StationsAsFlownTests`). What a later flight recorded of the station somewhere else does not
+  pass the meetings and is not read. A station with no recorded orbit is put on the orbit
+  through its recorded place and velocity at the meeting; with neither, the loop is not timed by
+  it and flies on.
+- **The ship arrives where the station is** (loops and routes): a launch fits its station within some
+  seconds, and a turned launch or a pushed station leaves a gap of up to many km. The coast before the
+  approach is aimed anew for each launch so that it ends beside the station of that second, and the
+  braking burn and the approach move along with it (`StationApproachCoast`, drawn through
+  `IAimedLaunch` like an aimed trip to a moon). It changes the ship's speed by at most 100 m/s, all
+  aimed coasts together; with no coast, or beyond that, the approach's hand-over takes up what it can.
+- **A vessel the flight brought along** and parted from on the way to another body (the ship a lander
+  comes back to) is no station once the real one is gone or elsewhere: the loop replays it on the
+  ship's own clock and turns it with the ship, so nothing waits for it and a landing after or before
+  the meeting keeps its aimed way in (`StationsAsFlown.CameAlong`, `LandingCompanionTests`; log
+  `it came along with the ship: nothing to wait for`).
+- **Each station is judged alone**: with A moved and B in place the ship leaves the recorded A
+  and docks with the real B. A mission that only meets one station is judged by the one meeting
+  the lock times it by (`JudgeBy`), a flight between stations by all of its meetings.
+- **Moved during a run**: the next build marks the station as recorded, on the same launches, so
+  the run goes on where it is; only its dock is now drawn with ghosts. A station that was on its
+  orbit but out of step with the recording (moved along it) timed the loop where it really was;
+  when it then leaves that orbit the launches do change, and the run in the air is finished on
+  the clock it was started with (`MissionLoopUnitBuilder.FinishesItsRun`). What it flew is kept
+  for the session alone: a load in the middle of exactly such a run forgets it and the ship
+  moves to the new clock once.
+- **Ghosts recorded beside the station** are placed beside the recorded one while it is read as
+  recorded (`LoopUnitSet.IsStationAsRecorded`, asked by
+  `ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver`), never beside the moved real
+  one. The real station keeps being drawn by the game wherever it is, as any real vessel is.
+- **The rebuild signature** holds `pid=Match[@bias]` for a station in place and `pid=R` for one
+  read as recorded, wherever it is, so a moved station that moves on builds nothing again.
+- **Nothing is stored and nothing is said**: no save key, no screen message, no hover reason. The
+  log has one line per station and state (`Station of a loop: ... inPlace=true|false class=...
+  -> the loop flies to the real one | to the recorded one (from=recording|meeting sma=...
+  epoch=...)`), and the approach plan reads `mode=Recorded`.
 
 ### 5.9 A supply route to a station off its orbit (step 7)
 
 A supply route's backing mission (`RouteBackingMission.BuildMission`, id `<route>-backing`)
 gets the same station lock as a mission (5.5, dock-sourced or relative-section sourced), and
-the same reading: `StationLoopCancel.Observe` keeps, for a backing id, the verdict the cancel
-would have reached (not matched, class, miss in 100 m, station pid / guid / name; a meeting on
+reads the live station (`LaunchSettings.ReadsStationsAsFlown` is off for it):
+`StationLoopCancel.ObserveRouteBacking` keeps the verdict (not matched, class, miss in 100 m, station pid / guid / name; a meeting on
 the ground is never not matched) in a runtime map, cleared on every load. The backing mission
-is NOT cancelled: its unit is the route's delivery clock, and the clock has to consume every
+keeps its unit: it is the route's delivery clock, and the clock has to consume every
 dock crossing while the station is away as a held run. A dropped unit would leave those
 crossings unconsumed, and the first unit after the resume would fire a delivery for an owed
 crossing with no ghost; the route's countdown and its hold reason need the unit too.
@@ -815,7 +827,8 @@ different speed - deliveries resume when it is back on its recorded orbit"), "st
 another body", "station not in a stable orbit" and "station gone" ("destination station is gone
 - the route cannot deliver without it"); a detail whose cause does not parse (another build's
 word) keeps the generic "station off its recorded orbit". The route also posts one screen
-message at its transition into the hold and one out of it, the loop's discipline per route id
+message at its transition into the hold and one out of it, at most one per route every 10 real
+seconds (a transition inside that window is logged as suppressed and never posted later)
 (`StationLoopCancel.ObserveRouteHold`, called by the route tick right after the unit resolves
 through `RouteStationOrbitGate.ObserveHold`, which alone knows whether the station is one of
 the route's stops): "Supply route <route> paused: <station> was moved off the orbit the route

@@ -44,7 +44,7 @@ namespace Parsek.Reaim
             plan.MoonTurnFixed = exitFixed;
             if ((plan.MoonTurnAxis != null || exitFixed) && schedule.MoonLaunch != null)
                 plan.MoonStandsDegrees = 360.0
-                    * ((departureUT - schedule.FirstDepartureUT) / schedule.MoonLaunch.MoonPeriodSeconds % 1.0);
+                    * ((departureUT - schedule.FirstDepartureUT) / schedule.MoonLaunch.TurnPeriodSeconds % 1.0);
             // The wait at the target that goes with this departure, as window 0 of the trial reads it.
             plan.LandingHold = plan.LandingHold.ArrivingLater(departureUT - schedule.FirstDepartureUT);
             plan.LandingHold.WindowOffsetSeconds = null;
@@ -55,9 +55,13 @@ namespace Parsek.Reaim
                 {
                     List<OrbitSegment> built = BuildWindowSegments(
                         member.MemberId, ReaimFlightRows.BuiltFrom(plan.FlightRows, member.MemberId, segments), plan, trial, 0,
-                        out _, out _, out _, out double psiDeg, out string decline, out _, out _);
+                        out _, out _, out double arrivalTurnDeg, out double psiDeg, out string decline, out _, out _,
+                        out double bend);
                     answer.PsiDeg = psiDeg;
                     answer.Decline = decline ?? (built == null ? MoonTurnNoWindow : null);
+                    // A declined arrival turn is exactly 0.
+                    answer.BendMetersPerSecond = bend;
+                    answer.ArrivalJumps = plan.OrbitArrivalTurnEligible && arrivalTurnDeg == 0.0;
                 }
             }
             catch (Exception ex)
@@ -182,16 +186,30 @@ namespace Parsek.Reaim
             return axis.FromGround(moonName, moonAt, shipPath.GetPositionAtUT(exitUT) - moonAt);
         }
 
+        /// <summary>What a turned window's ships fly between their moon and the planet's edge when they are aimed
+        /// there (<see cref="MoonLaunchAim"/>); null on every other window.</summary>
+        private static AimedMoonExit AimedExitOf(
+            in ReaimMissionPlan plan, in ReaimWindowPlanner.ReaimWindowSchedule schedule, long window)
+            => plan.MoonTurnEligible && plan.MoonExitAim != null && schedule.MoonLaunch?.Turns != null
+                ? schedule.MoonLaunch.Turns.For(window).Exit : null;
+
+        /// <summary>The line of a window whose ships are aimed on the way from their moon. Harness lanes match
+        /// it. Pure.</summary>
+        internal static string FormatMoonExitAimed(string memberId, long window, string moon, AimedMoonExit exit)
+            => $"moon exit aimed member={memberId} window={window.ToString(CultureInfo.InvariantCulture)} " +
+                $"moon={moon ?? "?"} {exit.Describe()}";
+
         /// <summary>The line a turned window of a moon launch prints once, at its build: the departure
         /// turn's own head (<see cref="FormatDepartureTurnEngaged"/>), then the moon it leaves and how far
         /// from the window's best day. Lane V50M matches it. Pure.</summary>
         internal static string FormatMoonTurnEngaged(
-            string memberId, long window, double departPsiDeg, double residualDeg, string moon, double offBestSeconds)
+            string memberId, long window, double departPsiDeg, double residualDeg, string moon, double offBestSeconds,
+            string ground = null)
         {
             var ic = CultureInfo.InvariantCulture;
             return $"departure turn engaged member={memberId} window={window.ToString(ic)} " +
                 $"psiD={departPsiDeg.ToString("F3", ic)} left={residualDeg.ToString("F2", ic)} " +
-                $"moon={moon ?? "?"} offBest={offBestSeconds.ToString("F1", ic)}";
+                (ground != null ? $"ground={ground} " : $"moon={moon ?? "?"} ") + $"offBest={offBestSeconds.ToString("F1", ic)}";
         }
     }
 }

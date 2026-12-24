@@ -25,6 +25,8 @@ namespace Parsek.Reaim
     /// <summary>One window's turn, or why it launches on a whole moon orbit.</summary>
     internal struct MoonWindowTurn
     {
+        internal const string ReasonNotSettled = "launch-turn-not-settled";
+
         /// <summary>Null on a turned window.</summary>
         public string Decline;
         public string Detail;
@@ -33,6 +35,9 @@ namespace Parsek.Reaim
         /// <summary>The launch shift from the whole moon orbit nearest the window's best day that turns
         /// the moon by it; 0 when declined.</summary>
         public double ShiftSeconds;
+        /// <summary>What the ships fly between the moon and the planet's edge in place of the recorded coasts;
+        /// null where the turn alone meets the moon (<see cref="MoonLaunchAim"/>).</summary>
+        public AimedMoonExit Exit;
     }
 
     /// <summary>What the departure solve answers for one departure instant.</summary>
@@ -42,6 +47,10 @@ namespace Parsek.Reaim
         public string Decline;
         public string Detail;
         public double PsiDeg;
+        /// <summary>The departure turns, but the arrival of this window, which may turn, does not.</summary>
+        public bool ArrivalJumps;
+        /// <summary>How much this window's path changes course: at both edges and at its fold, m/s.</summary>
+        public double BendMetersPerSecond;
     }
 
     /// <summary>The launches a pad on a turning moon allows: whole steps from the recorded launch.</summary>
@@ -68,7 +77,6 @@ namespace Parsek.Reaim
     /// </summary>
     internal sealed class MoonLaunchTurns
     {
-        internal const string ReasonNotSettled = "launch-turn-not-settled";
         internal const int MaxRounds = 32;
         /// <summary>The launch shift is settled when a round moves it by less than this: under half a
         /// metre at the planet's edge for the Mun.</summary>
@@ -79,6 +87,9 @@ namespace Parsek.Reaim
         private readonly double moonPeriodSeconds;
         private readonly Func<double, MoonTurnAnswer> solveAt;
         private readonly MoonGroundSteps ground;
+        private readonly MoonLaunchAim aim;
+        private readonly GroundLaunch planetGround;
+        private readonly Func<long, double> wholeShift;
         private readonly Dictionary<long, MoonWindowTurn> byWindow = new Dictionary<long, MoonWindowTurn>();
 
         /// <param name="wholeDepartureUT">Each window's planet departure without a turn.</param>
@@ -97,13 +108,41 @@ namespace Parsek.Reaim
             this.solveAt = solveAt;
         }
 
+        /// <summary>The launches of a flight whose ships are aimed on the way (<see cref="MoonLaunchAim"/>).</summary>
+        /// <param name="wholeShift">How long after the recorded one each window launches without a turn.</param>
+        internal MoonLaunchTurns(
+            Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds, Func<long, double> wholeShift,
+            MoonLaunchAim aim, Func<double, MoonTurnAnswer> solveAt)
+        {
+            this.wholeDepartureUT = wholeDepartureUT;
+            this.wholeOffBestSeconds = wholeOffBestSeconds;
+            this.wholeShift = wholeShift;
+            this.aim = aim;
+            this.solveAt = solveAt;
+        }
+
+        /// <summary>The launches of a flight from the ground of its planet (<see cref="GroundLaunch"/>).</summary>
+        internal MoonLaunchTurns(
+            Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds,
+            GroundLaunch planetGround, Func<double, MoonTurnAnswer> solveFromTheGroundAt)
+        {
+            this.wholeDepartureUT = wholeDepartureUT;
+            this.wholeOffBestSeconds = wholeOffBestSeconds;
+            this.planetGround = planetGround;
+            solveAt = solveFromTheGroundAt;
+        }
+
         internal MoonWindowTurn For(long window)
         {
             if (window < 0)
                 return default(MoonWindowTurn);
             if (!byWindow.TryGetValue(window, out MoonWindowTurn turn))
             {
-                turn = Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, solveAt);
+                turn = planetGround != null
+                    ? planetGround.Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), solveAt)
+                    : aim != null
+                    ? aim.Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), wholeShift(window), solveAt)
+                    : Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, solveAt);
                 if (ground != null && turn.Decline == null)
                     turn = OnStep(turn, wholeDepartureUT(window), ground.WholeShift(window), moonPeriodSeconds, ground);
                 byWindow[window] = turn;
@@ -152,7 +191,7 @@ namespace Parsek.Reaim
             {
                 MoonTurnAnswer a = solveAt(wholeDepartureUT + shift);
                 if (a.Decline != null || double.IsNaN(a.PsiDeg) || double.IsInfinity(a.PsiDeg))
-                    return new MoonWindowTurn { Decline = a.Decline ?? ReasonNotSettled, Detail = a.Detail };
+                    return new MoonWindowTurn { Decline = a.Decline ?? MoonWindowTurn.ReasonNotSettled, Detail = a.Detail };
                 double turned = a.PsiDeg / 360.0 * moonPeriodSeconds;
                 // Which turn round the planet: nearest the best day, then the one the rounds are on, so
                 // two equally good ones cannot swap for ever.
@@ -163,7 +202,7 @@ namespace Parsek.Reaim
                 if (settled)
                     return new MoonWindowTurn { TurnDegrees = a.PsiDeg, ShiftSeconds = shift };
             }
-            return new MoonWindowTurn { Decline = ReasonNotSettled };
+            return new MoonWindowTurn { Decline = MoonWindowTurn.ReasonNotSettled };
         }
     }
 }

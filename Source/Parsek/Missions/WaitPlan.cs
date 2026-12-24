@@ -29,10 +29,6 @@ namespace Parsek
         /// <summary>Whole laps of an orbit between two stations' (<see cref="LadderCircling"/>): saved
         /// among a run's waits, never a place of a wait search.</summary>
         CirclingLaps = 7,
-        /// <summary>Any number of seconds in the low orbit a launch from the ground began with
-        /// (<see cref="LowOrbitLaunch"/>): saved as one step of that length, never a place of a wait
-        /// search.</summary>
-        LowOrbit = 8,
     }
 
     /// <summary>What a meeting is with: the thing whose period the error is wrapped into.</summary>

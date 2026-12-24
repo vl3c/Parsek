@@ -13,6 +13,7 @@ namespace Parsek
             bool route = StationLoopCancel.IsRouteBackingMissionId(mission.Id);
             CountsFromItsAnchor = !route;
             LoopsFollowStations = !timing.EarlierRules;
+            ReadsStationsAsFlown = !route;
             UsesTripStations = route || LoopsFollowStations;
             MayCircle = route;
             OneShipAtATime = mission.IsRouteOwned;
@@ -31,6 +32,11 @@ namespace Parsek
         /// Off, a loop is timed as before 1.0.6, for a run that was under way when the timing changed
         /// (<see cref="UnitTiming.Earlier"/>). No route reads it.</summary>
         internal readonly bool LoopsFollowStations;
+
+        /// <summary>The stations are those of the flight, ghosts up to the tip of their recordings: a real
+        /// one that was moved or is gone never holds or stops a launch (<see cref="StationsAsFlown"/>). Off,
+        /// the flight goes to the real station and waits while that one is moved.</summary>
+        internal readonly bool ReadsStationsAsFlown;
 
         /// <summary>The launches are numbered from the mission's own switch-on. Off, they count from the
         /// base its owner saves (<see cref="Mission.RouteLadderBase"/>).</summary>
@@ -55,8 +61,7 @@ namespace Parsek
 
         /// <summary>The flight between planets is timed as 1.0.5 did, for a run that was under way when
         /// the timing changed (<see cref="UnitTiming.Earlier"/>): whole days of the launch planet, nothing
-        /// turned, no launch timed to a moon, no kept first leg. Nor is a flight to a moon turned, a landing waited
-        /// for, or a base on the ground read as its ground.</summary>
+        /// turned, no launch timed to a moon, no kept first leg. Nor is a flight to a moon turned, or a landing waited for.</summary>
         internal readonly bool FollowsEarlierRules;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>

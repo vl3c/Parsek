@@ -2527,6 +2527,47 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # no second tree, no provisional, no orphan sixth recording, and zero
         # activeTree/ReFlySession/SwitchSegment residue. Nothing was trimmed to
         # make that true.
+        # PROVENANCE: jool-fast-trip-recorded <- TOF-2-fast-jool-trip-record, run
+        # 2026-12-24_1117 attempt 1. Kerbin orbit, an open path round the Sun, a long ellipse
+        # round Jool, in one recording. The save also holds the tree's in-flight copy.
+        "jool-fast-trip-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 1,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 3,
+            "recordingIds": ["cc584862acbe43828dc002d1dcd68a8c"],
+            "schemaGeneration": 4,
+        },
+        # PROVENANCE: duna-slow-trip-recorded <- TOF-1-slow-duna-trip-record, run
+        # 2026-12-24_1051 attempt 1. Kerbin orbit, 1.6 turns round the Sun, Duna orbit, in one
+        # recording. The save also holds the tree's in-flight copy.
+        "duna-slow-trip-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 1,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 3,
+            "recordingIds": ["4ccacd529a8b49e5b6f72299e0dec3bb"],
+            "schemaGeneration": 4,
+        },
+        # PROVENANCE: sun-orbit-dres-recorded <- SUN-1-sun-orbit-dres-record, run
+        # 2026-12-24_0945 attempt 1. The wait round the Sun, the burn and the coast, the orbit
+        # round Dres. The save also holds the tree's in-flight copy.
+        "sun-orbit-dres-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 3,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 7,
+            "recordingIds": ["d26ffce9d46c43e88d8d721d2e4485af",
+                             "4b06ec96ba224613b04c2016850847a1",
+                             "6c8bfbfae2f74be8b2c63cf008c895d5"],
+            "schemaGeneration": 4,
+        },
         "dres-orbit-recorded": {
             "trees": 1, "committedTrees": 1, "recordings": 5,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
@@ -4280,6 +4321,25 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "46761e7ad82148e5a47cd1288e508fd1",
                              "a74a99c908744cc9aaef3b7933cfbc2c",
                              "e20bd4f72c2743118d5508dbc2061140"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
+        # PROVENANCE: ike-station-recorded <- DSI-2-ike-station-dock-record, run 2026-12-24_1129
+        # attempt 1: the flight above goes on, docks with a station round Ike and leaves it.
+        "ike-station-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 22,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 3, "Orbiting": 7},
+            "branchPoints": {"Dock": 2, "JointBreak": 6, "Launch": 1, "Undock": 2,
+                             "VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 60,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "e20bd4f72c2743118d5508dbc2061140",
+                             "d2b057503c054cbdaafbff96d0d3dce2",
+                             "356bdcceba0b4fabb02298ef6f9326ba",
+                             "5122a1f90ee64228896c72b06b7e38ac",
+                             "4b0c4fb172294818b6ef79ba71887f38"],
             "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
             "schemaGeneration": 4,
         },

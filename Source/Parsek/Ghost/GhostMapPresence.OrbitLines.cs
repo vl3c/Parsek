@@ -84,9 +84,14 @@ namespace Parsek
                 && TryResolveCirclingSegments(
                     committedIndex, liveCurrentUT, loopUnits, out List<OrbitSegment> circling, out _, out _))
                 return circling;
+            if (unit.DrawsEachLaunch)
+            {
+                windowIndex = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
+                return unit.PathOf(windowIndex)?.OrbitsOf(committedIndex, recorded) ?? recorded;
+            }
             if (GhostPlaybackLogic.TryGetAimedLaunch(
-                    unit, liveCurrentUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out long aimedCycle)
-                && moon.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out List<OrbitSegment> aimed, out _))
+                    unit, liveCurrentUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out long aimedCycle)
+                && aim.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out List<OrbitSegment> aimed, out _))
             {
                 windowIndex = aimedCycle;
                 return aimed;
@@ -118,6 +123,34 @@ namespace Parsek
             }
             LogMapEffectiveSegments(committedIndex, "RECORDED-resolver-miss", recorded, unit.ReaimPlan.Value.CommonAncestor);
             return recorded; // no heliocentric leg / window miss / pre-first-window -> faithful (windowIndex = -1)
+        }
+
+        /// <summary>
+        /// The orbit the drawn launch of member <paramref name="committedIndex"/> flies at recorded time
+        /// <paramref name="sampleUT"/> when that launch is aimed again and has an orbit there: the one the map
+        /// line and the flight ghost take, whatever was recorded. A plain marker reads it before the recorded
+        /// samples, which lie on the path the recorded flight took (todo MAP-MARKER-OFF-THE-AIMED-COAST).
+        /// <paramref name="copyCycle"/> is an overlapping copy's own launch. Null for every launch drawn as
+        /// recorded, and where the aimed one has no orbit (a climb, a burn, a landing), which is drawn from the
+        /// samples. A ship that circles between burns answers null: its marker is carried round that orbit
+        /// by the loop turn-back (<see cref="LoopTurnBack.Circling"/>).
+        /// </summary>
+        internal static OrbitSegment? AimedOrbitAt(
+            int committedIndex, Recording rec, double sampleUT, double liveUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
+        {
+            if (rec == null || loopUnits == null
+                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                || !GhostPlaybackLogic.DrawsOwnOrbits(unit))
+                return null;
+            List<OrbitSegment> drawn = ResolveEffectiveMapOrbitSegments(
+                committedIndex, rec.RecordingId, rec.OrbitSegments, liveUT, loopUnits, out long _, copyCycle);
+            if (drawn == null || ReferenceEquals(drawn, rec.OrbitSegments)
+                || (copyCycle == GhostPlaybackLogic.PrimaryCopyCycle
+                    && GhostPlaybackLogic.TryGetCirclingOrbit(committedIndex, rec, liveUT, sampleUT, loopUnits, out LoopCircling _)))
+                return null;
+            int i = TrajectoryMath.FindOrbitSegmentIndex(drawn, sampleUT);
+            return i >= 0 && TrajectoryMath.HasUsableOrbitSegmentElements(drawn[i]) ? drawn[i] : (OrbitSegment?)null;
         }
 
         /// <summary>
@@ -188,9 +221,16 @@ namespace Parsek
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             launchBodies = default(TurnedBodies);
+            if (string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
+                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit))
+                return null;
+            if (unit.DrawsEachLaunch)
+            {
+                launchBodies.AllBut = unit.AimedRootBody;
+                return ResolveEffectiveMapOrbitSegments(
+                    committedIndex, recordingId, recorded, liveCurrentUT, loopUnits, out _, copyCycle);
+            }
             if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn
-                || string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
-                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
                 return null;
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
@@ -220,8 +260,7 @@ namespace Parsek
                     || decision.DepartureTurnDeg == 0.0)
                     return null;
             }
-            launchBodies.Planet = plan.LaunchBody;
-            launchBodies.Moon = plan.MoonTurnEligible ? unit.MoonLaunch?.LaunchMoon : null;
+            launchBodies = plan.LaunchBodies(unit.MoonLaunch?.LaunchMoon);
             return turned;
         }
 
@@ -1232,9 +1271,14 @@ namespace Parsek
             if (windowIndex < 0 || loopUnits == null
                 || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit))
                 return 0UL;
+            if (unit.DrawsEachLaunch)
+                return OrbitListDigest(unit.PathOf(windowIndex)?.OrbitsOf(committedIndex, recorded));
             // Cycles count from 0 again on another schedule, so the launch itself is the key.
-            if (unit.Launches.TryGetAimedLaunch(windowIndex, out _, out double offsetSeconds))
-                return (ulong)System.BitConverter.DoubleToInt64Bits(offsetSeconds) | 1UL;
+            if (GhostPlaybackLogic.TryGetAimedLaunch(
+                    unit, double.NaN, windowIndex, out IAimedLaunch aim, out double offsetSeconds, out _))
+                return (ulong)System.BitConverter.DoubleToInt64Bits(offsetSeconds) * 31UL
+                    ^ (aim.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out _, out List<OrbitSegment> coasts)
+                        ? OrbitListDigest(coasts) : 0UL) | 1UL;
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             return key.Eligible
                 ? key.Digest

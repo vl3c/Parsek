@@ -1383,6 +1383,8 @@ namespace Parsek
             if (pathTurn == null && !(segment.startUT >= conicsTurnFromUT)
                 && (!segment.isPredicted || !mapLoopUnits.IsMember(index)))
                 return default(LoopTurnBack);
+            if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, RecordingStore.CommittedRecordings, mapLoopUnits))
+                return new LoopTurnBack { ConicsTurned = true };
             double liveUT = CurrentUTNow();
             return new LoopTurnBack
             {
@@ -1390,6 +1392,7 @@ namespace Parsek
                 ConicsTurnFromUT = conicsTurnFromUT,
                 KnobShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                     index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
+                PathWait = GhostPlaybackLogic.UnitPathWait(index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
             };
         }
 

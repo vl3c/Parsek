@@ -38,7 +38,8 @@ namespace Parsek
         /// <summary>How far the station's way at the pass may differ from the turned one, as a share of its
         /// speed (about 6 degrees). Half a turn of the planet on, a tilted station can cross the very point of
         /// the meeting on its way north where the ship comes in southward, and the ship would take on that way
-        /// in one step. Up to a tilt of about 10 degrees no pass that is near enough is lost to it.</summary>
+        /// in one step. From a tilt of about 3 degrees on this also leaves out every second pass over a meeting
+        /// point near the equator (docs/dev/route-and-loop-rules.md section 2).</summary>
         internal const double SlantLimit = 0.1;
 
         // How many turned places the share of usable launches is read at.
@@ -53,6 +54,8 @@ namespace Parsek
         private readonly Vector3d meetingVelocity;
         private readonly double meetingUT;
         private readonly double turnRate;
+        // The path's real turn after an offset, when its rate is only the mean; null otherwise.
+        private readonly Func<double, double> turn;
         private readonly double toleranceSeconds;
         private readonly double lateLimitSeconds;
 
@@ -70,8 +73,9 @@ namespace Parsek
 
         private StationOverhead(
             in TwoBodyOrbit orbit, in StationMeetingPoint meeting, in Vector3d velocity, double turnRate, double toleranceSeconds,
-            double lateLimitSeconds)
+            double lateLimitSeconds, Func<double, double> turn)
         {
+            this.turn = turn;
             this.orbit = orbit;
             this.meeting = meeting.Inertial;
             meetingVelocity = velocity;
@@ -88,13 +92,14 @@ namespace Parsek
         /// <paramref name="toleranceSeconds"/> how early or late it may pass
         /// (<paramref name="lateLimitSeconds"/>: how late, when that is less), and
         /// <paramref name="leadSeconds"/> the stretch before the meeting the ship has to move
-        /// across to it. Pure.
+        /// across to it. <paramref name="turnRadians"/>: how far the path has turned after an offset, where
+        /// it does not turn evenly with <paramref name="body"/>. Pure.
         /// </summary>
         internal static StationOverhead TryBuild(
             in StationMeetingPoint meeting, in StationLiveOrbit live,
             in TrajectoryMath.BoundaryFrame.BodyRotation body,
             double biasSeconds, double toleranceSeconds, double leadSeconds, out string reason,
-            double lateLimitSeconds = double.NaN)
+            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null)
         {
             reason = null;
             if (!live.Found || live.OnSurface || !string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal))
@@ -118,27 +123,20 @@ namespace Parsek
                 return Refuse("the station keeps its place over the ground", out reason);
 
             var overhead = new StationOverhead(orbit, meeting, velocity, turnRate, toleranceSeconds,
-                double.IsNaN(lateLimitSeconds) ? toleranceSeconds : lateLimitSeconds)
+                double.IsNaN(lateLimitSeconds) ? toleranceSeconds : lateLimitSeconds, turnRadians)
             {
                 PeriodSeconds = period,
                 BiasSeconds = biasSeconds * (stationRate / rate),
-                MissLimitMeters = MissLimitOf(live, position, velocity, leadSeconds),
+                MissLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
+                    live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
+                    Length(position), StationOrbitMatch.StationMoveToleranceDeltaV),
             };
-            overhead.UsableShare = overhead.ReadUsableShare();
-            return overhead;
-        }
-
-        /// <summary>How far from the recorded meeting, turned with the flight, a station may stand: what its
-        /// orbit may differ by, or more when the ship has the time to move across. Pure.</summary>
-        internal static double MissLimitOf(
-            in StationLiveOrbit live, in Vector3d position, in Vector3d velocity, double leadSeconds)
-        {
-            double limit = StationOrbitMatch.ComputeMoveLimitMeters(
-                live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
-                Length(position), StationOrbitMatch.StationMoveToleranceDeltaV);
             // The ship moves across along a smoothstep, whose steepest part is 1.5 times its mean.
             double correction = MaxCorrectionShare * Length(velocity) * leadSeconds / LoopStationAnchor.SmoothstepPeakSlope;
-            return correction > limit ? correction : limit;
+            if (correction > overhead.MissLimitMeters)
+                overhead.MissLimitMeters = correction;
+            overhead.UsableShare = overhead.ReadUsableShare();
+            return overhead;
         }
 
         private static StationOverhead Refuse(string why, out string reason)
@@ -159,13 +157,18 @@ namespace Parsek
         /// <summary>The same with how far the station's way at the pass is off the turned one
         /// (<see cref="SlantLimit"/>).</summary>
         internal bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters, out double slant)
+            => TryReadPass(offsetSeconds, TurnRadians(offsetSeconds), out leftoverSeconds, out missMeters, out slant);
+
+        // The same for a flight turned by `angle`.
+        private bool TryReadPass(
+            double offsetSeconds, double angle, out double leftoverSeconds, out double missMeters, out double slant)
         {
             leftoverSeconds = double.NaN;
             missMeters = double.NaN;
             slant = double.NaN;
             if (!Finite(offsetSeconds))
                 return false;
-            Vector3d target = Turned(meeting, offsetSeconds);
+            Vector3d target = Turned(meeting, angle);
             double at = meetingUT + offsetSeconds;
             double ut = NearestPass(target, at);
             for (int i = 0; i < PassSteps; i++)
@@ -180,7 +183,7 @@ namespace Parsek
                 {
                     leftoverSeconds = at - ut;
                     missMeters = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-                    slant = Length(velocity - Turned(meetingVelocity, offsetSeconds)) / Length(meetingVelocity);
+                    slant = Length(velocity - Turned(meetingVelocity, angle)) / Length(meetingVelocity);
                     return Finite(leftoverSeconds) && Finite(missMeters);
                 }
                 ut += step;
@@ -214,8 +217,12 @@ namespace Parsek
         /// <summary>The leftover of a launch <paramref name="offsetSeconds"/> after the recorded
         /// one, not a number when the station passes too far from the meeting point or crosses it another
         /// way. Whether the leftover itself is small enough is the caller's question. Pure.</summary>
-        public double LeftoverOrNaN(double offsetSeconds)
-            => TryReadPass(offsetSeconds, out double leftover, out double miss, out double slant)
+        public double LeftoverOrNaN(double offsetSeconds) => LeftoverOrNaN(offsetSeconds, TurnRadians(offsetSeconds));
+
+        /// <summary>The same for a flight turned by <paramref name="angleRadians"/> about the body's axis,
+        /// whatever the ground does meanwhile. Pure.</summary>
+        internal double LeftoverOrNaN(double offsetSeconds, double angleRadians)
+            => TryReadPass(offsetSeconds, angleRadians, out double leftover, out double miss, out double slant)
                 && miss <= MissLimitMeters && slant <= SlantLimit
                 ? leftover : double.NaN;
 
@@ -223,11 +230,20 @@ namespace Parsek
 
         /// <summary>The angle (radians, about the body's axis) a flight launched
         /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>
-        internal double TurnRadians(double offsetSeconds) => turnRate * offsetSeconds;
+        internal double TurnRadians(double offsetSeconds)
+            => turn != null ? turn(offsetSeconds) : turnRate * offsetSeconds;
 
-        private Vector3d Turned(in Vector3d recorded, double offsetSeconds)
+        /// <summary>The angle (radians, about the body's axis) that brings the recorded meeting point to the side of
+        /// the body the station is on <paramref name="offsetSeconds"/> later than recorded. Pure.</summary>
+        internal double TurnToStation(double offsetSeconds)
         {
-            double angle = TurnRadians(offsetSeconds) % TwoPi;
+            orbit.GetStateAtUT(meetingUT + offsetSeconds, out Vector3d p, out _);
+            return Math.Atan2(meeting.x * p.y - meeting.y * p.x, meeting.x * p.x + meeting.y * p.y);
+        }
+
+        private static Vector3d Turned(in Vector3d recorded, double radians)
+        {
+            double angle = radians % TwoPi;
             double c = Math.Cos(angle), s = Math.Sin(angle);
             return new Vector3d(c * recorded.x - s * recorded.y, s * recorded.x + c * recorded.y, recorded.z);
         }

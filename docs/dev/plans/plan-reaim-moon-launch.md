@@ -856,6 +856,106 @@ the inner one exactly, the outer one as near as whole rounds of the inner one br
 - A launch stays within half a round of Wal of the best way home, as a launch from Wal itself does.
 - Laps round Wal between the two exits are flown out, never cut: a lap cut there moves the ship off Tal's place as it
   leaves. Laps round Tal before them are cut as from any moon.
-- No turn of the way out runs (`starts-at-a-moon-of-a-moon`): both turn about one orbit. Left: a step at Wal's edge and
-  one at Urlum's.
+- No turn follows both rounds (`starts-at-a-moon-of-a-moon`), so the ship is aimed on the way out, as in section 18,
+  twice: from Tal's edge to Wal's and from there to Urlum's (`MoonLaunchAim.Around`). For the outer aim Wal is the moon
+  and Tal's place round it is its ground: what was flown round Wal turns by where Tal stands. The launch is the one, at
+  most half a round of Wal and half a round of Tal from the best way home, where both course changes together cost
+  least. Such times come once per round of Tal and are short, so the search follows every low sample down, not only the
+  lowest. Measured: burns up to 12.4 m/s after Tal and 6.2 m/s after Wal, no step above 3 m at any of the three edges.
+- Every ship is aimed, also one that leaves Tal after the first has left Wal's space.
+- Not aimed: a flight that also touched the ground or the air of Wal (no known flight needs it).
 - A start deeper than that is refused by name; no known pack has one.
+
+## 18. From a moon no turn carries along (2026-12-24)
+
+Sections 13 to 16 turn the whole launch side, moon and all, by one angle. That needs a moon that goes round at an even
+pace at one distance. On a stretched orbit (Ike 0.03, Gilly 0.55, Bop 0.24, Pol 0.17, Tekto) it does not, and on a
+tilted orbit over ground a tilted turn would move the turn is refused too. Such a flight launched on whole orbits of its
+moon and jumped at the planet's edge. `MoonLaunchAim` replaces that, with the coasts of `MoonBends` (todo MOON-TURN):
+
+- **The path past the planet turns** about the planet's pole by psi, the angle the departure solve asks for. The solve
+  has all of the turn to itself (`exitFixed` false).
+- **The part at the moon turns** by psi too from an orbit, and by the turn of the moon's own ground since the recorded
+  launch when the flight touched that ground.
+- **Between the moon's edge and the planet's** each ship flies a new coast, as long as the recorded one, that starts
+  where the moon really is and ends on the turned path. One course change where they meet; a step in speed, not in
+  place, at the moon's edge.
+- **The launch time is free**: nothing but the cost ties it to psi. `Settle` takes the cheapest time within half a lap
+  of the best day, asks the solve again for that time, and so on until the time moves by less than a second (at most
+  six rounds; the turn flown is always the one of the time flown). No round leaves that half lap: the cadence keeps
+  room for one lap (`MoonLaunchTiming.SpreadOf`), and a launch 0.54 laps off overlapped the one before.
+- **What it may cost**: a burn of three quarters of the ship's speed at the planet's edge (`MaxBurnShare`) and a step at
+  the moon's edge as large as the ship's speed there (`MaxEdgeStep`). The limits of the moon paths, the change of plane
+  plus 100 m/s and three quarters, decide whether a launch is taken; here a window has no other launch, and the
+  alternative is a jump of one sphere. With their edge step a third of the launches from Bop to Dres jumped (0.87 at
+  most). With their burn 14 to 19 of 100 launches from Gilly to Duna are left, with gaps of up to 23 Kerbin years, and
+  another lap of Gilly turns psi by only some 25 degrees (rules file section 16).
+- **How low the coast may dip**: two radii of the planet (`MoonBend.ClearRadius`). A moon path may not go under 0.9 of
+  the recorded low point; past Bop and Pol that point is virtual, far above Jool, and refused good launches.
+
+A window's coasts are written into the recorded surfaces, pre-turned by what the moon's part turns more than the path
+(`AimedMoonExit`), and then turned with everything else by psi. So the assembler, the pieces, the map and the watch know
+one turn, as before. A window that cannot be aimed (`launch-aim-too-dear`) or solved launches on a whole orbit.
+
+What else of the flight is drawn there:
+
+- **A stage dropped at the moon** turns with the moon's part, and so does the orbit it is left in. A predicted fall to
+  that ground stays as recorded (`OrbitArrivalTurn.GroundTailBody`): whoever draws it turns it with the ground.
+- **A second ship that leaves the moon with the first** is aimed too, and the map takes its orbits as the flight does
+  (`GhostPlaybackLogic.AimsItsCoasts`). An orbit about the Sun that is not the recorded one is still refused for it.
+- **Samples recorded on an aimed coast** are not drawn on the map: `ReaimedLegFilter` holds the aimed coasts next to the
+  transfer. Samples between the orbits past the course change stay.
+
+**A hole at every sphere's edge.** The recorder ends one orbit a physics frame (0.02 s) before it starts the next where
+the body changes. A head in that hole is drawn at the recorded samples, which a turned or aimed path does not pass: the
+map icon jumped away for one frame at Bop's and Jool's edges (FFL-17's first flight, 2026-12-24). The drawn orbits of
+every re-aimed window, piece and aimed moon path are joined there (`TrajectoryMath.CloseEdgeHoles`), and the samples in
+the hole are put on the aimed coast. It was so before this section too, at the planet's edge of every re-aimed launch.
+
+**An arrival on a whole orbit's window.** A window that keeps a whole orbit of its moon declines the departure turn, and
+`TryAimAtTurnedEntry` took that for a departure given up for the arrival, so the landing lost its aimed way in. It asks
+the moon's own decision first now.
+
+**From such a moon to another one.** The aim on the way out (`MoonLaunchAim`, `ReaimMissionPlan.MoonExitAim`) and the
+aim on the way in (`MoonArrivalAim`, `ReaimMissionPlan.MoonAim`) are independent: the path round the Sun is solved
+between them. Both read their ships' passings with `MoonTrip.ReadNear`. From Ike's ground to Gilly and from an orbit
+round Bop to a landing on Ike every launch leaves with its moon and meets the other within metres; what is left is
+the wait at the target's edge where arriving later costs more than 100 m/s.
+
+Read from numbers alone, never from a moon's name. A flight kept up to a burn round the Sun (`KeptLeg`) is refused.
+
+Measured over 200 launches each (`ForgedFlights`, `OuterPlanetsFlights`):
+
+| Flight | Dearest course change | Largest step at the moon's edge |
+|---|---|---|
+| Ike to Kerbin, ground / orbit | 6 / 3 m/s | 0.06 / 0.02 |
+| Bop to Dres, ground / orbit | 74 / 63 m/s | 0.87 / 0.85 |
+| Gilly to Dres, ground / orbit | 1,664 / 1,448 m/s | 0.24 / 0.39 |
+| Tekto to Kerbin, ground | 23 m/s | 0.25 |
+| Pol to Kerbin, orbit | 59 m/s | 0.18 |
+| Bop to Kerbin, ground | 75 m/s | 0.61 |
+| Gilly to Kerbin, ground | 727 m/s | 0.37 |
+| Gilly to Duna, orbit | 1,064 m/s | 0.47 |
+
+Of 7,200 launches of 48 flights (Gilly, Bop, Pol and Ike to every planet and the Mun, from the ground and from orbit)
+four find no flight time (`tof-candidate`) and two, from Gilly's ground to Dres, no coast; they leave on a whole orbit. Gilly's cost is the
+recorded coast time: Gilly stands 14 to 48 million metres from Eve, and the ship covers the rest in the same time.
+Tests `MoonLaunchAimTests`, rows in the loop rule matrices. Lanes FFL-17 (Bop's ground) and FFL-18 (Gilly's orbit).
+
+## 19. From the ground of a planet with a long day (2026-12-24, todo LOOP-LAUNCH-FROM-A-SLOW-PLANET)
+
+A start on the ground of Moho has the shape of a start on a moon: its climb is drawn over ground that turns with the
+clock (once in 14 Kerbin days), so the launch time says where the ship leaves. `MoonLaunchTiming.Ground` (`GroundLaunch`)
+puts the planet and its day in the place of the moon and its round; everything drawn up to the planet's edge turns by
+the ground's own angle, and nothing waits there. It is asked for only where the turn with a wait is refused for the
+length of the day (`launch-day`), so Kerbin, Duna, Eve and Plock keep theirs.
+
+Different from a moon: a whole turn would put the launch up to half a day (28 Kerbin days) from the window's best hour,
+where the path round the Sun is dear or does not exist. So the exit is held where the ground points it (`ExitFixed`)
+and the rest stays as a corner of at most 90 degrees, the owner's limit. `GroundLaunch.Settle` asks 31 hours, up to
+0.3 of a day either side of the best one, and takes the one whose path changes course least: at both edges and at the
+fold together (`OrbitDepartureTurn.BendMetersPerSecond`). The first hour that solves would not do: a window near half a
+round of the Sun has hours whose path is tilted far out of the planets' plane. The cadence keeps 0.6 of a day free.
+
+Measured on `moho-ground-kerbin-orbit`, launches 0 to 4: no jump at either edge (before: one sphere at Moho each time),
+corners at Moho of 41, 14, 26, 33 and 63 degrees, one launch per window. `GroundLaunchTests`, lane FFL-27.

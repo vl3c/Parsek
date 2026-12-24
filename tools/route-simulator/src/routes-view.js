@@ -69,7 +69,7 @@ function why2(p) {
     return p.way.M
       ? ""
       : r.out != null && Math.abs(r.out) >= 1
-        ? `the recorded way out, turned with the launch site. The path round the Sun goes on in another direction: a corner of ${turnedBy(r.out)} at the edge of ${the(l.c.k1)}'s space (proposed)`
+        ? `the recorded way out, turned with the launch site. The path round the Sun goes on in another direction: a corner of ${turnedBy(r.out)} at the edge of ${the(l.c.k1)}'s space`
         : `aimed from where ${nm(X)} is`;
   if (p.k == "trip" && l.from) return "without a stop there";
   if (p.k == "wait" && X.own) return `until ${Y.g ? `the way to ${nm(Y)} is right` : low(inPlace(l))}`;
@@ -720,13 +720,10 @@ function whyOften(R, Q, old) {
   const k = c / w.beat,
     also = w.also.length ? ` ${cap(list(w.also.map(placeName)))} ${w.also.length > 1 ? "have" : "has"} to be in the right place too.` : "",
     start = `${say} every ${dur(w.beat)}.${also}`;
-  if (R.nth > 1) return `${start} One flight takes ${dur(tot)}. At most ${MOST} ${loop() ? "copies" : "ships"} are under way at once (proposed), so only every ${nth(Math.max(R.nth, Math.round(k)))} time is used.`;
+  if (R.nth > 1) return `${start} One flight takes ${dur(tot)}. At most ${MOST} ${loop() ? "copies" : "ships"} are under way at once, so only every ${nth(Math.max(R.nth, Math.round(k)))} time is used.`;
   if (more) return start + (k < 0.7 ? " Several launches fit around each of these moments." : "") + more;
   if (k > 3.5) return `${start} One flight takes ${dur(tot)}, and the next ${one} leaves as soon as it can after that.`;
-  if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.${
-    // between a planet and its moon: launches at every line-up are not decided
-    !loop() && w.longer && own(l) ? ` One ship at a time. With a ship at every line-up it would be every ${dur(w.beat)} (question 3).` : ""
-  }`;
+  if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.${!loop() && w.longer ? " One ship at a time." : ""}`;
   if (Math.abs(k - 1) < 0.06) return `${start} One ${one} flies each time.`;
   return k > 1
     ? `${start} With the ${dur(tot)} of a flight that makes ${dur(c)} on average.`
@@ -801,17 +798,9 @@ function besideToday(c) {
   return d && c && Math.abs(d / c - 1) > 0.05 ? `Today's game: every ${dur(d)}${but}.` : `Today's game flies as often${but}.`;
 }
 // what the time between deliveries of the ideal rests on that is not decided yet
-function restsOn(R, Q) {
-  const o = [],
-    z = Q.flatMap((r) => r.o),
-    has = (f) => R.legs.some((l) => f(l));
-  if (has((l) => l.X.g && (l.kind == "same" || own(l)) && on(l, "dep") && !ends(l).dep[0])) o.push("the ship may leave its low orbit at any point of a lap");
-  if (!loop() && z.some(({ l, n, nb }) => !l.i && l.kind == "same" && !l.X.g && !l.Y.g && !n && !nb)) o.push("the ship may also wait docked and turn the path");
-  const out = z.find((q) => Math.abs(q.out) >= 1);
-  if (out) o.push(`the way out is turned at the edge of ${the(out.l.c.k1)}'s space`);
-  if (R.nth > 1) o.push(`at most ${MOST} ${loop() ? "copies" : "ships"} at once`);
-  if (SYS != STOCK && z.some((q) => q.rare)) o.push(`the best path of ${YEARS / KY} years where the window is rarer than that`);
-  return o.length ? `Rests on a proposal: ${o.join("; ")}.` : "";
+function restsOn(Q) {
+  const turned = Q.some((r) => r.o.some(({ l, n, nb }) => !l.i && l.kind == "same" && !l.X.g && !l.Y.g && !n && !nb));
+  return !loop() && turned ? "Rests on a proposal: the ship may also wait docked and turn the path." : "";
 }
 function nums() {
   const Q = K(),
@@ -842,7 +831,7 @@ function nums() {
     circling = av((r) => sum(r, "circ", "circ2", "off") - far(r)),
     one = copy1().toLowerCase().trim();
   f.innerHTML =
-    `<div class="big"><b>${c ? dur(c) : "only once"}</b><span>between ${loop() ? "launches" : "deliveries"}, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}</span>${mo == "plan" ? `<em>${restsOn(R, N)}</em>` : ""}<p>${whyBetween(R, N, mo == "old")}</p>${
+    `<div class="big"><b>${c ? dur(c) : "only once"}</b><span>between ${loop() ? "launches" : "deliveries"}, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}</span>${mo == "plan" ? `<em>${restsOn(N)}</em>` : ""}<p>${whyBetween(R, N, mo == "old")}</p>${
       mo == "plan" ? [besideToday(c), noteOf()].filter(Boolean).map((t) => `<p class="less">${t}</p>`).join("") : ""
     }</div>` +
     [
@@ -994,12 +983,11 @@ function whyGrey(l, k) {
   return "Cannot be changed on this route.";
 }
 // How far each pass turned the path of the recorded flight: by: [body, degrees]. That of the moons it passes too (rest) is not worked out.
-const WEAK = 5;
-function turnsBy(by, rest) {
-  const weak = by.filter(([, d]) => d < WEAK).map(([b]) => b);
+// left: the passes that check/tours.js left out, because they turned it by less than 5 degrees: [body, degrees, the moon passed with it].
+function turnsBy(by, rest, left = []) {
   return (
-    `In your flight ${list(by.map(([b, d], i) => `${b} ${i ? "" : "turned the path "}by ${some(Math.round(d), "degree")}`))}${rest.length ? ` (for ${list(rest.map(the))} it is not worked out)` : ""}. ` +
-    `Below ${WEAK} degrees the pass would be left out (proposed)${weak.length ? `: here that is the one by ${list(weak)}` : ""}.`
+    `In your flight ${list(by.map(([b, d], i) => `${b} ${i ? "" : "turned the path "}by ${some(Math.round(d), "degree")}`))}${rest.length ? ` (for ${list(rest.map(the))} it is not worked out)` : ""}.` +
+    left.map(([b, d, m]) => ` ${The(b)} turned it by less than ${Math.ceil(d)} degree${Math.ceil(d) == 1 ? "" : "s"}, so the replays leave the pass by ${the(b)}${m ? ` and ${the(m)}` : ""} out.`).join("")
   );
 }
 function orbits() {
@@ -1043,7 +1031,7 @@ function orbits() {
           at = near.map((q) => `passed ${the(q.l.Y.b)} ${lowKm(q.near, q.l.Y.b)} above the ground${Math.abs(q.near.burn) >= 20 ? ` with a burn of ${ms(Math.abs(q.near.burn))} there` : ""}`);
         say.push(`Your recorded flight ${list([`left the low orbit of ${the(v.X.b)} with a burn of ${ms(toLeave(v, ...l.tour.rec))}`, ...at])}.`);
         const by = near.map((q, k) => [the(q.l.Y.b), Math.abs(l.tour.fly[k][2]) / RAD]);
-        say.push(turnsBy(by, l.tour.by || []));
+        say.push(turnsBy(by, l.tour.by || [], l.tour.left));
       } else if (r) say.push(turnsBy([[the(l.c.k2), (2 * Math.asin(1 / l.tour.way.e)) / RAD]], l.tour.M.slice(1)));
       say.push(
         `What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
@@ -1059,7 +1047,7 @@ function orbits() {
     if (Math.abs(out.out) >= 1) {
       const pl = the(out.l.c.k1);
       say.push(
-        `${cap(nm(out.l.X))} turns too slowly to aim from it, so the recorded way out is turned with it (proposed). The path then has a corner of up to ${turnedBy(out.out)} at the edge of ${pl}'s space, never more than ${OUTMOST}. Where it would be more, the ship leaves some days earlier or later, for more fuel.`,
+        `${cap(nm(out.l.X))} turns too slowly to aim from it, so the recorded way out is turned with it. The path then has a corner of up to ${turnedBy(out.out)} at the edge of ${pl}'s space, never more than ${OUTMOST}. Where it would be more, the ship leaves some days earlier or later, for more fuel.`,
       );
     }
   }
@@ -1693,7 +1681,8 @@ const systems = () =>
 systems();
 replays();
 tabs();
-E("rask").innerHTML = `<p class="l">Questions for you</p><ul>${ASK.map(([n, q, yes, see]) => `<li><b>${n}. ${q}</b> Recommended: ${yes}. See ${see}.</li>`).join("")}</ul>`;
+if (ASK.length)
+  E("rask").innerHTML = `<p class="l">Questions for you</p><ul>${ASK.map(([q, yes, see]) => `<li><b>${q}</b> Recommended: ${yes}. See ${see}.</li>`).join("")}</ul>`;
 // a link to an example works again when the address still names it
 E("vR").addEventListener("click", (e) => {
   const a = e.target.closest('a[href^="#"]');

@@ -58,6 +58,8 @@ namespace Parsek.Tests.LoopRules
         private readonly Func<string, CelestialBody> priorMapBody = GhostMapPresence.FindBodyByNameForTesting;
         private readonly IStationApproachLiveQuery priorLive = GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting;
         private readonly IBodyInfo priorRoutes = RouteOrchestrator.LoopUnitBodyInfoForTesting;
+        /// <summary>The game time the next loop units are built at (<see cref="LoopFlight"/> sets it).</summary>
+        internal double BuildUT = double.NaN;
         private readonly Planetarium priorClock = Planetarium.fetch;
         private Planetarium clock;
 
@@ -358,6 +360,17 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>Every station <paramref name="seconds"/> further along its own orbit than it was.</summary>
+        internal void PushStationsAlong(double seconds)
+        {
+            foreach (Station s in stations.Where(x => !x.OnSurface))
+            {
+                OrbitSegment o = s.Orbit;
+                o.meanAnomalyAtEpoch += Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3)) * seconds;
+                s.Orbit = o;
+            }
+        }
+
         internal void RemoveStation(uint pid)
         {
             stations.RemoveAll(x => x.Pid == pid);
@@ -427,8 +440,9 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ the product's body source
 
         // What FlightGlobalsBodyInfo reads from the live game, read from this world's objects.
-        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies, IMoonOrbitSource
+        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies, IMoonOrbitSource, ILaunchClock
         {
+            public double NowUT => w.BuildUT;
             private readonly LoopWorld w;
             internal readonly LiveStationIdentityCache Identities = new LiveStationIdentityCache("Test", "loop-world");
             internal Source(LoopWorld world) { w = world; }
@@ -437,6 +451,7 @@ namespace Parsek.Tests.LoopRules
             private static bool None(CelestialBody b) => ReferenceEquals(b, null);
             private Orbit O(string n) => w.Has(n) && w.ParentOf(n) != null ? w.bodies[n].orbitDriver.orbit : null;
 
+            public string HomeName => "Kerbin";
             public StationLiveOrbit ReadBodyOrbit(string n) => O(n) == null ? default(StationLiveOrbit) : FlightGlobalsBodyInfo.ReadBodyOrbitCore(B(n));
             public TourBody Find(string n) => None(B(n)) ? null : FlightGlobalsBodyInfo.ReadTourBodyCore(B(n));
 

@@ -5,8 +5,9 @@ namespace Parsek
     /// flies every recorded point turned by the angle the planet turns in x, so every place on the
     /// ground stays where it was recorded. The launches stand at
     /// <c>UT0 - BiasSeconds + k * PeriodSeconds</c>, where whatever the flight meets comes back to
-    /// its place in the turned flight: a station that passes overhead (<see cref="StationOverhead"/>)
-    /// or the planet's moon (<see cref="MoonTurn"/>). Each launch is still asked how well it fits.
+    /// its place in the turned flight: a station that passes overhead (<see cref="StationOverhead"/>),
+    /// the planet's moon (<see cref="MoonTurn"/>), or both (<see cref="MoonMeeting"/>);
+    /// or wherever a station is, when the ship leaves its low orbit later (<see cref="LowOrbitLaunch"/>). Each launch is still asked how well it fits.
     /// </summary>
     internal interface ITurnedLaunchGrid
     {

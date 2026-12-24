@@ -239,8 +239,6 @@ namespace Parsek.Reaim
             public IReadOnlyList<int> MemberIndices;
             public LaterPieceForwardStep Forward;
             public Func<string, string> ReferenceBodyOf;
-            /// <summary><see cref="LandingEligibilityInputs.DockedOnTheGroundOf"/>.</summary>
-            public Func<Recording, string> DockedOnTheGroundOf;
             public double TargetRotationPeriodSeconds;
         }
 
@@ -270,7 +268,7 @@ namespace Parsek.Reaim
         /// landing difference). Candidates are the unit's members other than the transfer member on
         /// the same vessel line (<see cref="IsSameVesselLine"/>) with data after the recorded
         /// arrival; none gives <see cref="LaterPieceSet.None"/>. The use is
-        /// <see cref="LaterPieceUse.Landing"/> when the line ends on the ground of the target or in
+        /// <see cref="LaterPieceUse.Landing"/> when the line ends Landed or Splashed on the target or in
         /// orbit there after an air pass (<see cref="LineIsTimedToTheGround"/>),
         /// else <see cref="LaterPieceUse.ParkedRefly"/>. Every candidate, in start order, must pass
         /// (the first failure declines the whole line, its reason and piece named): later (starts
@@ -311,7 +309,7 @@ namespace Parsek.Reaim
             var candidateRecs = new List<Recording>(candidates.Count);
             for (int k = 0; k < candidates.Count; k++)
                 candidateRecs.Add(committed[candidates[k]]);
-            LaterPieceUse use = LineIsTimedToTheGround(tm, candidateRecs, target, arr, i.DockedOnTheGroundOf)
+            LaterPieceUse use = LineIsTimedToTheGround(tm, candidateRecs, target, arr)
                 ? LaterPieceUse.Landing : LaterPieceUse.ParkedRefly;
 
             HashSet<string> reached = WalkLineForward(tm.RecordingId, i.Forward, committed.Count, out string fence);
@@ -547,6 +545,9 @@ namespace Parsek.Reaim
             /// <summary>What the orbits were turned about when that is not the body's pole (a launch piece
             /// from a moon with a tilted orbit), else null.</summary>
             public LaunchTurnAxis Axis;
+            /// <summary>What the orbit it ends in turns beside the window's angle: that of a stage left round
+            /// the moon an aimed launch starts on (<see cref="AimedMoonExit.ExtraDegreesOn"/>).</summary>
+            public double TerminalExtraDegrees;
         }
 
         /// <summary>
@@ -574,7 +575,7 @@ namespace Parsek.Reaim
                 for (int s = 0; s < segments.Count; s++)
                     segs.Add(groundTailBody != null && IsGroundTailSegment(segments[s], groundTailBody)
                         ? segments[s] : TurnIfTarget(segments[s], bodies, psiDeg, launchTurnAxis));
-            result.Segments = segs;
+            result.Segments = TrajectoryMath.CloseEdgeHoles(segs);
 
             bool shift = bodyFixedTurnDeg != 0.0;
             if (sections != null && SectionsNeedTurn(sections, bodies, shift))
@@ -606,7 +607,7 @@ namespace Parsek.Reaim
         private static OrbitSegment TurnIfTarget(
             OrbitSegment seg, TurnedBodies bodies, double psiDeg, LaunchTurnAxis launchTurnAxis)
             => bodies.Covers(seg.bodyName)
-                ? ReaimSegmentAssembler.TurnLaunchConic(seg, psiDeg, launchTurnAxis)
+                ? ReaimSegmentAssembler.TurnLaunchConic(seg, bodies.DegreesOn(seg.bodyName, psiDeg), launchTurnAxis)
                 : seg;
 
         private static bool SectionsNeedTurn(List<TrackSection> sections, TurnedBodies bodies, bool shift)

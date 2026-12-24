@@ -15,9 +15,8 @@ namespace Parsek
     //
     // Frame: the stored element frame of StationMeetingPoint (z = the body's axis). Pure.
 
-    /// <summary>The wait in an orbit until a place that turns with the ground is under the ship again, as a
-    /// function of how much later than recorded the ship gets there: before a landing, and before a station
-    /// in the low orbit a launch began with (<see cref="LowOrbitLaunch"/>).</summary>
+    /// <summary>The wait before a landing, as a function of how much later than recorded the ship gets
+    /// there.</summary>
     internal sealed class LandingWait
     {
         /// <summary>The longest wait for a landing place (rules file, "Where a wait goes": 24 hours).</summary>
@@ -34,8 +33,10 @@ namespace Parsek
         internal const double MaxTurnDegrees = 5.0;
 
         /// <summary>The hold sits this long before the orbit's recorded end: the clock must still read the
-        /// orbit while it waits.</summary>
-        internal const double HoldBeforeEndSeconds = 1e-3;
+        /// orbit while it waits. What is left of the orbit after the wait is drawn where it was recorded, up to
+        /// half an orbit from the ship, so it is as short as the clock allows: 80 steps of a double at
+        /// UT 1e9, and at any warp hardly ever a frame.</summary>
+        internal const double HoldBeforeEndSeconds = 1e-5;
 
         // Below this a wait or a shift is rounding.
         private const double DustSeconds = 1e-3;
@@ -104,10 +105,6 @@ namespace Parsek
         /// <paramref name="gapMeters"/> when no pass within <see cref="MaxWaitSeconds"/> is near enough. Pure.
         /// </summary>
         internal bool TryRead(double shiftSeconds, out double waitSeconds, out double gapMeters)
-            => TryRead(shiftSeconds, MaxWaitSeconds, out waitSeconds, out gapMeters);
-
-        /// <summary>The same with no wait longer than <paramref name="maxWaitSeconds"/>. Pure.</summary>
-        internal bool TryRead(double shiftSeconds, double maxWaitSeconds, out double waitSeconds, out double gapMeters)
         {
             waitSeconds = double.NaN;
             gapMeters = double.NaN;
@@ -125,10 +122,10 @@ namespace Parsek
             double first = turned / rate;
             if (first < 0.0)
                 first += between;
-            for (double guess = first; guess <= maxWaitSeconds; guess += between)
+            for (double guess = first; guess <= MaxWaitSeconds; guess += between)
             {
                 double wait = SettlePass(turned, guess, out double gap, out double turnDegrees);
-                if (!(wait >= 0.0) || wait > maxWaitSeconds)
+                if (!(wait >= 0.0) || wait > MaxWaitSeconds)
                     continue;
                 if (gap <= MaxGapMeters && turnDegrees <= MaxTurnDegrees)
                 {
@@ -141,19 +138,6 @@ namespace Parsek
             }
             return false;
         }
-
-        /// <summary>The angle (radians, about the body's axis) the ship goes round in a wait of
-        /// <paramref name="waitSeconds"/>. Pure.</summary>
-        internal double AngleFlown(double waitSeconds)
-        {
-            orbit.GetStateAtUT(HoldUT + waitSeconds, out Vector3d p, out _);
-            return Math.Atan2(place.x * p.y - place.y * p.x, place.x * p.x + place.y * p.y);
-        }
-
-        /// <summary>How fast the ship goes round and how fast the ground turns under it (radians per
-        /// second about the body's axis).</summary>
-        internal double ShipRate => shipRate;
-        internal double TurnRate => turnRate;
 
         // The instant near `wait` at which ship and place are closest, with how far apart they and their
         // courses are then; not a number when it does not settle.
@@ -191,6 +175,10 @@ namespace Parsek
         private static double Length(Vector3d v) => Math.Sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 
         private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
+
+        /// <summary>The wait it puts on a launch's clock.</summary>
+        internal LoopInsert ToInsert(double seconds)
+            => new LoopInsert { AtUT = HoldUT, Seconds = seconds, LapSeconds = LapSeconds, Holds = true };
 
         public override string ToString()
         {
@@ -310,7 +298,7 @@ namespace Parsek
 
         // The clock reads a member's first instant a rounding too early. Less than what a way down begins
         // after its hold.
-        private const double StartSlackSeconds = 1e-4;
+        private const double StartSlackSeconds = 0.25 * LandingWait.HoldBeforeEndSeconds;
 
         /// <summary>The stretch member <paramref name="member"/> is drawn on at <paramref name="ut"/>. Pure.</summary>
         internal bool TryFindStretch(int member, double ut, out GroundStretch stretch)
@@ -325,6 +313,13 @@ namespace Parsek
             stretch = default;
             return false;
         }
+
+        /// <summary>The recorded instant from which what lands is over its recorded ground again: as soon as the
+        /// stretch of its way down is found. Pure.</summary>
+        internal double TurnsFromUT => Wait.HoldUT + StretchFromHoldSeconds - StartSlackSeconds;
+
+        /// <summary>How long after the wait's instant the stretch of a way down begins.</summary>
+        internal const double StretchFromHoldSeconds = 0.5 * LandingWait.HoldBeforeEndSeconds;
 
         /// <summary>The recorded instant from which the member's orbits turn with the ground; null for
         /// none. Pure.</summary>
@@ -347,9 +342,9 @@ namespace Parsek
 
     internal sealed partial class MissionRelaunchSchedule
     {
-        /// <summary>What the flight after this schedule's changed laps does with the ground, null when it
+        /// <summary>What the flight after this schedule's changed laps, or its longer low orbit, does with the ground, null when it
         /// does nothing there.</summary>
-        internal LandingAfterLaps Landing => knob?.Landing ?? LowOrbit?.Landing;
+        internal LandingAfterLaps Landing => knob?.Landing ?? (LadderGrid as LowOrbitLaunch)?.Landing;
 
         /// <summary>The flight could change its laps, but no wait would bring its landing back, so every
         /// launch flies the recorded ones.</summary>
@@ -363,10 +358,7 @@ namespace Parsek
             if (!(wait > 0.0))
                 return entry;
             var inserts = entry.Inserts != null ? new List<LoopInsert>(entry.Inserts) : new List<LoopInsert>();
-            inserts.Add(new LoopInsert
-            {
-                AtUT = landing.Wait.HoldUT, Seconds = wait, LapSeconds = landing.Wait.LapSeconds, Holds = true,
-            });
+            inserts.Add(landing.Wait.ToInsert(wait));
             entry.Inserts = inserts;
             entry.EffectiveSpanSeconds += wait;
             return entry;
@@ -379,10 +371,10 @@ namespace Parsek
         /// </summary>
         internal double GroundRestoredSeconds(int member, double ut, long cycleIndex)
         {
-            if (Landing == null || !Landing.TryFindStretch(member, ut, out GroundStretch stretch)
-                || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
-                return 0.0;
-            return ChangedSecondsBefore(timing, stretch.FromUT);
+            if (Landing != null && Landing.TryFindStretch(member, ut, out GroundStretch stretch))
+                return TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing)
+                    ? ChangedSecondsBefore(timing, stretch.FromUT) : 0.0;
+            return PathTurningWaitSeconds(member, ut, cycleIndex);
         }
 
         // How much later than recorded a launch gets to a recorded instant, docked time left out not counted.
@@ -405,8 +397,8 @@ namespace Parsek
         /// </summary>
         internal bool LeavesOutDroppedStage(int index, long cycleIndex)
         {
-            if (LowOrbit != null)
-                return LowOrbitLeavesOutStage(index, cycleIndex);
+            if (LadderMeeting?.Companions.ComesDown(index) == true)
+                return TryGetLadderLaunch(cycleIndex, out LadderLaunch launch) && launch.Circling != null;
             if (Landing == null || !Landing.TryGetDropped(index, out DroppedStage stage)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;
@@ -422,6 +414,16 @@ namespace Parsek
 
         /// <summary>The wait before the landing of a launch with <paramref name="timing"/>. Pure.</summary>
         internal double LandingWaitSeconds(in LaunchTimingEntry timing)
-            => Landing != null ? Landing.WaitSeconds(timing.KeptRevs - knob.RecordedRevs) : 0.0;
+        {
+            if (Landing == null)
+                return 0.0;
+            if (knob != null)
+                return Landing.WaitSeconds(timing.KeptRevs - knob.RecordedRevs);
+            double seconds = 0.0;
+            for (int i = 0; Landing.Wait != null && i < (timing.Inserts?.Count ?? 0); i++)
+                if (timing.Inserts[i].AtUT == Landing.Wait.HoldUT)
+                    seconds += timing.Inserts[i].Seconds;
+            return seconds;
+        }
     }
 }

@@ -205,7 +205,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The kind-2 cursor reset of plan 4.2: a reset that KEEPS the loop anchor (a cadence
-        /// change with no loop unit, a rewind whose save cursors are not restored, the tick that finds no loop
+        /// change, a rewind whose save cursors are not restored, the tick that finds no loop
         /// unit) asks for a seed, so the time before it owes no backlog. The kind-1 reset
         /// (<see cref="RestartLoopObservation"/>: Activate, Send once, endpoint rescan) moves
         /// the anchor and clears the request instead. Logs one line when the flag changes.

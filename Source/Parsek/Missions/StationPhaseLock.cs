@@ -14,8 +14,8 @@ namespace Parsek
     // route whose window ends at the dock, an old recording) gets the same constraint from the
     // branch point. A mission that meets two or more different vessels outside it leaves the
     // unit exactly as before. A station that does not match leaves the extraction untouched
-    // here; step 6 (StationLoopCancel, read by MissionLoopUnitBuilder) then builds no unit for
-    // the mission. Pure over its inputs and one live read through IStationGeometrySource.
+    // here: a supply route is then held (StationLoopCancel). A loop is handed its station as its flight
+    // knows it (StationsAsFlown). Pure over its inputs and one read through IStationGeometrySource.
 
     /// <summary>What the station lock did with one loop-unit build.</summary>
     internal enum StationLockState
@@ -28,9 +28,9 @@ namespace Parsek
         /// <summary>The recorded meeting point did not resolve.</summary>
         NoMeetingPoint,
         /// <summary>The live station does not match (Gone / NotAnOrbit / OtherBody / Moved):
-        /// the loop is cancelled, no unit is built (step 6, <c>StationLoopCancel</c>;
         /// a route's backing mission keeps its unit and the Logistics read side holds the
-        /// route's runs and hides its ghost, step 7).</summary>
+        /// route's runs and hides its ghost (step 7). A loop reads its station as recorded then
+        /// (<see cref="StationsAsFlown"/>) and comes here only when that has no orbit either.</summary>
         NotMatched,
         /// <summary>The station matches but no constraint can carry it (the mission's extraction
         /// rejected it, no launch body, or it orbits a body the mission does not transit).</summary>
@@ -58,6 +58,8 @@ namespace Parsek
         /// <summary>When the live station was read, 0 when that is not known: the clock of a build that
         /// is handed none.</summary>
         public double ReadUT;
+        /// <summary>The station was read as recorded, not live (<see cref="StationLiveOrbit.AsRecorded"/>).</summary>
+        public bool AsRecorded;
         /// <summary>True when the locked constraint was added from the Dock branch point (the
         /// extraction emitted none), or, in route focus (<see cref="RouteFocus"/>), when the
         /// lock met the destination at its dock rather than on an approach run.</summary>
@@ -76,8 +78,8 @@ namespace Parsek
         /// <summary>The locked bias (seconds); NaN unless Locked.</summary>
         public double BiasSeconds;
         public string Reason;
-        /// <summary>The live station's name when the read found it, else null (the loop
-        /// cancel message's station name, <c>StationLoopCancel</c>).</summary>
+        /// <summary>The live station's name when the read found it, else null (the station's name in a
+        /// route's hold message, <c>StationLoopCancel</c>).</summary>
         public string StationName;
         /// <summary>True when the build was focused on a supply route's destination station
         /// (<see cref="StationLockFocus"/>): only that station was a candidate.</summary>
@@ -151,8 +153,7 @@ namespace Parsek
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
             IStationGeometrySource source,
-            StationLockFocus focus = default(StationLockFocus),
-            bool followsEarlierRules = false)
+            StationLockFocus focus = default(StationLockFocus))
         {
             var result = new StationLockResult
             {
@@ -212,11 +213,9 @@ namespace Parsek
                 // phase-locks today into a free loop whatever the live stations do; its own
                 // relative-section multi-rendezvous rule has already run.
                 docks = StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
-                // A dock with a base on the ground names no station: it asks for that ground alone.
                 for (int i = 0; i < docks.Count; i++)
                 {
-                    if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i])
-                        || (!followsEarlierRules && StationLoopCancel.IsGroundMeeting(docks[i])))
+                    if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
                         continue;
                     result.State = StationLockState.MultipleStations;
                     result.Reason = "the mission meets two different vessels (station pid=" +
@@ -227,7 +226,7 @@ namespace Parsek
             }
 
             result.HaveMeeting = StationMeetingDiagnostic.TryReadMeetingPoint(
-                candidate, source.BodyRotationOf, out StationMeetingPoint meeting);
+                candidate, tree, timingWindows, source.BodyRotationOf, out StationMeetingPoint meeting);
             if (!result.HaveMeeting)
             {
                 result.State = StationLockState.NoMeetingPoint;
@@ -235,11 +234,13 @@ namespace Parsek
                 return result;
             }
             result.Meeting = meeting;
+            (source as StationsAsFlown)?.JudgeBy(candidate, meeting);
 
             StationLiveOrbit live = source.ReadStationOrbit(candidate.StationPid, candidate.StationGuid);
             StationOrbitMatchResult match = StationOrbitMatch.Classify(meeting, candidate.StationGuid, live);
             result.LiveRead = true;
             result.ReadUT = live.ReadUT;
+            result.AsRecorded = live.AsRecorded;
             result.Match = match;
             result.StationName = live.Found ? live.VesselName : null;
             if (match.Class != StationOrbitClass.Match)
@@ -613,6 +614,79 @@ namespace Parsek
             };
         }
 
+        private sealed class Flown
+        {
+            // The entries of the stations the loop met, one per meeting judged.
+            public readonly List<string> Keys = new List<string>();
+            public StationsAsFlown Source;
+        }
+
+        private static readonly Dictionary<string, Flown> flownByMission =
+            new Dictionary<string, Flown>(StringComparer.Ordinal);
+
+        /// <summary>Records the meetings one build of a loop judged its real stations by
+        /// (<see cref="StationsAsFlown.Remember"/>), in place of the last build's.</summary>
+        internal static void RememberFlown(string missionId, List<StationLockResult> judged, StationsAsFlown source)
+        {
+            if (string.IsNullOrEmpty(missionId))
+                return;
+            if (!flownByMission.TryGetValue(missionId, out Flown flown))
+                flownByMission[missionId] = flown = new Flown();
+            flown.Source = source;
+            List<string> keys = flown.Keys;
+            for (int i = judged.Count; i < keys.Count; i++)
+                byMission.Remove(keys[i]);
+            if (keys.Count > judged.Count)
+                keys.RemoveRange(judged.Count, keys.Count - judged.Count);
+            for (int i = 0; i < judged.Count; i++)
+            {
+                if (i == keys.Count)
+                    keys.Add(missionId + "|flown" + i.ToString(CultureInfo.InvariantCulture));
+                Remember(keys[i], judged[i]);
+            }
+        }
+
+        /// <summary>Appends the rebuild token of a loop's stations: each one's own while it is where the
+        /// recordings left it, and <c>pid=R</c> while it is not, wherever it went: the loop is then built from
+        /// the recording alone.</summary>
+        internal static void AppendFlown(System.Text.StringBuilder sb, string missionId, IStationGeometrySource source)
+        {
+            if (missionId == null || !flownByMission.TryGetValue(missionId, out Flown flown))
+                return;
+            List<string> keys = flown.Keys;
+            for (int i = 0; i < keys.Count; i++)
+                if (InPlace(keys[i], source, out string token))
+                    sb.Append(token).Append(',');
+                else
+                    sb.Append(byMission[keys[i]].PidText).Append("=R,");
+        }
+
+        /// <summary>Whether the loop reads this station as recorded, by the last build's meetings and the real
+        /// station now. False for a vessel it does not meet in orbit.</summary>
+        internal static bool IsReadAsRecorded(string missionId, uint pid, string guid, IStationGeometrySource source)
+        {
+            if (missionId == null || source == null || !flownByMission.TryGetValue(missionId, out Flown flown))
+                return false;
+            List<string> keys = flown.Keys;
+            for (int i = 0; i < keys.Count; i++)
+                if (MissionPeriodicity.IsSameAnchorIdentity(byMission[keys[i]].Pid, byMission[keys[i]].Guid, pid, guid)
+                    && !InPlace(keys[i], source, out _))
+                    return true;
+            return false;
+        }
+
+        /// <summary>The stations as the last build of a loop knew them, for a reader that shows what the loop
+        /// is timed by; null before its first build.</summary>
+        internal static IBodyInfo FlownSource(string missionId)
+            => missionId != null && flownByMission.TryGetValue(missionId, out Flown flown) ? flown.Source : null;
+
+        private static bool InPlace(string key, IStationGeometrySource source, out string token)
+        {
+            token = SignatureToken(key, source);
+            Entry e = byMission[key];
+            return !ReferenceEquals(token, e.GoneToken) && e.CachedClass == StationOrbitClass.Match;
+        }
+
         /// <summary>Drops what is kept under a key, for a station the mission no longer reads.</summary>
         internal static void Forget(string missionId)
         {
@@ -627,8 +701,8 @@ namespace Parsek
         /// to 0.1 s for a matching station on rails (a loaded station's bias carries physics
         /// noise, so it is left out), then, for any class but Match, <c>~</c> the miss distance in
         /// whole 100 m (<see cref="RoundMissTo100m"/>; <c>-</c> when it did not propagate). The
-        /// class decides the loop cancel (step 6) and the miss its standing reason, so a change of
-        /// class, or of the miss while not Match, rebuilds the unit; a Match token stays the same
+        /// class decides a route's hold and which station a loop flies to, and the miss the route's
+        /// standing reason, so a change of class, or of the miss while not Match, rebuilds the unit; a Match token stays the same
         /// for as long as the reading stays Match.
         /// </summary>
         internal static string SignatureToken(string missionId, IStationGeometrySource source)
@@ -721,25 +795,26 @@ namespace Parsek
 
         internal static void ResetForTesting()
         {
+            flownByMission.Clear();
             byMission.Clear();
         }
 
-        private static bool SameMeeting(in StationMeetingPoint a, in StationMeetingPoint b)
+        internal static bool SameMeeting(in StationMeetingPoint a, in StationMeetingPoint b)
         {
             return a.UT == b.UT
                 && string.Equals(a.BodyName, b.BodyName, StringComparison.Ordinal)
-                && a.Inertial.x == b.Inertial.x && a.Inertial.y == b.Inertial.y && a.Inertial.z == b.Inertial.z
+                && Same(a.Inertial, b.Inertial)
                 && a.HasVelocity == b.HasVelocity
-                && (!a.HasVelocity
-                    || (a.InertialVelocity.x == b.InertialVelocity.x
-                        && a.InertialVelocity.y == b.InertialVelocity.y
-                        && a.InertialVelocity.z == b.InertialVelocity.z))
+                && (!a.HasVelocity || Same(a.InertialVelocity, b.InertialVelocity))
                 && a.HasSettledVelocity == b.HasSettledVelocity
-                && (!a.HasSettledVelocity
-                    || (a.SettledVelocity.x == b.SettledVelocity.x
-                        && a.SettledVelocity.y == b.SettledVelocity.y
-                        && a.SettledVelocity.z == b.SettledVelocity.z));
+                && (!a.HasSettledVelocity || Same(a.SettledVelocity, b.SettledVelocity))
+                && a.HasLeft == b.HasLeft
+                && (!a.HasLeft || (a.LeftUT == b.LeftUT && a.LeftAlone == b.LeftAlone
+                    && Same(a.LeftInertial, b.LeftInertial) && Same(a.LeftVelocity, b.LeftVelocity)));
         }
+
+        // To the bit: Vector3d's own equality lets small differences pass.
+        private static bool Same(Vector3d a, Vector3d b) => a.x == b.x && a.y == b.y && a.z == b.z;
 
         private static bool SameElements(in OrbitSegment a, in OrbitSegment b)
         {

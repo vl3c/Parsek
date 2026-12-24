@@ -977,7 +977,8 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     scene opened. Clean is at most 0.005 of the sphere; `phase-locked` is a larger gap inside the
     loop's own PhaseLock allowance. Read `jumps=0` together with `unmeasured=0` and `crossings=` at
     least 1. `fromRecId` is the recording the ghost was last drawn in on its own leg, when it is
-    another one.
+    another one. A launch past several planets (`LaunchLegs`) is read the same way on the legs aimed for
+    it, with no PhaseLock allowance: they meet at the recorded instants.
   - THE RULE. A ghost's flight is one ordered list of recorded legs: its recording's, then those of
     the vessel's next recordings (`TryResolveNextRecordingOfVessel`, one no ghost was seen in
     included) as the ghost enters them, each from its own first leg on, so what a predicted tail had
@@ -1020,7 +1021,13 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   - A RE-AIMED loop's legs do not meet at the recorded instants, so its drawn body, not its clock, says
     which leg it is on. The changes up to the first leg ahead around that body are counted when it is
     drawn, read on that frame (`readAt=frame`) against the ghost's fresh seed; a step over 600 s is
-    `reaimed-seam-instant-unknown`. A map vessel that goes over to another launch can show the last
+    `reaimed-seam-instant-unknown`. Between a planet and its moon, where the drawn coast ends at the instant the next
+    body's leg starts and the clock did not stand between the frames, both are read there (`readAt=seam`):
+    a coast aimed at the moon turns a corner of up to some hundred m/s there.
+    Any other change that reads as a jump on that frame is read once more at the instant the
+    old seed ends and the new one starts, and is clean when the two meet there (`readAt=seam`): a ship aimed
+    on its way from a moon changes its speed at the edge, and a frame later that alone is a gap.
+    A map vessel that goes over to another launch can show the last
     one's orbit, and its seed, for a frame or two: until the orbit changes, or is the one of the leg the
     new launch is due on, or 30 drawn frames have gone, such a frame places nothing. A change the clock
     passed meanwhile is `old-leg-not-drawn`. When the ghost goes, the ones its clock had passed undrawn are

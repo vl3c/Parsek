@@ -639,7 +639,7 @@ namespace Parsek
 
             if (tsDriveGapFromPoints
                 && TryDriveTrackingStationGapFromPoints(
-                    idx, rec, effUT, tsLoopEpochShift, ref cachedStateVectorIndex,
+                    idx, GhostPlaybackLogic.DrawnRecording(loopUnits, idx, rec, currentUT), effUT, tsLoopEpochShift, ref cachedStateVectorIndex,
                     out string gapRemoveReason))
             {
                 return gapRemoveReason;
@@ -647,7 +647,7 @@ namespace Parsek
 
             if (isStateVector)
                 return RefreshTrackingStationStateVectorGhost(
-                    idx, rec, effUT, tsLoopEpochShift, ref cachedStateVectorIndex);
+                    idx, GhostPlaybackLogic.DrawnRecording(loopUnits, idx, rec, currentUT), effUT, tsLoopEpochShift, ref cachedStateVectorIndex);
 
             return RefreshTrackingStationSegmentGhost(
                 idx, rec, effUT, coveringSegment, hasOrbitBounds, bounds, tsLoopEpochShift,

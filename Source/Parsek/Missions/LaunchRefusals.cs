@@ -12,7 +12,6 @@ namespace Parsek
         internal const string TripNotRead = "trip-not-read";
         internal const string CopiesOverlap = "copies-overlap";
         internal const string MoreThanTwoStations = "more-than-two-stations-to-meet";
-        internal const string StationsNeverLineUp = "stations-never-line-up";
 
         // Both kinds of launch that count from a route's chain base.
         internal const string BaseDeferred = "base-deferred";
@@ -30,9 +29,6 @@ namespace Parsek
 
         // A longer low orbit on the way to the station.
         internal const string FliesOnToAnotherStation = "flies-on-to-another-station";
-        internal const string NoLowOrbit = "no-low-round-orbit";
-        internal const string AnotherShipBeside = "another-ship-beside-it";
-        internal const string LandingNotBack = "landing-not-back";
         internal const string NoSooner = "no-sooner-by-a-longer-low-orbit";
 
         // Turned to a moon.
@@ -41,6 +37,9 @@ namespace Parsek
         internal const string MeetsStationInOrbit = "meets-a-station-in-orbit";
         internal const string NotAPlanetAndItsMoon = "not-a-planet-and-its-moon";
         internal const string MoonOutOfPlace = "moon-out-of-place";
+        internal const string NoLowOrbit = "no-low-orbit-to-wait-in";
+        internal const string BackToThePlanet = "comes-back-to-the-planet";
+        internal const string StationOutOfReach = "station-out-of-reach";
         internal const string SeveralAtOnce = "several-at-once";
 
         // Whole periods.
@@ -52,5 +51,9 @@ namespace Parsek
         internal const string ForcedFaithful = "forced-faithful";
         internal const string NoPlanetTransfer = "no-planet-transfer";
         internal const string NoTransferWindows = "no-transfer-windows";
+
+        // A tour. The reader's own words follow it (MissionTour, TourPlan).
+        internal const string MeetsAStation = "meets-a-station";
+        internal const string Direct = "direct";
     }
 }

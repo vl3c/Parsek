@@ -36,7 +36,7 @@ namespace Parsek
             circling = null;
             if (!TryGetUnitOrParentUnit(committedIndex, traj, units, out LoopUnit unit)
                 || !TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert insert)
-                || !RidesCirclingOrbit(traj, insert))
+                || !RidesCirclingOrbit(unit, traj, insert))
                 return false;
             if (!TryGetApproachCarrierCoastLead(unit, committedIndex, currentUT, loopUT, clock, out double lead))
                 lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
@@ -51,7 +51,7 @@ namespace Parsek
         {
             circling = null;
             return TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert insert)
-                && RidesCirclingOrbit(traj, insert)
+                && RidesCirclingOrbit(unit, traj, insert)
                 && TryCircle(insert, double.IsNaN(approachLeadSeconds)
                     ? ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT) : approachLeadSeconds, out circling);
         }
@@ -106,9 +106,12 @@ namespace Parsek
         }
 
         // Debris on the ship's clock left the ship before P and is carried round with it: it has no
-        // orbit of its own in the wait.
-        private static bool RidesCirclingOrbit(IPlaybackTrajectory traj, in LoopInsert insert)
-            => traj != null && (traj.LoopSyncParentIdx >= 0 || IsCirclingShip(traj, insert));
+        // orbit of its own in the wait. A ship that goes on alone there keeps its own orbit, however near; one
+        // that does so at another wait of the launch (before a landing) rides this one.
+        private static bool RidesCirclingOrbit(in LoopUnit unit, IPlaybackTrajectory traj, in LoopInsert insert)
+            => traj != null && (traj.LoopSyncParentIdx >= 0
+                || (!(unit.Launches.PlaysOnAfterWait(traj.RecordingId, out double waitUT) && waitUT == insert.AtUT)
+                    && IsCirclingShip(traj, insert)));
 
         /// <summary>
         /// Tells the ship from the other members of its unit that are recorded at P (the start

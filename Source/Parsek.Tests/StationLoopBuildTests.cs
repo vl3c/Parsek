@@ -125,49 +125,47 @@ namespace Parsek.Tests
             Assert.Equal(F.StationBPid, unit.StationApproach.StationPid);
         }
 
-        // The recorded stations: only the destination is timed, and the reason is in the log once.
+        // The recorded stations line up every 1.35 years, and the loop waits for that.
         [Fact]
-        public void StationsThatLineUpLessThanOnceAYear_TimeTheDestinationAlone()
+        public void StationsThatLineUpLessThanOnceAYear_AreWaitedFor()
         {
             F.Loaded f = Flight(raised: false);
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Loop(f)).UnitsByOwner.Values);
-            Assert.Contains("refused=[both-stations: stations-never-line-up; ", PlanLine());
-            Assert.Contains("method=whole-periods", PlanLine());
-            Assert.Single(lines, l => l.Contains(" loops by its destination alone: " + StationLadder.LoopNeverLinesUp));
-            OrbitSegment b = f.Source.Live[F.StationBPid].Elements;
-            double at = 4201.56;
+            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            OrbitSegment a = f.Source.Live[F.StationAPid].Elements, b = f.Source.Live[F.StationBPid].Elements;
+            double at = 4201.56 + 0.5 * BallisticExtrapolator.KerbinCalendarSecondsPerYear;
             for (int i = 0; i < 5; i++)
             {
                 at = unit.Launches.NextLaunchUT(at + 1.0);
                 double shift = at - unit.SpanStartUT;
+                Assert.InRange((At(a, at) - At(a, unit.SpanStartUT)).magnitude, 0.0, 500.0);
                 Assert.InRange((At(b, F.FirstBDockUT + shift) - At(b, F.FirstBDockUT)).magnitude, 0.0, 41000.0);
             }
         }
 
-        // Only the destination stops a loop: with the start station gone or moved it flies on by the
-        // destination alone, and with the destination moved it stops.
+        // Two stations on one orbit that are never in place together: Station A is, every time.
         [Fact]
-        public void TheStartStationGoneOrMoved_KeepsTheLoopFlying_TheDestinationMovedStopsIt()
+        public void StationsThatNeverLineUp_LeaveTheRealStart()
         {
-            foreach (Action<F.Loaded> change in new Action<F.Loaded>[]
+            F.Loaded f = Flight(raised: false);
+            OrbitSegment a = f.Source.Live[F.StationAPid].Elements;
+            Change(f, F.StationBPid, o =>
             {
-                g => g.Source.Live.Remove(F.StationAPid),
-                g => Change(g, F.StationAPid, o => { o.Elements.semiMajorAxis += 20000.0; return o; }),
-            })
+                o.Elements.semiMajorAxis = a.semiMajorAxis;
+                o.Elements.meanAnomalyAtEpoch += 0.5;
+                return o;
+            });
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Loop(f)).UnitsByOwner.Values);
+            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains(lines, l => l.Contains(" (takes the closest launch) "));
+            double at = 4201.56;
+            for (int i = 0; i < 5; i++)
             {
-                Reset();
-                ParsekLog.TestSinkForTesting = l => lines.Add(l);
-                ParsekLog.VerboseOverrideForTesting = true;
-                lines.Clear();
-                F.Loaded f = Flight();
-                change(f);
-                Assert.Single(Build(f, Loop(f)).UnitsByOwner);
-                Assert.Contains("method=whole-periods refused=[both-stations: st", PlanLine());
-                Assert.Single(lines, l => l.Contains(" loops by its destination alone: "));
+                double next = unit.Launches.NextLaunchUT(at + 1.0);
+                Assert.InRange(next - at, 0.0, 1.01 * Lap(a));
+                at = next;
+                Assert.InRange((At(a, at) - At(a, unit.SpanStartUT)).magnitude, 0.0, 500.0);
             }
-            F.Loaded moved = Flight();
-            Change(moved, F.StationBPid, o => { o.Elements.semiMajorAxis += 20000.0; return o; });
-            Assert.Empty(Build(moved, Loop(moved)).UnitsByOwner);
         }
 
         // A loop asked for more often than its flight is long flies copies side by side, and keeps them.
@@ -219,7 +217,8 @@ namespace Parsek.Tests
             Mission m = Loop(f);
             Build(f, m);
             string first = Signature(f, m);
-            Assert.Contains("SO:", first);
+            Assert.Contains("2710512000=Match", first);
+            Assert.Contains("2710513000=Match", first);
             foreach (uint pid in f.Source.Live.Keys.ToList())
                 Change(f, pid, o => { o.ReadUT = 9000.0; return o; });
             Assert.Equal(first, Signature(f, m));
@@ -328,75 +327,6 @@ namespace Parsek.Tests
             Assert.True(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u, 4u)));
             Assert.False(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 1u, 3u)));
             Assert.False(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u, 1u)));
-        }
-
-        // C gone or moved stops nothing and moves nothing: the launches of A and B, C as recorded.
-        [Fact]
-        public void TheThirdStationGoneOrMoved_TheLoopFliesOnAsRecorded()
-        {
-            F.Loaded f = Trio();
-            double first = Assert.Single(Build(f, TrioLoop(f)).UnitsByOwner.Values).Launches.NextLaunchUT(16869.0);
-            foreach (Action<F.Loaded> change in new Action<F.Loaded>[]
-            {
-                g => g.Source.Live.Remove(TrioC),
-                g => Change(g, TrioC, o => { o.Elements.semiMajorAxis += 20000.0; return o; }),
-            })
-            {
-                Reset();
-                ParsekLog.TestSinkForTesting = l => lines.Add(l);
-                ParsekLog.VerboseOverrideForTesting = true;
-                f = Trio();
-                change(f);
-                GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, TrioLoop(f)).UnitsByOwner.Values);
-                Assert.Contains(" next=2710514000 ", LoopLine());
-                Assert.Contains(" as recorded stay=[", LoopLine());
-                Assert.Equal(first, unit.Launches.NextLaunchUT(16869.0));
-                Assert.True(unit.RelaunchSchedule.TryGetLadderLaunch(0, out LadderLaunch launch));
-                Assert.All(launch.Later ?? new LadderWait[0], w => Assert.Equal(0L, w.Steps));
-                Assert.Null(unit.StationApproach.Next);
-            }
-        }
-
-        // catches: a run that has left with extra laps on the way to C losing them, and jumping, when C
-        // goes: it finishes as it started, and the launches after it fly on as recorded.
-        [Fact]
-        public void ARunUnderWay_KeepsItsWaits_WhenTheThirdStationGoes()
-        {
-            F.Loaded f = Trio();
-            Mission m = TrioLoop(f);
-            MissionRelaunchSchedule s = Assert.Single(Build(f, m).UnitsByOwner.Values).RelaunchSchedule;
-            double at = 16869.0;
-            LadderLaunch waits;
-            do
-                Assert.True(s.TryGetLadderLaunchAfter(at, out waits));
-            while ((at = waits.LaunchUT) < 1e8 && (waits.Later?.Length ?? 0) == 0);
-            Assert.NotEmpty(waits.Later);
-            // The player stands in the run's docked wait; the stations are read there.
-            void Clock(double now) { foreach (uint pid in f.Source.Live.Keys.ToList()) Change(f, pid, o => { o.ReadUT = now; return o; }); }
-            Clock(waits.LaunchUT - 10.0);
-            StationLockMemo.ResetForTesting();
-            Assert.Single(Build(f, m).UnitsByOwner.Values).Launches.NextLaunchUT(waits.LaunchUT - 5.0);
-            Clock(waits.LaunchUT + 1000.0);
-            StationLockMemo.ResetForTesting();
-            Build(f, m);
-            foreach (Action change in new Action[]
-            {
-                () => Change(f, TrioC, o => { o.Elements.semiMajorAxis += 20000.0; return o; }),
-                () => f.Source.Live.Remove(TrioC),
-            })
-            {
-                change();
-                StationLockMemo.ResetForTesting();
-                s = Assert.Single(Build(f, m).UnitsByOwner.Values).RelaunchSchedule;
-                Assert.True(s.TryGetLadderLaunchAfter(waits.LaunchUT - 1.0, out LadderLaunch kept));
-                Assert.Equal(waits.LaunchUT, kept.LaunchUT);
-                Assert.True(StationLadder.SameWaits(waits.Later, kept.Later), "the run lost its waits");
-                for (int i = 0; i < 8; i++)
-                {
-                    Assert.True(s.TryGetLadderLaunchAfter(kept.LaunchUT, out kept));
-                    Assert.True((kept.Later?.Length ?? 0) == 0);
-                }
-            }
         }
 
         // catches: a loop kept from before the third station moved.

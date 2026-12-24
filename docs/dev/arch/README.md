@@ -15,6 +15,7 @@ Everything lives in `scripts/arch/`:
 | `atlas.toml` | The atlas prose: the lede, the section notes, the module summaries, the glossary, the upward-edge readings, the reading order, the main findings and the ranked opportunities (see "Editing the atlas prose"). |
 | `archview.py` | Extracts the module graph and the type ladder, builds the co-change history, writes `edges.json`, `types.json`, `history.json` and the views, and prints the `--check` report. |
 | `test_archview.py` | Unit tests plus a smoke test over the real `Source/Parsek` tree. |
+| `knot_types.py`, `knot_types.txt` | Every type that sits in a dependency cycle, by name, and the cut that frees it; `--write` rewrites the file. |
 | `layers.py`, `layer_pins.toml`, `test_semantic_layers.py` | The declared layers: the backward / lateral split, the per-pair ratchet and its machine-written pins, the forbidden-edge gates (see "Declared layers"). |
 | `logtags.py`, `log_tags.json`, `test_iltags.py` | The ParsekLog subsystem tags read from the compiled IL, with the modules that write each one; the committed map the harness lane health reads (see "Log tags"). |
 | `jobcache.py`, `test_jobcache.py` | The content-keyed cache of parsed results that CI's IL suite and metrics row share within one job (`docs/dev/ci.md`). |
@@ -68,7 +69,7 @@ cannot say which one a use means. Roles, levels and the entry-point attribute
 window are heuristics, not compiler facts (see "Reading the ladder").
 
 The checker is **report-only**: it always exits 0. What gates is the
-`scripts/arch` test suite CI runs (placement contract, knot canaries, the
+`scripts/arch` test suite CI runs (placement contract, the types in a knot, the
 residue ratchet below, every module in a declared layer, the backward-pair
 ratchet and the forbidden edges in "Declared layers"). A text scan cannot see conditional compilation or
 references built through reflection, and it cannot tell a call through a
@@ -847,26 +848,26 @@ for instructions, and the leaks of the headless ones (`*`):
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 298 | 6% | 3% | 3% | 10,703 | 12% | 7% |  |
-| Trajectory * | 404 | 16% | 12% | 3% | 27,890 | 19% | 8% | 80 |
-| Missions * | 2,222 | 10% | 3% | 7% | 186,382 | 22% | 3% | 189 |
-| Timeline * | 127 | 9% | 0% | 9% | 9,678 | 26% | 0% | 5 |
-| GameActions | 2,938 | 20% | 9% | 10% | 206,367 | 31% | 16% |  |
+| Trajectory * | 411 | 15% | 12% | 3% | 28,602 | 18% | 8% | 80 |
+| Missions * | 2,548 | 12% | 3% | 9% | 206,478 | 24% | 3% | 198 |
+| Timeline * | 127 | 9% | 0% | 9% | 9,701 | 25% | 0% | 5 |
+| GameActions | 2,959 | 20% | 9% | 11% | 207,785 | 31% | 16% |  |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
-| Logistics | 1,751 | 18% | 6% | 12% | 158,089 | 32% | 10% |  |
-| Recording | 4,645 | 22% | 14% | 8% | 364,436 | 33% | 19% |  |
-| Reaim * | 777 | 12% | 5% | 7% | 54,062 | 33% | 14% | 92 |
-| MapRender | 856 | 15% | 7% | 8% | 36,117 | 34% | 19% |  |
-| Rewind | 1,438 | 21% | 8% | 13% | 124,920 | 35% | 12% |  |
+| Logistics | 1,757 | 18% | 6% | 12% | 158,394 | 32% | 10% |  |
+| Reaim * | 870 | 12% | 5% | 7% | 59,451 | 32% | 14% | 95 |
+| Recording | 4,668 | 22% | 14% | 8% | 366,456 | 33% | 19% |  |
+| MapRender | 861 | 16% | 7% | 9% | 36,506 | 34% | 19% |  |
+| Rewind | 1,441 | 21% | 8% | 12% | 124,953 | 35% | 12% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,555 | 44% | 20% |  |
-| Display | 390 | 23% | 18% | 5% | 34,825 | 48% | 42% |  |
-| Ghost | 4,905 | 33% | 24% | 9% | 374,787 | 55% | 44% |  |
-| UI | 2,459 | 36% | 23% | 13% | 138,178 | 56% | 41% |  |
-| Controllers | 5,368 | 42% | 28% | 14% | 400,364 | 63% | 47% |  |
+| Display | 395 | 24% | 18% | 6% | 34,976 | 48% | 42% |  |
+| UI | 2,460 | 36% | 23% | 13% | 138,217 | 57% | 41% |  |
+| Ghost | 5,029 | 34% | 24% | 11% | 379,593 | 57% | 44% |  |
+| Controllers | 5,505 | 42% | 28% | 14% | 407,612 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,290 | 66% | 49% | 17% | 58,355 | 79% | 64% |  |
-At the pin: 380 leaks in 178 methods, 82 seam calls.
-The live things leaked to most: `CelestialBody` 80, `Orbit` 66, `UnityEngine.Object` 59, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
+| Patches | 1,314 | 66% | 48% | 17% | 58,727 | 79% | 64% |  |
+At the pin: 392 leaks in 188 methods, 101 seam calls.
+The live things leaked to most: `CelestialBody` 82, `Orbit` 67, `UnityEngine.Object` 59, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
 (`atlas.toml`) first and the share second: a module whose job is the live
@@ -1122,7 +1123,8 @@ later. It gates nothing: no check reads it, and no row can fail a PR.
   `flights/` folder holds the harness run index (flight results, published by
   `harness/tools/run_index.py publish`, commit subjects `flights: `); the
   metrics job commits only `metrics.jsonl` and never touches it
-  (harness/README.md, "The run index and lane health").
+  (harness/README.md, "The run index and lane health"). `badges/tests.json`
+  there is the README's tests badge (`docs/dev/ci.md`).
 - **What a row holds** (schema `parsek-metrics/1`; `scripts/arch/metrics.py`'s
   docstring lists every key): `commit` (sha, committer date in UTC),
   `measured` (which halves were measured), `text` (the text scan: production
@@ -1367,32 +1369,15 @@ other.
 `types.json` records this per type: `knot` is the 1-based index of the type's
 component in largest-first order, or null outside a knot, and `sublevel` is
 the type's level inside its knot after the cut edges are removed (again null
-outside). On the current tree, the refactor branch claude/project-thread-bkwmrr,
-the knots are one of 469, then of 4 and 3 (re-derived 2026-11-06 on main's 1.0.0
-code plus the branch's re-cuts: placing 50 root files the map had skipped took
-the kernel to 584 on 2026-11-01 and merged the 7-type stock-screen decoration
-knot into it; teaching the scanner that a field, property or enum member
-spelled like a type is not a reference to it split off a 3-type stock-UI grey
-knot, leaving 542 on main's code. Making `Recording` plain data again and
-moving `GameAction`'s real `CaptureSequence` call to the leaf
-`CaptureSequenceCodec` take it to 457 here; those re-cuts are not on main. Moving the
-segment labels out of `RecordingStore` into `RecordingSegmentLabels`, which still reaches
-the knot through `RecordingOptimizer`, adds one: 458; moving the chain queries into
-`RecordingChainQueries` adds one more: 459; moving the rewind spawn scope into
-`RewindSpawnScope` adds one more: 460; the file janitor in `RecordingFileJanitor`
-one more: 461. File-placement PR 8's `LiveVesselSnapshot` adds none: the
-capture entry points that reach knot members stay on `FlightRecorder`, so it
-sits on no cycle; the optimization pass in `CommittedListOptimizer` one
-more: 462; the restore attempt in `CommittedTreeRestoreAttempt` one more: 463;
-the pending-tree slot in `PendingTreeSlot` one more: 464; the switch-segment
-attempts in `SwitchSegmentAttempts` one more: 465; the tree discard in
-`TreeDiscardService` one more: 466; the tree commit in `TreeCommitService`
-one more: 467; the rewind carry in `RewindCarry` one more: 468; the rewind launcher in
-`RewindLauncher` one more: 469).
-It was 301, 7, 4, 2 and 2 on 2026-09-25; 286, 4, 2 and 2 on 2026-09-22; and
-391, 4 and 2 before the 2026-09-14 pass made `ParsekLog` and `Recording` leaves.
+outside). Which types sit in a knot is pinned by name in `scripts/arch/knot_types.txt`, one
+line per type, with the cut below that frees it (or `core`). A type that joins a cycle, leaves
+one or moves across a cut reds `test_archview`; when that is meant, `python3
+scripts/arch/knot_types.py --write` rewrites the file in the same commit. No size is pinned:
+two branches that each add a type write different lines, so they merge. The largest knot had
+391 types before the 2026-09-14 pass, 286 on 2026-09-22, 469 on 2026-11-06 (50 root files the
+map had skipped were placed) and 550 on 2026-12-24.
 
-`--check` first lists the first 10 knots (all three on the current tree) with
+`--check` first lists the first 10 knots with
 their size and module breakdown, then for the largest knot it shows the hubs
 (the members other members reference most, with their in-knot references) and a
 **greedy cut sequence**: each step picks, among the highest-fan-in members, the

@@ -77,23 +77,24 @@ namespace Parsek
             // Display only - tints the T- cell with the reason as tooltip.
             public string ArrivalAmberReason;
 
-            // Looped station dock step 6: set while the mission's loop is cancelled because the
-            // one station outside it no longer passes the recorded meeting point
-            // (StationLoopCancel.StandingReason). No unit is built then; the reason replaces the
-            // generic "not aligned" explanation in the summary tooltip. Display only.
-            public string StationCancelReason;
-
             // True when the resolved unit is a re-aim interplanetary loop (cross-parent single-hop). The
             // faithful periodicity Solve reports cross-parent UnsupportedCrossParent (ShouldPhaseLock
             // false), so without this the period / T- cells would read "not aligned" even though the
             // engine relaunches the re-aimed transfer every synodic window. When set, the period cell
             // shows the synodic cadence + a "(<target> transfer)" basis and the T- cell counts down to
             // the next window (NextRelaunchUT is already the uniform synodic anchor + n*cadence).
+            // A flight past several planets is one too, with IsScheduled: its launches are a list.
             public bool IsReaim;
             public double ReaimSynodicSeconds;   // the relaunch cadence (CadenceSeconds = smallest whole
                                                  // synodic multiple >= span; NaN when not re-aim). Matches
                                                  // the T-minus countdown so the two cells agree.
             public string ReaimTargetBody;        // the interplanetary destination (null when not re-aim)
+
+            // True while a search for the next launch is still under way (a flight past several planets).
+            public bool LaunchBeingWorkedOut;
+
+            // True when nature sets the launches, so the period cell is read-only.
+            public bool IsTimedByNature => IsPhaseLockedConstrained || IsReaim;
         }
 
         // Computes the Phase-1 (Tier-1) periodicity solution for one looping mission, mirroring the
@@ -128,14 +129,16 @@ namespace Parsek
             MissionCompositionBuilder.SuppressLogging = true;
             ConstraintExtraction extraction;
             PeriodicitySolution solution;
+            // A loop's stations are the ones it is timed by, not the real ones (StationsAsFlown).
+            IBodyInfo bodies = (mission.LoopPlayback ? StationLockMemo.FlownSource(mission.Id) : null)
+                ?? FlightGlobalsBodyInfo.Instance;
             try
             {
                 extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys,
-                    FlightGlobalsBodyInfo.Instance, supersedes: EffectiveState.CurrentSupersedesOrEmpty());
+                    bodies, supersedes: EffectiveState.CurrentSupersedesOrEmpty());
                 solution = MissionPeriodicity.Solve(
-                    extraction.Constraints, extraction.Support, extraction.UT0, nowUT,
-                    FlightGlobalsBodyInfo.Instance);
+                    extraction.Constraints, extraction.Support, extraction.UT0, nowUT, bodies);
             }
             finally
             {
@@ -190,25 +193,21 @@ namespace Parsek
             // Re-aim (cross-parent interplanetary): the unit carries a synodic schedule the faithful
             // periodicity Solve cannot represent (it reports UnsupportedCrossParent). Surface it so the
             // cells show the ~synodic cadence + a window countdown instead of "not aligned".
-            result.IsReaim = result.UnitBuilt && unit.IsReaim;
+            result.IsReaim = result.UnitBuilt && unit.FliesAimedOrbits;
+            result.LaunchBeingWorkedOut = result.UnitBuilt && unit.Launches.IsBeingWorkedOut(nowUT);
             // Show the ACTUAL relaunch cadence (CadenceSeconds = the smallest whole synodic multiple >=
             // span), NOT the bare 1*synodic period: the cadence is what the engine relaunches on and what
             // ComputeNextRelaunchUT counts the T-minus down to, so pointing the period cell at the synodic
             // period (1.05y) while the countdown uses the cadence (e.g. 2.1y for span>synodic) would make
             // the two cells DISAGREE by the multiple. For a normal mission cadence == synodic, so the cell
             // is unchanged.
-            result.ReaimSynodicSeconds = result.IsReaim
+            result.ReaimSynodicSeconds = result.IsReaim && !result.IsScheduled
                 ? unit.CadenceSeconds
                 : double.NaN;
-            result.ReaimTargetBody = result.IsReaim ? unit.ReaimPlan.Value.TargetBody : null;
+            result.ReaimTargetBody = unit.IsReaim ? unit.ReaimPlan.Value.TargetBody : null;
             // M4c arrival amber: carried by the unit the builder produced (same inputs as the
             // scene drivers, so the UI deterministically sees the same verdict).
             result.ArrivalAmberReason = result.UnitBuilt ? unit.ArrivalAmberReason : null;
-            // Step 6 station loop cancel: the scene drivers' build noted it (the builder reads
-            // the live station on every build); only a looping mission without a unit shows it.
-            result.StationCancelReason = mission.LoopPlayback && !result.UnitBuilt
-                ? StationLoopCancel.StandingReason(mission.Id)
-                : null;
 
             ParsekLog.VerboseRateLimited("MissionPeriodicity", "missions-ui-solve",
                 $"Missions UI: mission='{mission.Name}' tree={tree.Id} " +
@@ -376,10 +375,12 @@ namespace Parsek
         internal static string BuildTMinusCellText(
             bool looping, bool solved, bool shouldPhaseLock, bool unitBuilt,
             double p, double nextRelaunchUT, double nowUT, bool isReaim = false,
-            bool isScheduled = false)
+            bool isScheduled = false, bool beingWorkedOut = false)
         {
             if (!looping || !solved)
                 return "";
+            if (beingWorkedOut && unitBuilt)
+                return MissionPresentation.NextLaunchTextWorkedOut;
             // Re-aim: the cross-parent transfer IS aligned to a synodic launch window, even though the
             // faithful Solve reports it unsupported. Count down to the next window (NextRelaunchUT is the
             // uniform synodic anchor + n*cadence).
@@ -511,11 +512,15 @@ namespace Parsek
             ConstraintKind kind, string bodyName)
         {
             string period = FormatScheduledIntervalRange(minIntervalSeconds, maxIntervalSeconds);
+            if (period == IntervalNotKnown)
+                return period;
             string basis = BuildPeriodBasisLabel(kind, bodyName);
             return string.IsNullOrEmpty(basis)
                 ? period + " (varies)"
                 : period + " " + basis.Substring(0, basis.Length - 1) + ", varies)";
         }
+
+        private const string IntervalNotKnown = "varies";
 
         /// <summary>
         /// Formats a relaunch-interval RANGE for the scheduled period cell. Each end goes through
@@ -523,14 +528,14 @@ namespace Parsek
         /// (relative to the min) OR render to the same string, the range collapses to a single value
         /// (no dash). Otherwise they join as "min-max" with the leading "~" dropped from the max so the
         /// cell reads "~13d-30d", not "~13d-~30d". Pure; a non-positive / NaN min uses the max (and
-        /// vice-versa).
+        /// vice-versa); without either, as with fewer than two launches known, it is "varies".
         /// </summary>
         internal static string FormatScheduledIntervalRange(double minSeconds, double maxSeconds)
         {
             bool minOk = !double.IsNaN(minSeconds) && !double.IsInfinity(minSeconds) && minSeconds > 0.0;
             bool maxOk = !double.IsNaN(maxSeconds) && !double.IsInfinity(maxSeconds) && maxSeconds > 0.0;
             if (!minOk && !maxOk)
-                return FormatPeriodCompact(double.NaN); // "~0s"
+                return IntervalNotKnown;
             if (!minOk)
                 return FormatPeriodCompact(maxSeconds);
             if (!maxOk)

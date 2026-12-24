@@ -67,7 +67,7 @@ namespace Parsek.MapRender
             IReadOnlyList<OrbitSegment> orbitSegmentsOverride = null,
             string reaimAncestorBody = null,
             bool overrideIsCoastBridge = false,
-            bool overrideIsAimedOnTheWay = false)
+            bool overrideIsLaunchPath = false)
         {
             if (traj == null)
             {
@@ -83,8 +83,10 @@ namespace Parsek.MapRender
             // but a controlled-decoupled child (IsDebris=false, ParentAnchorRecordingId!=null) DOES render,
             // so guard it explicitly. Its own orbits turned with the window's launch or arrival
             // (Reaim/OrbitDepartureTurn.Pieces.cs, OrbitArrivalTurn.Pieces.cs) are no such list: the flight
-            // draws the ghost on them, so the map must too. Nor are the coasts of a launch aimed at a moon on
-            // the way (MoonTurn.Bends): a lander that parted from its ship has its own, as the flight draws it.
+            // draws the ghost on them, so the map must too. Nor is what a loop's launch flies on its own
+            // (overrideIsLaunchPath: the arcs of a tour or a transfer, the coasts to a moon on the way or from one): the
+            // ship on it is the one that flew there, also when it had come off another, and the flight draws that path.
+            // An arc about a body it never flew around is no path of its own.
             // A coast-bridged list (the recorded segments plus playback-only conics over unrecorded
             // holes, CoastBridgePlayback) is a faithful member's own geometry, not a re-aim: it
             // differs from traj.OrbitSegments by reference only because it carries the bridges.
@@ -92,8 +94,10 @@ namespace Parsek.MapRender
                 orbitSegmentsOverride != null
                 && !overrideIsCoastBridge
                 && !ReferenceEquals(orbitSegmentsOverride, traj.OrbitSegments);
-            if (isReaimedMember && !overrideIsAimedOnTheWay && !string.IsNullOrEmpty(traj.ParentAnchorRecordingId)
-                && !IsOwnListTurned(orbitSegmentsOverride, traj.OrbitSegments, reaimAncestorBody))
+            if (isReaimedMember && !string.IsNullOrEmpty(traj.ParentAnchorRecordingId)
+                && !(overrideIsLaunchPath
+                    ? FlewWhereItIsDrawn(orbitSegmentsOverride, traj, reaimAncestorBody)
+                    : IsOwnListTurned(orbitSegmentsOverride, traj.OrbitSegments, reaimAncestorBody)))
             {
                 ParsekLog.Warn("MapRender", string.Format(CultureInfo.InvariantCulture,
                     "PhaseFactory: parent-anchored child rec={0} handed a re-aimed segment override " +
@@ -172,6 +176,25 @@ namespace Parsek.MapRender
                     return false;
             }
             return true;
+        }
+
+        /// <summary>True when the ship was recorded around <paramref name="body"/> itself, or is not drawn on an
+        /// orbit about it. Pure.</summary>
+        private static bool FlewWhereItIsDrawn(IReadOnlyList<OrbitSegment> drawn, IPlaybackTrajectory traj, string body)
+        {
+            bool About(IReadOnlyList<OrbitSegment> list)
+            {
+                for (int i = 0; list != null && i < list.Count; i++)
+                    if (string.Equals(list[i].bodyName, body, StringComparison.Ordinal))
+                        return true;
+                return false;
+            }
+            if (string.IsNullOrEmpty(body) || !About(drawn) || About(traj.OrbitSegments))
+                return true;
+            for (int i = 0; traj.Points != null && i < traj.Points.Count; i++)
+                if (string.Equals(traj.Points[i].bodyName, body, StringComparison.Ordinal))
+                    return true;
+            return false;
         }
 
         /// <summary>

@@ -133,7 +133,9 @@ namespace Parsek.Logistics
             // recorded run, and a shorter interval would make its ghosts overlap. The cut run's
             // interval is the same multiple of runLength, derived on load.
             node.AddValue("dispatchInterval", (route.HasCutRun
-                ? RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration)
+                ? RouteCadence.DeriveDispatchInterval(
+                    RouteIntervalSwitch.RunsOf(route.DispatchInterval, route.RunSeconds, route.CadenceMultiplier),
+                    route.TransitDuration)
                 : route.DispatchInterval).ToString("R", ic));
             // Sparse cadence multiplier: 1 (the floor / default) writes nothing.
             if (route.CadenceMultiplier != 1)
@@ -257,10 +259,6 @@ namespace Parsek.Logistics
             // save format bump: a build without it ignores the key).
             if (route.CursorSeedPending)
                 node.AddValue("cursorSeedPending", route.CursorSeedPending.ToString());
-            if (!double.IsNaN(route.FlownIntervalSeconds))
-                node.AddValue("flownIntervalSeconds", route.FlownIntervalSeconds.ToString("R", ic));
-            if (!double.IsNaN(route.SpacedFromLaunchUT))
-                node.AddValue("spacedFromLaunchUT", route.SpacedFromLaunchUT.ToString("R", ic));
             // Sparse cursor clock (W1 landings PR M, todo ROUTES-FINISH-1-0-6 C3): written once a
             // loop tick has stamped the clock the cursors count (additive keys; a route that
             // never ticked, or whose cursors were reset, writes neither).
@@ -424,8 +422,12 @@ namespace Parsek.Logistics
             // hand-edited 0 / negative save never lands a sub-floor cadence.
             TryParseInt(node.GetValue("cadenceMultiplier"), ic, 1, out int cadenceN);
             route.CadenceMultiplier = Route.ClampCadenceMultiplier(cadenceN);
+            // Written as whole recorded runs; one still waiting for the run under way has another number of
+            // them than the N beside it (RouteIntervalSwitch).
             if (unusableRunLength || route.HasCutRun)
-                route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
+                route.DispatchInterval = RouteCadence.DeriveDispatchInterval(
+                    RouteIntervalSwitch.RunsOf(route.DispatchInterval, route.TransitDuration, route.CadenceMultiplier),
+                    route.RunSeconds);
             TryParseDouble(node.GetValue("dispatchWindowEpochUT"), inv, ic, out route.DispatchWindowEpochUT);
             TryParseDouble(node.GetValue("dispatchWindowPeriod"), inv, ic, out route.DispatchWindowPeriod);
             TryParseDouble(node.GetValue("nextDispatchUT"), inv, ic, out route.NextDispatchUT);
@@ -506,10 +508,6 @@ namespace Parsek.Logistics
             TryParseLong(node.GetValue("windowAnchorCycleIndex"), ic, -1L, out route.WindowAnchorCycleIndex);
             TryParseBool(node.GetValue("reaimWindowBasisEngaged"), out route.ReaimWindowBasisEngaged);
             TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
-            TryParseDoubleWithDefault(node.GetValue("flownIntervalSeconds"), inv, ic, double.NaN,
-                out route.FlownIntervalSeconds);
-            TryParseDoubleWithDefault(node.GetValue("spacedFromLaunchUT"), inv, ic, double.NaN,
-                out route.SpacedFromLaunchUT);
             // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
             // the unit's unreserved clock.
             TryParseDoubleWithDefault(node.GetValue("backingCadenceSeconds"), inv, ic, double.NaN,

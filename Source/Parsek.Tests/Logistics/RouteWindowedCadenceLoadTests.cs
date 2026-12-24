@@ -175,8 +175,8 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[] { DockUT, DockUT + 2 * Synodic }, DeliveredUTs());
         }
 
-        // The interval alone changed after the save: the windows are the same ones, so what the save had
-        // delivered stays delivered, and every Nth is counted anew from the next crossing (design 19.4).
+        // N changed after the save: the window delivered before it stays delivered, and the next
+        // crossing delivers and re-anchors, as it would on the live path.
         [Fact]
         public void CadenceChangedAfterTheSave_TheNextCrossingReanchors()
         {
@@ -190,8 +190,11 @@ namespace Parsek.Tests.Logistics
 
             Assert.Equal(-1L, Live().WindowAnchorCycleIndex);
             Assert.Equal(at2000.LastObservedLoopCycleIndex, Live().LastObservedLoopCycleIndex);
-            Assert.True(at2000.LastObservedLoopCycleIndex >= 0);
-            Assert.Equal(3, Live().CadenceMultiplier);
+            Assert.True(Live().LastObservedLoopCycleIndex >= 0);
+            double[] before = DeliveredUTs();
+            RouteOrchestrator.Tick(2000.0, env);
+            Assert.Equal(before, DeliveredUTs());
+            Assert.Equal(900.0, Live().DispatchInterval);
         }
     }
 }

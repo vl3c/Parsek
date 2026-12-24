@@ -98,6 +98,16 @@ namespace Parsek
         /// only where the first one says the station changed speed
         /// (<see cref="StationOrbitMatch.Classify"/>), so it never turns a match into a move.</summary>
         public Vector3d SettledVelocity;
+        /// <summary>True when the flight's own recordings say where they leave the station
+        /// (<see cref="StationLeftOrbit"/>): its place and velocity at <see cref="LeftUT"/>, same frame and
+        /// body. An untouched station is on that orbit, whatever the flight did to it after the dock.</summary>
+        public bool HasLeft;
+        public double LeftUT;
+        public Vector3d LeftInertial;
+        public Vector3d LeftVelocity;
+        /// <summary>That reading is the station's own, not the last of the pair it was docked in: the push
+        /// of the undock is in it.</summary>
+        public bool LeftAlone;
     }
 
     internal static class StationMeetingPointMath
@@ -292,22 +302,20 @@ namespace Parsek
             out double lat, out double lon, out double alt)
         {
             lat = lon = alt = double.NaN;
-            return TryStationBodyLocalAtShadowSample(s, local, ownerIsStation, radius, out Vector3d stationLocal)
-                && TryBodyLocalToLatLonAlt(stationLocal, radius, out lat, out lon, out alt);
-        }
-
-        /// <summary>The station in the axes of the ground (<see cref="BodyLocalPosition"/>) at one shadow sample.</summary>
-        internal static bool TryStationBodyLocalAtShadowSample(
-            TrajectoryPoint s, List<TrajectoryPoint> local, bool ownerIsStation, double radius, out Vector3d stationLocal)
-        {
+            Vector3d stationLocal;
             if (ownerIsStation)
             {
                 stationLocal = BodyLocalPosition(s.latitude, s.longitude, s.altitude, radius);
-                return true;
             }
-            stationLocal = default(Vector3d);
-            int j = local == null ? -1 : FindSampleAtUT(local, s.ut);
-            return j >= 0 && TryStationBodyLocalFromRelativePair(s, local[j], radius, out stationLocal);
+            else
+            {
+                int j = FindSampleAtUT(local, s.ut);
+                if (j < 0)
+                    return false;
+                if (!TryStationBodyLocalFromRelativePair(s, local[j], radius, out stationLocal))
+                    return false;
+            }
+            return TryBodyLocalToLatLonAlt(stationLocal, radius, out lat, out lon, out alt);
         }
 
         /// <summary>
@@ -669,6 +677,25 @@ namespace Parsek
                 : section.frames;
             return TryRobustSampleVelocity(samples, section.startUT, section.endUT, ut, ut - VelocityWindowSeconds,
                 ut + VelocityWindowSeconds, body, OwnSamplePosition(body), out velocity);
+        }
+
+        /// <summary>The recorded vessel's own place and coasting velocity at <paramref name="ut"/>, at or near
+        /// the end of <paramref name="section"/>, from its last samples. Pure.</summary>
+        internal static bool TryStateAtSectionEnd(
+            in TrackSection section, double ut, in BodyRotation body, out Vector3d place, out Vector3d velocity)
+        {
+            place = velocity = new Vector3d(double.NaN, double.NaN, double.NaN);
+            List<TrajectoryPoint> samples = section.referenceFrame == ReferenceFrame.Relative
+                ? section.bodyFixedFrames
+                : section.frames;
+            string name = body.BodyName;
+            BodyRotation known = body;
+            if (!TryInterpolateSamples(samples, ut, b => b == name ? known : (BodyRotation?)null, out StationMeetingPoint at)
+                || !TryRobustSampleVelocity(samples, section.startUT, section.endUT, at.UT, at.UT - MaxVelocitySampleSpanSeconds,
+                    at.UT + CoverEpsilonSeconds, body, OwnSamplePosition(body), out velocity))
+                return false;
+            place = at.Inertial;
+            return true;
         }
 
         /// <summary>The station's stored-frame position at one recorded sample; false when the

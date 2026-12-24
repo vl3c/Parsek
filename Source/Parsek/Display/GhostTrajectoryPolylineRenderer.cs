@@ -1577,10 +1577,10 @@ namespace Parsek.Display
             private BodyFixedTurn ResolveLegTurnBackSeconds(
                 int recordingIndex, string recordingId, string bodyName, CelestialBody body,
                 double currentUT, double headUT, IReadOnlyList<Recording> committed,
-                GhostPlaybackLogic.LoopUnitSet loopUnits)
+                GhostPlaybackLogic.LoopUnitSet loopUnits, double legUT)
             {
-                LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
+                LoopTurnBack turnBack = ResolveLegLoopTurnBack(
+                    recordingIndex, currentUT, headUT, committed, loopUnits, legUT);
                 BodyFixedTurn turn = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);
                 if (!turn.IsNone)
                     GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "polyline", recordingId,
@@ -1590,14 +1590,18 @@ namespace Parsek.Display
                 return turn;
             }
 
+            // A leg lies on one side of a wait in orbit; its middle says which.
+            private static double FlownAt(in LegPolyline leg) => 0.5 * (leg.startUT + leg.endUT);
+
             /// <summary>The loop turn-back of the replay head at <paramref name="headUT"/>
-            /// (default for a non-loop head), for the leg's Relative-shadow samples.</summary>
+            /// (default for a non-loop head), for the leg's Relative-shadow samples.
+            /// <paramref name="legUT"/>: when the leg was flown, NaN for the head itself.</summary>
             private LoopTurnBack ResolveLegLoopTurnBack(
                 int recordingIndex, double currentUT, double headUT, IReadOnlyList<Recording> committed,
-                GhostPlaybackLogic.LoopUnitSet loopUnits)
+                GhostPlaybackLogic.LoopUnitSet loopUnits, double legUT = double.NaN)
             {
                 return GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
+                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache).For(legUT);
             }
 
             /// <summary>READ-ONLY view of the walk-completed stamp for
@@ -1792,10 +1796,6 @@ namespace Parsek.Display
             // The cycle of the copy the forward pass is drawing for: the slot's own, or the
             // early-launching next copy's, whose window's orbits differ from the primary's.
             private long runCopyCycle = GhostPlaybackLogic.PrimaryCopyCycle;
-            // Per-member EFFECTIVE (pre-coalesce) segments, parallel to chainRunMemberSegsScratch: the
-            // re-aimed list by reference for a re-aimed window, the recorded list otherwise.
-            private readonly List<List<OrbitSegment>> chainRunMemberEffectiveScratch =
-                new List<List<OrbitSegment>>();
             private readonly List<OrbitSegment> chainRunConcatScratch = new List<OrbitSegment>();
             // Every recorded segment of the run's members (plus their coast bridges), for the
             // forward seam turn (ResolveForwardLegSeamUT): recorded time, uncoalesced.
@@ -2110,7 +2110,7 @@ namespace Parsek.Display
                 loopTurnBackCache.BeginFrame();
                 for (int recordingIndex = 0; recordingIndex < committed.Count; recordingIndex++)
                 {
-                    var rec = committed[recordingIndex];
+                    var rec = DrawnThisFrame(recordingIndex, committed[recordingIndex]);
                     if (rec == null) continue;
                     if (suppressed != null && suppressed.Contains(rec.RecordingId))
                     {
@@ -2324,8 +2324,7 @@ namespace Parsek.Display
                     // the icon stays on the drawn conic instead of jumping to the recorded burn. False
                     // (no test at all) for every member outside a re-aimed window.
                     bool hasReaimLegFilter = TryResolveReaimedLegFilter(
-                        recordingIndex, rec, currentUT, loopUnits,
-                        out List<OrbitSegment> reaimLegEffective, out string reaimLegBody);
+                        recordingIndex, rec, currentUT, loopUnits, out ReaimedLegFilter reaimLegs);
                     // An arrival-turned window's target-body legs anchor on its turned conics (todo
                     // MAP-REAIM-LANDING-LEG-UNTURNED); null for every other member and window.
                     List<OrbitSegment> landingTurnAnchorSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
@@ -2369,9 +2368,7 @@ namespace Parsek.Display
                             continue;
                         }
                         if (hasReaimLegFilter
-                            && IsLegSupersededByReaimedConic(
-                                reaimLegEffective, rec.OrbitSegments, reaimLegBody,
-                                leg.bodyName, leg.startUT, leg.endUT))
+                            && reaimLegs.Supersedes(rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT))
                         {
                             LogLegSupersededByReaimedConic(
                                 "head", rec.RecordingId, li, leg.startUT, leg.endUT, leg.bodyName);
@@ -2426,9 +2423,9 @@ namespace Parsek.Display
                             clipHeadUT = headUT,
                             turnBackSeconds = ResolveLegTurnBackSeconds(
                                 recordingIndex, rec.RecordingId, leg.bodyName, body,
-                                currentUT, headUT, committed, loopUnits),
+                                currentUT, headUT, committed, loopUnits, FlownAt(leg)),
                             turnBack = ResolveLegLoopTurnBack(
-                                recordingIndex, currentUT, headUT, committed, loopUnits),
+                                recordingIndex, currentUT, headUT, committed, loopUnits, FlownAt(leg)),
                             anchorSegments = SelectLegAnchorSegments(
                                 landingTurnAnchorSegs, landingTurnBodies, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
@@ -2504,9 +2501,9 @@ namespace Parsek.Display
                                 requireConicAnchor = false,
                                 turnBackSeconds = ResolveLegTurnBackSeconds(
                                     recordingIndex, rec.RecordingId, secLeg.bodyName, secBody,
-                                    currentUT, secondaryHeadUT, committed, loopUnits),
+                                    currentUT, secondaryHeadUT, committed, loopUnits, FlownAt(secLeg)),
                                 turnBack = ResolveLegLoopTurnBack(
-                                    recordingIndex, currentUT, secondaryHeadUT, committed, loopUnits),
+                                    recordingIndex, currentUT, secondaryHeadUT, committed, loopUnits, FlownAt(secLeg)),
                                 anchorSegments = SelectLegAnchorSegments(
                                     secLaunchTurnSegs, secLaunchTurnBody, secLeg.bodyName),
                             });
@@ -3615,6 +3612,28 @@ namespace Parsek.Display
                 mapLineHideCommitted = committed;
                 mapLineHideLoopUnits = loopUnits;
                 mapLineHideUT = currentUT;
+                drawnThisFrame.Clear();
+            }
+
+            // The members of a loop whose launch flies a path of its own this frame, by committed index: one
+            // object for the walk and the forward pass, which compare recordings by reference.
+            private readonly Dictionary<int, Recording> drawnThisFrame = new Dictionary<int, Recording>();
+
+            private Recording DrawnThisFrame(int index, Recording rec)
+            {
+                if (rec == null || mapLineHideLoopUnits == null || !mapLineHideLoopUnits.IsMember(index))
+                    return rec;
+                if (!drawnThisFrame.TryGetValue(index, out Recording drawn))
+                    drawnThisFrame[index] = drawn =
+                        GhostPlaybackLogic.DrawnRecording(mapLineHideLoopUnits, index, rec, mapLineHideUT);
+                return drawn;
+            }
+
+            private void DrawRunMembersAsFlown(int from)
+            {
+                for (int i = from; i < chainRunMemberScratch.Count; i++)
+                    chainRunMemberScratch[i] = (chainRunMemberScratch[i].index,
+                        DrawnThisFrame(chainRunMemberScratch[i].index, chainRunMemberScratch[i].rec));
             }
 
             /// <summary>
@@ -3856,6 +3875,7 @@ namespace Parsek.Display
                 // member's legs persist as run legs (the ascent leg no longer vanishes). Standalone
                 // recordings collect as a single member, byte-identical to the pre-chain behaviour.
                 CollectChainRunMembers(committed, rec, recordingIndex, chainRunMemberScratch, loopUnits);
+                DrawRunMembersAsFlown(0);
 
                 // MAP-FORWARD-LINE-OF-LIVE-VESSEL: the run is the line ahead of the ghost the member
                 // holding the head plays now. When that member's ghost is one the player cannot see
@@ -4065,22 +4085,17 @@ namespace Parsek.Display
                     if (haveLegs)
                     {
                         // The member's re-aimed transfer conic replaces its recorded heliocentric legs
-                        // (todo LOOP-SUN-LEG-DRAWN-OFF-PATH); the effective list resolved above is the
-                        // re-aimed one exactly when it is not the recorded list by reference.
-                        List<OrbitSegment> memberReaimEffective = null;
-                        string memberReaimBody = null;
+                        // (todo LOOP-SUN-LEG-DRAWN-OFF-PATH).
                         List<OrbitSegment> memberLandingTurnSegs = null;
                         var memberLandingTurnBodies = default(TurnedBodies);
                         List<OrbitSegment> memberLaunchTurnSegs = null;
                         var memberLaunchTurnBody = default(TurnedBodies);
                         TryResolveReaimedLegFilter(member.index, member.rec, currentUT, loopUnits,
-                            out memberReaimEffective, out memberReaimBody, runCopyCycle);
+                            out ReaimedLegFilter memberReaimLegs, runCopyCycle);
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
-                            && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)
+                            && memberUnit.FliesAimedOrbits)
                         {
-                            memberReaimEffective = chainRunMemberEffectiveScratch[mi];
-                            memberReaimBody = memberUnit.ReaimPlan.Value.CommonAncestor;
                             // An arrival-turned window's target-body legs anchor on its turned conics
                             // (todo MAP-REAIM-LANDING-LEG-UNTURNED).
                             memberLandingTurnSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
@@ -4104,9 +4119,8 @@ namespace Parsek.Display
                             MapLegClip fwdClip = DecideRunLegClip(runWindow, false, leg.startUT, leg.endUT, headUT);
                             if (!fwdClip.Draw)
                                 continue;
-                            if (IsLegSupersededByReaimedConic(
-                                    memberReaimEffective, member.rec.OrbitSegments, memberReaimBody,
-                                    leg.bodyName, leg.startUT, leg.endUT))
+                            if (memberReaimLegs.Supersedes(
+                                    member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT))
                             {
                                 LogLegSupersededByReaimedConic(
                                     "forward", member.rec.RecordingId, li, leg.startUT, leg.endUT, leg.bodyName);
@@ -4157,9 +4171,9 @@ namespace Parsek.Display
                                 clipToUT = fwdClip.To,
                                 turnBackSeconds = ResolveLegTurnBackSeconds(
                                     member.index, member.rec.RecordingId, leg.bodyName, legBody,
-                                    currentUT, headUT, committed, loopUnits),
+                                    currentUT, headUT, committed, loopUnits, FlownAt(leg)),
                                 turnBack = ResolveLegLoopTurnBack(
-                                    member.index, currentUT, headUT, committed, loopUnits),
+                                    member.index, currentUT, headUT, committed, loopUnits, FlownAt(leg)),
                                 anchorSegments = legAnchorSegs,
                             });
                             frameForwardLegs++;
@@ -4336,7 +4350,6 @@ namespace Parsek.Display
                 chainRunMemberReaimScratch.Clear();
                 chainRunMemberReaimDigestScratch.Clear();
                 chainRunMemberTurnBackScratch.Clear();
-                chainRunMemberEffectiveScratch.Clear();
                 chainRunConcatScratch.Clear();
                 // The chain's recorded data end (max member EndUT): lets the window keep the run
                 // alive while the icon rides a TRAILING leg past the last conic (review MAJOR-1)
@@ -4362,7 +4375,6 @@ namespace Parsek.Display
                         member.index, member.rec.RecordingId, member.rec.OrbitSegments, loopUnits, memberReaimWindow));
                     chainRunMemberTurnBackScratch.Add(
                         ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits));
-                    chainRunMemberEffectiveScratch.Add(memberEffective);
                     if (memberCoalesced != null)
                         chainRunConcatScratch.AddRange(memberCoalesced);
                     // Re-aim descent trigger (Clamp B, applied PER-MEMBER): cap a NON-descent transfer/owner
@@ -4421,6 +4433,7 @@ namespace Parsek.Display
                 if (role != MapLineRunRole.HoldsHead) return true;
                 AddLinePiecesAhead(
                     pieces, headPiece, answer.Group.EndUT, committed, loopUnits, chainRunMemberScratch);
+                DrawRunMembersAsFlown(own);
                 int added = chainRunMemberScratch.Count - own;
                 if (added == 0) return true;
                 segs = CollectRunMemberSegments(
@@ -5093,16 +5106,13 @@ namespace Parsek.Display
 
                 if (ownerSet.legs == null || IsDescentTriggerMember(ownerIndex, loopUnits)) return;
                 bool reaimLegFilter = TryResolveReaimedLegFilter(
-                    ownerIndex, ownerRec, currentUT, loopUnits,
-                    out List<OrbitSegment> reaimLegEffective, out string reaimLegBody, runCopyCycle);
+                    ownerIndex, ownerRec, currentUT, loopUnits, out ReaimedLegFilter reaimLegs, runCopyCycle);
                 for (int li = 0; li < ownerSet.legs.Length; li++)
                 {
                     var hl = ownerSet.legs[li];
                     if (!ShouldDrawLegAtHeadUT(hl.startUT, hl.endUT, headUT)) continue;
                     if (reaimLegFilter
-                        && IsLegSupersededByReaimedConic(
-                            reaimLegEffective, ownerRec.OrbitSegments, reaimLegBody,
-                            hl.bodyName, hl.startUT, hl.endUT))
+                        && reaimLegs.Supersedes(ownerRec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
                         break;
                     if (IsRunLegAnchorCandidate(ownerRec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
                         break;

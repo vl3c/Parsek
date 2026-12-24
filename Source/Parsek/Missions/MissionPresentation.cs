@@ -185,6 +185,8 @@ namespace Parsek
             "Not aligned: no repeat launch lines up with the planets or station the way the original did.";
         internal const string NextLaunchTooltipContinuous =
             "Continuous: nothing to line up with, so it repeats at its own interval.";
+        internal const string NextLaunchTooltipWorkedOut =
+            "The next launch is still being worked out.";
 
         /// <summary>
         /// The next-launch warning for a launch outside its alignment tolerance when no named
@@ -199,6 +201,7 @@ namespace Parsek
         // needs to re-derive the state.
         internal const string NextLaunchTextNotAligned = "not aligned";
         internal const string NextLaunchTextContinuous = "continuous";
+        internal const string NextLaunchTextWorkedOut = "being worked out";
 
         // ===================== T1.1 / T1.2 - the mission summary line =====================
 
@@ -964,21 +967,17 @@ namespace Parsek
         /// The next-launch note: the state explanation for the two engine words, joined with any
         /// warning. Null when there is nothing to say (no loop, or a plain countdown with no
         /// warning). Since Missions Model 1 it is the tail of the summary line's tooltip
-        /// (<see cref="BuildSummaryTooltip"/>), not a cell's. A cancelled station loop
-        /// (<paramref name="stationLoopCancelReason"/>, looped station dock step 6) says why there
-        /// is no launch on its own: it replaces the generic state explanation and any other
-        /// warning, so the one-line help strip carries the reason that matters. Pure.
+        /// (<see cref="BuildSummaryTooltip"/>), not a cell's. Pure.
         /// </summary>
-        internal static string BuildNextLaunchCellTooltip(string cellText, string amberReasons,
-            string stationLoopCancelReason = null)
+        internal static string BuildNextLaunchCellTooltip(string cellText, string amberReasons)
         {
-            if (!string.IsNullOrEmpty(stationLoopCancelReason))
-                return stationLoopCancelReason;
             string state = null;
             if (string.Equals(cellText, NextLaunchTextNotAligned, System.StringComparison.Ordinal))
                 state = NextLaunchTooltipNotAligned;
             else if (string.Equals(cellText, NextLaunchTextContinuous, System.StringComparison.Ordinal))
                 state = NextLaunchTooltipContinuous;
+            else if (string.Equals(cellText, NextLaunchTextWorkedOut, System.StringComparison.Ordinal))
+                state = NextLaunchTooltipWorkedOut;
 
             bool hasAmber = !string.IsNullOrEmpty(amberReasons);
             if (state != null && hasAmber)

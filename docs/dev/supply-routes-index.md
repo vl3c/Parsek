@@ -81,7 +81,7 @@ Design and player docs:
   routes carry no money; 10.7 time warp, as built.
   PDF: `docs/pdf/parsek-logistics-supply-routes-design.pdf` (rebuild owed, todo D4).
 - `docs/dev/design-mission-phasing-alignment.md` 5.5 to 5.9: the live station lock, the owner's
-  looped docking decisions, the live approach, the loop stop and the route hold (numbers and
+  looped docking decisions, the live approach, a loop whose station moved and the route hold (numbers and
   messages).
 - `docs/parsek-ghost-trajectory-rendering-design.md` 7.10.1: the looped station dock as drawn.
 - `docs/parsek-missions-design.md` 6.1 / 7.3: the route span floor and member clip.
@@ -208,9 +208,7 @@ moves to 5.2.
 
 ### 5.1 Waiting for his answer
 
-Four questions and one list of small confirmations, each with a recommendation: part B2 of
-`research/route-and-loop-edge-cases-2026-12-23.md` (worked out 2026-12-24). The recommended answers are written as
-"One general rule (proposed)" in `route-and-loop-rules.md` and mostly flown by the simulator, marked "proposed" there. The other
+Nothing about the timing of loops and routes: the questions of part B2 of `research/route-and-loop-edge-cases-2026-12-23.md` are answered (5.3). The
 questions asked later, when their step starts, are at the end of `plans/plan-one-launch-planner.md` section 6; those of the paused design review stay in
 `plans/plan-design-review-2026-12-23.md`.
 
@@ -235,9 +233,17 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-23 19:17 a cleaner path from space up to a station ("probably") | 12-23 21:05 the flown path is kept |
 | 09-04 a lost surface depot is matched within 500 m | 12-13 100 m |
 | slingshots out of scope | 12-23 20:41, 20:44 they loop and can be routes |
+| 12-23 20:21 loops fly whole laps of a flown orbit, the rest at the edge | 12-24 10:57 a round, level orbit is left at any point of a lap |
+| 12-23 20:36 the cheapest path of each window | 12-24 11:04 the cheapest one within 20% of the flown flight time |
+| 12-24 10:59 (card) a route ship to the Mun at every line-up | 12-24 11:03 one ship at a time |
+| 12-10 and 12-12 a loop stops, with a message, while the other mission's station is moved or gone | 12-24 11:08, 11:16 it goes on with a ghost of the station; only routes hold |
+| 12-10 (Q4) a looped ship docks and disappears | 12-24 11:17, 12-23 20:44 it is drawn at the station coming and going, and flies on to its end |
+| 12-23 19:15 when two stations never line up only B is timed | 12-24 11:15 the closest launch of 20 years, with the first one in place |
+| 12-22 18:03, 12-23 20:21 when leaving, at the edge of the planet's space for at most 6 hours | 12-24 11:12, 11:15 never when leaving: the wait is worked out before the launch, the rest is a turned way out |
+| 12-23 12:09 a loop past the Mun waits beside Kerbin and jumps once | 12-24 11:13 it leaves up to 3.3 days earlier or later (not built) |
+| 12-23 23:21 30 years for Eeloo | 12-24 11:15 30 years for every pair with a window less often than every 20 |
 
-Only until the new part is built: a loop that passes the Mun first waits beside Kerbin and jumps once
-(12-23 12:09); a landing that passes a moon keeps today's look (12-19); a trip longer than its window
+Only until the new part is built: a loop that passes the Mun first waits beside Kerbin and jumps once; a landing that passes a moon keeps today's look (12-19); a trip longer than its window
 launches at every Nth one (12-20 14:56 rules every window).
 
 ### 5.3 Loops and routes: timing and shape
@@ -254,7 +260,7 @@ decisions behind it.
 - 12-23 21:02 what may change: "keep the mission profile largely the same but adjust and add/remove
   parameters, correction burns, orbit loiter counts, wait times etc."
 - 12-23 21:04 (card) the same rules for loops and routes in every situation (as he said at 17:36), with
-  three exceptions: a loop does not circle between stations, stops of 10 s are for routes, and one
+  three exceptions (12-24 11:08 adds the fourth and largest: stations): a loop does not circle between stations, stops of 10 s are for routes, and one
   ship at a time is for routes.
 - 12-23 19:09 one planner. 17:38 simulator first, then design docs, then the game. 19:25 a visible loop
   change the simulator does not show is described to him first. 12-20 14:45 all of it is 1.0.6.
@@ -263,7 +269,25 @@ decisions behind it.
 - 12-23 21:05 (card) a wasteful flight up to a station is replayed as flown.
 - 12-23 11:31 two stations round one body: a route circles, at most 2%; 14:00 also between planets and
   moons; 19:51 the 2% is for such trips only, a new path between planets may cost more or less.
-- 12-23 19:15 a loop between two stations waits until they line up; if they never do, only B is timed.
+- 12-23 19:15 a loop between two stations waits until they line up.
+- 12-24 11:08 GHOSTS FOR LOOPS, REAL SHIPS FOR ROUTES: "a loop always works with ghosts, not real vessels, which means that loops by
+  definition don't have to wait; routes on the other hand - they're sending ghosts to vessels which can be real; this is by design, so
+  the player can actually use the resources delivered at any time; so the two cases are very different". 11:16 (card) "Real station while it is there": a loop is timed to
+  the real station and docks with it while that one is where the recording left it; when it is moved or gone the loop goes on with a ghost of it,
+  without a wait, a stop or a message. Not built for loops.
+- 12-24 11:17 "for approach and docking to stations we have and should use the relative-coordinate recordings - this meant that the ghost is always
+  shown relative to the real station when it comes and goes". Coming is built, going is not; what is missing is in the rules file.
+- 12-24, worked out from 11:11, 11:16 and 11:17, not his words: a station counts as moved only when it left the orbit on which the recordings leave it,
+  so a push by the recorded flight itself never holds a route. It replaces the open question for a ceiling (2 or 10 m/s).
+- 12-24 11:15 ("for the other ones its yes") at most 20 ships of one flight at once; aiming at a landing place, a launch site or a fixed direction may
+  cost 100 m/s; the best path of 30 years for planets with a window less often than every 20; for two stations that
+  never line up, the closest launch of 20 years with the first station in place; no waiting at the edge when leaving. On the last one, 11:12:
+  "ideally waiting should be calculated before (launch window, loiter orbit)".
+- 12-24 11:14 from a tilted orbit a ship waits for its landing place "until we have correct alignment within a margin of error, don't set a "10
+  day" hard limit".
+- 12-24 11:11 "placement of recordings on on-rails trajectories can be dynamic to generate the correct loop / route": the recorded parts keep
+  their shape, the coasting paths between them are made anew. So a big burn round the Sun stays, at a new place and size.
+- 12-24 11:13 a flight past the Mun leaves up to 3.3 days earlier or later, without a wait and a jump.
 - 12-20 14:43 A to B to C waits docked at B until C is in place, without a limit.
 - 12-23 17:08 a planet and its own moon: the whole path is turned to where the moon is now.
 - 12-23 20:02 to 20:07 Minmus and back: tilt corrected on the way, at most 41 m/s, no 2% limit. 21:52
@@ -279,7 +303,7 @@ decisions behind it.
 - 12-23 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
 - 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight. 23:15 to
-  23:21 a loop without a clean launch waits at most 20 years, 30 for Eeloo, then flies the best one of
+  23:21 a loop without a clean launch waits at most 20 years, 30 for Eeloo (since 12-24 30 for every rare pair), then flies the best one of
   those years. For flights that pass another planet or moon, clean is corners of at most 10 degrees and
   speeds within 1,000 m/s; a direct landing flies every window, whatever its corner.
 - 12-23 23:15 from a level orbit a ship lands within one lap, on the first pass over its landing place.
@@ -291,7 +315,10 @@ decisions behind it.
 - 12-22 18:03 no jump on leaving the launch planet. 18:04 a small bend on the way to a tilted planet.
 - 12-23 19:16 one lap for every kind of wait; round the Sun the last part of a turn, landed about 10 s.
   16:28 route stops 10 s. 16:29 every trip goes forward.
-- 12-23 13:50 one ship at a time per route, except a trip longer than its window (12-20).
+- 12-23 13:50 one ship at a time per route, except a trip longer than its window (12-20). 12-24 11:03 one at a time for the
+  Mun too, "it looks better on the map", so only trips from one planet to another overlap; "having one rule for everything is not good" (11:02).
+- 12-24 10:57 (card) a round, level low orbit is left at any point of a lap. 10:58 (card) a pass that turned the path by less than 5
+  degrees is left out, the one exception to the design rule. 11:04 (card) the flight time stays within 20% of the flown one, for at most 10% more.
 - 12-23 12:07 nothing flies until the next launch after switching on. 12:09 loops keep to the best
   windows. 21:04 (card) loops and routes that already run take new timing at once, from the next launch.
 - 12-16 (O10) all waits are solved once, up front, each in its most natural place.
@@ -310,6 +337,11 @@ Looped missions:
 
 ### 5.4 Supply routes
 
+- 2026-12-24 11:10: "we do not deliver crew; a route is defined by docking, transferring resources (not kerbals) and undocking; this is a clear
+  rule". A flight beside a station without docking has no stop there. Stored parts count as cargo; a claw counts as a dock.
+- 2026-12-24 11:09: what a start station gives "depends on what resource we took or delivered; without a tank, we can take inventory parts". Every
+  kind that was taken there has to be there; only the extra circling fuel is left out where it has no tank for it (built).
+- 2026-12-24: no ship leaves while the destination is full: "the point of supply routes is to keep it topped up". Read from this: cargo under way counts.
 - 2026-12-23: a run delivers until the station is full, checked on arrival, and the source pays for what
   lands, stop by stop (PR #3557).
 - 2026-12-19: extra fuel for a better timed trip is charged to the source; the refinery's input is
@@ -333,10 +365,10 @@ Looped missions:
 
 Loops, stations and layout (2026-12-10 to 12-12):
 
-- Looped docking to another mission's station waits for the live station, approaches it live, and
-  stops while the station is off its recorded orbit (position within about 500 m scaled by orbit,
-  speed within 2 m/s); routes hold the same way, with one paused and one resumed screen message
-  each (wording: phasing doc 5.8 and 5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
+- Looped docking to another mission's station is timed by the live station and approaches it live while it is on
+  its recorded orbit (position within about 500 m scaled by orbit, speed within 2 m/s). The stop outside those
+  limits was replaced 2026-12-24 (5.2): the loop goes on with recorded ghosts, without a message (phasing doc 5.8).
+  Routes hold, with one paused and one resumed screen message (5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
 - 2026-12-12 18:27Z: no second Fable review of the looped-docking PRs ("I agree with the 'No'"),
   which settles the owner's 2026-12-11 request for a full review of every PR; the review of
   2026-12-12 ran and its fixes are #3168 and #3172.

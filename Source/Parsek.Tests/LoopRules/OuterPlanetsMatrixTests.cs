@@ -16,11 +16,6 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public class OuterPlanetsMatrixTests : MatrixTests
     {
-        // From a moon of a moon to another planet: both moons are in place, and no window turns (a turn would have to
-        // follow two orbits at once), so the ship leaves the planet's edge the way it was recorded.
-        private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
-        // MoonLaunchTiming refuses it as it refuses Ike: moon-orbit-not-round.
-        private const string TektoOval = "LOOP-FROM-A-MOON-NOT-TIMED";
         // From the fourth launch on Plock is too far out for the flown time ("degenerate transfer conic").
         private const string OvalPlanet = "LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT";
 
@@ -29,7 +24,7 @@ namespace Parsek.Tests.LoopRules
             Situation = situation, Mode = mode, Name = name, Load = w => ForgedFlights.Play(w, OuterPlanetsFlights.Make(w, name), mode == Route),
         };
 
-        private static readonly MatrixRow[] Rows =
+        internal static readonly MatrixRow[] Rows =
         {
             Row(Situations.GroundToOrbit, Loop, "tal-ground-orbit").Meets(),
             Row(Situations.GroundToOrbit, Route, "tal-ground-orbit").Refused("MissingRouteProof"),
@@ -39,9 +34,9 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Route, "slate-ground-station").Refused("UndockedStartOrigin"),
             Row(Situations.GroundToStation, Loop, "tekto-ground-station-tilted").Meets(),
             Row(Situations.GroundToStation, Route, "tekto-ground-station-tilted").Refused("UndockedStartOrigin"),
-            Row(Situations.StationToStation, Loop, "tekto-two-stations").Gap(S5Ground, Dock(41.3), Parts(609)),
+            Row(Situations.StationToStation, Loop, "tekto-two-stations").Meets(),
             Row(Situations.StationToStation, Route, "tekto-two-stations").Meets(),
-            Row(Situations.StationToStation, Loop, "tal-two-stations").Gap(S5Ground, Parts(2.56)),
+            Row(Situations.StationToStation, Loop, "tal-two-stations").Meets(),
             Row(Situations.StationToStation, Route, "tal-two-stations").Meets(),
             Row(Situations.NextStation, Loop, "thatmo-three-stations").Gap(S5Ground, Dock(191), Parts(623)).Gap(S5Stay, Wait(1.08e5)),
             Row(Situations.NextStation, Route, "thatmo-three-stations").Gap(S5Stay, Wait(5570)),
@@ -53,7 +48,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.OrbitToLanding, Route, "karen-ground-to-ground").Refused("MissingRouteProof"),
             Row(Situations.PlanetToOwnMoon, Loop, "plock-karen-landing").Meets(),
             Row(Situations.PlanetToOwnMoon, Route, "plock-karen-landing").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "hale-ovok-eeloo").Gap(S7, EdgeJump(506), Jump(96300)),
+            Row(Situations.MoonToMoon, Loop, "hale-ovok-eeloo").Gap(S7, EdgeJump(9.55)),
             Row(Situations.MoonToMoon, Route, "hale-ovok-eeloo").Refused("MissingRouteProof"),
             Row(Situations.MoonToMoon, Loop, "slate-station-tekto-station").Gap(S7, Dock(7.84e5), EdgeJump(19.5), Jump(1.23e6)),
             Row(Situations.MoonToMoon, Route, "slate-station-tekto-station").Gap(S7, EdgeJump(0.949), Jump(1.24e6)),
@@ -75,21 +70,23 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "kerbin-ground-urlum-station").Gap(S5Real, EdgeJump(1.13), Seen(20)).Gap(S5Waits, EdgeWait(7970)),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(15), Jump(1.35e7)),
             Row(Situations.StationToPlanet, Route, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(20), Jump(1.57e6)),
-            Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Gap(TektoOval, EdgeJump(1)),
+            Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Meets(),
             Row(Situations.MoonToPlanet, Route, "tekto-ground-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Gap(FromMoonOfMoon, EdgeJump(0.9)),
+            Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Meets(),
             Row(Situations.MoonToPlanet, Route, "tal-ground-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tekto-direct-landing").Gap(ArrivalTurn, EdgeJump(1.23), Seen(5)).Gap(S5Waits, EdgeWait(5.32e5)),
+            Row(Situations.MoonToPlanet, Loop, "tal-orbit-kerbin-orbit").Meets(),
+            Row(Situations.MoonToPlanet, Route, "tal-orbit-kerbin-orbit").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tekto-direct-landing").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-tekto-direct-landing").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-eeloo-orbit").Gap(ArrivalTurn, EdgeJump(1.13), Seen(5)).Gap(S5Waits, EdgeWait(40200)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-eeloo-orbit").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-eeloo-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-ground-slate-station").Gap(S5Real, Jump(1.21e6)).Gap(ArrivalTurn, EdgeJump(8.85), Seen(15)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-slate-station").Gap(ArrivalTurn, EdgeJump(8.85), Seen(20)),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-sarnus-orbit-hale").Gap(ArrivalTurn, EdgeJump(1.22), Seen(15)).Gap(S5Waits, EdgeWait(23100)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-sarnus-orbit-hale").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-sarnus-orbit-hale").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tal-landing").Gap(ArrivalTurn, EdgeJump(1.2), Seen(10)).Gap(S5Waits, EdgeWait(7.47e5)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-tal-landing").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-tal-landing").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-thatmo-orbit").Gap(ArrivalTurn, EdgeJump(1.16), Seen(5)).Gap(S5Waits, EdgeWait(2.73e5)).Gap(S7, Rare(29.2)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-thatmo-orbit").Gap(S7, Rare(29.2)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-thatmo-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-karen-orbit").Gap(S7, Rare(67.3)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-karen-orbit").Refused("MissingRouteProof"),
@@ -99,11 +96,12 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PastAMoon, Route, "urlum-past-wal-kerbin").Refused("MissingRouteProof"),
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-sarnus-burn-round-the-sun").Meets(),
             Row(Situations.BurnRoundTheSun, Route, "kerbin-sarnus-burn-round-the-sun").Refused("MissingRouteProof"),
-            Row(Situations.FitsNoRule, Loop, "kerbin-past-jool-sarnus").Gap(S6, EdgeJump(323), Jump(1.36e6)),
+            // An arc of 2.2 times the flown length is taken: rule G7, the flight time near the recorded one, is only proposed.
+            Row(Situations.FitsNoRule, Loop, "kerbin-past-jool-sarnus").Gap(S6, Wait(1.65e8)).Gap(S7, Rare(25.2)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-jool-sarnus").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-past-tekto-slate").Gap(S6, EdgeJump(22.5)).Gap(ArrivalTurn, Seen(5)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-tekto-slate").Refused("MissingRouteProof"),
-            Row(Situations.FitsNoRule, Loop, "kerbin-sarnus-moon-and-back").Gap(S6, EdgeJump(323), Jump(8.82e5)).Gap(ArrivalTurn, Seen(5)).Gap(S5Waits, EdgeWait(1.87e5)),
+            Row(Situations.FitsNoRule, Loop, "kerbin-sarnus-moon-and-back").Gap(S6, EdgeJump(0.75)),
             Row(Situations.FitsNoRule, Route, "kerbin-sarnus-moon-and-back").Refused("MissingRouteProof"),
             Row(Situations.LongWait, Loop, "slate-station-long-stay").Gap(S5Stay, Wait(2.3e5)),
             Row(Situations.LongWait, Route, "slate-station-long-stay").Gap(S5Stay, Wait(6250)),
@@ -122,6 +120,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Loop, "sarnus-ovok-orbit").Meets(),
             Row(Situations.PlanetToTiltedMoon, Route, "sarnus-ovok-orbit").Refused("MissingRouteProof"),
         };
+
+        internal static IEnumerable<MatrixRow> AllRows => Rows;
 
         public static IEnumerable<object[]> Keys => Rows.Select(r => new object[] { r.Key });
 

@@ -2587,6 +2587,7 @@ namespace Parsek
             foreach (var kv in host.cachedLoopUnits.UnitsByOwner)
             {
                 GhostPlaybackLogic.LoopUnit unit = kv.Value;
+                substituted += SubstituteLaunchPath(unit, currentUT, cachedTrajectories);
                 GhostPlaybackLogic.SubstituteAimedLaunch(unit, currentUT, cachedTrajectories);
                 if (!unit.IsReaim || unit.MemberIndices == null)
                     continue;
@@ -2621,6 +2622,27 @@ namespace Parsek
                     $"re-aim substituted {substituted} member trajectory(ies) this frame");
         }
 
+        /// <summary>Puts the recordings of a tour, the stages that ride on its members with them, on the path of the launch
+        /// that flies at <paramref name="currentUT"/>. How many; 0 for every other unit.</summary>
+        internal static int SubstituteLaunchPath(
+            in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
+        {
+            ILaunchPath path = unit.PathOf(GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT));
+            if (path == null)
+                return 0;
+            int put = 0;
+            var members = new HashSet<int>(unit.MemberIndices);
+            for (int i = 0; i < trajectories.Count; i++)
+            {
+                IPlaybackTrajectory recorded = trajectories[i];
+                if (recorded == null || !(members.Contains(i) || members.Contains(recorded.LoopSyncParentIdx)))
+                    continue;
+                trajectories[i] = path.Of(i, recorded);
+                put++;
+            }
+            return put;
+        }
+
         // The live UT the frame's substitution ran at: every copy of a slot is asked at the same one.
         private double reaimSubstitutionUT = double.NaN;
 
@@ -2646,7 +2668,10 @@ namespace Parsek
         internal static IPlaybackTrajectory SelectReaimCopyTrajectory(
             in GhostPlaybackLogic.LoopUnit unit, int index, IPlaybackTrajectory slotTraj, double currentUT, long copyCycle)
         {
-            if (slotTraj != null && unit.Launches.AimsItsCoasts)
+            if (slotTraj != null && unit.DrawsEachLaunch)
+                return unit.PathOf(GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT, copyCycle))
+                    ?.Of(index, Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTraj)) ?? slotTraj;
+            if (slotTraj != null && GhostPlaybackLogic.AimsEachLaunch(unit))
                 return GhostPlaybackLogic.AimedCopyTrajectory(unit, slotTraj, currentUT, copyCycle);
             if (slotTraj == null || !unit.IsReaim)
                 return slotTraj;

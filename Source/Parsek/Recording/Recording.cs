@@ -615,6 +615,9 @@ namespace Parsek
         internal List<RouteConnectionWindow> RouteConnectionWindows;
         internal RouteOriginProof RouteOriginProof;
 
+        /// <summary>Root part id of the vessel the flight started docked to, 0 when it did not.</summary>
+        internal uint StartDockedOriginRootPartUId => RouteOriginProof?.StartDockedOriginRootPartUId ?? 0u;
+
         // The game's own delta-v readout at launch, burns, staging, separations and the end
         // (design-mission-profile.md section 8.1), in UT order; null = none (an old flight,
         // a background-only recording, or the stock Delta-V calculation off). Display data
@@ -1640,6 +1643,27 @@ namespace Parsek
             view.TrackSections = trackSections ?? new List<TrackSection>();
             view.CachedStats = null;
             view.CachedStatsPointCount = 0;
+            return view;
+        }
+
+        /// <summary>Not 0 on a <see cref="CreateReadViewWithPath"/> view: names the path it holds, so that
+        /// whoever keeps something made from the samples can tell two views apart.</summary>
+        [NonSerialized] internal long ViewPathKey;
+
+        /// <summary>
+        /// <see cref="CreateReadViewWithTrackSections"/> with the samples and orbits of another path as well: what a
+        /// launch flies that is aimed again (<see cref="IAimedLaunch"/>). <paramref name="bridges"/> is kept
+        /// by the owner of the path, which outlives the view.
+        /// </summary>
+        internal Recording CreateReadViewWithPath(
+            List<TrajectoryPoint> points, List<OrbitSegment> segments, List<TrackSection> trackSections,
+            UnrecordedCoastBridgeCache bridges, long pathKey)
+        {
+            Recording view = CreateReadViewWithTrackSections(trackSections);
+            view.Points = points;
+            view.OrbitSegments = segments;
+            view.CoastBridgeCache = bridges;
+            view.ViewPathKey = pathKey;
             return view;
         }
 

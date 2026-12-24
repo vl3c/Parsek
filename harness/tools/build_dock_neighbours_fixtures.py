@@ -114,6 +114,7 @@ DESCENT_AP_M = 100000.0
 DESCENT_LEAD_S = 125.0
 
 UPRIGHT = "0,0,0,1"
+ORBIT_ELEMENTS = ("SMA", "ECC", "INC", "LPE", "LAN", "MNA")
 # X200-16 height 1.875 m; the OKTO's half height is the port offset less the port's own.
 TANK_TO_OKTO = 1.125
 # The Jr port's root sits on the node it is attached to; the Z-200 is 0.2 m tall.
@@ -252,7 +253,7 @@ def place(ship: List[str], el: Dict[str, float], sit: str) -> List[str]:
     at = out.index(_VK + "ORBIT")
     for i in range(at, akf._block_end(out, at)):
         key = out[i].strip("\t").split(" = ", 1)[0]
-        if key in ("SMA", "ECC", "INC", "LPE", "LAN", "MNA"):
+        if key in ORBIT_ELEMENTS:
             out[i] = _P + key + " = " + repr(el[key])
     return out
 
@@ -334,6 +335,24 @@ def out_dir(name: str) -> str:
     return os.path.join(akf.SAVES, name)
 
 
+def same_but_for_rounding(committed: bytes, built: bytes) -> bool:
+    """Equal bytes, or equal but for the last digits of an orbit element: the
+    sin / cos / atan2 of Windows and of Linux differ in the last bit."""
+    old, new = committed.split(b"\n"), built.split(b"\n")
+    if len(old) != len(new):
+        return False
+    for a, b in zip(old, new):
+        if a == b:
+            continue
+        ka, _, va = a.partition(b" = ")
+        kb, _, vb = b.partition(b" = ")
+        if ka != kb or ka.strip().decode("utf-8") not in ORBIT_ELEMENTS:
+            return False
+        if not math.isclose(float(va), float(vb), rel_tol=1e-12):
+            return False
+    return True
+
+
 def committed_problems(name: str) -> List[str]:
     problems = []
     expected = build_fixture(name)
@@ -342,7 +361,7 @@ def committed_problems(name: str) -> List[str]:
         path = os.path.join(root, rel)
         if not os.path.isfile(path):
             problems.append("%s/%s missing" % (name, rel))
-        elif akf._read_bytes(path) != data:
+        elif not same_but_for_rounding(akf._read_bytes(path), data):
             problems.append("%s/%s differs from the builder" % (name, rel))
     for dirpath, _dirs, names in os.walk(root):
         for n in names:

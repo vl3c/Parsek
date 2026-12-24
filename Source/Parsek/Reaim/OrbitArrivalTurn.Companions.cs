@@ -43,8 +43,9 @@ namespace Parsek.Reaim
                 return null;
             if (r.LoopAnchorVesselId != 0)
                 return CompanionLoopAnchor;
-            string arrivalMoon = i.ArrivalMoon;
-            if (AnyBodyAfter(r, arr, b => IsMoonOf(b, target, refOf) && !string.Equals(b, arrivalMoon, StringComparison.Ordinal)))
+            string arrivalMoon = i.ArrivalMoon, outerMoon = i.ArrivalOuterMoon;
+            if (AnyBodyAfter(r, arr, b => IsMoonOf(b, target, refOf) && !string.Equals(b, arrivalMoon, StringComparison.Ordinal)
+                    && !string.Equals(b, outerMoon, StringComparison.Ordinal)))
                 return CompanionMoon;
             if (StartsBeforeDestinationCutEnds(FirstDataUT(r), arr, i.LoiterCutEndUTs)
                 && HasSamplesBefore(r, LastCutEndAfter(i.LoiterCutEndUTs, arr))
@@ -148,7 +149,7 @@ namespace Parsek.Reaim
             string target = i.TargetBody;
             double arr = i.RecordedArrivalUT;
             noCutAfterUT = double.PositiveInfinity;
-            if (LineEndsOnTargetSurface(tm, pieces, target, i.DockedOnTheGroundOf))
+            if (LineEndsOnTargetSurface(tm, pieces, target))
                 return true;
             if (i.TurnsCompanions && LineLiftsOffAgain(tm, pieces, target, arr, out double groundUT))
             {

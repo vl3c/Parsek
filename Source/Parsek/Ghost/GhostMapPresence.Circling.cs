@@ -116,7 +116,8 @@ namespace Parsek
                 return false;
             LoopTurnBack turnBack = ResolveCommittedSampleLoopTurnBack(
                 committedIndex, liveUT, sampleUT, units, circlingMap.Bodies);
-            double turnSeconds = turnBack.CirclingOrbitTurn(circling.Orbit.bodyName).Seconds;
+            // A path that turns as a whole has every conic of its list turned by the reader, this one too.
+            double turnSeconds = turnBack.TurnsWithGround ? 0.0 : turnBack.CirclingOrbitTurn(circling.Orbit.bodyName).Seconds;
             segments = GetCirclingSegments(
                 rec.RecordingId, rec.OrbitSegments, CirclingMapSegment(circling, turnSeconds,
                     turnSeconds != 0.0 ? FindBodyByName(circling.Orbit.bodyName) : null));
@@ -152,16 +153,26 @@ namespace Parsek
         /// never 0, and another value for another orbit. A chain key otherwise reads only the recorded
         /// counts, which a wait does not change. Pure.
         /// </summary>
-        internal static ulong CirclingDigest(List<OrbitSegment> effective)
+        internal static ulong CirclingDigest(List<OrbitSegment> effective) => OrbitListDigest(effective, lastOnly: true);
+
+        /// <summary>Names a list of orbits by its values: 0 only for an empty one. Pure.</summary>
+        internal static ulong OrbitListDigest(List<OrbitSegment> effective, bool lastOnly = false)
         {
             if (effective == null || effective.Count == 0)
                 return 0UL;
-            OrbitSegment last = effective[effective.Count - 1];
             ulong hash = 14695981039346656037UL;
-            foreach (double value in new[] { last.startUT, last.endUT, last.semiMajorAxis, last.longitudeOfAscendingNode })
-                hash = (hash ^ (ulong)BitConverter.DoubleToInt64Bits(value)) * 1099511628211UL;
+            for (int i = lastOnly ? effective.Count - 1 : 0; i < effective.Count; i++)
+            {
+                OrbitSegment s = effective[i];
+                hash = Mix(Mix(Mix(Mix(hash, s.startUT), s.endUT), s.semiMajorAxis), s.longitudeOfAscendingNode);
+                hash = Mix(Mix(Mix(Mix(Mix(hash, s.inclination), s.eccentricity), s.argumentOfPeriapsis),
+                    s.meanAnomalyAtEpoch), s.epoch);
+            }
             return hash | 1UL;
         }
+
+        private static ulong Mix(ulong hash, double value)
+            => (hash ^ (ulong)BitConverter.DoubleToInt64Bits(value)) * 1099511628211UL;
 
         /// <summary>
         /// The seconds a circling member's map vessel runs ahead of its held sample: 0 for every

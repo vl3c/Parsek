@@ -161,8 +161,7 @@ New pure `RouteOrchestrator.NextOwedWindow(route, unit, tickUT)` returns the ear
     endpoint rescan). Cycle 0 of the new anchor starts at the press, so every cycle from 0 is really
     owed: a cursor of -1 owes cycle 0 on, with no seeding. A route activated and then warped at once
     delivers every run of the warp. R3 holds because the anchor moved, not because of the cursor.
-  - Resets that keep the old anchor (`RouteCadence.cs` for a cadence change with no loop unit; with one,
-    the change counts from the last launch since 2026-12-24,
+  - Resets that keep the old anchor (`RouteCadence.cs` ~341 for an unwindowed cadence change,
     `RouteRewindClassifier.cs` ~148 when `RouteLoadReconcile.RestoreLoopPositionFromSave` does not
     restore the save's cursors, the Engage re-baseline floor in `RouteOrchestrator.LoopCrossings.cs`
     ~1082) and the tick that finds NO resolvable loop unit (`ProcessLoopRoute`'s early return,
@@ -497,8 +496,7 @@ Cursor resets:
 | Site (file:line) | What it does | Kind | Flag |
 |---|---|---|---|
 | `RouteOrchestrator.cs:314` `RestartLoopObservation` (from Activate :277, Send once from Paused with no run under way :161, endpoint rescan to Active :429) | cursors -1, `LoopAnchorUT` = press | 1 | cleared (:331) |
-| `RouteCadence.Running.cs` `ApplyMultiplier`, flat clock or launch list (2026-12-24) | between runs: cursors -1, anchor moved to the earliest next launch. With a run in the air: anchor at its launch, a dock it has made at 0, the others -1 | 1 | cleared |
-| `RouteCadence.cs` `ApplyMultiplier`, no unit or no live UT | cursors -1, anchor kept | 2 | set, loop routes only (`cadence-change`) |
+| `RouteCadence.cs:344` `ApplyMultiplier`, unwindowed | cursors -1, anchor kept | 2 | set, loop routes only (:362, `cadence-change`) |
 | `RouteCadence.cs:301` `ApplyMultiplier`, windowed (ReaimWindows) | cursors re-baselined to the current dock cycle, anchor kept | 2 (already re-baselined) | set (:320, `cadence-change-windowed`); the seed moves nothing |
 | `RouteRewindClassifier.cs:148` `ResetCycleStateForRewind` | cursors -1, anchor kept | 2 | set, loop routes only (:163, `rewind-reset`); not counted in its return |
 | `RouteLoadReconcile.cs:433` `RestoreLoopPositionFromSave` | the save's cursors, anchor and flag together (:410, :436) | restore | the save's own; a route not restored (missing, clock changed (anchor goes back to the save's, cursors stay -1), save newer than the cutoff) keeps the rewind reset's flag |
@@ -517,7 +515,7 @@ site above that moves the cursors names it too:
 | Site (file:line) | What it does to the base |
 |---|---|
 | `RouteOrchestrator.cs:320` `RestartLoopObservation` (Activate, Send once from Paused, endpoint rescan) | cleared with the cursors |
-| `RouteCadence.cs` `ApplyMultiplier`, no unit or no live UT | cleared |
+| `RouteCadence.cs:353` `ApplyMultiplier`, unwindowed | cleared |
 | `RouteCadence.cs` `ApplyMultiplierToLadder`, station ladder unit | kept with the cursors (no seed); only the announced launch is cleared |
 | `RouteCadence.cs:321` `ApplyMultiplier`, windowed | cleared (the windowed unit is no ladder) |
 | `RouteRewindClassifier.cs:160` `ResetCycleStateForRewind` | cleared |

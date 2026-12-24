@@ -107,7 +107,11 @@ namespace Parsek.MapRender
             internal bool OnConic;
             /// <summary>The ghost's loop unit is re-aimed: its legs do not meet at the recorded instants.</summary>
             internal bool Reaimed;
+            /// <summary>The legs the ghost flies, on its recorded clock: its recording's, or this launch's own.</summary>
             internal IReadOnlyList<OrbitSegment> Segments;
+            /// <summary><see cref="Segments"/> are aimed for this launch (a tour): they meet at the recorded
+            /// instants, and no hold leaves a part of a gap by design.</summary>
+            internal bool LaunchLegs;
         }
 
         /// <summary>
@@ -276,7 +280,7 @@ namespace Parsek.MapRender
             Sample s = sample;
             bool drawn = s.OnConic && !string.IsNullOrEmpty(s.Conic.bodyName);
             live.TryGetValue(s.Pid, out GhostTrack own);
-            GhostTrack st = Follow(s, output);
+            GhostTrack st = Follow(s, drawn, output);
             if (st == null)
             {
                 if (!drawn)
@@ -328,8 +332,10 @@ namespace Parsek.MapRender
         // --- the flight a frame belongs to ---
 
         // The flight this frame goes on with: this map vessel's own, else the one that last showed
-        // this recording, else the one whose vessel flies on into it. Null when it starts one.
-        private GhostTrack Follow(in Sample s, List<Crossing> output)
+        // this recording, else the one whose vessel flies on into it. Null when it starts one. A map vessel that
+        // is not drawn takes none over: the one of a later recording is kept, hidden, into the next launch, and
+        // reads as on that launch while the loop's clock stands.
+        private GhostTrack Follow(in Sample s, bool drawn, List<Crossing> output)
         {
             if (live.TryGetValue(s.Pid, out GhostTrack own))
             {
@@ -344,10 +350,10 @@ namespace Parsek.MapRender
             GhostTrack from = null;
             foreach (GhostTrack other in gone)
                 if (SameLaunch(other.Last, s) && (from == null || other.Last.HeadUT > from.Last.HeadUT)
-                    && (SameName(other.RecId, s.RecId) || FliesOnInto(other.RecId, s.RecId)))
+                    && (SameName(other.RecId, s.RecId) || (drawn && FliesOnInto(other.RecId, s.RecId))))
                     from = other;
             foreach (GhostTrack other in live.Values)
-                if (!other.HandedOver && !SameName(other.RecId, s.RecId) && SameLaunch(other.Last, s)
+                if (drawn && !other.HandedOver && !SameName(other.RecId, s.RecId) && SameLaunch(other.Last, s)
                     && (from == null || other.Last.HeadUT > from.Last.HeadUT)
                     && FliesOnInto(other.RecId, s.RecId))
                     from = other;
@@ -492,7 +498,7 @@ namespace Parsek.MapRender
                     : st.DrawnLeg != st.Leg ? NotMeasured(st, s, change, WhyOldLeg)
                     : s.HeadUT - st.Drawn.HeadUT > MaxReadPastLegSeconds
                         ? NotMeasured(st, s, change, WhyReaimed)
-                    : Measure(st, s, change, s.HeadUT, atSeam: false), output);
+                    : MeasureReaimed(st, s, change), output);
             }
             else
             {
@@ -500,6 +506,34 @@ namespace Parsek.MapRender
             }
             Arrive(st, s, at, readable);
         }
+
+        // Read on the frame the change is drawn on, a step in the ship's speed at the edge (an aimed coast has
+        // one) counts as a gap that grows with the time since: what is no jump at the instant one drawn orbit
+        // hands over to the other is none. A clock that stood between the two frames leaves no such instant.
+        private Crossing MeasureReaimed(GhostTrack st, in Sample s, int change)
+        {
+            if (IsReadAtMoonEdge(st.Drawn, s, st.Legs[change].startUT))
+                return Measure(st, st.Drawn, s, change, st.Legs[change].startUT, atSeam: true);
+            Crossing c = Measure(st, st.Drawn, s, change, s.HeadUT, atSeam: false);
+            if (c.Verdict != VerdictJump || !st.Drawn.Seed.HasValue || !s.Seed.HasValue
+                || Math.Abs(st.Drawn.Shift - s.Shift) > 1.0
+                || s.ArrivesLater || s.LeadSeconds != 0.0 || st.Drawn.LeadSeconds != 0.0
+                || Math.Abs(st.Drawn.Seed.Value.endUT - s.Seed.Value.startUT) > TrajectoryMath.EdgeHoleSeconds)
+                return c;
+            Crossing there = Measure(st, st.Drawn, s, change, s.Seed.Value.startUT, atSeam: true);
+            return there.Verdict == VerdictClean ? there : c;
+        }
+
+        // Between a planet and its moon the drawn coast ends at the recorded instant the moon's leg starts. A coast
+        // aimed at a moon turns a corner of up to some hundred m/s there, so read a minute late on orbits that
+        // meet it would be off by a good part of a small moon's sphere. A clock that stood between the two frames
+        // leaves no such instant. The lead is a difference of two clocks, so on a launch that arrived later it is
+        // never quite 0 again.
+        private bool IsReadAtMoonEdge(in Sample from, in Sample to, double edgeUT)
+            => from.Seed.HasValue && Math.Abs(from.Seed.Value.endUT - edgeUT) <= TrajectoryMath.EdgeHoleSeconds
+                && Math.Abs(from.Shift - to.Shift) <= 1.0
+                && Math.Abs(from.LeadSeconds) <= 1.0 && Math.Abs(to.LeadSeconds) <= 1.0
+                && Usable(geometry.SoiRadius(from.Conic.bodyName)) && Usable(geometry.SoiRadius(to.Conic.bodyName));
 
         // The orbit went on from one built arc to the next around the same body: how far apart are the two
         // DRAWN orbits at the instant one ends and the other starts? Both are read inside their own arc, so
@@ -569,10 +603,22 @@ namespace Parsek.MapRender
                 : null;
             return why != null
                 ? NotMeasured(st, s, change, why)
-                : Measure(st, s, change, seamUT, atSeam: true);
+                : Measure(st, OnClockOf(st.Drawn, st.Legs[st.DrawnLeg], st.Legs[change - 1]),
+                    OnClockOf(s, st.Legs[at], st.Legs[change]), change, seamUT, atSeam: true);
         }
 
-        private Crossing Measure(GhostTrack st, in Sample s, int change, double recordedUT, bool atSeam)
+        // An arc a launch stretches or shortens is one orbit in two pieces, the second told later or earlier: the ship is
+        // on the same live orbit in both, and the offset of its clock differs by as much. A frame drawn on one piece is
+        // read as the other's.
+        private static Sample OnClockOf(Sample drawn, in OrbitSegment on, in OrbitSegment to)
+        {
+            double moved = to.aimedClockSeconds - on.aimedClockSeconds;
+            drawn.Shift += moved;
+            drawn.ReadShift += moved;
+            return drawn;
+        }
+
+        private Crossing Measure(GhostTrack st, in Sample before, in Sample s, int change, double recordedUT, bool atSeam)
         {
             Crossing c = Named(st, s, change);
             c.RecordedUT = recordedUT;
@@ -586,12 +632,12 @@ namespace Parsek.MapRender
             // around the outer body is a place in space at the live instant of its own frame; the other one
             // rides with its body, so that body is taken where it was then. A ship that waits on the outer
             // orbit has been left behind by then, and reads the jump it is about to make.
-            c.Shift = useFrom ? s.Shift : st.Drawn.Shift;
+            c.Shift = useFrom ? s.Shift : before.Shift;
             // A ship that flew on while the clock stood reaches the edge at the live instant of the change.
             double flownOn = s.ArrivesLater && !useFrom && !atSeam ? s.Shift + s.LeadSeconds - c.Shift : 0.0;
             c.Shift += flownOn;
             if (!Usable(c.SoiMeters)
-                || !geometry.TryGapMeters(st.Drawn.Conic, recordedUT + st.Drawn.ReadShift + flownOn,
+                || !geometry.TryGapMeters(before.Conic, recordedUT + before.ReadShift + flownOn,
                     s.Conic, recordedUT + s.ReadShift, recordedUT + c.Shift, out c.GapMeters)
                 || !IsFinite(c.GapMeters))
             {
@@ -601,7 +647,7 @@ namespace Parsek.MapRender
                 return c;
             }
             c.Ratio = c.GapMeters / c.SoiMeters;
-            double allowance = st.Reaimed ? 0.0 : geometry.PhaseLockAllowance(c.SoiBody, s.Shift);
+            double allowance = st.Reaimed || s.LaunchLegs ? 0.0 : geometry.PhaseLockAllowance(c.SoiBody, s.Shift);
             c.Tolerance = CleanRatio + (IsFinite(allowance) && allowance > 0.0 ? allowance : 0.0);
             c.Verdict = c.Ratio <= CleanRatio ? VerdictClean
                 : c.Ratio <= c.Tolerance ? VerdictPhaseLocked

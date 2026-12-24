@@ -17,8 +17,8 @@ namespace Parsek.Reaim
     /// inertial piece the turn does not reach would replay unturned against a turned arrival, and
     /// every clock the turn does not move would land off the spot, so the gate admits only a unit
     /// whose arrival is wholly carried by the transfer member's conics and body-fixed data:
-    /// a direct transfer about the system root; the vessel line ending Landed, Splashed or docked with a base on the
-    /// ground of the target, or in orbit there after an air pass (<c>OrbitArrivalTurn.AirPass.cs</c>); a
+    /// a direct transfer about the system root; the vessel line ending Landed or Splashed on the
+    /// target, or in orbit there after an air pass (<c>OrbitArrivalTurn.AirPass.cs</c>); a
     /// single-period rotation hold at the SOI edge (the only hold the turn moves); no
     /// descent trigger; room in the cadence for a whole extra target day; no moon pass; later
     /// pieces of the line body-fixed only; no other member at the target after the arrival, and
@@ -118,6 +118,8 @@ namespace Parsek.Reaim
             /// <summary>The moon of the target the flight ends at, whose orbits turn with the target's; null
             /// for a flight to the target itself.</summary>
             public string ArrivalMoon;
+            /// <summary>The moon <see cref="ArrivalMoon"/> goes round, where that is one of the target's.</summary>
+            public string ArrivalOuterMoon;
             public bool DropMode;
             /// <summary>The unit's final arrival hold: applied, a plain rotation hold (not station,
             /// joint or moon configuration), its align period and where it sits.</summary>
@@ -141,8 +143,6 @@ namespace Parsek.Reaim
             /// clock test). Null: no rider rides it.</summary>
             public IReadOnlyCollection<int> MemberIndices;
             public Func<string, string> ReferenceBodyOf;
-            /// <summary>The body on whose ground a recording ends docked, null for every other end. Null: for none.</summary>
-            public Func<Recording, string> DockedOnTheGroundOf;
             /// <summary>The end UT of each of the unit's loiter cuts (the clock's own list, as
             /// recorded UTs; plain numbers so the re-aim rules name no playback type). A rider needs
             /// the live minus recorded offset to be the window's turn wherever it is drawn, which
@@ -166,7 +166,7 @@ namespace Parsek.Reaim
         /// Null when the looped landing may be turned, else the FIRST failing reason in this fixed
         /// order: no transfer member; a transfer not about the system root; a solar parking
         /// departure (the parking path keeps today's look); the vessel line (the transfer member
-        /// and its later pieces of the same vessel) not ending on the ground of the target nor in
+        /// and its later pieces of the same vessel) not ending Landed or Splashed on the target nor in
         /// orbit there after an air pass (<see cref="LineEndsInOrbitAfterAirPass"/>); a
         /// destination station; Drop mode; a loop anchor on any member; no plain single-period
         /// rotation hold of the target's day at the recorded SOI entry; the descent trigger; for the
@@ -581,14 +581,10 @@ namespace Parsek.Reaim
         }
 
         /// <summary>True when the line's last piece (the latest data) ends Landed or Splashed on
-        /// <paramref name="target"/>, or docked with a vessel on its ground
-        /// (<paramref name="dockedOnTheGroundOf"/>), where a supply route's line ends. Pure.</summary>
-        internal static bool LineEndsOnTargetSurface(Recording tm, IReadOnlyList<Recording> pieces, string target,
-            Func<Recording, string> dockedOnTheGroundOf)
+        /// <paramref name="target"/>. Pure.</summary>
+        internal static bool LineEndsOnTargetSurface(Recording tm, IReadOnlyList<Recording> pieces, string target)
         {
             Recording last = LastOfLine(tm, pieces);
-            if (last.TerminalStateValue == TerminalState.Docked && dockedOnTheGroundOf != null)
-                return string.Equals(dockedOnTheGroundOf(last), target, StringComparison.Ordinal);
             if (last.TerminalStateValue != TerminalState.Landed && last.TerminalStateValue != TerminalState.Splashed)
                 return false;
             return string.Equals(EndBodyOf(last), target, StringComparison.Ordinal);

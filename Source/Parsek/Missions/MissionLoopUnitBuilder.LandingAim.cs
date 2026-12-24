@@ -12,13 +12,18 @@ namespace Parsek
         // them from the unit.
         private static LandingTurnHold.Terms LandingHoldTerms(
             in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds, MoonLaunchTiming moonLaunch,
-            bool atAMoon)
+            bool atAMoon, in ClockOfTheTurn clock,
+            double firstArrivalShiftSeconds)
             => new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = hold.HoldSeconds,
                 CadenceSeconds = cadenceSeconds,
                 TargetDaySeconds = hold.AlignPeriodSeconds,
                 IsMoonOrbit = atAMoon,
+                GroundDaySeconds = clock.GroundDaySeconds,
+                ClockDegreesOf = clock.DegreesOf,
+                PathDegreesOf = clock.PathDegreesOf,
+                FirstArrivalShiftSeconds = firstArrivalShiftSeconds,
                 WindowOffsetSeconds = moonLaunch == null ? (Func<long, double>)null : moonLaunch.DepartureOffsetSeconds,
             };
 
@@ -33,14 +38,15 @@ namespace Parsek
                 launchHoldPeriodSeconds, cadenceSeconds);
 
         // The clock's answer for a landing turn: the turn the window was drawn with. Where every launch turns
-        // its way in nothing has room to wait, so a window whose build failed still answers the turn that
-        // needs no wait: its ghost shows a step where the way down starts, and lands on its spot.
+        // its way in, or its moon turns by itself, a window whose build failed still answers a turn that has
+        // the landing place there: its ghost shows a step where the way down starts, and lands on its spot.
         private static Func<long, double> LandingTurnAnswer(
             LandingTurnHold.Terms hold, Func<long, ReaimPlaybackResolver.WindowDecision> decisionOf)
             => window =>
             {
                 ReaimPlaybackResolver.WindowDecision d = decisionOf(window);
-                return d.Reaimed || !hold.EveryWindowTurns ? d.OrbitArrivalTurnDeg : hold.GroundTurn(window);
+                double turned = d.Reaimed || !hold.TurnsWithoutAPath ? d.OrbitArrivalTurnDeg : hold.TurnWithoutAPath(window);
+                return hold.ClockDegrees(window, turned);
             };
 
         /// <summary>

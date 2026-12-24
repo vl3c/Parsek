@@ -18,12 +18,24 @@ namespace Parsek.Tests.LoopRules
             /// <summary>The section ids of the rules file this flight is an example of.</summary>
             internal string[] Sections;
             internal Func<Stop[]> Stops;
+            /// <summary>The stop a lander goes to while its mother ship waits in the orbit before it; 0 with one ship.</summary>
+            internal int LanderStop;
+            /// <summary>How far through that orbit the lander is let go.</summary>
+            internal double ReleaseShare;
         }
 
         private static readonly List<Entry> entries = new List<Entry>();
 
         private static void Add(string name, string sections, Func<Stop[]> stops)
             => entries.Add(new Entry { Name = name, Sections = sections.Split(' '), Stops = stops });
+
+        // The stay on the ground is the one after which the two ships meet (MotherShip.StayToMeet).
+        private static void AddWithLander(string name, string sections, int landerStop, double releaseShare, Func<Stop[]> stops)
+        {
+            Add(name, sections, stops);
+            entries[entries.Count - 1].LanderStop = landerStop;
+            entries[entries.Count - 1].ReleaseShare = releaseShare;
+        }
 
         private static Stop[] S(params Stop[] stops) => stops;
         private static Stop Pad() => Stop.Ground("Kerbin", -0.0972, -74.5577);
@@ -50,8 +62,10 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Forges it in the world given and names it; its stations are not added to the world.</summary>
         internal static ForgedFlight Make(LoopWorld world, string name)
         {
-            ForgedFlight f = FlightForge.Forge(world, FromUT, Get(name).Stops());
+            Entry entry = Get(name);
+            ForgedFlight f = FlightForge.Forge(world, FromUT, entry.Stops());
             f.Name = name;
+            if (entry.LanderStop > 0) MotherShip.Part(f, entry.Stops(), entry.LanderStop, entry.ReleaseShare);
             return f;
         }
 
@@ -139,6 +153,13 @@ namespace Parsek.Tests.LoopRules
             Add("mun-ground-ike-orbit", "moon-to-planet planet-to-far-moon", () => S(Down("Mun"), Low("Ike", 30e3, 2)));
             Add("mun-orbit-laythe-vall", "moon-to-planet planet-to-far-moon moon-to-moon", () => S(Low("Mun", 30e3, 2), Low("Laythe", 80e3), Low("Vall", 50e3)));
             Add("ike-ground-kerbin-orbit", "moon-to-planet", () => S(Down("Ike"), Low("Kerbin", 120e3, 2)));
+            Add("ike-orbit-kerbin-landing", "moon-to-planet", () => S(Low("Ike", 30e3, 2), Low("Kerbin", 120e3, 2), Down("Kerbin")));
+            Add("gilly-ground-kerbin-orbit", "moon-to-planet planet-to-tilted-moon", () => S(Down("Gilly"), Low("Kerbin", 120e3, 2)));
+            Add("gilly-orbit-duna-orbit", "moon-to-planet planet-to-tilted-moon", () => S(Low("Gilly", 10e3, 2), Low("Duna", 80e3, 2)));
+            Add("bop-ground-kerbin-orbit", "moon-to-planet planet-to-tilted-moon", () => S(Down("Bop"), Low("Kerbin", 120e3, 2)));
+            Add("pol-orbit-kerbin-orbit", "moon-to-planet planet-to-tilted-moon", () => S(Low("Pol", 20e3, 2), Low("Kerbin", 120e3, 2)));
+            Add("ike-ground-gilly-orbit", "moon-to-planet planet-to-far-moon planet-to-tilted-moon", () => S(Down("Ike"), Low("Gilly", 10e3, 2)));
+            Add("bop-orbit-ike-landing", "moon-to-planet planet-to-far-moon planet-to-tilted-moon", () => S(Low("Bop", 40e3, 2), Down("Ike")));
             Add("kerbin-ike-orbit", "planet-to-far-moon", () => S(Pad(), Low("Ike", 30e3, 2)));
             Add("kerbin-ground-ike-station", "planet-to-far-moon", () => S(Pad(), Stop.Station("I", "Ike", 50e3)));
             Add("kerbin-duna-orbit-ike", "planet-to-far-moon", () => S(Pad(), Low("Duna", 80e3, 3), Low("Ike", 30e3, 2)));

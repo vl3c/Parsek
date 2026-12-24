@@ -106,10 +106,13 @@ namespace Parsek
                 return null;
             }
 
-            return BuildForDock(
+            LoopStationApproachPlan plan = BuildForDock(
                 dock, candidate.StationPid,
                 !string.IsNullOrEmpty(candidate.StationGuid) ? candidate.StationGuid : dock.StationGuid,
                 stationLock.LeadSeconds, tree, memberWindows, committed, out reason);
+            if (plan != null)
+                plan.AsRecorded = stationLock.AsRecorded;
+            return plan;
         }
 
         /// <summary>
@@ -149,6 +152,7 @@ namespace Parsek
                 return null;
             }
             plan.IsLaterDock = true;
+            plan.AsRecorded = reading.AsRecorded;
             return plan;
         }
 
@@ -162,7 +166,7 @@ namespace Parsek
         internal static LoopStationApproachPlan TryBuildStart(
             MissionTrip trip, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, out string reason)
+            IReadOnlyList<Recording> committed, bool asRecorded, out string reason)
         {
             reason = "no tree or no start station";
             StationLockFocus start = trip?.StartFocus ?? StationLockFocus.None;
@@ -194,6 +198,7 @@ namespace Parsek
                 };
             }
             plan.IsStartDock = true;
+            plan.AsRecorded = asRecorded;
             return plan;
         }
 
@@ -694,18 +699,24 @@ namespace Parsek
                 return Array.Empty<int>();
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            var left = new HashSet<string>(StringComparer.Ordinal); // drawn: the ship after its undock
+            // Of them, the pair at the station. The rest is drawn: the ship after its undock, a kerbal outside.
+            var paired = new HashSet<string>(StringComparer.Ordinal);
             var queue = new Queue<string>();
+            void Add(string next, bool atStation)
+            {
+                // Read again when a later parent shows it is the pair: a dock and a boarding have two.
+                if (!string.IsNullOrEmpty(next) && (ids.Add(next) | (atStation && paired.Add(next))))
+                    queue.Enqueue(next);
+            }
             for (int i = 0; i < docked.Count; i++)
-                queue.Enqueue(docked[i]);
+                Add(docked[i], true);
             while (queue.Count > 0)
             {
                 string id = queue.Dequeue();
-                if (string.IsNullOrEmpty(id) || !ids.Add(id))
-                    continue;
                 if (!tree.Recordings.TryGetValue(id, out Recording rec) || rec == null)
                     continue;
-                bool drawn = left.Contains(id);
+                bool atStation = paired.Contains(id)
+                    || MissionPeriodicity.IsSameAnchorIdentity(stationPid, stationGuid, rec.VesselPersistentId, rec.RecordedVesselGuid);
                 if (!string.IsNullOrEmpty(rec.ChainId))
                 {
                     foreach (Recording other in tree.Recordings.Values)
@@ -714,11 +725,7 @@ namespace Parsek
                             && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal)
                             && other.ChainBranch == rec.ChainBranch
                             && other.ChainIndex > rec.ChainIndex)
-                        {
-                            queue.Enqueue(other.RecordingId);
-                            if (drawn)
-                                left.Add(other.RecordingId);
-                        }
+                            Add(other.RecordingId, atStation);
                     }
                 }
                 if (!string.IsNullOrEmpty(rec.ChildBranchPointId))
@@ -726,11 +733,7 @@ namespace Parsek
                     BranchPoint child = FindBranchPoint(tree, rec.ChildBranchPointId);
                     if (child?.ChildRecordingIds != null)
                         for (int c = 0; c < child.ChildRecordingIds.Count; c++)
-                        {
-                            queue.Enqueue(child.ChildRecordingIds[c]);
-                            if (drawn || !StaysDocked(tree, rec, child.Type, child.ChildRecordingIds[c]))
-                                left.Add(child.ChildRecordingIds[c]);
-                        }
+                            Add(child.ChildRecordingIds[c], atStation && StaysDocked(tree, rec, child.Type, child.ChildRecordingIds[c]));
                 }
             }
 
@@ -742,7 +745,7 @@ namespace Parsek
                 Recording r = committed[kv.Key];
                 if (r == null || r.RecordingId == null || !ids.Contains(r.RecordingId))
                     continue;
-                if (!left.Contains(r.RecordingId)
+                if (paired.Contains(r.RecordingId)
                     || MissionPeriodicity.IsSameAnchorIdentity(stationPid, stationGuid, r.VesselPersistentId, r.RecordedVesselGuid))
                     result.Add(kv.Key);
             }

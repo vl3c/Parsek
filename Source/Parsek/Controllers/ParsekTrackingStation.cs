@@ -1025,7 +1025,7 @@ namespace Parsek
                 if (!resolved)
                 {
                     resolved = TryResolveRecordingWorldPosition(
-                        rec,
+                        GhostPlaybackLogic.DrawnRecording(loopUnits, i, rec, currentUT),
                         i,
                         effUT,
                         ref cached,
@@ -1036,7 +1036,8 @@ namespace Parsek
                         out GhostMapPlacementResolver.PlacementRefusal tsRefusal,
                         tsBodyFixedShift,
                         GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                            i, currentUT, effUT, committed, loopUnits, markerLoopTurnBackCache));
+                            i, currentUT, effUT, committed, loopUnits, markerLoopTurnBackCache),
+                        GhostMapPresence.AimedOrbitAt(i, rec, effUT, currentUT, loopUnits));
                     if (resolved)
                     {
                         atmosCachedIndices[i] = cached;
@@ -1486,12 +1487,14 @@ namespace Parsek
             // between legs). A fresh local cache index per call is fine (N <= 20 cycles).
             int cached = -1;
             bool placed = TryResolveRecordingWorldPosition(
-                rec, recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
+                GhostPlaybackLogic.DrawnRecording(cachedLoopUnits, recordingIndex, rec, currentUT, cycle),
+                recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
                 out GhostMapPlacementResolver.PlacementRefusal refusal,
                 GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, cachedLoopUnits),
                 GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recordingIndex, currentUT, headUT, committed,
-                    cachedLoopUnits, markerLoopTurnBackCache));
+                    cachedLoopUnits, markerLoopTurnBackCache),
+                GhostMapPresence.AimedOrbitAt(recordingIndex, rec, headUT, currentUT, cachedLoopUnits, cycle));
             if (!placed
                 && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(refusal, polylineOwnsPhase: true))
                 return false;
@@ -2179,11 +2182,12 @@ namespace Parsek
             out string reason,
             out GhostMapPlacementResolver.PlacementRefusal refusal,
             double bodyFixedShiftSeconds = 0.0,
-            LoopTurnBack turnBack = default(LoopTurnBack))
+            LoopTurnBack turnBack = default(LoopTurnBack),
+            OrbitSegment? aimedOrbit = null)
         {
             bool placed = placementResolver.TryResolve(
                 recording, recordingIndex, currentUT, bodyFixedShiftSeconds, ref cachedIndex,
-                out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack);
+                out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack, aimedOrbit);
             worldPos = placement.WorldPos;
             body = placement.Body;
             sampledPoint = placement.Sampled;

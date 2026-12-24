@@ -547,7 +547,7 @@ namespace Parsek.Tests
             {
                 engine.UpdateUnitMemberPlaybackForTesting(
                     i, traj, new TrajectoryPlaybackFlags { recordingId = traj.RecordingId, chainEndUT = traj.EndUT },
-                    ctx, trajs, false, true, hasPoints, hasPoints && traj.Points.Count > 1, false, false,
+                    ctx, trajs, false, true, hasPoints,
                     ref state, ref ghostActive);
             }
             catch (Exception ex) when (IsHeadlessUnityRefusal(ex))
@@ -699,7 +699,7 @@ namespace Parsek.Tests
             Assert.False(engine.UpdateUnitMemberPlaybackForTesting(
                 0, carrier, new TrajectoryPlaybackFlags { recordingId = "carrier", chainEndUT = carrier.EndUT },
                 new FrameContext { currentUT = PadPeriod + 60.0, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 },
-                trajs, false, true, false, false, false, false, ref state, ref active));
+                trajs, false, true, false, ref state, ref active));
 
             // The resume: a fresh unit starts its approach from the beginning.
             engine.SetLoopUnits(UnitSet(BiasedSchedule(), EnginePlan()));
@@ -726,6 +726,45 @@ namespace Parsek.Tests
             Assert.Equal(StationApproachStretch.None, other.Stretch);
             Assert.Equal(BitConverter.DoubleToInt64Bits(1050.0), BitConverter.DoubleToInt64Bits(other.PositionUT));
             Assert.Equal(0.0, other.SkewSeconds);
+        }
+
+        private static void After(RecordingTree tree, List<Recording> committed, string id, uint pid, string child)
+        {
+            var rec = new Recording { RecordingId = id, TreeId = tree.Id, VesselPersistentId = pid, ChildBranchPointId = child };
+            tree.Recordings[id] = rec;
+            committed.Add(rec);
+        }
+
+        // Dock (pair keeps the ship's identity), a kerbal goes out, and comes back in.
+        [Fact]
+        public void KerbalOutAndBackIn_ThePairStaysHidden()
+        {
+            RecordingTree tree = StationMeetingDiagnosticTests.DockTree(StationMeetingDiagnosticTests.StationElements(), out List<Recording> committed);
+            Recording pair = tree.Recordings["b"];
+            pair.VesselPersistentId = 77; pair.ChildBranchPointId = "eva";
+            After(tree, committed, "on", 77, "board"); After(tree, committed, "kerbal", 78, "board"); After(tree, committed, "pair2", 77, null);
+            tree.BranchPoints.Add(new BranchPoint { Id = "eva", Type = BranchPointType.EVA, UT = 300, ParentRecordingIds = new List<string> { "b" }, ChildRecordingIds = new List<string> { "on", "kerbal" } });
+            tree.BranchPoints.Add(new BranchPoint { Id = "board", Type = BranchPointType.Board, UT = 320, ParentRecordingIds = new List<string> { "kerbal", "on" }, ChildRecordingIds = new List<string> { "pair2" } });
+            var windows = StationMeetingDiagnosticTests.Windows((0, 100, 200), (1, 200, 300), (2, 300, 320), (3, 300, 320), (4, 320, 400));
+            int[] hidden = StationApproachPlanBuilder.CollectAfterDockMembers(tree, "bp1", windows, committed, 0, StationMeetingDiagnosticTests.StationPid);
+            Assert.Contains(2, hidden);
+            Assert.Contains(4, hidden);
+        }
+
+        // Dock, undock, dock again at the same station; both pairs keep the ship's identity.
+        [Fact]
+        public void SecondDockAtTheSameStation_ThePairStaysHidden()
+        {
+            RecordingTree tree = StationMeetingDiagnosticTests.DockTree(StationMeetingDiagnosticTests.StationElements(), out List<Recording> committed);
+            Recording pair = tree.Recordings["b"];
+            pair.VesselPersistentId = 77; pair.ChildBranchPointId = "undock";
+            After(tree, committed, "ship", 77, "dock2"); After(tree, committed, "station", StationMeetingDiagnosticTests.StationPid, "dock2"); After(tree, committed, "pair2", 77, null);
+            tree.BranchPoints.Add(new BranchPoint { Id = "undock", Type = BranchPointType.Undock, UT = 300, ParentRecordingIds = new List<string> { "b" }, ChildRecordingIds = new List<string> { "ship", "station" } });
+            tree.BranchPoints.Add(new BranchPoint { Id = "dock2", Type = BranchPointType.Dock, UT = 320, TargetVesselPersistentId = StationMeetingDiagnosticTests.StationPid, ParentRecordingIds = new List<string> { "ship", "station" }, ChildRecordingIds = new List<string> { "pair2" } });
+            var windows = StationMeetingDiagnosticTests.Windows((0, 100, 200), (1, 200, 300), (2, 300, 320), (3, 300, 320), (4, 320, 400));
+            int[] hidden = StationApproachPlanBuilder.CollectAfterDockMembers(tree, "bp1", windows, committed, 0, StationMeetingDiagnosticTests.StationPid);
+            Assert.Contains(3, hidden);
+            Assert.Contains(4, hidden);
         }
     }
 }

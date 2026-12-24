@@ -264,7 +264,7 @@ namespace Parsek.Tests.LoopRules
                 return Unasked(i, approach.IsActive ? approach.PositionUT : loopUT, cycle);
             double shift = 0.0;
             LaunchCutClock cut = null;
-            if (!descent && unit.Launches.IsListed)
+            if (!descent && !unit.TakesLaunchCut)
                 shift = unit.Launches.PlanetTurnSeconds(live, loopUT, onStationClock: false, member: i);
             else if (!descent)
             {
@@ -297,7 +297,7 @@ namespace Parsek.Tests.LoopRules
             return g;
         }
 
-        private ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
+        internal ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
             StartStationPhase startStation, double approachLead = double.NaN)
         {
             if (!Asked(cycle))
@@ -413,6 +413,8 @@ namespace Parsek.Tests.LoopRules
         /// <c>SelectReaimCopyTrajectory</c> for the next one; a launch aimed at a moon on the way has its own coasts.</summary>
         internal IPlaybackTrajectory Trajectory(int i, double live, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
+            if (unit.DrawsEachLaunch)
+                return ParsekFlightPlaybackHost.SelectReaimCopyTrajectory(unit, i, recorded[i], live, copyCycle);
             if (!unit.IsReaim)
                 return GhostPlaybackLogic.AimedCopyTrajectory(unit, recorded[i], live, copyCycle);
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, live, copyCycle);
@@ -477,7 +479,7 @@ namespace Parsek.Tests.LoopRules
             }
             world.StandAt(live, g.Body);
             List<OrbitSegment> segments = GhostMapPresence.ResolveEffectiveMapOrbitSegments(i, rec.RecordingId, rec.OrbitSegments, live, units);
-            OrbitSegment? on = OnRecordedSamples(rec, ut) ? null : TrajectoryMath.FindOrbitSegmentForMapDisplay(segments, ut);
+            OrbitSegment? on = OnRecordedSamples(rec, ut) && !GhostPlaybackLogic.FliesAnArcAt(unit, live, rec, ut) ? null : TrajectoryMath.FindOrbitSegmentForMapDisplay(segments, ut);
             if (on.HasValue)
             {
                 OrbitSegment seg = GhostPlaybackLogic.TurnMapTailSegment(rec, on.Value, live - ut, world[on.Value.bodyName], "replay-probe",
@@ -490,12 +492,41 @@ namespace Parsek.Tests.LoopRules
                 return true;
             }
             int cached = -1;
-            if (ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(marker, committed, i, ut, live, units, mapTurnBodies,
-                    ref cached, out GhostMapPlacementResolver.GhostMapPlacement at))
-                g.Pos = at.WorldPos.xzy + world.BodyPos(g.Body, live);
-            else
-                g.Reason = "marker " + at.Refusal;
+            Stand(ref g, live, ParsekFlightMapMarkers.TryResolvePrimaryHead(marker, committed, i, ut, live, units, mapTurnBodies,
+                ref cached, out GhostMapPlacementResolver.GhostMapPlacement at), at);
             return true;
+        }
+
+        /// <summary>Where the map's plain marker stands for the ghost <paramref name="shown"/>, at the time it replays: the
+        /// marker of an overlapping or early next copy, on that copy's own launch.</summary>
+        internal ProbeGhost Marker(ProbeGhost shown, double live)
+        {
+            var g = new ProbeGhost
+            {
+                Member = shown.Member, Cycle = shown.Cycle, ReplayUT = shown.ReplayUT, Body = BodyAt(committed[shown.Member], shown.ReplayUT),
+            };
+            if (g.Body == null)
+            {
+                g.Reason = "no recorded body";
+                return g;
+            }
+            world.StandAt(live, g.Body);
+            int cached = -1;
+            Stand(ref g, live, ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(marker, committed, g.Member, g.ReplayUT, live, units,
+                mapTurnBodies, ref cached, out GhostMapPlacementResolver.GhostMapPlacement at, shown.Cycle), at);
+            return g;
+        }
+
+        // The world stands at the recorded body, where the marker's place is counted from.
+        private void Stand(ref ProbeGhost g, double live, bool placed, GhostMapPlacementResolver.GhostMapPlacement at)
+        {
+            if (!placed)
+            {
+                g.Reason = "marker " + at.Refusal;
+                return;
+            }
+            g.Pos = at.WorldPos.xzy + world.BodyPos(g.Body, live);
+            g.Body = at.Body.bodyName;
         }
 
         private static bool OnRecordedSamples(Recording rec, double ut)

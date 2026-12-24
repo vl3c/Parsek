@@ -5,6 +5,27 @@ namespace Parsek.Reaim
 {
     internal static partial class ArrivalHoldPlanner
     {
+        /// <summary>The hold that waits for one moon alone, by its round of <paramref name="lapSeconds"/>: that of a
+        /// flight to a moon of a moon whose ships are aimed at the two of them, in the place of the one that waits
+        /// for both, or of a flight down to a moon that turns by itself. <paramref name="arrivalShiftSeconds"/>: how much later than recorded the first launch
+        /// arrives. None on numbers that make no wait. Pure.</summary>
+        internal static ArrivalHoldResult HoldForOneMoon(
+            double recordedArrivalUT, double arrivalShiftSeconds, double lapSeconds)
+        {
+            ArrivalHoldResult hold = ArrivalHoldResult.None;
+            double wait = WholePeriodWhenAligned(GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
+                recordedArrivalUT, recordedArrivalUT + arrivalShiftSeconds, lapSeconds), lapSeconds);
+            if (!(wait > 0.0) || double.IsInfinity(wait))
+                return hold;
+            hold.HoldSeconds = wait;
+            hold.HoldAtUT = recordedArrivalUT;
+            hold.AlignPeriodSeconds = lapSeconds;
+            hold.Applied = true;
+            hold.IsConfigHold = true;
+            hold.ConfigMoonCount = 1;
+            return hold;
+        }
+
         /// <summary>
         /// The moon hold for a set whose configuration never comes back often enough for one fixed wait, but
         /// which is only TWO periods (a moon of a moon and the moon it goes round; two moons): each launch

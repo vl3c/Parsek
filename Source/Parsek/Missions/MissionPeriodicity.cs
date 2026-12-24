@@ -358,7 +358,7 @@ namespace Parsek
             out double periodSeconds, out string orbitBodyName);
     }
 
-    internal static partial class MissionPeriodicity
+    internal static class MissionPeriodicity
     {
         // Set true in tests to silence the per-extraction / per-solve Verbose summaries.
         internal static bool SuppressLogging;
@@ -490,8 +490,7 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
-            StationLockFocus rendezvousFocus = default(StationLockFocus),
-            bool followsEarlierRules = false)
+            StationLockFocus rendezvousFocus = default(StationLockFocus))
         {
             var result = new ConstraintExtraction
             {
@@ -545,9 +544,12 @@ namespace Parsek
 
             // The earliest off-rails (physics-frame Absolute) ExoBallistic / ExoPropulsive section:
             // an orbit start that never went on rails before the first surface-class section. It
-            // feeds the launch-body comparison only (rule 1), never the per-body SOI dictionaries.
+            // feeds the launch-body comparison (rule 1); of the per-body starts only a moon with no orbit
+            // segment of its own is read (below).
             double earliestExoStartGlobal = double.PositiveInfinity;
             string earliestExoBody = null;
+
+            var earliestExoStartByBody = new Dictionary<string, double>();
 
             var vesselAnchors = new Dictionary<string, VesselAnchorInfo>();
 
@@ -581,7 +583,7 @@ namespace Parsek
 
                 // Off-rails Exo sections within the trimmed window -> the launch-body comparison.
                 ScanOffRailsExoSectionsWithinWindow(
-                    rec, win, ref earliestExoStartGlobal, ref earliestExoBody);
+                    rec, win, earliestExoStartByBody, ref earliestExoStartGlobal, ref earliestExoBody);
             }
 
             // Launch body: the body of the EARLIEST included segment, surface or orbit (rule 1).
@@ -610,15 +612,13 @@ namespace Parsek
                     $"{exoClause})");
             }
 
-            // 2a. A vessel that stood on the ground asks for that ground, which the ship's own landing usually asks for
-            //     already. A drive or a hop with no orbit in it waits for no ground and keeps its clock. The run that was under
-            //     way when the timing changed (LaunchSettings.FollowsEarlierRules) is finished on the clock it started on.
-            var baseGround = new Dictionary<string, double>(StringComparer.Ordinal);
-            if (earliestOrbitStartByBody.Count > 0 && !followsEarlierRules)
-                TakeOutGroundAnchors(vesselAnchors, selfPid, selfGuid, bodyInfo, committed, baseGround);
-            foreach (var kv in baseGround)
-                if (!earliestSurfaceStartByBody.ContainsKey(kv.Key))
-                    earliestSurfaceStartByBody[kv.Key] = kv.Value;
+            // A small moon flown into and down to under power, never on rails near it (Gilly), is entered
+            // from an orbit round its planet all the same.
+            foreach (KeyValuePair<string, double> reached in earliestExoStartByBody)
+                if (reached.Key != launchBody && !earliestOrbitStartByBody.ContainsKey(reached.Key)
+                    && bodyInfo.ReferenceBodyName(reached.Key) is string around
+                    && earliestOrbitStartByBody.TryGetValue(around, out double aroundUT) && aroundUT < reached.Value)
+                    earliestOrbitStartByBody[reached.Key] = reached.Value;
 
             // 3. Rotation constraints: ONE per surface body (earliest start), launch body first,
             //    emitted in recorded-UT (offset) order. A Rotation(B) constraint is emitted ONLY
@@ -645,7 +645,7 @@ namespace Parsek
                 // constraint (faithful at any time).
                 if (!earliestOrbitStartByBody.ContainsKey(rb.Key))
                     continue;
-                if (!baseGround.ContainsKey(rb.Key) && !IsPlanetReachedRoundTheSun(rb.Key, launchBody, bodyInfo)
+                if (!IsPlanetReachedRoundTheSun(rb.Key, launchBody, bodyInfo)
                     && IsOnlyPassedLow(committed, memberWindows, rb.Key, ref metGround))
                     continue;
                 double rotPeriod = bodyInfo.RotationPeriod(rb.Key);
@@ -2396,11 +2396,13 @@ namespace Parsek
         /// rails, so without this a mission that starts in orbit and never warps before its first
         /// Approach would have no orbit side in the launch-body comparison. Relative sections are
         /// anchor-local (a docking approach) and OrbitalCheckpoint sections are already read
-        /// through their checkpoints, so both are skipped. Feeds rule 1 only.
+        /// through their checkpoints, so both are skipped. Feeds rule 1, and the moons that were never
+        /// on rails.
         /// </summary>
         private static void ScanOffRailsExoSectionsWithinWindow(
             Recording rec,
             GhostPlaybackLogic.LoopUnit.MemberWindow win,
+            Dictionary<string, double> earliestExoStartByBody,
             ref double earliestExoStartGlobal,
             ref string earliestExoBody)
         {
@@ -2418,13 +2420,10 @@ namespace Parsek
                 double segEnd = Math.Min(sec.endUT, win.EndUT);
                 if (segEnd <= segStart)
                     continue;
-                if (segStart >= earliestExoStartGlobal)
-                    continue;
                 string body = ResolveSectionBody(rec, sec);
                 if (string.IsNullOrEmpty(body))
                     continue;
-                earliestExoStartGlobal = segStart;
-                earliestExoBody = body;
+                RecordEarliest(earliestExoStartByBody, body, segStart, ref earliestExoStartGlobal, ref earliestExoBody);
             }
         }
 
@@ -2720,10 +2719,6 @@ namespace Parsek
             public uint OwnerPid;
             public string OwnerGuid;
             public string OwnerRecordingId;
-
-            /// <summary>Every section of the entry inside the window, which show whether the vessel stood on the
-            /// ground (<see cref="StandsOnTheGround"/>); null when not collected.</summary>
-            public List<TrackSection> Sections;
         }
 
         /// <summary>
@@ -2776,7 +2771,6 @@ namespace Parsek
                     if (!string.IsNullOrEmpty(sec.anchorRecordingId)
                         && (earlier || string.IsNullOrEmpty(existing.AnchorRecordingId)))
                         existing.AnchorRecordingId = sec.anchorRecordingId;
-                    existing.Sections.Add(sec);
                     anchors[key] = existing;
                 }
                 else
@@ -2791,8 +2785,7 @@ namespace Parsek
                         AnchorRecordingId = sec.anchorRecordingId,
                         OwnerPid = rec.VesselPersistentId,
                         OwnerGuid = rec.RecordedVesselGuid,
-                        OwnerRecordingId = rec.RecordingId,
-                        Sections = new List<TrackSection> { sec }
+                        OwnerRecordingId = rec.RecordingId
                     };
                 }
             }
@@ -3398,6 +3391,8 @@ namespace Parsek
         /// ladder add at most one, d whole laps of their coast.</summary>
         public IReadOnlyList<LoopInsert> Inserts;
         public double EffectiveSpanSeconds;    // span - totalCut + inserts (per-launch spacing)
+        /// <summary>How this launch draws the mission; null when as the unit does every launch.</summary>
+        public ILaunchPath Path;
     }
 
     /// <summary>Where a locked station sits in a schedule's constraint groups.</summary>
@@ -3626,14 +3621,14 @@ namespace Parsek
         /// schedule). NOT a good user-facing display value because consecutive faithful k's often hit
         /// the SAME small gap (~13 anchor periods) across very different cadence regimes - use
         /// <see cref="AverageIntervalSeconds"/> for the period cell instead.</summary>
-        internal double MinIntervalSeconds { get; }
+        internal double MinIntervalSeconds { get; private set; }
 
         /// <summary>The MEAN relaunch interval over the eager prefix - the representative cadence the
         /// UI shows in the period cell. Unlike <see cref="MinIntervalSeconds"/> this reflects the
         /// TYPICAL gap (the schedule's actual pace), so the cell visibly differs between modes (e.g.
         /// the transited-body rotation A/B): Drop reads as days, Loose as weeks/months, Tight as
         /// years.</summary>
-        internal double AverageIntervalSeconds { get; }
+        internal double AverageIntervalSeconds { get; private set; }
 
         /// <summary>The MAXIMUM relaunch interval over the same eager prefix that
         /// <see cref="MinIntervalSeconds"/> / <see cref="AverageIntervalSeconds"/> sample. Paired with
@@ -3642,7 +3637,7 @@ namespace Parsek
         /// PREFIX max (bounded by <see cref="MinIntervalProbeLaunches"/>), an approximation of the
         /// early cadence, not a global guarantee. Falls back to the anchor period when only one launch
         /// resolved (no gap to measure). Transient; never serialized.</summary>
-        internal double MaxIntervalSeconds { get; }
+        internal double MaxIntervalSeconds { get; private set; }
 
         /// <summary>False when the three intervals above were not measured between launches: fewer than
         /// two were resolved at construction, and they name the anchor period or NaN.</summary>
@@ -4269,13 +4264,12 @@ namespace Parsek
         /// the recording: every launch of a knob-engaged schedule (d = 0 included, today's rule)
         /// and a station ladder launch that circles or changes the laps of a coast or of its docked
         /// wait. The body-fixed shift is computed only
-        /// then, so every other launch keeps it at exactly 0. A longer low orbit is no such change: the
-        /// path's own turn counts it (<see cref="LowOrbitLaunch"/>).</summary>
+        /// then, so every other launch keeps it at exactly 0.</summary>
         internal bool LaunchRetimesCoast(long cycleIndex)
         {
             return knob != null
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Laps != 0 || l.Circling != null || l.Later != null) && LowOrbit == null);
+                    && (l.Laps != 0 || l.Circling != null || l.LandingSeconds > 0.0 || l.Later != null));
         }
 
         /// <summary>
@@ -4289,6 +4283,8 @@ namespace Parsek
         internal bool TryGetLaunchTiming(long cycleIndex, out LaunchTimingEntry entry)
         {
             entry = default;
+            if (searched != null)
+                return SearchedTryGetTiming(cycleIndex, out entry);
             // A station ladder has an entry only for a launch that changes a wait.
             if (ladder != null)
                 return TryGetLadderLaunch(cycleIndex, out _)
@@ -4371,6 +4367,8 @@ namespace Parsek
         {
             launchUT = double.NaN;
             cycleIndex = 0;
+            if (searched != null)
+                return SearchedTryResolveActive(currentUT, out launchUT, out cycleIndex);
             if (ladder != null)
                 return LadderTryResolveActive(currentUT, out launchUT, out cycleIndex);
             if (stationLock != null && double.IsNaN(FirstLaunchUT) && !double.IsNaN(currentUT))
@@ -4410,6 +4408,8 @@ namespace Parsek
         internal bool TryGetLaunchUT(long cycleIndex, out double launchUT)
         {
             launchUT = double.NaN;
+            if (searched != null)
+                return SearchedTryGetLaunchUT(cycleIndex, out launchUT);
             if (ladder != null)
                 return LadderTryGetLaunchUT(cycleIndex, out launchUT);
             if (loneGrid && cycleIndex >= launches.Count && launches.Count > 0)
@@ -4436,6 +4436,8 @@ namespace Parsek
         /// </summary>
         internal double NextLaunchAfter(double currentUT)
         {
+            if (searched != null)
+                return SearchedNextLaunchAfter(currentUT);
             if (ladder != null)
                 return LadderNextLaunchAfter(currentUT);
             if (stationLock != null && double.IsNaN(FirstLaunchUT) && !double.IsNaN(currentUT))

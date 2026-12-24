@@ -24,6 +24,9 @@ namespace Parsek
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
         private readonly LaunchTurnAxis axis;
+        // Set on a flight from a moon of a moon only: the moon that one goes round, and how much further both are turned.
+        private string outerMoon;
+        private double outerDaySeconds, outerExtraDegrees, moonExtraDegrees;
         private readonly Func<string, double, double> groundAngleDeg; // null on every turn but one OfPiece
 
         internal double Degrees { get; }
@@ -47,13 +50,26 @@ namespace Parsek
             this.axis = axis;
         }
 
+        /// <summary>This turn on a flight that starts or ends at a moon of <paramref name="moonOfThePlanet"/>: what was
+        /// flown round either is turned by so many degrees more than round the planet.</summary>
+        internal LaunchSideTurn Past(
+            string moonOfThePlanet, double daySeconds, double extraDegrees, double extraDegreesAtTheStart)
+        {
+            outerMoon = moonOfThePlanet;
+            outerDaySeconds = daySeconds;
+            outerExtraDegrees = extraDegrees;
+            moonExtraDegrees = extraDegreesAtTheStart;
+            return this;
+        }
+
         /// <summary>The turn of the orbits round <paramref name="target"/>, and round the
         /// <paramref name="moon"/> of it the flight ends at (null for none), from
-        /// <paramref name="arrivalUT"/> on, each about its body's pole. Pure.</summary>
+        /// <paramref name="arrivalUT"/> on, each about its body's pole; the moon's
+        /// <paramref name="moonExtraDegrees"/> further. Pure.</summary>
         internal static LaunchSideTurn AtArrival(double degrees, double arrivalUT, string target, double targetDaySeconds,
-            string moon = null, double moonDaySeconds = 0.0)
+            string moon = null, double moonDaySeconds = 0.0, double moonExtraDegrees = 0.0)
             => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, moon, moonDaySeconds)
-                { StartUT = arrivalUT };
+                { StartUT = arrivalUT, moonExtraDegrees = moonExtraDegrees };
 
         /// <summary>The turn of everything flown near <paramref name="planet"/> between two recorded instants of a tour
         /// (<c>Reaim.TourLaunch</c>), in the frame stored elements live in: every body there takes it, so it asks how far
@@ -111,15 +127,18 @@ namespace Parsek
         }
 
         /// <summary>The longitude shift (seconds of <paramref name="bodyName"/>'s spin, positive is back)
-        /// that turns a sample there forward by <see cref="Degrees"/>; 0 on any other body and on a turn that
+        /// that turns a sample there forward by <see cref="Degrees"/> (and what <see cref="Past"/> adds); 0 on any other body and on a turn that
         /// <see cref="Tilts"/>. Pure.</summary>
         internal double ShiftSecondsFor(string bodyName)
         {
             if (Tilts)
                 return 0.0;
-            double day = string.Equals(bodyName, planet, StringComparison.Ordinal) ? planetDaySeconds
-                : string.Equals(bodyName, moon, StringComparison.Ordinal) ? moonDaySeconds : 0.0;
-            return -Degrees / 360.0 * day;
+            if (string.Equals(bodyName, planet, StringComparison.Ordinal))
+                return -Degrees / 360.0 * planetDaySeconds;
+            if (string.Equals(bodyName, moon, StringComparison.Ordinal))
+                return -(Degrees + moonExtraDegrees) / 360.0 * moonDaySeconds;
+            return outerMoon != null && string.Equals(bodyName, outerMoon, StringComparison.Ordinal)
+                ? -(Degrees + outerExtraDegrees) / 360.0 * outerDaySeconds : 0.0;
         }
     }
 

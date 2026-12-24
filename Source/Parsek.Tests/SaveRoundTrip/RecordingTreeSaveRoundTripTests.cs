@@ -53,7 +53,9 @@ namespace Parsek.Tests.SaveRoundTrip
                     }
                     return d;
                 });
-            var specs = new List<FieldSpec>(RecordingMetadataSpecs.All()) { tree, BranchPointSpec() };
+            var specs = new List<FieldSpec>(RecordingMetadataSpecs.All()) {
+                tree, BranchPointSpec(), TrajectorySidecarSaveRoundTripTests.OrbitSegmentSpec(),
+            };
             rt = new FieldRoundTrip(specs);
             return rt;
         }

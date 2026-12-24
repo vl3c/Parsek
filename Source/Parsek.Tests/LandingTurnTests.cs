@@ -203,20 +203,6 @@ namespace Parsek.Tests
             Assert.Equal(OrbitArrivalTurn.ReasonDescentTrigger, Decide(i));
         }
 
-        // catches: a supply route to a base, whose run ends at the dock, left to wait at the planet's edge.
-        [Theory]
-        [InlineData("Duna", null)]
-        [InlineData("Ike", OrbitArrivalTurn.ReasonNotLanding)]
-        [InlineData(null, OrbitArrivalTurn.ReasonNotLanding)]
-        public void Eligibility_ALineThatEndsDocked_IsALandingWhereItsBaseStands(string groundOf, string reason)
-        {
-            Line docked = EligibleLine();
-            docked.Surface.TerminalStateValue = TerminalState.Docked;
-            var i = Inputs(docked);
-            i.DockedOnTheGroundOf = r => ReferenceEquals(r, docked.Surface) ? groundOf : "Duna";
-            Assert.Equal(reason, Decide(i));
-        }
-
         [Fact]
         public void Eligibility_NotLanding_WhenTheLineDoesNotEndOnTheTargetSurface()
         {
