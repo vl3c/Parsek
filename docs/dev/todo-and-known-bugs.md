@@ -2389,7 +2389,7 @@ The player's rules it builds:
 Single player looks at none of it and saves none of it. As built, with what is not seen:
 `docs/dev/plans/multiplayer/r3-export-and-exchange.md`, R3E-09.
 
-The two new `RaceFacts` cells are green in single player (RACE-20, `2026-12-24_0143`). Owed: the same in a race (RACE-10, not yet written);
+The two new `RaceFacts` cells are green in single player (RACE-20, `2026-12-24_0143`) and in a race (RACE-10, `2026-12-24_0236`). Owed:
 a press of a comet button, which no copy we have can show.
 
 Gates: `DebugActionTests`, `DebugCompletionTests`, `FactCaptureTests`, `RaceExportSourceTests`, `RaceSyncExportTests`,
@@ -2429,8 +2429,8 @@ Known limits, none of them a false row:
 - After a rewind to before the row the vessel stands on in the owner's own world, while the row still
   ends its leftover for the rivals. R3E-14 reads the row and has to say whether that is right.
 
-The two new `RaceFacts` cells and `RaceFactsTrackingStation` are green in single player (RACE-20, `2026-12-24_0143`).
-Owed: the race halves (RACE-10 and RACE-11, not yet written).
+The two new `RaceFacts` cells and `RaceFactsTrackingStation` are green in single player (RACE-20, `2026-12-24_0143`)
+and in a race (RACE-10, `2026-12-24_0236`).
 
 Gates: `VesselEndCaptureTests`, `VesselEndedRowTests`, `LoadReconcilePolicyTests`,
 `LedgerRowWriterClassificationTests`.

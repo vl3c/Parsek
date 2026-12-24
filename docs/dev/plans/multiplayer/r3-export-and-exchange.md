@@ -970,7 +970,7 @@ S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its 
   left-click it only after a flight shows that it is fast in that save: its 392 milestones once made
   Parsek queue 1176 full recalculations of 4 to 5 s each (S9). Since #3569 one burst shares its
   recalculations (`CHEAT-4`, 2026-12-23: 392 milestones, two walks, 80 ms at most).
-- **As built** (branch `mp/r3e-09-debug-tools`; todo id `MP-DEBUG-TOOLS`). `Patches/DebugActionPatches.cs` (the
+- **As built** (merged #3609; todo id `MP-DEBUG-TOOLS`). `Patches/DebugActionPatches.cs` (the
   hooks), `Recording/DebugActions.cs` (what a press marks), `Recording/CheatOptionsWatch.cs` with
   `FlightRecorder.CheatOptions.cs` (the look once a second), `Recording/CheatSwitchMemory.cs` (the switches around
   the test mode), `RaceExport/RaceExportSource.Disclosure.cs` (what is shared). Where the text above is wrong or silent:
@@ -1004,7 +1004,7 @@ S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its 
   - R6-01's drop and R6-05's note are built with it: see their "As built" in `r4-r6-board-and-rules.md`.
   - Cells: `DebugActionTests`, `DebugCompletionTests`, more in `FactCaptureTests`, `RaceExportSourceTests` and the
     standing's codec tests. `RaceFacts` has two more (`ACheatSwitchMarksARaceFlightOnly`,
-    `MaxProgressionMarksARaceFlightOnly`): the single-player half is green on RACE-20 (`2026-12-24_0143`), the race half waits for RACE-10. No
+    `MaxProgressionMarksARaceFlightOnly`): the single-player half is green on RACE-20 (`2026-12-24_0143`), the race half on RACE-10 (`2026-12-24_0236`). No
     in-game cell presses a comet button: no copy we have shows the page, so the comet tools stay not proven.
 - **Registers:** log tags. The design's 7.12 already has the out-of-reach list (S9's report).
 - **Size:** S-M. **Depends on:** R3E-08, R3E-15 (S9 is done). **PC:** yes. **Risk:** low.
