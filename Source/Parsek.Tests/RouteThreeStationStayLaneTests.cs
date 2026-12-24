@@ -102,7 +102,7 @@ namespace Parsek.Tests
             public bool RouteHasValidSourcesInErs(Route route) => true;
         }
 
-        private static F.Loaded LoadLane()
+        internal static F.Loaded LoadLane()
         {
             string dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), Fixture);
             Assert.True(Directory.Exists(dir), "fixture missing: " + dir);
