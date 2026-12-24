@@ -45,6 +45,8 @@ namespace Parsek.Tests.LoopRules
             S5Real = "step 5.2", S6 = "step 6", S7 = "step 7";
         // Entries of docs/dev/todo-and-known-bugs.md.
         private const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
+        // A flight that is in space before it meets Station A, and one that goes on from a Station B timed alone.
+        private const string LoopStations = "LOOPS-FOLLOW-STATIONS";
         // Found here, in no list yet. A ship is drawn beside a live station as long as it was recorded beside it, and then on
         // its own recorded path, with a step of as far as the station is from its recorded place: only an approach is blended.
         private const string Leaving = Unfiled + "leaving a station ends in a step";
@@ -65,14 +67,28 @@ namespace Parsek.Tests.LoopRules
             },
         };
 
+        /// <summary>A loop that starts at Station A's undock: the player took that station's own row out of it.</summary>
+        private static MatrixRow FromStation(string situation, string fixture, string stationHead) => new MatrixRow
+        {
+            Situation = situation, Mode = Loop, Name = fixture + " from Station A",
+            Load = w =>
+            {
+                LoopFlight f = LoopFlight.Fixture(w, fixture);
+                MissionVesselRow station = MissionVesselRowBuilder.Build(
+                    MissionCompositionBuilder.Build(MissionStructureBuilder.Build(f.Tree)))
+                    .Single(r => r.OwnerHeadId.StartsWith(stationHead, StringComparison.Ordinal));
+                return f.Loop(m => MissionVesselRowBuilder.ApplyVesselInclusion(station, false, m.ExcludedIntervalKeys));
+            },
+        };
+
         private static readonly MatrixRow[] Rows =
         {
-            Row(Situations.GroundToStation, Loop, "depot-route-recorded").Gap(S2, Dock),
+            Row(Situations.GroundToStation, Loop, "depot-route-recorded").Gap(S5Ground, Dock),
             Row(Situations.GroundToStation, Loop, "bdock-recorded").Gap(S5Ground, Dock),
-            Row(Situations.GroundToStation, Loop, "station-direct-recorded").Gap(S2, Dock, Jump),
-            Row(Situations.GroundToStation, Loop, "station-phasing-recorded").Gap(S2, Dock, Jump),
-            Row(Situations.GroundToStation, Loop, "station-stay-recorded").Gap(S2, Dock, Jump),
-            Row(Situations.GroundToStation, Loop, "station-trio-recorded").Gap(S2, Dock, Jump),
+            Row(Situations.GroundToStation, Loop, "station-direct-recorded").Gap(LoopStations, Dock, Jump),
+            Row(Situations.GroundToStation, Loop, "station-phasing-recorded").Gap(LoopStations, Dock, Jump),
+            Row(Situations.GroundToStation, Loop, "station-stay-recorded").Gap(LoopStations, Dock, Jump),
+            Row(Situations.GroundToStation, Loop, "station-trio-recorded").Gap(LoopStations, Dock, Jump),
             Row(Situations.GroundToStation, Loop, "rover-route-recorded").Gap(S7, Wait),
             Row(Situations.GroundToStation, Loop, "rover-relay-recorded").Gap(S7, Wait),
             Row(Situations.GroundToStation, Loop, "rover-relay-c-recorded", "88c012a6").Gap(S7, Wait),
@@ -83,6 +99,9 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Route, "rover-route-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "rover-relay-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "rover-relay-c-recorded").Meets(),
+            FromStation(Situations.StationToStation, "station-direct-recorded", "e6c11e6c").Gap(Leaving, Jump),
+            FromStation(Situations.StationToStation, "station-phasing-recorded", "4c24a4fd").Meets(),
+            FromStation(Situations.NextStation, "station-trio-recorded", "677db2f6").Gap(LoopStations, Dock, Jump),
             Row(Situations.StationToStation, Route, "station-direct-recorded").Gap(Leaving, Jump),
             Row(Situations.StationToStation, Route, "station-phasing-recorded").Meets(),
             Row(Situations.StationToStation, Route, "bdock-origin-redock-recorded").Meets(),

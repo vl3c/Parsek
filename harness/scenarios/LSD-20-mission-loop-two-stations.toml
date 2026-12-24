@@ -18,8 +18,8 @@ tier = "operator"
 #   1. LoadGame focused on Station B, so the dock is next to the player.
 #   2. The Missions tab's include click on Station A's own row (head e6c11e6c): the mission then
 #      starts at the undock. With that row in, it starts in space and no station times its start.
-#   3. The loop on with an interval of 20000 s. A shorter one than the flight (6305 s) keeps its
-#      copies side by side and today's timing.
+#   3. The loop on with an interval of 20000 s. The interval nobody set would do too; one the
+#      player set shorter than the flight (6305 s) asks for copies and keeps the old timing.
 #   4. StartLoopPlayback to the first launch, then 50x to launch + 1120 and 10x to launch + 1650.
 #
 # THE NUMBERS, computed from the fixture by

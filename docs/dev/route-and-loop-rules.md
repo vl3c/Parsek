@@ -279,7 +279,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits until A and B line up as in the flight, then flies it from the real A to the real B (2026-12-24, no lane flown yet). When they line up less than once a Kerbin year, or A is gone or moved, only B is timed; with B gone or moved the loop stops. Only for a loop that starts at A and whose interval is at least as long as its flight: a shorter one, also the interval nobody set, keeps its copies side by side and is timed as before (no station when both come from other missions). | Leaves the real A, then circles until B is in place. At most 2% extra speed. |
+| **Today** | Waits until A and B line up as in the flight, then flies it from the real A to the real B (2026-12-24, no lane flown yet). When they line up less than once a Kerbin year, or A is gone or moved, only B is timed; with B gone or moved the loop stops. Only for a loop that starts at A's undock. An interval the player set shorter than the flight asks for ships side by side: such a loop is timed as before (no station when both come from other missions). After its undock from B the ship is drawn again. | Leaves the real A, then circles until B is in place. At most 2% extra speed. |
 | **Decided** | Wait until A and B line up as in the flight, then turn the flown path. The ship leaves the real A and docks at the real B, no circling. When they never line up (tilted or almost equal orbits) only B is timed, as today (12-23 19:15). | Circle until B is in place, up to 2% extra fuel, for every such route (12-23 11:31). Built. |
 | **Open** | When they never line up within 20 years (about 1 pair in 2,000, or heights within 5 m of each other): proposed is the closest launch of those years with the real A, as line 4 of "Rare alignments" says for every trip. The cell above says only B is timed. | Station A without a tank to pay the extra fuel: proposed, the ship flies and A gives nothing, as built. |
 | **Open** | | Turn the whole path and wait docked where that docks sooner than circling (examples 10, 11, 26 and 27: 1.4 instead of 1.9 hours, 2.8 for 3.0, 1.6 for 2.8, 3.5 for 5.2, for less fuel). Follows from line 1 of "Where a wait goes". |
@@ -288,7 +288,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Once A and B are waited for (rule 3): whole laps docked at B, and of the coast after it, until C is in place, then docks with the real C (2026-12-24, no lane flown yet). As recorded when no wait brings C, when C is gone or moved, when the ship docks elsewhere before C, and when it goes back to A. | Waits docked, or circles, until the next station is in place. |
+| **Today** | Once A and B are waited for (rule 3; not when only B is timed): whole laps docked at B, and of the coast after it, until C is in place, then docks with the real C (2026-12-24, no lane flown yet). As recorded when no wait brings C, when C is gone or moved, when the ship docks elsewhere before C, and when it goes back to A. | Waits docked, or circles, until the next station is in place. |
 | **Decided** | Same as routes, without circling (12-23 21:04). Built, except a flight that comes back to A after C. | Waits docked at B until C is in place (12-20 14:43). |
 
 ## 5. `orbit-to-landing`: from an orbit to a landing on the same body

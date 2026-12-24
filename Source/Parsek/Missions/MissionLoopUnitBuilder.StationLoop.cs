@@ -9,9 +9,9 @@ namespace Parsek
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>Whether an interval nobody set (10 s, or Auto's 30 s: shorter than any flight) asks for
-        /// copies side by side like one the player set. While true such a loop keeps the timing it has, so
-        /// only a loop with an interval at least as long as its flight is timed by both stations.</summary>
-        internal static readonly bool UntouchedIntervalAsksForCopies = true;
+        /// copies side by side like one the player set. It does not (the planner's choice, the owner may
+        /// change it): such a loop flies one ship after the other, timed by its stations.</summary>
+        internal static readonly bool UntouchedIntervalAsksForCopies = false;
 
         /// <summary>True when <paramref name="mission"/>, repeated every
         /// <paramref name="overlapCadenceSeconds"/>, flies copies of itself side by side. Pure.</summary>

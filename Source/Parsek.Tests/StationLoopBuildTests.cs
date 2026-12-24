@@ -184,6 +184,19 @@ namespace Parsek.Tests
             Assert.Contains("method=both-stations refused=[]", PlanLine());
         }
 
+        // A loop the player only switched on flies one ship after the other between its real stations.
+        [Theory]
+        [InlineData(LoopTimeUnit.Sec, 10.0)]
+        [InlineData(LoopTimeUnit.Auto, 0.0)]
+        public void AnIntervalNobodySet_IsTimedByBothStations(LoopTimeUnit unit, double interval)
+        {
+            F.Loaded f = Flight();
+            Mission m = Loop(f, interval);
+            m.LoopTimeUnit = unit;
+            Assert.Single(Build(f, m).UnitsByOwner);
+            Assert.Contains("method=both-stations refused=[]", PlanLine());
+        }
+
         // An interval nobody set is shorter than any flight. Whether that asks for copies is one constant.
         [Theory]
         [InlineData(LoopTimeUnit.Sec, 10.0, 10.0, true, false)]
@@ -432,8 +445,8 @@ namespace Parsek.Tests
                 Assert.Equal(new[] { "1133.18", "1153.18", "1629.82" }, new[] { plan.MeetingUT, plan.HandOverEndUT, plan.DockUT }
                     .Select(ut => (ut - unit.SpanStartUT).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)));
             }
-            // The interval nobody set: copies side by side, and no station times them.
-            Build(f, Lane(10.0, 7360.0));
+            // An interval the player set shorter than the flight: copies side by side, and no station times them.
+            Build(f, Lane(60.0, 7360.0));
             Assert.Contains("method=none refused=[both-stations: copies-overlap; ", PlanLine());
         }
 

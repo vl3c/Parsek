@@ -262,7 +262,7 @@ Not released yet.
 ### Missions and Re-Fly
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
-  or, with an interval as long as its flight, from another station. (LOOPS-FOLLOW-STATIONS)
+  or from another one that lines up at least once a year. (LOOPS-FOLLOW-STATIONS)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
   not the lost one: no long wait, no second launch. (LOOP-TIMED-FROM-REPLACED-ATTEMPT)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
