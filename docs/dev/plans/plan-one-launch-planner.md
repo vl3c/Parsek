@@ -258,9 +258,11 @@ the `Mission trip:` log line until step 2 widens `TripTiming.UsesTripStations`, 
   destination lock, the start station's reading, the return dock, the next station, the departure
   turn and the log line.
 - A route also hands over the trip it knows from its cargo (`Mission.KnownTrip`, built by
-  `RouteBackingMission.KnownTripFor`). It is used only when no trip was read or the read one has a
-  problem. When both are clean and differ the read trip wins, and the log line says
-  `route=differs: ...` at Info.
+  `RouteBackingMission.KnownTripFor`). It is used when no trip was read, when the read one has a
+  problem, and when the read one leaves its start station or first docks at its destination at another
+  time than the route knows (`MissionTrip.OtherVisitThan`; the log line says `route=used: ...`). So a
+  route stays timed to the station it delivers to. Any other difference (a return dock, a later
+  station) leaves the read trip in charge, and the log line says `route=differs: ...`. Both at Info.
 - The route's trip does give one thing to the read one: the pid and guid of a station at the same
   undock or dock (`MissionTrip.WithIdentitiesOf`). The reader names a station as it was first met; when
   an undock gave it a new identity only the route's still finds the live vessel.
@@ -282,7 +284,8 @@ Known limits:
   began on the ground, and a problem otherwise.
 - A stop without a Dock branch point (an old recording, or a claw) is no stop.
 - The trip stops at every station the ship docks with, a route's only where cargo moved. A route
-  flight that first visits a third station without cargo is timed to that station.
+  flight that first visits a third station without cargo keeps the route's own stations, so that first
+  visit is not timed.
 - A dock between two ships the mission itself launched is no stop, also when the player thinks of
   one of them as a station.
 

@@ -258,6 +258,26 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The visit that times a launch and is not the same in <paramref name="known"/> (null for a
+        /// route that knows none): the undock from the start station or the first dock at the
+        /// destination, compared by when it was, since a station may have a new identity. Null when
+        /// both agree.
+        /// </summary>
+        internal string OtherVisitThan(MissionTrip known)
+        {
+            StationLockFocus start = known?.StartFocus ?? StationLockFocus.None;
+            if (!SameVisit(StartFocus, start))
+                return "start " + Describe(start);
+            StationLockFocus destination = known?.DestinationFocus ?? StationLockFocus.None;
+            return SameVisit(DestinationFocus, destination) ? null : "destination " + Describe(destination);
+        }
+
+        private static bool SameVisit(in StationLockFocus a, in StationLockFocus b)
+        {
+            return a.IsSet == b.IsSet && (!a.IsSet || SameUT(a.DockUT, b.DockUT));
+        }
+
+        /// <summary>
         /// How this trip differs from the stations a supply route knows (<paramref name="known"/>,
         /// null for none), null when they agree. A route knows its stops from the cargo it moved, a
         /// trip from the recorded docks alone. The next station is compared only when the route

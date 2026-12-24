@@ -598,9 +598,9 @@ namespace Parsek.Tests
             Assert.Null(verdict);
             Assert.EndsWith("route=same", TripTiming.FormatLine(route, trip, out _));
             route.KnownTrip.Stops[0].DockUT = 150;
-            Assert.EndsWith("route=differs: destination route=200@150.00", TripTiming.FormatLine(route, trip, out _));
+            Assert.EndsWith("route=used: destination route=200@150.00", TripTiming.FormatLine(route, trip, out _));
             route.KnownTrip = null;
-            Assert.EndsWith("route=differs: destination route=none", TripTiming.FormatLine(route, trip, out _));
+            Assert.EndsWith("route=used: destination route=none", TripTiming.FormatLine(route, trip, out _));
             Assert.EndsWith(" none", TripTiming.FormatLine(loop, null, out _));
             Assert.EndsWith(" none route=used", TripTiming.FormatLine(route, null, out _));
             trip.Problem = MissionTripReader.ProblemUndockSides;

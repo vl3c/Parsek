@@ -23,14 +23,17 @@ namespace Parsek
         /// <summary>
         /// The trip whose stations time the launches of <paramref name="mission"/>, null for none:
         /// <paramref name="read"/>, or the known trip when the recording could not be read
-        /// (<see cref="MissionTrip.Problem"/>). A station keeps the identity the route follows it by
+        /// (<see cref="MissionTrip.Problem"/>) or does not show the route's own start or destination
+        /// (<see cref="MissionTrip.OtherVisitThan"/>): a route goes where it delivers, and a dock
+        /// without cargo or without a Dock branch point must not move its timing. A station keeps the identity the route follows it by
         /// (<see cref="MissionTrip.WithIdentitiesOf"/>). Pure.
         /// </summary>
         internal static MissionTrip Deciding(Mission mission, MissionTrip read)
         {
             if (!UsesTripStations(mission))
                 return null;
-            return IsReadable(read) ? read.WithIdentitiesOf(mission.KnownTrip) : mission.KnownTrip;
+            return IsReadable(read) && read.OtherVisitThan(mission.KnownTrip) == null
+                ? read.WithIdentitiesOf(mission.KnownTrip) : mission.KnownTrip;
         }
 
         /// <summary>
@@ -68,8 +71,9 @@ namespace Parsek
         }
 
         /// <summary><c>Mission trip: ...</c>, and for a route <c>route=same</c>,
-        /// <c>route=differs: ...</c> (the read trip is used) or <c>route=used</c> (its own stations
-        /// are, the recording could not be read). <paramref name="verdict"/> is what follows
+        /// <c>route=differs: ...</c> (the read trip is used), <c>route=used</c> (its own stations
+        /// are, the recording could not be read) or <c>route=used: ...</c> (they are, the recording
+        /// shows another start or destination). <paramref name="verdict"/> is what follows
         /// <c>route=</c>, null for a looped mission. Pure.</summary>
         internal static string FormatLine(Mission mission, MissionTrip read, out string verdict)
         {
@@ -77,10 +81,19 @@ namespace Parsek
             string line = $"Mission trip: mission='{mission.Name}' tree={mission.TreeId} " + (read?.ToString() ?? "none");
             if (!UsesTripStations(mission))
                 return line;
-            string difference = IsReadable(read)
-                ? read.DifferenceFrom(mission.KnownTrip, mission.RouteWaitsForNextStation) : null;
-            verdict = !IsReadable(read) ? "used" : difference == null ? "same" : "differs: " + difference;
+            verdict = VerdictOf(mission, read);
             return line + " route=" + verdict;
+        }
+
+        private static string VerdictOf(Mission mission, MissionTrip read)
+        {
+            if (!IsReadable(read))
+                return "used";
+            string visit = read.OtherVisitThan(mission.KnownTrip);
+            if (visit != null)
+                return "used: " + visit;
+            string difference = read.DifferenceFrom(mission.KnownTrip, mission.RouteWaitsForNextStation);
+            return difference == null ? "same" : "differs: " + difference;
         }
 
         private static bool IsReadable(MissionTrip read) => read != null && read.Problem == null;

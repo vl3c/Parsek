@@ -53,7 +53,7 @@ namespace Parsek.Tests
         [Fact]
         public void Deciding_TheReadTrip_ElseTheKnownOne_AndNoneForALoop()
         {
-            MissionTrip known = T.Trip(1u, 100.0, (2u, 200.0)), read = T.Trip(1u, 100.0, (3u, 150.0), (2u, 200.0));
+            MissionTrip known = T.Trip(1u, 100.0, (2u, 200.0)), read = T.Trip(1u, 100.0, (2u, 200.0), (3u, 250.0));
             var route = new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, "t", "Route") { KnownTrip = known };
 
             Assert.Same(read, TripTiming.Deciding(route, read));
@@ -66,6 +66,35 @@ namespace Parsek.Tests
             Assert.Null(TripTiming.Deciding(null, known));
         }
 
+        // catches: a launch timed to a station the route does not deliver to, or to none: a first
+        // dock without cargo, a destination without a Dock branch point (a claw, an old recording) or
+        // launched in the same flight, a stop in orbit on the way to a delivery on the ground.
+        [Fact]
+        public void Deciding_TheKnownTrip_WhenTheRecordingShowsAnotherStartOrDestination()
+        {
+            MissionTrip known = T.Trip(1u, 100.0, (2u, 200.0));
+            var route = new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, "t", "Route") { KnownTrip = known };
+            void KnownDecides(MissionTrip read, string verdict)
+            {
+                Assert.Same(route.KnownTrip, TripTiming.Deciding(route, read));
+                Assert.EndsWith(" route=used: " + verdict, TripTiming.FormatLine(route, read, out _));
+            }
+
+            KnownDecides(T.Trip(1u, 100.0, (3u, 150.0), (2u, 200.0)), "destination route=2@200.00");
+            KnownDecides(T.Trip(1u, 100.0), "destination route=2@200.00");
+            KnownDecides(T.Trip(0u, double.NaN, (2u, 200.0)), "start route=1@100.00");
+            KnownDecides(T.Trip(1u, 90.0, (2u, 200.0)), "start route=1@100.00");
+            route.KnownTrip = T.Trip(1u, 100.0);
+            KnownDecides(T.Trip(1u, 100.0, (2u, 200.0)), "destination route=none");
+            route.KnownTrip = null;
+            KnownDecides(T.Trip(0u, double.NaN, (2u, 200.0)), "destination route=none");
+            KnownDecides(T.Trip(1u, 100.0), "start route=none");
+
+            // A new identity at the same undock and dock is no other visit.
+            route.KnownTrip = T.Trip(11u, 100.4, (12u, 200.4));
+            Assert.Equal(12u, TripTiming.Deciding(route, T.Trip(1u, 100.0, (2u, 200.0))).DestinationFocus.StationPid);
+        }
+
         // catches: the two trips merged, or the cargo's stations preferred, where both can be read.
         [Fact]
         public void BothReadable_ButDifferent_TheReadTripTimesTheRoute_AndTheLogSaysSo()
@@ -76,10 +105,11 @@ namespace Parsek.Tests
             Assert.Contains(lines, l => l.Contains("[VERBOSE][Mission] Mission trip:") && l.EndsWith("route=same"));
             Reset();
 
-            mission.KnownTrip = T.Trip(F.StationAPid, 471.57, (NewPid, 800.0));
+            double dockUT = mission.KnownTrip.DestinationFocus.DockUT;
+            mission.KnownTrip = T.Trip(F.StationAPid, 471.57, (F.StationBPid, dockUT), (F.StationAPid, 800.0));
             Assert.Equal(expected, T.Describe(Unit(f, mission)));
             Assert.Contains(lines, l => l.Contains("[INFO][Mission] Mission trip:")
-                && l.EndsWith("route=differs: destination route=4242@800.00"));
+                && l.EndsWith("route=differs: return dock route=800.00"));
         }
 
         // catches: a route that loses its start station when that station has a new pid and guid after
