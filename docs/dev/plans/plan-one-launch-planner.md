@@ -218,12 +218,12 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
     their own, so there each launch takes a turn of the recorded way in that has both the moon and the
     landing place in place. The second half is a reading of the Moho rule, not the owner's words. Built
     2026-12-24 for all of them.
-12. A flight that circled round the other planet before it went on to its moon waits there for the moon
+12. A landing from a level orbit: within one lap, on the first pass over the landing place (owner,
+    2026-12-23 23:15Z), instead of laps for up to 56 days at Moho. Tilted orbits: see the rules file.
+13. A flight that circled round the other planet before it went on to its moon waits there for the moon
     (owner, 2026-12-24 10:57 and 2026-12-23 20:36). Built 2026-12-24 for the moon alone
     (`Missions/OrbitWaitArrivalAim.cs`, lane LP-16). Open: the same with a station round that moon or a
     ground that turns by itself, which needs a second wait at the moon; a tilted orbit keeps arriving later.
-12. A landing from a level orbit: within one lap, on the first pass over the landing place (owner,
-    2026-12-23 23:15Z), instead of laps for up to 56 days at Moho. Tilted orbits: see the rules file.
 
 Items 9 and 10 were decided on 2026-12-23 (21:33Z "sounds good", 21:49Z "35-38 look good"), with the two
 cases added to step 6 below: examples 35 to 38 of the simulator, for loops and routes alike.
