@@ -4315,7 +4315,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # both recorders hand it, joins: 549.
         # What several ships of one mission let a launch change (LapsBesideOtherShips), which reads the
         # recordings, joins: 550.
-        # The times a flight past several planets can take (TourGrid, taken out of TourSearch) join: 551.
+        # The launches to a station round a moon (MoonMeeting, a grid of the schedule like MoonTurn) join: 551.
+        # The times a flight past several planets can take (TourGrid, taken out of TourSearch) join: 552.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
@@ -4621,12 +4622,12 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (529 -> 493, 493 -> 457, 457 -> 434, 434 -> 416). The three launch types of step 4 go with
         # the first cut too (532 -> 493), and so do EarlierLoopRun and UnitTiming (534 -> 493)
         # and StationLegOn (538 -> 493),
-        # and the nine tour types (547 -> 493).
+        # and the nine tour types (547 -> 493), and MoonMeeting (548 -> 493).
         # LapsBesideOtherShips and TourGrid go with the first cut too; RouteIntervalSwitch stays after all four (549 -> 494, 494 -> 458, 458 -> 435, 435 -> 417).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 551)
-        # UndockStationHalf stays after all four (551 -> 495, 495 -> 459, 459 -> 436, 436 -> 418).
+        self.assertEqual(first["sizeBefore"], 552)
+        # UndockStationHalf stays after all four (552 -> 495, 495 -> 459, 459 -> 436, 436 -> 418).
         self.assertEqual(first["sizeAfter"], 495)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])

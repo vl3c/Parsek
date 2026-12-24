@@ -271,7 +271,8 @@ it (and no other axis may be used: the path would leave its ground). So a hidden
 | Moho, landing directly | 84 and 176 | 10 and 42 |
 
 **What happens to a flight that is already running.** Decided for routes (12-19): while its station is moved, the run holds and no
-route ship is shown. A loop flies on, to a ghost of the station (12-24 11:16). Proposed: a ship under way keeps the plan it left with; when the station is back in
+route ship is shown. A loop flies on, to a ghost of the station (12-24 11:16). Proposed: a ship under way keeps the plan it left with (built for
+loops to a station round a moon: launch time and wait stay, and the ship flies to where the station would have been); when the station is back in
 time, it docks. Proposed too: a station is found by the part that was docked to, also when it hangs on a bigger ship. When a save is loaded with other
 planets, a flight whose bodies are missing or go round something else stops and says why; when only numbers differ, it is planned with the new ones.
 
@@ -419,10 +420,21 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once. To a moon on an oval orbit (Ike) the ship makes one burn on the way. A flight that meets a station waits until the moon is back at its recorded place and the launch site fits. | Same. Station A is not timed. |
-| **Decided** | Same as routes, without circling (12-23 21:04). Built without stations. | Turn the whole path to where the moon is now (12-23 17:08). The 2% rule holds here too (12-23 14:00). Confirmed on the simulator from the ground to a Mun station and a Mun base (examples 3 and 4, 12-23 19:59). Built without stations. |
+| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once. To a moon on an oval orbit (Ike) the ship makes one burn on the way. To a station round the moon: each time that station fits, once per lap of it; the ship waits the rest, less than a lap, in the low orbit it flew first (below). Without such an orbit, on the way back from a moon's station, and from a station round the planet it still waits until the moon is back at its recorded place and the launch site fits. | Same, one ship at a time. Station A is not timed. |
+| **Decided** | Same as routes, without circling (12-23 21:04). Built, stations from the ground included. | Turn the whole path to where the moon is now (12-23 17:08). A low, round orbit may be left at any point of the lap (12-24 10:57). The 2% rule holds here too (12-23 14:00). Confirmed on the simulator from the ground to a Mun station and a Mun base (examples 3 and 4, 12-23 19:59). Built, stations from the ground included. |
 
 For Minmus see `planet-to-tilted-moon`.
+
+**As built, to a station round the moon** (12-24). Launch site, moon and station have to fit at once, and one wait makes them fit: the
+arrival is timed to the station, once per lap of it, and the path is turned to where the moon is then. The launch goes that much
+earlier that the ship leaves its low orbit at the point which the turned path starts from. Until it leaves, everything is drawn over the ground it was flown over;
+after it, everything is turned with the moon. The wait is less than one lap, costs no fuel, and is known before the launch.
+
+- The low orbit has to be flown, round and level: no launch gets an orbit that was not flown.
+- A dropped stage still in orbit goes round with the ship during the wait. One that comes down on the planet after the wait would miss its
+  place, so it is not drawn on a launch that waits. A ship that was left in orbit goes on alone, without a wait.
+- A second ship of the mission that lands on the planet later, or flies on beside the waiting one, keeps the old launches: only the moon back in place fits then.
+- One ship at a time, for loops too: the next launch is the first fitting one after the flight has ended.
 
 ## 7. `moon-to-moon`: between two moons of one planet
 
@@ -554,9 +566,9 @@ degrees per window (1.1 years); it is within 15 degrees every 13 years on averag
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Leaves when the moon stands over the launch site as recorded, for Minmus every 6 hours. The whole flight is turned, and one burn on the way meets the moon where it is. Several ships at once from orbit (Bop, Pol): each lap of the moon, as recorded. A flight that meets a station waits until the moon is back at its recorded place, about 50 days for Minmus. | Same. |
-| **Decided** | Same as routes (12-23 21:04). Built without stations. | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). The plane is changed on the way to Minmus, for at most 41 m/s, not in the low orbit, where it costs 235 m/s (12-23 20:07). The way back from Minmus follows the same rule (12-23 20:07). Built without stations. |
-| **Decided** | Same as routes. | Gilly, Bop and Pol the same way, with one burn on the way: "mid-flight correction burn?" (12-23 21:52). Built without stations. |
+| **Today** | Leaves when the moon stands over the launch site as recorded, for Minmus every 6 hours. The whole flight is turned, and one burn on the way meets the moon where it is. Several ships at once from orbit (Bop, Pol): each lap of the moon, as recorded. To a station round the moon: each time that station fits, with the rest waited out in the low orbit (section 6). On the way back from such a station, and without a low orbit, it still waits until the moon is back at its recorded place, about 50 days for Minmus. | Same. |
+| **Decided** | Same as routes (12-23 21:04). Built, to a station too. | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). The plane is changed on the way to Minmus, for at most 41 m/s, not in the low orbit, where it costs 235 m/s (12-23 20:07). The way back from Minmus follows the same rule (12-23 20:07). Built; the way back without stations. |
+| **Decided** | Same as routes. | Gilly, Bop and Pol the same way, with one burn on the way: "mid-flight correction burn?" (12-23 21:52). Built. |
 
 What that burn costs, on round orbits (page's model): from a low orbit round the planet at most 41 m/s for Minmus, 130 for Pol,
 160 for Gilly and 560 for Bop, and nearly nothing when the moon crosses the level of the ship's orbit on arrival. Straight from

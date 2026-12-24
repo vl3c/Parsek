@@ -161,6 +161,9 @@ namespace Parsek
             internal GameActionType Type;
             internal string Key;
             internal string[] Reasons;
+
+            /// <summary>The query's own input is a mod's correction of the award, not the award.</summary>
+            internal bool Correction;
         }
 
         private static readonly List<Frame> stack = new List<Frame>();
@@ -176,10 +179,36 @@ namespace Parsek
         /// </summary>
         internal static int Open(GameActionType type, string key, params string[] reasons)
         {
-            stack.Add(new Frame { Type = type, Key = key, Reasons = reasons ?? new string[0] });
+            return Push(type, key, false, reasons);
+        }
+
+        /// <summary>
+        /// Opens a scope around a mod's handler that corrects the science award of
+        /// <paramref name="subjectId"/> while stock is paying it: the science that handler adds
+        /// or removes under one of <paramref name="reasons"/> belongs to that award's row.
+        /// </summary>
+        internal static int OpenScienceCorrection(string subjectId, params string[] reasons)
+        {
+            return Push(GameActionType.ScienceEarning, subjectId, true, reasons);
+        }
+
+        /// <summary>True while the innermost scope is a mod's correction of an award it names,
+        /// for a change under <paramref name="reason"/>.</summary>
+        internal static bool IsCorrection(string reason)
+        {
+            if (stack.Count == 0)
+                return false;
+            Frame top = stack[stack.Count - 1];
+            return top.Correction && !string.IsNullOrEmpty(top.Key) && IsExpectedReason(top.Reasons, reason);
+        }
+
+        private static int Push(GameActionType type, string key, bool correction, string[] reasons)
+        {
+            stack.Add(new Frame { Type = type, Key = key, Reasons = reasons ?? new string[0], Correction = correction });
             // Rate-limited per award type: a world record's node can pay on many frames in a row.
             ParsekLog.VerboseRateLimited(Tag, "open-" + type,
-                $"Scope opened: {type} key='{key ?? "(none)"}' reasons=[{string.Join(",", reasons ?? new string[0])}] " +
+                $"Scope opened: {type}{(correction ? " correction" : "")} key='{key ?? "(none)"}' " +
+                $"reasons=[{string.Join(",", reasons ?? new string[0])}] " +
                 $"depth={stack.Count.ToString(CultureInfo.InvariantCulture)}");
             return stack.Count;
         }

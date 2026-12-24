@@ -116,7 +116,8 @@ namespace Parsek
                 return false;
             LoopTurnBack turnBack = ResolveCommittedSampleLoopTurnBack(
                 committedIndex, liveUT, sampleUT, units, circlingMap.Bodies);
-            double turnSeconds = turnBack.CirclingOrbitTurn(circling).Seconds;
+            // A path that turns as a whole has every conic of its list turned by the reader, this one too.
+            double turnSeconds = turnBack.TurnsWithGround ? 0.0 : turnBack.CirclingOrbitTurn(circling).Seconds;
             segments = GetCirclingSegments(
                 rec.RecordingId, FlownOrbits(committedIndex, rec, liveUT, units), CirclingMapSegment(circling, turnSeconds,
                     turnSeconds != 0.0 ? FindBodyByName(circling.Orbit.bodyName) : null));
