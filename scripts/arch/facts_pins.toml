@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-12-23
+# Pinned from Parsek.dll 2026-12-24
 
 [crossTypeStaticWrites]
 bound = 56
@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 395
+bound = 397
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -413,6 +413,8 @@ keys = [
     "Parsek.SplitRuleV4/MeasuredCopy::TryRelativeChangeBounds(float64,bool,float64,bool,float64&,float64&)",
     "Parsek.StartupNotices::TakePending()",
     "Parsek.StationApproachPlanBuilder::FindApproachSection(Parsek.Recording,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow,uint32,string,float64)",
+    "Parsek.StationLadder::TryBuildLoopSchedule(System.Collections.Generic.IReadOnlyList`1<Parsek.PhaseConstraint>,float64,float64,float64,string,string&,Parsek.StationLadderStay,Parsek.StationLadderCoast,System.Collections.Generic.IReadOnlyList`1<Parsek.StationCommittedLaunch>,float64)",
+    "Parsek.StationLineUp::LongestWaitSeconds(float64,float64,float64)",
     "Parsek.StationMeetingPointMath::TryFromDockBranchPoint(Parsek.Recording,float64,System.Func`2<string,System.Nullable`1<Parsek.TrajectoryMath/BoundaryFrame/BodyRotation>>,Parsek.StationMeetingPoint&)",
     "Parsek.StockShadowStart::get_AppliedCount()",
     "Parsek.StockShadowStart::get_Known()",

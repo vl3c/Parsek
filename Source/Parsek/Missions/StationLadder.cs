@@ -178,6 +178,10 @@ namespace Parsek
         public StationOverhead Overhead;
         /// <summary>With no good launch in reach the chain parks and searches on.</summary>
         public bool Parks => MeetsNext || Overhead != null;
+        /// <summary>The launches are counted from the floor alone, with no saved base: the ship waits
+        /// for its first station and flies as recorded to it, however long that takes
+        /// (MissionRelaunchSchedule.LadderLoopChain.cs). Rungs 2 to 4 and the cap are not read.</summary>
+        public bool LoopChain;
         public double CapSeconds;
         /// <summary>Which of several good launches a run takes.</summary>
         public LadderLaunchRule Rule;
@@ -606,14 +610,15 @@ namespace Parsek
 
         /// <summary>
         /// The schedule of a flight from the ground to <paramref name="station"/>: every launch on a
-        /// pass of <paramref name="overhead"/>, spaced and numbered like every other chain. False
+        /// pass of <paramref name="overhead"/>, spaced and numbered like every other chain;
+        /// <paramref name="loopChain"/> counts them as a loop's (<see cref="StationLadderInput.LoopChain"/>). False
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildOverheadSchedule(
             in PhaseConstraint station, StationOverhead overhead, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
-            string tag, double buildUT = double.NaN)
+            string tag, double buildUT = double.NaN, bool loopChain = false)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -631,6 +636,7 @@ namespace Parsek
                 DestinationBiasSeconds = station.LivePhaseBiasSeconds,
                 Strict = new[] { ToStrict(destination, ut0) },
                 Overhead = overhead,
+                LoopChain = loopChain,
                 CapSeconds = WaitCapSeconds,
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
