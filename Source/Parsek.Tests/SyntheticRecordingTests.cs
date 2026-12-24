@@ -11573,6 +11573,32 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Injects the made-up flight that PARSEK_INJECT_PRESET names, <c>forged-NAME</c> or <c>forged-opm-NAME</c>
+        /// (<see cref="LoopRules.ForgedSave"/>): one preset family, so a new entry in the flight lists needs no code here.
+        /// The host save's clock is moved past the flight's end.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("forged-fixture")]
+        public void InjectForgedFlight()
+        {
+            string preset = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_PRESET");
+            Assert.False(string.IsNullOrEmpty(preset), "PARSEK_INJECT_PRESET names the flight, as in forged-polta-priax");
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE") ?? "1.sfs";
+            string kspRoot = ResolveKspRoot(), saveDir = Path.Combine(kspRoot, "saves",
+                System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME") ?? "forged-fixture");
+            string cleanEnv = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_CLEAN_START");
+            bool cleanStart = cleanEnv == null || IsTruthy(cleanEnv);
+            string[] targets = { "persistent.sfs", targetSave };
+            if (!new ScenarioWriter().TryPurgeRecordingSidecarsForInject(cleanStart ? saveDir : null,
+                    Path.Combine(kspRoot, "KSP.log"), out string refusalMessage))
+                throw new Xunit.Sdk.SkipException(refusalMessage);
+            if (cleanStart)
+                foreach (string file in targets.Select(t => Path.Combine(saveDir, t)).Where(File.Exists))
+                    CleanSaveStart(file);
+            LoopRules.ForgedSave.Inject(preset, saveDir, targets);
+        }
+
+        /// <summary>
         /// The shared body of the two single-subject presets above: the env contract, the
         /// guarded purge, an optional clean start, the save-clock read, and the inject into
         /// both <c>persistent.sfs</c> and the target save with a per-preset content probe.

@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using Parsek.Tests.Generators;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// Puts a forged flight in a save the game can load: the injection preset family <c>forged-NAME</c>
+    /// (<see cref="ForgedFlights"/>, the stock system) and <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
+    /// <c>modded-planets</c> install). A new flight in either list is a preset by its name alone.
+    ///
+    /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
+    /// its clock is set past the flight's end; and every station the flight docks with stands in FLIGHTSTATE with the pid,
+    /// the launch guid, the root part and the orbit the flight has it on. The host's own vessels stay.</para>
+    /// </summary>
+    internal static class ForgedSave
+    {
+        internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-";
+        private const double SecondsAfterTheEnd = 100.0;
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+
+        // Three stock parts a committed save holds as the game wrote them: an X200-16 tank as root, a docking port, a probe core.
+        private const string StationDonorSave = "duna-second-station", StationDonor = "Duna Station II";
+        // Modules of that save's other mods.
+        private static readonly string[] ForeignModules = { "KOSNameTag", "MechJebCore" };
+
+        internal static bool IsOuterPlanets(string preset) => preset.StartsWith(OuterPlanetsPrefix, StringComparison.Ordinal);
+
+        internal static LoopWorld World(string preset) => IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
+
+        /// <summary>Forges the flight a preset names, in the world given.</summary>
+        internal static ForgedFlight Flight(string preset, LoopWorld world)
+        {
+            if (IsOuterPlanets(preset))
+                return OuterPlanetsFlights.Make(world, preset.Substring(OuterPlanetsPrefix.Length));
+            if (preset.StartsWith(Prefix, StringComparison.Ordinal))
+                return ForgedFlights.Make(world, preset.Substring(Prefix.Length));
+            throw new ArgumentException("not a forged preset: " + preset);
+        }
+
+        /// <summary>The id of the preset's tree, without making the flight.</summary>
+        internal static string TreeId(string preset) => ForgeIds.TreeId(ForgedFlights.FromUT, (IsOuterPlanets(preset)
+            ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());
+
+        /// <summary>The save's clock: whole seconds, so it is the same on every machine.</summary>
+        internal static double ClockUT(ForgedFlight f) => Math.Ceiling(f.EndUT) + SecondsAfterTheEnd;
+
+        /// <summary>Writes the flight into <paramref name="saveDir"/>: the sidecars once, the tree, the mission, the stations and
+        /// the clock into each of <paramref name="files"/> that exists.</summary>
+        internal static void Inject(string preset, string saveDir, params string[] files)
+        {
+            LoopFlight.ResetProduct();
+            using (LoopWorld world = World(preset))
+            {
+                ForgedFlight f = Flight(preset, world);
+                if (IsOuterPlanets(preset) && f.Stations.Any(s => s.Body == "Eeloo"))
+                    throw new NotSupportedException("a live station at Eeloo, whose number the mod may change");
+                WriteSidecars(f, Path.Combine(saveDir, "Parsek", "Recordings"));
+                var tree = new ConfigNode("RECORDING_TREE");
+                f.Tree.Save(tree);
+                Mission entry = f.AsLoopMission();
+                entry.LoopPlayback = false;
+                entry.LoopAnchorUT = entry.LoopTrueWindowsFromUT = double.NaN;
+                var mission = new ConfigNode("MISSION");
+                entry.Save(mission);
+                ScenarioWriter writer = new ScenarioWriter().AddTree(tree).AddScenarioNode("MISSION", mission);
+                foreach (string file in files.Select(n => Path.Combine(saveDir, n)).Where(File.Exists))
+                    File.WriteAllText(file, SetStage(writer.InjectIntoSave(File.ReadAllText(file)), f, ClockUT(f)));
+            }
+            LoopFlight.ResetProduct();
+        }
+
+        /// <summary>Injects the flight into a copy of a host save in a new folder outside the repo, and gives the folder.</summary>
+        internal static string InjectIntoCopy(string preset, string host)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "parsek-forged-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            File.Copy(Path.Combine(host, "persistent.sfs"), Path.Combine(dir, "persistent.sfs"));
+            Inject(preset, dir, "persistent.sfs");
+            return dir;
+        }
+
+        private static void WriteSidecars(ForgedFlight f, string dir)
+        {
+            Directory.CreateDirectory(dir);
+            foreach (Recording r in f.Committed)
+            {
+                // A ghost to look at. No vessel snapshot: the game puts no real ship at the end of a flight nobody flew.
+                bool station = f.Stations.Any(s => s.Pid == r.VesselPersistentId);
+                r.GhostVisualSnapshot = station ? StationVessel(f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
+                    : VesselSnapshotBuilder.FlatProbeLander(r.VesselName, r.VesselPersistentId).WithLaunchGuid(r.RecordedVesselGuid).Build();
+                r.GhostSnapshotMode = RecordingSidecarStore.DetermineGhostSnapshotMode(r);
+                r.FilesDirty = true;
+                string at = Path.Combine(dir, r.RecordingId);
+                if (!RecordingSidecarStore.SaveRecordingFilesToPathsForTesting(r, at + ".prec", at + "_vessel.craft", at + "_ghost.craft", incrementEpoch: false))
+                    throw new InvalidOperationException("no sidecars written for " + r.RecordingId);
+            }
+        }
+
+        // ------------------------------------------------------------------ FLIGHTSTATE
+
+        private static string SetStage(string save, ForgedFlight f, double clock)
+        {
+            string eol = save.Contains("\r\n") ? "\r\n" : "\n";
+            int state = save.IndexOf("\tFLIGHTSTATE", StringComparison.Ordinal);
+            Match ut = new Regex(@"(?m)^\t\tUT = [^\r\n]*").Match(save, state);
+            if (state < 0 || !ut.Success) throw new InvalidOperationException("the host save has no clock");
+            double was = double.Parse(ut.Value.Substring(ut.Value.IndexOf('=') + 1), IC);
+            if (was > f.StartUT) throw new InvalidOperationException("the host save's clock is past the flight's start");
+            save = save.Remove(ut.Index, ut.Length).Insert(ut.Index, "\t\tUT = " + clock.ToString("R", IC));
+            int last = save.LastIndexOf(eol + "\t\tVESSEL" + eol, StringComparison.Ordinal);
+            if (last < state) throw new InvalidOperationException("the host save has no vessel to stand on");
+            string close = eol + "\t\t}" + eol;
+            int end = save.IndexOf(close, last, StringComparison.Ordinal) + close.Length;
+            var nodes = new StringBuilder();
+            foreach (ForgedStation s in f.Stations)
+                ScenarioWriter.WriteNode(nodes, StationVessel(s, clock), "VESSEL", 2);
+            return save.Insert(end, nodes.ToString().Replace("\r\n", "\n").Replace("\n", eol));
+        }
+
+        /// <summary>The station as a vessel on rails: the parts of <see cref="StationDonor"/>, the flight's own ids, on the
+        /// flight's orbit told at <paramref name="ut"/>.</summary>
+        private static ConfigNode StationVessel(ForgedStation s, double ut)
+        {
+            ConfigNode v = FixtureCorpus.LoadTextNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), StationDonorSave, "persistent.sfs"))
+                .GetNode("GAME").GetNode("FLIGHTSTATE").GetNodes("VESSEL").Single(n => n.GetValue("name") == StationDonor);
+            OrbitSegment o = s.Conic.ToSegment(s.Body, ut, ut);
+            v.SetValue("pid", s.LaunchGuid);
+            v.SetValue("persistentId", s.Pid.ToString(IC));
+            v.SetValue("name", "Forged Station " + s.Name);
+            v.SetValue("lct", ut.ToString("R", IC));
+            v.SetValue("lastUT", ut.ToString("R", IC));
+            v.SetValue("ref", (s.Pid + 1u).ToString(IC));
+            ConfigNode orbit = v.GetNode("ORBIT");
+            orbit.SetValue("SMA", o.semiMajorAxis.ToString("R", IC));
+            orbit.SetValue("ECC", o.eccentricity.ToString("R", IC));
+            orbit.SetValue("INC", o.inclination.ToString("R", IC));
+            orbit.SetValue("LPE", o.argumentOfPeriapsis.ToString("R", IC));
+            orbit.SetValue("LAN", o.longitudeOfAscendingNode.ToString("R", IC));
+            orbit.SetValue("MNA", o.meanAnomalyAtEpoch.ToString("R", IC));
+            orbit.SetValue("EPH", o.epoch.ToString("R", IC));
+            orbit.SetValue("REF", BodyIndex(s.Body).ToString(IC));
+            uint k = 0;
+            foreach (ConfigNode part in v.GetNodes("PART"))
+            {
+                // ForgeWriter names the root by flight id pid + 1 and the parts by persistent id from pid + 100.
+                part.SetValue("uid", (s.Pid + 1u + k).ToString(IC));
+                part.SetValue("cid", (s.Pid + 500u + k).ToString(IC));
+                part.SetValue("mid", (s.Pid + 900u).ToString(IC));
+                part.SetValue("launchID", (s.Pid % 1000000u / 1000u).ToString(IC));
+                part.SetValue("persistentId", (s.Pid + 100u + k).ToString(IC));
+                List<ConfigNode> keep = part.GetNodes("MODULE").Where(m => !ForeignModules.Contains(m.GetValue("name"))).ToList();
+                part.RemoveNodes("MODULE");
+                foreach (ConfigNode m in keep) part.AddNode(m);
+                k++;
+            }
+            return v;
+        }
+
+        private static int BodyIndex(string body)
+        {
+            for (int i = 0; i < 17; i++)
+                if (SplitRuleV4.BodyNameOfIndex(i) == body) return i;
+            throw new NotSupportedException("a live station at " + body + ": a save names a body by its number in the game, and no config of "
+                + "Outer Planets Mod writes the numbers of its own bodies");
+        }
+    }
+}

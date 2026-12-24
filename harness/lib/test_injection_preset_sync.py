@@ -77,3 +77,51 @@ class InjectionPresetSyncTests(unittest.TestCase):
                 source, r"public void %s\(\)" % re.escape(fact),
                 "preset %r maps to xUnit fact %r which does not exist in "
                 "SyntheticRecordingTests.cs" % (preset, fact))
+
+
+class ForgedPresetFamilyTests(unittest.TestCase):
+    """`forged-<flight>`: no table row per flight, so the name itself is checked on every surface."""
+
+    def _flights(self, source):
+        text = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", source))
+        return set(re.findall(r"(?m)^\s+Add\(\"([a-z0-9-]+)\"", text))
+
+    def test_every_forged_lane_names_a_flight_of_its_install(self):
+        stock, packed = self._flights("ForgedFlights.cs"), self._flights("OuterPlanetsFlights.cs")
+        self.assertTrue(stock and packed)
+        self.assertFalse([n for n in stock if n.startswith("opm-")],
+                         "a stock flight named opm-... cannot be told from an Outer Planets one")
+        lanes = 0
+        folder = os.path.join(_HARNESS, "scenarios")
+        for name in sorted(os.listdir(folder)):
+            text = _read(os.path.join(folder, name)) if name.endswith(".toml") else ""
+            m = re.search(r"(?m)^injectedRecordings\s*=\s*\"(forged-[^\"]*)\"", text)
+            if not m:
+                continue
+            lanes += 1
+            preset = m.group(1)
+            self.assertTrue(hlib.is_forged_preset(preset), preset)
+            opm = preset.startswith("forged-opm-")
+            self.assertIn(preset[len("forged-opm-" if opm else "forged-"):], packed if opm else stock, name)
+            self.assertEqual(opm, 'instanceProfile = "modded-planets"' in text, name)
+        self.assertGreater(lanes, 0)
+
+    def test_the_family_is_known_on_every_surface(self):
+        self.assertTrue(hlib.is_forged_preset("forged-kerbin-orbit"))
+        for bad in ("forged-", "forged", "forged-Kerbin", "forged-a b", "none", None):
+            self.assertFalse(hlib.is_forged_preset(bad), bad)
+        self.assertIn("inj in INJECTION_PRESETS or hlib.is_forged_preset(inj)",
+                      _read(os.path.join(_HARNESS, "run.py")))
+        ps1 = _read(os.path.join(_REPO, "scripts", "inject-recordings.ps1"))
+        self.assertIn("$isForged = $Preset -cmatch '^forged-[a-z0-9-]+$'", ps1)
+        self.assertIn('$injectFilter = "InjectForgedFlight"', ps1)
+        self.assertIn("$env:PARSEK_INJECT_PRESET = $Preset", ps1)
+        source = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "SyntheticRecordingTests.cs"))
+        self.assertIn("public void InjectForgedFlight()", source)
+        self.assertIn('GetEnvironmentVariable("PARSEK_INJECT_PRESET")', source)
+        self.assertIn('TreeName = "Forged ship"',
+                      _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "ForgeWriter.cs")))
+
+
+if __name__ == "__main__":
+    unittest.main()

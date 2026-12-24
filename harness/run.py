@@ -241,6 +241,8 @@ RP_SIDECAR_BY_PRESET = {
     "outer-planets": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
+# The tree of every `forged-<flight>` preset (ForgeWriter names it), in the save as the product writes it.
+FORGED_TREE_TOKEN = "treeName = Forged ship"
 
 # Presets whose subject is METADATA-ONLY: a RECORDING_TREE authored as a ConfigNode, whose
 # recordings carry no trajectory and so get no sidecar at all (they load as the #422
@@ -2190,6 +2192,15 @@ def _inject_postcondition_missing(save_dir: str, preset: str) -> List[str]:
         has_recordings = False
     if not has_recordings:
         missing.append("non-empty Parsek/Recordings/")
+    if hlib.is_forged_preset(preset):
+        # The sidecars are written before the save, so they do not prove that the save holds the flight.
+        try:
+            with open(os.path.join(save_dir, "persistent.sfs"), "r", encoding="utf-8", errors="replace") as fh:
+                has_flight = FORGED_TREE_TOKEN in fh.read()
+        except OSError:
+            has_flight = False
+        if not has_flight:
+            missing.append("persistent.sfs carrying %s" % FORGED_TREE_TOKEN)
     rp_id = RP_SIDECAR_BY_PRESET.get(preset)
     if rp_id:
         # The point quicksave is stored plain (<rpId>.sfs) or compressed
@@ -2334,7 +2345,7 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # NOT in RETRYABLE_INVALID_SUBKINDS on purpose - the miss is deterministic (same
     # worktree, same result), so a retry burns the `once` budget to learn nothing.
     inj = fixture.get("injectedRecordings", "none")
-    if inj in INJECTION_PRESETS:
+    if inj in INJECTION_PRESETS or hlib.is_forged_preset(inj):
         res = runtime.run_inject(instance_dir, run_save_name, INJECT_TIMEOUT_SECONDS, preset=inj)
         if not res.ok:
             logger.warn("Stage", "inject-recordings failed preset=%s exit=%s"

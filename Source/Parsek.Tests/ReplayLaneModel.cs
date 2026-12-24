@@ -21,7 +21,7 @@ namespace Parsek.Tests
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
-        private readonly string dir;
+        private readonly string dir, temporary;
         internal readonly LoopWorld World;
         internal readonly GhostPlaybackLogic.LoopUnit Unit;
         internal readonly bool Built;
@@ -31,10 +31,12 @@ namespace Parsek.Tests
         internal readonly double SwitchOnUT;
 
         /// <param name="switchOnUT">When the lane switches the loop on; NaN is 5 s after the save's own clock.</param>
-        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN)
+        /// <param name="forged">The forged flight the lane injects into the fixture, by its preset name.</param>
+        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null)
         {
             dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
-            World = LoopWorld.Stock();
+            if (forged != null) dir = temporary = ForgedSave.InjectIntoCopy(forged, dir);
+            World = forged != null ? ForgedSave.World(forged) : LoopWorld.Stock();
             World.AddStationsFromSave(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE"));
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
@@ -59,6 +61,7 @@ namespace Parsek.Tests
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             World.Dispose();
+            if (temporary != null) Directory.Delete(temporary, true);
         }
 
         /// <summary>The unit a route of the save runs on once <c>RouteCommand action=activate</c> activates it.</summary>

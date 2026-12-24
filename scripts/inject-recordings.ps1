@@ -160,14 +160,20 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     }
 }
 
-if (-not $injectFilterByPreset.ContainsKey($Preset)) {
-    throw "Unknown injection preset '$Preset'. Known: $($injectFilterByPreset.Keys -join ', ')"
+# The one preset family: forged-<flight> and forged-opm-<flight> name a made-up flight of the test
+# project (LoopRules/ForgedFlights.cs, LoopRules/OuterPlanetsFlights.cs).
+$isForged = $Preset -cmatch '^forged-[a-z0-9-]+$'
+if ($isForged) {
+    $injectFilter = "InjectForgedFlight"
+} elseif ($injectFilterByPreset.ContainsKey($Preset)) {
+    $injectFilter = $injectFilterByPreset[$Preset]
+} else {
+    throw "Unknown injection preset '$Preset'. Known: $($injectFilterByPreset.Keys -join ', '), forged-<flight>"
 }
-$injectFilter = $injectFilterByPreset[$Preset]
 
 # Resolve the per-preset default save only when the caller named none.
 if ([string]::IsNullOrWhiteSpace($SaveName)) {
-    $SaveName = $defaultSaveByPreset[$Preset]
+    $SaveName = if ($isForged) { "forged-fixture" } else { $defaultSaveByPreset[$Preset] }
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -194,6 +200,7 @@ if (!(Test-Path $targetPath)) {
 $env:PARSEK_INJECT_SAVE_NAME = $SaveName
 $env:PARSEK_INJECT_TARGET_SAVE = $TargetSave
 $env:PARSEK_INJECT_CLEAN_START = if ($CleanStart) { "1" } else { "0" }
+$env:PARSEK_INJECT_PRESET = $Preset
 $env:KSPDIR = $kspDir
 
 Write-Host "Injecting recordings (preset='$Preset' filter='$injectFilter') into save '$SaveName' target '$TargetSave' (clean-start=$($CleanStart.IsPresent))"

@@ -668,6 +668,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # OPM-1-outer-planets-replays.
                                         "outer-planets")
 
+# The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list and
+# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only), both written into the
+# host save by the xUnit fact `InjectForgedFlight` (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in
+# either list needs no preset here. test_injection_preset_sync.py holds every committed spec's name to the lists.
+FORGED_PRESET_RE = re.compile(r"^forged-[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def is_forged_preset(name: Any) -> bool:
+    return isinstance(name, str) and bool(FORGED_PRESET_RE.match(name))
+
+
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")
 
@@ -10499,8 +10510,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             "fixture.saveTemplate: runSaveName %r not filename-safe "
             "(alphanumerics, dash, underscore, space only)" % (run_save_name,))
     inj = fixture.get("injectedRecordings")
-    if inj not in INJECTED_RECORDINGS:
-        errors.append("fixture.injectedRecordings: %r not in %s" % (inj, list(INJECTED_RECORDINGS)))
+    if inj not in INJECTED_RECORDINGS and not is_forged_preset(inj):
+        errors.append("fixture.injectedRecordings: %r not in %s and not forged-<flight>" % (inj, list(INJECTED_RECORDINGS)))
     # `[[fixture.liveState]]` - the per-spec LIVE ENDPOINT STATE the stage step
     # patches into the staged copy of the template (savepatch.py). Validated HERE
     # rather than at staging time for the reason every other fixture key is: a
