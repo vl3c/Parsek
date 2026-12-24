@@ -594,9 +594,15 @@ namespace Parsek
                 {
                     return true;
                 }
+                if (IsBrokenKspWheel(p.Modules[m])) return true;
             }
             return false;
         }
+
+        /// <summary>A KSPWheel wheel its own damage rules broke; its base module says so.</summary>
+        private static bool IsBrokenKspWheel(PartModule module)
+            => module != null && module.moduleName == KspWheelSpec.BaseModuleName
+                && KspWheelSpec.IsBrokenState(module.Fields?[KspWheelSpec.StateField]?.GetValue(module) as string);
 
         /// <summary>
         /// The wheel break / repair edge. A plain reversible two-state signal, per PART: stock

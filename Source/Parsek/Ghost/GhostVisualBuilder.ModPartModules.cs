@@ -62,6 +62,8 @@ namespace Parsek
         {
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return null;
+            if (row.moduleName == KspWheelSpec.BaseModuleName)
+                return BuildKspWheelFold(prefab, modelNode, persistentId, partName);
             List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
             if (several != null)
             {

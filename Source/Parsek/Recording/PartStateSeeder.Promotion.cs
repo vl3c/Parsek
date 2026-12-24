@@ -615,7 +615,8 @@ namespace Parsek
                 deployableOutsideSnapshotReader =
                     deployable != null && deployable.moduleName == "ModuleRobotArmScanner",
                 hasGear = p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null,
-                hasWheelDamage = p.FindModuleImplementing<ModuleWheels.ModuleWheelDamage>() != null,
+                hasWheelDamage = p.FindModuleImplementing<ModuleWheels.ModuleWheelDamage>() != null
+                    || p.Modules.Contains(KspWheelSpec.BaseModuleName),
                 hasShroud = p.FindModuleImplementing<ModuleJettison>() != null
                     || ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Shroud),
                 hasModSpin = ModPartModulePoll.HasSpinModule(p),

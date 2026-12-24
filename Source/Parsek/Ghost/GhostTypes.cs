@@ -628,6 +628,9 @@ namespace Parsek
         CopyPosition = 3,
         /// <summary>Bluedog's ModuleAdvancedLookAtConstraint: rotation = LookRotation(target - mover, target.up).</summary>
         LookAtTargetUp = 4,
+        /// <summary>KSPWheelConstraints LOOKLOCK: the mover turns about one of its own axes until its
+        /// main axis points at the target.</summary>
+        LookLocked = 5,
     }
 
     /// <summary>
@@ -650,6 +653,10 @@ namespace Parsek
         public Transform upReference;
         /// <summary>The target hangs under a mover that a later constraint of the list turns, so one pass aims at a stale point.</summary>
         public bool aimsAtLaterMover;
+        /// <summary>LookLocked only: the axis the mover turns about (0 = X, 1 = Y, 2 = Z), and the angle
+        /// from the axis the library measures to the mover's main one.</summary>
+        public int lockedAxis;
+        public float lockedOffsetDegrees;
     }
 
     /// <summary>
@@ -806,6 +813,8 @@ namespace Parsek
         public List<ModClipGhostInfo> modClips;
         /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
         public List<AttachedMeshGhostInfo> attachedMeshes;
+        /// <summary>The parts whose wheels are KSPWheel's (Kerbal Foundries).</summary>
+        public KspWheelGhostSet kspWheels;
 
         internal bool IsEmpty =>
             (gimbals == null || gimbals.Count == 0)
@@ -814,7 +823,8 @@ namespace Parsek
             && (converterLoops == null || converterLoops.Count == 0)
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
-            && (attachedMeshes == null || attachedMeshes.Count == 0);
+            && (attachedMeshes == null || attachedMeshes.Count == 0)
+            && (kspWheels == null || kspWheels.parts.Count == 0);
     }
 
     /// <summary>One transform's pose at one sampled phase of a looping animation clip.</summary>

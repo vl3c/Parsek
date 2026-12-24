@@ -1086,7 +1086,8 @@ namespace Parsek
         /// mover.position, mover.up)</c>; <c>CopyRotationConstraint</c> / <c>CopyPositionConstraint</c>
         /// copy the target's rotation / position, local when <c>isLocal</c>, else world.
         /// <c>ModuleAdvancedLookAtConstraint</c> (DeployableEngines.dll, decompiled) is ReStock's
-        /// look-at with the target's own up.
+        /// look-at with the target's own up. KSPWheel <c>ConstraintData.updateLookLocked</c> (KSPWheel.dll,
+        /// decompiled) turns the mover about one axis by the target's bearing in the mover's own frame.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static bool ApplyLookAtConstraintsOnce(List<LookAtConstraintGhostInfo> constraints)
@@ -1126,6 +1127,19 @@ namespace Parsek
                             turned |= Mathf.Abs(Quaternion.Dot(before, mover.rotation)) < LookAtSettledDot;
                         }
                         break;
+                    case GhostTransformConstraintKind.LookLocked:
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            Transform mover = c.movers[m];
+                            if (mover == null || c.lockedAxis < 0) continue;
+                            float turn = LockedLookDegrees(
+                                mover.InverseTransformPoint(c.target.position), c.lockedAxis) + c.lockedOffsetDegrees;
+                            if (float.IsNaN(turn)) continue;
+                            mover.localRotation *= Quaternion.AngleAxis(turn,
+                                c.lockedAxis == 0 ? Vector3.right : c.lockedAxis == 1 ? Vector3.up : Vector3.forward);
+                            turned |= Mathf.Abs(Mathf.DeltaAngle(turn, 0f)) > LockedLookSettledDegrees;
+                        }
+                        break;
                     case GhostTransformConstraintKind.CopyRotation:
                         for (int m = 0; m < c.movers.Count; m++)
                         {
@@ -1147,6 +1161,17 @@ namespace Parsek
                 }
             }
             return turned;
+        }
+
+        private const float LockedLookSettledDegrees = 0.1f;
+
+        /// <summary>Pure: the target's bearing about one of the mover's own axes, in degrees.</summary>
+        internal static float LockedLookDegrees(Vector3 target, int axis)
+        {
+            double bearing = axis == 0 ? -System.Math.Atan2(target.y, target.z)
+                : axis == 1 ? System.Math.Atan2(target.x, target.z)
+                : -System.Math.Atan2(target.x, target.y);
+            return (float)(bearing * (180.0 / System.Math.PI));
         }
 
         /// <summary>

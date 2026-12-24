@@ -17,6 +17,8 @@ namespace Parsek
         FairingSide,
         /// <summary>B9 Procedural Wings: a wing or a control surface.</summary>
         Wing,
+        /// <summary>A KSPWheel part with a model for each side of the craft, showing its mirrored one.</summary>
+        SidedModel,
     }
 
     /// <summary>
@@ -37,6 +39,7 @@ namespace Parsek
         internal const string WingModuleName = "WingProcedural";
 
         internal const string ShapeNameKey = "shapeName";
+        internal const string MirroredKey = "isClone";
 
         // Saved beside the shape and not part of it: the wing's shadow copies of its own fields, and the
         // cost, mass and staging numbers.
@@ -56,6 +59,7 @@ namespace Parsek
                 case FairingBaseModuleName: return ProceduralPartKind.FairingBase;
                 case FairingSideModuleName: return ProceduralPartKind.FairingSide;
                 case WingModuleName: return ProceduralPartKind.Wing;
+                case KspWheelSpec.SidedModelModuleName: return ProceduralPartKind.SidedModel;
                 default: return ProceduralPartKind.None;
             }
         }
@@ -90,6 +94,10 @@ namespace Parsek
         {
             ConfigNode[] modules = partNode?.GetNodes("MODULE");
             if (modules == null || kind == ProceduralPartKind.None) return null;
+            // The prefab carries the plain side's model already.
+            if (kind == ProceduralPartKind.SidedModel
+                && GhostPartScale.FindModule(partNode, KspWheelSpec.SidedModelModuleName)?.GetValue(MirroredKey) != "True")
+                return null;
             var key = new StringBuilder(partName).Append('|').Append(kind);
             bool any = false;
             for (int i = 0; i < modules.Length; i++)

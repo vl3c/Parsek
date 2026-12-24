@@ -129,9 +129,13 @@ namespace Parsek
         /// It touches no plume.
         /// </summary>
         internal static GhostPartScaleRead ReadSavedInfernalSize(ConfigNode savedModule)
+            => ReadSavedFactor(savedModule, InfernalRoboticsServo.SizeFactorKey);
+
+        /// <summary>A module that saves the factor itself under one key.</summary>
+        internal static GhostPartScaleRead ReadSavedFactor(ConfigNode savedModule, string key)
         {
             var read = new GhostPartScaleRead();
-            string text = savedModule.GetValue(InfernalRoboticsServo.SizeFactorKey);
+            string text = savedModule.GetValue(key);
             if (TryReadPositive(text, out double factor))
             {
                 read.HasFactor = true;
@@ -139,7 +143,7 @@ namespace Parsek
             }
             else if (text != null)
             {
-                read.Problem = $"unusable {InfernalRoboticsServo.SizeFactorKey}='{text}'";
+                read.Problem = $"unusable {key}='{text}'";
             }
             return read;
         }
@@ -281,12 +285,21 @@ namespace Parsek
         {
             ConfigNode tweak = FindModule(snapshotPart, GhostPartScaleFields.ModuleName);
             ConfigNode infernal = FindModule(snapshotPart, InfernalRoboticsServo.SizeModuleName);
+            ConfigNode wheel = FindModule(snapshotPart, KspWheelSpec.BaseModuleName);
             GhostPartScaleResult result = tweak == null ? Classify(new GhostPartScaleRead())
                 : ClassifyLogged(snapshotPart, GhostPartScaleFields.ModuleName, GhostPartScaleFields.ReadSaved(tweak));
-            if (infernal == null) return result;
+            if (infernal != null)
+                result = Times(result, ClassifyLogged(snapshotPart, InfernalRoboticsServo.SizeModuleName,
+                    GhostPartScaleFields.ReadSavedInfernalSize(infernal)));
+            // KSPWheelBase.setScale puts its own size choice on every child of the model.
+            if (wheel != null)
+                result = Times(result, ClassifyLogged(snapshotPart, KspWheelSpec.BaseModuleName,
+                    GhostPartScaleFields.ReadSavedFactor(wheel, KspWheelSpec.ScaleField)));
+            return result;
+        }
 
-            GhostPartScaleResult size = ClassifyLogged(snapshotPart, InfernalRoboticsServo.SizeModuleName,
-                GhostPartScaleFields.ReadSavedInfernalSize(infernal));
+        private static GhostPartScaleResult Times(GhostPartScaleResult result, GhostPartScaleResult size)
+        {
             if (size.Status == GhostPartScaleStatus.None) return result;
             GhostPartScaleFork fork = result.Fork;
             if (result.Status == GhostPartScaleStatus.Applied && size.Status == GhostPartScaleStatus.Applied)

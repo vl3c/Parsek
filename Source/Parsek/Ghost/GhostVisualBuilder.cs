@@ -342,6 +342,11 @@ namespace Parsek
                 if (sink.attachedMeshes == null) sink.attachedMeshes = new List<AttachedMeshGhostInfo>();
                 sink.attachedMeshes.AddRange(part.attachedMeshes);
             }
+            if (part.kspWheels != null)
+            {
+                if (sink.kspWheels == null) sink.kspWheels = new KspWheelGhostSet();
+                sink.kspWheels.parts.AddRange(part.kspWheels.parts);
+            }
         }
 
         internal static GhostBuildResult CompleteTimelineGhostBuild(
@@ -1652,6 +1657,9 @@ namespace Parsek
             if (hasModPartModules)
                 BuildAttachedMeshes(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, ref synthesizedMotionInfos);
+            if (hasModPartModules)
+                BuildKspWheels(prefab, partNode, modelRoot, modelNode.transform, partRoot.transform, cloneMap,
+                    partSize.Factor, persistentId, partName, ref synthesizedMotionInfos);
 
             // Procedural fairings: stock-built panel shell + stock truss / cap visibility rule
             fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName);
@@ -1670,9 +1678,11 @@ namespace Parsek
             // gimbal, door, claw and wheel linkages every frame; the ghost applies them once here,
             // after every build-time pose, and again after each gimbal / deployable / robotic
             // pose write.
-            BuildLookAtConstraints(prefab.partInfo?.partConfig, modelRoot, modelNode.transform,
+            List<LookAtConstraintGhostInfo> linkages = BuildLookAtConstraints(
+                prefab.partInfo?.partConfig, modelRoot, modelNode.transform,
                 partRoot.transform, cloneMap, synthesizedMotionInfos, deployableInfo, roboticInfos,
                 persistentId, partName);
+            BindKspWheelConstraints(synthesizedMotionInfos, partNode, persistentId, linkages);
 
             // Wheel damage swap: resolved LAST, against the fully populated cloneMap, so every
             // cloned busted transform is found and hidden before the ghost is ever shown.
@@ -1682,6 +1692,9 @@ namespace Parsek
                     persistentId, partName, wheelDamageSwappable,
                     damagedWheelNames, undamagedWheelNames, cloneMap, modelNode.transform);
             }
+            // A KSPWheel wheel breaks without another mesh: it stops rolling and its suspension goes up.
+            else if (hasModPartModules && KspWheelSpec.HasBase(prefab.partInfo?.partConfig))
+                wheelDamageInfo = new WheelDamageGhostInfo { partPersistentId = persistentId };
 
             if (!added)
             {

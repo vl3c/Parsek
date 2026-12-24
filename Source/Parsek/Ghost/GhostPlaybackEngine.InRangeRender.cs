@@ -653,6 +653,8 @@ namespace Parsek
             // function of the RECORDED event UT, so this call is idempotent within a frame and
             // correct after a scrub, a warp change or a prefix catch-up with no extra state.
             GhostPlaybackLogic.UpdateActiveDeployables(state, ut);
+            GhostPlaybackLogic.UpdateKspWheels(
+                state, ut, Reaim.ReaimedTrajectory.DrawnSourceAt(traj, ut)?.TrackSections);
 
             // S3: gimbal / control-surface / sun-tracking synthesis, driven off the ghost's own
             // APPLIED world rotation. Placed here, after ApplyPartEvents, for the same reason

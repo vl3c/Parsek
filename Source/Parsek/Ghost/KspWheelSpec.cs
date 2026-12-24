@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>One wheel of a KSPWheelBase: its collider and what the module's physics takes from it.</summary>
+    internal sealed class KspWheelColliderSpec
+    {
+        public string colliderName;
+        public int duplicateIndex;
+        public float radius;
+        public float travel;
+        public float loadShare;
+    }
+
+    /// <summary>One submodule's transform, bound to a wheel of a base module.</summary>
+    internal struct KspWheelPieceSpec
+    {
+        public string transformName;
+        public int baseIndex;
+        public int wheelIndex;
+        public Vector3 axis;
+    }
+
+    internal struct KspWheelSteerSpec
+    {
+        public KspWheelPieceSpec piece;
+        public float maxDegrees;
+    }
+
+    internal struct KspWheelStrutSpec
+    {
+        public KspWheelPieceSpec piece;
+        public float offset;
+        /// <summary>The other wheels whose travel is averaged into this one's. Null for none.</summary>
+        public int[] secondaryWheels;
+        public float retractedPosition;
+        public float deployStart;
+        public float deployEnd;
+    }
+
+    /// <summary>One transform a player's slider moves: its change at 100 percent, times the slider.</summary>
+    internal struct KspWheelSliderSpec
+    {
+        public string transformName;
+        public Vector3 position;
+        public Vector3 eulerAngles;
+        public Vector3 scale;
+        /// <summary>The slider also follows the leg's deployment.</summary>
+        public bool followsDeploy;
+    }
+
+    /// <summary>
+    /// What the KSPWheel modules of one part say, read from the part config and the saved part. KSPWheel
+    /// is the wheel library Kerbal Foundries is built on and other packs use, so everything here goes by
+    /// module name and by the fields the library itself reads (KSPWheel.dll, decompiled). Pure: no Unity
+    /// call and no mod type.
+    /// </summary>
+    internal sealed class KspWheelSpec
+    {
+        internal const string BaseModuleName = "KSPWheelBase";
+        internal const string DeploymentModuleName = "KSPWheelDeployment";
+        internal const string RotationModuleName = "KSPWheelRotation";
+        internal const string SteeringModuleName = "KSPWheelSteering";
+        internal const string SuspensionModuleName = "KSPWheelSuspension";
+        internal const string SliderModuleName = "KSPWheelAdjustableDeployment";
+        internal const string ConstraintsModuleName = "KSPWheelConstraints";
+        internal const string SidedModelModuleName = "KSPWheelSidedModel";
+        internal const string StateField = "persistentState";
+        internal const string BrokenState = "BROKEN";
+        internal const string ScaleField = "scale";
+
+        /// <summary>The wheels of each KSPWheelBase, in module order.</summary>
+        internal readonly List<List<KspWheelColliderSpec>> bases = new List<List<KspWheelColliderSpec>>();
+        internal readonly List<float> springRatings = new List<float>();
+        internal readonly List<KspWheelPieceSpec> rollers = new List<KspWheelPieceSpec>();
+        internal readonly List<KspWheelSteerSpec> steers = new List<KspWheelSteerSpec>();
+        internal readonly List<KspWheelStrutSpec> struts = new List<KspWheelStrutSpec>();
+        internal readonly List<KspWheelSliderSpec> sliders = new List<KspWheelSliderSpec>();
+        /// <summary>The part folds: its state is on the base module, its clip on this one.</summary>
+        internal bool folds;
+        internal string foldClip;
+        internal float foldSpeed = 1f;
+        internal bool foldInverted;
+
+        internal static bool HasBase(ConfigNode partConfig)
+            => GhostPartScale.FindModule(partConfig, BaseModuleName) != null;
+
+        internal static bool IsFoldedState(string state)
+            => state != null && state.Trim().StartsWith("RETRACT", StringComparison.OrdinalIgnoreCase);
+
+        internal static bool IsBrokenState(string state)
+            => string.Equals(state?.Trim(), BrokenState, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>The wheel a piece belongs to; null when the config names one that is not there.</summary>
+        internal KspWheelColliderSpec WheelOf(KspWheelPieceSpec piece)
+            => piece.baseIndex >= 0 && piece.baseIndex < bases.Count
+                && piece.wheelIndex >= 0 && piece.wheelIndex < bases[piece.baseIndex].Count
+                ? bases[piece.baseIndex][piece.wheelIndex] : null;
+
+        /// <summary>Null for a part without a KSPWheelBase.</summary>
+        internal static KspWheelSpec Parse(ConfigNode partConfig, ConfigNode savedPart)
+        {
+            ConfigNode[] modules = partConfig?.GetNodes("MODULE");
+            if (modules == null || !HasBase(partConfig)) return null;
+            var spec = new KspWheelSpec();
+            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int m = 0; m < modules.Length; m++)
+            {
+                ConfigNode module = modules[m];
+                string name = module.GetValue("name") ?? string.Empty;
+                seen.TryGetValue(name, out int occurrence);
+                seen[name] = occurrence + 1;
+                ConfigNode saved = ProceduralPartShape.SavedModule(savedPart, name, occurrence);
+                switch (name)
+                {
+                    case BaseModuleName:
+                        spec.bases.Add(ReadWheels(module));
+                        spec.springRatings.Add(Number(saved, "springRating", Number(module, "springRating", 0.5f)));
+                        break;
+                    case RotationModuleName:
+                        spec.rollers.Add(ReadPiece(module, "wheelMeshName", string.Empty, "rotationAxis", Vector3.left));
+                        break;
+                    case SteeringModuleName:
+                        spec.steers.Add(ReadSteer(module, saved));
+                        break;
+                    case SuspensionModuleName:
+                        spec.struts.Add(ReadStrut(module));
+                        break;
+                    case SliderModuleName:
+                        AddSliders(spec.sliders, module, saved);
+                        break;
+                    case DeploymentModuleName:
+                        spec.folds = true;
+                        spec.foldClip = module.GetValue("animationName")?.Trim();
+                        spec.foldSpeed = Number(module, "animationSpeed", 1f);
+                        spec.foldInverted = Flag(module, "invertAnimation");
+                        break;
+                }
+            }
+            return spec;
+        }
+
+        private static List<KspWheelColliderSpec> ReadWheels(ConfigNode module)
+        {
+            var wheels = new List<KspWheelColliderSpec>();
+            foreach (ConfigNode wheel in module.GetNodes("WHEEL"))
+                wheels.Add(new KspWheelColliderSpec
+                {
+                    colliderName = wheel.GetValue("colliderName")?.Trim() ?? "WheelCollider",
+                    duplicateIndex = (int)Number(wheel, "indexInDuplicates", 0f),
+                    radius = Number(wheel, "radius", 0.25f),
+                    travel = Number(wheel, "travel", 0.25f),
+                    loadShare = Number(wheel, "load", 1f),
+                });
+            if (wheels.Count == 0)
+                wheels.Add(new KspWheelColliderSpec
+                {
+                    colliderName = module.GetValue("wheelColliderName")?.Trim() ?? "WheelCollider",
+                    duplicateIndex = (int)Number(module, "indexInDuplicates", 0f),
+                    radius = Number(module, "wheelRadius", 0.25f),
+                    travel = Number(module, "suspensionTravel", 0.25f),
+                    loadShare = 1f,
+                });
+            return wheels;
+        }
+
+        private static KspWheelPieceSpec ReadPiece(
+            ConfigNode module, string nameKey, string defaultName, string axisKey, Vector3 defaultAxis)
+            => new KspWheelPieceSpec
+            {
+                transformName = module.GetValue(nameKey)?.Trim() ?? defaultName,
+                baseIndex = (int)Number(module, "baseModuleIndex", 0f),
+                wheelIndex = (int)Number(module, "wheelIndex", 0f),
+                axis = Vector(module, axisKey, defaultAxis),
+            };
+
+        /// <summary>The most a wheel turns: 0 with its steering locked. The player's own low-speed limit
+        /// scales it; the limit at speed only ever narrows a turn the recorded path already shows.</summary>
+        private static KspWheelSteerSpec ReadSteer(ConfigNode module, ConfigNode saved)
+            => new KspWheelSteerSpec
+            {
+                piece = ReadPiece(module, "steeringName", string.Empty, "steeringAxis", Vector3.up),
+                maxDegrees = Flag(saved, "steeringLocked") ? 0f
+                    : Math.Abs(Number(module, "maxSteeringAngle", 0f)) * Number(saved, "steeringLimit", 1f),
+            };
+
+        private static KspWheelStrutSpec ReadStrut(ConfigNode module)
+        {
+            string secondary = module.GetValue("secondaryWheels");
+            var others = new List<int>();
+            foreach (string index in (secondary ?? string.Empty).Split(','))
+                if (int.TryParse(index.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int wheel))
+                    others.Add(wheel);
+            return new KspWheelStrutSpec
+            {
+                piece = ReadPiece(module, "suspensionName", "suspension", "suspensionAxis", Vector3.up),
+                offset = Number(module, "suspensionOffset", 0f),
+                secondaryWheels = others.Count > 0 ? others.ToArray() : null,
+                retractedPosition = Number(module, "retractedPosition", 1f),
+                deployStart = Number(module, "deployStart", 0.5f),
+                deployEnd = Number(module, "deployEnd", 0.7f),
+            };
+        }
+
+        /// <summary>A slider at 0 moves nothing, so its transforms are left out.</summary>
+        private static void AddSliders(List<KspWheelSliderSpec> sliders, ConfigNode module, ConfigNode saved)
+        {
+            float value = Number(saved, "ControlValue", Number(module, "ControlValue", 0f));
+            if (value == 0f) return;
+            foreach (ConfigNode moved in module.GetNodes("TRANSFORM"))
+                sliders.Add(new KspWheelSliderSpec
+                {
+                    transformName = moved.GetValue("transformName")?.Trim() ?? string.Empty,
+                    position = Vector(moved, "localPosition", Vector3.zero) * value,
+                    eulerAngles = Vector(moved, "localRotation", Vector3.zero) * value,
+                    scale = Vector(moved, "localScale", Vector3.zero) * value,
+                    followsDeploy = Flag(module, "useDeployModule"),
+                });
+        }
+
+        /// <summary>
+        /// Pure: how far a resting wheel is pressed in, as a share of its travel. The library sizes every
+        /// spring to its craft (<c>KSPWheelBase.updateSuspension</c>: craft mass / travel * loadShare *
+        /// springRating * gravity), so mass and gravity drop out, and wheels standing on one floor all
+        /// take the same share: 1 over the sum of loadShare * springRating.
+        /// </summary>
+        internal static float RestingCompression(float springSum)
+            => springSum > 1f ? 1f / springSum : springSum > 0f ? 1f : 0f;
+
+        /// <summary>
+        /// Pure: how far down its axis a suspension stands, in metres
+        /// (<c>KSPWheelSuspension.preWheelFrameUpdate</c>). <paramref name="deployFraction"/> is 1 for a
+        /// part that does not fold.
+        /// </summary>
+        internal static float StrutLength(float travel, float offset, float retractedPosition, float deployStart,
+            float deployEnd, bool deployed, bool broken, float deployFraction, float compression)
+        {
+            if (broken) return offset;
+            float down = 1f - compression;
+            if (!deployed && deployFraction < deployEnd)
+                down = deployFraction < deployStart ? retractedPosition
+                    : retractedPosition + (down - retractedPosition)
+                        * (deployFraction - deployStart) / (deployEnd - deployStart);
+            return travel * down + offset;
+        }
+
+        /// <summary>
+        /// Pure: the angle that points a wheel the way it travels, in degrees, positive to the right.
+        /// <paramref name="forwardSpeed"/> and <paramref name="sideSpeed"/> are the ground speed at the
+        /// wheel along the part's own forward and right; a wheel rolling backwards points its line, not
+        /// its nose.
+        /// </summary>
+        internal static float SteeringDegrees(float forwardSpeed, float sideSpeed, float maxDegrees)
+        {
+            if (maxDegrees <= 0f
+                || forwardSpeed * forwardSpeed + sideSpeed * sideSpeed
+                    < GhostPlaybackLogic.MinWheelSteeringGroundSpeed * GhostPlaybackLogic.MinWheelSteeringGroundSpeed)
+                return 0f;
+            double degrees = forwardSpeed == 0f ? (sideSpeed > 0f ? 90.0 : -90.0)
+                : Math.Atan(sideSpeed / forwardSpeed) * (180.0 / Math.PI);
+            return (float)Math.Max(-maxDegrees, Math.Min(maxDegrees, degrees));
+        }
+
+        private static float Number(ConfigNode node, string key, float missing)
+            => float.TryParse(node?.GetValue(key), NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
+                && !float.IsNaN(value) && !float.IsInfinity(value) ? value : missing;
+
+        private static bool Flag(ConfigNode node, string key)
+            => bool.TryParse(node?.GetValue(key)?.Trim(), out bool value) && value;
+
+        internal static Vector3 Vector(ConfigNode node, string key, Vector3 missing)
+        {
+            string[] parts = node?.GetValue(key)?.Split(',');
+            if (parts == null || parts.Length != 3) return missing;
+            var value = new float[3];
+            for (int i = 0; i < 3; i++)
+                if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value[i]))
+                    return missing;
+            return new Vector3(value[0], value[1], value[2]);
+        }
+    }
+}
