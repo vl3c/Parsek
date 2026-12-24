@@ -277,7 +277,7 @@ namespace Parsek
                 return true;
             if (suppressedIds != null && rec.RecordingId != null && suppressedIds.Contains(ShipRowId.Recorded(rec.RecordingId)))
                 return false;
-            if (RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(ShipRowId.Recorded(rec.RecordingId))
+            if (RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId)
                 && GhostPlaybackLogic.RealVesselExistsForRecording(rec))
                 return false;
             float warpRate = warpRateForTesting ?? ReadOverlapSweepWarpRate();

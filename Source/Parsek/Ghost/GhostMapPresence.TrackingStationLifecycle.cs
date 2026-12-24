@@ -283,7 +283,7 @@ namespace Parsek
                     // WasLiveBoundThisOrLastFrame).
                     bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
                         && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(
-                            ShipRowId.Recorded(rec.RecordingId));
+                            rec.RecordingId);
                     int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(i, out int cached)
                         ? cached
                         : -1;
@@ -1929,7 +1929,7 @@ namespace Parsek
                     // resolve (see WasLiveBoundThisOrLastFrame).
                     bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
                         && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(
-                            ShipRowId.Recorded(rec.RecordingId));
+                            rec.RecordingId);
                     int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(i, out int cached)
                         ? cached
                         : -1;

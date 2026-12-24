@@ -169,6 +169,31 @@ namespace Parsek.Tests
             Assert.True(GhostPlaybackLogic.IsLiveAnchorDoubleSuppressed(station, true));
         }
 
+        // The map asks for the same row as the flight does.
+        [Theory]
+        [InlineData("ship", "station")]
+        [InlineData("ship#ship2", "station#ship2")]
+        public void RealStation_HidesOnTheMapWhatItHidesInFlight(string docks, string hidden)
+        {
+            RecordingTree tree = NewTree();
+            Recording ship = Commit(tree, "ship"), station = Commit(tree, "station");
+            station.VesselPersistentId = StationPid;
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => pid == StationPid);
+            PublishShips(2, ship, station);
+            Bind(tree, docks);
+            foreach (string id in new[] { "station", "station#ship1", "station#ship2" })
+                Assert.Equal(id != hidden, GhostMapPresence.MayMarkOverlapCopyOffLine(Row(id), 0, 0u, null, PlaybackRows.All, null, 1f));
+        }
+
+        // The six map and Tracking Station readers ask by the row's own id, not the recorded flight's.
+        [Fact]
+        public void NoReaderOfTheLiveStationBind_AsksByTheRecordedId()
+        {
+            string root = System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..", "Source", "Parsek");
+            foreach (string file in System.IO.Directory.GetFiles(root, "*.cs", System.IO.SearchOption.AllDirectories))
+                Assert.DoesNotMatch(@"WasLiveBoundThisOrLastFrame\(\s*ShipRowId\.Recorded", SourceTextCache.ReadAllText(file));
+        }
+
         private static void Bind(RecordingTree tree, string focusId)
             => Assert.True(RelativeAnchorResolver.TryResolveAnchorPose(
                 new RelativeAnchorResolverContext(

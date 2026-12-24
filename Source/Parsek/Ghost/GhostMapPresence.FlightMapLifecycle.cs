@@ -497,7 +497,7 @@ namespace Parsek
                 pendingAnchorRec != null
                 && GhostPlaybackLogic.RealVesselExistsForRecording(pendingAnchorRec)
                 && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(
-                    ShipRowId.Recorded(pendingAnchorRec.RecordingId));
+                    pendingAnchorRec.RecordingId);
             TrackingStationGhostSource source = GhostMapPresence.ResolveMapPresenceGhostSource(
                 traj,
                 false,

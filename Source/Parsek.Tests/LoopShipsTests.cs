@@ -57,6 +57,49 @@ namespace Parsek.Tests
             Assert.Equal(stride, every);
         }
 
+        // Asked for a body more often than the recorded flight's own unit needs, it throws.
+        private sealed class ThrowsLater : IBodyInfo
+        {
+            public IBodyInfo Inner;
+            public int Asked, Most = int.MaxValue;
+
+            public double RotationPeriod(string body)
+            {
+                if (++Asked > Most)
+                    throw new InvalidOperationException("no such body");
+                return Inner.RotationPeriod(body);
+            }
+
+            public double OrbitPeriod(string body) => Inner.OrbitPeriod(body);
+            public string ReferenceBodyName(string body) => Inner.ReferenceBodyName(body);
+            public double SoiRadius(string body) => Inner.SoiRadius(body);
+            public double OrbitalVelocity(string body) => Inner.OrbitalVelocity(body);
+            public double GravParameter(string body) => Inner.GravParameter(body);
+            public double Radius(string body) => Inner.Radius(body);
+            public bool TryGetVesselOrbit(uint pid, string guid, out double period, out string body)
+                => Inner.TryGetVesselOrbit(pid, guid, out period, out body);
+        }
+
+        [Fact]
+        public void AShipWhoseBuildThrows_LeavesTheRecordedFlightItsLoop()
+        {
+            using (new StockReaimBodies())
+            {
+                World world = Load("eeloo-orbit-recorded");
+                RecordingTree tree = world.Trees.Single();
+                var bodies = new ThrowsLater { Inner = world.Bodies };
+                Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Loop(tree, 1.0, 1.0), world.Trees, world.Committed,
+                    30.0, bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit _));
+                bodies.Most = bodies.Asked;
+                bodies.Asked = 0;
+                GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                    new[] { Loop(tree, 1.0, 1.0) }, world.Trees, world.Committed, 30.0, bodies, TransitedBodyRotationMode.Loose);
+                Assert.True(bodies.Asked > bodies.Most);
+                Assert.Equal(1, set.Count);
+                Assert.True(set.Ships == null || !set.Ships.TryGet(set.UnitsByOwner.Keys.Single(), out _));
+            }
+        }
+
         private sealed class World
         {
             public List<RecordingTree> Trees;

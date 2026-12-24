@@ -2251,6 +2251,7 @@ namespace Parsek
             if (committed.Count == 0)
             {
                 // Removes any ghost CommNet node left over from a deleted recording.
+                PlaybackRows.Publish(null);
                 DriveGhostCommNet(committed, currentUT);
                 UpdateSpawnBlockedChainTipGhosts(currentUT);
                 return;

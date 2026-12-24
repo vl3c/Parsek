@@ -1047,6 +1047,7 @@ namespace Parsek
                 for (int i = keep; i < snapshotRecordings.Count; i++)
                 {
                     committedRecordings.Add(snapshotRecordings[i]);
+                    PlaybackRows.OnCommittedAppended(i);
                     appended++;
                 }
             }

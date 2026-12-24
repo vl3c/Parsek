@@ -568,7 +568,7 @@ namespace Parsek
             bool realVesselExists = rec != null && rec.VesselPersistentId != 0
                 && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
             bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
-                && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(ShipRowId.Recorded(rec.RecordingId));
+                && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
             int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(idx, out int cached)
                 ? cached
                 : -1;

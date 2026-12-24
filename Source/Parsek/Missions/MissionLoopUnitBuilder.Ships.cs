@@ -112,9 +112,19 @@ namespace Parsek
                 string refused = null;
                 for (int ship = 1; ship < plan.Ships && refused == null; ship++)
                 {
-                    refused = TryBuildShip(
-                        plan, ship, trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
-                        forceFaithful, supersedes, out GhostPlaybackLogic.LoopUnit unit, out long first);
+                    GhostPlaybackLogic.LoopUnit unit = default;
+                    long first = 0;
+                    try
+                    {
+                        refused = TryBuildShip(
+                            plan, ship, trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
+                            forceFaithful, supersedes, out unit, out first);
+                    }
+                    catch (Exception ex)
+                    {
+                        // The recorded flights' own units are built by now: they go on without this one's further ships.
+                        refused = ex.GetType().Name + " " + ex.Message;
+                    }
                     if (refused == null)
                     {
                         units.Add(unit);

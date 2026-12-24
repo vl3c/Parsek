@@ -3127,9 +3127,11 @@ namespace Parsek
         /// </summary>
         private void OnCommittedRecordingRemoving(int index, Recording removed)
         {
-            ParsekLog.Verbose("Flight",
-                $"Committed recording #{index} ('{removed?.VesselName}', id={removed?.RecordingId}) " +
-                "removing - destroying its ghost state");
+            // The rows of further ships come and go by the hundred, in one line of PlaybackRows.Publish.
+            if (removed?.ShipRowOf == null)
+                ParsekLog.Verbose("Flight",
+                    $"Committed recording #{index} ('{removed?.VesselName}', id={removed?.RecordingId}) " +
+                    "removing - destroying its ghost state");
             watchMode.OnShipRowLeaving(index, removed);
             PlaybackHost.DestroyAllOverlapGhosts(index);
             engine.DestroyGhost(index, reason: "committed-recording-removed");
@@ -3158,11 +3160,12 @@ namespace Parsek
             loggedOrbitRotationSegments.Clear();
             if (removed != null)
                 policy.RemovePendingSpawn(removed.RecordingId);
-            ParsekLog.Verbose("Flight",
-                $"Committed recording #{index} removed" +
-                (absorbedInto != null ? $" (merged into id={absorbedInto.RecordingId})" : "") +
-                $" - reindexed engine, held, map and watch state " +
-                $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
+            if (removed?.ShipRowOf == null)
+                ParsekLog.Verbose("Flight",
+                    $"Committed recording #{index} removed" +
+                    (absorbedInto != null ? $" (merged into id={absorbedInto.RecordingId})" : "") +
+                    $" - reindexed engine, held, map and watch state " +
+                    $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
         }
 
         /// <summary>
@@ -3183,9 +3186,10 @@ namespace Parsek
             mapMarkers?.ClearMapMarkerCache();
             loggedOrbitSegments.Clear();
             loggedOrbitRotationSegments.Clear();
-            ParsekLog.Verbose("Flight",
-                $"Committed recording inserted at #{index} - reindexed engine, held, map and watch state " +
-                $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
+            if (!PlaybackRows.IsShipRow(index))
+                ParsekLog.Verbose("Flight",
+                    $"Committed recording inserted at #{index} - reindexed engine, held, map and watch state " +
+                    $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
         }
 
         private const double PadFailureDurationThresholdSeconds = 10.0;
