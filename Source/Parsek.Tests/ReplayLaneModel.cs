@@ -37,11 +37,12 @@ namespace Parsek.Tests
         /// <param name="switchOnUT">When the lane switches the loop on; NaN is 5 s after the save's own clock.</param>
         /// <param name="forged">The forged flight the lane injects into the fixture, by its preset name.</param>
         /// <param name="interval">The seconds between launches the lane asks for; NaN is as often as it can.</param>
-        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null, double interval = double.NaN)
+        /// <param name="gameSun">With the Sun's pull to the digit the game has: the numbers a lane pins whole.</param>
+        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null, double interval = double.NaN, bool gameSun = false)
         {
             dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             if (forged != null) dir = temporary = ForgedSave.InjectIntoCopy(forged, dir);
-            World = forged != null ? ForgedSave.World(forged) : LoopWorld.Stock();
+            World = forged != null ? ForgedSave.World(forged) : gameSun ? LoopWorld.StockAsTheGameReadsIt() : LoopWorld.Stock();
             FlightState = FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE");
             World.AddStationsFromSave(FlightState);
             ReaimPlaybackResolver.Shared.ResetForTesting();
