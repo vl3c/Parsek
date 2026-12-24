@@ -95,7 +95,9 @@ namespace Parsek.Tests
                     Assert.False(string.IsNullOrEmpty(row.stateField), row.moduleName);
                 if (row.family == ModPartStateFamily.Deploy)
                 {
-                    Assert.True(row.clipField != null || row.clipName != null, row.moduleName);
+                    // A KSPWheel leg's clip is another module's: KspWheelSpec reads it.
+                    Assert.True(row.clipField != null || row.clipName != null
+                        || row.moduleName == KspWheelSpec.BaseModuleName, row.moduleName);
                     Assert.True(row.deployedTime == 0f || row.deployedTime == 1f, row.moduleName);
                     Assert.Equal(1f, row.deployedTime + row.StowedTime);
                 }

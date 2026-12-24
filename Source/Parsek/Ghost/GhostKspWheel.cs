@@ -30,7 +30,7 @@ namespace Parsek
         public Vector3 position;
         public Vector3 forward;
         public Vector3 right;
-        public float degrees;
+        public float writtenDegrees;
     }
 
     /// <summary>A suspension transform: it slides along one line of its parent.</summary>
@@ -45,7 +45,7 @@ namespace Parsek
         public float retractedPosition;
         public float deployStart;
         public float deployEnd;
-        public float written = float.NaN;
+        public float writtenLength = float.NaN;
     }
 
     /// <summary>A transform a player's slider moves, which on a folding part follows the fold.</summary>
@@ -58,7 +58,7 @@ namespace Parsek
         public Vector3 position;
         public Vector3 eulerAngles;
         public Vector3 scale;
-        public float written = float.NaN;
+        public float writtenFraction = float.NaN;
     }
 
     /// <summary>One part with KSPWheel modules (<see cref="KspWheelSpec"/>).</summary>
@@ -213,11 +213,11 @@ namespace Parsek
             for (int i = 0; i < part.sliders.Count; i++)
             {
                 KspWheelSlider s = part.sliders[i];
-                if (s.written == part.deployFraction || s.t == null) continue;
-                s.written = part.deployFraction;
-                s.t.localPosition = s.restPosition + s.position * s.written;
-                s.t.localRotation = s.restRotation * Quaternion.Euler(s.eulerAngles * s.written);
-                s.t.localScale = s.restScale + s.scale * s.written;
+                if (s.writtenFraction == part.deployFraction || s.t == null) continue;
+                s.writtenFraction = part.deployFraction;
+                s.t.localPosition = s.restPosition + s.position * s.writtenFraction;
+                s.t.localRotation = s.restRotation * Quaternion.Euler(s.eulerAngles * s.writtenFraction);
+                s.t.localScale = s.restScale + s.scale * s.writtenFraction;
                 moved = true;
             }
             for (int i = 0; i < part.struts.Count; i++)
@@ -225,8 +225,8 @@ namespace Parsek
                 KspWheelStrut s = part.struts[i];
                 float length = KspWheelSpec.StrutLength(s.travel, s.offset, s.retractedPosition, s.deployStart,
                     s.deployEnd, part.deployed, part.broken, part.deployFraction, compression);
-                if (s.written == length || s.t == null) continue;
-                s.written = length;
+                if (s.writtenLength == length || s.t == null) continue;
+                s.writtenLength = length;
                 s.t.localPosition = s.rest + s.perMeter * length;
                 moved = true;
             }
@@ -259,9 +259,9 @@ namespace Parsek
                     Vector3 at = velocity + Vector3.Cross(turn, arm + s.position);
                     target = KspWheelSpec.SteeringDegrees(Vector3.Dot(at, s.forward), Vector3.Dot(at, s.right), s.maxDegrees);
                 }
-                float next = SlewTowardDegrees(s.degrees, target, WheelSteeringSlewDegPerSec, dt);
-                if (next == s.degrees || s.t == null) continue;
-                s.degrees = next;
+                float next = SlewTowardDegrees(s.writtenDegrees, target, WheelSteeringSlewDegPerSec, dt);
+                if (next == s.writtenDegrees || s.t == null) continue;
+                s.writtenDegrees = next;
                 s.t.localRotation = s.rest * Quaternion.AngleAxis(next, s.axisLocal);
                 moved = true;
             }
@@ -270,9 +270,9 @@ namespace Parsek
                 KspWheelRoller r = part.rollers[i];
                 Vector3 at = velocity + Vector3.Cross(turn, arm + r.position);
                 Vector3 forward = r.forward;
-                if (r.steer != null && r.steer.degrees != 0f)
+                if (r.steer != null && r.steer.writtenDegrees != 0f)
                 {
-                    float steer = r.steer.degrees * Mathf.Deg2Rad;
+                    float steer = r.steer.writtenDegrees * Mathf.Deg2Rad;
                     forward = r.forward * Mathf.Cos(steer) + r.right * Mathf.Sin(steer);
                 }
                 float degrees = ComputeWheelSpinDeltaDegrees(at, forward, r.radius, dt);
@@ -294,6 +294,7 @@ namespace Parsek
         {
             if (set == null) return;
             set.lastUT = double.NaN;
+            set.lastRotation = default(Quaternion);
             set.yawRate = 0f;
             set.compression = float.NaN;
         }
