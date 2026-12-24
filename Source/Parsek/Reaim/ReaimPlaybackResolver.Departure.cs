@@ -150,7 +150,7 @@ namespace Parsek.Reaim
             return SolveDepartureTurn(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 exitPos, exitVel, exitFixed, oneArcTurnsArrival, entryPos, entryVel, centreTiltRepinned,
                 arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail, arriveFixedPsiDeg,
-                LatestFoldSeconds(plan));
+                LatestFoldSeconds(plan), plan.MayLeaveTheSun);
         }
 
         // A recorded leg's body-relative state at one instant, in the synthesizer's .xzy frame.
@@ -201,7 +201,7 @@ namespace Parsek.Reaim
             bool turnArrival, Vector3d entryPos, Vector3d entryVel, bool centreTiltRepinned,
             bool arrivalMayTurn, TransferFoldPolicy fold,
             out DepartureTurnSolution solution, out string detail, double? arriveFixedPsiDeg = null,
-            double? latestFoldSeconds = null)
+            double? latestFoldSeconds = null, bool mayLeave = false)
         {
             var ic = CultureInfo.InvariantCulture;
             solution = default(DepartureTurnSolution);
@@ -242,6 +242,7 @@ namespace Parsek.Reaim
                     ArriveFixedPsiDeg = arriveFixedPsiDeg,
                     Fold = fold,
                     LatestFoldSeconds = latestFoldSeconds,
+                    MayLeave = mayLeave,
                 };
                 OrbitDepartureTurn.Result r = OrbitDepartureTurn.SolveJoint(inputs);
                 Orbit orbit = null, second = null;

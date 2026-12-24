@@ -47,6 +47,9 @@ namespace Parsek.Reaim
         /// <summary>How much earlier than the even step window 0 may leave (not negative): the loop's first
         /// launch comes after the recorded flight.</summary>
         internal double FirstMaxEarlierSeconds;
+        /// <summary>The recorded flight went so fast that it would have left the Sun, so a window may too
+        /// (<see cref="ReaimMissionPlan.MayLeaveTheSun"/>).</summary>
+        internal bool MayLeave;
 
         public bool Equals(WindowPathTerms o)
             => Same(Launch, o.Launch) && Same(Target, o.Target) && RootMu.Equals(o.RootMu)
@@ -55,7 +58,7 @@ namespace Parsek.Reaim
                 && FirstDepartureUT.Equals(o.FirstDepartureUT) && CadenceSeconds.Equals(o.CadenceSeconds)
                 && SynodicSeconds.Equals(o.SynodicSeconds) && StepSeconds.Equals(o.StepSeconds)
                 && MaxShiftSeconds.Equals(o.MaxShiftSeconds) && MaxLaterSeconds.Equals(o.MaxLaterSeconds)
-                && FirstMaxEarlierSeconds.Equals(o.FirstMaxEarlierSeconds);
+                && FirstMaxEarlierSeconds.Equals(o.FirstMaxEarlierSeconds) && MayLeave == o.MayLeave;
 
         public override bool Equals(object obj) => obj is WindowPathTerms o && Equals(o);
 
@@ -67,7 +70,7 @@ namespace Parsek.Reaim
         internal double[] TellsApart => new[]
         {
             RecordedDepartureUT, RecordedFlightSeconds, FirstDepartureUT, CadenceSeconds, SynodicSeconds,
-            StepSeconds, MaxShiftSeconds, MaxLaterSeconds, FirstMaxEarlierSeconds,
+            StepSeconds, MaxShiftSeconds, MaxLaterSeconds, FirstMaxEarlierSeconds, MayLeave ? 1.0 : 0.0,
         };
 
         private static bool Same(TourBody a, TourBody b)
@@ -254,8 +257,8 @@ namespace Parsek.Reaim
         /// <summary>
         /// What a trip costs that leaves at <paramref name="departureUT"/> and flies <paramref name="seconds"/>
         /// (<see cref="TripCost"/>). Positive infinity for no path, and with <paramref name="mustClose"/> for one that
-        /// flies longer than recorded and leaves the system: the ghost is drawn on it past its recorded arrival,
-        /// which only a closed orbit allows. Pure.
+        /// leaves the Sun where a window may not: when the recorded flight did not, and when it flies longer than
+        /// recorded, because the ghost is drawn on it past its recorded arrival, which only a closed orbit allows. Pure.
         /// </summary>
         internal double Cost(double departureUT, double seconds, bool mustClose)
         {
@@ -272,7 +275,7 @@ namespace Parsek.Reaim
             return TripCost.MetersPerSecond(UvLambertTransferSolver.Default, Terms.RootMu, r1, from, r2, to, seconds, normal,
                 new LandingAim.End { Mu = Terms.Launch.Mu, Radius = Terms.LaunchRadius },
                 new LandingAim.End { Mu = Terms.Target.Mu, Radius = Terms.TargetRadius },
-                mustClose: mustClose && seconds > Terms.RecordedFlightSeconds);
+                mustClose: mustClose && (seconds > Terms.RecordedFlightSeconds || !Terms.MayLeave));
         }
 
         /// <summary>The room the paths of this unit are looked for in. Pure.</summary>

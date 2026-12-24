@@ -72,6 +72,8 @@ namespace Parsek.Reaim
             public TransferFoldPolicy Fold;
             /// <summary><see cref="OrbitArrivalTurn.ShellInputs.LatestFoldSeconds"/>.</summary>
             public double? LatestFoldSeconds;
+            /// <summary><see cref="OrbitArrivalTurn.ShellInputs.MayLeave"/>.</summary>
+            public bool MayLeave;
             /// <summary>Launch body centre position at any UT, for the outside-radius gate.</summary>
             public Func<double, Vector3d> LaunchPositionAtUT;
             /// <summary>The same for the target, for the folded leg's entry-radius gate.</summary>
@@ -159,7 +161,7 @@ namespace Parsek.Reaim
                 v1 = v1Flat;
             }
             if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1.xzy, v1.xzy, i.Mu, i.DepartureUT, out conic)
-                || !ReaimTransferSynthesizer.IsSaneTransferConic(conic.Eccentricity, conic.SemiMajorAxis))
+                || !ReaimTransferSynthesizer.IsSaneTransferConic(conic.Eccentricity, conic.SemiMajorAxis, i.MayLeave))
             {
                 detail = "sane";
                 return false;

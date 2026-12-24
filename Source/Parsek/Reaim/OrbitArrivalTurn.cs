@@ -422,6 +422,9 @@ namespace Parsek.Reaim
             /// arrives later than recorded is flown on past this from one instant of its second arc
             /// (<see cref="GhostPlaybackLogic.AimedArrivalStandSeconds"/>), so the fold lies before it.</summary>
             public double? LatestFoldSeconds;
+            /// <summary>A path that would leave the Sun is taken too
+            /// (<see cref="ReaimTransferSynthesizer.IsSaneTransferConic(double, double, bool)"/>).</summary>
+            public bool MayLeave;
             /// <summary>The folded leg starts on the launch planet's SOI shell too
             /// (<see cref="OrbitDepartureTurn"/>): at the recorded exit point <see cref="ExitPos"/>
             /// turned about the pole. False: at its centre <see cref="R1"/>. The one-arc solve here
@@ -546,7 +549,7 @@ namespace Parsek.Reaim
                 return false;
             }
             if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(i.R1.xzy, v1.xzy, i.Mu, i.DepartureUT, out conic)
-                || !ReaimTransferSynthesizer.IsSaneTransferConic(conic.Eccentricity, conic.SemiMajorAxis))
+                || !ReaimTransferSynthesizer.IsSaneTransferConic(conic.Eccentricity, conic.SemiMajorAxis, i.MayLeave))
             {
                 detail = "sane";
                 return false;

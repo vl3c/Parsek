@@ -90,6 +90,7 @@ namespace Parsek
                 StepSeconds = step, MaxShiftSeconds = shift * part,
                 // The longer way of a dear window may take what the others leave.
                 MaxLaterSeconds = spare - 2.0 * shift * part,
+                MayLeave = plan.MayLeaveTheSun,
                 FirstMaxEarlierSeconds = Math.Max(0.0, launch.PhaseAnchorUT - (spins && !TurnsInPlace(plan) ? day : 0.0) - request.ReferenceUT),
             };
             return null;

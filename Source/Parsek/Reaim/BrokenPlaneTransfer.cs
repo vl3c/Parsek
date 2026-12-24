@@ -99,11 +99,11 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// Solves the folded leg through the hinge direction <paramref name="hingeDir"/>. False when
-        /// an arc is degenerate or runs backwards, or the planar solve fails or is not an ellipse.
+        /// an arc is degenerate or runs backwards, or the planar solve fails or gives a path that may not be flown.
         /// Pure.
         /// </summary>
         internal static bool TrySolve(ITransferSolver solver, double mu, Vector3d r1, Vector3d r2,
-            double tofSeconds, Vector3d sweepNormal, Vector3d hingeDir, out Legs legs)
+            double tofSeconds, Vector3d sweepNormal, Vector3d hingeDir, out Legs legs, bool mayLeave = false)
         {
             legs = default(Legs);
             if (solver == null || !(mu > 0.0) || !(tofSeconds > 0.0)
@@ -126,13 +126,13 @@ namespace Parsek.Reaim
             double eCos = semiLatus / r1m - 1.0;
             double eSin = Vector3d.Dot(v1, a) * h / mu;
             double ecc = Math.Sqrt(eCos * eCos + eSin * eSin);
-            if (!(h > 0.0) || !ReaimTransferSynthesizer.IsSaneTransferConic(ecc, semiLatus / (1.0 - ecc * ecc)))
+            if (!(h > 0.0) || !ReaimTransferSynthesizer.IsSaneTransferConic(ecc, semiLatus / (1.0 - ecc * ecc), mayLeave))
                 return false;
             double nu1 = Math.Atan2(eSin, eCos), nu = nu1 + sweep1;
             double rHinge = semiLatus / (1.0 + ecc * Math.Cos(nu));
             double vRadial = mu / h * ecc * Math.Sin(nu), vAcross = h / rHinge;
             double sma = semiLatus / (1.0 - ecc * ecc);
-            double seconds = (MeanAnomaly(nu, ecc) - MeanAnomaly(nu1, ecc)) * Math.Sqrt(sma * sma * sma / mu);
+            double seconds = (MeanAnomaly(nu, ecc) - MeanAnomaly(nu1, ecc)) * Math.Sqrt(Math.Abs(sma * sma * sma) / mu);
             if (!(seconds > 0.0) || !(seconds < tofSeconds))
                 return false;
 
@@ -153,6 +153,12 @@ namespace Parsek.Reaim
         {
             double turns = Math.Floor((nu + Math.PI) / (2.0 * Math.PI));
             double w = nu - turns * 2.0 * Math.PI;
+            if (ecc > 1.0)
+            {
+                double f = Math.Sqrt((ecc - 1.0) / (ecc + 1.0)) * Math.Tan(w / 2.0);
+                double open = Math.Log((1.0 + f) / (1.0 - f)); // NaN past the asymptote, which no caller accepts
+                return ecc * Math.Sinh(open) - open;
+            }
             double e = 2.0 * Math.Atan2(Math.Sqrt(1.0 - ecc) * Math.Sin(w / 2.0), Math.Sqrt(1.0 + ecc) * Math.Cos(w / 2.0));
             return e - ecc * Math.Sin(e) + turns * 2.0 * Math.PI;
         }
@@ -169,7 +175,7 @@ namespace Parsek.Reaim
         /// </summary>
         internal static bool TryChooseHinge(ITransferSolver solver, double mu, Vector3d r1, Vector3d r2,
             double tofSeconds, Vector3d sweepNormal, Vector3d targetVel, double entryLatitudeDeg, out Choice choice,
-            double latestSeconds = double.PositiveInfinity)
+            double latestSeconds = double.PositiveInfinity, bool mayLeave = false)
         {
             choice = default(Choice);
             if (!TryUnit(sweepNormal, out Vector3d axis)
@@ -182,7 +188,7 @@ namespace Parsek.Reaim
                 Vector3d p = Rotate(start, axis, Math.Cos(rad), Math.Sin(rad));
                 double secondArcDeg = ArcDeg(p, r2);
                 if (!(secondArcDeg >= MinArcDeg) || !(secondArcDeg <= MaxArcDeg)
-                    || !TrySolve(solver, mu, r1, r2, tofSeconds, sweepNormal, p, out Legs legs)
+                    || !TrySolve(solver, mu, r1, r2, tofSeconds, sweepNormal, p, out Legs legs, mayLeave)
                     || legs.HingeSeconds < EndMarginFraction * tofSeconds
                     || legs.HingeSeconds > Math.Min(tofSeconds, latestSeconds) - EndMarginFraction * tofSeconds)
                     continue;

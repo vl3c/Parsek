@@ -911,7 +911,7 @@ namespace Parsek.Reaim
                         launchBody, targetBody, departureUT, tof, progradeWanted,
                         out transferOrbit, out soiEntryUT, out encounterBody, out failReason,
                         out centreTiltRepinned,
-                        parkEndPosUnswizzled, parkEndVelUnswizzled, hasDepartureOverride))
+                        parkEndPosUnswizzled, parkEndVelUnswizzled, hasDepartureOverride, plan.MayLeaveTheSun))
                 {
                     usedTofSeconds = tof;
                     usedCandidateIndex = c;
@@ -1344,7 +1344,7 @@ namespace Parsek.Reaim
             return SolveShellLive(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 entryPos, entryVel, RecordedExitVelocity(plan, launchBody), centreTiltRepinned,
                 FoldPolicyOf(plan), out live, fixedPsiDeg: fixedPsiDeg,
-                latestFoldSeconds: LatestFoldSeconds(plan));
+                latestFoldSeconds: LatestFoldSeconds(plan), mayLeave: plan.MayLeaveTheSun);
         }
 
         // The leg's arcs are stored at its recorded times, whatever time the window takes.
@@ -1397,7 +1397,7 @@ namespace Parsek.Reaim
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
             bool prograde, Vector3d entryPos, Vector3d entryVel, Vector3d exitVel, bool centreTiltRepinned,
             TransferFoldPolicy fold, out LiveShell live, (Vector3d Pos, Vector3d Vel)? fromBurn = null, bool toCentre = false,
-            double? fixedPsiDeg = null, double? latestFoldSeconds = null)
+            double? fixedPsiDeg = null, double? latestFoldSeconds = null, bool mayLeave = false)
         {
             var ic = CultureInfo.InvariantCulture;
             live = default(LiveShell);
@@ -1431,6 +1431,7 @@ namespace Parsek.Reaim
                     ExitVel = exitVel,
                     Fold = fold,
                     LatestFoldSeconds = latestFoldSeconds,
+                    MayLeave = mayLeave,
                     ToCentre = toCentre,
                     FixedPsiDeg = fixedPsiDeg,
                 };
