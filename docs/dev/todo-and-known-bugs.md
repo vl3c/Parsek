@@ -22,13 +22,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## TRAJECTORIES-OFF-IN-WATCH: the Trajectories mod stayed on, and could be switched on, during a Watch and a Rewatch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-ogsm08`; owner request; TRJ-1 owed]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; lanes PP-58 to PP-61 authored, never flown]
 
-Owner, 2026-12-24: "for trajectories - check in a thread that it can't be turned on during ghost watch/rewatch". It could, three ways: it stayed on when a watch began with it on, its toolbar button (left click the line, right click the window) worked, and so did its keys, which it reads itself, so no input lock stops them. What it drew belonged to the ACTIVE vessel: the player's own unattended ship in a near watch, the invisible camera drone in a far watch and a rewatch, never the ship on screen.
+Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. What does not replay as far as the code tells:
 
-Built: its per-frame step is skipped while a watch or a rewatch runs, its lines, window and navball marks are hidden through its own code and its toolbar button is greyed; its settings are never written, so the first step after the watch shows everything as the player had it (`TrajectoriesWatchOff`, `TrajectoriesWatchPatch`; `mod-compatibility-notes.md` "Trajectories"). `TrajectoriesWatchOffTests` cover the decision and the member reading.
+- B9's engine and RCS plumes: SmokeScreen effects (`MODEL_MULTI_SHURIKEN_PERSIST`, 24 effect nodes), a node type `EngineFxBuilder` and the RCS effect code do not read.
+- B9AnimationModules: the F119 nozzle, the heat glow of three jets and of an HX engine, and the plugs and doors of four intakes (which move with the Mach number).
+- `FXModuleConstrainPosition` (stock, unread anywhere in Parsek): the F119's nozzle plates, a cockpit, one part of Ven's.
+- `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts.
+- `SXTRotatingMk2Ring`: a ring that turns as long as it is switched on; it is an `FSanimateGeneric`, which replays as a clip played once.
+- `SXTAlouetteI` has four solar panel modules and only the first is recorded: SECOND-DEPLOYABLE-NOT-RECORDED.
 
-Owed: TRJ-1 on `modded-parts`, which now pins the mod: on, a rewatch, back on, a near watch in flight and on the map, back on.
+Not installed, so not looked at: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1 for KSP 1.12 (not on CKAN).
 
 ## KER-SWITCH-TO-TARGET-SKIPS-GATES: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; not tried in game; mod support, low]
 
@@ -37,9 +42,29 @@ Owed: TRJ-1 on `modded-parts`, which now pins the mod: on, a rewatch, back on, a
 - Fix: a Prefix on `KerbalEngineer.Flight.FlightEngineerCore.SwitchToVessel(Vessel, ITargetable)`, found by name like the HullcamVDS patches (absent mod = no patch), that asks `PrepareOwnedVesselSwitch` with its own path name. Decide whether the mod's own hand-over of the target (the old ship becomes the target) is kept.
 - The rest of the mod was read and nothing else conflicts: no Harmony patches, nothing written to the save, and it only reads the active vessel, the target and the vessel list. In a far watch or a rewatch the active vessel is Parsek's camera, so its readouts show the camera's numbers, or hide in a career whose access comes from an Engineer or an Engineer part.
 
+## ~~MOD-PART-GLOW-THROW-AND-CLIP-SLOTS~~: a mod part module that throws could cost position samples, and two modules on one part shared clip slots [FILED and FIXED 2026-12-24 (1.0.6) from the mod support review; recorder, low, no case known; unit tests only]
+
+- `ModPartModulePoll.TryReadGlow` read the mod's `IScalarModule.GetScalar` without a catch. The part poll runs before the trajectory sample in `FlightRecorder.OnPhysicsFrame`, so a radiator that threw would have cost that frame's position. Fix: caught, one rate-limited WARN, the glow keeps its last state.
+- A `ModuleClipPlayed` event carries the part and the clip slot, not the module. The recorder wrote the clips of every deploy module on a part and the ghost builds only the first one's, so a second module's clip could play as the first one's, and two held levels in one slot overwrote each other at every poll. Fix: only the part's first deploy module records clips (`HoldsPartClips`, the module the ghost takes them from), with one log line for the other.
+- `AModulesClipSlots_StartAsTheyWereSaved` pins the saved clip slots of every row on main.
+
+## MOD-UPDATE-CHECK-AT-START: after a mod update Parsek can silently stop recording or showing something of that mod [FILED 2026-12-24 from the mod support review, by code read; mod support, medium; starts after the part mod threads of 2026-12-24 have merged; OPEN]
+
+Only a missing state field of a `ModPartModuleTable` row warns. A missing spin, broken, veto, presence or held-level member is dropped with no line (`ModPartModulePoll.BuildEntry`), a renamed module is never matched, renamed TweakScale keys read as an unscaled part, and a changed type or size of SCANsat's `Coverage` is skipped while the log says its maps are kept. "ResearchBodies not loaded" and the Contract Configurator line are also written when the mod is there and only its type was renamed.
+
+Fix: one check at startup per supported mod that finds its assembly and logs one WARN naming what is gone, optional row members included. It replaces the seven hand-written loaded-assembly scans (`FarWatchTerrainReset`, `StageRecoveryCompat`, `WaterfallCompat`, `GhostVisualBuilder.WaterfallLightFx`, `ScanSatProgress`, `GhostAeroFxRenderer`, `FlightRecorder.StartRecording`), which do not match names alike: KSP overwrites `LoadedAssembly.name` with the KSPAssembly name, so both `name` and `dllName` are to be read. With it: a test that every row with clips has its slots pinned. No new player-facing message.
+
 ## ~~HULLCAM-CAMERAS-IN-WATCH~~: V steps through the HullcamVDS Continued cameras of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3676; watch and rewatch, owner request; HUL-1 green `2026-12-24_1258`]
 
 Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS Continued"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. HUL-1 presses V through a docking port's NavCam in a rewatch and in a near watch: the picture stood 0.000 m and 0.00 degrees from the camera's place each time, and the mod's own view agrees with it. PP-51 / PP-52 compare the mod's 21 parts with their ghosts (24 of 24 cases pass). Not flown: a camera inside the far watch of a current flight, a zooming camera, and a picture with the planet in it (the port faced the sky).
+
+## TRAJECTORIES-OFF-IN-WATCH: the Trajectories mod stayed on, and could be switched on, during a Watch and a Rewatch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-ogsm08`; owner request; TRJ-1 owed]
+
+Owner, 2026-12-24: "for trajectories - check in a thread that it can't be turned on during ghost watch/rewatch". It could, three ways: it stayed on when a watch began with it on, its toolbar button (left click the line, right click the window) worked, and so did its keys, which it reads itself, so no input lock stops them. What it drew belonged to the ACTIVE vessel: the player's own unattended ship in a near watch, the invisible camera drone in a far watch and a rewatch, never the ship on screen.
+
+Built: its per-frame step is skipped while a watch or a rewatch runs, its lines, window and navball marks are hidden through its own code and its toolbar button is greyed; its settings are never written, so the first step after the watch shows everything as the player had it (`TrajectoriesWatchOff`, `TrajectoriesWatchPatch`; `mod-compatibility-notes.md` "Trajectories"). `TrajectoriesWatchOffTests` cover the decision and the member reading.
+
+Owed: TRJ-1 on `modded-parts`, which now pins the mod: on, a rewatch, back on, a near watch in flight and on the map, back on.
 
 ## ~~REWATCH-ENDS-AT-A-WARPED-UNDOCK~~: a rewatch warped over an undock ends within seconds although the ship flies on for hours [FILED 2026-12-24 from lane MRW-16 `2026-12-24_1139` on `ab95babb1a`; Mission Rewatch; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-p7991l`; MRW-16 green `2026-12-24_1234`]
 

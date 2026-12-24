@@ -344,6 +344,41 @@ class PartPackProfileTests(unittest.TestCase):
             self.assertNotIn("TweakScale", folders)
 
 
+class ModdedB9AeroProfileTests(unittest.TestCase):
+    """modded-b9aero (todo B9-SXT-VEN-PARTS, lanes PP-58 to PP-61) is modded-restock without
+    ReStock and ReStockPlus, which Ven's Stock Revamp conflicts with, plus EXACTLY the three part
+    packs and the plugins they need, appended after modded-restock's own optional mods."""
+
+    ADDED = ["b9aerospace", "b9aerospacehx", "b9aerospacelegacy", "b9animationmodules",
+             "smokescreen", "rasterpropmonitor", "sxtcontinued", "firespitter",
+             "retractableliftingsurface", "venstockrevamp"]
+    REMOVED = ["ReStock", "ReStockPlus"]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_its_pins_and_drops_restock(self):
+        mr, b9 = self._load("modded-restock.toml"), self._load("modded-b9aero.toml")
+        n = len(mr["optionalMods"])
+        self.assertEqual(mr["optionalMods"], b9["optionalMods"][:n])
+        added = b9["optionalMods"][n:]
+        self.assertEqual(self.ADDED, [o["pin"] for o in added])
+        self.assertTrue(all(o["required"] for o in added))
+        self.assertEqual([m for m in mr["devSourcedMods"] if m not in self.REMOVED],
+                         b9["devSourcedMods"])
+        self.assertIn("B9PartSwitch", b9["devSourcedMods"])
+
+    def test_it_matches_modded_restock_everywhere_else(self):
+        mr, b9 = self._load("modded-restock.toml"), self._load("modded-b9aero.toml")
+        self.assertEqual("modded-b9aero", b9["name"])
+        self.assertEqual("automation/modded-b9aero", b9["instanceDir"])
+        for key in set(mr) | set(b9):
+            if key in ("name", "instanceDir", "optionalMods", "devSourcedMods"):
+                continue
+            self.assertEqual(mr.get(key), b9.get(key), key)
+
+
 class ModdedPlanetsProfileTests(unittest.TestCase):
     """modded-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lane OPM-1) is modded-compat plus
     EXACTLY the pinned planet pack and calendar mod, appended after modded-compat's own optional mods, so a
