@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Parsek.Reaim;
+
+namespace Parsek
+{
+    // The builder half of a looped flight to another planet that starts on the ground of one with a long day
+    // (GroundLaunch, todo LOOP-LAUNCH-FROM-A-SLOW-PLANET). Its windows run on the clock of a moon launch
+    // (MoonLaunchTiming), with that ground in the place of the moon.
+    internal static partial class MissionLoopUnitBuilder
+    {
+        /// <summary>
+        /// The schedule of a flight whose launches are timed to the ground they start on, or null (and nothing
+        /// changed) for every flight that does not start on ground, whose planet's day is short enough to wait for, or
+        /// whose launch cannot turn. <paramref name="cuts"/> are the laps the unit leaves out. Pure apart from the log.
+        /// </summary>
+        private static ReaimWindowPlanner.ReaimWindowSchedule? ResolveGroundLaunch(
+            in LaunchPlanRequest request, ReaimMissionPlan plan, int transferMemberIndex,
+            ReaimWindowPlanner.ReaimWindowSchedule even, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, bool roomToWaitAtTarget)
+        {
+            if (request.Settings.FollowsEarlierRules || plan.KeptLeg != null)
+                return null;
+            string waits = DecideDepartureTurn(
+                request, request.Extraction, plan, transferMemberIndex, even,
+                out OrbitDepartureTurn.EligibilityInputs inputs, out _).DepartureTurnDecline;
+            if (waits != OrbitDepartureTurn.ReasonLaunchDay || inputs.LaunchOrbitOnly || !(Math.Abs(inputs.LaunchDaySeconds) > 0.0))
+                return null;
+            inputs.LaunchTimeTurns = true;
+            string decline = OrbitDepartureTurn.DecideEligibility(inputs, out string detail);
+            var sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
+            if (decline == null)
+            {
+                IBodyInfo bodies = request.Bodies;
+                double cutBeforeDeparture = GhostPlaybackLogic.TotalCutLength(cuts) < request.Span
+                    ? plan.RecordedDepartureUT - GhostPlaybackLogic.CompressSpanUT(plan.RecordedDepartureUT, cuts) : 0.0;
+                sched = MoonLaunchPlanner.Plan(
+                    null, Math.Abs(inputs.LaunchDaySeconds),
+                    bodies.OrbitPeriod(plan.LaunchBody), bodies.OrbitPeriod(plan.TargetBody),
+                    plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds, cutBeforeDeparture, cutBeforeDeparture,
+                    request.SpanStartUT, request.SpanEndUT, request.ReferenceUT, moonExitUT: request.SpanStartUT,
+                    launchNotBeforeUT: request.ReferenceUT,
+                    waitAtTargetSeconds: LongestWaitAtTarget(request, plan.TargetBody, roomToWaitAtTarget),
+                    ground: new GroundLaunch(plan.LaunchBody, inputs.LaunchDaySeconds));
+                if (!sched.Valid)
+                    decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
+                else
+                {
+                    LaterPieceSet pieces = LaunchPiecesOf(request.Committed, inputs, sched, plan);
+                    decline = pieces.Decline;
+                    detail = pieces.DeclinedPieceId;
+                }
+            }
+            if (!SuppressLogging)
+                ParsekLog.Info("Reaim", $"MissionLoopUnit: mission='{request.Mission.Name}' ground launch {plan.LaunchBody}->{plan.TargetBody} "
+                    + (decline == null ? "TIMED to its ground: " + sched.MoonLaunch.Describe()
+                        : $"keeps whole days: reason={decline}" + (detail != null ? $" at={detail}" : string.Empty)));
+            return decline == null ? sched : (ReaimWindowPlanner.ReaimWindowSchedule?)null;
+        }
+
+        /// <summary>
+        /// Lets the windows of such a flight turn (<see cref="EngageMoonTurn"/>), on <paramref name="plan"/> with the
+        /// recordings that turn with the ship. A unit that may not launches on whole days of its planet, with today's
+        /// look at the edge; one Info line says why. Pure apart from the log.
+        /// </summary>
+        private static void StampGroundTurn(
+            in LaunchPlanRequest request, OrbitDepartureTurn.EligibilityInputs inputs,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule, ref ReaimMissionPlan plan)
+        {
+            inputs.LaunchTimeTurns = true;
+            string decline = OrbitDepartureTurn.DecideEligibility(inputs, out string detail);
+            if (decline == null)
+            {
+                plan.LaunchPieces = LaunchPiecesOf(request.Committed, inputs, schedule, plan);
+                decline = plan.LaunchPieces.Decline;
+                detail = plan.LaunchPieces.DeclinedPieceId;
+            }
+            plan.MoonTurnEligible = decline == null;
+            if (decline != null && !SuppressLogging)
+                ParsekLog.Info("Reaim", $"MissionLoopUnit: mission='{request.Mission.Name}' ground launch turn not eligible reason={decline}"
+                    + (detail != null ? $" at={detail}" : string.Empty)
+                    + $": leaves {plan.LaunchBody} on whole days of it");
+        }
+
+        // The later recordings of the launch side that turn with the transfer member.
+        private static LaterPieceSet LaunchPiecesOf(
+            IReadOnlyList<Recording> committed, in OrbitDepartureTurn.EligibilityInputs inputs,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule, ReaimMissionPlan plan)
+            => OrbitDepartureTurn.IdentifyLaunchPieces(inputs, committed,
+                r => ReaimMemberKey.Compute(r.RecordingId, r.OrbitSegments, plan, schedule).Eligible,
+                id => plan.LaterPieces != null && Array.IndexOf(plan.LaterPieces.TurnedIds, id) >= 0);
+    }
+}
