@@ -1222,6 +1222,13 @@ this order: `deployable`, `gear`, `ladder`, `animation-group`, `cargo-bay`, `ani
 | Engine shroud and other jettisons | every `as ModuleJettison` module (`PollJettisons`), one case set per part | `jettisoned`, context by node rule (D.3) | KSPEvent `Jettison` on every jettison module of the part | `isJettisoned` on every module | `ShroudJettisoned` | 37 / 60 parts, 66 / 108 cases |
 | Procedural fairing | `FindModuleImplementing<ModuleProceduralFairing>` (`PollFairings`) | FGV's states (`stowed` = intact, `deployed`, `separated`) in the four FGV fairing contexts | KSPEvent `DeployFairing`; FGV's own separation | `GetScalar >= 0.5`; the separated part off the vessel | `FairingJettisoned` | 9 / 9 (S8) |
 
+The thirteenth family, `mod-deploy` (2026-12-24, todo NERTEA-PARTS-2), covers the mods' own deploying
+modules: every Deploy row of `ModPartModuleTable` that names its button in `pressEvent`. The state is
+`deployed`, the press that KSPEvent with electric charge authored, the done signal the row's own state
+reading (`ModPartModuleEntry.ReadState`) AND the deploy clip at its end, and the events come from
+`ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. Neither
+committed part list has such a part, so the counts below stay.
+
 The counts were measured by S1 (2026-11-22) and are pinned by xUnit
 (`StockMinimal_EnumeratesTheD1Counts`, `ModdedCompat_EnumeratesTheD1Counts`) over committed
 fixtures (`Source/Parsek.Tests/Fixtures/PartParity/state-parts-<profile>.txt`: every part of the
@@ -1325,7 +1332,10 @@ in `PartParityStateRules.ExclusionReasons`, mirrored as `partparity.STATE_EXCLUS
 - `not-polled`: a `ModuleAnimateGeneric` on a part with a dedicated animate handler that is not the
   cargo bay's own deploy module (no part of either install since todo THRUST-REVERSER-NOT-RECORDED,
   which made the two thrust reversers cases).
-- `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`.
+- `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`, or a
+  `mod-deploy` module that names no clip.
+- `no-press`: a mod's deploying module whose table row names no `pressEvent` yet; the in-game cells of
+  its mod check it instead.
 - `no-control`: a `ModuleAnimateGeneric` with `allowManualControl = false` on a part with no module
   the sweep can press instead (stock's `Toggle` returns at once). Three Station Science labs where
   the mod's SystemHeat patch is active.
@@ -6564,6 +6574,7 @@ presses and done signals (D.1, `PartParityStateRules`), plus the two P6 left to 
 | `parachute` (air, D.4) | `motion-semi`, `motion-full` | 10 / 10 | progress from the canopy transform's scale; a rigged canopy (ReStock: the ghost's parachute info carries animated canopy bones, the canopy root never scales) from those bones in full pose, paired by path; `realClock` stays the canopy root's mean scale; pictures report-only (canopy aim, D.4) |
 | `robotics` (NEW; P6 `p7-robotics`: `BaseServo` hinges, rotation servos, pistons) | `motion-swept` | 13 / 13 (4 rotation servos, 5 hinges, 4 pistons; the 22 `BaseServo` parts less 9 rotors) | target swept (H.2); the servo modules by the robotic poll's exact names (`FlightRecorder.IsRoboticModuleName` less the rotor); rotors excluded (`rotor-spin-not-primed`, below), any other `BaseServo` `not-polled` |
 | `control-surface` (NEW; P6 `cs-deploy-sign`) | `motion-deployed`, context `radial` | 24 / 24 | every module named exactly `ModuleControlSurface` (PollControlSurfaces); the subject on a hidden filler's radial node pins the deflection sign (D.1); its end state has no P6 case, so P7 judges its last frame too |
+| `mod-deploy` (2026-12-24, D.1) | `motion-deployed` | 0 / 0 (modded-nertea only) | T reads the module's own deploy clip, never a loop that turns beside it; a clip that moves no transform is `no-pose` |
 
 Counted by M1 over the committed part lists `Source/Parsek.Tests/Fixtures/PartParity/motion-parts-
 <profile>.txt` (the state lists' parts with a case or an exclusion here): 91 orbit cases and 10 chute

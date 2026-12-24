@@ -31,7 +31,9 @@ namespace Parsek
                 || string.Equals(name, ModPartModuleTable.FirespitterPropellerModuleName, StringComparison.Ordinal)
                 || Array.IndexOf(ModPartModuleTable.FillClipModuleNames, name) >= 0
                 || string.Equals(name, ModPartModuleTable.AdjustableLegModuleName, StringComparison.Ordinal)
-                || string.Equals(name, GhostAttachedMeshes.ModuleName, StringComparison.Ordinal);
+                || string.Equals(name, GhostAttachedMeshes.ModuleName, StringComparison.Ordinal)
+                || string.Equals(name, ColorAnimatorModule, StringComparison.Ordinal)
+                || string.Equals(name, PulseEnginePlan.ModuleName, StringComparison.Ordinal);
 
         /// <summary>The owning row of a family on the prefab, with its module.</summary>
         private static bool TryFindModPartModule(
@@ -241,7 +243,7 @@ namespace Parsek
             uint persistentId, string partName, ref List<ColorChangerGhostInfo> infos)
         {
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Light, out _, out ModPartModuleRow row)
-                || row.lamps != null) return;
+                || row.lamps != null || row.transformName == null) return;
             var materials = new List<ColorChangerMaterialState>();
             Transform ghost = ResolveModPartTransform(row.transformName, modelRoot, modelNode, cloneMap, out _);
             Renderer[] renderers = ghost != null ? ghost.GetComponentsInChildren<Renderer>(true) : new Renderer[0];

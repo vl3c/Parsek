@@ -88,6 +88,10 @@ namespace Parsek.TestCommands
         internal PartTrackingSets Sets;
         internal readonly PartParityPollSink Sink = new PartParityPollSink();
         internal readonly PollScratch Scratch = new PollScratch();
+
+        /// <summary>The case vessel's modules of <see cref="ModPartModuleTable"/>, as a recorder
+        /// caches them; null when it has none.</summary>
+        internal List<ModPartModuleEntry> ModPartModules;
         internal readonly List<Transform> JettisonTransforms = new List<Transform>();
         internal string SignatureBefore;
 
@@ -246,6 +250,13 @@ namespace Parsek.TestCommands
                     module.ClipMovesNoTransform = GhostVisualBuilder.ClipMovesTransforms(prefab, mag.animationName) == false;
                 sp.Modules.Add(module);
             }
+            foreach (ModPartModuleEntry e in ModPartModulePoll.DeployModules(prefab) ?? new List<ModPartModuleEntry>())
+            {
+                sp.Modules[e.moduleIndex].ModDeployRow = e.row;
+                sp.Modules[e.moduleIndex].ModDeployClip = e.deployClip;
+                sp.Modules[e.moduleIndex].ClipMovesNoTransform =
+                    !string.IsNullOrEmpty(e.deployClip) && GhostVisualBuilder.ClipMovesTransforms(prefab, e.deployClip) == false;
+            }
             if (prefab.attachNodes != null)
                 foreach (AttachNode n in prefab.attachNodes)
                     // A pack parks a node it does not use far away (SpaceY's adapter plates: 1 km).
@@ -327,7 +338,8 @@ namespace Parsek.TestCommands
             var parts = new List<ConfigNode>();
             ConfigNode subject = GhostCoOrbitalRig.AuthorPartNode(info, ids[0], 0, Vector3.zero,
                 attachments.Count > 0 ? attachments : null, wc.RealVariant, null);
-            if (light) AddCharge(subject);
+            // A mod's scanner or scoop may switch itself off without power, as a light does.
+            if (light || run.Option.Family == PartParityStateRules.FamilyModDeploy) AddCharge(subject);
             PartParityCaseAuthoring.AuthorSize(subject, info, wc.SkinOption, wc.CaseId);
             AuthorStowedPose(subject, info, run.Option);
             parts.Add(subject);
@@ -518,6 +530,7 @@ namespace Parsek.TestCommands
                     $"{(run.SeparatePart != null ? "'" + run.SeparatePart.partInfo?.name + "' pid=" + run.SeparatePart.persistentId.ToString(Ic) : "<not found>")} " +
                     $"node={run.SeparateNode}");
             }
+            run.ModPartModules = ModPartModulePoll.Cache(v, Tag);
             run.SignatureBefore = Signature(part, run.Option);
             run.ReachedBeforePress = run.Option.Action != null
                 && PartParityStateRules.StateReached(run.Option, Observe(part, run.Option, out _, out _));
@@ -530,6 +543,17 @@ namespace Parsek.TestCommands
             {
                 AnimationState deploy = DeployClipState(part.Modules[run.Option.ModuleIndex] as ModuleAnimationGroup);
                 if (deploy != null && deploy.length > 0f) { clip = deploy.length; speed = 1.0; }
+            }
+            if (run.Option.Family == PartParityStateRules.FamilyModDeploy)
+            {
+                ModPartModuleEntry mod = FindModDeploy(part, run.Option);
+                AnimationState deploy = ModDeployClipState(part, mod);
+                if (deploy != null && deploy.length > 0f)
+                {
+                    clip = deploy.length;
+                    speed = mod.row.speedField != null
+                        && ModPartMember.TryReadFloat(mod.module, mod.row.speedField, out float s) && s != 0f ? s : 1.0;
+                }
             }
             // A gear or leg plays its clip at its own duration factor (decompiled
             // ModuleWheelDeployment st_deploying: speed = extendDurationFactor, 0.5 on the stock
@@ -911,7 +935,7 @@ namespace Parsek.TestCommands
             PartStatePoller.PollParachutes(v, s.parachuteStates, ut, sink);
             PartStatePoller.PollRealChuteCanopies(v, s.realChuteCanopyStates, ut, sink);
             PartStatePoller.PollJettisons(v, s.jettisonedShrouds, x.JettisonNameRaw, x.JettisonNameParsed, ut, sink);
-            PartStatePoller.PollDeployables(v, s.brokenDeployables, s.extendedDeployables, ut, sink);
+            PartStatePoller.PollDeployables(v, s.brokenDeployables, s.extendedDeployables, ut, sink, run.ModPartModules);
             PartStatePoller.PollLights(v, s.lightsOn, s.blinkingLights, s.lightBlinkRates, x.LightBuffer, ut, sink);
             PartStatePoller.PollGear(v, s.deployedGear, ut, sink);
             PartStatePoller.PollCargoBays(v, s.openCargoBays, x.CargoDeployIndexIssues, x.CargoAnimationIssues,
@@ -922,7 +946,9 @@ namespace Parsek.TestCommands
             PartStatePoller.PollControlSurfaces(v, s.deployedControlSurfaceModules, x.ControlSurfaceMisses, ut, sink);
             PartStatePoller.PollRobotArmScanners(v, s.deployedRobotArmScannerModules, x.RobotArmMisses, ut, sink);
             PartStatePoller.PollAnimateHeat(v, s.animateHeatLevels, x.AnimateHeatMisses, ut, sink);
-            PartStatePoller.PollAnimateGeneric(v, s.deployedAnimateGenericModules, x.AnimateGenericMisses, ut, sink);
+            PartStatePoller.PollAnimateGeneric(v, s.deployedAnimateGenericModules, x.AnimateGenericMisses, ut, sink,
+                run.ModPartModules);
+            ModPartModulePoll.Poll(v, run.ModPartModules, ModPartStateSets.From(s), ut, sink);
             PartStatePoller.PollFairings(v, s.deployedFairings, x.FairingReadFailures, ut, sink);
         }
 
@@ -965,6 +991,15 @@ namespace Parsek.TestCommands
                         o.DeployClipDone = DeployClipDone(m as ModuleAnimationGroup);
                         if (o.DeployClipDone == false) value += "+clip-playing";
                     }
+                    break;
+                case PartParityStateRules.FamilyModDeploy:
+                    ModPartModuleEntry mod = FindModDeploy(part, opt);
+                    ModPartStateRead read = mod != null ? mod.ReadState() : ModPartStateRead.Unreadable;
+                    o.ClassifierDeployed = read == ModPartStateRead.On ? true
+                        : read == ModPartStateRead.Off ? false : (bool?)null;
+                    o.DeployClipDone = ModDeployClipDone(part, mod);
+                    field = mod?.row.stateField ?? "state";
+                    value = read.ToString() + (o.DeployClipDone == false ? "+clip-playing" : string.Empty);
                     break;
                 case PartParityStateRules.FamilyCargoBay:
                     var cargo = part.FindModuleImplementing<ModuleCargoBay>();
@@ -1034,6 +1069,32 @@ namespace Parsek.TestCommands
         {
             if (ag == null || string.IsNullOrEmpty(ag.deployAnimationName) || ag.DeployAnimation == null) return null;
             return ag.DeployAnimation[ag.deployAnimationName];
+        }
+
+        /// <summary>The entry of the case's own mod module, read as the recorders read it; null when
+        /// the live part has none at that index.</summary>
+        private static ModPartModuleEntry FindModDeploy(Part part, PartParityStateOption opt)
+            => ModPartModulePoll.DeployModules(part)?.Find(e => e.moduleIndex == opt.ModuleIndex);
+
+        internal static string ModDeployClipName(Part part, int moduleIndex)
+            => ModPartModulePoll.DeployModules(part)?.Find(e => e.moduleIndex == moduleIndex)?.deployClip;
+
+        private static AnimationState ModDeployClipState(Part part, ModPartModuleEntry e)
+        {
+            if (e == null || string.IsNullOrEmpty(e.deployClip)) return null;
+            foreach (Animation an in part.FindModelAnimators(e.deployClip))
+                if (an != null && an[e.deployClip] != null) return an[e.deployClip];
+            return null;
+        }
+
+        /// <summary>A mod module's deploy clip stands at the row's deployed end: not playing, or
+        /// playing on past it. Null when the model has no such clip.</summary>
+        private static bool? ModDeployClipDone(Part part, ModPartModuleEntry e)
+        {
+            AnimationState st = ModDeployClipState(part, e);
+            if (st == null) return null;
+            if (!st.enabled || st.speed == 0f) return true;
+            return e.row.deployedTime >= 0.5f ? st.normalizedTime >= 0.999f : st.normalizedTime <= 0.001f;
         }
 
         private static bool? Classify(string family, PartModule m)

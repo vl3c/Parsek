@@ -76,9 +76,9 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
   move. Parsek reads the spawn points (`LiveHomeSpaceCenter`).
 - **Opening a site is paid as a cheat.** Kerbal Konstructs charges `OpenCost` with
   `Funding.AddFunds(-cost, TransactionReasons.Cheating)`. Parsek files that as a pink Cheat row, which
-  a rewind keeps, while the mod's own record of the open site rolls back with the save: after a rewind
-  to before the purchase the site is closed and opening it again is paid a second time (todo
-  KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND). Sandbox games and sites with cost 0 are not affected.
+  a rewind keeps and charges again at its date. The site itself stays open through a rewind: the mod
+  reads its scenario node only on the first load after the main menu (`KerbalKonstructsSettings.OnLoad`
+  returns while `KerbalKonstructs.gameTime` is set). So it is paid once, and is open a little early.
 - **Hangars are not supported** (owner ruling 2026-12-16): a stored ship leaves the world without an
   event Parsek could record.
 
@@ -147,9 +147,9 @@ itself is refused the same way. If a load still happens, `GhostVesselLoadedInert
 the part, turns off its colliders and renderers. Not checked on a modded install yet.
 
 ## CustomBarnKit
-CustomBarnKit modifies facility upgrade costs and tier counts. Parsek's FacilitiesModule stores facility levels as integers from KSP's normalized values. The dynamic slot limit mapping in LedgerOrchestrator assumes stock 3-tier progression (levels 0/1/2). CustomBarnKit compatibility requires verifying that the normalized-to-integer level conversion still produces correct values with non-standard tier counts.
+CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. The Mission Control and Administration slot limits still read the 1..3 tier.
 
-**Status:** Not tried in game. Guarded since 1.0.6 (2026-12-22): on a building without three levels a recalculation never undoes a paid level (`FacilityStatePatcher`). Left: a level bought later on the timeline does not come back by itself after a rewind on such a building.
+**Status:** Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`); not run in the game.
 
 ## Strategia
 Strategia completely replaces the stock strategy system. StrategiesModule tracks strategy activate/deactivate actions and applies contract reward transforms. If Strategia uses different strategy IDs or transform mechanics, the module may produce incorrect results.
@@ -296,6 +296,29 @@ Known gaps. A leg moved during the recording keeps the length it started with, a
 
 **Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (8, FLIGHT, each skips without its mod) pass on the `modded-parts` install (lane PP-23, run `2026-12-22_0426`). Lanes PP-20 to PP-25 compare every part of the packs stowed and deployed with the real one, all green 2026-12-22; the end poses are compared, the motion between them is not.
 
+## Far Future Technologies and SpaceDust (with Kerbal Atomics, Cryogenic Engines, Cryo Tanks) - engines in pulses, bells, lamps
+
+Todo NERTEA-PARTS-2. Read from the configs and the decompiled plugins of Far Future Technologies 1.4.2 and SpaceDust 0.5.5. Kerbal Atomics, Cryogenic Engines and Cryo Tanks bring no module of their own that Parsek does not cover: their plumes are Waterfall's, their folding nozzles are Deployable Engines', their tank looks are B9PartSwitch's.
+
+| Mod module | On the ghost | Code |
+|---|---|---|
+| `ModulePulseEngineAnimator` (6 engines) | Each pulse runs the mod's clip, light, lasers and Waterfall plumes, stretched and spaced by the recorded throttle; the lasers of a sequence take turns. When the engine goes out everything is dark at once and the clip runs on to its end. | `GhostPulseEngines.cs`, `GhostPlaybackLogic.PulseEngines.cs`, `GhostVisualBuilder.PulseEngines.cs` |
+| `ModuleColorAnimator` | One named by an `FXModuleThrottleEffects` is a bell glow that moves to the throttle at the mod's own rate (`NozzleGlowInfo.rampsToLevel`; a stock colour changer runs to one end or the other). One a pulse engine names follows the pulses. The rest stand at their rest colour. | `GhostVisualBuilder.ColorAnimators.cs` |
+| `ModuleAntimatterTank` (7 tanks) | Green lamp while the tank holds fuel and its containment is on, else the red one. | same |
+| `FusionReactor`, `ModuleFusionEngine` | Recorded as a light. Green lamp while it runs; else red, with one blue lamp more a step of its charge; the lamp of its fuel mode in that mode's colour. | `AppendFusionReactorLamps`, two `ModPartModuleTable` rows |
+| `ModuleSpaceDustHarvester`, `...Scanner`, `...Telescope` | Recorded as deploys; the harvester's fan turns while it works and stops where it stands. | three `ModPartModuleTable` rows |
+
+- **Waterfall's `custom` controllers.** The plumes of the pulsed engines hang on controllers Waterfall leaves to other modules. The plume reader draws them only when a pulse engine of the part names them (`WaterfallPlumeInput.Pushed`); any other custom controller still leaves its effect out.
+- **High warp.** When one frame covers more than a quarter of a cycle the pulses cannot be seen apart, and the engine burns steadily at the brightest of each curve (`GhostPlaybackLogic.PulseSteadyShare`), as every steady flame does under warp.
+
+Known gaps, all small:
+
+- The ghost's pulses start at the recorded ignition, or where the ghost comes into view, so a replay is not flash for flash the flight.
+- The Orion's five explosion puffs, which it leaves behind in space, are not drawn; its flash, cloud and glow are. Its flash sits at the mod's full distance, also near the ground.
+- The lamps of an antimatter tank, and the charge and mode lamps of a reactor, are those of the last saved look of the ship: a tank that runs empty in the recording keeps its green lamp. The alert lamp, which blinks before a tank blows up, is not shown.
+- The charge of a `ModuleChargeableEngine` shows nothing: the mod itself does not light it.
+- SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
+
 ## DMagic Orbital Science - science parts that move on the mod's own modules
 Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. Same table, recorders and ghost code as the section above (`ModPartModuleTable`), matched by name and read by reflection. The mod needs ModuleManager only. Its code is BSD-3-Clause, its assets CC-BY-NC-SA-4.0: nothing of it is committed here.
 
@@ -343,7 +366,7 @@ Not replayed: the needles and rotors of `DMEnviroSensor` (a live sensor value); 
 
 Known conflicts, both outside Parsek: CKAN marks the mod as conflicting with ForScience; and its soil moisture sensor is reported to crash the VAB with KSPCommunityFixes 1.41.x (the getter above).
 
-Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. Its asteroid science correction is booked, untagged (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED).
+Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. For recovered asteroid science the mod replaces what stock paid with its own figure (`DMRecoveryWatcher.RecoveryWatcher`, more or less science). `Patches/DMagicScienceCorrectionPatch.cs` names the subject around that call, so the correction is a row of the same flight, bound to the award: it shrinks or goes with it (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED, `ScienceAwardCorrectionTests`).
 
 **Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-27, run `2026-12-22_0423`), and PP-26 (run `2026-12-22_0358`) finds no difference on the stowed parts. The mod runs there beside KSPCommunityFixes 1.41.1.
 

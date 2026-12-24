@@ -125,6 +125,11 @@ namespace Parsek
         /// jettison (<see cref="DeployableGhostInfo.stowedObjects"/>).</summary>
         internal string[] hiddenObjects;
 
+        /// <summary>Deploy rows: the module's own button (KSPEvent) that deploys the part, which the
+        /// part ghost parity sweep presses (its family <c>mod-deploy</c>). Read by nothing else; null
+        /// leaves the module out of the deployed and motion sweeps (exclusion <c>no-press</c>).</summary>
+        internal string pressEvent;
+
         /// <summary>The module's other clips. The index is the recorded slot
         /// (<see cref="PartEventType.ModuleClipPlayed"/>), so a new one goes last.</summary>
         internal ModClipRow[] clips;
@@ -278,7 +283,8 @@ namespace Parsek
         /// <summary>The config field multiplying <see cref="speed"/>. Null for none.</summary>
         internal string speedField;
         /// <summary>Held: the speed back towards 0. Loops: the speed of the unfinished turn after a
-        /// retract, and 0 leaves the clip at rest at once. 0 on a Held clip means <see cref="speed"/>.</summary>
+        /// retract, and 0 stops the loop where it stands, from where the next deploy goes on. 0 on a
+        /// Held clip means <see cref="speed"/>.</summary>
         internal float returnSpeed;
 
         /// <summary>Held: the level is <see cref="levelField"/> over <see cref="limitField"/>.</summary>
@@ -529,6 +535,16 @@ namespace Parsek
             },
             FirespitterEngineRow(FirespitterEngineModuleName),
             FirespitterEngineRow(FirespitterRotorModuleName),
+            // SpaceDust (Far Future Technologies brings it). A fan of the harvester turns while it works,
+            // stops where it stands and goes on from there.
+            SpaceDustRow("ModuleSpaceDustHarvester", "HarvestAnimationName", "EnableHarvester",
+                new ModClipRow { kind = ModClipKind.DeployLoop, clipField = "LoopAnimationName", startsWithDeploy = true }),
+            SpaceDustRow("ModuleSpaceDustScanner", "ScanAnimationName", "EnableScanner"),
+            SpaceDustRow("ModuleSpaceDustTelescope", "ScanAnimationName", "EnableTelescope"),
+            // Far Future Technologies' fusion reactors, alone and in an engine. The ghost builder of
+            // their lamps is AppendFusionReactorLamps, so the rows name none.
+            FusionReactorRow("FusionReactor"),
+            FusionReactorRow("ModuleFusionEngine"),
             // Planetside Exploration Technologies' wind turbines. The state flips at the clip's end and
             // four of the eight have no clip. "isActive" stays True in a calm and on an airless body, so
             // the rotor goes by its speed.
@@ -727,6 +743,23 @@ namespace Parsek
         {
             moduleName = moduleName, family = ModPartStateFamily.Spin, stateField = "EngineIgnited",
             vetoField = "flameout",
+        };
+
+        private static ModPartModuleRow FusionReactorRow(string moduleName) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Light, stateField = "Enabled",
+        };
+
+        internal static bool IsFusionReactor(string moduleName)
+            => moduleName == "FusionReactor" || moduleName == "ModuleFusionEngine";
+
+        // Enabled turns the module on and sends its clip out, both at the press.
+        private static ModPartModuleRow SpaceDustRow(
+            string moduleName, string clipField, string pressEvent, params ModClipRow[] clips) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "Enabled",
+            clipField = clipField, startMarked = true, ownClip = true, pressEvent = pressEvent,
+            clips = clips.Length > 0 ? clips : null,
         };
 
         // The rover Goo and Materials bays bring their samples out behind the doors.

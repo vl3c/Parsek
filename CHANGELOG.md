@@ -172,6 +172,8 @@ Not released yet.
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
+- **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their
+  lights, and SpaceDust's scoops and telescopes open and close. (NERTEA-PARTS-2)
 - **A part whose opening you limited in the VAB opens only that far on replays,** and one saved
   open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
@@ -493,9 +495,17 @@ Not released yet.
   it,** and not an old ship that comes back at the end of its flight. (X2-G2)
 - **Sending science from a lab counts as a real visit,** so a rewind no longer pays it twice.
   (S3-G1)
+- **After two rewinds a reward is counted once and never taken back by mistake,** also when the
+  second one goes to a launch from before the first.
 
 ### Rewind
 
+- **The fee a contract pack charges for accepting a contract is held back once after a rewind,**
+  not twice, and the Timeline names it. (MOD-CONTRACT-ACCEPT-FEE-NOT-HELD-BACK)
+- **DMagic's own figure for asteroid science goes with the flight that earned it** after a rewind
+  or a Re-Fly. (DMAGIC-ASTEROID-CORRECTION-UNTAGGED)
+- **A building level you bought later comes back after a rewind** also with a mod that changes how
+  many levels buildings have, such as CustomBarnKit.
 - **A ship lost under time warp at the Space Center stays lost** after a later rewind.
   (SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED)
 - **A mod you installed after a launch now works after you rewind to that launch,** or re-fly it,

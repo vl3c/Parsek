@@ -596,6 +596,9 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>The part's covered deploy modules, live or on a prefab; null when it has none.</summary>
+        internal static List<ModPartModuleEntry> DeployModules(Part p) => FindDeployEntries(p);
+
         internal static bool HasSpinModule(Part p)
         {
             if (OwnsFamily(p, ModPartStateFamily.Spin)) return true;
