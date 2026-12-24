@@ -1395,8 +1395,8 @@ Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens
 
 `Source/Parsek.Tests/Generators/RaceOverlays.cs` makes each overlay through the mod's own start over
 (`RaceJoinPlan`) and codecs, as a test game; `RaceOverlayTests` compares the committed files with a fresh
-write (`PARSEK_WRITE_RACE_FIXTURES=1` writes them). First users: RACE-15, RACE-16, RACE-17, all never
-flown. An overlay names the content table by its id in the writer, so a newer table moves none.
+write (`PARSEK_WRITE_RACE_FIXTURES=1` writes them). First users: RACE-15, RACE-16, RACE-17, all three
+green on their first flights (2026-12-24). An overlay names the content table by its id in the writer, so a newer table moves none.
 
 Owed: slots 0 and 1 over `cs-career-mc1`, with T-53.
 
@@ -1741,8 +1741,8 @@ Not told: a game whose tech tree differs says so before it loads (MP-RACE-CONTEN
 do not repeat it; and what a kerbal carries in his own inventory is not read, like in the design's
 rule, which goes by the ghost snapshot.
 
-Owed: the first flight of RACE-15 (a launch with an uncounted part; authored 2026-12-23); a dock with
-another such part, which no lane has.
+Proven live: RACE-15 `2026-12-24_0053` (a launch with an uncounted part). Owed: a dock with another such
+part, which no lane has.
 
 Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
 - A kerbal in a command seat is a part of the ship and has no row in `race-content-1`: stock's kerbal parts and
@@ -2522,7 +2522,7 @@ Owed:
   patterns after its flight are armed there (`gate`). T-56's rewinds and Re-Flys and T-55's
   variants are flights the CS specs do not have, so the generator needs a step table for them first.
 
-## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, NEVER FLOWN, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
+## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
 
 `RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana
 commits a flight in which stock pays her the first orbit of Kerbin, Bob joins, receives it and has her date on
@@ -2534,7 +2534,7 @@ its files copied already (`files=0 of=3`): the lane takes both, and the first mu
 She gets to orbit by `CheatTeleport op=orbit-direct`, 10 s instead of the ten minutes of a flown ascent. The price: the
 date carries the teleport's mark, so nobody holds the row and it gives no points.
 
-**Next:** its first flight. The sharing code it needs is in `multiplayer` (pull request #3525).
+**Flown:** `2026-12-24_0014` PASS, with every structure facet at its declared value.
 
 **FOLLOW-UP, the rest of the second form (T-28).** Each step waits for what it reads:
 
@@ -2544,7 +2544,9 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
   which may score in a test game. That is a flown orbit (the kRPC mission of CS-4).
 - Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`).
 - A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
-- The structure facets of the race evaluator (T-21): declared, report-only; to be armed after two reading runs.
+- The structure facets of the race evaluator (T-21): declared, report-only; to be armed after two reading runs (one read,
+  `2026-12-24_0014`). The host
+  save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
 - `RaceCommand action=offline|online` (T-19's other half) is not built: RACE-8 (T-25) needs it, RACE-6 does not.
 
 ## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [FIXED 2026-12-23, branch `mp/r3e-20-heal`, #3581; found with RACE-6; multiplayer R3E-17, R3E-22; race saves only]

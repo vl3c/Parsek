@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 198 |
 | seam-only lanes | 808 |
-| LIVE-PROVEN date in status row | 880 |
-| no LIVE-PROVEN date | 126 |
+| LIVE-PROVEN date in status row | 884 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -155,7 +155,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | QTM | 1 | - | 1 | - | - | - | 1 |
 | QWS | 1 | - | 1 | - | - | - | 1 |
 | R | 3 | - | 2 | 1 | - | 1 | 3 |
-| RACE | 13 | - | - | 13 | - | - | 8 |
+| RACE | 13 | - | - | 13 | - | - | 12 |
 | RB | 4 | - | 2 | 2 | - | 4 | 3 |
 | RBD | 1 | - | - | 1 | - | - | 1 |
 | RC | 3 | - | 2 | 1 | - | - | 3 |
@@ -494,7 +494,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 699 | 164 | 621 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +143 |
+| Kerbin | 699 | 164 | 624 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +143 |
 | Mun | 107 | 17 | 96 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +27 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -511,7 +511,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 4 | 1 | 1 | V 2, B 1, OPM 1 |
 | Sun | 13 | - | 9 | TP 6, V 5, ASR 1, WL 1 |
-| (none derived) | 196 | 9 | 170 | H 62, RVR 26, IR 9, CS 8, S 8, GUI 7, VN 7, L 5, CN 4 +41 |
+| (none derived) | 196 | 9 | 171 | H 62, RVR 26, IR 9, CS 8, S 8, GUI 7, VN 7, L 5, CN 4 +41 |
 
 ## Lanes per timeline operation
 
@@ -2361,16 +2361,16 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | RACE-0-stock-sites-baseline | operator | fresh-career | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-17 |
 | RACE-1-setup-create-join | operator | fresh-career | seam | Kerbin | reload, scene-change, new-game | - | LIVE-PROVEN 2026-12-23 |
-| RACE-15-content-check-launch-warning | operator | fresh-sandbox | seam | Kerbin | scene-change | - | AUTHORED 2026-12-23, NEVER FLOWN |
-| RACE-16-refused-load-modded-kerbin | operator | fresh-career | seam | Kerbin | - | - | AUTHORED 2026-12-23, NEVER FLOWN |
-| RACE-17-unscored-off-at-load | operator | fresh-career | seam | - | - | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| RACE-15-content-check-launch-warning | operator | fresh-sandbox | seam | Kerbin | scene-change | - | LIVE-PROVEN 2026-12-24 |
+| RACE-16-refused-load-modded-kerbin | operator | fresh-career | seam | Kerbin | - | - | LIVE-PROVEN 2026-12-24 |
+| RACE-17-unscored-off-at-load | operator | fresh-career | seam | - | - | - | LIVE-PROVEN 2026-12-24 |
 | RACE-19-setup-screens | operator | fresh-career | seam | Kerbin | scene-change | - | LIVE-PROVEN 2026-12-23 |
 | RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | RaceFacts, RaceFactsTrackingStation | LIVE-PROVEN 2026-12-23 |
 | RACE-21-start-new-window | operator | eva2-lko-crewed | seam | Kerbin | scene-change | RaceSetupMenu | LIVE-PROVEN 2026-12-23 |
 | RACE-22-content-dump | operator | career-pad-craft | seam | Kerbin | scene-change | RaceDev | LIVE-PROVEN 2026-12-23 |
 | RACE-23-rival-cells-pad | operator | gloops-airshow-career +inj all-... | seam | - | - | RaceRivalLane, RaceRivalIsolation | LIVE-PROVEN 2026-12-23 |
 | RACE-24-rival-cells-orbit | operator | bdock-recorded | seam | Kerbin | scene-change | RaceRivalLane +1 | AUTHORED 2026-12-23, FLOWN TWICE: 2026-12... |
-| RACE-6-two-saves-in-turn | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| RACE-6-two-saves-in-turn | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-24 |
 | RACE-9-sc-batch | operator | fresh-career | seam | Kerbin | new-game | RaceMode, RaceSites, RaceExchange +2 | LIVE-PROVEN 2026-12-23 |
 
 ### RB (4)

@@ -1,7 +1,7 @@
 # =====================================================================================
 # RACE-16: A RACE SAVE ON AN INSTALL WITH A CHANGED KERBIN (multiplayer T-42,
 # docs/dev/plans/multiplayer/test-and-harness.md; the refusal is R2-02's, design case 24).
-# AUTHORED 2026-12-23, never flown.
+# AUTHORED 2026-12-23, LIVE-PROVEN 2026-12-24_0050.
 #
 # WHAT IT PROVES. modded-compat carries Kopernicus, a mod that changes planets. Loading Bob's save
 # (site 1) there is refused before its first scene: the reason names the mod, the game stays at the
