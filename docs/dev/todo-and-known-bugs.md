@@ -905,9 +905,11 @@ Not measured: a Kerbal Konstructs site that is a runway, a site pack with many s
 
 Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
 
-## TIMELINE-BREAK-FORGETS-WHICH-TIMELINE-THE-SAVE-CAME-FROM: a mod reward earned after two rewinds can be taken back as a repeat [OPEN, found 2026-12-23 by the review of RESEARCHBODIES-SUPPORT; career, mods, small]
+## ~~TIMELINE-BREAK-FORGETS-WHICH-TIMELINE-THE-SAVE-CAME-FROM~~: a mod reward earned after two rewinds can be taken back as a repeat [FILED 2026-12-23 by the review of RESEARCHBODIES-SUPPORT; FIXED 2026-12-24 (1.0.6); career, mods, small; unit tests only]
 
-Two launches at UT 50 and UT 250, a mission or mod reward of 1000 at UT 200. The player rewinds to the first launch, lets the clock run past 250, then rewinds to the second launch, whose save already holds the reward of UT 200, and earns the same reward again at UT 300. Stock pays it, and `LiveOnlyIncome.DecideAbsorb` takes it back: a `TimelineBreak` holds only the UT it loaded, not the timeline that save was made on, so `IsOnTimeline` counts the reward of UT 200 as another timeline's. The same order can take back the refund of a second ResearchBodies plan. Fix: record on the break which timeline the loaded save belongs to and follow that lineage (an additive key). Shown by unit test in the review, for income on main and for refunds.
+Two launches at UT 50 and UT 250, a mission or mod reward of 1000 at UT 200. The player rewinds to the first launch, lets the clock run past 250, then rewinds to the second launch, whose save already holds the reward of UT 200, and earns the same reward again at UT 300. Stock paid it, and `LiveOnlyIncome.DecideAbsorb` took it back: a `TimelineBreak` held only the UT it loaded, not the timeline that save was made on, so `IsOnTimeline` counted the reward of UT 200 as another timeline's. The mirror was wrong too: a reward earned between the two rewinds, which the second save never held, counted as in it and was paid twice. `StockShadowTakeBack.IsWitnessForgotten` read the breaks the same way for stock's own rewards.
+
+Fix: a break records which timeline the loaded save was made on (an optional fourth part of `timelineBreak`, read off the number of breaks in that save's own ledger), and both rules go back through that lineage (`TimelineBreak.IsOnTimeline`). A break of an older build names none and reads as before. Tests: `StockShadowTakeBackTests` (lineage, note, round trip), `ModIncomeKeepCountOnceTests.ARewindToASaveFromBeforeAnEarlierRewind_*`.
 
 ## MOD-CONTRACT-ACCEPT-FEE-NOT-HELD-BACK: the fee of a contract that charges for accepting it is not held back ahead of its date [OPEN, found 2026-12-23 by the review of RESEARCHBODIES-SUPPORT; career, mods, small]
 
@@ -915,11 +917,11 @@ Contract packs charge for an accept with a negative advance (Contract Configurat
 
 ---
 
-## KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND: opening a Kerbal Konstructs launch site is paid again after a rewind to before the purchase [FILED 2026-12-22 from the code reading for LAUNCH-SITE-MOD-SUPPORT-PRIORITY, not flown; career, mods, small]
+## ~~KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND~~: opening a Kerbal Konstructs launch site is paid again after a rewind to before the purchase [FILED 2026-12-22 from the code reading for LAUNCH-SITE-MOD-SUPPORT-PRIORITY; CLOSED 2026-12-24, not a bug: the site stays open; career, mods, small]
 
-Kerbal Konstructs charges a site's opening cost with `Funding.AddFunds(-OpenCost, TransactionReasons.Cheating)` (`src/UI/BaseManager.cs`, `BaseBossFlight.cs`). Parsek files every change under that reason as a Cheat row (`LiveOnlyIncome`, owner ruling 2026-12-07) and keeps it across a rewind, while the mod's own record of the open site is in its scenario node and rolls back. So after a rewind to before the purchase the money leaves again when the clock reaches it, the site is closed, and opening it again is a second payment. It also shows on the Timeline as a cheat. Only careers, and only sites with a cost.
+Filed on the belief that the mod's record of the open site rolls back with the save. It does not: `KerbalKonstructsSettings.OnLoad` (Kerbal Konstructs 1.12.3.0, `src/Career/CareerScenario.cs`) returns at once while the game is running, because it reads the save only when `KerbalKonstructs.gameTime` is -1, which only the main menu sets. Every Parsek rewind loads its save inside the running game, so a site that was open stays open and its Open button does not come back; the next save writes it open. An older save loaded from the main menu closes the site and brings that save's own ledger, without the charge. So the price is paid once.
 
-What a fix would need: telling that charge apart from a debug-menu cheat (both carry the same stock reason) and then booking it like a building upgrade, with the site opened again when the clock reaches it, or dropping the row on a rewind like the mod's own record. Until then it is a stated limit (user guide "Other Mods and Rewinds", `docs/dev/mod-compatibility-notes.md`).
+What a player sees: after a rewind to before the purchase the site is open early, its price leaves on its original date, and the Timeline shows the charge as a cheat row (the mod charges with `TransactionReasons.Cheating`). Only a player who also closes the site after the rewind and opens it once more pays for it again, as the mod would charge without Parsek.
 
 ---
 

@@ -76,9 +76,9 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
   move. Parsek reads the spawn points (`LiveHomeSpaceCenter`).
 - **Opening a site is paid as a cheat.** Kerbal Konstructs charges `OpenCost` with
   `Funding.AddFunds(-cost, TransactionReasons.Cheating)`. Parsek files that as a pink Cheat row, which
-  a rewind keeps, while the mod's own record of the open site rolls back with the save: after a rewind
-  to before the purchase the site is closed and opening it again is paid a second time (todo
-  KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND). Sandbox games and sites with cost 0 are not affected.
+  a rewind keeps and charges again at its date. The site itself stays open through a rewind: the mod
+  reads its scenario node only on the first load after the main menu (`KerbalKonstructsSettings.OnLoad`
+  returns while `KerbalKonstructs.gameTime` is set). So it is paid once, and is open a little early.
 - **Hangars are not supported** (owner ruling 2026-12-16): a stored ship leaves the world without an
   event Parsek could record.
 

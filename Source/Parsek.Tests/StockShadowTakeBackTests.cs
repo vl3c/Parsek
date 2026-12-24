@@ -276,6 +276,107 @@ namespace Parsek.Tests
             Assert.False(StockShadowTakeBack.IsWitnessForgotten(witness, 0, breaks));
         }
 
+        // Launches at UT 50 and 250 on timeline 0; a rewind to the first (timeline 1), then a
+        // rewind to the second, whose save timeline 0 wrote (timeline 2).
+        private static List<TimelineBreak> TwoLaunchesRewound(int secondSavedOnPlusOne) => new List<TimelineBreak>
+        {
+            new TimelineBreak { CaptureHighWater = 10, UT = 50, Kind = "PlainRewind", SavedOnPlusOne = 1 },
+            new TimelineBreak { CaptureHighWater = 20, UT = 250, Kind = "PlainRewind", SavedOnPlusOne = secondSavedOnPlusOne },
+        };
+
+        // catches: a rewind to a save older than an earlier rewind judged against the timeline
+        // the player just left, not the one that save was made on: a payment the loaded state
+        // held read as forgotten, and one it never held read as in it.
+        [Fact]
+        public void IsWitnessForgotten_ReadsTheTimelineTheLoadedSaveWasMadeOn()
+        {
+            var onTimeline0 = IdentityWitness.At(200, 8, "w0");
+            var onTimeline1 = IdentityWitness.At(100, 15, "w1");
+            List<TimelineBreak> known = TwoLaunchesRewound(1);
+            Assert.False(StockShadowTakeBack.IsWitnessForgotten(onTimeline0, 30, known));
+            Assert.True(StockShadowTakeBack.IsWitnessForgotten(onTimeline1, 30, known));
+            // On timeline 1 the first rewind had forgotten the UT 200 payment.
+            Assert.True(StockShadowTakeBack.IsWitnessForgotten(onTimeline0, 15, known));
+            // After the loaded save's UT: forgotten whichever timeline it was made on.
+            Assert.True(StockShadowTakeBack.IsWitnessForgotten(IdentityWitness.At(300, 8, "late"), 30, known));
+
+            // A break an older build recorded names no timeline: the one before it, as then.
+            List<TimelineBreak> unknown = TwoLaunchesRewound(0);
+            Assert.True(StockShadowTakeBack.IsWitnessForgotten(onTimeline0, 30, unknown));
+            Assert.False(StockShadowTakeBack.IsWitnessForgotten(onTimeline1, 30, unknown));
+        }
+
+        private static ConfigNode LedgerWithBreaks(params string[] values)
+        {
+            var node = new ConfigNode("LEDGER");
+            foreach (string v in values)
+                node.AddValue(StockShadowTakeBack.TimelineBreakKey, v);
+            return node;
+        }
+
+        // catches: the loaded save's timeline not read off its own ledger, guessed for a save
+        // without one or of another line of play, or lost in the save.
+        [Fact]
+        public void NoteLoad_RecordsTheTimelineTheLoadedSaveWasMadeOn()
+        {
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 50, 10, LedgerWithBreaks()));
+            Assert.Equal(1, StockShadowTakeBack.Breaks[0].SavedOnPlusOne);
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 250, 20, LedgerWithBreaks()));
+            Assert.Equal(1, StockShadowTakeBack.Breaks[1].SavedOnPlusOne);
+            Assert.True(StockShadowTakeBack.NoteLoad(
+                LoadKind.ReFlyStart, 260, 30, LedgerWithBreaks("10 50 PlainRewind 0", "20 250 PlainRewind 0")));
+            Assert.Equal(3, StockShadowTakeBack.Breaks[2].SavedOnPlusOne);
+            Assert.Contains(logLines, l => l.Contains("kind=ReFlyStart") && l.Contains("savedOnTimeline=2"));
+
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 40, 40, null));
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 41, 41, LedgerWithBreaks("10 51 PlainRewind")));
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 42, 42, LedgerWithBreaks("x y")));
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 43, 43, LedgerWithBreaks(
+                "10 50 a", "20 250 a", "30 260 a", "40 40 a", "41 41 a", "42 42 a", "43 44 a")));
+            Assert.All(StockShadowTakeBack.Breaks.Skip(3), b => Assert.Equal(0, b.SavedOnPlusOne));
+            Assert.Contains(logLines, l => l.Contains("loadedUT=40 ") && l.Contains("savedOnTimeline=unknown"));
+
+            var node = new ConfigNode("LEDGER");
+            StockShadowTakeBack.SaveInto(node);
+            string[] written = node.GetValues(StockShadowTakeBack.TimelineBreakKey);
+            Assert.Equal("20 250 PlainRewind 0", written[1]);
+            Assert.Equal("40 40 PlainRewind", written[3]);
+            StockShadowTakeBack.ResetForTesting();
+            StockShadowTakeBack.LoadFrom(node, "test");
+            Assert.Equal(new[] { 1, 1, 3, 0, 0, 0, 0 },
+                StockShadowTakeBack.Breaks.Select(b => b.SavedOnPlusOne).ToArray());
+        }
+
+        // catches: a parent that is not an earlier timeline accepted (a walk that never ends),
+        // or a break refused because of it.
+        [Theory]
+        [InlineData("20 250 PlainRewind 2")]
+        [InlineData("20 250 PlainRewind -1")]
+        [InlineData("20 250 PlainRewind x")]
+        [InlineData("20 250 PlainRewind")]
+        public void LoadFrom_AnUnreadableTimelineReadsAsNotKnown(string second)
+        {
+            StockShadowTakeBack.LoadFrom(LedgerWithBreaks("10 50 PlainRewind 0", second), "test");
+            Assert.Equal(2, StockShadowTakeBack.Breaks.Count);
+            Assert.Equal(0, StockShadowTakeBack.Breaks[1].SavedOnPlusOne);
+            Assert.Equal(1, TimelineBreak.ParentOf(StockShadowTakeBack.BreakList, 1));
+        }
+
+        // catches: one load noted twice when the save was written again on the timeline the
+        // first load started, or a load of a different timeline's save dropped as a repeat.
+        [Fact]
+        public void NoteLoad_TheSameStateLoadedAgain_IsOneBreak()
+        {
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 50, 10, LedgerWithBreaks()));
+            Assert.False(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 50, 10, LedgerWithBreaks()));
+            Assert.False(StockShadowTakeBack.NoteLoad(LoadKind.StockRevert, 50, 10, LedgerWithBreaks("10 50 PlainRewind 0")));
+            Assert.False(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 50, 10));
+            Assert.Single(StockShadowTakeBack.Breaks);
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 250, 20, LedgerWithBreaks("10 50 PlainRewind 0")));
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 250, 20, LedgerWithBreaks()));
+            Assert.Equal(3, StockShadowTakeBack.Breaks.Count);
+        }
+
         [Fact]
         public void ShadowCurrencyEffect_ClampsATakenBackPenaltyAtZero_UnlessNegativeCurrencyIsAllowed()
         {

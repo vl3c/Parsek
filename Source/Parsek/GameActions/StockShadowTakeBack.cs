@@ -54,12 +54,64 @@ namespace Parsek
     /// a rewind, a Re-Fly start or discard, a stock revert. Every row captured before it
     /// (capture order at most <see cref="CaptureHighWater"/>) with a UT after
     /// <see cref="UT"/> is a row the loaded stock state does not hold.
+    ///
+    /// <para>Each break starts a timeline: break <c>i</c> starts timeline <c>i + 1</c>, and
+    /// timeline 0 is the career before any break. The state a break loads was saved on one of
+    /// the earlier timelines, not always the one the player just left: a rewind to a launch
+    /// made before an earlier rewind goes back to that older timeline.</para>
     /// </summary>
     internal struct TimelineBreak
     {
         internal long CaptureHighWater;
         internal double UT;
         internal string Kind;
+
+        /// <summary>1 + the timeline the loaded state was saved on; 0 when it is not known (a
+        /// break an older build recorded, a save with no ledger of its own), which reads as the
+        /// timeline before this break.</summary>
+        internal int SavedOnPlusOne;
+
+        /// <summary>Pure: the timeline the state break <paramref name="index"/> of
+        /// <paramref name="breaks"/> loaded was saved on.</summary>
+        internal static int ParentOf(IList<TimelineBreak> breaks, int index)
+        {
+            int saved = breaks[index].SavedOnPlusOne - 1;
+            return saved >= 0 && saved <= index ? saved : index;
+        }
+
+        /// <summary>Pure: the timeline a row captured at <paramref name="captureSequence"/> was
+        /// captured on: the number of breaks recorded before it (0 when none).</summary>
+        internal static int TimelineOf(long captureSequence, IList<TimelineBreak> breaks)
+        {
+            int timeline = 0;
+            if (breaks == null)
+                return 0;
+            for (int i = 0; i < breaks.Count; i++)
+            {
+                if (breaks[i].CaptureHighWater < captureSequence)
+                    timeline = i + 1;
+            }
+            return timeline;
+        }
+
+        /// <summary>
+        /// Pure: a row captured on timeline <paramref name="own"/> at
+        /// <paramref name="momentUT"/> is part of timeline <paramref name="timeline"/>'s past:
+        /// it is that timeline, or going back from it, through the timeline each loaded state
+        /// was saved on, reaches <paramref name="own"/> with every state on the way saved at or
+        /// after that moment.
+        /// </summary>
+        internal static bool IsOnTimeline(double momentUT, int own, int timeline, IList<TimelineBreak> breaks)
+        {
+            int t = timeline;
+            while (t > own)
+            {
+                if (breaks == null || t > breaks.Count || !(momentUT <= breaks[t - 1].UT))
+                    return false;
+                t = ParentOf(breaks, t - 1);
+            }
+            return t == own;
+        }
     }
 
     /// <summary>
@@ -210,9 +262,13 @@ namespace Parsek
         }
 
         /// <summary>xUnit seam: appends a break.</summary>
-        internal static void AddBreakForTesting(long captureHighWater, double ut, string kind = "test")
+        internal static void AddBreakForTesting(
+            long captureHighWater, double ut, string kind = "test", int savedOnPlusOne = 0)
         {
-            breaks.Add(new TimelineBreak { CaptureHighWater = captureHighWater, UT = ut, Kind = kind });
+            breaks.Add(new TimelineBreak
+            {
+                CaptureHighWater = captureHighWater, UT = ut, Kind = kind, SavedOnPlusOne = savedOnPlusOne,
+            });
         }
 
         // ------------------------------------------------------------------
@@ -305,10 +361,13 @@ namespace Parsek
 
         /// <summary>
         /// Records the break of a time-travel load (<see cref="IsTimeTravelLoad"/>) at the
-        /// loaded game's UT, with the capture high water at the load. Returns true when a
+        /// loaded game's UT, with the capture high water at the load and the timeline the loaded
+        /// state was saved on, read off that save's own ledger
+        /// (<paramref name="loadedLedger"/>, null when it has none). Returns true when a
         /// break was added (an identical last break is not added twice).
         /// </summary>
-        internal static bool NoteLoad(LoadKind kind, double loadedUT, long captureHighWater)
+        internal static bool NoteLoad(
+            LoadKind kind, double loadedUT, long captureHighWater, ConfigNode loadedLedger = null)
         {
             if (!IsTimeTravelLoad(kind))
                 return false;
@@ -319,10 +378,12 @@ namespace Parsek
                     "(a duplicate stock payment after this load is kept as before)");
                 return false;
             }
+            int savedOnPlusOne = ResolveSavedOnPlusOne(loadedLedger, breaks);
             if (breaks.Count > 0)
             {
                 TimelineBreak last = breaks[breaks.Count - 1];
-                if (last.CaptureHighWater == captureHighWater && last.UT == loadedUT)
+                if (last.CaptureHighWater == captureHighWater && last.UT == loadedUT
+                    && IsSameLoadedTimeline(last.SavedOnPlusOne, savedOnPlusOne, breaks.Count))
                 {
                     ParsekLog.Verbose(Tag,
                         $"Timeline break kind={kind} ut={loadedUT.ToString("R", IC)} " +
@@ -330,31 +391,59 @@ namespace Parsek
                     return false;
                 }
             }
-            breaks.Add(new TimelineBreak { CaptureHighWater = captureHighWater, UT = loadedUT, Kind = kind.ToString() });
+            breaks.Add(new TimelineBreak
+            {
+                CaptureHighWater = captureHighWater, UT = loadedUT, Kind = kind.ToString(), SavedOnPlusOne = savedOnPlusOne,
+            });
             ParsekLog.Info(Tag,
                 $"Timeline break recorded: kind={kind} loadedUT={loadedUT.ToString("R", IC)} " +
                 $"captureHighWater={captureHighWater.ToString(IC)} breaks={breaks.Count.ToString(IC)} " +
+                $"savedOnTimeline={(savedOnPlusOne > 0 ? (savedOnPlusOne - 1).ToString(IC) : "unknown")} " +
                 "(rows captured before it with a later UT are not in the loaded stock state)");
             return true;
         }
 
-        /// <summary>Pure: the witness was captured before a break that loaded a state from
-        /// before its UT, and the repeat was captured after that break.</summary>
+        /// <summary>
+        /// Pure: 1 + the timeline a save was written on, from the breaks its own ledger
+        /// (<paramref name="loadedLedger"/>) holds: a save written after n breaks is on timeline
+        /// n. 0 (not known) without a ledger, or when its breaks are not the first ones of
+        /// <paramref name="known"/> (the save of another line of play).
+        /// </summary>
+        internal static int ResolveSavedOnPlusOne(ConfigNode loadedLedger, IList<TimelineBreak> known)
+        {
+            if (loadedLedger == null)
+                return 0;
+            int bad;
+            List<TimelineBreak> saved = ParseBreaks(loadedLedger, out bad);
+            if (bad > 0 || saved.Count > known.Count)
+                return 0;
+            for (int i = 0; i < saved.Count; i++)
+                if (saved[i].CaptureHighWater != known[i].CaptureHighWater || saved[i].UT != known[i].UT)
+                    return 0;
+            return saved.Count + 1;
+        }
+
+        /// <summary>
+        /// Pure: a second load of the state the last break loaded. The save may have been
+        /// written again since, on the timeline that break started, with nothing captured in
+        /// between: <paramref name="breakCount"/> is that timeline.
+        /// </summary>
+        private static bool IsSameLoadedTimeline(int lastPlusOne, int newPlusOne, int breakCount)
+        {
+            return newPlusOne == lastPlusOne || newPlusOne == 0 || newPlusOne == breakCount + 1;
+        }
+
+        /// <summary>Pure: the repeat was captured after the witness, on a timeline whose past
+        /// does not hold the witness (<see cref="TimelineBreak.IsOnTimeline"/>): stock's state
+        /// had forgotten it.</summary>
         internal static bool IsWitnessForgotten(
             IdentityWitness witness, long repeatCaptureSequence, IList<TimelineBreak> timelineBreaks)
         {
             if (witness.PreLedger || timelineBreaks == null || repeatCaptureSequence <= 0)
                 return false;
-            long witnessSeq = witness.CaptureSequence > 0 ? witness.CaptureSequence : 0;
-            for (int i = 0; i < timelineBreaks.Count; i++)
-            {
-                TimelineBreak b = timelineBreaks[i];
-                if (b.UT < witness.UT
-                    && b.CaptureHighWater >= witnessSeq
-                    && b.CaptureHighWater < repeatCaptureSequence)
-                    return true;
-            }
-            return false;
+            int own = TimelineBreak.TimelineOf(witness.CaptureSequence, timelineBreaks);
+            int repeat = TimelineBreak.TimelineOf(repeatCaptureSequence, timelineBreaks);
+            return own < repeat && !TimelineBreak.IsOnTimeline(witness.UT, own, repeat, timelineBreaks);
         }
 
         /// <summary><see cref="IsWitnessForgotten(IdentityWitness, long, IList{TimelineBreak})"/>
@@ -428,7 +517,8 @@ namespace Parsek
             {
                 TimelineBreak b = breaks[i];
                 root.AddValue(TimelineBreakKey,
-                    b.CaptureHighWater.ToString(IC) + " " + b.UT.ToString("R", IC) + " " + (b.Kind ?? "unknown"));
+                    b.CaptureHighWater.ToString(IC) + " " + b.UT.ToString("R", IC) + " " + (b.Kind ?? "unknown")
+                    + (b.SavedOnPlusOne > 0 ? " " + (b.SavedOnPlusOne - 1).ToString(IC) : ""));
             }
         }
 
@@ -443,7 +533,24 @@ namespace Parsek
             string eraText = root.GetValue(EligibleFromKey);
             if (eraText != null && long.TryParse(eraText, NumberStyles.Integer, IC, out era) && era > 0)
                 eligibleFrom = era;
-            int bad = 0;
+            int bad;
+            breaks.AddRange(ParseBreaks(root, out bad));
+            string line = $"Loaded take-back facts from '{sourceLabel ?? "unknown"}': " +
+                $"era={(eligibleFrom > 0 ? eligibleFrom.ToString(IC) : "none")} " +
+                $"breaks={breaks.Count.ToString(IC)} badBreaks={bad.ToString(IC)}";
+            if (bad > 0)
+                ParsekLog.Warn(Tag, line);
+            else
+                ParsekLog.Verbose(Tag, line);
+        }
+
+        /// <summary>Pure: the breaks a LEDGER node holds, in order: capture high water, loaded
+        /// UT, load kind and, when known, the timeline the loaded state was saved on.
+        /// <paramref name="bad"/> counts the unreadable ones, which are left out.</summary>
+        private static List<TimelineBreak> ParseBreaks(ConfigNode root, out int bad)
+        {
+            var result = new List<TimelineBreak>();
+            bad = 0;
             string[] values = root.GetValues(TimelineBreakKey);
             for (int i = 0; i < values.Length; i++)
             {
@@ -458,20 +565,19 @@ namespace Parsek
                     bad++;
                     continue;
                 }
-                breaks.Add(new TimelineBreak
+                int savedOn = -1;
+                if (parts.Length > 3
+                    && (!int.TryParse(parts[3], NumberStyles.None, IC, out savedOn) || savedOn > i))
+                    savedOn = -1;
+                result.Add(new TimelineBreak
                 {
                     CaptureHighWater = h,
                     UT = ut,
                     Kind = parts.Length > 2 ? parts[2] : "unknown",
+                    SavedOnPlusOne = savedOn + 1,
                 });
             }
-            string line = $"Loaded take-back facts from '{sourceLabel ?? "unknown"}': " +
-                $"era={(eligibleFrom > 0 ? eligibleFrom.ToString(IC) : "none")} " +
-                $"breaks={breaks.Count.ToString(IC)} badBreaks={bad.ToString(IC)}";
-            if (bad > 0)
-                ParsekLog.Warn(Tag, line);
-            else
-                ParsekLog.Verbose(Tag, line);
+            return result;
         }
 
         // ------------------------------------------------------------------

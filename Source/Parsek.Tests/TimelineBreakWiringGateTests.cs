@@ -68,7 +68,7 @@ namespace Parsek.Tests
                 + "KerbalsModule.ReadLoadedSaveUT(), RewindContext.RewindSaveOwnClockUT, "
                 + "RewindContext.RewindSaveLedgerHeldThroughUT);", flat);
             Assert.Contains("StockShadowTakeBack.NoteLoad( LoadKind.PlainRewind, rewindWorldUT, "
-                + "CaptureSequence.CurrentHighWater());", flat);
+                + "CaptureSequence.CurrentHighWater(), SavedLedgerNode(node));", flat);
         }
 
         [Fact]
@@ -86,7 +86,7 @@ namespace Parsek.Tests
                 "timeline-break gate: the in-session call follows ClassifyRefined and precedes "
                 + "the refined kind's consumers");
             Assert.Contains("StockShadowTakeBack.NoteLoad( refinedLoadKind, loadedWorldUT, "
-                + "CaptureSequence.CurrentHighWater());", Collapse(body.Substring(inSession)));
+                + "CaptureSequence.CurrentHighWater(), SavedLedgerNode(node));", Collapse(body.Substring(inSession)));
             Assert.Contains("double loadedWorldUT = LedgerHeldWindow.ResolveLedgerNowUT(KerbalsModule.ReadLoadedSaveUT());",
                 Collapse(body.Substring(refined, inSession - refined)));
         }

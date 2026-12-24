@@ -1682,7 +1682,7 @@ namespace Parsek
                 KerbalsModule.ReadLoadedSaveUT(), RewindContext.RewindSaveOwnClockUT,
                 RewindContext.RewindSaveLedgerHeldThroughUT);
             StockShadowTakeBack.NoteLoad(
-                LoadKind.PlainRewind, rewindWorldUT, CaptureSequence.CurrentHighWater());
+                LoadKind.PlainRewind, rewindWorldUT, CaptureSequence.CurrentHighWater(), SavedLedgerNode(node));
             // Live-only income (design 3.15 step 9): the rewind save's stock state
             // forgets income no ledger channel converts that was earned after its UT.
             LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, rewindWorldUT);
@@ -1877,7 +1877,7 @@ namespace Parsek
             // lead window holds everything up to it).
             double loadedWorldUT = LedgerHeldWindow.ResolveLedgerNowUT(KerbalsModule.ReadLoadedSaveUT());
             StockShadowTakeBack.NoteLoad(
-                refinedLoadKind, loadedWorldUT, CaptureSequence.CurrentHighWater());
+                refinedLoadKind, loadedWorldUT, CaptureSequence.CurrentHighWater(), SavedLedgerNode(node));
             // Live-only income (design 3.15 step 9): the same load forgets income no
             // ledger channel converts that was earned after the loaded UT. A cheat row the
             // loaded state already held (an earlier rewind kept it) stays: a revert or a
