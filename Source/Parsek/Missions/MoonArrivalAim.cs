@@ -35,7 +35,6 @@ namespace Parsek
         private readonly Dictionary<Turned, Surface> surfaces = new Dictionary<Turned, Surface>();
 
         internal string MoonName { get; }
-        internal MoonBends Bends => bends;
 
         // One recording on one turned path. Looked up for every drawn ghost on every frame, so it hashes itself:
         // a KeyValuePair would be boxed each time.
