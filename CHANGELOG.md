@@ -36,8 +36,8 @@ Not released yet.
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **A looped lander no longer skips its landing while its mother ship waits in orbit,** and docks
   with it again on every launch. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
-- **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
-  the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
+- **Loops and routes to moons of other planets arrive when the moon is in place,** also down to the
+  ground of Gilly or Minmus; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
@@ -84,14 +84,18 @@ Not released yet.
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
 - **A looped ship's map line no longer goes out for a moment** where two parts of its path meet.
   (LOOP-MAP-LINE-DARK-AT-JOIN)
-- **A ghost ship no longer blinks out for a frame** in flight near a ship whose own recording
-  has already ended. (GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL)
+- **A ghost ship no longer blinks out for a moment** near a ship whose own recording has ended,
+  in flight, on the map and at the Space Center. (GHOST-TAIL-LEFTOVERS)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.
   (CHAIN-STAND-IN-BESIDE-RECORDING-GHOST)
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
-- **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its
-  orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
+- **A ghost no longer bobs up and down beside a real ship,** coasting or with its engines on: it
+  follows the curve between its recorded positions. (GHOST-COAST-CHORD-BOB)
+- **A part with two folding solar panels or antennas now shows both open on its ghost,** such as
+  the double solar wing of Bluedog's Skylab. (SECOND-DEPLOYABLE-NOT-RECORDED)
+- **A flap that is open when its ship splits off now stays open to the right side** on the ghost.
+  (SPLIT-OFF-OPEN-FLAP-WRONG-SIDE)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 - **A looped replay no longer offers to become a real ship:** Warp to Spawn is greyed for it and
