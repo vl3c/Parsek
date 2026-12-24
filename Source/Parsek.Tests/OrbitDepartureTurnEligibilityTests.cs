@@ -311,6 +311,22 @@ namespace Parsek.Tests
             Row("fall-past-span", c => c.In.FallsPastSpan = true);
             foreach (double day in new[] { 0.0, double.NaN, double.PositiveInfinity, 1210000.0, 100000.5 })
                 Row("launch-day", c => c.In.LaunchDaySeconds = day);
+            // A longer day passes for a ship that coasts out to the exit for as long (Plock: a day of 106,310 s, four days
+            // out), also when that coast is in the row before the transfer's, cut at the edge.
+            foreach (bool cut in new[] { false, true })
+            {
+                void CoastsFor(Case c, double seconds, double day)
+                {
+                    c.In.LaunchDaySeconds = day;
+                    c.Transfer.OrbitSegments.RemoveRange(0, 2);
+                    if (cut)
+                        c.Ascent.OrbitSegments.Add(Seg("Kerbin", Exit - seconds, Exit));
+                    else
+                        c.Transfer.OrbitSegments.Insert(0, Seg("Kerbin", Exit - seconds, Exit));
+                }
+                Row(null, c => CoastsFor(c, 120000.0, 106310.0));
+                Row("launch-day", c => CoastsFor(c, 120000.0, 130000.0));
+            }
             // Duna, Eve and a retrograde planet pass.
             foreach (double day in new[] { 65517.859, 80500.0, -KerbinDay })
                 Row(null, c => c.In.LaunchDaySeconds = day);
@@ -430,6 +446,7 @@ namespace Parsek.Tests
             "duna-one-recorded 1ccdb192 ELIGIBLE",
             "duna-park-recorded ced78481 ELIGIBLE",
             "duna-second-station 3daf0cff ELIGIBLE", // duna-depot-undocked's flight again
+            "duna-two-stations-recorded 3daf0cff ELIGIBLE", // the same flight, on to a second station
             "duna3-landing-stock 3b58b100 ELIGIBLE",
             "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",
             "eve-gilly-recorded 16af6b5e launch-moon", // 54 minutes inside the Mun's SOI on the way out

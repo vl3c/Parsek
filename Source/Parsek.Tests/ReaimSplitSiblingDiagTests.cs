@@ -119,12 +119,12 @@ namespace Parsek.Tests
             return tree;
         }
 
-        // Drives the real builder over a two-member chain group and returns the emitted log lines.
-        private List<string> BuildTwoMemberChain(Recording first, Recording second)
+        // Drives the real builder over a chain group and returns the emitted log lines.
+        private List<string> BuildChain(params Recording[] rows)
         {
             logLines.Clear();
-            RecordingTree tree = Tree("t-split", first, second);
-            var committed = new List<Recording> { first, second };
+            RecordingTree tree = Tree("t-split", rows);
+            var committed = new List<Recording>(rows);
             var mission = new Mission("m-split", tree.Id, "Split Transfer")
             {
                 LoopPlayback = true,
@@ -140,46 +140,40 @@ namespace Parsek.Tests
                 TransitedBodyRotationMode.Loose,
                 forceFaithful: false,
                 out GhostPlaybackLogic.LoopUnit unit);
-            Assert.True(built, "the two-leg chain must resolve a loop unit (no unit => the cell is vacuous)");
-            Assert.Equal(2, unit.MemberIndices.Length);
-            Assert.False(unit.IsReaim, "both members must DECLINE - these cells are about the decline reason");
+            Assert.True(built, "the chain must resolve a loop unit (no unit => the cell is vacuous)");
+            Assert.Equal(rows.Length, unit.MemberIndices.Length);
+            Assert.False(unit.IsReaim, "every member must DECLINE - these cells are about the decline reason");
             return new List<string>(logLines);
         }
 
-        // THE SPLIT: one Kerbin->Sun->Duna transfer cut across two chain-group siblings. Leg 0
-        // holds the launch-body parking, leg 1 holds the heliocentric coast + the arrival. This is
-        // the V9 Dres shape (member#1 startBody=Kerbin, member#2 startBody=Sun), reduced.
-        private static void SplitTransferChain(out Recording first, out Recording second)
+        // THE SPLIT: one Kerbin->Sun->Duna transfer cut twice, at Kerbin's edge and round the Sun.
+        // Leg 0 holds the launch-body parking, legs 1 and 2 share the heliocentric coast, leg 2
+        // holds the arrival. A transfer whose heliocentric leg is whole in one row is read across
+        // its cuts and re-aimed (LOOP-CUT-TRANSFER-NEVER-AIMED, CutTransferTests); this one is
+        // not, so the diagnostic still has something to say.
+        private static Recording[] SplitTransferChain() => new[]
         {
-            first = ChainLeg("leg-park", 0, 100.0, 200.0, new[]
+            ChainLeg("leg-park", 0, 100.0, 200.0, new[] { Seg("Kerbin", 100.0, 200.0) }),
+            ChainLeg("leg-coast", 1, 200.0, 250.0, new[] { Seg("Sun", 200.0, 250.0, 2.4e10) }),
+            ChainLeg("leg-transfer", 2, 250.0, 400.0, new[]
             {
-                Seg("Kerbin", 100.0, 200.0)
-            });
-            second = ChainLeg("leg-transfer", 1, 200.0, 400.0, new[]
-            {
-                Seg("Sun", 200.0, 300.0, 2.4e10),
+                Seg("Sun", 250.0, 300.0, 2.5e10),
                 Seg("Duna", 300.0, 400.0)
-            });
-        }
+            })
+        };
 
-        // THE CONTROL: the same two-member chain group with NO heliocentric leg ANYWHERE - the
+        // THE CONTROL: the same chain group with NO heliocentric leg ANYWHERE - the
         // mission reached Duna but the coast was never warped through / ran in the background, so
         // no common-ancestor segment was ever recorded. This is the shape the classifier's decline
         // reason literally describes, and it is the shape the split must become distinguishable
         // FROM. Structurally identical to the split (same chain group, same member count, same
         // decline reason on every member); only the recorded geometry differs.
-        private static void NoTransferChain(out Recording first, out Recording second)
+        private static Recording[] NoTransferChain() => new[]
         {
-            first = ChainLeg("leg-park", 0, 100.0, 200.0, new[]
-            {
-                Seg("Kerbin", 100.0, 200.0)
-            });
-            second = ChainLeg("leg-arrival", 1, 200.0, 400.0, new[]
-            {
-                Seg("Duna", 200.0, 300.0),
-                Seg("Duna", 300.0, 400.0)
-            });
-        }
+            ChainLeg("leg-park", 0, 100.0, 200.0, new[] { Seg("Kerbin", 100.0, 200.0) }),
+            ChainLeg("leg-arrival", 1, 200.0, 300.0, new[] { Seg("Duna", 200.0, 300.0) }),
+            ChainLeg("leg-orbit", 2, 300.0, 400.0, new[] { Seg("Duna", 300.0, 400.0) })
+        };
 
         private static List<string> MemberVerdictLines(IEnumerable<string> lines)
         {
@@ -207,27 +201,23 @@ namespace Parsek.Tests
         [Fact]
         public void TheClassifierReasonIsIdenticalForASplitTransferAndForNoTransferAtAll()
         {
-            SplitTransferChain(out Recording sa, out Recording sb);
-            List<string> splitLines = MemberVerdictLines(BuildTwoMemberChain(sa, sb));
+            List<string> splitLines = MemberVerdictLines(BuildChain(SplitTransferChain()));
 
-            NoTransferChain(out Recording na, out Recording nb);
-            List<string> controlLines = MemberVerdictLines(BuildTwoMemberChain(na, nb));
+            List<string> controlLines = MemberVerdictLines(BuildChain(NoTransferChain()));
 
-            Assert.Equal(2, splitLines.Count);
-            Assert.Equal(2, controlLines.Count);
+            Assert.Equal(3, splitLines.Count);
+            Assert.Equal(3, controlLines.Count);
 
             // The classifier's OWN reason - the thing this interim must not change - is the
-            // missing-heliocentric-leg decline on all four member verdicts, in both shapes.
+            // missing-heliocentric-leg decline on every member verdict, in both shapes.
             const string reason = "reason='no heliocentric (common-ancestor) leg recorded"
                                   + " - never warped through the coast, or background; staying faithful'";
             Assert.All(splitLines, l => Assert.Contains(reason, l));
             Assert.All(controlLines, l => Assert.Contains(reason, l));
 
             // ...and the aggregate decline is the same sentinel in both.
-            SplitTransferChain(out Recording sa2, out Recording sb2);
-            string splitDecline = DeclineLine(BuildTwoMemberChain(sa2, sb2));
-            NoTransferChain(out Recording na2, out Recording nb2);
-            string controlDecline = DeclineLine(BuildTwoMemberChain(na2, nb2));
+            string splitDecline = DeclineLine(BuildChain(SplitTransferChain()));
+            string controlDecline = DeclineLine(BuildChain(NoTransferChain()));
             Assert.Contains("not re-aim (no member yields a re-aim transfer); faithful", splitDecline);
             Assert.Contains("not re-aim (no member yields a re-aim transfer); faithful", controlDecline);
         }
@@ -239,12 +229,10 @@ namespace Parsek.Tests
             // transfer" from "this mission's transfer is spread across two members", because every
             // emitted verdict tail was the same bytes. Before this interim landed, the two lists
             // below were Assert.Equal. Now the split names its sibling and the control does not.
-            SplitTransferChain(out Recording sa, out Recording sb);
-            List<string> split = MemberVerdictLines(BuildTwoMemberChain(sa, sb))
+            List<string> split = MemberVerdictLines(BuildChain(SplitTransferChain()))
                 .Select(VerdictTail).ToList();
 
-            NoTransferChain(out Recording na, out Recording nb);
-            List<string> control = MemberVerdictLines(BuildTwoMemberChain(na, nb))
+            List<string> control = MemberVerdictLines(BuildChain(NoTransferChain()))
                 .Select(VerdictTail).ToList();
 
             Assert.NotEqual(control, split);
@@ -253,8 +241,8 @@ namespace Parsek.Tests
             // exactly as it was: no annotation, nothing to chase.
             Assert.All(control, t => Assert.DoesNotContain(ReaimSplitSiblingDiag.GrepToken, t));
 
-            // The split says so on BOTH members, each from its own side of the cut.
-            Assert.Equal(2, split.Count);
+            // The split says so on every member, each from its own side of the cuts.
+            Assert.Equal(3, split.Count);
             Assert.All(split, t => Assert.Contains(ReaimSplitSiblingDiag.GrepToken, t));
             Assert.All(split, t => Assert.Contains(ReaimSplitSiblingDiag.FindingId, t));
             // Both clauses lead with the union verdict - the measured proof that the transfer is
@@ -262,23 +250,23 @@ namespace Parsek.Tests
             Assert.All(split, t =>
                 Assert.Contains("this chain group's segments classify Supported as Kerbin->Duna via 'Sun'", t));
             // member#0 holds the parking and LACKS the Sun leg -> it points at member#1.
-            Assert.Contains("sibling member#1 (chainId=chain-A members=2)", split[0]);
+            Assert.Contains("sibling member#1 (chainId=chain-A members=3)", split[0]);
             Assert.Contains("records the 'Sun' (common-ancestor) leg this member lacks", split[0]);
-            // member#1 IS the Sun-leg carrier; it declines because it recorded nothing at a strict
-            // ancestor of its OWN earliest body -> it points back at member#0.
-            Assert.Contains("THIS member records the 'Sun' (common-ancestor) leg but recorded no "
-                            + "segment at a strict ancestor of its own earliest body 'Sun'", split[1]);
-            Assert.Contains("the 'Kerbin' legs are in sibling member#0 (chainId=chain-A members=2)",
-                split[1]);
+            // The other two carry the Sun leg; each declines because it recorded nothing at a
+            // strict ancestor of its OWN earliest body -> it points back at member#0.
+            Assert.All(split.Skip(1), t =>
+            {
+                Assert.Contains("THIS member records the 'Sun' (common-ancestor) leg but recorded no "
+                                + "segment at a strict ancestor of its own earliest body 'Sun'", t);
+                Assert.Contains("the 'Kerbin' legs are in sibling member#0 (chainId=chain-A members=3)", t);
+            });
         }
 
         [Fact]
         public void TheAggregateDeclineLineAnnotatesTheSplitAndKeepsTheCommittedLaneSubstrings()
         {
-            SplitTransferChain(out Recording sa, out Recording sb);
-            string splitDecline = DeclineLine(BuildTwoMemberChain(sa, sb));
-            NoTransferChain(out Recording na, out Recording nb);
-            string controlDecline = DeclineLine(BuildTwoMemberChain(na, nb));
+            string splitDecline = DeclineLine(BuildChain(SplitTransferChain()));
+            string controlDecline = DeclineLine(BuildChain(NoTransferChain()));
 
             // THE TRAP GUARD. Three committed harness lanes (V9-dres-player-loop,
             // V11-moho-player-loop, V12-eeloo-player-loop) forbid the exact substring
@@ -298,7 +286,7 @@ namespace Parsek.Tests
             Assert.StartsWith(" | " + ReaimSplitSiblingDiag.GrepToken, splitDecline.Substring(floorEnd));
 
             // And the aggregate is loud about WHICH members jointly hold the transfer.
-            Assert.Contains("chainId=chain-A members=[#0,#1] jointly classify Supported as "
+            Assert.Contains("chainId=chain-A members=[#0,#1,#2] jointly classify Supported as "
                             + "Kerbin->Duna via 'Sun', which no SINGLE member does", splitDecline);
             Assert.DoesNotContain(ReaimSplitSiblingDiag.GrepToken, controlDecline);
         }
@@ -312,8 +300,7 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = true;
             try
             {
-                SplitTransferChain(out Recording sa, out Recording sb);
-                List<string> lines = BuildTwoMemberChain(sa, sb);
+                List<string> lines = BuildChain(SplitTransferChain());
                 Assert.Empty(MemberVerdictLines(lines));
                 Assert.All(lines, l => Assert.DoesNotContain(ReaimSplitSiblingDiag.GrepToken, l));
             }

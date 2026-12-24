@@ -85,6 +85,12 @@ class DunaDepotUndockedFixtureTests(unittest.TestCase):
         guid = re.search(r"\n\t+recordedVesselGuid = (\S+)", row).group(1)
         self.assertIn("\t\t\tpid = %s\n" % guid, "\n" + self.vessels[b.SHIP_PID][0])
 
+    def test_no_action_group_is_locked_past_the_host_ut(self):
+        """Stock refuses to switch a group before the UT behind its state; SAS stuck on holds a burn off."""
+        until = [float(x) for x in re.findall(r"\n\t+\w+ = (?:True|False), (\S+)", self.text)]
+        self.assertGreater(len(until), 0)
+        self.assertLessEqual(max(until), self.builder.HOST_UT)
+
     def test_nobody_is_aboard_a_ship_that_is_not_there(self):
         roster = self.text[self.text.index("\n\tROSTER\n"):]
         assigned = [re.search(r"\n\t\t\tname = (.*)", k).group(1)

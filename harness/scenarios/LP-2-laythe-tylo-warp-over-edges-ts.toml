@@ -2,7 +2,8 @@ schema = 1
 id = "LP-2-laythe-tylo-warp-over-edges-ts"
 # =====================================================================================
 # A LOOPED FLIGHT FROM LAYTHE TO TYLO FLIES OVER BOTH EDGES UNDER TIME WARP, AND OVER THE SECOND IN THE
-# TRACKING STATION. AUTHORED 2026-12-24, NOT FLOWN YET.
+# TRACKING STATION. AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0618` PASS (79e77a840, first flight).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 7): the launch waits until the moons stand as recorded.
 # Laythe circles Jool four times for one orbit of Tylo, so one Tylo orbit is the step. V44M switches this
@@ -34,12 +35,12 @@ id = "LP-2-laythe-tylo-warp-over-edges-ts"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "once", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 240 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops B44's recorded flight from Laythe to Tylo (laythe-tylo-recorded): launch 0 flies over both edges in time warp on the map, launch 1 over Tylo's in the Tracking Station, and no edge shows a step."
+description = "Loops B44's recorded flight from Laythe to Tylo (laythe-tylo-recorded): launch 0 flies over both edges in time warp on the map, launch 1 over Tylo's in the Tracking Station, and no edge shows a step."
 instanceProfile = "stock-minimal"
-tags = ["LP-2", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "time-warp", "tracking-station", "laythe", "tylo", "jool", "map-render", "pending-flight"]
+tags = ["LP-2", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "time-warp", "tracking-station", "laythe", "tylo", "jool", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/laythe-tylo-recorded"
@@ -122,7 +123,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

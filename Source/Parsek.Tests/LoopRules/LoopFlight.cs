@@ -58,9 +58,7 @@ namespace Parsek.Tests.LoopRules
             string dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             Assert.True(Directory.Exists(dir), "fixture missing: " + fixture);
             OptimizerRepeatPassSweepTests.LoadFixture(dir);
-            ConfigNode names = FixtureCorpus.ScenarioNode(dir)?.GetNode(VesselNameStore.NodeName);
-            if (names != null)
-                VesselNameStore.Load(names);
+            VesselNameStore.Load(FixtureCorpus.ScenarioNode(dir));
             world.AddStationsFromSave(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")));
             return FromStore(world, fixture, treePrefix);
         }

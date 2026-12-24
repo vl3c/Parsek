@@ -18,7 +18,9 @@ ship 14 m from the station at the recorded undock and 117 m at this UT.
 WHAT CHANGES, and nothing else does:
   - FLIGHTSTATE: the UT, the active vessel, and only the three vessels the kept tree
     spawned stay (ship, station, spent booster in Kerbin orbit). Each gets lastUT = the
-    host UT, met = UT - lct, and its ORBIT re-epoched to the host UT (same conic).
+    host UT, met = UT - lct, and its ORBIT re-epoched to the host UT (same conic). An action
+    group whose cooldown ends after the host UT gets none: stock refuses to switch such a
+    group until then, and SAS stuck on keeps MechJeb from turning the ship to its burn.
   - ROSTER: a kerbal assigned to a dropped vessel reads Available.
   - ParsekScenario: the kept tree, its MISSION and folder rows, and the two kerbal slots of
     the kept crews. Dropped: the three other trees, every ROUTES / DISMISSED row, the stale
@@ -114,8 +116,18 @@ def _filter(lines: List[str], node: Node, keep) -> List[str]:
     return out + lines[i:end]
 
 
+def _no_later_cooldowns(block: List[str]) -> None:
+    """Zero every action group cooldown (`SAS = True, <UT it may be switched again>`) after the host UT."""
+    at = next(i for i, l in enumerate(block) if l.strip() == "ACTIONGROUPS")
+    for i in range(at + 2, block.index(block[at + 1].replace("{", "}"), at + 2)):
+        state, until = block[i].rsplit(", ", 1)
+        if float(until) > HOST_UT:
+            block[i] = state + ", 0"
+
+
 def _vessel(block: List[str]) -> List[str]:
     out = list(block)
+    _no_later_cooldowns(out)
     lct = float(value(out, "lct"))
     set_line(out, "lastUT", "%r" % HOST_UT)
     set_line(out, "met", "%r" % (HOST_UT - lct))

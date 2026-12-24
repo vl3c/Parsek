@@ -43,7 +43,7 @@ namespace Parsek.Reaim
         {
             latest = i.TransferMember?.RecordingId;
             double exit = i.RecordedSoiExitUT;
-            double from = LastCoastStartUT(i.TransferMember?.OrbitSegments, i.LaunchBody, exit, out double end);
+            double from = LastCoastStartUT(LaunchLegs(i), i.LaunchBody, exit, out double end);
             if (double.IsNaN(from))
                 return double.NaN;
             from = Math.Max(from, i.SpanStartUT);
