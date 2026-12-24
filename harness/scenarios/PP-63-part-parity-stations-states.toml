@@ -18,8 +18,8 @@ tier = "operator"
 # deployed snapshot, and the stowed reference. Owner ruling R2: states run at the base skin
 # only.
 # WHAT TO READ FIRST. The HabTech2 solar trusses (ht2.P3.SAW, ht2.P6.SAW, ht2.S6.SAW) and the
-# triple radiator (ht2.radiatorTriple.v2) carry three to six stock deployables each. Every one
-# that names a clip is a case of its own (deployed-m<module index>).
+# triple radiator (ht2.radiatorTriple.v2) carry three to six stock deployables each, of which
+# Parsek records the first one only (todo SECOND-DEPLOYABLE-NOT-RECORDED).
 # WHAT GETS NONE, and prints no line saying so: the packs' own modules (Planetside's
 # ModulePETTurbine; Universal Storage 2's USAnimateGeneric, USSimpleScience, USAdvancedScience,
 # USDecouple and its mesh switches), because PartParityStateRules plans stock families only.

@@ -516,9 +516,6 @@ namespace Parsek
         public int moduleIndex = -1;
         /// <summary>The clip a cargo bay names: the bay's own events move it, whatever index they carry.</summary>
         public bool cargoBay;
-        /// <summary>The clip of the part's first stock deployable: the part's own events, which carry
-        /// index 0, move it wherever its module stands (<see cref="FurtherDeployables"/>).</summary>
-        public bool takesPartEvents;
         /// <summary>Stock's animation layer of the clip (<c>ModuleAnimateGeneric.layer</c>).</summary>
         public int clipLayer;
         /// <summary>
@@ -679,11 +676,6 @@ namespace Parsek
     internal class SunTrackingGhostInfo
     {
         public uint partPersistentId;
-        /// <summary>The tracking module's index: on a part with several deployables the pivot waits
-        /// for that module's own clip.</summary>
-        public int moduleIndex;
-        /// <summary>The module names no clip, so stock keeps it extended from the start.</summary>
-        public bool alwaysExtended;
         public Transform pivotTransform;
         public Quaternion neutralRotation;
         /// <summary>What the module turns to (<c>trackingMode</c>): the Sun, the home planet or the

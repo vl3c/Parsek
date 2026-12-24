@@ -538,9 +538,6 @@ namespace Parsek
                     }
                     deployableInfo.breakSubtreeRoot = breakRoot;
                 }
-
-                deployableInfo = JoinFurtherDeployables(
-                    prefab, deployable, deployableInfo, modelNodeTransform, persistentId, partName);
             }
 
             // Detect landing gear / legs (ModuleWheels.ModuleWheelDeployment) — reuses DeployableGhostInfo

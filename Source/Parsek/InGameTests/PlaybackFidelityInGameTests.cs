@@ -979,7 +979,7 @@ namespace Parsek.InGameTests
                 InGameAssert.IsLessThan(stowedDrift, 0.05f,
                     "S3 PRECEDENCE: a stowed panel must not track. '" + usedPart + "' drifted " +
                     stowedDrift + " degrees from neutral — check " +
-                    "IsTrackedPanelFullyDeployed.");
+                    "IsDeployablePoseFullyDeployedForPart.");
 
                 // ARM 2 — DEPLOYED. Now it must aim, and hold once aimed.
                 SetDeployedState(state, tracker.partPersistentId, deployed: true);
@@ -995,8 +995,8 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(tracker.hasAimed,
                     "S3: a fully deployed tracking panel must resolve an aim angle. '" + usedPart +
                     "' never did. " + aimState + " — `gate=closed` means the deployed gate never " +
-                    "opened (product bug in ApplyDeployableState / IsTrackedPanelFullyDeployed" +
-                    "); `aimResolved=False` with targetPerp~0 is the Sun projecting onto the " +
+                    "opened (product bug in ApplyDeployableState / IsDeployablePoseFullyDeployed" +
+                    "ForPart); `aimResolved=False` with targetPerp~0 is the Sun projecting onto the " +
                     "pivot axis (a legitimate hold, so the fixture needs a different geometry); " +
                     "`aimResolved=False` with referencePerp~0 means the zero-angle reference " +
                     "degenerated against the axis, which ResolveSunTrackingReferenceLocal exists to " +

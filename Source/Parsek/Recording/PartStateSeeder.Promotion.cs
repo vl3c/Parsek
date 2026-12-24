@@ -648,15 +648,6 @@ namespace Parsek
                 seen.Add(PromotionModuleFamily.AnimateGeneric);
                 if (modDeploys[0].Value) fact.animateGenericIndex = modDeploys[0].Key;
             }
-            bool further = false;
-            if (modDeploys == null)
-                for (int m = FurtherDeployables.Next(p, -1, out ModuleDeployablePart deployable); m >= 0;
-                     m = FurtherDeployables.Next(p, m, out deployable))
-                {
-                    further = true;
-                    fact.moduleFamilies[m] = PromotionModuleFamily.AnimateGeneric;
-                    if (FurtherDeployables.TryReadEnd(deployable.deployState, out _)) definite.Add(m);
-                }
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 PartModule module = p.Modules[m];
@@ -683,7 +674,7 @@ namespace Parsek
                     case PromotionModuleFamily.ControlSurface: fact.controlSurfaceIndex = m; break;
                 }
             }
-            if (generics > 1 || bayModuleIndex >= 0 || further) fact.animateGenericIndexes = definite;
+            if (generics > 1 || bayModuleIndex >= 0) fact.animateGenericIndexes = definite;
             // The reader's one surface opinion is the aero surface's when the part has one.
             if (seen.Contains(PromotionModuleFamily.AeroSurface)) fact.controlSurfaceIndex = -1;
         }
