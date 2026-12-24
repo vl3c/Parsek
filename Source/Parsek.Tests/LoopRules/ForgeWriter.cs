@@ -16,15 +16,18 @@ namespace Parsek.Tests.LoopRules
     /// under power or in air as body-fixed samples, the way to and from a station as samples relative to it, one row between
     /// two docks or undocks, the docked pair as a row with the station's own pid and launch. At a base on the ground (read off
     /// rover-route-recorded) everything that stands or drives is body-fixed samples, the endpoint of the transfer is a landed one
-    /// on the surface, and only the way down to it and up from it is relative to it, as in flight near any vessel. The rows are
-    /// then cut by the product's commit pass.
+    /// on the surface. The recorder takes no landed vessel for an anchor (ForeignAnchorSelection.IsLiveAnchorVesselShapeEligible),
+    /// so the way down to it and up from it are body-fixed samples too; only the first second after an undock is relative to it,
+    /// while both ships hop (rover-relay-recorded, rover-relay-c-recorded). The rows are then cut by the product's commit pass.
     /// </summary>
     internal sealed class ForgeWriter
     {
         internal const uint ShipPid = 2710511000u, BasePid = 2710519000u;
         private const double BurnHalfSeconds = 10.0, BesideSeconds = 10.0, EdgeSeconds = 0.02;
-        // The recorder's own ranges round another vessel, going in and coming out.
-        private const double NearBaseMeters = DistanceThresholds.RelativeFrame.EntryMeters, AwayFromBaseMeters = DistanceThresholds.RelativeFrame.ExitMeters;
+        // Two ships that undock on the ground push each other up, and until they stand again they count as flying.
+        private const double HopSeconds = 1.0;
+        // How far off the ship is when a base that it undocked from is no longer recorded.
+        private const double AwayFromBaseMeters = DistanceThresholds.RelativeFrame.ExitMeters;
         // LANDED and ORBITING of Vessel.Situations.
         private const int Landed = 1, InOrbit = 32;
 
@@ -263,6 +266,11 @@ namespace Parsek.Tests.LoopRules
         {
             Piece p = pieces[i];
             double from = r.TrackSections.Count > 0 ? Math.Max(p.StartUT, r.TrackSections[r.TrackSections.Count - 1].endUT) : p.StartUT, to = p.EndUT;
+            if (i > 0 && pieces[i - 1].Kind == PieceKind.Docked && pieces[i - 1].Station.OnGround)
+            {
+                Beside(r, besideRow, 0u, pieces[i - 1].Station, from, from + HopSeconds, p.Kind == PieceKind.Ground ? AtRest(p) : p.Path);
+                from += HopSeconds;
+            }
             switch (p.Kind)
             {
                 case PieceKind.Ground:
@@ -294,15 +302,8 @@ namespace Parsek.Tests.LoopRules
                     Samples(r, p.Body, from, to, p.Path, false, surface: true);
                     return;
                 case PieceKind.Descent when p.Station != null:
-                    double near = Passes(p, NearBaseMeters, false);
-                    Samples(r, p.Body, from, near, p.Path, true);
-                    ForeignAnchorList.AddOrKeep(ref r.ForeignAnchors, p.Station.Pid, p.Station.LaunchGuid, p.Station.Name, near);
-                    Beside(r, null, p.Station.Pid, p.Station, near, to, p.Path);
-                    return;
                 case PieceKind.Climb when p.Station != null:
-                    double away = Passes(p, AwayFromBaseMeters, true);
-                    Beside(r, besideRow, 0u, p.Station, from, away, p.Path);
-                    Samples(r, p.Body, away, to, p.Path, true);
+                    Samples(r, p.Body, from, to, p.Path, true);
                     return;
                 default:
                     Samples(r, p.Body, from, to, p.Path, p.Kind != PieceKind.Air);
