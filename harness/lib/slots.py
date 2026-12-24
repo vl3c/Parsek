@@ -48,6 +48,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-bluedog": 50240,
     "modded-discovery": 50300,
     "modded-procedural": 50320,
+    "modded-b9aero": 50360,
     "modded-stations": 50380,
 }
 

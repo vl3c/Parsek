@@ -82,6 +82,7 @@ namespace Parsek.Tests
             private double now;
             private bool watching;
             private int watched = -1;
+            private bool flightCensus; // the game writes it only while ghostRenderTracing is on
 
             /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
             internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
@@ -108,6 +109,10 @@ namespace Parsek.Tests
                 now = ut;
                 foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
+                if (!flightCensus) return;
+                List<FlightGhostCensusRow> rows = m.RowsAt(now);
+                log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] "
+                    + FlightGhostCensus.FormatLine(now, 1f, rows, FlightGhostCensus.FormatRows(rows), false));
             }
 
             private void Follow()
@@ -128,6 +133,9 @@ namespace Parsek.Tests
                     {
                         case "MissionConfig":
                             if (s.Args["tree"] == m.Tree.Id) labels[s.Label] = m.Unit.PhaseAnchorUT;
+                            break;
+                        case "SetSetting":
+                            if (s.Args["name"] == "ghostRenderTracing") flightCensus = s.Args["value"] == "true";
                             break;
                         case "StartLoopPlayback":
                             if (s.Args["tree"] != m.Tree.Id) break;
@@ -163,6 +171,9 @@ namespace Parsek.Tests
                             watching = s.Args["op"] != "stop";
                             watched = s.Args["op"] == "start" ? -1 : watched;
                             if (watching) Follow();
+                            break;
+                        case "MissionMark":
+                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
                             break;
                         case "SaveGame":
                             saves[s.Args["name"]] = now;
@@ -203,9 +214,13 @@ namespace Parsek.Tests
                     // A window that lifts off early is a launch of its own on this clock until the ship leaves the planet.
                     double from = m.Unit.FliesAimedOrbits ? m.Edges()[0].UT : double.NegativeInfinity;
                     foreach (int i in m.ShipRows().Where(r => m.Committed[r].EndUT > from))
-                        o.Append("\n  ").Append(label).Append(" row #").Append(i).Append(" ends +")
+                        o.Append("\n  ").Append(label).Append(" row #").Append(i).Append(' ').Append(GhostPlaybackEngine.FormatRecordingIdShort(m.Committed[i].RecordingId)).Append(" ends +")
                             .Append((m.LiveAt(cycle, m.Committed[i].EndUT - 0.1) - at).ToString("F1", IC)).Append(" after ")
                             .Append((m.Committed[i].EndUT - m.Committed[i].StartUT).ToString("F1", IC));
+                    foreach (int i in m.Unit.MemberIndices.Except(m.ShipRows()).Where(r => !m.Committed[r].IsDebris && m.Committed[r].EndUT > from))
+                        o.Append("\n  ").Append(label).Append(" beside it ").Append(GhostPlaybackEngine.FormatRecordingIdShort(m.Committed[i].RecordingId)).Append(" from +")
+                            .Append((m.LiveAt(cycle, Math.Max(from, m.Committed[i].StartUT) + 0.1) - at).ToString("F1", IC)).Append(" to +")
+                            .Append((m.LiveAt(cycle, m.Committed[i].EndUT - 0.1) - at).ToString("F1", IC));
                 }
                 return o.ToString();
             }
@@ -242,6 +257,7 @@ namespace Parsek.Tests
         [InlineData("FFL-13-kerbin-jool-burn-round-the-sun.toml")]
         [InlineData("FFL-14-opm-tal-kerbin-orbit.toml")]
         [InlineData("FFL-15-opm-tal-orbit-kerbin-orbit.toml")]
+        [InlineData("FFL-23-duna-lander-mother-ship.toml")]
         public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -292,7 +308,7 @@ namespace Parsek.Tests
                         missing.Add("nothing forbids " + verdict + " for " + l);
             }
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
-                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("follow body") || l.Contains("retarget"))));
+                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
         }
 
         /// <summary>The made-up flight a lane injects, or null.</summary>
