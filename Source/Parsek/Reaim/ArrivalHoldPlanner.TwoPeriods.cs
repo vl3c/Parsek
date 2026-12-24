@@ -7,7 +7,7 @@ namespace Parsek.Reaim
     {
         /// <summary>The hold that waits for one moon alone, by its round of <paramref name="lapSeconds"/>: that of a
         /// flight to a moon of a moon whose ships are aimed at the two of them, in the place of the one that waits
-        /// for both. <paramref name="arrivalShiftSeconds"/>: how much later than recorded the first launch
+        /// for both, or of a flight down to a moon that turns by itself. <paramref name="arrivalShiftSeconds"/>: how much later than recorded the first launch
         /// arrives. None on numbers that make no wait. Pure.</summary>
         internal static ArrivalHoldResult HoldForOneMoon(
             double recordedArrivalUT, double arrivalShiftSeconds, double lapSeconds)

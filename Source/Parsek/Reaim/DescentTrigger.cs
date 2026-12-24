@@ -608,8 +608,8 @@ namespace Parsek.Reaim
             /// trigger is left off (applied shift 0) and the descent or docking approach plays after the
             /// arrival on the held clock.</summary>
             LeaveForHold,
-            /// <summary>A direct transfer with no hold that aligns this arrival (none, a moon
-            /// configuration hold, an orbit-only arrival): the trigger stays engaged on the geometric
+            /// <summary>A direct transfer with no hold that aligns this arrival (none, a moon hold on
+            /// a flight that lands on the planet too, an orbit-only arrival): the trigger stays engaged on the geometric
             /// shift (today's early play, at the recorded site).</summary>
             KeepNoHold,
             /// <summary>A direct transfer whose hold could be clamped by the cadence: the trigger stays
@@ -651,7 +651,8 @@ namespace Parsek.Reaim
         ///   for a landing (<paramref name="arrivalIsLanding"/>), a station hold for a station dock
         ///   (<paramref name="arrivalIsStationDock"/>), also with a landing after it, whether the
         ///   hold suits that landing too (a joint hold) or not: the early trigger knows no dock and would
-        ///   play the landing, and deliver, before it. A moon configuration hold accepts a
+        ///   play the landing, and deliver, before it. A moon hold times a flight that stops in orbit on
+        ///   its way to a moon, which has no part over the planet's ground; with such a part it accepts a
         ///   rotation error by design, and an orbit-only arrival has no hold, so those keep today
         ///   (<see cref="DirectPathTriggerFence.KeepNoHold"/>). A dock whose destination parking run is
         ///   2+ revolutions has its loiter cut, and the plain hold refuses a cut after the arrival
@@ -684,12 +685,14 @@ namespace Parsek.Reaim
                 return DirectPathTriggerFence.NotEngaged;
 
             double tAlign = hold.AlignPeriodSeconds;
+            // A flight on to a moon has nothing over the planet's ground to time by the planet's day.
+            bool goesOnToAMoon = hold.Applied && hold.ConfigMoonCount > 0 && !arrivalIsLanding && !arrivalIsStationDock;
             bool alignsThisArrival = hold.Applied && !hold.IsConfigHold && (!hold.IsJointHold || arrivalIsStationDock)
                 && hold.HoldSeconds > 0.0 && !double.IsInfinity(hold.HoldSeconds)
                 && !double.IsNaN(tAlign) && !double.IsInfinity(tAlign) && tAlign > 0.0
                 && ((arrivalIsLanding && !hold.IsStationHold)
                     || (arrivalIsStationDock && hold.IsStationHold));
-            if (!alignsThisArrival)
+            if (!alignsThisArrival && !goesOnToAMoon)
                 return DirectPathTriggerFence.KeepNoHold;
 
             // A landing whose every launch turns its way in to the ground (LandingAim) never waits.
