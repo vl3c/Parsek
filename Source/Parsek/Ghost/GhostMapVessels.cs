@@ -398,6 +398,10 @@ namespace Parsek
             {
                 if (pv != null)
                 {
+                    // Load lists the vessel in FlightGlobals before its last steps: unregistered but alive,
+                    // the next save would write it as a ship of the player's.
+                    if (pv.vesselRef != null)
+                        GhostMapPresence.RemoveForeignGhostVessel(pv.vesselRef, pv.persistentId, "load-failed");
                     RemoveGhostProtoVessel(pv, nullSafeFlightState: true);
                 }
                 ParsekLog.Error(Tag,

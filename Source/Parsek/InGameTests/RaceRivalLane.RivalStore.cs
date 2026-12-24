@@ -28,7 +28,7 @@ namespace Parsek.InGameTests
                 foreach (string file in Directory.GetFiles(Path.Combine(scratch, "rivals", shortId, "payload")))
                     locks.Add(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None));
                 List<RivalStandingVerdict> verdicts = RivalCache.ReadVerdicts(folder);
-                RivalStore store = RivalStore.Build(verdicts, folder, CoastBridgePlayback.LiveBodies);
+                RivalStore store = RivalStore.Build(verdicts, folder, CoastBridgePlayback.LiveBodies, GameCalendar.StockKerbin);
                 Release(locks);
 
                 InGameAssert.AreEqual(1, verdicts.Count, "One rival");

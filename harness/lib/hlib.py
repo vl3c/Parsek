@@ -1267,6 +1267,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   RaceCommand action=sync (T-19), outside a flight, TWO-PHASE: answers when the exchange of
     #     this scene has nothing left to do, with the newest own standing and each rival's
     #     (`ownSeq= ownFlights= rivals= rival1=<id>,<seq>,<flights>,<files>/<of>`). Starts nothing.
+    #   RaceCommand action=offline | online (T-19), SINGLE-PHASE, also with no race: every shared
+    #     folder reads as gone to the exchange until `online`, across loads (`changed=`).
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
@@ -6816,10 +6818,10 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
 # RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
 # `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
 RACECOMMAND_VERB = "RaceCommand"
-RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder", "sync")
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder", "sync", "offline", "online")
 # Each action's own args; every one of them is REQUIRED.
 RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",),
-                                                 "sync": ()}
+                                                 "sync": (), "offline": (), "online": ()}
 RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
 # sync: a flight leaves the shared folder alone, so there is nothing to wait for. Its other
 # refusals are RaceSetup's folder-missing and race-frozen (followed by why).

@@ -859,7 +859,10 @@ Dropped: replaced by R1-06 (OV-11).
   at work and at least 1.5 s have passed (the host looks once a second for what the player did). It
   answers `lastSync=`, `ownSeq=`, `ownFlights=`, `rivals=` and per rival `rival<i>=<id>,<seq>,<flights>,<files
   here>/<files named>`; reasons and refusals are in the log's own `[RaceSync]` lines. Refused in a flight
-  (`racecommand-in-flight`), where the folder is not touched. `offline|online` is not built.
+  (`racecommand-in-flight`), where the folder is not touched.
+- **As built, `offline|online` (2026-12-23, branch `mp/t-26-rival-lanes`):** a switch on the transport,
+  `RaceMainThreadTransport.HeldOffline`, for the process and across loads, also before a race is joined, so that RACE-4
+  can make a race save that has never seen its rivals.
 
 ### T-20 `ListHandles kind=rivals`
 
@@ -960,6 +963,9 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Registers:** catalog, D19 `import`, `refusal`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-20, T-21; soft: R3W-20 (the Tracking Station
   step). **PC:** yes.
+- **As built (2026-12-23, branch `mp/t-26-rival-lanes`):** a join of the staged folder as the fourth player, so no
+  overlay is needed; the Tracking Station is reached by `GoToTrackingStation`, at 1305 s. `Race2LaneLogTests` runs the
+  same steps on a copy of the folder and turns red for 9 kinds of defect.
 - **Risk:** low.
 
 ### T-25 Lane RACE-8-export-self-heal-offline
@@ -989,6 +995,10 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Proof:** lane; leak scan.
 - **Registers:** catalog, D19 `rival-ghosts`, status.
 - **Size:** M. **Depends on:** T-17, T-19, T-20. **PC:** yes.
+- **As built (2026-12-23, branch `mp/t-26-rival-lanes`):** a join of the staged folder, no overlay. The dates are 1305,
+  38305, 45005 and 70505 s, each at least 100 s after its event. The flag is left out: no flight of the folder plants
+  one, and RACE-23's cells hold it. The second launch is from the VAB, since the rewind leaves the first ship on the
+  runway. `Race3LaneLogTests` runs the same steps on a copy of the folder and turns red for 13 kinds of defect.
 - **Risk:** medium; the warp lands near, not on, each UT, so the waits target after-event
   UTs with margin.
 
@@ -1011,6 +1021,16 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Risk:** high; anything nondeterministic in a stock save (a vessel that moves under
   physics, a contract offer drawn at random) shows as a diff that is not a leak. The first
   flights are reading runs; each new mask entry needs a written reason.
+- **As built (2026-12-23, branch `mp/t-26-rival-lanes`):** one race save and not two: he joins with the exchange held
+  off (T-19's `offline`), saves, and plays the session twice from that save, the second time `online`. Two joins would
+  differ in player id, site and roster before any rival is there. The comparison is a key of the `raceParse` row,
+  `sameSession`; it knows a list of numbers and a node to skip, and asteroids and
+  applicants no longer shift the vessels and kerbals beside them. The pad is the runway, and the ship stays on it.
+  The first reading (2026-12-23) had 91 differences and none was a rival's. Both sessions start from the main menu since,
+  because Parsek keeps its ledger over a load inside the running game. The mask names the launched ship's ids and
+  settling, stock's random draws and time stamps, each with its reason. The second reading had 9 more of the same kind,
+  and the comparison is armed since: a difference that the mask does not name turns the lane red. LIVE-PROVEN that way
+  the same day (`2026-12-23_1846`).
 
 ### T-28 Lane RACE-6-two-saves-in-turn
 
@@ -1229,8 +1249,11 @@ so it is flown last, and only in such a window (2026-12-22).
     boot, so it takes `batchVacuityOptOut` as RACE-20 does. A boot's tally keeps every cell it has run, so
     the second line reads 21, not 1.
   - Each cell writes one line after its last check and the lanes require those lines, so between them no
-    cell can be skipped unseen. RACE-23 flew green on 2026-12-23; RACE-24 still owes a green flight.
-  - Still open: RACE-10 for `RaceSitesFlight`, `RaceFacts`, `SpaceRaceFlight` and `RaceLooksFlight`.
+    cell can be skipped unseen. Both flew green on 2026-12-23.
+- **As built, the race-save half (2026-12-23, branch `mp/t-26-rival-lanes`):** RACE-10-flight-batch, as planned: it creates
+  and joins its own race and runs `SpaceRaceFlight`, `RaceFacts` and `RaceSitesFlight` on the player's own pad, then goes on
+  to the Tracking Station (T-36). A step per category, since a lane with batches in two scenes may name only one category a
+  step. `RaceLooksFlight` has no cell yet. Green on 2026-12-23, 13 of 13 cells.
 
 ### T-36 Lane RACE-11-ts-batch (the TRACKSTATION host)
 
@@ -1249,8 +1272,10 @@ so it is flown last, and only in such a window (2026-12-22).
   categories join when they land). **PC:** yes.
 - **Risk:** low; a short batch in one scene.
 - **As built, the rival half (2026-12-23):** `RaceRivalLaneTrackingStation` runs at the end of RACE-24
-  (T-35's as-built note). Still open: RACE-11 for `RaceSitesTrackingStation`,
-  `RaceFactsTrackingStation` and `RaceRivalIsolationTrackingStation`.
+  (T-35's as-built note).
+- **As built, the race-save half (2026-12-23):** no lane RACE-11. `RaceSitesTrackingStation` and
+  `RaceFactsTrackingStation` run at the end of RACE-10, on the ship it left on the pad, which saves a boot and a race.
+  `RaceRivalIsolationTrackingStation` has no cell yet.
 
 ### T-37 The changed-file scenario and the keep rule after the end date (late half of T-31)
 

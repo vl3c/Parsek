@@ -4,6 +4,12 @@ using UnityEngine;
 
 namespace Parsek
 {
+    /// <summary><see cref="RaceLooks.OwnGhosts"/> for the engine of the player's own flights.</summary>
+    internal sealed class RaceOwnSuits : IGhostBuildOptionsSource
+    {
+        public GhostBuildOptions OptionsFor(int index, IPlaybackTrajectory traj) => RaceLooks.OwnGhosts;
+    }
+
     /// <summary>
     /// Dresses the player's own kerbals in his race look (design 7.4): every crew kerbal when a
     /// scene loads, and each later one as it joins the crew. The race session owns it, so it exists
@@ -17,13 +23,22 @@ namespace Parsek
         /// <summary>The one that dresses the crew now; null outside a running race.</summary>
         internal static RaceLooks Active { get; private set; }
 
+        /// <summary>
+        /// How the player's own ghosts are built now: in his look like his kerbals, who must not change
+        /// color when a ghost becomes the real one. Null, so as recorded, outside a running race.
+        /// </summary>
+        internal static GhostBuildOptions OwnGhosts => Active?.ghosts;
+
         private readonly int look;
+        private readonly GhostBuildOptions ghosts;
         private bool listening;
 
         /// <param name="look">Below 0 when no file of the race named one: nobody is dressed.</param>
         internal RaceLooks(int look)
         {
             this.look = look;
+            if (look >= 0)
+                ghosts = new GhostBuildOptions(new RaceLookDresser(look));
         }
 
         /// <summary>Dresses the crew the game has and follows the ones that join.</summary>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -33,7 +34,7 @@ namespace Parsek
                     RecordingId = stand.Flight.RecordingId,
                     SiteName = flag.flagSiteName ?? "",
                     PlacedBy = flag.placedBy ?? "",
-                    Plaque = flag.plaqueText ?? "",
+                    Plaque = FlagEvent.TypedPlaque(flag.plaqueText, StampOf(flag.ut)),
                     FlagUrl = flag.flagURL ?? "",
                     BodyName = flag.bodyName,
                     Latitude = flag.latitude,
@@ -47,6 +48,17 @@ namespace Parsek
             if (unreadable > 0)
                 ParsekLog.VerboseRateLimited("RaceSync", "flags-unreadable", "flags not shared, no usable place or date: " + unreadable);
             return rows;
+        }
+
+        /// <summary>
+        /// The date as this game's calendar writes it on a plaque. It is not shared: who reads the flag has its date
+        /// in the race's calendar. Null outside the game.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string StampOf(double ut)
+        {
+            try { return KSPUtil.PrintDate(ut, includeTime: true); }
+            catch (Exception) { return null; }
         }
     }
 }

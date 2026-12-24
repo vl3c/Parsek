@@ -20,10 +20,9 @@ tier = "operator"
 #
 # CREATE (R1-15), over an empty folder of the cell's own: a folder that is not there is refused
 # in words, stock's difficulty panel stands in the page's place and the page comes back, the
-# second page shows the four suits as pictures (the base game's two are asserted, the two of
-# the expansions reported: `suit N picture=`), what was typed is kept, and no save and no file
+# second page shows the four suits as pictures (photographs of a kerbal since 2026-12-23), what was typed is kept, and no save and no file
 # is made. STILL OWED: the same on an install without expansions, where two
-# suits are blocks of their color.
+# pictures show the suits worn instead.
 #
 # JOIN (R1-17), over a shared folder the cell fills with one game (only the race's own files;
 # no save): a folder without a game is refused in words, the players are counted, the
@@ -80,7 +79,7 @@ required = [
   "\\[RaceSetupMenuInGame\\] PagesOpenAndCloseCleanly: every page opened and every way out woke the menu",
   "\\[RaceSetupMenuInGame\\] CreatePagesOpen: both pages opened, refused in words and kept what was typed",
   "\\[RaceSetupMenuInGame\\] JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first",
-  "\\[StartNew\\] Suit pictures: Base=[0-9]+x[0-9]+ ",
+  "\\[StartNew\\] Suit pictures: Base=default_male_2/276x348 Slim=slim_male_2/276x348 Vintage=(vintage|default)_male_0/276x348 Future=(future_male_1|default_male_3)/276x348",
   "\\[StartNew\\] Setup page: from=CreateGame to=CreateRules act=Next",
   "\\[StartNew\\] Setup page: from=JoinFolder to=JoinSeat act=Next",
   "\\[StartNew\\] Setup page: from=StartNew to=Closed act=Singleplayer",

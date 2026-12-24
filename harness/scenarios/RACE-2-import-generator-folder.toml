@@ -1,0 +1,115 @@
+schema = 1
+id = "RACE-2-import-generator-folder"
+tier = "operator"
+# =====================================================================================
+# A SHARED FOLDER WITH DAMAGED, HALF-SYNCED AND NEWER FILES IS TAKEN IN AS FAR AS IT CAN BE TRUSTED
+# (multiplayer T-24; docs/dev/plans/multiplayer/test-and-harness.md; design
+# docs/dev/design-competitive-multiplayer.md 7.15). LIVE-PROVEN `2026-12-23_1800` on its first flight (86 s).
+#
+# WHAT IT PROVES, on `fixtures/race/three-rivals-faults` in a running game:
+#   Ada    her sync program left conflict copies: they are passed over, and her newest share counts.
+#   Bela   her newest share is half there: it waits, and the one before it counts.
+#   Cora   shares with a newer Parsek: that share is not read, and the one before it counts. An older
+#          one of hers was changed by hand (it is behind the ones that count, and changes nothing).
+#   Dan    joins as the fourth player and shares his own empty save after he has read theirs.
+#   station  In the Tracking Station at 1300 s, Ada's ship is on the map; no flight of a share that did not
+#          count ever is.
+#   rows   The board has all four players, and the firsts of the shares that count.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race2LaneLogTests (xUnit) joins a copy of the same folder
+# through the game's own join, exchange and import and matches every pattern; each kind of defect turns
+# the lane red.
+#
+# PRE-REGISTERED READINGS:
+#   - `racecommand-sync-timeout`: Bela's half share keeps the exchange from coming to rest. A product defect:
+#     it can lie there for days.
+#   - a rival with fewer files than it names: a file of a share that counts was not taken; a product defect.
+#
+# TIME. One boot, one new game and one Tracking Station: 80 to 100 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-3 needs a folder without faults; (2) explicit UT;
+# (3)-(5) no burns, coasts or dwells but 5 s at normal speed so that the map vessels are up; (6) retry none;
+# (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first
+# flight.
+# =====================================================================================
+description = "A shared race folder with faults (multiplayer T-24): conflict copies, a half-synced share and one of a newer Parsek are passed over, each rival's last good share counts with all its files, and in the Tracking Station only flights of those shares are on the map."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-2", "career", "new-game", "tracking-station", "rivals", "board"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/three-rivals-faults"
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame and RaceSetup 300 each, RaceCommand sync 60, GoToTrackingStation 120, 2 WarpToUT and
+# SaveGame 120 each = 1140; runtime 1500 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race2-imported" },                           expect = "OK" },
+
+  { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "1300" },                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "1305", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "race2-rivals-in-station" },                 expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "race2-with-rivals" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race2-station" },                            expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-ts"]
+D19 = ["join", "import"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  "\\[Race\\] Join: raceId=race_0123456789abcdef0123456789abcdef playerId=p_[0-9a-f]{32} save=fresh-career-d slot=3 look=3 ",
+
+  # ---- each fault by its reason ----
+  "\\[RaceSync\\] rival's files ignored: folder=players/p_1{32}/standings count=3 first=[^\\n]*:conflict-copy\\s",
+  "\\[RaceSync\\] rival's files ignored: folder=players/p_1{32}/payload count=3 first=[^\\n]*:conflict-copy\\s",
+  "\\[RaceSync\\] rival's standing is still arriving: player=p_2{32} seq=2 reason=still-arriving\\s",
+  "\\[RaceSync\\] rival's standing is of a newer race format: player=p_3{32} seq=3\\s",
+
+  # ---- the last good share of each, with all its files, before Dan shares anything ----
+  "\\[RaceSync\\] not shared: reason=first-import\\s[\\s\\S]*?rival's standing applied: player=p_[123]{32} [\\s\\S]*?\\[RaceSync\\] exported seq=1 flights=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=3 rival1=p_1{32},2,2,6/6 rival2=p_2{32},1,1,3/3 rival3=p_3{32},2,3,8/8\\s[\\s\\S]*?MISSIONMARK label=race2-imported ut=",
+  "listhandles kind=board count=[1-9]\\d* [^\\n]* players=4 [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_1{32} [\\s\\S]*?MISSIONMARK label=race2-imported ut=",
+
+  # ---- the Tracking Station shows Ada's ship, under her name ----
+  "MISSIONMARK label=race2-imported ut=[\\s\\S]*?\\[RivalStore\\] built rivals=3 flights=6 unplayable=0 [\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=ada-orbit pid=\\d+ place=\\S+ body=Kerbin [\\s\\S]*?MISSIONMARK label=race2-station ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # No flight of a share that does not count.
+  "rec=(?:bela-orbit|cora-orbit)\\b",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
