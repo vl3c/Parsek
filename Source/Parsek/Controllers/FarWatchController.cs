@@ -1979,6 +1979,9 @@ namespace Parsek
             CaptureHandbackWarp();
             CaptureHandbackCamera();
             TimeWarp.SetRate(0, true);
+            // The rate-limited tick summary can miss a watch's last seconds, so its final counts print here.
+            if (winTicks > 0)
+                ParsekLog.Verbose(DroneTag, FormatTickLine() + FarWatchTransitions.TickSummaryAtWatchEnd);
             // Samples are taken only while Following, so the watch's deviation is complete here.
             if (followGhost)
                 ParsekLog.Info(Tag, FarWatchTransitions.FormatGhostDeviationLine(
