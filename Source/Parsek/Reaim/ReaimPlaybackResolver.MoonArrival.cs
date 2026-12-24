@@ -90,7 +90,7 @@ namespace Parsek.Reaim
         /// </summary>
         private static void MeetTheMoon(
             in ReaimMissionPlan plan, long window, bool met, double ownPsiDeg, OrbitArrivalTurn.ShellInputs inputs,
-            LandingAim.End launch, CelestialBody targetBody, FlyTo fly,
+            TripCost.End launch, CelestialBody targetBody, FlyTo fly,
             ref LandingAim.Window landing, ref double arrivalTurnDeg, out double laterSeconds)
         {
             landing.TurnsTheWayIn = false;

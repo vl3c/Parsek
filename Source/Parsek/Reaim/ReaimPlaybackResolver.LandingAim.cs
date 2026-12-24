@@ -19,8 +19,8 @@ namespace Parsek.Reaim
             => LandingAim.DecideWindow(plan.LandingHold, window, met, shell.Shell.PsiDeg, shell.Inputs,
                 t => targetBody.orbit.getOrbitalVelocityAtUT(t).xzy, EndAt(launchBody), EndAt(targetBody));
 
-        private static LandingAim.End EndAt(CelestialBody body)
-            => body == null ? default(LandingAim.End) : new LandingAim.End { Mu = body.gravParameter, Radius = body.Radius };
+        private static TripCost.End EndAt(CelestialBody body)
+            => body == null ? default(TripCost.End) : new TripCost.End { Mu = body.gravParameter, Radius = body.Radius };
 
         // The window solved to the turned way in, launch side included (no psiDeg: to the way in turned to meet
         // the path). True: every ref is replaced and the solve's lines are written. False: nothing is touched

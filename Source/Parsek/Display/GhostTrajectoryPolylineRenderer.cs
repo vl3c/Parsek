@@ -3827,7 +3827,7 @@ namespace Parsek.Display
                 // forward pass consistent with the current-element decision.
                 //
                 // The BOUNDARY-OVERLAP SECONDARY bypasses the gap-hold gate: its visibility is governed by the
-                // DecideBoundaryOverlapSecondaryRender in-window decision at the call site, and its map ghost
+                // DecideUnitSecondaryRenderAt in-window decision at the call site, and its map ghost
                 // may not exist yet while its forward ascent already draws.
                 if (!boundaryOverlapSecondary
                     && ghostPid != 0

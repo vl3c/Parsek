@@ -286,8 +286,8 @@ namespace Parsek.Reaim
             Terms.Target.StateAt(arrivalUT, out Vector3d r2, out Vector3d to);
             Looks++;
             return TripCost.MetersPerSecond(UvLambertTransferSolver.Default, Terms.RootMu, r1, from, r2, to, seconds, normal,
-                new LandingAim.End { Mu = Terms.Launch.Mu, Radius = Terms.LaunchRadius },
-                new LandingAim.End { Mu = Terms.Target.Mu, Radius = Terms.TargetRadius },
+                new TripCost.End { Mu = Terms.Launch.Mu, Radius = Terms.LaunchRadius },
+                new TripCost.End { Mu = Terms.Target.Mu, Radius = Terms.TargetRadius },
                 mustClose: mustClose && (seconds > Terms.RecordedFlightSeconds || !Terms.MayLeave));
         }
 

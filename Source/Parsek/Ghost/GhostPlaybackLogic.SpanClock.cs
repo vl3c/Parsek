@@ -4169,50 +4169,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure per-member decision for the BOUNDARY-OVERLAP SECONDARY ghost
-        /// (docs/dev/plan-launch-boundary-overlap.md 2.4). Resolves the owning unit's dual-clock frame via
-        /// <see cref="ComputeSpanLoopFrame"/> and, when a boundary-overlap secondary is live this frame
-        /// (<see cref="SpanLoopFrame.HasSecondary"/>), runs <see cref="IsLoopUTInMemberWindow"/> on the secondary
-        /// loopUT against this member's window. This is the testable seam for the engine / map / polyline secondary
-        /// dispatch, and it gives per-member independence for free: in a multi-member mission the ascent member
-        /// resolves the secondary in-window while the arrival member resolves the primary in-window. Returns
-        /// <c>NoSecondary</c> for a non-member index or a frame with no secondary (the common case). Pure: no logging
-        /// (the secondary diagnostics live in the clock).
-        /// </summary>
-        internal static BoundaryOverlapSecondaryDecision DecideBoundaryOverlapSecondaryRender(
-            double currentUT,
-            double phaseAnchorUT,
-            double spanStartUT,
-            double spanEndUT,
-            double cadenceSeconds,
-            double memberStartUT,
-            double memberEndUT,
-            out double secondaryLoopUT,
-            out long secondaryCycleIndex,
-            MissionRelaunchSchedule schedule = null,
-            IReadOnlyList<LoopCut> loiterCuts = null,
-            double arrivalHoldSeconds = 0.0,
-            double arrivalHoldAtUT = double.NaN,
-            double arrivalHoldAlignPeriod = double.NaN,
-            double launchBodyRotationPeriod = double.NaN,
-            bool launchHoldEngaged = false,
-            double soiExitAtUT = double.NaN,
-            double arrivalJointSecondaryPeriod = double.NaN,
-            double arrivalJointSecondaryTolerance = double.NaN,
-            int arrivalJointMaxWholeHoldPeriods = 0,
-            ArrivalTurnSource arrivalTurnSource = null)
-        {
-            SpanLoopFrame frame = ComputeSpanLoopFrame(
-                currentUT, phaseAnchorUT, spanStartUT, spanEndUT, cadenceSeconds,
-                schedule, loiterCuts, arrivalHoldSeconds, arrivalHoldAtUT, arrivalHoldAlignPeriod,
-                launchBodyRotationPeriod, launchHoldEngaged, soiExitAtUT,
-                arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                arrivalJointMaxWholeHoldPeriods, arrivalTurnSource);
-            return DecideMemberSecondaryRender(
-                frame, spanStartUT, memberStartUT, memberEndUT, out secondaryLoopUT, out secondaryCycleIndex);
-        }
-
-        /// <summary>
         /// Dual-clock Tracking-Station / map-presence sample frame: the PRIMARY sample UT
         /// (<see cref="ResolveTrackingStationSampleUT"/>, byte-identical) PLUS the optional boundary-overlap
         /// secondary (docs/dev/plan-launch-boundary-overlap.md 2.5). Used by the map-presence boundary-secondary

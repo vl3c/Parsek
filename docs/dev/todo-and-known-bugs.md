@@ -54,6 +54,19 @@ Only a missing state field of a `ModPartModuleTable` row warns. A missing spin, 
 
 Fix: one check at startup per supported mod that finds its assembly and logs one WARN naming what is gone, optional row members included. It replaces the seven hand-written loaded-assembly scans (`FarWatchTerrainReset`, `StageRecoveryCompat`, `WaterfallCompat`, `GhostVisualBuilder.WaterfallLightFx`, `ScanSatProgress`, `GhostAeroFxRenderer`, `FlightRecorder.StartRecording`), which do not match names alike: KSP overwrites `LoadedAssembly.name` with the KSPAssembly name, so both `name` and `dllName` are to be read. With it: a test that every row with clips has its slots pinned. No new player-facing message.
 
+## ~~LOOP-WINDOWS-FLY-THEIR-OWN-PATH~~: every launch between planets flew the recorded flight time at the average window, whatever that cost [FILED and FIXED 2026-12-24 (1.0.6) for flights that start at a planet, loops and routes; rule G7, owner 2026-12-24 11:04; computed, test flights owed]
+
+- Fixed: each window has its own day and flight time, the cheapest path within 20% of the recorded time (`Reaim/WindowPaths.cs`, `Ghost/WindowPathLaunches.cs`, `docs/parsek-missions-design.md` 7.5 "Each window's own path").
+- Fixed with it: a fast trip on a path that leaves the Sun (`jool-fast-trip-recorded`, TOF-2) lost its path on three launches of five and stepped 96 to 255 spheres at Kerbin's edge. Such a path is kept now.
+- Fixed with it: a loop switched on between a window's average day and that window's own launch waited for the next window.
+- Harness: RC-HOLD of the render check cannot tell a longer flight from a wait, so it counts a unit with own paths as not judged (`hold-window-paths`).
+- OPEN, these keep the recorded time at the average window, each with one log line (`... on the even step reason=...`): a start on a moon; a burn or a stop round the Sun; a landing timed from a parking orbit round the target; a flight against the planets or over one lap round the Sun; no room between two launches.
+- OPEN, a stage left round the Sun stands still while a longer flight holds the clock.
+- OPEN, older than this: how laps round the target are cut before a landing depends on the day of the first arrival (`DestinationLoiterTrim`), so a lander let go there can lose its turned way in for some switch-on times. An earlier start is not taken when it would cause that.
+- Tests: `WindowPathsTests`, `WindowPathLaunchesTests`, `ReplayLaneSpecTests`. About 35 lanes re-timed, the list is in `autotest-status.md`; their re-flights are owed.
+
+---
+
 ## ~~HULLCAM-CAMERAS-IN-WATCH~~: V steps through the HullcamVDS Continued cameras of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3676; watch and rewatch, owner request; HUL-1 green `2026-12-24_1258`]
 
 Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS Continued"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. HUL-1 presses V through a docking port's NavCam in a rewatch and in a near watch: the picture stood 0.000 m and 0.00 degrees from the camera's place each time, and the mod's own view agrees with it. PP-51 / PP-52 compare the mod's 21 parts with their ghosts (24 of 24 cases pass). Not flown: a camera inside the far watch of a current flight, a zooming camera, and a picture with the planet in it (the port faced the sky).

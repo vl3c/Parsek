@@ -4315,12 +4315,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # both recorders hand it, joins: 549.
         # What several ships of one mission let a launch change (LapsBesideOtherShips), which reads the
         # recordings, joins: 550.
+        # The launches of a flight whose windows fly their own paths (WindowPathLaunches) join: 551.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [550, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [551, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4624,7 +4625,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # LapsBesideOtherShips goes with the first cut too; RouteIntervalSwitch stays after all four (549 -> 494, 494 -> 458, 458 -> 435, 435 -> 417).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 550)
+        self.assertEqual(first["sizeBefore"], 551)
+        # WindowPathLaunches goes with the first cut (551 -> 495).
         # UndockStationHalf stays after all four (550 -> 495, 495 -> 459, 459 -> 436, 436 -> 418).
         self.assertEqual(first["sizeAfter"], 495)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
