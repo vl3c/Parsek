@@ -200,7 +200,8 @@ namespace Parsek
                 int[] launchSideMemberIndices = null,
                 ArrivalCutShift arrivalCutShift = null,
                 EarlierLoopRun earlierRun = null,
-                string windowPathMemberId = null)
+                string windowPathMemberId = null,
+                bool leavesOutBases = false)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -263,6 +264,7 @@ namespace Parsek
                 PathClock = relaunchSchedule == null && MoonLaunch == null && reaimPlan.HasValue
                     && reaimSchedule.HasValue && reaimSchedule.Value.Paths != null
                     ? new WindowPathLaunches(reaimSchedule.Value.Paths) : null;
+                LeavesOutBases = leavesOutBases;
                 Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule, spanStartUT, spanEndUT)
                     : PathClock != null ? PathClock
                     : MoonLaunch != null ? new MoonLaunches(MoonLaunch, phaseAnchorUT, cadenceSeconds)
@@ -306,6 +308,10 @@ namespace Parsek
             /// timing it was started with; null on every other unit. Runtime-only, never persisted.</summary>
             internal EarlierLoopRun EarlierRun { get; }
 
+            /// <summary>The flight met a vessel standing on the ground, which 1.0.5 refused to time.
+            /// Runtime-only, never persisted.</summary>
+            internal bool LeavesOutBases { get; }
+
             /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
             /// <see cref="EarlierRun"/> until that run ends, else this one. Pure.</summary>
             internal LoopUnit At(double ut)
@@ -328,6 +334,10 @@ namespace Parsek
             /// <summary>True when a launch flies orbits of its own between planets: aimed for its window, or for its
             /// launch of a tour.</summary>
             internal bool FliesAimedOrbits => IsReaim || DrawsEachLaunch;
+
+            /// <summary>True when the way differs from launch to launch, in length too: a window's own path, or
+            /// a tour's. The clock may then stand for a time that the plan does not give as a number.</summary>
+            internal bool FliesOwnPaths => PathClock != null || DrawsEachLaunch;
 
             /// <summary>The body those orbits go round, null on a unit with none.</summary>
             internal string AimedRootBody => DrawsEachLaunch ? RelaunchSchedule.AimedRootBody
