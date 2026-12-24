@@ -236,9 +236,9 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
   2026-12-24 and all three recorded: TOF-1 (Duna in 1.6 turns, `duna-slow-trip-recorded`: the re-aim
   refuses it as more than one turn, so the loop repeats the recorded path and steps 322 spheres at
   Kerbin's edge), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:
-  the re-aim takes it but throws away every open path, so three launches of five step 96 to 255 spheres
-  at Kerbin's edge and the other two are aimed on a stretched closed path, corners of 118 to 164 degrees;
-  0.3 asks for more than the ship holds) and SUN-1 (from a Sun orbit to Dres,
+  built 2026-12-24, it is flown as a tour of one arc (`TourPlan.FliesAnOpenArc`), leaves at every window and meets both planets
+  within 6 m, with corners up to 6 degrees and up to 950 m/s; the re-aim drew closed orbits only, so three launches of five
+  stepped 96 to 255 spheres at Kerbin's edge) and SUN-1 (from a Sun orbit to Dres,
   `sun-orbit-dres-recorded`). The last loop already replays with no break: it leaves once per Dres year
   (5.2 Kerbin years), when Dres is back in its place, and flies the recorded path as it is. The
   re-aim would only let it leave more often.

@@ -4,7 +4,8 @@ Step 6 of `plan-one-launch-planner.md`. The rules are `../route-and-loop-rules.m
 "Rare alignments"; coverage cases 2 and 4 are read here too. Loops and routes alike.
 
 **Who gets it.** A flight with more than one arc round the Sun (a slingshot, or the way back in the same recording) or that
-starts or ends round the Sun and passes more than one planet or ends round it too. Later: an arc of more than one turn, an open arc.
+starts or ends round the Sun and passes more than one planet or ends round it too. Also a flight from one planet to one other that flew
+an open path between them (`TourPlan.FliesAnOpenArc`): the other methods draw closed orbits only. Later: an arc of more than one turn.
 A flight from one planet, or from an orbit round the Sun, to one planet and no further is aimed as before and keeps its path bit for bit.
 "Sun" below is the common parent of the bodies, so a system deeper down works the same way.
 
@@ -111,7 +112,8 @@ from the length of each piece.
    next until its moons fit too.
 4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;
    when there is none in the 20 years, the cheapest of them. A flight that passes no other planet or moon
-   on the way takes the cheapest launch of every window, whatever its corner. The next search starts
+   on the way takes the cheapest launch of every window, whatever its corner. A search from just before a window may see the next one
+   too: that one is taken only when nothing of the first fits, or when the best of the first was over when the search began. The next search starts
    when the copy before has ended (copies that overlap are step 7), or later when the player or the route
    set a longer interval.
 
