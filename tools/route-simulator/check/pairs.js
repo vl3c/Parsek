@@ -1,13 +1,7 @@
 // Works out the table "Every pair of bodies" and writes src/pairs.json (about a minute). Run it after a change to model.js.
 const fs = require("fs"),
   path = require("path");
-const at = (f) => path.join(__dirname, "..", "src", f);
-eval(
-  fs
-    .readFileSync(at("model.js"), "utf8")
-    .replace(/^const /gm, "var ")
-    .replace(/^let /gm, "var "),
-);
+eval(require("./rules.js")("model.js"));
 const circling = [],
   exactWindow = [];
 for (const a of NAMES) {
@@ -22,4 +16,4 @@ for (const a of NAMES) {
   circling.push(row);
   exactWindow.push(exactRow);
 }
-fs.writeFileSync(at("pairs.json"), JSON.stringify({ g: circling, e: exactWindow }) + "\n");
+fs.writeFileSync(path.join(__dirname, "..", "src", "pairs.json"), JSON.stringify({ g: circling, e: exactWindow }) + "\n");

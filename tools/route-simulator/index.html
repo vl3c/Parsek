@@ -3940,32 +3940,9 @@ function methods(R) {
   }).map((m) => ({ ...m, plan: m.plan + switched(m.l) }));
 }
 
-// ---- whole routes: the page part
-const E = (i) => document.getElementById(i),
-  MO = [
-    ["plan", "Ideal"],
-    ["old", "Today's game"],
-  ];
-let ST = [],
-  BK = false,
-  mo = "plan",
-  R,
-  RU = {},
-  T = 0,
-  END = 1,
-  T0 = 0,
-  go = false,
-  lt = 0,
-  vw = "auto",
-  DR = null;
-const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
-  K = () => RU[mo] || [],
-  nl = (s) =>
-    s.g
-      ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
-      : `${The(s.b)}, ${km(s.h)}`;
-const nm = (p) => (p.own ? "the mother ship" : p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b)),
-  KSC = { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6 },
+// ---- the examples of the page, by their numbers, and the short ways to write a stop. No page parts here: check/examples.js
+// reads this file too.
+const KSC = { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6 },
   OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
   GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
 const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
@@ -4032,6 +4009,32 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
     ["KSC to Moho base", () => [ksc(), GD("Moho", 5, 40)]],
     ["Minmus station to Bop station", () => [NS(), OR("Bop", 30)]],
   ];
+
+// ---- whole routes: the page part
+const E = (i) => document.getElementById(i),
+  MO = [
+    ["plan", "Ideal"],
+    ["old", "Today's game"],
+  ];
+let ST = [],
+  BK = false,
+  mo = "plan",
+  R,
+  RU = {},
+  T = 0,
+  END = 1,
+  T0 = 0,
+  go = false,
+  lt = 0,
+  vw = "auto",
+  DR = null;
+const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
+  K = () => RU[mo] || [],
+  nl = (s) =>
+    s.g
+      ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
+      : `${The(s.b)}, ${km(s.h)}`;
+const nm = (p) => (p.own ? "the mother ship" : p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b));
 // examples that today's game view does not work out
 const only = () => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
 // ---- why a wait happens

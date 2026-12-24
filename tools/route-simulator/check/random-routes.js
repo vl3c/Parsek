@@ -1,8 +1,6 @@
-// Loads the simulator's own rules (src/model.js, src/route.js) into this scope.
-const fs = require("fs"),
-  path = require("path");
-const src = (f) => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
-eval((src("model.js") + src("route.js")).replace(/^const /gm, "var ").replace(/^let /gm, "var "));
+// Random routes: every place is worked out again, by itself, at every launch and dock.
+//   node check/random-routes.js 300 [seed]
+eval(require("./rules.js")());
 
 const f = (s) =>
   s < KD ? (s / 3600).toFixed(1) + "h" : s < KY ? (s / KD).toFixed(1) + "d" : (s / KY).toFixed(2) + "y";
@@ -20,7 +18,16 @@ global.PR = {
   i: [[K, ob_("Kerbin", 100), ob_("Duna", 60), g("Ike", 0, 0)], 1],
 };
 // independent check: where every place really is when the ship leaves and docks
-const pick = (a) => a[(Math.random() * a.length) | 0],
+let seed = +(process.argv[3] || Date.now() % 1e6);
+console.log("seed", seed);
+// mulberry32: the same routes for the same seed
+const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  },
+  pick = (a) => a[(rnd() * a.length) | 0],
   bodies = NAMES;
 let bad = 0,
   nr = 0,
@@ -32,21 +39,21 @@ const err = (w, k, e) => {
 };
 function rs() {
   const b = pick(bodies),
-    gg = hasGround(b) && Math.random() < 0.5;
+    gg = hasGround(b) && rnd() < 0.5;
   return gg
     ? {
         b,
         g: 1,
-        lat: (Math.random() * 160 - 80) | 0,
-        lon: (Math.random() * 360 - 180) | 0,
+        lat: (rnd() * 160 - 80) | 0,
+        lon: (rnd() * 360 - 180) | 0,
         stay: pick([600, 1800, 21600]),
       }
-    : { b, h: Math.random() < 0.5 ? O[b].lo : pick([O[b].lo, O[b].mid]), stay: pick([600, 1800, 21600]) };
+    : { b, h: rnd() < 0.5 ? O[b].lo : pick([O[b].lo, O[b].mid]), stay: pick([600, 1800, 21600]) };
 }
 for (let q = 0; q < +(process.argv[2] || 0); q++) {
-  const n = 2 + ((Math.random() * 3) | 0),
+  const n = 2 + ((rnd() * 3) | 0),
     st = [rs()];
-  if (Math.random() < 0.6)
+  if (rnd() < 0.6)
     while (st.length < n)
       st.push({ ...rs(), b: pick([st[0].b, ...bodies.filter((x) => O[x].par == st[0].b || x == O[st[0].b].par)]) });
   else while (st.length < n) st.push(rs());
@@ -55,7 +62,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
     if (!s.g) s.h = s.h && s.h >= hmin(s.b) && s.h <= hmax(s.b) ? s.h : O[s.b].lo;
   }
   if (st.some((s, i) => i && keyOf(s) == keyOf(st[i - 1]))) continue;
-  const bk = Math.random() < 0.5 && keyOf(st[0]) != keyOf(st[st.length - 1]);
+  const bk = rnd() < 0.5 && keyOf(st[0]) != keyOf(st[st.length - 1]);
   if (st[0].g) st[0].wl = pick([0, 0, 1, 4]);
   const R = build(st, bk),
     route = st.map(keyOf).join(" > ") + (st[0].wl ? ` wl ${st[0].wl}` : "") + (bk ? " back" : "");
@@ -65,7 +72,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
   }
   // the rules as they are, then with the loiter orbits of every stop switched at random
   const sw = () => pick([true, false, null]);
-  for (const ends_ of [null, st.map(() => ({ dep: sw(), arr: sw(), via: Math.random() < 0.5 }))]) {
+  for (const ends_ of [null, st.map(() => ({ dep: sw(), arr: sw(), via: rnd() < 0.5 }))]) {
     R.over = false;
     setEnds(R, ends_ || st.map(() => ({})));
     const t0 = Date.now(),
@@ -191,3 +198,4 @@ for (const k in PR) {
     B[1] && B[1].o.map((r) => (r.miss ? ((r.miss / 1e3) | 0) + "km" : "ok")).join(),
   );
 }
+process.exit(bad ? 1 : 0);
