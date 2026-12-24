@@ -298,6 +298,8 @@ In flight, click **W** on a recording in either the Timeline or the Recordings t
 
 With the **HullcamVDS Continued** mod, **V** goes on after Horizon-Locked through each hull camera on the ship you watch (the NavCam its docking ports get included), then back to Free. You see what that camera saw on the recorded flight; its name shows on screen and in the box at the top. The mouse wheel and the zoom keys zoom it as far as that camera can. The view stays on the same camera when the next part of the flight takes over; when that camera leaves the ship (staged off or destroyed) the normal camera comes back. Map view works as usual and the hull camera returns when you close it. A ship without hull cameras has only Free and Horizon.
 
+The **Trajectories** mod is off while you watch: its line, window, keys and toolbar button. It would show the path of your own ship, not of the ship you watch. When the watch ends it is back the way you had it. The same goes for a Mission Rewatch.
+
 Clicking **W** on a group header cycles through the group's watchable vessels: each press advances to the next member with a ghost you can watch. While watching, the **W** key does the same across every mission: it steps to the next flying ghost near the camera.
 
 While watching, the **Watching:** box at the top of the screen shows the ghost's name, its distance from your ship and the camera mode. Drag it with the left mouse button to move it out of the way; it always stays fully on screen, clicks on it do not reach the game, and it keeps its spot across game restarts (stored in `GameData/Parsek/PluginData/settings.cfg`, not in your save). Double-click it to put it back in its default spot, just right of the time warp dial.
