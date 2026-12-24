@@ -158,7 +158,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP`~~ | BUILT 2026-12-24: a loop's dock with a station of its own flight is made at the live one; lane LSD-13 re-pinned, not flown |
 | ~~`ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL`~~ | BUILT 2026-12-24: a route ship leaves only for room that ships on the way will not fill; a ship that stays home is not drawn; counted by run, ready for copies of one route between planets; no lane flown yet |
 | `LOOP-SHIP-BLINKS-BESIDE-A-STATION` | a frame or two on its own path 3 s after an undock; open |
-| `ROUTE-STOPS-FAR-APART-SKIP-WINDOWS` | a route between planets with stops far apart flies every 2nd or 3rd window; step 7 |
+| ~~`ROUTE-STOPS-FAR-APART-SKIP-WINDOWS`~~ | BUILT 2026-12-24: a route keeps a list of its runs under way, so stops far apart leave no window out; step 7 |
 | ~~`FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END`~~ | done: the watch reads a dropped stage's place from its ship's loop clock; lane FW-39 green |
 | ~~`ROUTE-ENDS-BEFORE-ITS-DOCK`~~ | done 2026-12-24: a station may be behind only by the recorded final approach, so the ship is at its port when the run ends |
 | ~~`ROUTE-LOW-STATION-READS-AS-GROUND`~~, ~~`REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND`~~ | done 2026-12-24: a low pass or orbit over a body without air is an orbit unless the mission comes down there |
@@ -254,8 +254,7 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
   flies every window, whatever its corner (item 1 of 4.3).
 - Step 7: a mission longer than its window launches at every window (row S7: Dres was every 2nd,
   Jool every 3rd, Eeloo every 5th). Built for loops and for supply routes in every scene (`plan-ships-at-every-window.md`).
-  Open: a route whose stops lie more than about three quarters of a window apart still leaves windows out
-  (`ROUTE-STOPS-FAR-APART-SKIP-WINDOWS`), until it keeps a list of its runs under way. Then moon tours
+  Next: moon tours
   (row S9), with new paths aimed between the moons
   (question 3, answered yes).
 

@@ -5,8 +5,7 @@ a route sends a ship" and G6 (owner, 2026-12-24): only trips from one planet to 
 window, at most 20 of one flight at once; everything round one planet stays one ship at a time.
 
 State: loops and supply routes BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW). Lanes owed: FFL-28 to FFL-30
-for loops, FFL-50 and up for routes. Open: a route whose stops lie far apart still leaves windows out (todo
-ROUTE-STOPS-FAR-APART-SKIP-WINDOWS), see "Next" below.
+for loops, FFL-50 and up for routes.
 
 ## What the game did without it
 
@@ -60,7 +59,7 @@ is switched on or changed and after a commit.
 
 ## Routes (part 2, built)
 
-Which routes: `RouteBackingMission.MayHaveFurtherShips`. The trip has to go round the Sun, from one planet or one of
+Which routes: `RouteOrchestrator.StartsWithFurtherShips`. The trip has to go round the Sun, from one planet or one of
 its moons to another. Everything round one planet keeps one ship, a trip between two of its moons too, although that
 one is aimed anew at windows as well (owner, 2026-12-24).
 
@@ -90,26 +89,30 @@ that the cargo of every ship under way will not fill, and the start station has 
 - A ship that stays home is remembered by its launch time (`HeldLaunch`) until its own next launch, k windows later.
   Until then the scenes leave out that ship's unit alone (`RouteLaunchGate.HoldsBack`, `Mission.StayedHome`,
   `MissionLoopUnitBuilder.WaitingOwners`); the others stay drawn.
-- "Send once" and a pause after this run end with the first ship to dock. While it flies, a launch that comes up is
-  not sent (`HeldLaunch.NotSent`): its window counts neither as held nor as delivered, also when the player takes the
+- "Send once" and a pause after this run end when the runs under way are done; with none under way, with the next ship
+  to dock. Until then a launch that comes up is not sent (`HeldLaunch.NotSent`): its window counts neither as held nor as delivered, also when the player takes the
   pause back.
 - A changed "every N" owes the windows after the change, at any warp, also with a run under way
   (`Route.CursorSeedFromUT`). A run that was not flown counts as done at all its stops, so none starts at a later stop.
 
-**Limit: stops far apart.** A run is known by one id, `cycle-(completed + skipped)`, so the docks of two runs must not
-come in turns. A route with several stops therefore keeps its ships apart by the time from its first to its last
-recorded dock, rounded up to whole windows with a quarter of one to spare for docks that move a little
-(`PlannedShips`, `Mission.RouteStopsApartSeconds`). With all stops within about three quarters of a window a ship leaves
-at every window; else at every 2nd or 3rd, or the route keeps one ship.
+**Runs under way** (`RouteOrchestrator.OpenRuns.cs`). With stops further apart than a window, the docks of several runs
+come in turns. A route with several stops keeps a list of the runs between their first and their last stop
+(`Route.OpenRuns`, saved as `OPEN_RUN` nodes, oldest first), each with its launch number and its run id.
 
-## Next: a list of runs under way
-
-The route keeps a list of its runs under way, each with its cycle number and its run id, instead of one run id from
-Completed + Skipped. The docks of several runs may then come in any order, and `PlannedShips` needs no limit for the
-stops (todo ROUTE-STOPS-FAR-APART-SKIP-WINDOWS).
+- A run enters the list when it is dispatched at its first stop and leaves it at its last one. Its id is
+  `cycle-(completed + skipped + runs under way)`: every run that begins or is skipped adds one to that sum, so no id is
+  given twice.
+- A window at a later stop belongs to the run of the list with that launch. A launch that was not sent has none, and
+  its window passes without a word.
+- Runs pass each stop in the order of their launches, so a stop's cursor and the list say what every run still owes. When
+  the cursors go to other numbers (another clock, another interval, a clock put back) the runs move with them
+  and each keeps exactly the stops it owed (`RunsBeforeShift`, `KeepRuns`).
+- A save without the list has one run at most: it is found from the cursors and the dispatch row (`AdoptOpenRun`).
+- When the loop is started over (Activate, Send), runs under way are dropped and the next runs take their ids: what was
+  loaded and not delivered is brought then, and nothing is loaded twice.
 
 ## Order of the work
 
 1. The ships in the builder, their rows, all scenes: loops between planets. BUILT.
 2. Routes: the clock in g, deliveries, hold, countdown. BUILT.
-3. The list of runs under way.
+3. The list of runs under way, so that stops may lie far apart. BUILT.

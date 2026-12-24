@@ -37,30 +37,10 @@ namespace Parsek
             return (windows + stride - 1) / stride;
         }
 
-        /// <summary>
-        /// The ships of <paramref name="unit"/>, the build of the recorded flight, 1 when it has no further ones. A
-        /// route with several stops keeps a ship back while the one before it is between its first and its last
-        /// dock (<see cref="Mission.RouteStopsApartSeconds"/>), so that whoever counts the docks sees one run's
-        /// after the other's: with a quarter of a window to spare for docks that move a little, or as much as a
-        /// wait for the station or the landing place can move them. Pure.
-        /// </summary>
-        internal static int PlannedShips(
-            in GhostPlaybackLogic.LoopUnit unit, double stopsApartSeconds, out int windows, out int stride)
-        {
-            windows = WindowsPerLaunch(unit);
-            int ships = ShipsFor(windows, out stride);
-            if (ships <= 1 || !(stopsApartSeconds > 0.0))
-                return ships;
-            double window = unit.ReaimSchedule.Value.SynodicPeriodSeconds;
-            double spare = 0.25 * window;
-            if (unit.ArrivalAlignPeriodSeconds > spare)
-                spare = unit.ArrivalAlignPeriodSeconds;
-            if (unit.HasDescentTrigger && unit.DestinationBodyRotationPeriodSeconds > spare)
-                spare = unit.DestinationBodyRotationPeriodSeconds;
-            double apart = Math.Ceiling((stopsApartSeconds + spare) / window);
-            stride = (int)Math.Min(Math.Max(apart, stride), windows);
-            return windows / stride;
-        }
+        /// <summary>The ships of <paramref name="unit"/>, the build of the recorded flight, 1 when it has no
+        /// further ones. Pure.</summary>
+        internal static int PlannedShips(in GhostPlaybackLogic.LoopUnit unit, out int windows, out int stride) =>
+            ShipsFor(windows = WindowsPerLaunch(unit), out stride);
 
         /// <summary>
         /// The windows between two launches of a unit that may have further ships: a flight aimed anew from
@@ -119,7 +99,7 @@ namespace Parsek
             if (IsClock(unit, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT))
                 return true;
             return !double.IsNaN(mission.RouteShipsFromUT)
-                && Math.Abs(unit.CadenceSeconds / PlannedShips(unit, mission.RouteStopsApartSeconds, out _, out _) - mission.EarlierCadenceSeconds)
+                && Math.Abs(unit.CadenceSeconds / PlannedShips(unit, out _, out _) - mission.EarlierCadenceSeconds)
                     <= SameClockSeconds
                 && Math.Abs(unit.PhaseAnchorUT - mission.EarlierPhaseAnchorUT) <= SameClockSeconds;
         }
@@ -146,8 +126,7 @@ namespace Parsek
                 // Whoever counts the launches says first from when the further ships count.
                 if (LaunchSettings.For(built[i].Key).ShipsFollowTheFirst && double.IsNaN(built[i].Key.RouteShipsFromUT))
                     continue;
-                int ships = PlannedShips(
-                    built[i].Value, built[i].Key.RouteStopsApartSeconds, out int windows, out int stride);
+                int ships = PlannedShips(built[i].Value, out int windows, out int stride);
                 if (ships > 1)
                     plans.Add(new ShipPlan
                     {

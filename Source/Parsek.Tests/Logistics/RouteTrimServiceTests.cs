@@ -971,6 +971,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CurrentSegmentIndex):
                 case nameof(Route.PendingDeliveryUT):
                 case nameof(Route.PendingStopIndex):
+                case nameof(Route.FlyingRunId):
                 case nameof(Route.BackingMissionTreeId):
                 case nameof(Route.ExcludedIntervalKeys):
                 case nameof(Route.RecordedDockUT):
@@ -995,6 +996,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.BackingLaunches):
                 case nameof(Route.TrueWindowsFromUT):
                 case nameof(Route.ShipsFromUT):
+                case nameof(Route.OpenRuns):
                 case nameof(Route.HasBackingClock):
                 case nameof(Route.LadderBaseCycle):
                 case nameof(Route.LadderBaseUT):

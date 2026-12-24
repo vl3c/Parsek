@@ -488,7 +488,7 @@ namespace Parsek.Tests
                     TickAll(laterUT);
                     if (fewer)
                         Assert.True(RouteCadence.ApplyMultiplier(route, 2, laterUT));
-                    RouteEventLog.ResetForTesting();
+                    RouteEventLog.RemoveWhere(e => e.UT > loadUT, "rewind");
                     RouteRewindClassifier.ResetCycleStateForRewind(route, loadUT);
                     RouteLoadReconcile.RestoreLoopPositionFromSave(new[] { route }, new[] { saved }, loadUT, loadUT, out _, out _);
                     for (int i = 0; i <= 20; i++)

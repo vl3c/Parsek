@@ -215,6 +215,7 @@ namespace Parsek.Logistics
         {
             if (route == null)
                 return;
+            AdoptOpenRun(route);
             // A later change that names no UT owes nothing up to the tick.
             if (!route.CursorSeedPending || double.IsNaN(fromUT) || !double.IsNaN(route.CursorSeedFromUT))
                 route.CursorSeedFromUT = fromUT;
@@ -236,7 +237,8 @@ namespace Parsek.Logistics
         /// FIRST window (the stop with the lowest in-span dock UT) has passed, and every stop
         /// and the route cursor get it minus one: the seed never splits a cycle, so a tick
         /// between two docks of a cycle owes that cycle whole (the first window now, the later
-        /// ones as the clock reaches them).</para>
+        /// ones as the clock reaches them). A run under way keeps the stops it has ahead
+        /// (<see cref="SnapCycleCursors"/>): it was dispatched before the reset.</para>
         ///
         /// <para>A cursor is never lowered: a cursor already past the seed keeps its value, so a
         /// flag that outlives its reason cannot replay a delivered run. Returns true when the
@@ -263,21 +265,7 @@ namespace Parsek.Logistics
             }
             else
             {
-                long seed = Math.Max(-1L, newest - 1);
-                for (int i = 0; i < route.Stops.Count; i++)
-                {
-                    RouteStop s = route.Stops[i];
-                    if (s != null && s.LastFiredCycleIndex < seed)
-                    {
-                        s.LastFiredCycleIndex = seed;
-                        raised++;
-                    }
-                }
-                if (route.LastObservedLoopCycleIndex < seed)
-                {
-                    route.LastObservedLoopCycleIndex = seed;
-                    raised++;
-                }
+                raised = SnapCycleCursors(route, Math.Max(-1L, newest - 1));
             }
 
             route.CursorSeedPending = false;

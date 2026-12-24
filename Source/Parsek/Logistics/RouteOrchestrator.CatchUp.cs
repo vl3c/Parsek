@@ -223,15 +223,19 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// True while a multi-stop loop route has a cycle UNDER WAY: its dispatch is in the
-        /// event log (the cycle <c>cycle-{Completed+Skipped}</c> was debited at its first window)
-        /// and some of its stops are still to fire. A single-stop run is flown in one window and
+        /// True while a multi-stop loop route has a run UNDER WAY: dispatched at its first window, with stops still
+        /// to fire (<see cref="Route.OpenRuns"/>). A single-stop run is flown in one window and
         /// is never under way; <see cref="RouteStatus.InTransit"/> belongs to the legacy
         /// self-timer path, which a loop route never takes.
         /// </summary>
-        internal static bool IsLoopCycleUnderWay(Route route)
+        internal static bool IsLoopCycleUnderWay(Route route) =>
+            route != null && (HasOpenRuns(route) || IsLoneCycleUnderWay(route));
+
+        // The same read from the stops' cursors, for a route that keeps no list yet: the cycle
+        // cycle-{Completed+Skipped} has its dispatch in the event log and some stops are behind the others.
+        private static bool IsLoneCycleUnderWay(Route route)
         {
-            if (route == null || route.Stops == null || route.Stops.Count < 2)
+            if (route.Stops == null || route.Stops.Count < 2)
                 return false;
             long lowest = long.MaxValue;
             long highest = long.MinValue;
@@ -245,33 +249,7 @@ namespace Parsek.Logistics
             }
             if (highest <= lowest || highest <= route.LastObservedLoopCycleIndex)
                 return false;
-            string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
-            return IsDispatchAlreadyLogged(route.Id, cycleId, 0);
-        }
-
-        /// <summary>
-        /// Applies a pending cursor seed (<see cref="SeedPendingCursors"/>) unless a run is under
-        /// way (<see cref="IsLoopCycleUnderWay"/>): that run was dispatched and debited before the
-        /// reset, so its remaining windows are flown first and the seed waits until it is done
-        /// (open points "Send once mid-run" and "source recovery mid-run", Appendix B). The
-        /// queue asks again after every window, so the seed lands in the same tick as the
-        /// run's last window. Returns true when the seed was applied.
-        /// </summary>
-        internal static bool TrySeedPendingCursors(
-            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
-        {
-            if (route == null || !route.CursorSeedPending)
-                return false;
-            if (IsLoopCycleUnderWay(route))
-            {
-                ParsekLog.VerboseRateLimited(Tag, "seed-deferred-" + route.Id,
-                    $"Route cursor seed: route {ShortIdForLog(route)} seed deferred - a run is under way " +
-                    $"(cycle-{(route.CompletedCycles + route.SkippedCycles).ToString(IC)} " +
-                    $"lastObserved={route.LastObservedLoopCycleIndex.ToString(IC)}) at ut={currentUT.ToString("R", IC)}",
-                    5.0);
-                return false;
-            }
-            return SeedPendingCursors(route, unit, currentUT);
+            return IsDispatchAlreadyLogged(route.Id, NextCycleId(route), 0);
         }
 
         private static double CatchUpElapsedMs(long startTimestamp)
@@ -407,8 +385,11 @@ namespace Parsek.Logistics
                     RouteEventLog.EndRunStamp();
                 }
                 if (RouteEventLog.IsCatchUpOpen)
-                    RouteEventLog.FoldFinishedRun(route.Id,
-                        "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC));
+                {
+                    // The rows of an older run under way are followed by those of the newest.
+                    List<string> open = OpenRunIds(route);
+                    RouteEventLog.FoldFinishedRun(route.Id, open[open.Count - 1]);
+                }
 
                 flown++;
                 if (best.Flown == 0)
@@ -436,11 +417,6 @@ namespace Parsek.Logistics
                     continue;
                 }
 
-                // A run under way may just have finished: a deferred seed applies now, before
-                // the route's next window is asked for. Where the change that asked for it owes the
-                // windows after it, they are flown at any warp: the seed lands where the run ended.
-                TrySeedPendingCursors(route, best.Unit, double.IsNaN(route.CursorSeedFromUT) ? best.ClockUT
-                    : Math.Min(best.ClockUT, Math.Max(window.InstantUT, route.CursorSeedFromUT)));
                 best.HasWindow = NextOwedWindow(route, best.Unit, best.ClockUT, out best.Window);
                 best.HasLaunch = NextLaunchToCheck(best);
                 // The last window of an earlier clock: the route goes on with today's in this tick.

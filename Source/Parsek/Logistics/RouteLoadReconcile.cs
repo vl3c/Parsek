@@ -632,6 +632,7 @@ namespace Parsek.Logistics
                 kept.BackingPhaseAnchorUT = saved.BackingPhaseAnchorUT;
                 kept.BackingLaunches = saved.BackingLaunches;
                 kept.ShipsFromUT = saved.ShipsFromUT;
+                kept.OpenRuns = saved.OpenRuns == null ? null : new List<OpenRouteRun>(saved.OpenRuns);
                 if (kept.IsLoopRoute)
                     kept.TrueWindowsFromUT = loadedSaveUT;
                 // So does the ladder chain those cursors count in (lock plan 4.6 item 4).

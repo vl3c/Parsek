@@ -987,27 +987,20 @@ namespace Parsek.Tests.Logistics
         }
 
         [Fact]
-        public void TryGetInFlightMultiStopCycle_Cases()
+        public void HasCargoToTake_Cases()
         {
-            // Fresh route: nothing fired.
-            Assert.False(RouteOrchestrator.TryGetInFlightMultiStopCycle(Build2SourceRoute(), out _));
-
-            // Window A of cycle 0 fired, marker still -1: in flight at 0.
-            Assert.True(RouteOrchestrator.TryGetInFlightMultiStopCycle(
-                Build2SourceRoute(stop0LastFired: 0), out long idx));
-            Assert.Equal(0L, idx);
-
-            // Cycle 0 complete (marker snapped): not in flight.
-            Assert.False(RouteOrchestrator.TryGetInFlightMultiStopCycle(
+            // Window A of cycle 0 fired: B still takes from its source. All fired: nothing left.
+            Assert.True(RouteOrchestrator.HasCargoToTake(Build2SourceRoute(stop0LastFired: 0), 0));
+            Assert.False(RouteOrchestrator.HasCargoToTake(
                 Build2SourceRoute(lastObservedLoopCycleIndex: 0,
-                    stop0LastFired: 0, stop1LastFired: 0, stop2LastFired: 0), out _));
+                    stop0LastFired: 0, stop1LastFired: 0, stop2LastFired: 0), 0));
 
             // Both pickups fired, only the delivery left: a vessel origin still pays there,
             // a Space Center origin does not, so nothing is reserved for it.
             Route deliveryLeft = Build2SourceRoute(stop0LastFired: 0, stop1LastFired: 0);
-            Assert.True(RouteOrchestrator.TryGetInFlightMultiStopCycle(deliveryLeft, out _));
+            Assert.True(RouteOrchestrator.HasCargoToTake(deliveryLeft, 0));
             deliveryLeft.IsKscOrigin = true;
-            Assert.False(RouteOrchestrator.TryGetInFlightMultiStopCycle(deliveryLeft, out _));
+            Assert.False(RouteOrchestrator.HasCargoToTake(deliveryLeft, 0));
         }
     }
 }

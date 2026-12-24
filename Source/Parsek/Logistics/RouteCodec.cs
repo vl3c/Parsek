@@ -72,6 +72,7 @@ namespace Parsek.Logistics
         internal const string StoredResourcesNode = "STORED_RESOURCES";
         internal const string ResourceChildNode = "RESOURCE";
         internal const string HeldLaunchNode = "HELD_LAUNCH";
+        internal const string OpenRunNode = "OPEN_RUN";
         internal const string LadderWaitNode = "LADDER_WAIT";
         internal const string LadderCircleNode = "CIRCLE";
         private const string LadderWaitOfBase = "base";
@@ -280,6 +281,12 @@ namespace Parsek.Logistics
                     held.AddValue("passed", true.ToString());
                 if (route.HeldLaunches[i].NotSent)
                     held.AddValue("notSent", true.ToString());
+            }
+            for (int i = 0; route.OpenRuns != null && i < route.OpenRuns.Count; i++)
+            {
+                ConfigNode run = node.AddNode(OpenRunNode);
+                run.AddValue("cycle", route.OpenRuns[i].Cycle.ToString(ic));
+                run.AddValue("id", route.OpenRuns[i].CycleId);
             }
             // Sparse cursor clock (W1 landings PR M, todo ROUTES-FINISH-1-0-6 C3): written once a
             // loop tick has stamped the clock the cursors count (additive keys; a route that
@@ -557,6 +564,17 @@ namespace Parsek.Logistics
                     Passed = passed,
                     NotSent = notSent,
                 });
+            }
+            foreach (ConfigNode run in node.GetNodes(OpenRunNode))
+            {
+                TryParseLong(run.GetValue("cycle"), ic, -1L, out long cycle);
+                string cycleId = run.GetValue("id");
+                // In order, or it cannot be told what each stop still owes.
+                if (cycle < 0 || string.IsNullOrEmpty(cycleId)
+                    || (route.OpenRuns != null && route.OpenRuns[route.OpenRuns.Count - 1].Cycle >= cycle))
+                    continue;
+                (route.OpenRuns = route.OpenRuns ?? new List<OpenRouteRun>()).Add(
+                    new OpenRouteRun { Cycle = cycle, CycleId = cycleId });
             }
             // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
             // the unit's unreserved clock.

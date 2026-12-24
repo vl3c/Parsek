@@ -211,7 +211,7 @@ namespace Parsek.Logistics
         {
             if (route == null)
                 return false;
-            if (route.Status == RouteStatus.InTransit || route.PendingDeliveryUT.HasValue)
+            if (route.Status == RouteStatus.InTransit || route.PendingDeliveryUT.HasValue || HasOpenRuns(route))
                 return true;
             if (route.Stops == null || route.Stops.Count < 2)
                 return false;
@@ -321,6 +321,8 @@ namespace Parsek.Logistics
             route.ClearBackingClock();
             route.TrueWindowsFromUT = double.NaN;
             route.ShipsFromUT = double.NaN;
+            // The next runs take over the ids of the ones dropped here, and so bring what those had still to bring.
+            route.OpenRuns = null;
             route.ClearLadderBase();
             // M4a A3 (OQ3): the per-stop fire sub-gates must reset alongside the
             // route-level cycle cursor, else a multi-stop route restarted after a
@@ -367,7 +369,7 @@ namespace Parsek.Logistics
         {
             if (route.Stops != null && route.Stops.Count > 1)
                 return;
-            string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
+            string cycleId = NextCycleId(route);
             var events = RouteEventLog.RowsForCycle(route.Id, cycleId);
             for (int i = 0; i < events.Count; i++)
             {

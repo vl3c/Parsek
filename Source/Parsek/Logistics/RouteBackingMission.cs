@@ -2025,7 +2025,6 @@ namespace Parsek.Logistics
             mission.EarlierCadenceSeconds = route.BackingCadenceSeconds;
             mission.EarlierPhaseAnchorUT = route.BackingPhaseAnchorUT;
             mission.RouteShipsFromUT = route.ShipsFromUT;
-            mission.RouteStopsApartSeconds = StopsApartSeconds(route);
 
             // Rate-limited (per route): BuildMission is called UNCONDITIONALLY every
             // render frame by the ghost-driving selector (and every delivery-clock tick /
@@ -3179,27 +3178,6 @@ namespace Parsek.Logistics
             route.IntermediateStopRenderSignature = signature;
             return derived;
         }
-
-        /// <summary>From the route's first recorded dock to its last one, 0 with one stop. Pure.</summary>
-        internal static double StopsApartSeconds(Route route)
-        {
-            double first = double.PositiveInfinity, last = double.NegativeInfinity;
-            for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
-                if (route.Stops[i] != null && route.Stops[i].RecordedDockUT >= 0.0)
-                {
-                    first = Math.Min(first, route.Stops[i].RecordedDockUT);
-                    last = Math.Max(last, route.Stops[i].RecordedDockUT);
-                }
-            return last > first ? last - first : 0.0;
-        }
-
-        /// <summary>Whether the flight of <paramref name="route"/> gets further ships once their launches count
-        /// (<see cref="Route.ShipsFromUT"/>): only a trip from one planet, or one of its moons, to another has several
-        /// at once. Everything round one planet keeps one, a trip between two of its moons too (owner 2026-12-24).
-        /// Pure.</summary>
-        internal static bool MayHaveFurtherShips(Route route, in GhostPlaybackLogic.LoopUnit unit, IBodyInfo bodies) =>
-            MissionLoopUnitBuilder.PlannedShips(unit, StopsApartSeconds(route), out _, out _) > 1
-                && Reaim.OrbitArrivalTurn.IsSystemRoot(unit.ReaimPlan?.CommonAncestor, bodies.ReferenceBodyName);
 
         /// <summary>
         /// Hands a run back to the start station, or on to one other station, to the ladder, which

@@ -4318,12 +4318,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The launches to a station round a moon (MoonMeeting, a grid of the schedule like MoonTurn) join: 551.
         # The further ships of one looped flight (PlaybackRows with its rows, the units of FlightShips and
         # ShipUnits, the builder's ShipPlan) join: 555.
+        # The launch check of supply routes (HeldLaunch, RouteLaunchGate, RouteRoomClaims, ShipInTheAir and the
+        # queue's ShipLaunches) joins: 560.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [555, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [560, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4626,19 +4628,18 @@ class RealTreeSmokeTests(unittest.TestCase):
         # and the nine tour types (547 -> 493), and MoonMeeting (548 -> 493).
         # LapsBesideOtherShips goes with the first cut too; RouteIntervalSwitch stays after all four (549 -> 494, 494 -> 458, 458 -> 435, 435 -> 417).
         # UndockStationHalf stays after all four (550 -> 495, 495 -> 459, 459 -> 436, 436 -> 418).
-        # The launch check's four stay after the first three, two of them after the route cut
-        # (554 -> 499, 499 -> 463, 463 -> 440, 440 -> 420).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 555)
+        self.assertEqual(first["sizeBefore"], 560)
         # UndockStationHalf stays after all four (550 -> 495, 495 -> 459, 459 -> 436, 436 -> 418).
         # The two ship types of the ghost playback logic go with the first cut (555 -> 497, 497 -> 461, 461 -> 438, 438 -> 420).
-        self.assertEqual(first["sizeAfter"], 497)
+        # The launch check's five go or stay with the numbers below (560 -> 501, 501 -> 465, 465 -> 442, 442 -> 423).
+        self.assertEqual(first["sizeAfter"], 501)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
         self.assertEqual(second["sink"], "ParsekFlight")
-        self.assertEqual(second["sizeBefore"], 497)
-        self.assertEqual(second["sizeAfter"], 461)
+        self.assertEqual(second["sizeBefore"], 501)
+        self.assertEqual(second["sizeAfter"], 465)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4672,13 +4673,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 461)
-        self.assertEqual(third["sizeAfter"], 438)
+        self.assertEqual(third["sizeBefore"], 465)
+        self.assertEqual(third["sizeAfter"], 442)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 438)
-        self.assertEqual(fourth["sizeAfter"], 420)
+        self.assertEqual(fourth["sizeBefore"], 442)
+        self.assertEqual(fourth["sizeAfter"], 423)
         self.assertEqual(
             fourth["droppedReferences"],
             ["HeldLaunch", "RouteCodec", "RouteDispatchEvaluator", "RouteIds", "RouteRoomClaims"])

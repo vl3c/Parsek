@@ -164,8 +164,7 @@ namespace Parsek
         private static void AppendTimingStart(StringBuilder sb, Mission m)
         {
             if (!double.IsNaN(m.RouteShipsFromUT))
-                sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append(':')
-                    .Append(m.RouteStopsApartSeconds.ToString("R", CultureInfo.InvariantCulture)).Append('|');
+                sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)
                 return;
             var ic = CultureInfo.InvariantCulture;

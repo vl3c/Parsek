@@ -354,21 +354,21 @@ namespace Parsek.Logistics
                 if (route.Stops != null && route.Stops.Count > 1 && !RouteOrchestrator.IsLoopCycleUnderWay(route))
                     doneCycle = RouteOrchestrator.NewestPassedCycleDockIndex(route, windowedUnit, windowedUT, out _);
                 dockCycle = System.Math.Max(dockCycle, doneCycle);
-                route.LastObservedLoopCycleIndex = dockCycle;
                 int stopsSnapped = 0;
-                if (route.Stops != null)
+                // The runs under way keep their numbers, and the stops they have ahead.
+                RouteOrchestrator.RunShift runs = RouteOrchestrator.RunsBeforeShift(route);
+                route.LastObservedLoopCycleIndex = dockCycle;
+                for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
                 {
-                    for (int i = 0; i < route.Stops.Count; i++)
-                    {
-                        RouteStop s = route.Stops[i];
-                        if (s == null) continue;
-                        double stopDockUT = s.RecordedDockUT >= 0.0
-                            ? s.RecordedDockUT : route.RecordedDockUT;
-                        s.LastFiredCycleIndex = System.Math.Max(
-                            RouteLoopClock.DockCycleIndexAt(windowedUnit, stopDockUT, windowedUT), doneCycle);
-                        stopsSnapped++;
-                    }
+                    RouteStop s = route.Stops[i];
+                    if (s == null) continue;
+                    double stopDockUT = s.RecordedDockUT >= 0.0
+                        ? s.RecordedDockUT : route.RecordedDockUT;
+                    s.LastFiredCycleIndex = System.Math.Max(
+                        RouteLoopClock.DockCycleIndexAt(windowedUnit, stopDockUT, windowedUT), doneCycle);
+                    stopsSnapped++;
                 }
+                RouteOrchestrator.KeepRuns(route, runs);
                 long prevAnchor = route.WindowAnchorCycleIndex;
                 route.WindowAnchorCycleIndex = -1;
                 // The snapped cursors count the windowed unit's clock, never a ladder chain.
@@ -400,6 +400,7 @@ namespace Parsek.Logistics
             route.ClearLadderBase();
 
             RouteOrchestrator.ResetStopFireState(route);
+            route.OpenRuns = null;
 
             // M5 (D3): the modulo anchor resets alongside the cursor at every
             // rebase site (a no-op for the flat routes that dominate this path).

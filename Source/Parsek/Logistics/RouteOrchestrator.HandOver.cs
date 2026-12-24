@@ -100,7 +100,7 @@ namespace Parsek.Logistics
                     return false;
                 route.ShipsFromUT = currentUT;
             }
-            else if (!StartsWithFurtherShips(route, unit))
+            else if (!StartsWithFurtherShips(unit))
                 route.ShipsFromUT = double.NaN;
             else if (double.IsNaN(before))
             {
@@ -117,16 +117,18 @@ namespace Parsek.Logistics
             ParsekLog.Info(Tag,
                 $"Route ships: route {ShortIdForLog(route)} further ships leave from " +
                 $"{before.ToString("R", IC)}->{route.ShipsFromUT.ToString("R", IC)} " +
-                $"stopsApart={RouteBackingMission.StopsApartSeconds(route).ToString("R", IC)} " +
                 $"loopAnchorUT={route.LoopAnchorUT.ToString("R", IC)} ut={currentUT.ToString("R", IC)}");
             return true;
         }
 
-        /// <summary>Whether a route on <paramref name="unit"/>, its flight's own ship, gets further ones
-        /// (<see cref="RouteBackingMission.MayHaveFurtherShips"/>).</summary>
-        internal static bool StartsWithFurtherShips(Route route, in GhostPlaybackLogic.LoopUnit unit) =>
-            unit.Ships == null && unit.EarlierRun == null && RouteBackingMission.MayHaveFurtherShips(
-                route, unit, LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance);
+        /// <summary>Whether a route on <paramref name="unit"/>, its flight's own ship, gets further ones once their
+        /// launches count (<see cref="Route.ShipsFromUT"/>): only a trip from one planet, or one of its moons, to
+        /// another has several at once. Everything round one planet keeps one, a trip between two of its moons too
+        /// (owner 2026-12-24).</summary>
+        internal static bool StartsWithFurtherShips(in GhostPlaybackLogic.LoopUnit unit) =>
+            unit.Ships == null && unit.EarlierRun == null && MissionLoopUnitBuilder.WindowsPerLaunch(unit) > 1
+                && Reaim.OrbitArrivalTurn.IsSystemRoot(unit.ReaimPlan?.CommonAncestor,
+                    (LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance).ReferenceBodyName);
 
         private static bool HasNoConsumedCursor(Route route)
         {

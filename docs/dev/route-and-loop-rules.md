@@ -112,8 +112,7 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
 else on a route is one ship at a time; so is a flight past several planets. Every launch of a route is checked against the room that all ships under way
 leave and against what the start station has; a ship that stays home is not shown until its own next launch, the others stay in view. "Every N" counts the
 windows of all ships together. After "Send once", or with a pause after this run, only the one ship flies. A route that ran with one ship until now finishes
-that one, and the others leave from then on. Not built: a route keeps its ships as far apart as its first and last dock are, so with stops more than about
-three quarters of a window apart it flies every 2nd or 3rd window, or one ship at a time (todo ROUTE-STOPS-FAR-APART-SKIP-WINDOWS).
+that one, and the others leave from then on. Its stops may lie further apart than a window, with several ships between the first and the last.
 
 ## Ghosts for loops, real ships for routes
 

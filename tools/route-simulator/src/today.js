@@ -101,16 +101,10 @@ function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn
   return at(W);
 }
 // The ships of a route to another planet that takes k windows (MissionLoopUnitBuilder.PlannedShips): one leaves at every window, or at
-// every second or third where more than MOST would be under way. While a ship is between its first and its last stop the game sends no other
-// one of the same route, with a quarter of a window to spare, so with stops far apart it leaves windows out too (stops: that is why).
-// Each ship flies again after k windows.
-function oldShips(R, { k, syn }) {
-  const most = Math.ceil(k / MOST - 1e-9),
-    ships = Math.ceil(k / most - 1e-9),
-    apart = R.legs[R.legs.length - 1].e0 - R.legs[0].e0;
-  if (ships < 2 || apart <= 0) return { k, every: most, ships, apart: 0 };
-  const every = Math.min(k, Math.max(most, Math.ceil(apart / syn + 0.25)));
-  return { k, every, ships: Math.floor(k / every), apart, stops: every > most };
+// every second or third where more than MOST would be under way. Each ship flies again after k windows.
+function oldShips(k) {
+  const every = Math.ceil(k / MOST - 1e-9);
+  return { k, every, ships: Math.ceil(k / every - 1e-9) };
 }
 // a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
@@ -287,7 +281,7 @@ function runsOld(R, N = 12) {
       if (sun) {
         if (!i) {
           first = oldPlanet({ ...sun, due });
-          fleet = oldShips(R, { k: first.k, syn: sun.syn });
+          fleet = oldShips(first.k);
         }
         const { L: at, W } = fleet.ships > 1 ? first.after(Math.floor(i / fleet.ships) * fleet.k + (i % fleet.ships) * fleet.every) : oldPlanet({ ...sun, due });
         L = at;

@@ -72,10 +72,6 @@ namespace Parsek
         // clock above is then the whole flight's. NaN on every other mission.
         internal double RouteShipsFromUT = double.NaN;
 
-        // A route's backing mission only, never saved: from the flight's first recorded dock to its last one,
-        // 0 with one stop.
-        internal double RouteStopsApartSeconds;
-
         // True on a supply route's backing mission (RouteBackingMission.BuildMission; never saved):
         // the route plans its own docked time (DockedStayCuts), so the loop-unit build plans none.
         public bool IsRouteOwned;
@@ -268,7 +264,6 @@ namespace Parsek
         {
             of.IsRouteOwned = IsRouteOwned;
             of.RouteShipsFromUT = RouteShipsFromUT;
-            of.RouteStopsApartSeconds = RouteStopsApartSeconds;
             if (RouteHiddenPartPidsByRecordingId != null)
             {
                 of.RouteHiddenPartPidsByRecordingId = new Dictionary<string, HashSet<uint>>();

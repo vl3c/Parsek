@@ -262,7 +262,7 @@ namespace Parsek.Logistics
                     scratch.LoopAnchorUT = currentUT;
                     scratch.ShipsFromUT = double.NaN;
                     unit = RouteOrchestrator.ResolveLoopUnit(scratch, currentUT);
-                    if (unit.HasValue && RouteOrchestrator.StartsWithFurtherShips(scratch, unit.Value))
+                    if (unit.HasValue && RouteOrchestrator.StartsWithFurtherShips(unit.Value))
                     {
                         scratch.ShipsFromUT = currentUT;
                         unit = RouteOrchestrator.ResolveLoopUnit(scratch, currentUT);
@@ -629,6 +629,7 @@ namespace Parsek.Logistics
             to.CurrentSegmentIndex = from.CurrentSegmentIndex;
             to.PendingDeliveryUT = from.PendingDeliveryUT;
             to.PendingStopIndex = from.PendingStopIndex;
+            to.FlyingRunId = from.FlyingRunId;
             to.BackingMissionTreeId = from.BackingMissionTreeId;
             to.ExcludedIntervalKeys = from.ExcludedIntervalKeys;
             to.RecordedDockUT = from.RecordedDockUT;
@@ -650,6 +651,7 @@ namespace Parsek.Logistics
             to.BackingLaunches = from.BackingLaunches;
             to.TrueWindowsFromUT = from.TrueWindowsFromUT;
             to.ShipsFromUT = from.ShipsFromUT;
+            to.OpenRuns = from.OpenRuns;
             to.CopyLadderBaseFrom(from);
         }
 

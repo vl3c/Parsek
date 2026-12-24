@@ -202,6 +202,13 @@ namespace Parsek.Logistics
         /// <summary>Stop due at <see cref="PendingDeliveryUT"/>, or -1 when current boundary has no stop.</summary>
         public int PendingStopIndex = -1;
 
+        /// <summary>The runs of a route with several stops that are between their first and their last, oldest
+        /// first; null when none is. Sparse in the codec (one <c>OPEN_RUN</c> node each; additive).</summary>
+        internal List<OpenRouteRun> OpenRuns;
+
+        /// <summary>The id of the run whose window is being flown; null between windows. Never saved.</summary>
+        internal string FlyingRunId;
+
         /// <summary>What the run that is being checked and sent burns to circle
         /// (<see cref="RouteCirclingFuel"/>), units per resource; null when it does not. Set from the
         /// run's gate, which takes out what the origin has no tank for, to its dispatch. Never saved.</summary>
