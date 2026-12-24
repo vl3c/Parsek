@@ -2905,16 +2905,14 @@ Owed:
 - ~~**The structure facets**~~: armed 2026-12-24 for RCA-1, RCB-1 and RCA-2 after their second clean reading
   (`armStructure` in the schedule); each player has one standing from the start and one per flight. The
   later seven lanes are armed after their own second reading.
-- **A capsule lost on the way home from the Mun (mission script, not Parsek):** RCA-2 `2026-12-24_0630` lost
+- ~~**A capsule lost on the way home from the Mun (mission script, not Parsek)**~~: RCA-2 `2026-12-24_0630` lost
   its pod at 52 km and landed the next one (`_0641_a2`); the only loss in 34 archived returns. After the
   service stage is dropped nothing held the pod's attitude, so it met the air nose first (166 degrees off)
   and lived only when the air turned it in time: 120 degrees off at 52.06 km in the lost run, 48 degrees at
   51.8 km in the landed one. Every Mun return (CS-5, CS-6, CS-6c, CS-7 and their RCA / RCB lanes) now turns
   the heat shield forward above the atmosphere, before the first hop down, and holds it to the chute
-  (`B4Params.shield_forward`). Flown green by CS-5 `2026-12-24_0915`: at most 0.5 degrees off the airflow from
-  70 km down. Owed: a steep return with it (RCA-2, periapsis 19 km; CS-5 came in at 41 km). The wait for the
-  turn runs about 10 s longer than the turn needs, because kRPC's error also counts the roll; its target roll
-  could be cleared before the hold.
+  (`B4Params.shield_forward`). Flown green by CS-5 `2026-12-24_0915` (a shallow return) and
+  RCA-2 `_1042` (periapsis 19 km, as steep as the lost one): at most 1.0 degrees off the airflow from 70 km down.
 - ~~**The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57)~~: written and flown 2026-12-24, the whole
   ladder green in 3.2 hours on one leased stock-tree copy (`mun-1`, f3c1382f7). The last board: Ana six rows
   and 13 points, Bob two rows and 2 points. T-56's rewind and Re-Fly
