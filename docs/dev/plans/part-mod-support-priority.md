@@ -186,11 +186,15 @@ it, and manual installs from SpaceDock or CurseForge are not counted.
 
 Found while checking the README against CKAN's download totals of 2026-12-24. No test install has them
 and none was tried; the last column is a guess from what each mod does, not a reading of its code. Not
-ranked: the owner has not picked any. Far Future Technologies has its own section below.
+ranked. Far Future Technologies has its own section below.
+
+Owner, 2026-12-24: start work on the two rows of part packs and parts with modules of their own, and on
+Far Future Technologies, Kerbal Atomics, Cryo Engines and Cryo Tanks. Trajectories, Chatterer, PlanetShine
+and Lonapse are supported: the owner plays with them and tested them in game (README).
 
 | Mods | CKAN downloads | Guess |
 | --- | --- | --- |
-| Kerbal Engineer Redux, Kerbal Alarm Clock, Trajectories, Docking Port Alignment Indicator, Chatterer, PlanetShine, RasterPropMonitor, FreeIva | 0.68M to 2.08M | Displays, sound and cabins: probably nothing to build, one check together |
+| Kerbal Engineer Redux, Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | Displays, sound and cabins: probably nothing to build, one check together |
 | B9 Aerospace, SXT Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 1.19M | Part packs: measure like rank 6 |
 | USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Parts with modules of their own: measure, then likely rows of `ModPartModuleTable` |
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | Replays follow the recorded path; Ferram's own control surfaces would stand still, and the predicted fall of an abandoned stage reads stock drag |
@@ -218,6 +222,7 @@ SpaceDust 0.38M). On no test install, never measured.
 - **Beyond looks.** Long burns: thrust during time warp is not recorded while a ship is on rails (planet
   plan, rank 9), if the mod or a companion adds it. Antimatter tanks that leak or explode were not read.
 
-Suggested round, not approved yet: Far Future Technologies, Kerbal Atomics, Cryo Engines and Cryo Tanks
+The round (parts approved by the owner 2026-12-24, the mission not): Far Future Technologies, Kerbal
+Atomics, Cryo Engines and Cryo Tanks
 on one test install (the part parity sweeps, stowed, deployed and effects), plus one whole recorded and
 replayed mission with a Near Future ship, which no lane has flown.
