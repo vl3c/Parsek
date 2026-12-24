@@ -325,7 +325,7 @@ Todo STATION-PACKS. Read from the configs and the decompiled plugins of HabTech2
 
 | Mod module | Recorded as | On the ghost |
 | --- | --- | --- |
-| `ModulePETTurbine` (Planetside's wind turbines) | deployed, broken, and a rotor that turns while the real one's speed is above 0.01 | the unfolding clip and a turning rotor; the head faces the way it was saved (`PoseWindTurbineHead`) |
+| `ModulePETTurbine` (Planetside's wind turbines) | deployed, broken, and a rotor that turns while the real one's speed is above 0.01 | the unfolding clip and a turning rotor, no top once broken; the head faces the way it was saved (`PoseWindTurbineHead`) |
 | `USAnimateGeneric` (Universal Storage 2's doors) | one clip per door, each to the opening limit set on the part | the clip on every shape the part shows (`everyAnimation`) |
 | `USSimpleScience`, `USAdvancedScience` (its instruments) | deployed; the advanced one also a clip per sample taken | the instrument's clip and the sample clips |
 | `USDecouple` | open from the moment its clip runs (the mod's own flag follows after a wait) | the clip of the opening covers |
