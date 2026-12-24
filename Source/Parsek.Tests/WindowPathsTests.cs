@@ -227,6 +227,35 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a window with no path it can afford that flies half the recorded time to save a few m/s of a price
+        // it does not keep to anyway. A long flight that starts again soon after it ends has days, not months, to leave in.
+        [Fact]
+        public void AWindowWithNoAffordablePath_KeepsNearTheRecordedTime()
+        {
+            int none = 0;
+            foreach (string from in Planets)
+                foreach (string to in Planets)
+                {
+                    if (from == to)
+                        continue;
+                    WindowPathTerms t = Flown(from, to);
+                    t.MaxShiftSeconds = 3 * t.StepSeconds;
+                    t.MaxLaterSeconds = 0.0;
+                    var paths = new WindowPaths(t);
+                    for (int k = 0; k < 8; k++)
+                    {
+                        WindowPath p = paths.At(k);
+                        if (p.Kind != WindowPathKind.CheapestInRoom)
+                            continue;
+                        none++;
+                        Assert.True(Math.Abs(p.FlightTimeChangeSeconds) <= WindowPaths.NearTime * t.RecordedFlightSeconds * (1 + 1e-9),
+                            $"{from}->{to} {k} {paths.Describe(k)}");
+                    }
+                }
+            output.WriteLine("no affordable path " + none);
+            Assert.True(none > 20, none.ToString());
+        }
+
         // catches: a window on the cheapest path from a side the recorded way in cannot be turned to, where a path
         // nearly as cheap comes in on one it can: the ship steps from one side of the planet to the other.
         [Fact]
