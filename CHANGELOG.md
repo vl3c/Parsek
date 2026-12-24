@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **A ship you flew on after its replay, then docked to later, no longer appears twice** after a
+  rewind to before that dock. (RESIDUALS-OF-ENTRIES-ARCHIVED)
 - **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
