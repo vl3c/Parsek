@@ -46,6 +46,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-sun-orbit")]
         [InlineData("kerbin-past-duna-jool")]
         [InlineData("kerbin-duna-orbit-sun-orbit")]
+        [InlineData("sun-orbit-duna-orbit-jool")]
+        [InlineData("sun-orbit-duna-orbit-sun-orbit")]
         [InlineData("kerbin-eve-orbit-duna-orbit-and-back")]
         [InlineData("kerbin-past-mun-duna")]
         [InlineData("kerbin-tilted-past-mun-duna")]
@@ -104,6 +106,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-vall-ground-and-back")]
         [InlineData("kerbin-eve-orbit-duna-ground-and-back")]
         [InlineData("kerbin-sun-orbit")]
+        [InlineData("sun-orbit-duna-orbit-jool")]
+        [InlineData("sun-orbit-duna-orbit-sun-orbit")]
         [InlineData("kerbin-past-duna-jool")]
         public void TheMap_ShowsTheShipWhereTheFlightSceneDoes(string name)
         {

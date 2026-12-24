@@ -46,7 +46,7 @@ namespace Parsek.Tests
         }
 
         // Kerbin[ground Kerbin] Duna[moon Ike, ground Duna]
-        private static string Shape(TourPlan plan) => string.Join(" ", plan.Pieces.Select(p => p.Planet + "["
+        private static string Shape(TourPlan plan) => (plan.FreeStart.Count > 0 ? "from there " : "") + string.Join(" ", plan.Pieces.Select(p => p.Planet + "["
             + string.Join(", ", p.Ties.Select(t => (t.Ground ? "ground " : "moon ") + t.Body).Distinct()) + "]"))
             + (plan.FreeEnd.Count > 0 ? " and on" : "");
 
@@ -76,6 +76,9 @@ namespace Parsek.Tests
         // a way out that leads to no planet.
         [InlineData("kerbin-vall-orbit-and-back", "Kerbin[ground Kerbin] Jool[moon Vall] Kerbin[ground Kerbin]")]
         [InlineData("kerbin-duna-orbit-sun-orbit", "Kerbin[ground Kerbin] Duna[] and on")]
+        // From an orbit round the Sun: it leads to wherever the first planet is when the way on suits.
+        [InlineData("sun-orbit-duna-orbit-jool", "from there Duna[] Jool[]")]
+        [InlineData("sun-orbit-duna-orbit-sun-orbit", "from there Duna[] and on")]
         // Duna hardly turned the path: left out, as if the ship had never been near it.
         [InlineData("kerbin-past-duna-jool", "Kerbin[ground Kerbin] Jool[]")]
         [InlineData("kerbin-past-duna-dres", "Kerbin[ground Kerbin] Dres[]")]

@@ -23,6 +23,7 @@ fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117
 fits-no-rule loop kerbin-past-tekto-slate: LeavingEdge=21314 EveryWindow=5
 fits-no-rule loop kerbin-past-tylo-jool-station: LeavingEdge=17514 EveryWindow=4
 fits-no-rule loop kerbin-past-tylo-laythe: LeavingEdge=13871 EveryWindow=3
+fits-no-rule loop sun-orbit-duna-orbit-jool: EveryWindow=3
 fits-no-rule route kerbin-past-tylo-jool-station: LeavingEdge=17514 EveryWindow=4
 moon-to-moon loop minmus-station-mun-base: LeavingEdge=36341
 moon-to-moon loop minmus-station-mun-station: LeavingEdge=36341

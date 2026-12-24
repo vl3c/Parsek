@@ -231,7 +231,7 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 
 - Step 6 (design: `plan-slingshot-missions.md`): slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
-  flights that start round the Sun. The last three each need a recording lane first, authored
+  flights that start round the Sun (past more than one planet: built 2026-12-24, `TourPlan.FreeStart`). The last three each need a recording lane first, authored
   2026-12-24 and all three recorded: TOF-1 (Duna in 1.6 turns, `duna-slow-trip-recorded`: the re-aim
   refuses it as more than one turn, so the loop repeats the recorded path and steps 322 spheres at
   Kerbin's edge), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:

@@ -145,6 +145,10 @@ namespace Parsek.Reaim
         /// <summary>The recorded orbits round the root after the last piece, one per orbit flown; empty for a
         /// flight that ends in a piece.</summary>
         internal IReadOnlyList<OrbitSegment> FreeEnd { get; private set; }
+        /// <summary>The same round the parent before the first piece, of a flight that starts there, and the speed it comes to
+        /// that piece with. Nothing has to be in place for it: it leads to wherever the piece begins.</summary>
+        internal IReadOnlyList<OrbitSegment> FreeStart { get; private set; }
+        internal Vector3d FreeStartVel { get; private set; }
         /// <summary>True for a flight from one planet to another and no further, whatever moons it passes there.</summary>
         internal bool IsDirect { get; private set; }
         /// <summary>True when the flight passes a planet or a moon between its start and its end: only such a
@@ -255,12 +259,13 @@ namespace Parsek.Reaim
                 LeftOut = leftOut,
                 Root = root, RootMu = bodies.Find(root).Mu, StartUT = spanStartUT, EndUT = spanEndUT, Recorded = segments,
             };
-            if (segments[0].bodyName == root)
+            // Round a planet the start may be its ground, and the wait of a moon before the ship leaves another method's.
+            if (segments[0].bodyName == root && bodies.Find(root).Parent != null)
                 return Refuse(ReasonStartsRoundTheSun, out reason);
 
             var pieces = new List<TourPiece>();
             var arcs = new List<TourArc>();
-            plan.FreeEnd = new List<OrbitSegment>();
+            plan.FreeStart = plan.FreeEnd = new List<OrbitSegment>();
             int at = 0;
             while (at < segments.Count)
             {
@@ -272,6 +277,10 @@ namespace Parsek.Reaim
                 if (planet == null && end == segments.Count)
                 {
                     plan.FreeEnd = OneOrbitEach(run);
+                }
+                else if (planet == null && at == 0)
+                {
+                    plan.FreeStart = OneOrbitEach(run);
                 }
                 else if (planet == null)
                 {
@@ -285,6 +294,11 @@ namespace Parsek.Reaim
                         piece.FromUT = piece.EntryUT = run[0].startUT;
                         if (!TryEdge(run[0], planet, piece.EntryUT, bodies, out piece.EntryPos, out piece.EntryVel))
                             return Refuse(ReasonEdge, out reason);
+                        if (pieces.Count == 0)
+                        {
+                            plan.FreeStartVel = piece.EntryVel;
+                            piece.EntryVel = Vector3d.zero;
+                        }
                     }
                     if (end < segments.Count)
                     {
@@ -294,7 +308,8 @@ namespace Parsek.Reaim
                     }
                     // Only a way on to another planet has a time it needs; out round the Sun any will do.
                     bool leadsOn = segments.FindIndex(end, s => PlanetOf(s.bodyName, root, bodies) != null) >= 0;
-                    TourStay stay = leadsOn ? StayIn(piece, run, groundTouches, stands, alone, bodies) : null;
+                    // To the first piece a ship comes whenever the way on suits, so no stay in it needs another length.
+                    TourStay stay = leadsOn && (at == 0 || pieces.Count > 0) ? StayIn(piece, run, groundTouches, stands, alone, bodies) : null;
                     IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
                     if (at == 0 && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
                     {
@@ -323,11 +338,14 @@ namespace Parsek.Reaim
                 }
                 at = end;
             }
+            // From an orbit round the Sun to one planet is a trip like one from a planet, with an aimed way there.
+            if (pieces.Count == 0 || plan.FreeStart.Count > 0 && arcs.Count == 0 && plan.FreeEnd.Count == 0)
+                return Refuse(ReasonStartsRoundTheSun, out reason);
             if (!pieces[0].HasExit)
                 return Refuse(ReasonNeverLeft, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;
-            plan.IsDirect = arcs.FindAll(arc => arc.Stay == null).Count == 1 && plan.FreeEnd.Count == 0;
+            plan.IsDirect = arcs.FindAll(arc => arc.Stay == null).Count == 1 && plan.FreeStart.Count == 0 && plan.FreeEnd.Count == 0;
             // The moon of the first planet is back in place within days of any launch.
             plan.PassesOthers = !plan.IsDirect || PassesAMoon(segments.FindAll(s => s.startUT > pieces[0].ExitUT), segments[0].bodyName, bodies);
             plan.StaysAtEach = arcs.Count > 0;

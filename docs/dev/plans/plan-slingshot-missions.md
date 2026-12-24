@@ -4,8 +4,8 @@ Step 6 of `plan-one-launch-planner.md`. The rules are `../route-and-loop-rules.m
 "Rare alignments"; coverage cases 2 and 4 are read here too. Loops and routes alike.
 
 **Who gets it.** A flight with more than one arc round the Sun (a slingshot, or the way back in the same recording) or that
-ends round the Sun. Later: an arc of more than one turn, an open arc, a start round the Sun. A flight from one planet to
-another and no further is aimed as before and keeps its path bit for bit.
+starts or ends round the Sun and passes more than one planet or ends round it too. Later: an arc of more than one turn, an open arc.
+A flight from one planet, or from an orbit round the Sun, to one planet and no further is aimed as before and keeps its path bit for bit.
 "Sun" below is the common parent of the bodies, so a system deeper down works the same way.
 
 ## 1. What is read from the recording: pieces and arcs
@@ -56,9 +56,11 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
   one where the ship went round the planet or a moon, one with a burn that changed its speed by more than such a turn would have, and
   one where another ship of the mission stayed. With one other planet left the flight is a trip of two planets, which takes the best
   launch of every window.
-- **Free ends**: after the last piece an arc that leads nowhere is flown on from the turned exit and
-  needs nothing in place. A start round the Sun is a piece without a planet: its orbit moves on as
-  it is, and the burn that leaves it takes the place of the speed against the planet.
+- **Free ends** (`TourPlan.FreeStart`, `FreeEnd`): after the last piece an arc that leads nowhere is flown on from the turned
+  exit and needs nothing in place. A flight that starts round the Sun is the mirror of it: the first planet is met when the way
+  on from there suits, and the orbits before it are worked out backwards from the turned entry, each burn as strong as flown and
+  as long before. The first orbit round the Sun is so turned, and a little larger or smaller than flown when that planet's own orbit
+  is stretched; nothing else hangs on it. A stay at that first planet is as recorded.
 
 The ship may have come with another: a stage that flies home from Duna has the flight there before it, and the one it left
 stays in its piece, though its recording goes on. Refused, with one log line, and played as today: two ships of the mission that are on the arcs
@@ -199,7 +201,7 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
 7. A moon of the first planet passed on the way out (`TourPlanTests.AMoonAtHome_IsMetOutOfItsLowOrbit`,
    `TourReplayTests.PastTheMun_EveryWindowHasALaunchThatMeetsIt`).
 
-After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); docks and routes; a start round the Sun.
+After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); docks and routes.
 
 ## 5. Measured
 

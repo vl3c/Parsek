@@ -68,6 +68,8 @@ namespace Parsek.Reaim
                 else if (i < plan.Arcs.Count)
                     AddArc(plan, aim, i, cuts, waits, drawn);
             }
+            if (plan.FreeStart.Count > 0)
+                AddFreeStart(plan, aim, bodies, drawn);
             if (plan.FreeEnd.Count > 0)
                 AddFreeEnd(plan, aim, bodies, drawn);
 
@@ -247,20 +249,57 @@ namespace Parsek.Reaim
             double liveMinusRecorded = leftUT - piece.ExitUT, from = piece.ExitUT;
             for (int k = 1; k < plan.FreeEnd.Count; k++)
             {
-                double burnUT = plan.FreeEnd[k].startUT;
-                if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(plan.FreeEnd[k - 1], plan.RootMu, out TwoBodyOrbit before)
-                    || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(plan.FreeEnd[k], plan.RootMu, out TwoBodyOrbit after))
+                if (!TryBurn(plan, plan.FreeEnd, k, out Vector3d at, out Vector3d burn))
                     continue;
-                before.GetStateAtUT(burnUT, out Vector3d recorded, out Vector3d slower);
-                after.GetStateAtUT(burnUT, out _, out Vector3d faster);
-                orbit.GetStateAtUT(burnUT + liveMinusRecorded, out position, out velocity);
+                double burnUT = plan.FreeEnd[k].startUT;
                 drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, from, burnUT));
                 from = burnUT;
-                TwoBodyOrbit.TryCreate(
-                    position, velocity + TourAimer.RotateZ(faster - slower, TourAimer.BearingDeg(position) - TourAimer.BearingDeg(recorded)),
-                    plan.RootMu, burnUT + liveMinusRecorded, out orbit);
+                orbit = AfterBurn(orbit, plan.RootMu, burnUT + liveMinusRecorded, at, burn);
             }
             drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, from, plan.FreeEnd[plan.FreeEnd.Count - 1].endUT));
+        }
+
+        // The same to a first piece the ship came to from round the Sun, worked out backwards from the edge of the planet.
+        private static void AddFreeStart(TourPlan plan, TourAim aim, ITourBodies bodies, List<OrbitSegment> drawn)
+        {
+            TourPiece piece = plan.Pieces[0];
+            double comesUT = aim.AnchorUT[0];
+            bodies.Find(piece.Planet).StateAt(comesUT, out Vector3d position, out Vector3d velocity);
+            TwoBodyOrbit.TryCreate(
+                position + aim.Turn[0].Rotate(piece.EntryPos), velocity + aim.Turn[0].Rotate(plan.FreeStartVel),
+                plan.RootMu, comesUT, out TwoBodyOrbit orbit);
+            double liveMinusRecorded = comesUT - piece.EntryUT, until = piece.EntryUT;
+            for (int k = plan.FreeStart.Count - 1; k > 0; k--)
+            {
+                if (!TryBurn(plan, plan.FreeStart, k, out Vector3d at, out Vector3d burn))
+                    continue;
+                double burnUT = plan.FreeStart[k].startUT;
+                drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, burnUT, until));
+                until = burnUT;
+                orbit = AfterBurn(orbit, plan.RootMu, burnUT + liveMinusRecorded, at, -burn);
+            }
+            drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, plan.FreeStart[0].startUT, until));
+        }
+
+        // Where orbit k of a way round the Sun was burned onto, and the burn.
+        private static bool TryBurn(TourPlan plan, IReadOnlyList<OrbitSegment> way, int k, out Vector3d at, out Vector3d burn)
+        {
+            at = burn = Vector3d.zero;
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(way[k - 1], plan.RootMu, out TwoBodyOrbit before)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(way[k], plan.RootMu, out TwoBodyOrbit after))
+                return false;
+            before.GetStateAtUT(way[k].startUT, out at, out Vector3d slower);
+            after.GetStateAtUT(way[k].startUT, out _, out Vector3d faster);
+            burn = faster - slower;
+            return true;
+        }
+
+        private static TwoBodyOrbit AfterBurn(TwoBodyOrbit orbit, double mu, double liveUT, Vector3d recordedAt, Vector3d burn)
+        {
+            orbit.GetStateAtUT(liveUT, out Vector3d position, out Vector3d velocity);
+            TwoBodyOrbit.TryCreate(position, velocity + TourAimer.RotateZ(burn, TourAimer.BearingDeg(position) - TourAimer.BearingDeg(recordedAt)),
+                mu, liveUT, out TwoBodyOrbit next);
+            return next;
         }
     }
 }
