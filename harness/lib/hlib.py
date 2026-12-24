@@ -579,6 +579,15 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # CI-13-found-rover-destroyed-base-missing-part.
                                         "spawn-missing-part",
+                                        # spawn-below-zero: ONE committed
+                                        # single-recording tree, "Basin
+                                        # Lander", Landed on the Mun at 35.34,
+                                        # -76.64 (ground below zero altitude)
+                                        # from 60 to 660 s after the save's
+                                        # clock. `--filter
+                                        # InjectSpawnBelowZero`. No RP.
+                                        # Consumer: TSS-4-lander-below-zero-altitude-ground.
+                                        "spawn-below-zero",
                                         # future-recording-map: ONE committed,
                                         # NON-looped single-recording tree
                                         # opening 600 s after the save's

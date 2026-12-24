@@ -1085,6 +1085,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # onto a Kerbin escape hyperbola (harness/tools/build_kerbin_escape_probe_stack.py),
         # so it carries gs2's inert node.
         "kerbin-escape-probe-stack": True,
+        # docked-pair-one-key-lko is bdock-second-dock-recorded's docked pair without its
+        # recordings (harness/tools/build_docked_pair_one_key_lko.py), with gs2's inert node.
+        "docked-pair-one-key-lko": True,
         # gs1-armed-chute-drop is gs1-two-stage-pad with the GS1 craft lifted 62 km above
         # the pad (harness/tools/build_gs1_armed_chute_drop.py), so it carries gs1's node.
         "gs1-armed-chute-drop": True,

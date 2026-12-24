@@ -446,8 +446,8 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 | --- | --- | --- |
 | DOCK-MARK-SURVIVES-UNDONE-DOCK | dock with an earlier mission's ship, Revert to Launch, rewind to that earlier mission | `is no longer superseded by`, and the ship is back at the end of its flight |
 | CUT-BRINGS-BACK-REMOVED-PARTS | remove a part with EVA construction, fly on from takeoff to space, watch the replay | `Seeded N removed part(s) at the cut` |
-| SAME-FRAME-SEPARATION-DROPPED | an action group that fires a decoupler and an undock in one frame | two pieces, one recording each |
-| SPAWN-BELOW-ZERO-ALTITUDE | a lander near 35.34, -76.64 on the Mun, rewind, warp past its end | no `Clamped altitude for LANDED spawn`, the lander stands |
+| SAME-FRAME-SEPARATION-DROPPED | lane DKN-7, first flight (stock-minimal, 2 to 3 min) | `Feeding 1 unprocessed decouple capture(s) to coalescer (CreateSplitBranch:Undock)`, four recordings |
+| SPAWN-BELOW-ZERO-ALTITUDE | lane TSS-4, first flight (stock-minimal, 2 to 3 min) | `Clamped altitude for LANDED spawn ... (Basin Lander)` with a negative `pqsTerrain`, the lander settles LANDED |
 | MAP-COPY-BOOKKEEPING | the map focused on the older copy of an overlapping mission loop until that copy ends (FW-31's mission) | the camera moves on and no copy is left behind |
 | WATCH-MODE-EASE-SNAPS-ROLL | a far watch in Horizon (V in space) while the ghost reaches the Mun | the picture turns smoothly |
 | ABANDONED-STAGE-REALCHUTE-LOADED | a loaded RealChute stage left under its open canopy (RealChute install) | the stage is judged as under chutes |

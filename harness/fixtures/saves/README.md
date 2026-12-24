@@ -15,7 +15,7 @@ install `test career` save (KSP 1.12.5), reset per the M-B3 operator checklist i
 Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject/Settings.cfg`
 (the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
 `mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack`,
-`satellite-carrier-lko`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
+`satellite-carrier-lko`, `docked-pair-one-key-lko`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
 tech beyond the mode default `start` node, all facilities at level 0, no Parsek footprint
@@ -819,6 +819,17 @@ ground no earlier than UT 42.8. Built and drift-gated by
 `harness/tools/build_gs1_low_chute_drop.py` (`--check`) and
 `harness/lib/test_gs1_low_chute_drop.py`; no `AddOns/` and no `Ships/VAB` overlay. Host of
 `ASR-10-stock-lands-a-predicted-crash`.
+
+## docked-pair-one-key-lko (GAME Mode = SANDBOX, derived from bdock-second-dock-recorded)
+
+The source's docked `Kerbal X` pair at about 102 km (pid 3620499050, 56 parts, both crews
+aboard) with its other ships, and the inert ParsekScenario node of `gs2-orbital-stack` in place
+of the source's recorded tree, so it holds no recording. `Custom01` is bound to the active
+half's Decoupler.2 (part 2) and to the undock of the other ship's port (part 28); that port
+names the leaving ship `Docked Kerbal X`. Built and drift-gated by
+`harness/tools/build_docked_pair_one_key_lko.py` (`--check`) and
+`harness/lib/test_docked_pair_one_key_lko.py`; no `AddOns/`. Host of
+`DKN-7-one-key-decouple-and-undock`.
 
 ## kerbin-splashdown-pod-in-air / kerbin-splashdown-pod-suborbital (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
 

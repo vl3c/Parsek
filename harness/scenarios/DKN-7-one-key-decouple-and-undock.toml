@@ -1,0 +1,117 @@
+# =============================================================================
+# DKN-7: ONE KEY FIRES A DECOUPLER AND AN UNDOCK IN THE SAME FRAME; BOTH PIECES ARE RECORDED.
+#
+# WHAT IT PROVES (todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SAME-FRAME-SEPARATION-DROPPED, fixed
+# 2026-11-20). An action group bound to a decoupler and a docking port splits the recorded ship
+# twice in one frame.
+#   BEFORE: the undock parked the recorder and took over the frame's joint-break check, and the
+#           stage the decoupler had let go was cleared by the undock branch's recorder start: it
+#           was never recorded. No `Feeding 1 unprocessed decouple capture(s)` line, 3 recordings.
+#   FIXED:  the undock's branch first hands the captured stage to the coalescer under the parent
+#           (ParsekFlight.SplitBranching.FeedUnprocessedDecoupleCapturesToCoalescer, called from
+#           CreateSplitBranch), so the parent gets a JointBreak with one debris child and then the
+#           Undock with its two children: 4 recordings.
+#
+# HOST: `docked-pair-one-key-lko` (harness/tools/build_docked_pair_one_key_lko.py): two docked
+# Kerbal X at ~102 km (pid 3620499050, 56 parts, four crew), the active half's Decoupler.2 (part
+# 2, its service stage) and the other ship's port (part 28) on `Custom01`. Stock collects a
+# group's actions in part order and fires them in one loop (decompiled ActionGroupList.ToggleGroup
+# and BaseAction.CreateActionList), so the decoupler fires first, the undock in the same call.
+# The save's own other ships are tens of degrees of orbit away.
+#
+# THE FLIGHT: GS-2's mission with `deployActionGroup = 1`: settle, press Custom01 once, wait for
+# `Docked Kerbal X` (the name the port gives the leaving ship), 15 s, then stop and commit.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane flies a docked pair with a key bound, so a
+# by-construction host, no ascent; (2) no waits but the mission's; (3) 15 s dwell, SAT-1's; (4)(5)
+# no burns or coasts; (6) the mission flakes on a named phase within 60 s; (7) count exact;
+# (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "DKN-7-one-key-decouple-and-undock"
+tier = "operator"
+description = "DKN-7 (todo SAME-FRAME-SEPARATION-DROPPED): two docked Kerbal X in orbit, recording; one press of an action group bound to a decoupler and a docking port lets go of the active half's service stage and of the other ship in the same frame. Both pieces must get a recording: a JointBreak with the stage, then the Undock. Before the fix the stage was never recorded."
+instanceProfile = "stock-minimal"
+tags = ["DKN-7", "undock", "decouple", "action-group", "same-frame", "coalescer", "kerbin",
+        "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/docked-pair-one-key-lko"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "gs2_orbital_probe_deploy"
+
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                      expect = "OK" },
+  { phase = "mission",                                                           expect = "MISSION-OK", budget = 300 },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "CommitTree",                                                          expect = "OK", budget = 120 },
+  # CommitTree takes the committed tree back for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dkn7-committed-${c0.count}" },        expect = "OK" },
+  { cmd = "SaveGame",                                                            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+[driver.missionParams]
+settleSituations         = ["ORBITING"]
+settleDebounceFrames     = 3
+settleTimeoutSeconds     = 120
+deployTimeoutSeconds     = 60
+deployDebounceFrames     = 2
+postDeployDwellSeconds   = 15
+postDeployDebounceFrames = 3
+postDeployTimeoutSeconds = 180
+minSafePeriapsisMeters   = 75000
+siblingVesselName        = "Docked Kerbal X"
+deployActionGroup        = 1
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 4, max = 4 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 4, max = 4 }
+branchPoints   = { JointBreak = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "OnVesselsUndocking: recordedPid=3620499050 oldPid=3620499050 \\(name='[^'\\r\\n]*'\\) newPid=[1-9][0-9]* \\(name='Docked Kerbal X'\\) decision=SplitRecordedStaysActive",
+  # THE FIX: the stage the decoupler let go in the same frame, handed over by the undock's branch.
+  "\\[Coalescer\\] Feeding 1 unprocessed decouple capture\\(s\\) to coalescer \\(CreateSplitBranch:Undock\\): recordedPid=3620499050 [\\s\\S]*?DECOUPLE emitted: ut=[0-9.]+ type=JointBreak splitCause=DECOUPLE decouplerPartId=[0-9]+ controlledChildren=0 debris=1 [\\s\\S]*?ProcessBreakupEvent: debris child created: pid=[1-9][0-9]*, [\\s\\S]*?Tree branch created: type=Undock, bp=[0-9a-f]+, activeChild=[0-9a-f]+ \\(pid=3620499050\\), bgChild=[0-9a-f]+ \\(pid=[1-9][0-9]*\\)",
+  "committree committed=true",
+  "MISSIONMARK label=dkn7-committed-4 ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "DeferredUndockBranch: invalid state after deferral",
+  "OnVesselsUndocking: another split is already being processed",
+  "OnVesselsUndocking: concurrent undock not fed",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
