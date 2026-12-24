@@ -52,7 +52,8 @@ namespace Parsek.TestCommands
         /// <summary>A parachute's "Deploy Chute" (<c>ModuleParachute.Deploy</c>, KSP 1.12.5
         /// decompiled: <c>[KSPEvent(guiActive = true, guiName = "#autoLOC_6001348")]</c>). It arms
         /// the chute without staging, as the player's PAW click does; stock opens it once its own
-        /// pressure and altitude conditions hold.</summary>
+        /// pressure and altitude conditions hold. On a RealChute part (no <c>ModuleParachute</c>)
+        /// it is RealChute's own "Deploy Chute" (<c>RealChuteModule.GUIDeploy</c>).</summary>
         ChuteDeploy,
         /// <summary>A test subject's "Run Test" (<c>ModuleTestSubject.RunTestEvent</c>), the
         /// button a part-test contract offers while its part is under test.</summary>
@@ -542,6 +543,8 @@ namespace Parsek.TestCommands
         internal const string LabUnavailableReason = "partaction-lab-unavailable";
         internal const string RadiatorNotFoundReason = "partaction-radiator-not-found";
         internal const string EngineNotFoundReason = "partaction-engine-not-found";
+        /// <summary>RealChute's "Deploy Chute" event, the second name <c>button=chute</c> looks up.</summary>
+        internal const string RealChuteDeployEventName = "GUIDeploy";
         internal const string ParachuteNotFoundReason = "partaction-parachute-not-found";
         internal const string ResourceNotFoundReason = "partaction-resource-not-found";
         internal const string TransferNothingMovedReason = "partaction-transfer-nothing-moved";
@@ -764,7 +767,7 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>True for the chute button, whose candidates come from <c>ModuleParachute</c>
-        /// only.</summary>
+        /// and RealChute's <c>RealChuteModule</c> only.</summary>
         internal static bool IsParachuteKind(PartActionKind kind)
             => kind == PartActionKind.ChuteDeploy;
 
@@ -1096,8 +1099,11 @@ namespace Parsek.TestCommands
                 // public virtual void Activate(), "Activate Engine" (KSP 1.12.5 decompiled).
                 case PartActionKind.EngineActivate: return new[] { "Activate" };
                 // ModuleParachute: [KSPEvent(guiActive = true, guiName = "#autoLOC_6001348")]
-                // public void Deploy(), "Deploy Chute" (KSP 1.12.5 decompiled).
-                case PartActionKind.ChuteDeploy: return new[] { "Deploy" };
+                // public void Deploy(), "Deploy Chute" (KSP 1.12.5 decompiled). RealChuteModule
+                // (RealChute 1.4.10.1): [KSPEvent(guiActive = true, active = true, ...,
+                // guiName = "Deploy Chute")] public void GUIDeploy(), which stages the module and
+                // arms it; it carries no event named Deploy.
+                case PartActionKind.ChuteDeploy: return new[] { "Deploy", RealChuteDeployEventName };
                 // ModuleTestSubject: [KSPEvent] public void RunTestEvent(), "Run Test", live
                 // only while an accepted part-test contract has this part under test.
                 case PartActionKind.RunTest: return new[] { "RunTestEvent" };
@@ -1212,7 +1218,8 @@ namespace Parsek.TestCommands
         /// <c>rotor:engaged=0|1 rpmLimit=&lt;F2&gt; torqueLimit=&lt;F2&gt;</c> (<c>servoMotorIsEngaged</c>,
         /// the RPM the motor drives it to and the torque limit, percent); a parachute
         /// <c>chute:state=&lt;deploymentState&gt;</c> (<c>ModuleParachute.deploymentState</c>,
-        /// <c>ACTIVE</c> when armed); after a break button only, a deployable
+        /// <c>ACTIVE</c> when armed; a RealChute module gives one such segment per canopy, its
+        /// <c>depState</c>, which stays <c>STOWED</c> until the canopy opens); after a break button only, a deployable
         /// <c>deployable:state=&lt;deployState&gt;</c> and a wheel <c>wheel:damaged=0|1</c>. Invariant culture;
         /// empty for no readings.
         /// </summary>
