@@ -15,6 +15,7 @@ Everything lives in `scripts/arch/`:
 | `atlas.toml` | The atlas prose: the lede, the section notes, the module summaries, the glossary, the upward-edge readings, the reading order, the main findings and the ranked opportunities (see "Editing the atlas prose"). |
 | `archview.py` | Extracts the module graph and the type ladder, builds the co-change history, writes `edges.json`, `types.json`, `history.json` and the views, and prints the `--check` report. |
 | `test_archview.py` | Unit tests plus a smoke test over the real `Source/Parsek` tree. |
+| `knot_types.py`, `knot_types.txt` | Every type that sits in a dependency cycle, by name, and the cut that frees it; `--write` rewrites the file. |
 | `layers.py`, `layer_pins.toml`, `test_semantic_layers.py` | The declared layers: the backward / lateral split, the per-pair ratchet and its machine-written pins, the forbidden-edge gates (see "Declared layers"). |
 | `logtags.py`, `log_tags.json`, `test_iltags.py` | The ParsekLog subsystem tags read from the compiled IL, with the modules that write each one; the committed map the harness lane health reads (see "Log tags"). |
 | `jobcache.py`, `test_jobcache.py` | The content-keyed cache of parsed results that CI's IL suite and metrics row share within one job (`docs/dev/ci.md`). |
@@ -68,7 +69,7 @@ cannot say which one a use means. Roles, levels and the entry-point attribute
 window are heuristics, not compiler facts (see "Reading the ladder").
 
 The checker is **report-only**: it always exits 0. What gates is the
-`scripts/arch` test suite CI runs (placement contract, knot canaries, the
+`scripts/arch` test suite CI runs (placement contract, the types in a knot, the
 residue ratchet below, every module in a declared layer, the backward-pair
 ratchet and the forbidden edges in "Declared layers"). A text scan cannot see conditional compilation or
 references built through reflection, and it cannot tell a call through a
@@ -1368,32 +1369,15 @@ other.
 `types.json` records this per type: `knot` is the 1-based index of the type's
 component in largest-first order, or null outside a knot, and `sublevel` is
 the type's level inside its knot after the cut edges are removed (again null
-outside). On the current tree, the refactor branch claude/project-thread-bkwmrr,
-the knots are one of 469, then of 4 and 3 (re-derived 2026-11-06 on main's 1.0.0
-code plus the branch's re-cuts: placing 50 root files the map had skipped took
-the kernel to 584 on 2026-11-01 and merged the 7-type stock-screen decoration
-knot into it; teaching the scanner that a field, property or enum member
-spelled like a type is not a reference to it split off a 3-type stock-UI grey
-knot, leaving 542 on main's code. Making `Recording` plain data again and
-moving `GameAction`'s real `CaptureSequence` call to the leaf
-`CaptureSequenceCodec` take it to 457 here; those re-cuts are not on main. Moving the
-segment labels out of `RecordingStore` into `RecordingSegmentLabels`, which still reaches
-the knot through `RecordingOptimizer`, adds one: 458; moving the chain queries into
-`RecordingChainQueries` adds one more: 459; moving the rewind spawn scope into
-`RewindSpawnScope` adds one more: 460; the file janitor in `RecordingFileJanitor`
-one more: 461. File-placement PR 8's `LiveVesselSnapshot` adds none: the
-capture entry points that reach knot members stay on `FlightRecorder`, so it
-sits on no cycle; the optimization pass in `CommittedListOptimizer` one
-more: 462; the restore attempt in `CommittedTreeRestoreAttempt` one more: 463;
-the pending-tree slot in `PendingTreeSlot` one more: 464; the switch-segment
-attempts in `SwitchSegmentAttempts` one more: 465; the tree discard in
-`TreeDiscardService` one more: 466; the tree commit in `TreeCommitService`
-one more: 467; the rewind carry in `RewindCarry` one more: 468; the rewind launcher in
-`RewindLauncher` one more: 469).
-It was 301, 7, 4, 2 and 2 on 2026-09-25; 286, 4, 2 and 2 on 2026-09-22; and
-391, 4 and 2 before the 2026-09-14 pass made `ParsekLog` and `Recording` leaves.
+outside). Which types sit in a knot is pinned by name in `scripts/arch/knot_types.txt`, one
+line per type, with the cut below that frees it (or `core`). A type that joins a cycle, leaves
+one or moves across a cut reds `test_archview`; when that is meant, `python3
+scripts/arch/knot_types.py --write` rewrites the file in the same commit. No size is pinned:
+two branches that each add a type write different lines, so they merge. The largest knot had
+391 types before the 2026-09-14 pass, 286 on 2026-09-22, 469 on 2026-11-06 (50 root files the
+map had skipped were placed) and 550 on 2026-12-24.
 
-`--check` first lists the first 10 knots (all three on the current tree) with
+`--check` first lists the first 10 knots with
 their size and module breakdown, then for the largest knot it shows the hubs
 (the members other members reference most, with their in-knot references) and a
 **greedy cut sequence**: each step picks, among the highest-fan-in members, the
