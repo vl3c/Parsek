@@ -32,7 +32,8 @@ tier = "operator"
 #   - `lane=stopped` or `engine frame threw`: a flown recording breaks the rival lane. A product defect.
 #   - a ghost missing at its date with `lane=on`: read its `lane verdict` lines; `pending` means the seconds
 #     after the warp were too short for the files, `unplayable` is a product defect.
-#   - an altitude outside its window by a few hundred metres on the climb: the warp ended late; the lane's own.
+#   - an `iconAlt` outside its window by a few hundred metres on the climb: the warp ended late; the lane's own.
+#     `alt` is not pinned: 50 km and more away a ghost is not placed in every frame, and it reads an old height.
 #
 # TIME. One boot, one new game, one launch, warps of 43000 s at the fastest rate the ground allows and about
 # 80 s at normal speed: 170 to 200 s expected.
@@ -171,14 +172,14 @@ required = [
   "listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=3 held=2\\s[\\s\\S]*?board player index=\\d id=p_1{32} name='Ana' seq=3 points=2\\.00 held=2\\s[\\s\\S]*?board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' ut=43742\\.0\\d* [\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=43820\\.4\\d* [\\s\\S]*?MISSIONMARK label=race12-joined ut=",
 
   # ---- in the flight all seven are known; the ship climbs, its boosters gone ----
-  "MISSIONMARK label=race12-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=7 unplayable=0 [^\\n]* leftovers=0 flags=0\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=7 [\\s\\S]*?listhandles rivalGhost index=\\d rec=dc4c3950030e4d019d1587c1079fa457 player=p_111111 body=Kerbin alt=[34]\\d{3} verdict=play [^\\n]*vessel=false colliders=0 commNet=false\\s[\\s\\S]*?MISSIONMARK label=race12-climb ut=",
+  "MISSIONMARK label=race12-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=7 unplayable=0 [^\\n]* leftovers=0 flags=0\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=7 [\\s\\S]*?listhandles rivalGhost index=\\d rec=dc4c3950030e4d019d1587c1079fa457 player=p_111111 body=Kerbin alt=\\S+ verdict=play [^\\n]*vessel=false colliders=0 commNet=false iconBody=Kerbin iconAlt=[34]\\d{3}\\s[\\s\\S]*?MISSIONMARK label=race12-climb ut=",
   "MISSIONMARK label=race12-joined ut=[\\s\\S]*?\\[RivalLane\\] Payload loaded: player=p_1{32} rec=e907f522a42b40308cb0ae28bacf481a [\\s\\S]*?MISSIONMARK label=race12-climb ut=",
 
   # ---- each piece takes over from the one before ----
-  "MISSIONMARK label=race12-climb ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=4167efbc10ad4d7e9fc23674393635fd pid=\\d+ place=\\S+ body=Kerbin [\\s\\S]*?listhandles rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd player=p_111111 body=Kerbin alt=7[23]\\d{3} verdict=play [\\s\\S]*?MISSIONMARK label=race12-space ut=",
-  "MISSIONMARK label=race12-space ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd player=p_111111 body=Kerbin alt=80[56]\\d{2} verdict=play [\\s\\S]*?MISSIONMARK label=race12-orbit ut=",
-  "MISSIONMARK label=race12-orbit ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=c38e2052fffb4d009de7004b66b228a5 pid=\\d+ place=\\S+ body=Kerbin [\\s\\S]*?listhandles rivalGhost index=\\d rec=c38e2052fffb4d009de7004b66b228a5 player=p_111111 body=Kerbin alt=69\\d{3} verdict=play [\\s\\S]*?MISSIONMARK label=race12-reentry ut=",
-  "MISSIONMARK label=race12-reentry ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=c38e2052fffb4d009de7004b66b228a5 player=p_111111 body=Kerbin alt=1[12]\\d{2} verdict=play [^\\n]*vessel=false colliders=0 commNet=false\\s[\\s\\S]*?MISSIONMARK label=race12-parachute ut=",
+  "MISSIONMARK label=race12-climb ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=4167efbc10ad4d7e9fc23674393635fd pid=\\d+ place=\\S+ body=Kerbin [\\s\\S]*?listhandles rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd player=p_111111 body=Kerbin alt=\\S+ verdict=play [^\\n]*vessel=false colliders=0 commNet=false iconBody=Kerbin iconAlt=7[23]\\d{3}\\s[\\s\\S]*?MISSIONMARK label=race12-space ut=",
+  "MISSIONMARK label=race12-space ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd player=p_111111 body=Kerbin alt=\\S+ verdict=play [^\\n]*vessel=false colliders=0 commNet=false iconBody=Kerbin iconAlt=80[56]\\d{2}\\s[\\s\\S]*?MISSIONMARK label=race12-orbit ut=",
+  "MISSIONMARK label=race12-orbit ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=c38e2052fffb4d009de7004b66b228a5 pid=\\d+ place=\\S+ body=Kerbin [\\s\\S]*?listhandles rivalGhost index=\\d rec=c38e2052fffb4d009de7004b66b228a5 player=p_111111 body=Kerbin alt=\\S+ verdict=play [^\\n]*vessel=false colliders=0 commNet=false iconBody=Kerbin iconAlt=69\\d{3}\\s[\\s\\S]*?MISSIONMARK label=race12-reentry ut=",
+  "MISSIONMARK label=race12-reentry ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=c38e2052fffb4d009de7004b66b228a5 player=p_111111 body=Kerbin alt=\\S+ verdict=play [^\\n]*vessel=false colliders=0 commNet=false iconBody=Kerbin iconAlt=1[12]\\d{2}\\s[\\s\\S]*?MISSIONMARK label=race12-parachute ut=",
 
   # ---- recovered: nothing of it is in the air or on the ground ----
   "MISSIONMARK label=race12-parachute ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=0\\s[\\s\\S]*?MISSIONMARK label=race12-gone ut=",
@@ -192,8 +193,8 @@ forbidden = [
   "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
   "listhandles kind=rivals [^\\n]*lane=stopped",
   "\\[RivalLane\\] (?:open threw|map vessel not built|map tick threw)",
-  # Two pieces of one ship are never read at once.
-  "rivalGhost index=\\d rec=dc4c3950030e4d019d1587c1079fa457 [^\\n]*\\n[^\\n]*rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd ",
+  # Two pieces of one ship are never read at once (the ghosts are listed by recording id).
+  "rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd [^\\n]*\\n[^\\n]*rivalGhost index=\\d rec=dc4c3950030e4d019d1587c1079fa457 ",
   "rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd [^\\n]*\\n[^\\n]*rivalGhost index=\\d rec=c38e2052fffb4d009de7004b66b228a5 ",
   # Nothing of hers is refused, damaged, accused or taken back.
   "\\[RaceSync\\] rival: player=p_1{32} outcome=(?!Applied |KeptPrevious )",

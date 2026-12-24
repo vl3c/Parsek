@@ -3702,6 +3702,7 @@ LISTHANDLES_RIVALS_GHOST_LOG_PREFIX = "listhandles rivalGhost"
 LISTHANDLES_RIVALS_LOG_KEYS: Tuple[str, ...] = ("slot", "look", "seq", "recs", "files", "ghosts")
 LISTHANDLES_RIVALS_GHOST_LOG_KEYS: Tuple[str, ...] = (
     "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet",
+    "iconBody", "iconAlt",
 )
 # `lane=` on the summary line: why there are, or are no, rival ghosts.
 LISTHANDLES_RIVALS_LANE_TOKENS: Tuple[str, ...] = ("no-race", "none", "on", "stopped")

@@ -33,8 +33,15 @@ namespace Parsek.TestCommands
         /// <summary>Null when the ghost has not been placed yet.</summary>
         internal string BodyName;
 
-        /// <summary>Metres above sea level; not a number when the ghost has not been placed yet.</summary>
+        /// <summary>Metres above sea level; not a number when the ghost has not been placed yet. A ghost too far
+        /// to be drawn is not placed in every frame, so this can be where it was some time ago.</summary>
         internal double Altitude;
+
+        /// <summary>The body its icon stands at on the map now, null without an icon (debris has none).</summary>
+        internal string IconBodyName;
+
+        /// <summary>Metres above sea level of that icon.</summary>
+        internal double IconAltitude;
 
         /// <summary>What the rival lane decided about the flight this frame.</summary>
         internal string Verdict;
@@ -99,7 +106,7 @@ namespace Parsek.TestCommands
         /// <summary>The keys of a ghost's line after <c>index=</c> and <c>rec=</c>, in the same way.</summary>
         internal static readonly string[] RivalGhostLogLineKeys =
         {
-            "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet",
+            "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet", "iconBody", "iconAlt",
         };
 
         /// <summary>
@@ -153,6 +160,9 @@ namespace Parsek.TestCommands
                 payload.Add(Kv(prefix + "vessel", Bool(row.IsVessel)));
                 payload.Add(Kv(prefix + "colliders", row.Colliders.ToString(ic)));
                 payload.Add(Kv(prefix + "commNet", Bool(row.InCommNet)));
+                bool hasIcon = !string.IsNullOrEmpty(row.IconBodyName);
+                payload.Add(Kv(prefix + "iconBody", hasIcon ? row.IconBodyName : NoneValue));
+                payload.Add(Kv(prefix + "iconAlt", hasIcon ? row.IconAltitude.ToString("F0", ic) : NoneValue));
             }
             return payload;
         }
