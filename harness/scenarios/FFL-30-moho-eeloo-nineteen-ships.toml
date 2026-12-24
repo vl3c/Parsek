@@ -8,7 +8,7 @@ id = "FFL-30-moho-eeloo-nineteen-ships"
 # into place for Moho every 2.2 million s and the flight takes about 40 million. Design:
 # docs/dev/plans/plan-ships-at-every-window.md.
 #
-# THE FLIGHT IS MADE UP. `moho-eeloo-landing` of `ForgedFlights`: the ground of Moho, straight to the ground of Eeloo, a stay, 5 rows.
+# THE FLIGHT IS MADE UP. `moho-eeloo-landing` of `ForgedFlights`: the ground of Moho, straight to the ground of Eeloo, a stay, 7 rows.
 # The preset `forged-moho-eeloo-landing` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the product's
 # own writers. No recorded flight sends more than five ships.
 #
@@ -93,7 +93,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The rows of the injected flight: a loop records nothing, and no row of a further ship is ever saved.
-count = { min = 5, max = 5 }
+count = { min = 7, max = 7 }
 
 [expectations.logContracts]
 required = [
@@ -102,8 +102,8 @@ required = [
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "ENGAGED re-aim Moho->Eeloo via Sun; ",
-  "flies ships=19 one each 1 window\\(s\\) rowsPerShip=5 firstLaunches=\\[",
-  "rows of further ships: 90 after 5 committed, came=90 went=0",
+  "flies ships=19 one each 1 window\\(s\\) rowsPerShip=7 firstLaunches=\\[",
+  "rows of further ships: 126 after 7 committed, came=126 went=0",
   "seam-crossing pid=\\d+ recId=[0-9a-f]+#ship1 cycle=[uo]0 from=Moho to=Sun verdict=clean ",
   "loadgame complete scene=SPACECENTER save=.* game-loaded=true expected=SpaceCenter",
   "loadgame trackstation route: booting to TRACKSTATION save=",

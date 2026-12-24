@@ -199,7 +199,8 @@ namespace Parsek
                 Func<long, LaunchSideTurn> launchOrbitTurnOf = null,
                 int[] launchSideMemberIndices = null,
                 ArrivalCutShift arrivalCutShift = null,
-                EarlierLoopRun earlierRun = null)
+                EarlierLoopRun earlierRun = null,
+                bool leavesOutBases = false)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -258,6 +259,7 @@ namespace Parsek
                 arrivalTurnClocks = arrivalOrbitTurnOf != null || launchOrbitTurnOf != null
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
                 EarlierRun = earlierRun;
+                LeavesOutBases = leavesOutBases;
                 Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule, spanStartUT, spanEndUT)
                     : MoonLaunch != null ? new MoonLaunches(MoonLaunch, phaseAnchorUT, cadenceSeconds)
                     : (LaunchTimings)new EvenLaunches();
@@ -289,6 +291,10 @@ namespace Parsek
             /// <summary>The run this loop or route was flying when its timing rules changed, finished on the
             /// timing it was started with; null on every other unit. Runtime-only, never persisted.</summary>
             internal EarlierLoopRun EarlierRun { get; }
+
+            /// <summary>The flight met a vessel standing on the ground, which 1.0.5 refused to time.
+            /// Runtime-only, never persisted.</summary>
+            internal bool LeavesOutBases { get; }
 
             /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
             /// <see cref="EarlierRun"/> until that run ends, else this one. Pure.</summary>
