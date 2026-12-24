@@ -14,7 +14,7 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 | Ideal | The decided rules for routes of `docs/dev/route-and-loop-rules.md`, built or not |
 | Today's game | The rules of the route scheduler on `main`, checked against flight logs by `check/flown-lanes.js` |
 
-Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, nothing for stock) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
+Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, nothing for stock), what is replayed (`&loop` for a looped mission, nothing for a supply route) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
 ("Copy a link to this setup"). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
 
 ## Changing it
@@ -35,8 +35,8 @@ names a body, so another planet system is one more block in `src/bodies.json`, a
 | `src/today.js` | All of "Today's game": its launches, the words about them, and the routes it is not worked out for |
 | `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/examples.js` | The numbered examples of the page |
-| `src/routes-view.js` | The list of stops, the animation and the timelines of a route |
-| `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies |
+| `src/routes-view.js` | The list of stops, the animation and the timelines of a route. `whyBetween` writes why the time between deliveries is what it is |
+| `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies. A trip between two bodies is worked out by the rules for whole routes (`whole`, set by `routes-view.js`), and so is the table, in the browser |
 | `src/pairs.json` | The table of all pairs of bodies, for each planet system, written by `node check/pairs.js stock` and `node check/pairs.js opm` |
 | `check/orbits.js` | The real orbits, tilted and stretched, with the cheapest path between two bodies: for numbers that the flat page cannot give |
 | `check/rules.js` | Loads `src/` for the other checks |
