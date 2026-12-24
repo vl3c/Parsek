@@ -2780,10 +2780,17 @@ was changed since, is taken for another computer's: the own one gets a second nu
 goes on with the next load. A rival who took the other computer's file of a number goes by the right ones again from the second
 standing after it.
 
-Open, found by the simulator, and there without this change too: seeds 1765 and 70296 of `LostDirectory` (`accused`: a file that stayed half
-for days marks an honest player), seeds 460 and 517 of `LongRace` (`clutter`: `rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off
-stays), and seed 60176 of `TwoPcsOneSeat` (a copied save goes by a rival's standing before a file of it is there). All belong to the
-import (MP-WITNESS, MP-RIVAL-CLEANUP).
+Open, found by the simulator, and there without this change too: seeds 460 and 517 of `LongRace` (`clutter`:
+`rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off stays; the import's, MP-RIVAL-CLEANUP).
+
+~~Seeds 3292 (`look`) and 6574 (`vanished`) of `Meddled`~~ FIXED 2026-12-24 (branch `mp/fix-older-save-look`): the player looked at an
+older save while this PC's own copy of an earlier standing was damaged. That standing alone said that the flights of the older save
+had been out, so the game took the look for playing on: a flight that was taken back was shared again, or a later one left the
+game, until the player loaded the save of today. Now `own/index.cfg` keeps the flights of every standing that went out, no longer only of
+those that were deleted (`OwnMirrorIndex.NoteFlights`; one that never went out is not noted, because it has to be shared again; the
+dates stay as they were, because the number a date is known since changes when its standing gets another one).
+Tests: `RaceSyncCopyOutTests.AnOlderStandingThatDoesNotRead_StillSaysWhatWasOut` and the two after it. Four more seeds were slips of the simulator's checks, not of
+the game: 1765 of `LostDirectory`, 12694 and 20325 of `Meddled`, 60176 of `TwoPcsOneSeat`.
 
 Not measured: what the write times of the own subfolder's listing cost on KSP's mono in a long race.
 
@@ -2965,7 +2972,8 @@ Since MP-WITNESS `RaceSim.Rival` answers with the import's own verdict.
 
 Owed: ~~R3E-20 (one seat on two PCs)~~ (MP-SELF-HEAL).
 
-Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
+Gates: `RaceSyncSimulatorTests` (with nine planted defects that the rules have to find; since 2026-12-24
+also "receiving n of m" and no import while an own flight is not out), `FakeSyncedStoreTests`,
 `RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.
 
 ## MP-STANDING-EXPORT: a player's flights are written as a standing beside the save [BUILT 2026-12-22, branch `mp/r3e-04-write-standing`; multiplayer R3E-04 and R3E-28, design 6.1, 6.3, 6.5, 7.5; no player-visible change: only a race save writes, into its own `Parsek/Race/own/`; what leaves the PC is MP-COPY-OUT]

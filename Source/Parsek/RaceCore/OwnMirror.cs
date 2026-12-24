@@ -18,6 +18,9 @@ namespace Parsek
         /// <summary>Of <see cref="Standings"/> and of those that were deleted since.</summary>
         internal readonly OwnHistory History = new OwnHistory();
 
+        /// <summary>The flights of <see cref="Standings"/> with their ends, until <see cref="OwnMirrorIndex.NoteFlights"/> took them.</summary>
+        internal readonly Dictionary<int, List<KeyValuePair<string, double>>> FlightsToNote = new Dictionary<int, List<KeyValuePair<string, double>>>();
+
         internal Dictionary<string, HashSet<double>> Flights => History.Flights;
 
         internal IReadOnlyDictionary<string, int> FirstShared => History.FirstShared;
@@ -58,6 +61,7 @@ namespace Parsek
         {
             Standings[standing.Seq] = proof;
             Stamps[standing.Seq] = standing.ExportedRealTime;
+            FlightsToNote[standing.Seq] = standing.Recordings.ConvertAll(r => new KeyValuePair<string, double>(r.Id, r.EndUT));
             History.Add(standing);
             Latest = standing;
         }
@@ -67,6 +71,7 @@ namespace Parsek
         {
             Standings.Remove(seq);
             Stamps.Remove(seq);
+            FlightsToNote.Remove(seq);
         }
     }
 

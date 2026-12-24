@@ -425,6 +425,61 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.EndsWith("[INFO][RaceSync] carried trees=1 reasons=inert"));
         }
 
+        /// <summary>
+        /// A flight was taken back, and only the standing before that lists it. While that standing's file does not read
+        /// a look at the older save, which still has the flight, is no playing on.
+        /// </summary>
+        [Fact]
+        public void AnOlderStandingThatDoesNotRead_StillSaysWhatWasOut()
+        {
+            source.Flights.Add(b);
+            Session();
+            source.Flights.Remove(b);
+            Session();
+            folder.Files["own/standings/000001.pstd"] = new byte[] { 1 };
+            source.Flights.Add(b);
+            StartGame();
+            Session(loadedSave: true);
+            Assert.Contains(logLines, l => l.Contains("[RaceSync] not shared: reason=withdrawal"));
+            Assert.Equal(2, OwnMirror.Scan(folder, Me).HighestSeq);
+        }
+
+        /// <summary>The scene ended while the standing was copied out, so nobody has it, and then its file is damaged.</summary>
+        [Fact]
+        public void ADamagedNewestStanding_ThatNeverWentOut_IsSaidAgain_AlsoAfterOthers()
+        {
+            Session();
+            source.Flights.Add(b);
+            RaceSyncDriver driver = Begin();
+            driver.Step();
+            driver.Step();
+            driver.Stop();
+            Assert.Equal(new[] { "000001.pstd" }, SharedStandings());
+            Assert.Equal(2, OwnMirror.Scan(folder, Me).HighestSeq);
+            folder.Files["own/standings/000002.pstd"] = new byte[] { 1 };
+            StartGame();
+            Session(loadedSave: true);
+            Assert.Equal(new[] { "000001.pstd", "000003.pstd" }, SharedStandings());
+        }
+
+        /// <summary>Two flights were shared while the folder was away, and the save of between them is loaded.</summary>
+        [Fact]
+        public void DamagedStandings_ThatNeverWentOut_HoldNothingBack()
+        {
+            Session();
+            transport.Missing = true;
+            source.Flights.Add(b);
+            Session();
+            source.Flights.Add(c);
+            Session();
+            folder.Files["own/standings/000002.pstd"] = folder.Files["own/standings/000003.pstd"] = new byte[] { 1 };
+            source.Flights.Remove(c);
+            transport.Missing = false;
+            StartGame();
+            Session(loadedSave: true);
+            Assert.Equal(new[] { "000001.pstd", "000004.pstd" }, SharedStandings());
+        }
+
         /// <summary>The standing before it is dated ahead, and the unread one had set that right.</summary>
         [Fact]
         public void AnUnreadStanding_ThatSetTheClockRight_IsNotFollowedByAnother()
