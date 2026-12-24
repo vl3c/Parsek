@@ -2673,8 +2673,8 @@ folder on the disk. Contracts: `docs/dev/design-autotest-command-seam.md` (`####
 (`raceFolder`).
 
 First flight `2026-12-24_0207`: every pattern matched, INVALID on the armed leak scan, which has no rival to look for in a
-race of one player and only reports now. RACE-9 is green with its twenty-second cell (`2026-12-24_0209`), RACE-8 since `2026-12-24_0309`. Its
-structure facets read as declared in both runs. Owed: arming them (T-21).
+race of one player and only reports now. RACE-9 is green with its twenty-second cell (`2026-12-24_0209`), RACE-8 since `2026-12-24_0309`,
+again `2026-12-24_0412`. Its structure facets read as declared in all three runs and gate since 2026-12-24.
 
 ## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [FIXED 2026-12-23, branch `mp/r3e-20-heal`, #3581; found with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
 
