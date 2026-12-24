@@ -66,6 +66,8 @@ from the length of each piece.
    fit there is refined once more with the edges counted, and then with the other kinds of arc. Where
    the corner coming in is above 90 degrees that point is behind the planet: the arc then ends where it meets
    the sphere and the icon jumps along the edge, as ruled.
+   A flight with no arc to aim (past the Mun and out round the Sun) goes from one day at which its ground is right to the
+   next until its moons fit too.
 4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;
    when there is none in the 20 years, the cheapest of them. A flight that passes no other planet or moon
    on the way takes the cheapest launch of every window, whatever its corner. The next search starts
@@ -99,8 +101,16 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   and passed in another. In a piece that is tied to the ground the two cancel to whole days, so the climb stands on its
   pad. No body is an exception to it (`LoopTurnBackBodies.DrawnInSpace`), and what was recorded beside another ship goes
   along: lander, stage and ship keep their places to each other.
+- A predicted path that ends on the ground takes its part's turn like every other orbit, and not the turn with the ground
+  that a loop elsewhere gives it (`LoopTurnBack.ConicsTurned`).
+- The two halves of an arc round a cut or a wait are one orbit at two times. The map must not join them
+  (`TrajectoryMath.CanCoalesceOrbitFragments`): it would drive the icon by the first half alone.
 - What was sampled on an arc (a burn, a correction) is not drawn, and engine events there are left out, the
   shutdowns kept. Another ship or a stage is drawn near the planet it was first recorded at and not on an arc.
+- The other ships of the mission are part of the piece they fly in: where they land and the moons they come to are waited
+  for as well. One still flying when the ship leaves that planet would be cut short, so such a mission is no tour
+  (`cuts-another-ship-short`) and is timed by the rows after it, as before; only a stay (one orbit, or standing on the
+  ground) may end there.
 - `TourPath` makes a `ReaimedTrajectory` of each recording for a launch and holds that launch's turns; `TourLaunches`
   finds the launches one after the other, in small steps.
 
@@ -122,7 +132,8 @@ code for a single transfer window runs. Readers ask one of three questions:
 - **While a launch is worked out** (4 ms in 16, all searches together) nothing is flown and there is no next launch; the
   tooltip of the mission says that it is being worked out.
 - **An older loop** finishes the run it is on as it was, then flies the first launch of the tour after it (`EarlierRun`).
-- The Space Center draws recorded orbits, as it does for transfer windows: what it shows is the ascent and the way down.
+- The Space Center draws the recorded orbits turned with their part (`LoopTurnBack.InSpace`): what it shows is the ascent and
+  the way down.
 
 ## 4. Order of work
 
@@ -131,7 +142,7 @@ stock orbits (merged, PR 3614). 3a. The tour read from a whole mission (`Mission
 (`TourPath`), tested by the game's own placing of made-up flights whose true path is known (`TourPathTests`: within 1 m
 near every planet; merged, PR 3638). 3b. The row in the table of launch methods, the unit and every scene, tested by whole
 loops of made-up flights held to the rules (`TourReplayTests`: every edge met, the ground exact, map and flight scene within
-5 m of each other). 4. Lanes.
+5 m of each other; `TourShipsTests`: the ships and stages beside it, and the icon as the map's Director drives it). 4. Lanes.
 After that: laps in an orbit and days on the ground as a choice of each launch, so that a moon on the way is met and there and
 back fits at every window; docks and routes, a start round the Sun, the Outer Planets bodies in a
 test (nothing in the code names a body).

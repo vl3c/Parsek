@@ -278,7 +278,7 @@ namespace Parsek.Tests.LoopRules
             return g;
         }
 
-        private ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
+        internal ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
             StartStationPhase startStation, double approachLead = double.NaN)
         {
             if (!Asked(cycle))

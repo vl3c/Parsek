@@ -527,14 +527,15 @@ namespace Parsek
         /// of its recorded points (identity at 0), added so the turned tail stays on the points
         /// it continues. <paramref name="pathTurn"/>: the loop turns the whole flight
         /// (<see cref="LoopTurnBackBodies.PathTurn"/>), so every leg does, a recorded orbit
-        /// included, by the share the path takes at the leg's body. Pure apart from the moon read.
+        /// included, by the share the path takes at the leg's body. Never on a launch of a tour, whose orbits come
+        /// turned. Pure apart from the moon read.
         /// </summary>
         internal static double ResolveTailPlanetTurnSeconds(
             IPlaybackTrajectory traj, OrbitSegment segment, bool isReplay,
             double playbackUT, double currentUT, double bodyFixedShiftSeconds = 0.0,
             LoopPathTurn pathTurn = null)
         {
-            if (!isReplay)
+            if (!isReplay || Parsek.Reaim.ReaimedTrajectory.IsOfATour(traj))
                 return 0.0;
             double offset = (playbackUT - currentUT) * (pathTurn != null ? pathTurn.ShareAt(segment.bodyName) : 1.0)
                 + (double.IsNaN(bodyFixedShiftSeconds) || double.IsInfinity(bodyFixedShiftSeconds)

@@ -392,6 +392,7 @@ namespace Parsek
                 pose = KscPoseResolution.Failure(KscOrbitTailBranch, "body-not-found", null);
                 return false;
             }
+            tailSegment = loopTurnBack.InSpace(tailSegment);
             // A direct hop's held coast is flown on round this orbit (LoopTurnBack.OrbitUT); the
             // segment, the turn and the continuity blend keep the recorded UT.
             if (!GhostPlaybackLogic.TryComputeTailWorldOffset(
@@ -404,8 +405,8 @@ namespace Parsek
             }
 
             GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
-                rec, tailSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds,
-                loopTurnBack.PathTurn);
+                rec, tailSegment, targetUT, tailTurnLookup, loopTurnBack.ConicsTurned ? 0.0 : replayOffsetSeconds,
+                loopTurnBack.KnobShiftSeconds, loopTurnBack.PathTurn);
             Vector3d worldPos = turn.Apply(bodyPos, bodyPos + offset);
             TrajectoryPoint lastPoint = rec.Points[rec.Points.Count - 1];
             TrackSection? lastSection = FindKscTrackSection(rec, lastPoint.ut);
@@ -514,6 +515,7 @@ namespace Parsek
                 pose = KscPoseResolution.Failure(KscOrbitTailSlideBranch, "no-slide-anchor", null);
                 return false;
             }
+            slideSegment = loopTurnBack.InSpace(slideSegment);
             Vector3d prevWorld = Vector3d.zero;
             if (hasPrev
                 && !surfaceLookup(prev.bodyName, prev.latitude, prev.longitude, prev.altitude,
@@ -530,8 +532,8 @@ namespace Parsek
                     prevWorld = anchorTurn.Apply(bodyPos, prevWorld);
             }
             GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
-                rec, slideSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds,
-                loopTurnBack.PathTurn);
+                rec, slideSegment, targetUT, tailTurnLookup, loopTurnBack.ConicsTurned ? 0.0 : replayOffsetSeconds,
+                loopTurnBack.KnobShiftSeconds, loopTurnBack.PathTurn);
             if (!GhostPlaybackLogic.TryComputeTailWorldOffset(
                     slideSegment, mu, slideSegment.startUT, out Vector3d startOffset, out Vector3d startVelocity)
                 || !GhostPlaybackLogic.TryComputeTailSlideWorldPosition(

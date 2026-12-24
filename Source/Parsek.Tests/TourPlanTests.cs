@@ -134,8 +134,8 @@ namespace Parsek.Tests
             Assert.Null(Read(flown.Where(s => s.bodyName != "Kerbin").ToList(), out reason));
             Assert.Equal(TourPlan.ReasonStartsRoundTheSun, reason);
 
-            Assert.Null(Read(flown.Where(s => s.bodyName != "Duna").ToList(), out reason));
-            Assert.Equal(TourPlan.ReasonNothingToAim, reason);
+            Assert.Null(Read(flown.Where(s => s.bodyName == "Kerbin").ToList(), out reason));
+            Assert.Equal(TourPlan.ReasonStartsRoundTheSun, reason);
 
             Assert.Null(Read(flown.Where(s => s.bodyName != "Sun").ToList(), out reason));
             Assert.Equal(TourPlan.ReasonNoCommonParent, reason);

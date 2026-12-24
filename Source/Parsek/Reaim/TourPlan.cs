@@ -70,7 +70,6 @@ namespace Parsek.Reaim
         internal const string ReasonNoCommonParent = "no-common-parent";
         internal const string ReasonNeverLeft = "never-left-its-planet";
         internal const string ReasonStartsRoundTheSun = "starts-round-the-sun";
-        internal const string ReasonNothingToAim = "nothing-to-aim";
         internal const string ReasonEdge = "edge-state";
         internal const string ReasonBody = "body";
         internal const string ReasonTwoGrounds = "two-grounds-in-one-piece";
@@ -102,12 +101,14 @@ namespace Parsek.Reaim
         /// <summary>
         /// Reads the plan from a ship's recorded orbits, as much of them as lies in the span a launch plays: a lap may
         /// only be left out where it is played at all. <paramref name="groundTouches"/> are recorded instants at
-        /// which the ship stood on or flew just over the ground of the named body. Null with the reason when the
-        /// flight has no such shape. Pure.
+        /// which the ship stood on or flew just over the ground of the named body; there and in
+        /// <paramref name="moonsMetByOthers"/> are those of the ships that came with it too, which every launch turns
+        /// and times with it. Null with the reason when the flight has no such shape. Pure.
         /// </summary>
         internal static TourPlan Read(
             IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
-            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason)
+            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason,
+            IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null)
         {
             var segments = new List<OrbitSegment>();
             for (int i = 0; recorded != null && i < recorded.Count; i++)
@@ -167,7 +168,7 @@ namespace Parsek.Reaim
                             return Refuse(ReasonEdge, out reason);
                     }
                     pieces.Add(piece);
-                    reason = ReadTiesAndCuts(piece, run, groundTouches, bodies);
+                    reason = ReadTiesAndCuts(piece, run, groundTouches, moonsMetByOthers, bodies);
                     if (reason != null)
                         return null;
                 }
@@ -175,8 +176,6 @@ namespace Parsek.Reaim
             }
             if (!pieces[0].HasExit)
                 return Refuse(ReasonNeverLeft, out reason);
-            if (arcs.Count == 0 && plan.FreeEnd.Count == 0)
-                return Refuse(ReasonNothingToAim, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;
             plan.IsDirect = pieces.Count == 2 && plan.FreeEnd.Count == 0;
@@ -320,7 +319,8 @@ namespace Parsek.Reaim
         }
 
         private static string ReadTiesAndCuts(TourPiece piece, List<OrbitSegment> run,
-            IReadOnlyList<KeyValuePair<string, double>> groundTouches, ITourBodies bodies)
+            IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, ITourBodies bodies)
         {
             double from = piece.HasEntry ? piece.EntryUT : double.NegativeInfinity;
             double until = piece.HasExit ? piece.ExitUT : double.PositiveInfinity;
@@ -341,6 +341,9 @@ namespace Parsek.Reaim
             for (int i = 0; i < run.Count; i++)
                 if (run[i].bodyName != piece.Planet && (i == 0 || run[i - 1].bodyName != run[i].bodyName))
                     piece.Ties.Add(new TourTie { Body = run[i].bodyName, RecordedUT = run[i].startUT });
+            for (int i = 0; moonsMetByOthers != null && i < moonsMetByOthers.Count; i++)
+                if (moonsMetByOthers[i].Value >= from && moonsMetByOthers[i].Value <= until)
+                    piece.Ties.Add(new TourTie { Body = moonsMetByOthers[i].Key, RecordedUT = moonsMetByOthers[i].Value });
             piece.Ties.Sort((a, b) => a.RecordedUT.CompareTo(b.RecordedUT));
 
             foreach (GhostPlaybackLogic.LoopCut cut in ReaimLoiterCompressor.ComputeCuts(run, n => bodies.Find(n)?.Mu ?? double.NaN))
@@ -356,6 +359,9 @@ namespace Parsek.Reaim
             bool before = false, after = false;
             foreach (TourTie tie in piece.Ties)
             {
+                // Another ship lands, or comes to a moon, while this one goes round.
+                if (tie.RecordedUT > cut.StartUT && tie.RecordedUT < cut.StartUT + cut.LengthSeconds)
+                    return false;
                 before |= tie.RecordedUT <= cut.StartUT;
                 after |= tie.RecordedUT > cut.StartUT;
             }

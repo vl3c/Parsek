@@ -66,7 +66,8 @@ namespace Parsek.MapRender
             GhostTrajectoryPolylineRenderer.BodySurfaceProvider surface = null,
             IReadOnlyList<OrbitSegment> orbitSegmentsOverride = null,
             string reaimAncestorBody = null,
-            bool overrideIsCoastBridge = false)
+            bool overrideIsCoastBridge = false,
+            bool overrideIsLaunchPath = false)
         {
             if (traj == null)
             {
@@ -82,7 +83,9 @@ namespace Parsek.MapRender
             // but a controlled-decoupled child (IsDebris=false, ParentAnchorRecordingId!=null) DOES render,
             // so guard it explicitly. Its own orbits turned with the window's launch or arrival
             // (Reaim/OrbitDepartureTurn.Pieces.cs, OrbitArrivalTurn.Pieces.cs) are no such list: the flight
-            // draws the ghost on them, so the map must too.
+            // draws the ghost on them, so the map must too. Nor is the path a loop's launch flies
+            // (overrideIsLaunchPath): the ship on its arcs is the one that flew there, also when it had come off
+            // another, and the flight draws that path.
             // A coast-bridged list (the recorded segments plus playback-only conics over unrecorded
             // holes, CoastBridgePlayback) is a faithful member's own geometry, not a re-aim: it
             // differs from traj.OrbitSegments by reference only because it carries the bridges.
@@ -90,7 +93,7 @@ namespace Parsek.MapRender
                 orbitSegmentsOverride != null
                 && !overrideIsCoastBridge
                 && !ReferenceEquals(orbitSegmentsOverride, traj.OrbitSegments);
-            if (isReaimedMember && !string.IsNullOrEmpty(traj.ParentAnchorRecordingId)
+            if (isReaimedMember && !overrideIsLaunchPath && !string.IsNullOrEmpty(traj.ParentAnchorRecordingId)
                 && !IsOwnListTurned(orbitSegmentsOverride, traj.OrbitSegments, reaimAncestorBody))
             {
                 ParsekLog.Warn("MapRender", string.Format(CultureInfo.InvariantCulture,

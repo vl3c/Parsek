@@ -215,6 +215,10 @@ namespace Parsek.Reaim
         internal static bool IsReaimWindow(IPlaybackTrajectory traj)
             => traj is ReaimedTrajectory || traj is ReaimedPieceTrajectory;
 
+        /// <summary>True for a recording as a launch of a tour flies it: every orbit it hands out is turned already,
+        /// a predicted one included. Pure.</summary>
+        internal static bool IsOfATour(IPlaybackTrajectory traj) => traj is ReaimedTrajectory window && window.tour != null;
+
         /// <summary>
         /// The recorded trajectory under any stack of re-aim windows (transfer windows and turned
         /// later pieces), or <paramref name="traj"/> itself when it is none. Readers that need the
