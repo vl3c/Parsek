@@ -1150,7 +1150,9 @@ namespace Parsek
                 turnedRiderIds: landing ? plan.LandingTurnRiderIds : null,
                 launchTurnDegreesForWindow: launch
                     ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
-                unturnedLaunchIsAligned: unturnedLaunchIsAligned);
+                unturnedLaunchIsAligned: unturnedLaunchIsAligned,
+                arrivesLaterSecondsForWindow: landing
+                    ? window => Decision(window).ArrivesLaterSeconds : (Func<long, double>)null);
         }
 
         /// <summary>The transfer member's window decisions, a default one for a window that is not re-aimed;

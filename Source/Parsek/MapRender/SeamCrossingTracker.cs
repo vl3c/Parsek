@@ -83,8 +83,15 @@ namespace Parsek.MapRender
             internal string Cycle;
             /// <summary>The recorded instant the ghost shows.</summary>
             internal double HeadUT;
-            /// <summary>Live clock minus <see cref="HeadUT"/>.</summary>
+            /// <summary>Live clock minus <see cref="HeadUT"/>, less <see cref="LeadSeconds"/>.</summary>
             internal double Shift;
+            /// <summary>How far past <see cref="HeadUT"/> the orbit is read while the loop's clock stands
+            /// and the ship flies on (<see cref="OnStandingClock"/>).</summary>
+            internal double LeadSeconds;
+            /// <summary>This launch flies its last leg to the target on for as long as the clock stands
+            /// there, so the leg ends that much later than it was recorded to.</summary>
+            internal bool ArrivesLater;
+            internal double LiveUT => HeadUT + Shift + LeadSeconds;
             /// <summary>The ghost's live orbit, its epoch as it stands: on the live clock once the
             /// icon drive has moved it by <see cref="Shift"/>, on the recorded clock before that
             /// (the first frame of a map vessel, or of a new orbit on it).</summary>
@@ -101,6 +108,24 @@ namespace Parsek.MapRender
             /// <summary>The ghost's loop unit is re-aimed: its legs do not meet at the recorded instants.</summary>
             internal bool Reaimed;
             internal IReadOnlyList<OrbitSegment> Segments;
+        }
+
+        /// <summary>
+        /// <paramref name="s"/> on its loop's own clock where that clock stands while the ship flies on to
+        /// its target (<see cref="GhostPlaybackLogic.TryGetAimedArrivalHold"/>): the head is where the clock
+        /// stands and the rest is the lead. A map vessel's offset leaves the lead out, so the head read from
+        /// it runs on past the arrival for the whole stand and falls back after it, as a restart would.
+        /// Every other launch is unchanged. Pure.
+        /// </summary>
+        internal static Sample OnStandingClock(Sample s, in GhostPlaybackLogic.LoopUnit unit, double liveUT)
+        {
+            if (!GhostPlaybackLogic.TryGetAimedArrivalHold(unit, liveUT, out _)
+                || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _))
+                return s;
+            s.ArrivesLater = true;
+            s.LeadSeconds = s.HeadUT + s.LeadSeconds - loopUT;
+            s.HeadUT = loopUT;
+            return s;
         }
 
         /// <summary>One body change, measured or not.</summary>
@@ -348,7 +373,7 @@ namespace Parsek.MapRender
             bool sameName = string.Equals(a.Cycle, b.Cycle, StringComparison.Ordinal);
             bool loopName = sameName && !string.IsNullOrEmpty(a.Cycle) && !SeamCycleTokens.IsRestartCount(a.Cycle);
             if (loopName && a.Pid == b.Pid && b.HeadUT >= a.HeadUT - MaxFallInHoldSeconds
-                && b.HeadUT + b.Shift >= a.HeadUT + a.Shift - 1.0)
+                && b.LiveUT >= a.LiveUT - 1.0)
                 return true;
             return b.HeadUT >= a.HeadUT - 1.0
                 && (Math.Abs(a.Shift - b.Shift) <= 1.0 || (sameName && (a.Pid == b.Pid || !SeamCycleTokens.IsRestartCount(a.Cycle))));
@@ -562,8 +587,11 @@ namespace Parsek.MapRender
             // rides with its body, so that body is taken where it was then. A ship that waits on the outer
             // orbit has been left behind by then, and reads the jump it is about to make.
             c.Shift = useFrom ? s.Shift : st.Drawn.Shift;
+            // A ship that flew on while the clock stood reaches the edge at the live instant of the change.
+            double flownOn = s.ArrivesLater && !useFrom && !atSeam ? s.Shift + s.LeadSeconds - c.Shift : 0.0;
+            c.Shift += flownOn;
             if (!Usable(c.SoiMeters)
-                || !geometry.TryGapMeters(st.Drawn.Conic, recordedUT + st.Drawn.ReadShift,
+                || !geometry.TryGapMeters(st.Drawn.Conic, recordedUT + st.Drawn.ReadShift + flownOn,
                     s.Conic, recordedUT + s.ReadShift, recordedUT + c.Shift, out c.GapMeters)
                 || !IsFinite(c.GapMeters))
             {

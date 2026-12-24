@@ -49,6 +49,9 @@ namespace Parsek.Reaim
             // spin-axis angle that built the shell endpoint. 0 when the window keeps today's look.
             // ResolveForFrame turns the terminal orbit LAN by the same angle.
             public double OrbitArrivalTurnDeg;
+            // How much later this window's path round the Sun arrives than the loop clock says (LandingAim,
+            // LandingWay.ArrivesLater): the clock's own arrival hold of the window, 0 where it waits.
+            public double ArrivesLaterSeconds;
             // The departure turn psiD (OrbitDepartureTurn) of this window: the angle its launch-side
             // orbits are drawn turned by and its launch moves for. 0 when the window keeps today's
             // departure.
@@ -84,6 +87,9 @@ namespace Parsek.Reaim
             public double OrbitArrivalTurnDeg;
             /// <summary>The departure turn psiD (0 when the window keeps today's look).</summary>
             public double DepartureTurnDeg;
+            /// <summary>How much later the path round the Sun arrives than the loop clock says, so the ship
+            /// flies through the arrival hold (0 where it waits it out).</summary>
+            public double ArrivesLaterSeconds;
         }
 
         // Keyed by (member recording id, plan digest, synodic window). The member id is stable across
@@ -316,6 +322,7 @@ namespace Parsek.Reaim
             decision.CaptureShiftSeconds = entry.CaptureShiftSeconds;
             decision.OrbitArrivalTurnDeg = entry.OrbitArrivalTurnDeg;
             decision.DepartureTurnDeg = entry.DepartureTurnDeg;
+            decision.ArrivesLaterSeconds = entry.ArrivesLaterSeconds;
             return true;
         }
 
@@ -543,6 +550,7 @@ namespace Parsek.Reaim
             double arrivalRestitchRotationDeg = 0.0;
             double orbitArrivalTurnDeg = 0.0;
             double departureTurnDeg = 0.0;
+            double arrivesLaterSeconds = 0.0;
             var thrustTurn = default(UnityEngine.Quaternion);
             List<OrbitSegment> built;
             try
@@ -568,7 +576,7 @@ namespace Parsek.Reaim
                         built = BuildWindowSegments(
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
                             out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _,
-                            out thrustTurn);
+                            out thrustTurn, out arrivesLaterSeconds);
                         if (built == null)
                             built = TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg);
                     }
@@ -598,6 +606,7 @@ namespace Parsek.Reaim
                 ArrivalRestitchRotationDeg = arrivalRestitchRotationDeg,
                 OrbitArrivalTurnDeg = orbitArrivalTurnDeg,
                 DepartureTurnDeg = departureTurnDeg,
+                ArrivesLaterSeconds = built != null ? arrivesLaterSeconds : 0.0,
                 ThrustTurn = thrustTurn,
                 LastUse = ++useClock
             };
@@ -700,9 +709,10 @@ namespace Parsek.Reaim
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long windowIndex,
             out double captureShiftSeconds, out double arrivalRestitchRotationDeg,
             out double orbitArrivalTurnDeg, out double departureTurnDeg, out string departureDecline,
-            out UnityEngine.Quaternion thrustTurn)
+            out UnityEngine.Quaternion thrustTurn, out double arrivesLaterSeconds)
         {
             thrustTurn = default(UnityEngine.Quaternion);
+            arrivesLaterSeconds = 0.0;
             var ic = CultureInfo.InvariantCulture;
             // Default 0 for every fail/decline/miss return below (definite-assignment-safe); set on the
             // success path so ResolveForFrame can re-time the in-capture PartEvents by the SAME shift the
@@ -727,7 +737,7 @@ namespace Parsek.Reaim
 
             if (plan.KeptLeg != null)
                 return BuildKeptLegWindow(memberId, memberSegments, plan, schedule, windowIndex,
-                    launchBody, targetBody, out orbitArrivalTurnDeg, out departureTurnDeg, out thrustTurn);
+                    launchBody, targetBody, out orbitArrivalTurnDeg, out departureTurnDeg, out thrustTurn, out arrivesLaterSeconds);
 
             // Adapt to the RECORDED transfer's direction (handedness) instead of forcing prograde: find the
             // recorded heliocentric leg's inclination (> 90 deg => the recorded transfer was retrograde) and
@@ -981,10 +991,23 @@ namespace Parsek.Reaim
                 ref arriveDecline, ref shell, ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT,
                 ref departureTurnDeg, out engagedLine, out cornerDeg, out notAimed);
             if (!aimed)
-                engagedLine = ApplyDepartureTurn(
+            {
+                var waiting = new List<ParsekLog.CapturedLine>();
+                using (landing.ArrivesLater ? ParsekLog.CaptureScope(waiting) : null)
+                    engagedLine = ApplyDepartureTurn(
+                        memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
+                        progradeWanted, usedCandidateIndex, centreTiltRepinned, ref arriveDecline, ref shell,
+                        ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT, ref departureTurnDeg);
+                // The path that arrives when the landing place has come round replaces the one that waits at
+                // the edge, with its lines; refused, that one stays as solved here.
+                aimed = landing.ArrivesLater && TryArriveLater(
                     memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
-                    progradeWanted, usedCandidateIndex, centreTiltRepinned, ref arriveDecline, ref shell,
-                    ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT, ref departureTurnDeg);
+                    progradeWanted, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned,
+                    ref arriveDecline, ref shell, ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT,
+                    ref departureTurnDeg, ref engagedLine, ref landing, out arrivesLaterSeconds, out cornerDeg, out notAimed);
+                if (!aimed)
+                    ParsekLog.Replay(waiting);
+            }
             departureDecline = shell.DepartureDecline;
             bool arrivalTurned = arriveDecline == null;
             if (landing.TurnsTheWayIn)

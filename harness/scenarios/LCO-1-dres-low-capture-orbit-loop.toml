@@ -11,7 +11,8 @@
 # WHAT IT PROVES:
 #   - the build aims it as an arrival that joins at the edge (`landing turn ELIGIBLE` with ` airPassUT=` at the start
 #     of the capture burn), and keeps the parking orbit whole;
-#   - no jump at Dres's edge on two launches running (one sphere radius before the fix);
+#   - no jump at Dres's edge on two launches running (one sphere radius before the fix), and no wait there: the path
+#     round the Sun arrives up to a Dres day later, as the ground under the burn comes round (stops of 2026-12-24, NOT FLOWN);
 #   - beside the ship through both burns: the recorded samples stay on the orbits on either side of them.
 #   - no jump at Kerbin's edge on both launches either: the flight starts in orbit, so it turns where it stands and
 #     leaves at its own time (`departure turn ELIGIBLE ... turns where it stands`).
@@ -57,24 +58,24 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+33550}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+33562}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 0, 60 s before Dres's edge.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13063504}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13063516}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # 180 s after it, in the wait beside Dres.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13063744}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13063756}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13091889}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13091901}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13092129}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13092141}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Beside the ship through the 40 s capture burn, 10 km over the ground.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13109167}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13109153}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "tree-lowcaptureorbit0000000000000lco1", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13109307}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13109293}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # Beside it through the burn that raises the low point, 6.5 turns later.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13317579}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13317564}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "tree-lowcaptureorbit0000000000000lco1", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13317719}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13317704}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -83,11 +84,11 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+22819249}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+22819357}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+22819369}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+35849311}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+35849323}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+35864747}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+35864759}", maxRate = "1" }, expect = "OK", budget = 120 },
   # And after it.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+35849551}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+35849563}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+35864987}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+35864999}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -123,6 +124,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused",
   "warptout refused",
+  "landing place: member=[\\w-]+ window=[01] way=(edge-wait|turned-way-in)",
   "landing turn not eligible reason=",
   "landing turn declined: member=",
   "reaim window fell back faithful",

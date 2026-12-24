@@ -168,7 +168,8 @@ namespace Parsek
             bool fadedOut = hasPlacement && placement.LineRule == GhostStockLineRule.HeldFadedOut;
 
             seamCrossingScratch.Clear();
-            SeamCrossings.Observe(new SeamCrossingTracker.Sample
+            bool inUnit = seamUnitByPid.TryGetValue(pid, out GhostPlaybackLogic.LoopUnit unit);
+            var sample = new SeamCrossingTracker.Sample
             {
                 Pid = pid,
                 RecId = recId,
@@ -192,9 +193,11 @@ namespace Parsek
                     : (OrbitSegment?)null,
                 OnConic = IsOnConic(placed, standIn, GhostMapPresence.IsIconSuppressed(pid),
                     ReadLineActive(v.orbitRenderer) == "True", fadedOut),
-                Reaimed = seamUnitByPid.TryGetValue(pid, out GhostPlaybackLogic.LoopUnit unit) && unit.IsReaim,
+                Reaimed = inUnit && unit.IsReaim,
                 Segments = rec.OrbitSegments,
-            }, seamCrossingScratch);
+            };
+            SeamCrossings.Observe(inUnit && !GhostMapPresence.TryGetOverlapCycleForPid(pid, out int _, out long _)
+                ? SeamCrossingTracker.OnStandingClock(sample, unit, currentUT) : sample, seamCrossingScratch);
             EmitSeamCrossings();
             if (SeamCrossings.TryGetJoin(out SeamCrossingTracker.Join arcs))
                 ParsekLog.Verbose(MapRenderTrace.Tag, SeamCrossingTracker.FormatJoin(arcs));

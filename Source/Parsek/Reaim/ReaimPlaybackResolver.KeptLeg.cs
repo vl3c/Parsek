@@ -32,8 +32,10 @@ namespace Parsek.Reaim
             string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long window,
             CelestialBody launchBody, CelestialBody targetBody,
-            out double orbitArrivalTurnDeg, out double departureTurnDeg, out Quaternion thrustTurn)
+            out double orbitArrivalTurnDeg, out double departureTurnDeg, out Quaternion thrustTurn,
+            out double arrivesLaterSeconds)
         {
+            arrivesLaterSeconds = 0.0;
             thrustTurn = Quaternion.identity;
             orbitArrivalTurnDeg = 0.0;
             departureTurnDeg = 0.0;
@@ -65,6 +67,10 @@ namespace Parsek.Reaim
                         aimed = TryAimFromBurn(memberSegments, plan, schedule.TofSeconds, launchBody, targetBody,
                             burnUT, flight, landing.PsiDeg, ref shell, out cornerDeg, out notAimed);
                     }
+                    else if (landing.ArrivesLater)
+                        aimed = TryArriveLaterFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody,
+                            targetBody, burnUT, flight, ref shell, ref landing, ref arrivalTurnDeg,
+                            out arrivesLaterSeconds, out cornerDeg, out notAimed);
                 }
                 if (shell.Shell.Turned)
                 {
@@ -114,7 +120,7 @@ namespace Parsek.Reaim
             int refused = 0;
             using (ParsekLog.SuppressScope())
                 for (long w = 0; w < launches; w++)
-                    if (BuildKeptLegWindow(null, memberSegments, plan, schedule, w, launchBody, targetBody, out _, out _, out _) == null)
+                    if (BuildKeptLegWindow(null, memberSegments, plan, schedule, w, launchBody, targetBody, out _, out _, out _, out _) == null)
                         refused++;
             return refused;
         }

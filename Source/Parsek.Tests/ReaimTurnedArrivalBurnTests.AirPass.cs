@@ -403,17 +403,19 @@ namespace Parsek.Tests
         }
 
         // Where the aimed Sun arc ends against where the ship stands when the clock lets it in, both seen
-        // from the planet at the instant the clock reaches the edge.
+        // from the planet at the instant the ship reaches the edge: when the clock does, or as much later as
+        // the arc is aimed to arrive.
         private double GapAtTheEdge(long window)
         {
             List<OrbitSegment> segs = Assert.IsType<ReaimedTrajectory>(ReaimPlaybackResolver.Shared.ResolveForFrame(
                 unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec, u.Plan, u.Schedule, window, out long _)).OrbitSegments;
             OrbitSegment sun = segs.Last(s => s.bodyName == "Sun"), arrival = segs.First(s => s.bodyName == chain.Opt.Target);
-            double arr = u.Plan.RecordedArrivalUT, live = LiveAt(window, arr - 1e-3);
+            double arr = u.Plan.RecordedArrivalUT, later = unit.ArrivalTurnSource?.ArrivesLaterSeconds(window) ?? 0.0;
+            double live = LiveAt(window, arr - 2.0) + 2.0 - 1e-3 + later;
             CelestialBody body = stock[chain.Opt.Target], star = stock["Sun"];
             StandAt(live);
             Vector3d planet = body.orbitDriver.orbit.getPositionAtUT(live) - star.position;
-            return (OnOrbit(star, sun, arr - 1e-3) - planet - OnOrbit(body, arrival, arr)).magnitude;
+            return (OnOrbit(star, sun, arr - 1e-3 + later) - planet - OnOrbit(body, arrival, arr)).magnitude;
         }
     }
 }

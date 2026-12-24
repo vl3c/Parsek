@@ -90,25 +90,25 @@
 #   W' = (W + psi/360 T) mod T.
 # RE-DERIVED 2026-12-22 with the departure turn (todo REAIM-SOI-EDGE-DEPARTURE-JUMP), NOT YET FLOWN:
 # each window launches early by its advance, waits it out at Kerbin's SOI edge, and both ends are
-# solved together, which moves the drawn arrival psi by under a degree and everything after the Eve
-# hold 99 s (window 0) and 151 s (window 1) earlier. Re-derived again the same day with the folded leg
+# solved together, which moves the drawn arrival psi by under a degree and everything after the entry
+# into Eve's space 120 s (window 0) and 234 s (window 1) earlier (numbers of 2026-12-24, with the later arrival). Re-derived again the same day with the folded leg
 # (T5; DepartureTurnLaneSyncTests.TheEveLandingLane_WatchesTheDescentAtSlowWarp reads the clock). The
 # `landing turn engaged` lines print the arrival-only solve, which still runs first and now folds too:
 # psi -84.882 and +124.404. The fold is at UT 161,068,745.6 and 175,372,908.5, passed at 100000x.
 # Window 1 re-derived 2026-12-23 on the true windows (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): it leaves
 # 9,672.5 s nearer the true window after 3,119.5 s beside Kerbin instead of 12,813.7; window 0 is unchanged.
-#                       window 0 (drawn psi -85.500)  window 1 (drawn psi +123.538)
-#   departure turn psiD            -71.545                  +146.299
+#                       window 0 (drawn psi -85.592)  window 1 (drawn psi +123.165)
+#   departure turn psiD            -71.665                  +146.103
 #   launch                   158,799,044.6            173,487,243.2
 #   at Kerbin's SOI edge     158,902,893.6            173,591,092.2
 #   departure                158,907,176.3            173,594,211.7
-#   Eve SOI entry            161,881,251.9            176,568,287.4
-#   leaves the edge          161,888,496.8            176,586,239.9
-#   stage 56492f04 released  161,950,449.9            176,648,193.1
-#   stage 339541bd released  161,950,511.8            176,648,254.9
-#   descent piece starts     161,950,672.7            176,648,415.8
-#   touchdown (surface piece)161,951,668.3            176,649,411.5
-#   span end                 161,951,762.3            176,649,505.6
+#   the clock stands         161,881,250.9            176,568,286.4
+#   Eve SOI entry            161,888,476.2            176,586,156.5
+#   stage 56492f04 released  161,950,429.3            176,648,109.7
+#   stage 339541bd released  161,950,491.2            176,648,171.5
+#   descent piece starts     161,950,652.1            176,648,332.4
+#   touchdown (surface piece)161,951,647.7            176,649,328.1
+#   span end                 161,951,741.7            176,649,422.2
 # Recorded UTs used: transfer member 7d6926bc ends 44,439,791.417 = descent 8c759132 start;
 # surface e3402a09 44,440,787.090 to 44,440,881.110 (Landed); stages 44,439,568.684 and
 # 44,439,630.544; recorded SOI entry 44,377,615.535. The live hold can differ from the
@@ -117,7 +117,7 @@
 #
 # STEPS 13 TO 16, THE SLOW PASS (window 0 only): 100000x to 161,870,000 (11,250 s before
 # the SOI entry: the census reads the heliocentric leg against its Eve successor), 10000x
-# to 161,950,300 (about 200 s a frame) with 600 s at 50x around each end of the wait, then 100x to
+# to 161,950,300 (about 200 s a frame) with 600 s at 50x around each end of the clock's stand, then 100x to
 # 161,951,800 (stage releases, descent start, touchdown and span end at about 2 s a frame,
 # the touchdown drawn on roughly 500 frames where W1E's 100000x stepped over it). What the
 # tracers judge there: line-blink across the hand-off to the descent polyline and at the
@@ -130,11 +130,11 @@
 # so D0 - 60 to D0 + 60 at 1x reads the ghost's crossing from the turned escape to the Sun leg
 # (`seam-crossing ... verdict=clean`; before the turn a jump with a ratio near 1).
 #
-# THE EVE EDGE (added 2026-12-22, NOT YET FLOWN; todo REAIM-ARRIVAL-WAIT-READS-AS-JUMP). The ship waits
-# 7,244.8 s where it enters Eve's space, on Eve's leg, and moves on with Eve. Flight `2026-12-22_2225`
-# read `verdict=jump ratio=0.0357` there: the census took Eve 276 s after the ship's last Sun frame. Both
-# are now read at one instant, so the crossing is clean at any warp; the 50x steps draw frames on both
-# sides of each end of the wait, where the anomaly sweep reads an icon jump or a line blink.
+# THE EVE EDGE (2026-12-24, NOT YET FLOWN; todo REAIM-LANDING-ARRIVAL-TURN). The ship no longer waits where it
+# enters Eve's space: its path round the Sun arrives 7,224.3 s later than recorded (window 1: 17,869.1 s), when
+# the landing place has come round. The loop's clock still stands over the last second of the Sun leg while
+# the ship flies on, so the 50x steps draw frames on both sides of both ends of that stretch, where the
+# anomaly sweep reads an icon jump or a line blink, and the census reads the crossing at its end.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no committed lane flies
 # this fixture, nothing to reuse; 2 every wait is an explicit-UT WarpToUT, no idle step;
@@ -184,15 +184,15 @@ steps = [
   # Window 0's heliocentric coast, the seam census: 2.96e6 s.
   { cmd = "WarpToUT", args = { ut = "161870000", maxRate = "100000" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                            expect = "OK" },
-  # Both ends of the wait beside Eve at 50x, 300 s to each side: the SOI entry 161,881,251.9 (the census reads
-  # the crossing there) and the instant the ship flies on, 161,888,496.8. The rest of 80,300 s at 10000x.
+  # Both ends of the clock's stand at 50x, 300 s to each side: 161,881,251.9, where only the clock stops, and
+  # the entry into Eve's space 161,888,476.2 (the census reads the crossing there). Then 10000x.
   { cmd = "WarpToUT", args = { ut = "161880950", maxRate = "10000" },  expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "161881550", maxRate = "50" },     expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "161888200", maxRate = "10000" },  expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "161888800", maxRate = "50" },     expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "161950300", maxRate = "10000" },  expect = "OK", budget = 180 },
-  # Stage drops 161,950,450 / 161,950,512, descent 161,950,673, touchdown 161,951,668.3,
-  # span end 161,951,762.3: 1,500 s at 100x.
+  # Stage drops 161,950,429 / 161,950,491, descent 161,950,652, touchdown 161,951,647.7,
+  # span end 161,951,741.7: 1,500 s at 100x.
   { cmd = "WarpToUT", args = { ut = "161951800", maxRate = "100" },    expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                            expect = "OK" },
   # Off before window 1's launch (173,487,243); never back on.
@@ -237,10 +237,13 @@ required = [
   # The departure turn in both windows and the clean crossing of Kerbin's SOI edge in window 0;
   # numbers and patterns held by DepartureTurnLaneSyncTests.
   "startloopplayback initiated: mission=.* relaunchUt=1587990[0-9]{2}\\.",
-  "departure turn engaged member=[\\w-]+ window=0 psiD=-71\\.5[0-9]{2} left=0\\.[12][0-9] advance=428[0-9]\\.[0-9]",
-  "departure turn engaged member=[\\w-]+ window=1 psiD=146\\.[23][0-9]{2} left=[0-9.]+ advance=31[12][0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=0 psiD=-71\\.6[0-9]{2} left=0\\.[12][0-9] advance=428[0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=1 psiD=146\\.1[0-9]{2} left=[0-9.]+ advance=313[0-9]\\.[0-9]",
+  # No wait at Eve: the path round the Sun arrives when the landing place has come round.
+  "landing place: member=[\\w-]+ window=0 way=arrives-later psi=-85\\.[56][0-9]{2} wait=0\\.0 [^\\r\\n]*later=72[12][0-9]\\.",
+  "landing place: member=[\\w-]+ window=1 way=arrives-later psi=123\\.1[0-9]{2} wait=0\\.0 [^\\r\\n]*later=178[67][0-9]\\.",
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
-  # The other edge: the ship waits ON Eve, so the crossing is clean at any warp (ArrivalHoldSeamTests flies these steps).
+  # The other edge, at 50x (ArrivalHoldSeamTests flies these steps).
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Sun to=Eve verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   "seam-crossing census crossings=1 measured=1 jumps=0 phaseLocked=0 clean=1 unmeasured=0",
   # The Sun -> Eve seam census at window 0 (evaluated=1 is the anti-vacuity floor).
@@ -250,6 +253,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "landing turn not eligible reason=",
   "landing turn declined: member=[\\w-]+",
+  "landing place: member=[\\w-]+ window=[01] way=(edge-wait|turned-way-in)",
   "departure turn declined: member=[\\w-]+",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "from=Sun to=Eve verdict=(jump|unmeasured)",

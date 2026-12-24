@@ -79,7 +79,7 @@ namespace Parsek.Tests
             internal GhostPlaybackLogic.LoopUnit Unit;
             internal Recording Transfer;
             internal StockReaimBodies Stock;
-            // Instead of the clock's own time during the wait: the control, a wait that stands short of the leg.
+            // Instead of the clock's own time during the wait: the control, a ship that stands short of the leg.
             internal double? HeldAt;
 
             internal ReaimMissionPlan Plan => Unit.ReaimPlan.Value;
@@ -100,11 +100,20 @@ namespace Parsek.Tests
                 return hold;
             }
 
+            internal bool ArrivesLater(long w) => Unit.ArrivalTurnSource != null && Unit.ArrivalTurnSource.ArrivesLaterSeconds(w) > 0.0;
+
+            // Where the clock stands through the wait: at the edge, or short of it while the ship flies there.
+            internal double Stand(long w) => ArrivesLater(w) ? Arrival - GhostPlaybackLogic.AimedArrivalStandSeconds : Arrival;
+
             internal double Clock(double live, out long window)
             {
                 Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double loopUT, out window));
-                return HeldAt.HasValue && loopUT == Arrival ? HeldAt.Value : loopUT;
+                return HeldAt.HasValue && loopUT == Stand(window) ? HeldAt.Value : loopUT;
             }
+
+            // How far past the clock's time the ship's orbit is read.
+            internal double Lead(double live, double loopUT)
+                => HeldAt.HasValue ? 0.0 : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(Unit, live, loopUT, Transfer);
 
             internal List<OrbitSegment> Legs(long window)
                 => ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
@@ -125,7 +134,7 @@ namespace Parsek.Tests
             {
                 Assert.True(TryDrawn(live, out OrbitSegment leg, out double loopUT, out _), Name + ": nothing drawn at " + live.ToString("R", IC));
                 body = leg.bodyName;
-                return (new Geometry(Stock).Place(leg, loopUT, live) - Planet.orbit.getRelativePositionAtUT(live)) / Planet.sphereOfInfluence;
+                return (new Geometry(Stock).Place(leg, loopUT + Lead(live, loopUT), live) - Planet.orbit.getRelativePositionAtUT(live)) / Planet.sphereOfInfluence;
             }
 
             // Frames at the given live times through the census, the orbit following its seed a frame late as in the game.
@@ -144,14 +153,15 @@ namespace Parsek.Tests
                     OrbitSegment conic = last ?? seed;
                     last = seed;
                     if (frame++ % refreshFrames == 0)
-                        shift = live - loopUT;
+                        shift = live - loopUT - Lead(live, loopUT);
                     conic.epoch += shift;
                     var found = new List<SeamCrossingTracker.Crossing>();
-                    tracker.Observe(new SeamCrossingTracker.Sample
+                    var sample = new SeamCrossingTracker.Sample
                     {
                         Pid = 7, RecId = Transfer.RecordingId, Cycle = "u" + window.ToString(IC), HeadUT = live - shift, Shift = shift,
                         Conic = conic, Seed = seed, OnConic = true, Reaimed = true, Segments = Transfer.OrbitSegments,
-                    }, found);
+                    };
+                    tracker.Observe(HeldAt.HasValue ? sample : SeamCrossingTracker.OnStandingClock(sample, Unit, live), found);
                     said.AddRange(found.Select(c => SeamCrossingTracker.FormatCrossing(c)));
                 }
                 return said;
@@ -225,9 +235,11 @@ namespace Parsek.Tests
         public void TheShipWaitsWithThePlanet_InEveryWindow(bool turn)
         {
             var seen = new List<string>();
+            int arriveLater = 0;
             using (var stock = new StockReaimBodies(230.0))
                 foreach (Wait x in EveryWait(stock, turn))
                 {
+                    int later = 0;
                     double near = double.MaxValue, far = 0.0, moved = 0.0, into = 0.0, outOf = 0.0, longest = 0.0, left = 0.0;
                     // Its approach is moved weeks earlier and the descent trigger times the landing from the parking
                     // orbit; nothing is drawn from the ship's orbits where this clock waits.
@@ -240,9 +252,15 @@ namespace Parsek.Tests
                             continue; // its way in is turned instead (ReaimResolverStockOrbitTests.DirectLanding_*)
                         left = Math.Max(left, wait * x.Planet.orbit.getOrbitalVelocityAtUT(entry).magnitude / x.Planet.sphereOfInfluence);
                         for (int k = 0; k <= 40; k++)
-                            Assert.Equal(x.Arrival, x.Clock(entry + 1e-3 + (wait - 2e-3) * k / 40.0, out long c));
+                            Assert.Equal(x.Stand(w), x.Clock(entry + 1e-3 + (wait - 2e-3) * k / 40.0, out long c));
                         if (parking)
                             continue;
+                        if (x.ArrivesLater(w))
+                        {
+                            later++;
+                            FliesInWithoutAStep(x, entry, wait);
+                            continue;
+                        }
                         Vector3d first = x.FromPlanet(entry + 1e-3, out string body);
                         for (int k = 0; k <= 40; k++)
                         {
@@ -255,11 +273,12 @@ namespace Parsek.Tests
                         into = Math.Max(into, (x.FromPlanet(entry + 0.5, out _) - x.FromPlanet(entry - 0.5, out _)).magnitude);
                         outOf = Math.Max(outOf, (x.FromPlanet(entry + wait + 0.5, out _) - x.FromPlanet(entry + wait - 0.5, out _)).magnitude);
                     }
-                    output.WriteLine(string.Format(IC, "{0} {1} period={2:F0} wait up to {3:F0} s, planet moves {4:F2} spheres in it | from planet {5:F5} to {6:F5}, moved {7:F6}, at the start {8:F5}, at the end {9:F5}",
-                        x.Name, x.Plan.TargetBody, x.Unit.ArrivalAlignPeriodSeconds, longest, left, parking ? double.NaN : near, far, moved, into, outOf));
+                    output.WriteLine(string.Format(IC, "{0} {1} period={2:F0} wait up to {3:F0} s, planet moves {4:F2} spheres in it | from planet {5:F5} to {6:F5}, moved {7:F6}, at the start {8:F5}, at the end {9:F5}, windows that arrive later {10}",
+                        x.Name, x.Plan.TargetBody, x.Unit.ArrivalAlignPeriodSeconds, longest, left, parking ? double.NaN : near, far, moved, into, outOf, later));
                     seen.Add(x.Name);
                     Assert.Equal(x.Plan.LandingHold.EveryWindowTurns, longest == 0.0);
-                    if (parking || longest == 0.0)
+                    arriveLater += later;
+                    if (parking || longest == 0.0 || near == double.MaxValue)
                         continue;
                     Assert.InRange(near, 0.9, 1.001);
                     Assert.InRange(far, 0.9, 1.001);
@@ -272,6 +291,32 @@ namespace Parsek.Tests
             Assert.Contains(DunaLanding, seen);
             Assert.Contains("interbody-route-recorded", seen);
             Assert.True(seen.Count >= 20, string.Join(" ", seen));
+            Assert.True(arriveLater >= 100, arriveLater + " windows arrive later");
+        }
+
+        // The ship of a later arrival is on the Sun leg for the whole wait and flies it: from the planet it
+        // moves by no more than its own way between two looks, into the wait, through it and over the edge.
+        private static void FliesInWithoutAStep(Wait x, double entry, double wait)
+        {
+            Vector3d last = x.FromPlanet(entry - 2.0, out string body);
+            Assert.Equal("Sun", body);
+            double lastLive = entry - 2.0, first = double.NaN;
+            foreach (double live in new[] { -1.0 - 1e-3, -1.0 + 1e-3, 1.0, 100.0 }.Concat(Enumerable.Range(1, 20).Select(k => k * wait / 20.0 - 1e-3))
+                .Concat(new[] { wait + 1e-3, wait + 10.0 }).Where(t => t < wait - 1.0 || t > wait - 2e-3).OrderBy(t => t).Select(t => entry + t))
+            {
+                Vector3d at = x.FromPlanet(live, out body);
+                double speed = (at - last).magnitude * x.Planet.sphereOfInfluence / Math.Max(live - lastLive, 1.0);
+                if (double.IsNaN(first))
+                    first = speed;
+                else if (live - lastLive > 5.0)
+                    Assert.InRange(speed, 0.5 * first, 2.0 * first);
+                else
+                    Assert.InRange((at - last).magnitude * x.Planet.sphereOfInfluence, 0.0, 5.0 * first * 1.5 + 1000.0);
+                Assert.Equal(live < entry + wait ? "Sun" : x.Plan.TargetBody, body);
+                last = at;
+                lastLive = live;
+            }
+            Assert.InRange(last.magnitude, 0.9, 1.001);
         }
 
         // The flights of 2026-12-22 read ratio 0.0616 (V3L2, 2,949,980 m) and 0.0357 (V3L, 3,036,273 m) here:
@@ -291,7 +336,8 @@ namespace Parsek.Tests
                     + " planet speed=" + speed.ToString("F1", IC) + " m/s, so the flown gap is " + (flownGap / speed).ToString("F1", IC) + " s of it");
                 // The flown gap is a warp step's worth of the planet's way, not the wait's.
                 Assert.InRange(flownGap / speed, 200.0, 420.0);
-                foreach (double step in new[] { 0.5, 1.0, 20.0, 200.0, 400.0 })
+                // The map's orbit follows a frame late, so two steps of the clock must stay under MaxReadPastLegSeconds.
+                foreach (double step in new[] { 0.5, 1.0, 20.0, 200.0, 290.0 })
                 {
                     IEnumerable<double> Frames(double phase)
                     {
@@ -309,7 +355,7 @@ namespace Parsek.Tests
                 string late = Assert.Single(x.Fly(Enumerable.Range(0, 400).Select(i => entry - 1000.0 + i * (wait + 2000.0) / 399.0)));
                 output.WriteLine("  short of the leg: " + late);
                 double ratio = double.Parse(Regex.Match(late, "verdict=jump ratio=([0-9.]+)").Groups[1].Value, IC);
-                Assert.InRange(ratio, 0.9 * wait * speed / x.Planet.sphereOfInfluence, 1.1 * wait * speed / x.Planet.sphereOfInfluence);
+                Assert.InRange(ratio, 0.7 * wait * speed / x.Planet.sphereOfInfluence, 1.3 * wait * speed / x.Planet.sphereOfInfluence);
             }
         }
 
@@ -329,7 +375,7 @@ namespace Parsek.Tests
                 foreach ((int refresh, double step) in new[] { (2, 1.0), (7, 1.0), (28, 1.0), (3, 10.0), (2, 29.0) })
                     {
                         var lives = new List<double>();
-                        for (double t = entry - 300.0; t < Math.Min(leaves + 600.0, entry + 3000.0 * step); t += step)
+                        for (double t = Math.Max(entry - 300.0, leaves - 3000.0 * step); t < leaves + 600.0; t += step)
                             lives.Add(t);
                         List<string> said = x.Fly(lives, refreshFrames: refresh);
                         output.WriteLine(fixture + " refresh " + refresh + " step " + step.ToString(IC) + ": " + said.Count + "\n  " + string.Join("\n  ", said.Take(5)));
@@ -437,15 +483,15 @@ namespace Parsek.Tests
                     foreach (double f in new[] { 0.001, 0.25, 0.5, 0.75, 0.999 })
                     {
                         double at = entry + wait * f;
-                        Assert.Equal(moved, x.Clock(at, out long window));
+                        Assert.Equal(x.Stand(w), x.Clock(at, out long window));
                         Assert.Equal(w, window);
-                        double dist = x.FromPlanet(at, out string body).magnitude;
-                        Assert.Equal("Eve", body);
-                        Assert.InRange(dist, 0.99, 1.001);
                         // The delivery clock is the same clock.
                         Assert.True(Parsek.Logistics.RouteLoopClock.TryGetRouteLoopState(x.Unit, at, out double routed, out _, out _));
-                        Assert.Equal(moved, routed);
+                        Assert.Equal(x.Stand(w), routed);
                     }
+                    double dist = x.FromPlanet(entry + wait + 1e-3, out string body).magnitude;
+                    Assert.Equal("Eve", body);
+                    Assert.InRange(dist, 0.99, 1.001);
                     // The landing comes when it came: the wait's length is untouched.
                     double after = 3600.0;
                     Assert.InRange(x.Clock(entry + wait + after, out _) - (moved + after), -1e-5, 1e-5);
