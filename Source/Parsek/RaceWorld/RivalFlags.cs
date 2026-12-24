@@ -40,6 +40,8 @@ namespace Parsek
         private readonly IReadOnlyList<RivalFlag> flags;
         private readonly Func<string, bool> isShown;
         private readonly Dictionary<RivalFlag, Replica> standing = new Dictionary<RivalFlag, Replica>();
+        // Not built again in this scene: they threw.
+        private readonly HashSet<RivalFlag> failed = new HashSet<RivalFlag>();
         private float nextTick = float.NegativeInfinity;
         private GameObject model;
         private bool noModel;
@@ -107,7 +109,7 @@ namespace Parsek
                     Remove(flag, one);
                 else if (drawn)
                     one.Meters = meters;
-                else if (near && meters < nextMeters)
+                else if (near && meters < nextMeters && !failed.Contains(flag))
                 {
                     next = flag;
                     nextBody = body;
@@ -152,6 +154,24 @@ namespace Parsek
             if (noModel)
                 return;
             var one = new Replica { Object = UnityEngine.Object.Instantiate(model), Meters = meters };
+            try
+            {
+                Dress(one, flag, body, place);
+            }
+            catch (Exception ex)
+            {
+                // The others go on.
+                failed.Add(flag);
+                UnityEngine.Object.Destroy(one.Object);
+                ParsekLog.Warn(RivalFlight.LogTag, "flag threw player=" + flag.PlayerId + " rec=" + flag.RecordingId + " "
+                    + ParsekLog.DescribeException(ex));
+                return;
+            }
+            standing[flag] = one;
+        }
+
+        private static void Dress(Replica one, RivalFlag flag, CelestialBody body, Vector3d place)
+        {
             one.Object.name = "ParsekRivalFlag";
             // Frees the picture's material with the flag, whatever removes it.
             GhostAssetOwner.Attach(one.Object);
@@ -172,7 +192,6 @@ namespace Parsek
                 * new Quaternion((float)flag.Rotation[0], (float)flag.Rotation[1], (float)flag.Rotation[2], (float)flag.Rotation[3]));
             one.Object.transform.SetParent(body.bodyTransform, true);
             one.Object.SetActive(true);
-            standing[flag] = one;
             ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "flag up player={0} rec={1} body={2} lat={3:F4} lon={4:F4} alt={5:F1} ownPicture={6}", flag.PlayerId, flag.RecordingId,
                 flag.BodyName, flag.Latitude, flag.Longitude, flag.Altitude, own));

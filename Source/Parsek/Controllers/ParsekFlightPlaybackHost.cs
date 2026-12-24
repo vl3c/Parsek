@@ -3727,7 +3727,8 @@ namespace Parsek
                 GhostVisualSnapshot = s.visual,
             };
             GhostBuildResult build = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(
-                carrier, "Parsek_ClaimedHold_" + s.pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                carrier, "Parsek_ClaimedHold_" + s.pid.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                RaceLooks.OwnGhosts);
             if (build == null || build.root == null)
             {
                 s.buildFailed = true;

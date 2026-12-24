@@ -1,7 +1,5 @@
-using System;
 using System.IO;
-using System.Text.RegularExpressions;
-using Parsek.TestCommands;
+using System.Linq;
 using Xunit;
 
 namespace Parsek.Tests.Race
@@ -12,40 +10,44 @@ namespace Parsek.Tests.Race
     /// they wrote.
     /// </summary>
     [Collection("Sequential")]
-    public class Race7LaneLogTests : RaceLanePlay
+    public class Race7LaneLogTests : RaceLaneStage
     {
-        private const string Lane = "RACE-7-holder-change-folder-update";
         private const string Ada = "p_11111111111111111111111111111111", Bela = "p_22222222222222222222222222222222";
-        private const string Taken = "Bela took Kerbin Orbit: day 1, 0:20:00 beats your day 1, 0:53:20";
+        private const string Posted = "Message posted: ", Taken = Posted + "Bela took Kerbin Orbit: day 1, 0:20:00 beats your day 1, 0:53:20";
+        private const string Exported = "exported seq={0} flights=";
+        private const string Mirror = "own mirror: standings={0} latest={1} chain={2} gaps={3} ignored={4} refused={5}";
+        private const string Outcome = "rival: player={0} outcome={1} seq={2} flights={3}";
+        private const string Withdrawn = "rival's standing withdrawn: player=";
 
-        private string PlayLane()
-        {
-            PutShared("holder-gen1");
-            Setup(StartOver(Ada, "fresh-career-ada"));
-            Sync();
-            ListHandles(ListHandlesKind.Board);
-            Label("race7-before");
-            PutShared("holder-gen2");
-            SyncNow();
-            ListHandles(ListHandlesKind.Board);
-            Label("race7-taken");
-            SyncNow();
-            Label("race7-again");
-            session.Sync.Stop();
-            Assert.Equal(new[] { Taken }, messages);
-            return string.Join("\n", log) + "\n";
-        }
+        public Race7LaneLogTests() : base("holder-gen1", "RACE-7-holder-change-folder-update") { }
 
-        /// <summary>Played once: each press waits out the verb's shortest time.</summary>
+        /// <summary>What one play of the lane wrote.</summary>
         private static string played;
 
         private string Played => played ?? (played = PlayLane());
 
+        private string PlayLane()
+        {
+            Join(null, "fresh-career-ada", startOver: Ada);
+            Sync();
+            ListBoard();
+            Mark("race7-before");
+            LayFolder("holder-gen2");
+            PressSyncNow();
+            Sync();
+            ListBoard();
+            Mark("race7-taken");
+            PressSyncNow();
+            Sync();
+            Mark("race7-again");
+            return Written;
+        }
+
         [Fact]
         public void EveryPattern_ReadsWhatTheGameWrites()
         {
-            Assert.Empty(LanePatterns.Reds(Lane, Played));
-            Assert.Equal(7, LanePatterns.Of(Lane, "required").Length);
+            Assert.Empty(Reds(Played));
+            Assert.Equal(7, Patterns("required").Length);
         }
 
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
@@ -68,65 +70,50 @@ namespace Parsek.Tests.Race
         [InlineData("the button does nothing", ".*Sync now requested.*\n", "")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {
-            string changed = Regex.Replace(Played, line, instead);
-            Assert.True(changed != Played, defect + ": nothing to change");
-            Assert.True(LanePatterns.Reds(Lane, changed).Count > 0, defect + " passes the lane");
+            AssertRed(Played, defect, line, instead);
         }
 
-        /// <summary>
-        /// Each forbidden pattern, against a line that is written when that happens, put before the mark where
-        /// it would stand.
-        /// </summary>
         [Fact]
         public void EveryForbiddenPattern_ReadsItsOwnLine()
         {
-            string message = "RaceSync] " + string.Format(PostedLine, Taken);
-            string changed = "RaceBoard] Holder changed: milestone=ReachedSpace from=" + Bela + " to=none ut=none";
-            LanePatterns.EveryForbiddenIsRead(Lane, Played, new[]
-            {
-                new[] { "Parsek][ERROR][RaceSync] x", "race7-before" },
-                new[] { "Parsek][INFO][" + changed, "race7-again" },
-                new[] { "Parsek][INFO][" + message, "race7-again" },
-                new[] { "Parsek][INFO][" + message, "race7-before" },
-                new[] { "Parsek][INFO][RaceSync] " + string.Format(ExportedLine, 2), "race7-before" },
-                new[] { "Parsek][INFO][RaceSync] " + string.Format(MirrorLine, 2, 2, "ok", 1, 0, 0), "race7-before" },
-                new[] { "Parsek][INFO][RaceSync] " + string.Format(OutcomeLine, Bela, RivalStandingOutcome.Refused, 2, 2), "race7-taken" },
-                new[] { "Parsek][INFO][RaceSync] " + WithdrawnLine, "race7-taken" },
-            });
+            AssertEveryForbiddenReads(Played,
+                new[] { "RaceSync", "x", "race7-before", "ERROR" },
+                new[] { "RaceBoard", "Holder changed: milestone=ReachedSpace from=" + Bela + " to=none ut=none", "race7-again" },
+                new[] { "RaceSync", Taken, "race7-again" },
+                new[] { "RaceSync", Taken, "race7-before" },
+                new[] { "RaceSync", string.Format(Exported, 2), "race7-before" },
+                new[] { "RaceSync", string.Format(Mirror, 2, 2, "ok", 1, 0, 0), "race7-before" },
+                new[] { "RaceSync", string.Format(Outcome, Bela, RivalStandingOutcome.Refused, 2, 2), "race7-taken" },
+                new[] { "RaceSync", Withdrawn, "race7-taken" });
         }
-
-        private const string PostedLine = "Message posted: {0}", ExportedLine = "exported seq={0} flights=";
-        private const string MirrorLine = "own mirror: standings={0} latest={1} chain={2} gaps={3} ignored={4} refused={5}";
-        private const string OutcomeLine = "rival: player={0} outcome={1} seq={2} flights={3}";
-        private const string WithdrawnLine = "rival's standing withdrawn: player=";
 
         /// <summary>The words of the lines that are typed here, in the source of what writes them.</summary>
         [Theory]
-        [InlineData("RaceSyncDriver.cs", "Message posted: ")]
-        [InlineData("RaceSync.Export.cs", "exported seq={0} flights=")]
-        [InlineData("RaceSyncDriver.cs", MirrorLine)]
-        [InlineData("RivalImport.Outcome.cs", OutcomeLine)]
-        [InlineData("RivalImport.Witness.cs", WithdrawnLine)]
+        [InlineData("RaceSyncDriver.cs", Posted)]
+        [InlineData("RaceSync.Export.cs", Exported)]
+        [InlineData("RaceSyncDriver.cs", Mirror)]
+        [InlineData("RivalImport.Outcome.cs", Outcome)]
+        [InlineData("RivalImport.Witness.cs", Withdrawn)]
         public void TheTypedLines_AreInTheSource(string file, string line)
         {
-            LanePatterns.IsInTheSource(file, line);
+            string path = Directory.GetFiles(Race1LaneLogTests.Repo("Source", "Parsek"), file, SearchOption.AllDirectories).Single();
+            Assert.Contains("\"" + line, SourceTextCache.ReadAllText(path));
         }
 
         /// <summary>
-        /// The lane presses "Sync now" because the wait alone does not look again: the rival's newer share would
-        /// be on the board up to a minute later.
+        /// The lane presses "Sync now" because <c>action=sync</c> is only the wait: a scene looks at the shared
+        /// folder as it begins and then once a minute, so the rival's newer share would come up to a minute later.
         /// </summary>
         [Fact]
         public void WithoutTheButton_TheWaitEndsBeforeTheNewShareIsSeen()
         {
-            PutShared("holder-gen1");
-            Setup(StartOver(Ada, "fresh-career-ada"));
+            Join(null, "fresh-career-ada", startOver: Ada);
             Sync();
-            PutShared("holder-gen2");
-            Sync(afterADoing: true);
-            session.Sync.Stop();
-            Assert.Empty(messages);
-            Assert.DoesNotContain(log, l => l.Contains("Holder changed: "));
+            LayFolder("holder-gen2");
+            Step();
+            Sync();
+            Assert.DoesNotContain("Holder changed: ", Written);
+            Assert.DoesNotContain(Posted, Written);
         }
     }
 }

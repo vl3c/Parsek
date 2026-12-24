@@ -12,8 +12,9 @@ namespace Parsek.TestCommands
     /// session, the shared folder's state and its seats. <c>set-folder path=</c> (T-12) names the
     /// folder again, through <see cref="RacePlayerSettings"/>. Both are single-phase. <c>sync</c>
     /// (T-19) is two-phase: it waits until the exchange of the scene has nothing left to do and says
-    /// where every player stands. It starts nothing itself; <c>offline</c> and <c>online</c>
-    /// are still to come.
+    /// where every player stands. It starts nothing itself. <c>offline</c> and
+    /// <c>online</c> (T-19, single-phase) hold the exchange off every shared folder and let it back,
+    /// also before a race is joined; no file is touched.
     /// </summary>
     internal static class TestCommandRaceCommand
     {
@@ -23,9 +24,11 @@ namespace Parsek.TestCommands
         internal const string ActionStatus = "status";
         internal const string ActionSetFolder = "set-folder";
         internal const string ActionSync = "sync";
+        internal const string ActionOffline = "offline";
+        internal const string ActionOnline = "online";
 
         /// <summary>The action vocabulary, in wire spelling; exact and case-sensitive.</summary>
-        internal static readonly string[] KnownActions = { ActionStatus, ActionSetFolder, ActionSync };
+        internal static readonly string[] KnownActions = { ActionStatus, ActionSetFolder, ActionSync, ActionOffline, ActionOnline };
 
         /// <summary>Shared with <c>RouteCommand</c> and <c>KscAction</c>.</summary>
         internal const string MissingArgReason = "missing-arg";
@@ -129,6 +132,16 @@ namespace Parsek.TestCommands
                 new KeyValuePair<string, string>("action", ActionSetFolder),
                 new KeyValuePair<string, string>("raceId", session.Link.RaceId),
                 new KeyValuePair<string, string>("folder", RaceStatus.FolderOk),
+                new KeyValuePair<string, string>("changed", Bool(changed)),
+            };
+        }
+
+        /// <summary>The OK payload of <c>action=offline</c> and <c>action=online</c>.</summary>
+        internal static List<KeyValuePair<string, string>> BuildHoldPayload(string action, bool changed)
+        {
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("action", action),
                 new KeyValuePair<string, string>("changed", Bool(changed)),
             };
         }

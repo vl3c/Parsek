@@ -7,7 +7,8 @@ namespace Parsek.TestCommands
     /// <see cref="TestCommandRaceCommand"/>. <c>status</c> reads the race's shared
     /// folder once, inside the call, and writes nothing; <c>set-folder</c> writes this PC's
     /// <c>local.cfg</c>; <c>sync</c> is polled until the exchange is done, gives it its frames while
-    /// it waits, as the race's host does, and reads the save's own race directory.
+    /// it waits, as the race's host does, and reads the save's own race directory;
+    /// <c>offline</c> and <c>online</c> set one switch of the transport.
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
@@ -29,6 +30,11 @@ namespace Parsek.TestCommands
             if (action == TestCommandRaceCommand.ActionSync)
             {
                 BeginRaceSync();
+                return;
+            }
+            if (action == TestCommandRaceCommand.ActionOffline || action == TestCommandRaceCommand.ActionOnline)
+            {
+                HoldRaceOffline(action);
                 return;
             }
             RaceRuntime race = RaceRuntime.Current;
@@ -55,6 +61,16 @@ namespace Parsek.TestCommands
             }
             List<KeyValuePair<string, string>> payload = TestCommandRaceCommand.BuildSetFolderPayload(
                 session, before != session.Local.SharedFolderPath);
+            ParsekLog.Info(Tag, TestCommandRaceCommand.FormatLine(payload));
+            SetExecResult("OK", payload, null);
+        }
+
+        private void HoldRaceOffline(string action)
+        {
+            bool offline = action == TestCommandRaceCommand.ActionOffline;
+            List<KeyValuePair<string, string>> payload = TestCommandRaceCommand.BuildHoldPayload(
+                action, RaceMainThreadTransport.HeldOffline != offline);
+            RaceMainThreadTransport.HeldOffline = offline;
             ParsekLog.Info(Tag, TestCommandRaceCommand.FormatLine(payload));
             SetExecResult("OK", payload, null);
         }

@@ -30,7 +30,7 @@ namespace Parsek.Tests.Race
 
         // ------------------------------------------------------------------ the lane's steps
 
-        private static string Source(string file)
+        internal static string Source(string file)
         {
             return SourceTextCache.ReadAllText(Directory.GetFiles(
                 Race1LaneLogTests.Repo("Source", "Parsek"), file, SearchOption.AllDirectories).Single());
@@ -40,7 +40,7 @@ namespace Parsek.Tests.Race
         /// A line of code that needs the live game: <paramref name="parts"/> are its texts, each
         /// checked to stand in <paramref name="file"/>, and what the code puts between them.
         /// </summary>
-        private static void Line(string file, string tag, params string[] parts)
+        internal static void Line(string file, string tag, params string[] parts)
         {
             string source = Source(file);
             for (int i = 0; i < parts.Length; i += 2)

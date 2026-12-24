@@ -62,6 +62,9 @@ namespace Parsek
         internal const int MaxCreatesPerTick = 2;
         internal const double ListSeconds = 3.0;
 
+        /// <summary>How long a flight whose turn threw stays off the map. The other flights go on.</summary>
+        internal const double PauseSeconds = 10.0;
+
         // The slack of the own ghosts' placement at the first and last sample.
         private const double EndSlackSeconds = 1e-6;
 
@@ -75,12 +78,15 @@ namespace Parsek
             /// <summary>The start of the segment the vessel is on, NaN for none.</summary>
             internal double OrbitStartUT = double.NaN;
             internal bool CannotBuild;
+            /// <summary>Until then, on the clock of the ticks, it is off the map because its turn threw.</summary>
+            internal double PausedUntil = double.NegativeInfinity;
         }
 
         private readonly List<Entry> entries = new List<Entry>();
         private readonly Dictionary<string, Entry> byId = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly Func<string, bool> isShown;
         private readonly IRivalMapVessels vessels;
+        private double now = double.NegativeInfinity;
         private double nextTick = double.NegativeInfinity;
         private double nextList = double.NegativeInfinity;
         private bool listIsOld;
@@ -224,40 +230,19 @@ namespace Parsek
                 return false;
             nextTick = realSeconds + TickSeconds;
 
+            now = realSeconds;
+
             int created = 0;
             int waiting = 0;
             foreach (Entry entry in entries)
-            {
-                if (entry.Pid != 0u && !vessels.IsAlive(entry.Pid))
-                    Remove(entry, "gone");
-                RivalMapPlace place = Decide(entry.Flight, ut, isShown(entry.Flight.Header.PlayerId), ref entry.SampleIndex);
-                if (place.PlaceKind == RivalMapKind.None)
+                try
                 {
-                    if (entry.Pid != 0u)
-                        Remove(entry, ut > entry.Flight.EndUT ? "flight-over" : "not-drawn");
-                    continue;
+                    TickOne(entry, ut, ref created, ref waiting);
                 }
-                if (entry.Pid == 0u)
+                catch (Exception ex)
                 {
-                    if (entry.CannotBuild)
-                        continue;
-                    if (created == MaxCreatesPerTick)
-                    {
-                        waiting++;
-                        continue;
-                    }
-                    created++;
-                    Create(entry, place, ut);
+                    Pause(entry, "tick", ex);
                 }
-                else if (place.PlaceKind == RivalMapKind.Orbit && place.Segment.startUT != entry.OrbitStartUT)
-                {
-                    vessels.SetOrbit(entry.Pid, place.Segment);
-                    entry.OrbitStartUT = place.Segment.startUT;
-                }
-                // Stock gives a new vessel's line its own color a frame after the build.
-                if (entry.Pid != 0u)
-                    vessels.ApplyStyle(entry.Pid, entry.Style);
-            }
             if (waiting > 0)
                 ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "map-create-budget", string.Format(CultureInfo.InvariantCulture,
                     "map vessels wait for the next tick: created={0} waiting={1}", created, waiting));
@@ -267,6 +252,54 @@ namespace Parsek
             listIsOld = false;
             nextList = realSeconds + ListSeconds;
             return true;
+        }
+
+        private void TickOne(Entry entry, double ut, ref int created, ref int waiting)
+        {
+            if (entry.Pid != 0u && !vessels.IsAlive(entry.Pid))
+                Remove(entry, "gone");
+            if (now < entry.PausedUntil)
+            {
+                if (entry.Pid != 0u)
+                    Remove(entry, "failed");
+                return;
+            }
+            RivalMapPlace place = Decide(entry.Flight, ut, isShown(entry.Flight.Header.PlayerId), ref entry.SampleIndex);
+            if (place.PlaceKind == RivalMapKind.None)
+            {
+                if (entry.Pid != 0u)
+                    Remove(entry, ut > entry.Flight.EndUT ? "flight-over" : "not-drawn");
+                return;
+            }
+            if (entry.Pid == 0u)
+            {
+                if (entry.CannotBuild)
+                    return;
+                if (created == MaxCreatesPerTick)
+                {
+                    waiting++;
+                    return;
+                }
+                created++;
+                Create(entry, place, ut);
+            }
+            else if (place.PlaceKind == RivalMapKind.Orbit && place.Segment.startUT != entry.OrbitStartUT)
+            {
+                vessels.SetOrbit(entry.Pid, place.Segment);
+                entry.OrbitStartUT = place.Segment.startUT;
+            }
+            // Stock gives a new vessel's line its own color a frame after the build.
+            if (entry.Pid != 0u)
+                vessels.ApplyStyle(entry.Pid, entry.Style);
+        }
+
+        // The next tick takes its vessel off the map.
+        private void Pause(Entry entry, string where, Exception ex)
+        {
+            entry.PausedUntil = now + PauseSeconds;
+            ParsekLog.WarnRateLimited(RivalFlight.LogTag, "map-failed-" + entry.Flight.RecordingId, "map " + where + " threw player="
+                + entry.Flight.Header.PlayerId + " rec=" + entry.Flight.Header.RecordingId + ", off the map for "
+                + PauseSeconds.ToString("F0", CultureInfo.InvariantCulture) + " s: " + ParsekLog.DescribeException(ex), 60.0);
         }
 
         private void Create(Entry entry, RivalMapPlace place, double ut)
@@ -288,21 +321,30 @@ namespace Parsek
 
         private void Remove(Entry entry, string reason, bool sceneEnds = false)
         {
-            vessels.Remove(entry.Pid, reason, sceneEnds);
-            ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
-                "map vessel removed player={0} rec={1} pid={2} reason={3}", entry.Flight.Header.PlayerId,
-                entry.Flight.Header.RecordingId, entry.Pid, reason));
+            // Forgotten first: a removal that throws is not tried again.
+            uint pid = entry.Pid;
             entry.Pid = 0u;
             entry.OrbitStartUT = double.NaN;
             Count--;
+            vessels.Remove(pid, reason, sceneEnds);
+            ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
+                "map vessel removed player={0} rec={1} pid={2} reason={3}", entry.Flight.Header.PlayerId,
+                entry.Flight.Header.RecordingId, pid, reason));
         }
 
         /// <summary>Takes every rival off the map; the next tick puts back the ones that are somewhere.</summary>
         internal void RemoveAll(string reason, bool sceneEnds = false)
         {
             foreach (Entry entry in entries)
-                if (entry.Pid != 0u)
-                    Remove(entry, reason, sceneEnds);
+                try
+                {
+                    if (entry.Pid != 0u)
+                        Remove(entry, reason, sceneEnds);
+                }
+                catch (Exception ex)
+                {
+                    Pause(entry, "removal", ex);
+                }
         }
 
         /// <param name="sceneEnds">As <see cref="IRivalMapVessels.Remove"/>.</param>
@@ -322,9 +364,24 @@ namespace Parsek
             pose = new ForeignGhostPose(GhostIconPoseKind.BeforeStart, null, Vector3d.zero, ut);
             if (owner.RecordingId == null || !byId.TryGetValue(owner.RecordingId, out Entry entry))
                 return false;
+            if (now < entry.PausedUntil)
+                return true;
+            try
+            {
+                pose = PoseOf(entry, ut, pose);
+            }
+            catch (Exception ex)
+            {
+                Pause(entry, "pose", ex);
+            }
+            return true;
+        }
+
+        private ForeignGhostPose PoseOf(Entry entry, double ut, ForeignGhostPose nowhere)
+        {
             RivalMapPlace place = Decide(entry.Flight, ut, isShown(entry.Flight.Header.PlayerId), ref entry.SampleIndex);
             if (place.PlaceKind == RivalMapKind.None)
-                return true;
+                return nowhere;
             CelestialBody body = GhostMapVessels.FindBodyByName(place.BodyName);
             var kind = GhostIconPoseKind.Refused;
             Vector3d bodyRelative = Vector3d.zero;
@@ -333,8 +390,7 @@ namespace Parsek
                 kind = place.PlaceKind == RivalMapKind.Orbit && place.Segment.startUT == entry.OrbitStartUT
                     ? GhostIconPoseKind.Tail
                     : GhostIconPoseKind.Recorded;
-            pose = new ForeignGhostPose(kind, body, bodyRelative, ut);
-            return true;
+            return new ForeignGhostPose(kind, body, bodyRelative, ut);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

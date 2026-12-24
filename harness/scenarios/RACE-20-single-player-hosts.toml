@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # THE SINGLE-PLAYER HOST OF THE RACE (multiplayer T-44, docs/dev/plans/multiplayer/
 # test-and-harness.md; design docs/dev/design-competitive-multiplayer.md 15.8).
-# LIVE-PROVEN 2026-12-23 (`2026-12-23_0649`, PASS, 50 s).
+# LIVE-PROVEN 2026-12-23 (`2026-12-23_0649`, PASS, 50 s; with both batches `2026-12-23_1834`, PASS, 74 s).
 #
 # WHAT IT PROVES. A save with no race mark, played through the three scenes a race lives in
 # (the pad, the Space Center, the Tracking Station), logs the race gate's idle line once per
@@ -79,8 +79,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=TRACKSTATION mark=False active=False",
   # In the order the lane visits them.
   "(?s)\\[Race\\] Gate: not a race save [^\\n]* scene=FLIGHT .*?\\[Race\\] Gate: not a race save [^\\n]* scene=SPACECENTER .*?\\[Race\\] Gate: not a race save [^\\n]* scene=TRACKSTATION ",
-  # Never flown: totals exact, the splits a regex until the first flight (3 / 1 and 1 / 0 predicted).
-  "(?s)BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFactsTrackingStation scene=TRACKSTATION",
+  # The funds cell needs a career and skips; the second tally holds the first.
+  "(?s)BATCH_COMPLETE v1 total=4 passed=3 failed=0 skipped=1 category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=5 passed=4 failed=0 skipped=1 category=RaceFactsTrackingStation scene=TRACKSTATION",
   # The cell read the single-player half, so the teleport itself was taken.
   "RaceFactsInGame: armed=0 uses=none",
   "RaceFactsInGame: leftover destroyed armed=0 destroyed=1 ended=0 terminated=0",

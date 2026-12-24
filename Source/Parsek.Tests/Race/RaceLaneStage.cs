@@ -1,0 +1,355 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using Parsek.TestCommands;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests.Race
+{
+    /// <summary>
+    /// A lane that joins a race whose shared folder the harness stages (multiplayer T-24, T-26), played on
+    /// the disk before it flies: the join, the host's exchange (<see cref="ParsekRaceBoot"/>,
+    /// <see cref="RaceSyncDriver"/>, the transport and the import) and the lines of the seam are the game's
+    /// own code on a copy of the committed folder. Only stock and the picture are left out.
+    /// </summary>
+    public abstract class RaceLaneStage : IDisposable
+    {
+        private const string Seam = "TestCommands";
+        private readonly string spec;
+        private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-lane-" + Guid.NewGuid().ToString("N"));
+        private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
+        private readonly List<string> log = new List<string>();
+        private RaceLink link;
+        private string save;
+        private RaceSession session;
+        private bool inFlight;
+
+        /// <param name="folder">A folder of <c>harness/fixtures/race/</c>.</param>
+        /// <param name="spec">The lane's id.</param>
+        protected RaceLaneStage(string folder, string spec)
+        {
+            this.spec = spec;
+            Reset();
+            ParsekLog.TestSinkForTesting = log.Add;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => { };
+            ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
+            RaceSites.WorldForTesting = new FakeRaceSitesWorld();
+            LayFolder(folder);
+        }
+
+        /// <summary>
+        /// The shared folder is a copy of this one from now on, as staging and <c>raceFolder op=replace</c>
+        /// make it.
+        /// </summary>
+        protected void LayFolder(string folder)
+        {
+            if (Directory.Exists(SharedPath))
+                Directory.Delete(SharedPath, true);
+            string from = Race1LaneLogTests.Repo("harness", "fixtures", "race", folder);
+            foreach (string file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            {
+                string to = Path.Combine(SharedPath, file.Substring(from.Length + 1));
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                File.Copy(file, to);
+            }
+        }
+
+        public void Dispose()
+        {
+            session?.Sync.Stop();
+            RaceSites.Reconcile(SitesState.Stock, "test");
+            RaceSites.WorldForTesting = null;
+            Reset();
+            ParsekLog.SuppressLogging = true;
+            Directory.Delete(root, true);
+        }
+
+        private static void Reset()
+        {
+            RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
+            RaceMainThreadTransport.HeldOffline = false;
+            ParsekGameModeGate.ResetForTesting();
+            RecordingPaths.SaveRootOverrideForTesting = null;
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            EffectiveState.ResetCachesForTesting();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        // ------------------------------------------------------------------ the save
+
+        private string SharedPath => Path.Combine(root, "shared");
+        private string SaveDirectory => Path.Combine(root, "saves", save);
+
+        private sealed class DiskSave : IRaceNewSave
+        {
+            internal string Directory;
+            internal Action BeforeStart;
+
+            public bool Exists => false;
+            public IRaceFolder RaceFolder => Parsek.RaceFolder.ForSave(Directory);
+
+            public bool Create(out string detail)
+            {
+                detail = null;
+                System.IO.Directory.CreateDirectory(Path.Combine(Directory, "Parsek", "Recordings"));
+                return true;
+            }
+
+            public bool Mark(RaceLink link, out string detail)
+            {
+                detail = null;
+                return true;
+            }
+
+            public bool Start(bool unscoredAccepted)
+            {
+                BeforeStart();
+                return true;
+            }
+
+            public bool Discard() => true;
+        }
+
+        /// <summary><c>RaceSetup action=join</c>.</summary>
+        /// <param name="startOver">The player to start over as, who keeps their name.</param>
+        protected void Join(string name, string saveName, string startOver = null)
+        {
+            RaceJoinView view;
+            RaceJoinPlan plan;
+            string reason;
+            RaceInstall install = RaceCreatePlanTests.Install();
+            install.UtcNow = DateTime.UtcNow;
+            Assert.True(RaceJoinView.TryRead(RaceSharedFolder.Open(SharedPath), out view, out reason), reason);
+            Assert.True(RaceJoinPlan.TryBuild(new RaceJoinRequest { DisplayName = name, StartOverPlayerId = startOver, SharedFolderPath = SharedPath, SaveName = saveName },
+                view, install, n => false, out plan, out reason), reason);
+            boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
+            link = plan.Link;
+            save = saveName;
+            var made = new DiskSave { Directory = SaveDirectory, BeforeStart = Load };
+            Assert.True(ParsekRaceSetup.Run(plan, made, RaceSharedFolder.Open(SharedPath), out reason), reason);
+            Scene(false, true);
+            ParsekLog.Info(Seam, TestCommandNewGame.FormatCompleteLine(TestCommandRaceSetup.BuildCompletePayload(plan,
+                TestCommandNewGame.BuildCompletePayload(NewGameMode.Career, NewGamePreset.Normal, saveName, "SPACECENTER", 1, 25000, 0, 0)), 11.0));
+        }
+
+        private void Load()
+        {
+            RecordingPaths.SaveRootOverrideForTesting = SaveDirectory;
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            var mark = new ConfigNode("SCENARIO");
+            RaceLinkCodec.Write(mark, link);
+            var facts = new ParsekRaceBoot.GameFacts { HasGame = true, RaceNode = mark, ActiveGameMode = true, SaveFolder = save };
+            Assert.Null(ParsekRaceBoot.RefuseStart(facts, "SPACECENTER"));
+            boot.DecideAtRequest(GameScenes.SPACECENTER, facts);
+            ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(facts), "SPACECENTER");
+        }
+
+        /// <summary>A scene of the save begins; the one before it ends.</summary>
+        /// <param name="flight">Else the Space Center.</param>
+        protected void Scene(bool flight, bool loadedSave = false)
+        {
+            if (session != null)
+            {
+                session.Sync.Stop();
+                session.Runtime.SceneExit();
+                // lastSyncRealTime counts whole seconds, and between two scenes of the game there is more than one.
+                Thread.Sleep(1000 - DateTime.UtcNow.Millisecond);
+            }
+            if (loadedSave)
+                Load();
+            inFlight = flight;
+            onMap.Clear();
+            session = RaceSession.Open(link, RaceFolder.ForSave(SaveDirectory));
+            boot.StartSync(session, save, flight, loadedSave);
+            if (!flight)
+                return;
+            session.Runtime.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+            ParsekLog.Info(RivalFlight.LogTag, "lane built flights=" + session.Runtime.Rivals.Flights.Count + " sharedSpawnBudget=True");
+        }
+
+        // ------------------------------------------------------------------ the lane's steps
+
+        protected void Mark(string label)
+        {
+            ParsekLog.Info(Seam, TestCommandMissionMark.FormatMarkMessage(label, 12.5));
+        }
+
+        /// <summary><c>RaceCommand action=offline</c> and <c>action=online</c>.</summary>
+        protected void Hold(bool offline)
+        {
+            string action = offline ? TestCommandRaceCommand.ActionOffline : TestCommandRaceCommand.ActionOnline;
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(
+                TestCommandRaceCommand.BuildHoldPayload(action, RaceMainThreadTransport.HeldOffline != offline)));
+            RaceMainThreadTransport.HeldOffline = offline;
+        }
+
+        /// <summary>The scene's exchange as far as it comes in a second, whether or not it gets anywhere.</summary>
+        protected void Step()
+        {
+            DateTime until = DateTime.UtcNow.AddSeconds(1);
+            while (DateTime.UtcNow < until)
+            {
+                session.Sync.Step();
+                Thread.Sleep(5);
+            }
+        }
+
+        /// <summary><c>RaceCommand action=sync</c>, as its applier polls it.</summary>
+        protected void Sync()
+        {
+            Assert.Null(TestCommandRaceCommand.DecideSyncStart(true, session.HasFolder, inFlight, null));
+            DateTime began = DateTime.UtcNow;
+            string lastSync;
+            do
+            {
+                Thread.Sleep(5);
+                lastSync = session.Runtime.ReadLastSync();
+                Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
+            }
+            while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
+                (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step()));
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload(lastSync,
+                session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
+        }
+
+        /// <summary><c>UiAction op=setup setupFrom=settingsSync</c>: the button of the Settings window.</summary>
+        protected void PressSyncNow()
+        {
+            Assert.Null(SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.SyncNow));
+            SettingsRaceSection.Press(session, SettingsRaceButton.SyncNow);
+        }
+
+        /// <summary><c>ListHandles kind=rivals</c>; in a flight at that date, with every flight opened that a warp there opens.</summary>
+        protected void ListRivals(double ut = 0)
+        {
+            var reading = new RivalsReading { RaceRuns = true, LaneExists = inFlight, Rivals = new List<RivalRow>(), Ghosts = new List<RivalGhostRow>() };
+            foreach (RivalStandingVerdict verdict in session.Runtime.ReadRivals())
+                reading.Rivals.Add(new RivalRow
+                {
+                    PlayerId = verdict.PlayerId,
+                    SiteSlot = verdict.Shared?.Look.SiteSlot ?? verdict.Manifest?.SiteSlot ?? -1,
+                    Look = verdict.Shared?.Look.Look ?? verdict.Manifest?.Look ?? -1,
+                    AppliedSeq = verdict.AppliedSeq,
+                    Recordings = verdict.Shared?.Recordings.Count ?? 0,
+                    FilesDone = verdict.FilesDone,
+                    FilesTotal = verdict.FilesTotal,
+                });
+            if (inFlight)
+                foreach (RivalFlight flight in session.Runtime.Rivals.Flights)
+                    if (TryPlace(flight, ut, out string body, out double altitude))
+                        reading.Ghosts.Add(new RivalGhostRow
+                        {
+                            PlayerId = flight.Header.PlayerId, RecordingId = flight.Header.RecordingId, BodyName = body, Altitude = altitude,
+                            Verdict = RivalLaneFrame.Token(RivalLaneVerdict.Play),
+                        });
+            List<KeyValuePair<string, string>> payload = TestCommandRivalsReadback.BuildPayload(reading);
+            ParsekLog.Info(Seam, string.Format("listhandles kind=rivals count={0} truncated={1}{2}",
+                TestCommandListHandles.CountFromPayload(payload, ListHandlesKind.Rivals), TestCommandListHandles.TruncatedFromPayload(payload),
+                TestCommandListHandles.ChainsLogTail(payload, ListHandlesKind.Rivals)));
+            foreach (string line in TestCommandRivalsReadback.LogLines(payload, ListHandlesKind.Rivals))
+                ParsekLog.Info(Seam, line);
+        }
+
+        protected void ListBoard()
+        {
+            List<KeyValuePair<string, string>> payload = TestCommandBoardReadback.BuildPayload(session.Runtime.Board, session.Manifest);
+            ParsekLog.Info(Seam, string.Format("listhandles kind=board count={0} truncated={1}{2}",
+                TestCommandListHandles.CountFromPayload(payload, ListHandlesKind.Board), TestCommandListHandles.TruncatedFromPayload(payload),
+                TestCommandBoardReadback.SummaryTail(payload)));
+            foreach (string line in TestCommandBoardReadback.LogLines(payload, ListHandlesKind.Board))
+                ParsekLog.Info(Seam, line);
+        }
+
+        /// <summary>The Tracking Station at that date: every rival's flight under way has its map vessel.</summary>
+        protected void Station(double ut)
+        {
+            session.Sync.Stop();
+            session.Runtime.SceneExit();
+            onMap.Clear();
+            session.Runtime.SceneReady(GameScenes.TRACKSTATION, RivalFlightFlattenTests.Body);
+            foreach (RivalFlight flight in session.Runtime.Rivals.Flights)
+                TryPlace(flight, ut, out _, out _);
+        }
+
+        private readonly HashSet<string> onMap = new HashSet<string>();
+
+        /// <summary>Where the flight's own data puts it, over the stock bodies.</summary>
+        private bool TryPlace(RivalFlight flight, double ut, out string body, out double altitude)
+        {
+            body = null;
+            altitude = double.NaN;
+            if (ut < flight.StartUT || ut > flight.EndUT)
+                return false;
+            string reason;
+            if (!flight.HasPayload)
+                Assert.True(RivalFlightLoader.TryLoadPayload(flight, session.Runtime.Rivals.PathsOf(flight), RivalFlightFlattenTests.Body,
+                    name => true, out reason), flight.RecordingId + ": " + reason);
+            int sample = -1;
+            RivalMapPlace place = RivalMapPresence.Decide(flight, ut, true, ref sample);
+            if (place.PlaceKind == RivalMapKind.Sample)
+                altitude = place.Sample.altitude;
+            else if (place.PlaceKind == RivalMapKind.Orbit)
+            {
+                RecordingOptimizer.BodyFacts facts = RecordingOptimizer.StockBodyFacts(place.BodyName);
+                Assert.True(BallisticExtrapolator.TryPropagate(place.Segment, facts.GravParameter, ut, out Vector3d at, out _));
+                altitude = at.magnitude - facts.Radius;
+            }
+            else
+                return false;
+            body = place.BodyName;
+            if (onMap.Add(flight.RecordingId))
+                ParsekLog.Info(RivalFlight.LogTag, string.Format("map vessel built player={0} rec={1} pid={2} place={3} body={4} ut={5:F1}",
+                    flight.Header.PlayerId, flight.Header.RecordingId, 1000 + onMap.Count, place.PlaceKind, body, ut));
+            return true;
+        }
+
+        // ------------------------------------------------------------------ the lane's patterns
+
+        protected string Written => string.Join("\n", log) + "\n";
+
+        protected List<string> Reds(string text)
+        {
+            return Patterns("required").Where(p => !Regex.IsMatch(text, p))
+                .Concat(Patterns("forbidden").Where(p => Regex.IsMatch(text, p))).ToList();
+        }
+
+        protected string[] Patterns(string key)
+        {
+            return SinglePlayerInertnessTests.Patterns(File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", spec + ".toml")), key);
+        }
+
+        /// <summary>Each forbidden pattern reads its own line, put before the mark where it would stand.</summary>
+        /// <param name="cases">By pattern: tag and text of the line, with the level where it is not Info, and the mark.</param>
+        protected void AssertEveryForbiddenReads(string text, params string[][] cases)
+        {
+            string[] forbidden = Patterns("forbidden");
+            Assert.Equal(forbidden.Length, cases.Length);
+            for (int i = 0; i < cases.Length; i++)
+            {
+                string mark = "MISSIONMARK label=" + cases[i][2] + " ut=";
+                Assert.Contains(mark, text);
+                Assert.DoesNotMatch(forbidden[i], text);
+                string line = "[Parsek][" + (cases[i].Length > 3 ? cases[i][3] : "INFO") + "][" + cases[i][0] + "] " + cases[i][1] + "\n";
+                Assert.Matches(forbidden[i], Regex.Replace(text, "(.*" + mark + ")", line.Replace("$", "$$") + "$1"));
+            }
+        }
+
+        /// <summary>The defect changes what was written, and the lane sees it.</summary>
+        protected void AssertRed(string text, string defect, string from, string to)
+        {
+            string broken = Regex.Replace(text, from, to);
+            Assert.True(text != broken, defect + ": '" + from + "' is not in what the lane writes");
+            Assert.True(Reds(broken).Count > 0, defect + " would pass");
+        }
+    }
+}

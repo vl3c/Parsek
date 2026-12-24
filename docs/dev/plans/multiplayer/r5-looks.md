@@ -43,8 +43,9 @@ Not built here:
   the color they read.
 - The Space Race window and its use of the colors (R4-09 to R4-10): R4 reads the colors from
   the look table this plan fills.
-- Own ghosts (the player's own recordings) keep today's look: no suit color, default grey.
-  A single-player change is out of scope.
+- Own ghosts (the player's own recordings) keep today's name and icon: default grey, "Ghost: Kerbal X".
+  Their kerbals wear the player's look in a race since 2026-12-23 (`RaceLooks.OwnGhosts`), or a kerbal
+  would change color when his ghost becomes the real one. A single-player change is out of scope.
 - No new player-facing surface. No co-op behavior.
 
 ## 2. Starts after
@@ -625,11 +626,12 @@ Lands only with R3W-26 (watching a live rival ghost).
 
 - **Settled (2026-12-23):** no sets are made. The base game has the base suit in blue
   (`default_<gender>_3`) and orange (`default_<gender>_0`), on an install without the expansions
-  too, and those are the vintage and the future look there. `RaceLookTable.ReplacementSuitFor`
+  too, and the orange one is the vintage look there and the blue one the future look (owner, 2026-12-23;
+  the other way round before). `RaceLookTable.ReplacementSuitFor`
   names them; R5-08 puts them on ghosts and R5-11 on the player's own kerbals, by `ComboId`. No file
   ships, no texture is made, nothing is added to the stock picker. Landed in R5-08's pull request.
 - **The blue one is dyed** (2026-12-23). Undyed it is clearly blue from behind and mostly white from the
-  front. `RaceLookTable.DyeOf(suit, look)` gives the player's color for the stand-in of the vintage suit
+  front. `RaceLookTable.DyeOf(suit, look)` gives the player's color for the stand-in of the future suit
   and nothing for every other suit; `RaceSuitDye.Dye` sets it as the color of the suit's material, on
   a rival's ghost right after the textures, and on own kerbals outside through
   `Patches/RaceSuitDyePatch.cs`, after stock's `KerbalEVA.SetDefaultTextures` (only while a race's
