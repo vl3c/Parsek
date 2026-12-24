@@ -29,7 +29,7 @@ top_things = [
     { thing = "game:UnityEngine.UI.Button", count = 6 },
 ]
 modules = [
-    { name = "RaceCore", headless = true, methods = 1019, reachMethods = 5, directMethods = 0, instructions = 60179, reachInstructions = 1198, directInstructions = 0, leaks = 0 },
+    { name = "RaceCore", headless = true, methods = 1020, reachMethods = 5, directMethods = 0, instructions = 60185, reachInstructions = 1198, directInstructions = 0, leaks = 0 },
     { name = "Core", headless = true, methods = 318, reachMethods = 16, directMethods = 6, instructions = 15964, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 331, reachMethods = 27, directMethods = 17, instructions = 13078, reachInstructions = 1542, directInstructions = 995 },
     { name = "Trajectory", headless = true, methods = 403, reachMethods = 63, directMethods = 50, instructions = 28015, reachInstructions = 5187, directInstructions = 2247, leaks = 80 },
@@ -44,7 +44,7 @@ modules = [
     { name = "MapRender", headless = false, methods = 853, reachMethods = 129, directMethods = 57, instructions = 35913, reachInstructions = 12054, directInstructions = 6925 },
     { name = "Rewind", headless = false, methods = 1462, reachMethods = 300, directMethods = 118, instructions = 126516, reachInstructions = 43316, directInstructions = 14391 },
     { name = "Crew", headless = false, methods = 425, reachMethods = 100, directMethods = 73, instructions = 34279, reachInstructions = 12507, directInstructions = 7250 },
-    { name = "RaceWorld", headless = false, methods = 593, reachMethods = 163, directMethods = 113, instructions = 30095, reachInstructions = 11113, directInstructions = 6865 },
+    { name = "RaceWorld", headless = false, methods = 593, reachMethods = 163, directMethods = 113, instructions = 30104, reachInstructions = 11113, directInstructions = 6865 },
     { name = "Rendering", headless = false, methods = 218, reachMethods = 52, directMethods = 32, instructions = 17441, reachInstructions = 7755, directInstructions = 3577 },
     { name = "Display", headless = false, methods = 391, reachMethods = 90, directMethods = 71, instructions = 34720, reachInstructions = 16597, directInstructions = 14652 },
     { name = "Ghost", headless = false, methods = 4898, reachMethods = 1631, directMethods = 1188, instructions = 372538, reachInstructions = 207676, directInstructions = 166578 },
