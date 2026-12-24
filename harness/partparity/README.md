@@ -57,6 +57,10 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
+| PP-58 | modded-b9aero | `pp58` (B9 Aerospace, HX, Legacy, stowed, every skin), `pp58sxt` (SXT Continued), `pp58sq` (the SXT parts built from a Squad model), `pp58ven` (Ven's Stock Revamp and the stock parts it re-models) | no |
+| PP-59 | modded-b9aero | `pp59` (PP-58's packs, deployed states), `pp59mo` (the same, live through their motion) | no |
+| PP-60 | modded-b9aero | `pp60` (PP-58's packs: plumes, RCS, glow, lamps in orbit) | no |
+| PP-61 | modded-b9aero | `pp61` (jets and propellers in air), `pp61st` (parachutes, semi and full), `pp61mo` (parachutes through their motion) | no |
 | PP-62 | modded-stations | `pp62` (HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit, Universal Storage 2, stowed, every skin) | no, never flown |
 | PP-63 | modded-stations | `pp63` (PP-62's packs, deployed states) | no, never flown |
 | PP-64 | modded-stations | `pp64` (PP-62's packs, motion) | no, never flown |
