@@ -76,7 +76,7 @@ namespace Parsek.Tests
                 Assert.Matches(Pattern(required, "loop launch timing of"), lines.Last());
 
                 GhostPlaybackLogic.LoopUnit unit = Unit(loadedUT, out Recording transfer);
-                Assert.Contains(lines, l => Regex.IsMatch(l, Pattern(required, "timing hand-over")));
+                Assert.True(lines.Any(l => Regex.IsMatch(l, Pattern(required, "timing hand-over"))), string.Join("\n", lines.Where(l => l.Contains("hand-over"))));
 
                 double first = MissionsWindowUI.ComputeNextRelaunchUT(unit, loadedUT);
                 double second = MissionsWindowUI.ComputeNextRelaunchUT(unit, first + 26.0);
@@ -121,7 +121,8 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.LoopUnit older = unit.EarlierRun.Unit;
                 double olderSecond = MissionsWindowUI.ComputeNextRelaunchUT(older, first + 26.0);
                 Assert.Contains(forbidden, p => Regex.IsMatch(Relaunch(olderSecond), p));
-                Assert.InRange(second - olderSecond, 8176.0, 8177.5);
+                Assert.InRange(second - first, 28298387.0, 28298388.0); // the older clock: 39284602 s
+                Assert.True(olderSecond > second);
             }
         }
 

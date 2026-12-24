@@ -42,6 +42,7 @@ namespace Parsek.Tests
                 {
                     Stop(w, plan.RecordedSoiExitUT, -60.0, -48.0, "Kerbin");
                     Stop(w, plan.RecordedSoiExitUT, 180.0, 192.0, "Sun");
+                    if (w == 0) Stop(w, plan.KeptLeg.Cuts.Single().StartUT - 1.0, -5.0, 11.0, "Sun"); // the clock leaves a whole turn out
                     Stop(w, plan.RecordedDepartureUT, -200.0, -188.0, "Sun"); // the engine burns from -136 to 0
                     if (w == 0) Stop(w, plan.RecordedDepartureUT, -150.0, 30.0, null);
                     Stop(w, plan.RecordedDepartureUT, 120.0, 132.0, "Sun");

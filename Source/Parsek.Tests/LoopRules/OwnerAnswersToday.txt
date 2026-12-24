@@ -4,14 +4,14 @@
 #              here only when its next launch leaves no room for one (step 7)
 # LeavingEdge  plan-one-launch-planner.md step 5.1: seconds a ship waits at the edge of the planet it leaves
 # EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one
-burn-round-the-sun loop duna-park-recorded: LeavingEdge=4960 EveryWindow=2
-burn-round-the-sun loop kerbin-duna-burn-round-the-sun: LeavingEdge=9921 EveryWindow=4
+burn-round-the-sun loop duna-park-recorded: LeavingEdge=16946
+burn-round-the-sun loop kerbin-duna-burn-round-the-sun: LeavingEdge=15197 EveryWindow=2
 burn-round-the-sun loop kerbin-ground-jool-station-eeloo-station: LeavingEdge=21078
-burn-round-the-sun loop kerbin-jool-burn-round-the-sun: LeavingEdge=18424 EveryWindow=10
+burn-round-the-sun loop kerbin-jool-burn-round-the-sun: LeavingEdge=20563 EveryWindow=7
 burn-round-the-sun loop kerbin-return-recorded: EveryWindow=4
 burn-round-the-sun loop kerbin-sarnus-burn-round-the-sun: LeavingEdge=20744 EveryWindow=13
 burn-round-the-sun loop moho-orbit-recorded: LeavingEdge=19629
-burn-round-the-sun loop moho2-landing-stock: LeavingEdge=20586 EveryWindow=18
+burn-round-the-sun loop moho2-landing-stock: LeavingEdge=18178 EveryWindow=3
 burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: LeavingEdge=21078
 fits-no-rule loop duna-one-recorded: LeavingEdge=21171
 fits-no-rule loop duna3-landing-stock: LeavingEdge=4960 EveryWindow=2

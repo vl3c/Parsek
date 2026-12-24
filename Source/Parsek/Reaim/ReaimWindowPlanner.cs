@@ -108,12 +108,16 @@ namespace Parsek.Reaim
         /// (about their shared parent) and the recorded transfer. Pure. Returns Valid=false when any
         /// input is degenerate (non-positive period/tof, no relative drift, NaN), so the caller keeps
         /// the faithful path.
+        /// <para><paramref name="stayCutSeconds"/> (default 0, no change): time left out between the launch
+        /// planet's edge and the departure (<see cref="KeptFirstLeg.Cuts"/>). The windows move with it
+        /// (<see cref="WindowOffsetSeconds"/>). <paramref name="playedSpanSeconds"/>: how long one run plays, when
+        /// that is less than the recorded span; NaN reads the span.</para>
         /// </summary>
         internal static ReaimWindowSchedule Plan(
             double originPeriodSeconds, double targetPeriodSeconds,
             double recordedDepartureUT, double recordedTofSeconds,
             double spanStartUT, double spanEndUT,
-            double referenceUT)
+            double referenceUT, double stayCutSeconds = 0.0, double playedSpanSeconds = double.NaN)
         {
             if (originPeriodSeconds <= 0.0 || targetPeriodSeconds <= 0.0
                 || double.IsNaN(originPeriodSeconds) || double.IsNaN(targetPeriodSeconds))
@@ -130,18 +134,22 @@ namespace Parsek.Reaim
 
             // Windows are congruent to the recorded departure: RecordedDepartureUT + k*synodic. Pick
             // the first at/after the reference UT (already floored to the first-play end by the caller).
-            double d0 = recordedDepartureUT;
-            if (referenceUT > recordedDepartureUT)
+            // A stay with time left out moves them all by one offset.
+            double congruentUT = stayCutSeconds > 0.0
+                ? recordedDepartureUT + WindowOffsetSeconds(originPeriodSeconds, targetPeriodSeconds, stayCutSeconds)
+                : recordedDepartureUT;
+            double d0 = congruentUT;
+            if (referenceUT > congruentUT)
             {
-                double k = Math.Ceiling((referenceUT - recordedDepartureUT) / synodic);
+                double k = Math.Ceiling((referenceUT - congruentUT) / synodic);
                 if (k < 0.0)
                     k = 0.0;
-                d0 = recordedDepartureUT + k * synodic;
+                d0 = congruentUT + k * synodic;
             }
             if (d0 < referenceUT) // floating-point guard: never schedule before the reference
                 d0 += synodic;
 
-            double spanDuration = spanEndUT - spanStartUT;
+            double spanDuration = playedSpanSeconds > 0.0 ? playedSpanSeconds : spanEndUT - spanStartUT;
             if (spanDuration < 0.0 || double.IsNaN(spanDuration))
                 spanDuration = 0.0;
             // Cadence = the smallest synodic MULTIPLE >= span, so every relaunch lands on a real
@@ -169,6 +177,24 @@ namespace Parsek.Reaim
                 CadenceSeconds = cadence,
                 Prograde = true // launch + target both orbit the parent prograde => short-way prograde transfer
             };
+        }
+
+        /// <summary>
+        /// How far the windows of a flight move when <paramref name="stayCutSeconds"/> are left out of its drift
+        /// between the launch planet's edge and the burn the windows are counted from, seconds in [0, synodic).
+        /// The ship keeps its recorded place against the launch planet as it leaves, so at the burn that planet
+        /// has gone on by the time left out less than in the recording. The burn is flown where the target makes
+        /// up for it: x later, x being the time in which the target falls behind the launch planet by
+        /// <c>-360 * cut / Porigin</c> degrees. Pure.
+        /// </summary>
+        internal static double WindowOffsetSeconds(
+            double originPeriodSeconds, double targetPeriodSeconds, double stayCutSeconds)
+        {
+            double perSecond = 1.0 / targetPeriodSeconds - 1.0 / originPeriodSeconds;
+            double turns = stayCutSeconds / originPeriodSeconds;
+            turns -= Math.Floor(turns);
+            double offset = turns / perSecond;
+            return offset < 0.0 ? offset + Math.Abs(1.0 / perSecond) : offset;
         }
 
         /// <summary>Result of <see cref="PadAlignLaunch"/>: the launch-pad-aligned phase anchor, the
