@@ -31,6 +31,20 @@ namespace Parsek.Tests.LoopRules
             },
         };
 
+        /// <summary>A loop that starts at Station A's undock: the player took that station's own row out of it.</summary>
+        private static MatrixRow FromStation(string situation, string fixture, string stationHead) => new MatrixRow
+        {
+            Situation = situation, Mode = Loop, Name = fixture + " from Station A",
+            Load = w =>
+            {
+                LoopFlight f = LoopFlight.Fixture(w, fixture);
+                MissionVesselRow station = MissionVesselRowBuilder.Build(
+                    MissionCompositionBuilder.Build(MissionStructureBuilder.Build(f.Tree)))
+                    .Single(r => r.OwnerHeadId.StartsWith(stationHead, StringComparison.Ordinal));
+                return f.Loop(m => MissionVesselRowBuilder.ApplyVesselInclusion(station, false, m.ExcludedIntervalKeys));
+            },
+        };
+
         private static readonly MatrixRow[] Rows =
         {
             Row(Situations.GroundToStation, Loop, "depot-route-recorded").Gap(S2, Dock(31800)),
@@ -49,6 +63,9 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Route, "rover-relay-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "rover-relay-c-recorded").Meets(),
             Row(Situations.StationToStation, Route, "station-direct-recorded").Meets(),
+            FromStation(Situations.StationToStation, "station-direct-recorded", "e6c11e6c").Meets(),
+            FromStation(Situations.StationToStation, "station-phasing-recorded", "4c24a4fd").Meets(),
+            FromStation(Situations.NextStation, "station-trio-recorded", "677db2f6").Gap(LoopStations, Dock(1.4e6), Jump(1.4e6)),
             Row(Situations.StationToStation, Route, "station-phasing-recorded").Meets(),
             Row(Situations.StationToStation, Route, "bdock-origin-redock-recorded").Meets(),
             Row(Situations.StationToStation, Route, "bdock-redock-transfer-recorded").Meets(),

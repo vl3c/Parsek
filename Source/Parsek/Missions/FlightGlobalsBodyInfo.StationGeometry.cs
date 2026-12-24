@@ -161,6 +161,7 @@ namespace Parsek
                 VesselName = v.vesselName,
                 OnSurface = MissionPeriodicity.IsSurfaceAnchorSituation(v.LandedOrSplashed, v.situation),
                 Packed = v.packed,
+                ReadUT = Planetarium.GetUniversalTime(),
             };
             ReadOrbitInto(v.orbit, ref live);
             return live;

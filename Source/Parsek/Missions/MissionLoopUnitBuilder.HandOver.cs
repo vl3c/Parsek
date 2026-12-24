@@ -49,19 +49,29 @@ namespace Parsek
                     return Build(timing.AsTrial(), out built, out _);
             }
 
+            // Which of the builds below is the last one is known only here, so a loop's chain of launches is
+            // announced here: one counted from another start would take the kept launches of the last one's place.
+            bool Settled(in GhostPlaybackLogic.LoopUnit last)
+            {
+                last.RelaunchSchedule?.AnnounceLoopChain(mission.Id);
+                return true;
+            }
+
             if (!Build(default, out unit, out memberArray))
                 return false;
             double fromUT = mission.LoopTrueWindowsFromUT;
             if (!RanBefore(mission, unit, fromUT) || !TimingRulesMatter(unit)
-                || (mission.HasEarlierClock && IsClock(unit, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT))
-                || !BuildUnseen(UnitTiming.Earlier(), out GhostPlaybackLogic.LoopUnit earlier))
-                return true;
+                || (mission.HasEarlierClock && IsClock(unit, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)))
+                return Settled(unit);
+            if (!BuildUnseen(UnitTiming.Earlier(), out GhostPlaybackLogic.LoopUnit earlier))
+                // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
+                return (!IsTimedByItsStations(unit) || Build(default, out unit, out memberArray)) && Settled(unit);
             if (mission.HasEarlierClock && !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)
                 && (!BuildUnseen(UnitTiming.Earlier(reserve: true), out earlier)
                     || !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)))
-                return true;
+                return Settled(unit);
             if (FliesAlike(unit, earlier))
-                return true;
+                return Settled(unit);
 
             bool underWay = GhostPlaybackLogic.TryGetRunUnderWay(
                 earlier, fromUT, out double lastLaunchUT, out double untilUT);
@@ -95,10 +105,19 @@ namespace Parsek
                     $"earlierAnchor={earlier.PhaseAnchorUT.ToString("F1", ic)} " +
                     $"earlierParking={earlier.ReaimPlan?.DepartedFromHeliocentricPark ?? false}");
             }
+            // The run under way is worked out again at every build: its launches are kept as a loop's always were.
+            if (earlier.RelaunchSchedule?.IsStationLocked == true)
+                StationLaunchCommitment.Publish(
+                    LaunchesKeyOf(mission, true), earlier.RelaunchSchedule.MinSpacingSeconds,
+                    earlier.RelaunchSchedule.ResolvedStationLaunches);
             return Build(
                 UnitTiming.From(launchesFromUT, new GhostPlaybackLogic.EarlierLoopRun(earlier, untilUT, launchesFromUT)),
-                out unit, out memberArray);
+                out unit, out memberArray) && Settled(unit);
         }
+
+        // The two clocks of a loop keep their launches apart (StationLaunchCommitment).
+        private static string LaunchesKeyOf(Mission mission, bool earlierRules)
+            => earlierRules ? mission.Id + "|earlier" : mission.Id;
 
         /// <summary>Test-only: every unit keeps the pad snap's whole-day windows and turns nothing in place,
         /// as a unit with no room for the true windows does (<see cref="TryFlyTrueWindows"/>).</summary>
@@ -121,10 +140,14 @@ namespace Parsek
                 && !(fromUT <= mission.LoopAnchorUT);
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
-        /// flight between planets, and one that turns to a planet's moon. Every other unit keeps the one clock it
-        /// has always had. Pure.</summary>
+        /// flight between planets, one that turns to a planet's moon, and a loop its stations time. Every other
+        /// unit keeps the one clock it has always had. Pure.</summary>
         private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.ReaimPlan.HasValue || TurnsToMoon(unit);
+            => unit.ReaimPlan.HasValue || TurnsToMoon(unit) || IsTimedByItsStations(unit);
+
+        // Its launches are not evenly spaced, so one equal launch and spacing never makes it another clock's equal.
+        private static bool IsTimedByItsStations(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.RelaunchSchedule?.IsLoopChain == true;
 
         private static bool TurnsToMoon(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule?.LadderGrid is MoonTurn;
@@ -138,6 +161,7 @@ namespace Parsek
         private static bool FliesAlike(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
             => IsClock(unit, earlier.CadenceSeconds, earlier.PhaseAnchorUT)
                 && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && !TurnsToMoon(unit)
+                && !IsTimedByItsStations(unit)
                 && unit.ReaimPlan?.KeptLeg == null
                 && unit.LaunchHoldEngaged == earlier.LaunchHoldEngaged
                 && unit.HasDescentTrigger == earlier.HasDescentTrigger

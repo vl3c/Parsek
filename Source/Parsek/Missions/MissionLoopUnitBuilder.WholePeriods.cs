@@ -83,7 +83,7 @@ namespace Parsek
                     extraction.Constraints, extraction.Support, extraction.UT0, request.ReferenceUT,
                     bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                     extraction.LaunchBodyName, request.RotationMode, knobInput,
-                    StationLaunchCommitment.For(mission.Id, minSpacing), loneStation,
+                    StationLaunchCommitment.For(LaunchesKeyOf(mission, request.Settings.FollowsEarlierRules), minSpacing), loneStation,
                     stayCuts: stayCuts))
             {
                 if (sched.IsStationLocked && request.Settings.AnnouncesLaunches)

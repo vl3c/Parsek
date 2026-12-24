@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    // A looped mission from one orbiting station to another: which of them are timed by their stations,
+    // and their launches (StationLadder.TryBuildLoopSchedule; docs/dev/route-and-loop-rules.md, 3 and 4).
+    internal static partial class MissionLoopUnitBuilder
+    {
+        /// <summary>Whether an interval nobody set (10 s, or Auto's 30 s: shorter than any flight) asks for
+        /// copies side by side like one the player set. It does not (the planner's choice, the owner may
+        /// change it): such a loop flies one ship after the other, timed by its stations.</summary>
+        internal static readonly bool UntouchedIntervalAsksForCopies = false;
+
+        /// <summary>True when <paramref name="mission"/>, repeated every
+        /// <paramref name="overlapCadenceSeconds"/>, flies copies of itself side by side. Pure.</summary>
+        internal static bool CopiesOverlap(
+            Mission mission, double overlapCadenceSeconds, double spanSeconds, bool untouchedAsks)
+        {
+            bool untouched = mission.LoopTimeUnit == LoopTimeUnit.Auto
+                || (mission.LoopTimeUnit == LoopTimeUnit.Sec
+                    && mission.LoopIntervalSeconds == LoopTiming.UntouchedLoopIntervalSentinel);
+            return overlapCadenceSeconds < spanSeconds && (untouchedAsks || !untouched);
+        }
+
+        /// <summary>
+        /// The stations a loop's launches wait for: <paramref name="read"/> when the flight leaves a
+        /// station in orbit and docks with a second one, else null with <paramref name="refusal"/>
+        /// (null for a flight that is no such trip). A loop asked for more often than its flight is long
+        /// flies copies side by side, and launches that wait for the start station cannot overlap: it
+        /// keeps its copies. Pure.
+        /// </summary>
+        internal static MissionTrip LoopTripOf(MissionTrip read, bool copiesOverlap, out string refusal)
+        {
+            refusal = null;
+            if (read == null || !read.StartFocus.IsSet || !read.DestinationFocus.IsSet)
+                return null;
+            refusal = read.Problem != null ? LaunchRefusals.TripNotRead
+                : copiesOverlap ? LaunchRefusals.CopiesOverlap : null;
+            return refusal == null ? read : null;
+        }
+
+        /// <summary>
+        /// True when the reading of a loop's destination times it: the station is the one thing the
+        /// flight waits for (a landing or a moon on the way needs more than two stations in place) and it
+        /// was read, matching or not (one that does not match cancels the loop). Pure.
+        /// </summary>
+        internal static bool TimesByDestination(in ConstraintExtraction focused, in StationLockResult destination)
+        {
+            if (focused.Support != Support.Supported || !focused.RendezvousFocusApplied
+                || (destination.State != StationLockState.Locked && destination.State != StationLockState.NotMatched))
+                return false;
+            for (int i = 0; i < (focused.Constraints?.Count ?? 0); i++)
+                if (focused.Constraints[i].Kind != ConstraintKind.VesselOrbital)
+                    return false;
+            return true;
+        }
+
+        /// <summary>
+        /// The launches of a loop between two orbiting stations: it leaves the real start station,
+        /// waits docked there in whole laps until the destination is where it was, and never circles.
+        /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>).
+        /// Counted from the loop's own switch-on. Refused when the two never line up or too rarely, and
+        /// when the start station is gone or moved: the destination alone then times it. Every refusal is
+        /// logged with its reason.
+        /// </summary>
+        private static string TimeLoopByBothStations(in LaunchPlanRequest request, LaunchPlan launch)
+        {
+            Mission mission = request.Mission;
+            var ic = CultureInfo.InvariantCulture;
+            string refusal = LaunchRefusals.StationsNotTimed;
+            ConstraintExtraction stations = request.Extraction;
+            stations.Constraints = stations.Constraints != null ? new List<PhaseConstraint>(stations.Constraints) : null;
+            if (StationLadder.TryApplyLadderRoles(ref stations, request.OriginLock, out string reason))
+            {
+                double cadence = request.CadenceSeconds, buildUT = BuildClockUT(request);
+                string wayOn = ReadWayOn(
+                    request, ref stations, out StationLockResult nextLock, out StationLadderStay stay, out StationLadderCoast coastOn);
+                MissionRelaunchSchedule sched = StationLadder.TryBuildLoopSchedule(
+                    stations.Constraints, stations.UT0, request.ReferenceUT, cadence, mission.Id, out reason,
+                    stay, coastOn, committedLaunches: StationLaunchCommitment.For(mission.Id, cadence, stations.UT0), buildUT: buildUT);
+                if (sched != null)
+                {
+                    launch.PhaseLocked = true;
+                    launch.RelaunchSchedule = sched;
+                    launch.LaterDockLock = nextLock;
+                    launch.PhaseAnchorUT = sched.FirstLaunchUT;
+                    launch.CadenceSeconds = Math.Max(cadence, sched.MinIntervalSeconds);
+                    launch.OverlapCadenceSeconds = launch.CadenceSeconds;
+                    if (!SuppressLogging)
+                        ParsekLog.InfoRateLimited("Mission", "station-loop-applied|" + mission.Id,
+                            $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} loops between its stations: " +
+                            $"start={request.OriginLock.Candidate.StationPid.ToString(ic)} " +
+                            $"destination={request.StationLock.Candidate.StationPid.ToString(ic)} " +
+                            $"firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
+                            $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={launch.CadenceSeconds.ToString("F2", ic)}s " +
+                            $"kept={sched.CommittedLaunchesKept.ToString(ic)}" + (wayOn != null ? " next=" + wayOn : ""), 60.0);
+                    return null;
+                }
+                refusal = reason != null && reason.StartsWith(StationLadder.LoopNeverLinesUp, StringComparison.Ordinal)
+                    ? LaunchRefusals.StationsNeverLineUp : LaunchRefusals.NoSchedule;
+            }
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Mission", "station-loop-skip|" + mission.Id + "|" + refusal,
+                    $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} loops by its destination alone: {reason}",
+                    60.0);
+            return refusal;
+        }
+
+        /// <summary>
+        /// The leg of a loop on from its destination to a third station: that station, read live and put
+        /// into the ladder set, and where the ship can wait for it (docked at the destination, and on the
+        /// coast after). A station that is gone or moved is met by no wait, and new launches fly on as
+        /// recorded. Everything is left unset when its dock cannot be told, when the ship calls anywhere on its way there, and when it goes back
+        /// to the start station: a wait would then take that one off its place. The answer is the log's
+        /// words, null for a flight that ends at its destination.
+        /// </summary>
+        private static string ReadWayOn(
+            in LaunchPlanRequest request, ref ConstraintExtraction stations,
+            out StationLockResult nextLock, out StationLadderStay stay, out StationLadderCoast coastOn)
+        {
+            nextLock = default;
+            stay = default;
+            coastOn = null;
+            MissionTrip trip = request.Trip;
+            StationLockFocus next = StationNextLock.FocusFor(request.Mission, trip);
+            if (!next.IsSet)
+                return null;
+            string words = next.StationPid.ToString(CultureInfo.InvariantCulture) + " ";
+            if (!WaitsForNext(trip))
+                return words + "as recorded: another stop on the way or a way back";
+            StationLockResult reading = StationNextLock.Read(
+                next, request.Tree, MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
+                request.Committed, request.Bodies as IStationGeometrySource);
+            StationLockMemo.Remember(StationNextLock.MemoKey(request.Mission.Id), reading);
+            bool inPlace = reading.LiveRead && reading.Match.Class == StationOrbitClass.Match;
+            words += inPlace ? "in place" : reading.LiveRead ? reading.Match.Class.ToString() : reading.State + " (" + reading.Reason + ")";
+            // Its dock cannot be told from the recording: no later reading can change that.
+            if (!reading.HaveCandidate || !request.StationLock.HaveMeeting)
+                return words + " as recorded";
+            // Gone or moved, no wait brings it, so new launches fly on as recorded; the places to wait
+            // stay, because a run under way keeps the waits it left with.
+            StationLadder.AppendNextConstraint(ref stations, reading, next);
+            nextLock = reading;
+            string noStay = ReadWaitAtDestination(request, out stay);
+            coastOn = ReadCoastBack(
+                request.Committed, request.MemberIndices, request.Tree, reading, request.StationLock.Meeting,
+                request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast);
+            return words + (inPlace ? "" : " as recorded") + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
+                $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]";
+        }
+
+        /// <summary>Whether a wait on the way to the third station of <paramref name="trip"/> moves no
+        /// other place the run is timed for: it flies there straight from the destination and never goes
+        /// back to the start station. Pure.</summary>
+        internal static bool WaitsForNext(MissionTrip trip)
+            => trip.NextStationIndex == trip.DestinationIndex + 1 && double.IsNaN(trip.ReturnDockUT);
+
+        // Where the docked pair flew on rails between the ship's dock at its destination and its undock.
+        // A ship that undocked and docked there again waited in two pieces: none is told.
+        private static string ReadWaitAtDestination(in LaunchPlanRequest request, out StationLadderStay stay)
+        {
+            stay = default;
+            MissionTripStop stop = request.Trip.Stops[request.Trip.DestinationIndex];
+            Recording docked = request.StationLock.HaveDock ? request.StationLock.Dock.DockedStack : null;
+            if (docked == null || stop.Docks > 1)
+                return docked == null ? "no docked recording" : "docked more than once";
+            string reason = DockedOrbitReader.Read(
+                DockedOrbitReader.PiecesOf(request.Tree.Recordings, docked), stop.DockUT, stop.UndockUT,
+                request.StationLock.Meeting.BodyName, request.Bodies.GravParameter, out DockedOrbit orbit);
+            if (reason != null || double.IsNaN(orbit.LapSeconds))
+                return reason ?? DockedOrbitReader.NoOrbitData;
+            stay = new StationLadderStay
+            {
+                StationPid = request.StationLock.Candidate.StationPid,
+                StartUT = orbit.StartUT, EndUT = orbit.EndUT, LapSeconds = orbit.LapSeconds, SpanSeconds = request.Span,
+            };
+            if (stay.RecordedLaps == 0)
+                stay.HoldUT = orbit.HoldUT;
+            return null;
+        }
+    }
+}

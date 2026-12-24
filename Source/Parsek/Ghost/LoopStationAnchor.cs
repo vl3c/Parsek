@@ -155,9 +155,9 @@ namespace Parsek
 
         /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
         internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
-        /// <summary>Members that descend from the dock (the merged ship + station and everything
-        /// after it): left undrawn while the live station exists (owner decision Q4). On a supply
-        /// route only the docked stretch: its ship is drawn again once it undocks.</summary>
+        /// <summary>The members after the dock left undrawn while the live station exists: the docked
+        /// pair and the pieces that are the station. The ship is drawn again once it undocks
+        /// (<c>StationApproachPlanBuilder.CollectAfterDockMembers</c>).</summary>
         internal int[] HiddenAfterDockMembers = Array.Empty<int>();
 
         internal bool IsHiddenAfterDock(int committedIndex)

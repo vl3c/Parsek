@@ -133,6 +133,9 @@ namespace Parsek
         /// <summary>The station the launch is timed to and the first dock with it.</summary>
         internal StationLockFocus DestinationFocus => FocusOfStop(DestinationIndex);
 
+        /// <summary>The third station the ship flies on to and the first dock with it.</summary>
+        internal StationLockFocus NextFocus => FocusOfStop(NextStationIndex);
+
         /// <summary>The start station again at the return dock; unset when the trip has none.</summary>
         internal StationLockFocus ReturnFocus => StartFocus.IsSet
             ? FocusOf(StartStationPid, StartStationGuid, ReturnDockUT) : StationLockFocus.None;

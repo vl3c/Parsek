@@ -104,7 +104,7 @@ is theirs.
 | P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24 (PR 3613), eight route lanes green |
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
-| 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | NEXT |
+| 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | BUILT 2026-12-24, no lane flown yet (todo LOOPS-FOLLOW-STATIONS); a loop already running at the update finishes its run first. Chosen, the owner may change them: an interval nobody set asks for no ships side by side, so the stations time it (`UntouchedIntervalAsksForCopies = false`); past one Kerbin year between launches Station B alone is timed (`StationLadder.LoopLongestWaitSeconds`); a turned flight may stand up to 15 km from a station on a stretched orbit at the dock (LSD-2, as LSD-19 for routes). Open: a loop with Station A's own row left in; a loop from the ground over A to B |
 | 2c | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`, row `turned-to-moon`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | untilted moons BUILT 2026-12-24 (PR 3631); tilted moons NEXT |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route from a moon takes the loops' rule, which still refuses a stop at the end |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
@@ -250,7 +250,7 @@ Lanes, each after the step it proves:
 - T5.14: GUI-26 and V18M. T5.15: a live claw route, `ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
   `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`.
 - Row S2: a controlled child, the re-fly half of a later piece, Moho, the parking path. Row S11: what
-  is proven only in a model. LSD-1 and LSD-13 get new numbers when loops turn their ground launch.
+  is proven only in a model. LSD-1, LSD-2 and LSD-13 have new numbers since loops turn their ground launch, not flown yet.
 - T2.0c: read one old reject reason in LSD-5's archived log (low).
 - Read again before T5.7 and T5.10: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
   `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND`, `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,
@@ -289,8 +289,9 @@ not be read. Nothing is saved.
   station is the next station, and a later dock at the start station is the return dock. These are
   the route's own rules.
 
-State: built. The stations of a trip time the launches of supply routes; a loop's are only written to
-the `Mission trip:` log line until step 2b widens `TripTiming.UsesTripStations`, the one gate.
+State: built. The stations of a trip time the launches of supply routes and, since step 2b, of loops
+that go from one orbiting station to another (`LaunchSettings.UsesTripStations`).
+`TripTiming.KnowsItsStations` says which mission brings a trip of its own beside the one read.
 
 - The build reads the trip once, near its top, and hands it to everything that needs a station: the
   destination lock, the start station's reading, the return dock, the next station, the departure

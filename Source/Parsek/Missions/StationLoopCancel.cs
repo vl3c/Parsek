@@ -388,8 +388,13 @@ namespace Parsek
         /// cancelled logs (rate-limited per class) and refreshes the standing reason, without a
         /// message. An unchanged reading allocates nothing.
         /// </summary>
-        internal static bool Observe(Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
+        internal static bool Observe(
+            Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed, bool isTrial = false)
         {
+            // Worked out only to be read: it may look at another station than the build that is flown.
+            if (isTrial && mission != null && AppliesTo(mission))
+                return result.State != StationLockState.NotEvaluated && result.HaveCandidate
+                    && !IsGroundMeeting(result.Candidate) && IsCancelled(result);
             if (mission == null || string.IsNullOrEmpty(mission.Id)
                 || result.State == StationLockState.NotEvaluated)
                 return false;

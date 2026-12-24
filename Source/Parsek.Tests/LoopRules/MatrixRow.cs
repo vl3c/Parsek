@@ -184,6 +184,8 @@ namespace Parsek.Tests.LoopRules
         // Back at the station it started from, the ship is drawn beside where that station's phase at the undock puts it, but
         // the undock itself had changed the station's orbit.
         internal const string Return = "ROUTE-RETURN-TO-START-STATION-OLD-PHASE";
+        // A flight that is in space before it meets Station A, and one that goes on from a Station B timed alone.
+        internal const string LoopStations = "LOOPS-FOLLOW-STATIONS";
         // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
         internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";
         // Both timed parts of the launch are the first station's; the second one is never waited for.
