@@ -1227,6 +1227,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 ## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby entered Ike's SOI and lost its first attempt [OPEN: one or two more green flights]
 
 - Re-aimed to 10,000 km on 2026-12-13 and green on attempt 1 (`2026-12-13_1116`), one reading so far (archive read 2026-12-24). Not a Parsek defect. Left: one or two more flights of B7 (about 14 minutes), then archive.
+
+---
+
 ## MP-HOST-FILTERED-SKIP: a neutral skip reason for an entry its host leaves out, `HostFiltered` [BUILT 2026-12-22, branch `mp/r3w-01-host-filtered-skip`; multiplayer R3W-01; no player-visible change, no host sets it until R3W-09]
 
 `GhostPlaybackSkipReason.HostFiltered = 20` (token `host-filtered`): the engine counts the skip and
@@ -3768,13 +3771,6 @@ levels and maps the verdict. Nothing changes on Windows; a space, a dot and non-
 still pass. Tests: `SafeFileIdTests` (each verdict, all 41 chars, the set exact over every char,
 `:` refused on any host, the produced shapes, culture independence, and every recording and
 rewind-point id in the committed fixtures accepted); `RecordingPathsLoggingTests` pins `:`.
-
----
-
-## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby entered Ike's SOI and lost its first attempt [OPEN: two or three more nightly results]
-
-
-Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 

@@ -31,9 +31,8 @@
 # The last four pins (split rule version 4 sweeps, one pinned again on 2026-12-22 at 11 s on
 # a GitHub hosted runner) went the same day: the encounter test and the snapshot copies
 # got cheaper (todo SPLIT-RULE-V4-ENCOUNTER-COST).
-# The multiplayer line's two sweeps of every committed trajectory file stay pinned: each
-# decodes the whole corpus itself on purpose, so FixtureCorpus cannot share the work.
-Parsek.Tests.RecordingTrajectoryPayloadTests.Decode_EveryCommittedFixture_EqualsRead_CoveringHealRebuildAndDrop	26.24
+# The multiplayer line's sweep of every committed trajectory file against its manifest stays
+# pinned: it decodes the whole corpus itself on purpose, so FixtureCorpus cannot share the work.
 Parsek.Tests.TrajectoryCodecFixtureIdentityTests.EveryCommittedTrajectoryFixture_DecodesAsTheManifestPins	14.72
 # 2026-12-24: a flight past Eve to Moho is searched over 20 years of launches for each of its rows.
 Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-kerbin-past-eve-moho", host: "pad-runway-pair", route: False)	19.5

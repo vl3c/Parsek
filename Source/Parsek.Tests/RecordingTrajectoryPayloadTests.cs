@@ -68,29 +68,54 @@ namespace Parsek.Tests
                 AssertDecodeEqualsRead(path);
         }
 
+        private const int SweepParts = 6;
+
+        // In parts: one walk of the whole corpus is over the time one test may take.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
+        [InlineData(5)]
+        public void Decode_EveryCommittedFixture_EqualsRead(int part)
+        {
+            string[] paths = CommittedFixturePaths();
+            int decoded = 0;
+            for (int i = part; i < paths.Length; i += SweepParts)
+                if (AssertDecodeEqualsRead(paths[i]) != null)
+                    decoded++;
+            Assert.True(decoded > 500 / SweepParts, "decoded " + decoded);
+        }
+
+        // Non-vacuity of the sweep above: the corpus reaches each branch of the decode. The dropped
+        // points are pinned by the synthetic cells below.
         [Fact]
-        public void Decode_EveryCommittedFixture_EqualsRead_CoveringHealRebuildAndDrop()
+        public void TheCommittedFixtures_CoverHealSectionAndFlatPaths()
+        {
+            bool healed = false, sectionAuthoritative = false, flat = false;
+            foreach (string path in CommittedFixturePaths())
+            {
+                if (healed && sectionAuthoritative && flat)
+                    break;
+                if (!RecordingSidecarStore.TryProbeTrajectorySidecar(path, out TrajectorySidecarProbe probe) || !probe.Supported)
+                    continue;
+                var payload = new RecordingTrajectoryPayload();
+                TrajectorySidecarBinary.Decode(path, probe, payload);
+                healed |= payload.Stats.HealedFlatFallback;
+                sectionAuthoritative |= payload.SectionAuthoritative;
+                flat |= !payload.SectionAuthoritative;
+            }
+            Assert.True(healed, "no committed fixture runs the read-path heal");
+            Assert.True(sectionAuthoritative, "no committed fixture is section-authoritative");
+            Assert.True(flat, "no committed fixture reads the flat path");
+        }
+
+        private static string[] CommittedFixturePaths()
         {
             string root = SyntheticRecordingTests.ResolveProjectRoot();
-            int healed = 0, sectionAuthoritative = 0, dropped = 0, decoded = 0;
-            foreach (string rel in TrajectoryCodecFixtureIdentityTests.EnumerateFixtures(root))
-            {
-                string path = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
-                RecordingTrajectoryPayload payload = AssertDecodeEqualsRead(path);
-                if (payload == null)
-                    continue;
-                decoded++;
-                if (payload.Stats.HealedFlatFallback) healed++;
-                if (payload.SectionAuthoritative) sectionAuthoritative++;
-                if (payload.Stats.DroppedNonMonotonicPoints > 0) dropped++;
-            }
-
-            // Non-vacuity: the walk reaches each branch of the decode.
-            Assert.True(decoded > 500, "decoded " + decoded);
-            Assert.True(healed > 0, "no committed fixture runs the read-path heal");
-            Assert.True(sectionAuthoritative > 0, "no committed fixture is section-authoritative");
-            Assert.True(decoded - sectionAuthoritative > 0, "no committed fixture reads the flat path");
-            // dropped may be 0: the drop is pinned by the synthetic cells below.
+            return TrajectoryCodecFixtureIdentityTests.EnumerateFixtures(root)
+                .Select(rel => Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar))).ToArray();
         }
 
         // Returns null for a fixture the cold load does not decode (probe failed / unsupported).
