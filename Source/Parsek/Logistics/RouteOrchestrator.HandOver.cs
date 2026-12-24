@@ -26,19 +26,28 @@ namespace Parsek.Logistics
         /// to the first UT a new launch may stand at and the cursors restart there, so no window of the
         /// earlier clock is delivered again and none of the new clock is lost. True when the route moved,
         /// and then its unit must be resolved again; false while the earlier run is in the air or still
-        /// owes a window.
+        /// owes a window. A route that stood still (<see cref="Route.CursorSeedPending"/>) owes its newest
+        /// dock alone, so with one passed on today's clock the earlier clock owes nothing and the request
+        /// moves on.
         /// </summary>
         internal static bool SettleHandOver(Route route, in GhostPlaybackLogic.LoopUnit unit, double currentUT)
         {
             GhostPlaybackLogic.EarlierLoopRun earlier = unit.EarlierRun;
-            if (earlier == null || currentUT < earlier.UntilUT
-                || NextOwedWindow(route, earlier.Unit, earlier.UntilUT, out _))
+            if (earlier == null || currentUT < earlier.UntilUT)
+                return false;
+            bool stoodStill = route.CursorSeedPending && !IsLoopCycleUnderWay(route)
+                && NewestPassedCycleDockIndex(route, unit, currentUT, out _) >= 0;
+            if (!stoodStill && NextOwedWindow(route, earlier.Unit, earlier.UntilUT, out _))
                 return false;
             long observed = route.LastObservedLoopCycleIndex;
             double anchorUT = route.LoopAnchorUT;
             RestartLoopObservation(route, earlier.LaunchesFromUT);
             // The restart counts the new clock from its first launch: no change of basis is left to re-baseline.
             route.ReaimWindowBasisEngaged = RouteLoopClock.DeriveWindowBasis(unit) == RouteWindowBasis.ReaimWindows;
+            // The interval timed the earlier clock until now (RouteCadence.ApplyMultiplier).
+            route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
+            if (stoodStill)
+                MarkCursorSeedPending(route, "timing-hand-over");
             ParsekLog.Info(Tag,
                 $"Route timing hand-over: route {ShortIdForLog(route)} earlier clock done at " +
                 $"{earlier.UntilUT.ToString("R", IC)} lastObserved={observed.ToString(IC)} " +

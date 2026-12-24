@@ -300,14 +300,17 @@ namespace Parsek.Logistics
                     windowedUnit = RouteOrchestrator.CursorClock(unitOpt.Value, currentUT, out double clockUT);
                     windowedRebase = RouteLoopClock.TryGetRouteLoopState(
                         windowedUnit, clockUT, out loopUT, out cycleIndex, out _);
-                    handingOver = unitOpt.Value.EarlierRun != null;
+                    handingOver = windowedRebase && unitOpt.Value.EarlierRun != null;
                 }
             }
 
             int oldN = route.CadenceMultiplier;
             double oldInterval = route.DispatchInterval;
             route.CadenceMultiplier = clamped;
-            route.DispatchInterval = DeriveDispatchInterval(clamped, route.RunSeconds);
+            // The run under way at a timing hand-over keeps the interval it was started with: that can be its
+            // clock (a flight from a moon). RouteOrchestrator.SettleHandOver sets the new one.
+            if (!handingOver)
+                route.DispatchInterval = DeriveDispatchInterval(clamped, route.RunSeconds);
 
             long prevObserved = route.LastObservedLoopCycleIndex;
             if (windowedRebase)

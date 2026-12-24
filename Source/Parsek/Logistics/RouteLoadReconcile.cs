@@ -323,10 +323,12 @@ namespace Parsek.Logistics
         /// <summary>
         /// True when the loop index space of <paramref name="live"/> is the one
         /// <paramref name="saved"/>'s cursors were counted in: same backing mission, cadence,
-        /// dispatch interval, transit span, run length, recorded dock UT, window basis, loop start (kind,
+        /// dispatch interval, transit span, run length, recorded dock UT, loop start (kind,
         /// start window, origin undock UT), loop end window and per-stop dock UTs. A cadence change rebases the
         /// cursors (<c>RouteCadence</c>) and a trim moves the span start, so a saved index taken
-        /// before either would stall or jump the live clock.
+        /// before either would stall or jump the live clock. The window basis is no part of it: the marker
+        /// (<see cref="Route.ReaimWindowBasisEngaged"/>) says which space the cursors count in, so it goes
+        /// back to the save's with them and the next tick re-baselines, as after a cold load.
         /// </summary>
         internal static bool ClockDefinitionMatches(Route live, Route saved)
         {
@@ -339,7 +341,6 @@ namespace Parsek.Logistics
                 || live.TransitDuration != saved.TransitDuration
                 || !live.RunLengthSeconds.Equals(saved.RunLengthSeconds)
                 || live.RecordedDockUT != saved.RecordedDockUT
-                || live.ReaimWindowBasisEngaged != saved.ReaimWindowBasisEngaged
                 || live.RecordedOriginUndockUT != saved.RecordedOriginUndockUT
                 || live.SpanStartFloorUT != saved.SpanStartFloorUT
                 || live.StartKind != saved.StartKind
@@ -361,7 +362,8 @@ namespace Parsek.Logistics
         private static void RestoreRunLengthFromSave(Route kept, Route saved, string logTag)
         {
             kept.StaySwitch = null;
-            if (kept.RunLengthSeconds.Equals(saved.RunLengthSeconds))
+            if (kept.RunLengthSeconds.Equals(saved.RunLengthSeconds)
+                && kept.DispatchInterval.Equals(saved.DispatchInterval))
                 return;
             double runLength = kept.RunLengthSeconds;
             double interval = kept.DispatchInterval;
@@ -378,6 +380,26 @@ namespace Parsek.Logistics
                 $"interval={interval.ToString("R", IC)}, the save has {saved.RunLengthSeconds.ToString("R", IC)} " +
                 $"interval={saved.DispatchInterval.ToString("R", IC)}: " +
                 (restored ? "back to the save's" : "kept, the route was edited after the save"));
+        }
+
+        // "Every Nth window" pressed after a save whose cursors count the clock from before today's launch
+        // timing: the run under way in that save is still finished on that clock, whose interval N does not
+        // move (RouteCadence.ApplyMultiplier), so the save's cursors hold. True when only N differs. The
+        // route ran today's windows since (the marker), or was still finishing that run (the interval).
+        private static bool TakesTheSavesEarlierClock(Route kept, Route saved)
+        {
+            if (!kept.IsLoopRoute || saved.HasBackingClock || kept.CadenceMultiplier == saved.CadenceMultiplier
+                || !(kept.ReaimWindowBasisEngaged || kept.DispatchInterval.Equals(saved.DispatchInterval)))
+                return false;
+            int multiplier = kept.CadenceMultiplier;
+            double interval = kept.DispatchInterval;
+            kept.CadenceMultiplier = saved.CadenceMultiplier;
+            kept.DispatchInterval = saved.DispatchInterval;
+            bool matches = ClockDefinitionMatches(kept, saved);
+            kept.CadenceMultiplier = multiplier;
+            if (!matches)
+                kept.DispatchInterval = interval;
+            return matches;
         }
 
         /// <summary>Same number of stops, each with the same recorded dock UT.</summary>
@@ -511,7 +533,8 @@ namespace Parsek.Logistics
                 }
 
                 RestoreRunLengthFromSave(kept, saved, logTag);
-                bool clockMatches = ClockDefinitionMatches(kept, saved);
+                bool earlierClockOnly = TakesTheSavesEarlierClock(kept, saved);
+                bool clockMatches = earlierClockOnly || ClockDefinitionMatches(kept, saved);
                 RouteEvent newerRow = null;
                 newerPlayerStateRows?.TryGetValue(kept.Id, out newerRow);
                 changes.Length = 0;
@@ -547,10 +570,11 @@ namespace Parsek.Logistics
                 }
 
                 kept.LastObservedLoopCycleIndex = saved.LastObservedLoopCycleIndex;
+                kept.ReaimWindowBasisEngaged = saved.ReaimWindowBasisEngaged;
                 // A save written while the loop stood at the old launch cap brings its parked
                 // cursor back, so the next tick looks for it again.
                 kept.OldLaunchCapChecked = false;
-                kept.WindowAnchorCycleIndex = saved.WindowAnchorCycleIndex;
+                kept.WindowAnchorCycleIndex = earlierClockOnly ? -1 : saved.WindowAnchorCycleIndex;
                 // The save's warp catch-up seed request goes with the save's cursors.
                 kept.CursorSeedPending = saved.CursorSeedPending;
                 // Broken at the save, so its cursors stood still there and the time owes nothing;

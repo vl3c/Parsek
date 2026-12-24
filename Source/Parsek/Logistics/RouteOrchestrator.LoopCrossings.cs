@@ -198,7 +198,14 @@ namespace Parsek.Logistics
                 if (IsDegenerateLoopSpan(unit))
                     NoteNoLoopUnit(route, currentUT);
                 else
+                {
                     ForgetNoLoopUnit(route);
+                    // With nothing flown there is no index to carry over: a basis change seen only after a
+                    // jump past the first run would drop that run.
+                    if (HasNoConsumedCursor(route))
+                        route.ReaimWindowBasisEngaged =
+                            RouteLoopClock.DeriveWindowBasis(unit) == RouteWindowBasis.ReaimWindows;
+                }
                 skipped++;
                 ParsekLog.VerboseRateLimited(Tag, "loop-clock-early-" + route.Id,
                     $"LoopRoute: route {ShortIdForLog(route)} clock pre-anchor/degenerate — skipped " +
