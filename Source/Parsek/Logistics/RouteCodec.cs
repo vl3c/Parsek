@@ -133,7 +133,9 @@ namespace Parsek.Logistics
             // recorded run, and a shorter interval would make its ghosts overlap. The cut run's
             // interval is the same multiple of runLength, derived on load.
             node.AddValue("dispatchInterval", (route.HasCutRun
-                ? RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration)
+                ? RouteCadence.DeriveDispatchInterval(
+                    RouteIntervalSwitch.RunsOf(route.DispatchInterval, route.RunSeconds, route.CadenceMultiplier),
+                    route.TransitDuration)
                 : route.DispatchInterval).ToString("R", ic));
             // Sparse cadence multiplier: 1 (the floor / default) writes nothing.
             if (route.CadenceMultiplier != 1)
@@ -420,8 +422,12 @@ namespace Parsek.Logistics
             // hand-edited 0 / negative save never lands a sub-floor cadence.
             TryParseInt(node.GetValue("cadenceMultiplier"), ic, 1, out int cadenceN);
             route.CadenceMultiplier = Route.ClampCadenceMultiplier(cadenceN);
+            // Written as whole recorded runs; one still waiting for the run under way has another number of
+            // them than the N beside it (RouteIntervalSwitch).
             if (unusableRunLength || route.HasCutRun)
-                route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
+                route.DispatchInterval = RouteCadence.DeriveDispatchInterval(
+                    RouteIntervalSwitch.RunsOf(route.DispatchInterval, route.TransitDuration, route.CadenceMultiplier),
+                    route.RunSeconds);
             TryParseDouble(node.GetValue("dispatchWindowEpochUT"), inv, ic, out route.DispatchWindowEpochUT);
             TryParseDouble(node.GetValue("dispatchWindowPeriod"), inv, ic, out route.DispatchWindowPeriod);
             TryParseDouble(node.GetValue("nextDispatchUT"), inv, ic, out route.NextDispatchUT);

@@ -138,15 +138,14 @@ namespace Parsek.Tests.Logistics
         // Kind 2: the anchor is kept, the flag is set
         // ==================================================================
 
-        // catches: an unwindowed cadence change resetting the cursors to -1 on the kept
-        // anchor without asking for a seed (step 2b would read every cycle since the anchor
-        // as owed).
+        // catches: a cadence change with no live time resetting the cursors to -1 on the kept
+        // anchor without asking for a seed (every cycle since the anchor would read as owed).
         [Fact]
-        public void CadenceChange_Flat_SetsTheSeed_KeepsTheAnchor()
+        public void CadenceChange_NoLiveTime_SetsTheSeed_KeepsTheAnchor()
         {
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => Flat();
             Route route = LoopRoute();
-            Assert.True(RouteCadence.ApplyMultiplier(route, 2, 2600.0));
+            Assert.True(RouteCadence.ApplyMultiplier(route, 2, -1.0));
             Assert.True(route.CursorSeedPending);
             Assert.Equal(-1L, route.LastObservedLoopCycleIndex);
             Assert.Equal(-1L, route.Stops[0].LastFiredCycleIndex);
@@ -228,8 +227,7 @@ namespace Parsek.Tests.Logistics
         {
             Route saved = LoopRoute(cursor: 5);
             saved.LoopAnchorUT = 800.0;
-            saved.CadenceMultiplier = 2;
-            saved.DispatchInterval = 600.0;
+            saved.RecordedDockUT = 1160.0;
             Route kept = LoopRoute(cursor: 9);
             RouteRewindClassifier.ResetCycleStateForRewind(kept, 500.0);
 

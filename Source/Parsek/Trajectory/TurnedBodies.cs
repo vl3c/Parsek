@@ -13,13 +13,21 @@ namespace Parsek
         public string AllBut;
         /// <summary>How many degrees further the orbits round the moon are turned than the planet's.</summary>
         public double MoonExtraDegrees;
+        /// <summary>The moon <see cref="Moon"/> goes round, on a flight that starts or ends at a moon of a moon;
+        /// else null.</summary>
+        public string OuterMoon;
+        /// <summary>The same as <see cref="MoonExtraDegrees"/>, round <see cref="OuterMoon"/>.</summary>
+        public double OuterExtraDegrees;
 
-        internal TurnedBodies(string planet, string moon, double moonExtraDegrees = 0.0)
+        internal TurnedBodies(
+            string planet, string moon, double moonExtraDegrees = 0.0, string outerMoon = null, double outerExtraDegrees = 0.0)
         {
             Planet = planet;
             Moon = moon;
             AllBut = null;
             MoonExtraDegrees = moonExtraDegrees;
+            OuterMoon = outerMoon;
+            OuterExtraDegrees = outerExtraDegrees;
         }
 
         internal bool IsNone => string.IsNullOrEmpty(Planet) && AllBut == null;
@@ -28,13 +36,15 @@ namespace Parsek
             => !string.IsNullOrEmpty(bodyName)
                 && ((AllBut != null && !string.Equals(bodyName, AllBut, StringComparison.Ordinal))
                     || string.Equals(bodyName, Planet, StringComparison.Ordinal)
-                    || string.Equals(bodyName, Moon, StringComparison.Ordinal));
+                    || string.Equals(bodyName, Moon, StringComparison.Ordinal)
+                    || string.Equals(bodyName, OuterMoon, StringComparison.Ordinal));
 
         /// <summary>The turn on <paramref name="bodyName"/> where the planet's orbits are turned by
         /// <paramref name="turnDeg"/>.</summary>
         internal double DegreesOn(string bodyName, double turnDeg)
-            => MoonExtraDegrees != 0.0 && string.Equals(bodyName, Moon, StringComparison.Ordinal)
-                ? turnDeg + MoonExtraDegrees : turnDeg;
+            => string.Equals(bodyName, Moon, StringComparison.Ordinal) ? turnDeg + MoonExtraDegrees
+                : OuterMoon != null && string.Equals(bodyName, OuterMoon, StringComparison.Ordinal)
+                    ? turnDeg + OuterExtraDegrees : turnDeg;
 
         public static implicit operator TurnedBodies(string body) => new TurnedBodies(body, null);
     }
