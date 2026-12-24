@@ -1921,28 +1921,46 @@ namespace Parsek
             if (AngleDegrees(planeBefore, planeNow) >= PostSwitchOrbitAngleThresholdDegrees)
                 return true;
 
-            bool sizeChanged = Math.Abs(current.SemiMajorAxis - baseline.SemiMajorAxis)
-                >= PostSwitchOrbitSemiMajorAxisThresholdMeters;
             // In the orbit's plane alone: a tilt is judged above.
             Vector3d shape = periapsisNow * current.Eccentricity - periapsisBefore * baseline.Eccentricity;
             double shapeChange = (shape - planeNow * Vector3d.Dot(shape, planeNow)).magnitude;
-            bool shapeChanged = shapeChange >= PostSwitchOrbitEccentricityThreshold;
-            if (!sizeChanged && !shapeChanged)
-                return false;
+            double sizeChange = 1.0 / baseline.SemiMajorAxis - 1.0 / current.SemiMajorAxis;
+            // At both places: a step taken low stays in the elements while the ship climbs to where
+            // the same numbers are worth more, and the reverse.
+            bool sizeChanged = Math.Abs(current.SemiMajorAxis - baseline.SemiMajorAxis)
+                    >= PostSwitchOrbitSemiMajorAxisThresholdMeters
+                && IsSizeChangeWorthAPush(baseline, sizeChange) && IsSizeChangeWorthAPush(current, sizeChange);
+            bool shapeChanged = shapeChange >= PostSwitchOrbitEccentricityThreshold
+                && IsShapeChangeWorthAPush(baseline, shapeChange) && IsShapeChangeWorthAPush(current, shapeChange);
+            return sizeChanged || shapeChanged;
+        }
 
-            double mu = current.GravParameter, speed = current.Speed;
-            double radius = 2.0 * mu / (speed * speed + mu / current.SemiMajorAxis);
-            if (!(mu > 0.0) || !(speed > 0.0) || !(radius > 0.0) || double.IsInfinity(radius))
-                return true;
-            double limit = Math.Max(PostSwitchOrbitSpeedThresholdMetersPerSecond,
-                mu / (radius * radius) * current.PhysicsStepSeconds);
-            // Vis-viva at one place: v dv = mu/2 * (1/a - 1/a').
-            double sizeSpeed = mu * Math.Abs(1.0 / baseline.SemiMajorAxis - 1.0 / current.SemiMajorAxis)
-                / (2.0 * speed);
-            // The least change of speed that can move the eccentricity vector this far:
-            // mu de = 2 r v dv along the motion, half of that or less across it.
-            double shapeSpeed = mu * shapeChange / (2.0 * radius * speed);
-            return (sizeChanged && sizeSpeed >= limit) || (shapeChanged && shapeSpeed >= limit);
+        // Vis-viva at one place: v dv = mu/2 * (1/a - 1/a').
+        private static bool IsSizeChangeWorthAPush(
+            ParsekFlight.PostSwitchOrbitSnapshot place, double inverseSmaChange)
+        {
+            return !TryGetLeastPushSpeed(place, out _, out double least)
+                || place.GravParameter * Math.Abs(inverseSmaChange) / (2.0 * place.Speed) >= least;
+        }
+
+        // The least change of speed at this place that moves the eccentricity vector this far:
+        // mu de = 2 r v dv along the motion, half of that or less across it.
+        private static bool IsShapeChangeWorthAPush(
+            ParsekFlight.PostSwitchOrbitSnapshot place, double eccentricityChange)
+        {
+            return !TryGetLeastPushSpeed(place, out double radius, out double least)
+                || place.GravParameter * eccentricityChange / (2.0 * radius * place.Speed) >= least;
+        }
+
+        // False when the reading carries no gravity or speed: the change then counts as it stands.
+        private static bool TryGetLeastPushSpeed(
+            ParsekFlight.PostSwitchOrbitSnapshot place, out double radius, out double leastSpeed)
+        {
+            double mu = place.GravParameter, speed = place.Speed;
+            radius = 2.0 * mu / (speed * speed + mu / place.SemiMajorAxis);
+            leastSpeed = Math.Max(PostSwitchOrbitSpeedThresholdMetersPerSecond,
+                mu / (radius * radius) * place.PhysicsStepSeconds);
+            return mu > 0.0 && speed > 0.0 && radius > 0.0 && !double.IsInfinity(radius);
         }
 
         // Unit vectors of the orbit's normal and of its periapsis in the frame the elements are in.
