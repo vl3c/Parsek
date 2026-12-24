@@ -93,6 +93,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             transport.Stop();
+            RaceMainThreadTransport.HeldOffline = false;
             Directory.Delete(top, true);
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
@@ -761,6 +762,24 @@ namespace Parsek.Tests
             }
             Out("a");
             Assert.Equal("p/a:ok", Said(Run()));
+        }
+
+        [Fact]
+        public void HeldOffline_EverythingReadsAsGone_AndNoFileIsTouched()
+        {
+            Put(local, "own/a", Bytes(10));
+            Put(shared, "here", Bytes(10));
+            RaceMainThreadTransport.HeldOffline = true;
+            Out("a");
+            In("here");
+            Assert.Equal("p/a:offline here:offline", Said(Run()));
+            Assert.Equal(new[] { "here" }, FilesIn(shared));
+            Assert.Equal(new[] { "own/a" }, FilesIn(local));
+
+            RaceMainThreadTransport.HeldOffline = false;
+            Out("a");
+            In("here");
+            Assert.Equal("p/a:ok here:ok", Said(Run()));
         }
 
         [Fact]

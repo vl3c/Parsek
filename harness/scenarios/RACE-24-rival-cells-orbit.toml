@@ -18,13 +18,15 @@ tier = "operator"
 #
 # SECOND FLIGHT `2026-12-23_1747` (85 s): PARSEK-FAIL on one pattern of the lane. Every cell passed or skipped as
 # before, the Tracking Station's passed, and its tally read total=21 where the lane had 1: a boot's tally keeps
-# every cell it has run. Both tallies are pinned as that flight wrote them; a green flight is owed.
+# every cell it has run. Both tallies are pinned as that flight wrote them.
+#
+# LIVE-PROVEN on its third flight, `2026-12-23_1817` (89 s), with the same two tallies.
 #
 # TIME. 85 s.
 # =====================================================================================
 description = "The rival cells with the player in orbit (multiplayer T-35, T-36): RaceRivalLane on a save with flown missions, the leftover in orbit and the coast without a record required, then RaceRivalLaneTrackingStation in the Tracking Station."
 instanceProfile = "stock-minimal"
-tags = ["race", "RACE-24", "ingame-batch", "pending-flight"]
+tags = ["race", "RACE-24", "ingame-batch"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-recorded"

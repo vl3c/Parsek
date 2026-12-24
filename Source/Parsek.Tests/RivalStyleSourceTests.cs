@@ -25,7 +25,7 @@ namespace Parsek.Tests
                 .Fly(RaceFolderBuilder.Flight("a1", 200, 250, "Hopper")).Share("2026-12-22T18:40:00Z");
             var folder = new InMemoryRaceFolder();
             new RivalCacheBuilder(ana, bo).WriteTo(folder);
-            store = RivalStore.Build(RivalCache.ReadVerdicts(folder), folder, RivalFlightFlattenTests.Body);
+            store = RivalStore.Build(RivalCache.ReadVerdicts(folder), folder, RivalFlightFlattenTests.Body, GameCalendar.StockKerbin);
             styles = new RivalStyleSource(store.Looks);
         }
 

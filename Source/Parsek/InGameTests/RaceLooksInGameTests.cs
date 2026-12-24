@@ -58,6 +58,8 @@ namespace Parsek.InGameTests
                     try
                     {
                         dressed += AssertCrewWears(roster, look, "after the first pass");
+                        InGameAssert.AreEqual(look, (new RaceOwnSuits().OptionsFor(0, null)?.Dresser as RaceLookDresser)?.Look ?? -1,
+                            $"look {look}: the player's own ghosts wear it too");
                         InGameAssert.AreEqual(0, dresser.DressCrew(roster.Crew), $"look {look}: a second pass must change nobody");
 
                         ProtoCrewMember crew = Add(roster, added, ProtoCrewMember.KerbalType.Crew);
@@ -86,6 +88,7 @@ namespace Parsek.InGameTests
                     {
                         dresser.Stop();
                     }
+                    InGameAssert.IsNull(RaceLooks.OwnGhosts, $"look {look}: a stopped dresser must dress no ghost");
                     ProtoCrewMember later = roster.GetNewKerbal(ProtoCrewMember.KerbalType.Applicant);
                     added.Add(later);
                     Worn fresh = Worn.Of(later);

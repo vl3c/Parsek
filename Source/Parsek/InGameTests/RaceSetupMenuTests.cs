@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using KSP.UI;
@@ -311,7 +312,7 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first");
         }
 
-        private static string Suffix(float scale)
+        internal static string Suffix(float scale)
         {
             return scale > 1.6f ? "-scale-2" : "-scale-1-5";
         }
@@ -395,6 +396,24 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>Four looks, the base game's two with a picture, and <paramref name="taken"/> alone greyed.</summary>
+        /// <summary>The part of a photograph that shows something.</summary>
+        private static float Filled(Texture photo)
+        {
+            var seen = new Texture2D(photo.width, photo.height, TextureFormat.ARGB32, false);
+            RenderTexture before = RenderTexture.active;
+            RenderTexture.active = photo as RenderTexture;
+            seen.ReadPixels(new Rect(0f, 0f, photo.width, photo.height), 0, 0);
+            RenderTexture.active = before;
+            Color[] pixels = seen.GetPixels();
+            UnityEngine.Object.Destroy(seen);
+            Color[] kerbal = pixels.Where(p => p.a > 0.5f).ToArray();
+            float filled = (float)kerbal.Length / pixels.Length;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "photograph filled={0:F2} color={1:F2},{2:F2},{3:F2}", filled,
+                kerbal.Select(p => p.r).DefaultIfEmpty().Average(), kerbal.Select(p => p.g).DefaultIfEmpty().Average(),
+                kerbal.Select(p => p.b).DefaultIfEmpty().Average()));
+            return filled;
+        }
+
         private static void CheckSuits(int taken)
         {
             List<DialogGUIToggleButton> suits = Suits();
@@ -406,10 +425,11 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(i != taken || !suits[i].toggle.isOn, "the taken look is not picked");
                 var parts = new List<DialogGUIBase>();
                 Walk(suits[i], parts);
-                bool picture = parts.OfType<DialogGUIImage>().First().image != Texture2D.whiteTexture;
+                Texture image = parts.OfType<DialogGUIImage>().First().image;
+                bool picture = image != Texture2D.whiteTexture && Filled(image) > 0.15f;
                 ParsekLog.Info(Tag, "suit " + i + " picture=" + picture + " text="
                     + string.Join(" / ", parts.OfType<DialogGUILabel>().Select(l => l.OptionText).ToArray()));
-                InGameAssert.IsTrue(picture || i > 1, "the base game has the picture of suit " + i);
+                InGameAssert.IsTrue(picture, "there is a photograph of suit " + i);
             }
         }
 
@@ -563,6 +583,49 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(hidden < 0.02f, "the page opens at its top, hidden=" + hidden + ": " + measured);
             }
             CheckButtons();
+            CheckRows(window);
+        }
+
+        /// <summary>
+        /// Every label beside an input box, a toggle or a button is level with it, and so is the text in
+        /// it. Measured in the window's own units, which are pixels at UI scale 1.
+        /// </summary>
+        internal static void CheckRows(PopupDialog window)
+        {
+            const float most = 1f;
+            Transform frame = window.popupWindow.transform;
+            int rows = 0;
+            float worst = 0f;
+            foreach (DialogGUIHorizontalLayout row in Parts(window).OfType<DialogGUIHorizontalLayout>())
+            {
+                var parts = new List<DialogGUIBase>();
+                Walk(row, parts);
+                DialogGUIBase control = parts.FirstOrDefault(p => p is DialogGUITextInput
+                    || (p is DialogGUIToggle && !(p is DialogGUIToggleButton)) || p is DialogGUIButton);
+                if (control == null)
+                    continue;
+                float middle = frame.InverseTransformPoint((Corner(control.uiItem, 0) + Corner(control.uiItem, 1)) / 2f).y;
+                List<TMP_Text> texts = control.uiItem.GetComponentsInChildren<TMP_Text>().ToList();
+                DialogGUILabel label = row.children.OfType<DialogGUILabel>().FirstOrDefault();
+                if (label != null)
+                    texts.Add(label.text);
+                foreach (TMP_Text text in texts.Where(t => t.enabled && !string.IsNullOrWhiteSpace(t.text)))
+                {
+                    text.ForceMeshUpdate();
+                    if (text.textInfo.lineCount == 0)
+                        continue;
+                    TMP_LineInfo first = text.textInfo.lineInfo[0], last = text.textInfo.lineInfo[text.textInfo.lineCount - 1];
+                    float center = frame.InverseTransformPoint(text.transform.TransformPoint(
+                        new Vector3(0f, (first.ascender + last.descender) / 2f, 0f))).y;
+                    float off = center - middle;
+                    worst = Mathf.Max(worst, Mathf.Abs(off));
+                    ParsekLog.Verbose(Tag, "row text '" + text.text + "' is " + off.ToString("F2", CultureInfo.InvariantCulture)
+                        + " above the middle of its control, alignment=" + text.alignment);
+                    InGameAssert.IsTrue(Mathf.Abs(off) <= most, "the text '" + text.text + "' is " + off + " above the middle of its control");
+                }
+                rows++;
+            }
+            ParsekLog.Info(Tag, "rows level=" + rows + " worst=" + worst.ToString("F2", CultureInfo.InvariantCulture));
         }
 
         /// <summary>Every button of the window keeps stock's margin beside its text, in any language and at any scale.</summary>

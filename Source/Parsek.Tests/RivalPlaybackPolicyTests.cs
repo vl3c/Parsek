@@ -93,6 +93,34 @@ namespace Parsek.Tests
         }
 
         [UnityEntryFact]
+        public void AFlightThatThrows_LeavesTheOtherRivalsTheirFrame()
+        {
+            // The same recording id in two players' saves: the pause is one player's flight, not both.
+            var flights = new List<RivalFlight> { flight, RivalFlightWithPoints("bob", "rec1", 100, 200) };
+            var asked = new List<int>();
+            engine.MayBuildGhost = slot =>
+            {
+                asked.Add(slot);
+                if (slot == 0)
+                    throw new InvalidOperationException("one bad rival flight");
+                return false;
+            };
+            var flags = new TrajectoryPlaybackFlags[2];
+            var verdicts = new RivalLaneVerdict[2];
+            var frame = new FrameContext { currentUT = 150, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 };
+            for (int n = 0; n < 2; n++)
+            {
+                RivalLaneFrame.ComputeFlags(flights, 150, 30, p => true, flags, verdicts);
+                engine.UpdatePlayback(flights, flags, frame);
+            }
+
+            Assert.Equal(new[] { 0, 1, 1 }, asked);
+            Assert.True(engine.IsPlaybackEntryPausedForTesting("rec1/ana", 0));
+            Assert.False(engine.IsPlaybackEntryPausedForTesting("rec1/bob", 0));
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("id=rec1/ana") && l.Contains("one bad rival flight"));
+        }
+
+        [UnityEntryFact]
         public void FlightOver_TheGhostIsDestroyedOnceAndNoSpawnIsCounted()
         {
             new RivalPlaybackPolicy(engine);

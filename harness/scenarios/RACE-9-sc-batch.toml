@@ -41,7 +41,7 @@ tier = "operator"
 #
 # WHAT IT DOES NOT SHOW. `[TestBatch] kept Parsek/Race/` never prints here: a Space Center batch
 # puts back persistent.sfs alone (mode=DiskOnly) and leaves the Parsek folder where it is. The
-# FLIGHT and Tracking Station hosts (RACE-10, RACE-11) print it.
+# FLIGHT and Tracking Station host (RACE-10) prints it.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race9LaneLogTests (xUnit) plays the setup, the
 # gate, the freeze and the tallies through the code that writes their lines, takes the cells' own

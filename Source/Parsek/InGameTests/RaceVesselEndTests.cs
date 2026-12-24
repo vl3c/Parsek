@@ -9,7 +9,7 @@ namespace Parsek.InGameTests
     /// Live proof of when a leftover ends outside a recording (multiplayer R3E-13). Stock itself
     /// takes the vessel out each time: by its own destruction, by destroying the object as a scene
     /// unload does, and by the Tracking Station's delete. Each cell reads both halves from the save
-    /// it runs in: a race save (RACE-10, RACE-11) and a single-player save (RACE-20).
+    /// it runs in: a race save (RACE-10) and a single-player save (RACE-20).
     /// </summary>
     public class RaceVesselEndTests
     {
