@@ -22,7 +22,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL~~: supply routes send ships to a station that is full or that ships on the way will fill [FILED from the owner's words of 2026-12-24 and FIXED 2026-12-24 (1.0.6); supply routes, medium; computed with the production tick, no flight yet]
+## ~~ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL~~: supply routes send ships to a station that is full or that ships on the way will fill [FILED from the owner's words of 2026-12-24 and FIXED 2026-12-24 (1.0.6, PR 3703); supply routes, medium; nine lanes green]
 
 - A run was checked only at its first dock, against the room of that moment. Nothing was checked at the launch, so two routes to one station, or a second ship of one route, left for the same room. No cargo was lost: the ship that came to a full station delivered nothing and its depot paid nothing.
 - ~~Fix:~~ each launch is checked in the tick's run queue (`RouteOrchestrator.Launches.cs`) against the room less what the ships on the way will put there; a held launch uses up its run at its first dock. At the source, what earlier ships still have to load is kept for them, and reservations are per run. A launch that the search of a flight's launches finds after its time (a big time warp) is checked when it is found. Rules: design doc 6.5 rules 4 and 7.
@@ -31,7 +31,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - The start station is asked at the launch too: with less than the stops have room for, the ship stays home (rules file, "start station empty").
 - The ship of a held launch is not drawn in any scene (design 10.4), and the countdown passes over its dock. "Send once" to a full station pauses at the launch instead of days later.
 - In the real game: H60's sixth cell `launch-waits-for-room` (two Space Center routes, one live station), green 2026-12-24 (`2026-12-24_1508`, 6 of 6).
-- Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22. Flights owed. Lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
+- Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22, and the lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Flights owed, same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
 
 ## ~~TEST-COPIES-WITH-SOUND~~: the modded test copies played sound although their volume is 0 [FILED and FIXED 2026-12-24, branch `silent-copies`; test tooling; owner request]
 
