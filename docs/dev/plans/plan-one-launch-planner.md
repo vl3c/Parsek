@@ -85,7 +85,7 @@ is theirs.
 | 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | MERGED 2026-12-23 (PR 3595) |
 | P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24, no lane flown yet |
-| 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT |
+| 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT; the launches of a loop between stations and from the ground are built as pure schedules (`StationLadder.TryBuildLoopSchedule`, `StationLadderInput.LoopChain`, 2026-12-24), no loop uses them yet |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
 | 4 | One result per launch between planets too; about 30 files read the two schedules | time between deliveries when a route is created | open |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open |

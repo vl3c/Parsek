@@ -227,6 +227,50 @@ namespace Parsek.Tests
             Assert.True(sched.NoLaunchScannedUntilUT > again);
         }
 
+        // A loop from the ground (docs/dev/route-and-loop-rules.md, loops): the same passes, counted from
+        // the loop's own anchor. catches: a chain another build, a warp or a rewind changes, one that
+        // ends after 65536 launches, a launch on a pass that is too far off or over the run before it.
+        [Theory]
+        [InlineData(0.0, 0.0)]
+        [InlineData(0.0, 180.0)]
+        [InlineData(0.01, 2.0)]
+        public void ALoopsLaunches_FollowFromItsAnchorAlone(double e, double inclination)
+        {
+            const double span = 7000.0, floor = 9000.0;
+            StationOverhead o = Build(Station(150000.0, e, inclination));
+            PhaseConstraint station = Orbiting("Kerbin");
+            MissionRelaunchSchedule New()
+            {
+                Assert.True(StationLadder.TryBuildOverheadSchedule(
+                    station, o, 1000.0, floor, out MissionRelaunchSchedule s, span, null, default, "t", loopChain: true));
+                return s;
+            }
+            MissionRelaunchSchedule played = New();
+            var all = new List<LadderLaunch>();
+            for (double ut = 0.0; ut < floor + 2.1 * played.LoopEraSeconds; ut = all[all.Count - 1].LaunchUT)
+            {
+                Assert.True(played.TryGetLadderLaunchAfter(ut, out LadderLaunch l));
+                Assert.True(o.TryReadPass(l.LaunchUT - 1000.0, out double leftover, out double miss));
+                Assert.InRange(leftover, -20.0, 20.0);
+                Assert.InRange(miss, 0.0, o.MissLimitMeters);
+                Assert.True(l.LaunchUT >= (all.Count == 0 ? floor : ut + span) - 1e-3);
+                Assert.True(all.Count == 0 || l.Cycle > all[all.Count - 1].Cycle);
+                all.Add(l);
+            }
+            Assert.True(all.Count > 200);
+            for (int i = 0; i < all.Count - 1; i += 1 + all.Count / 50)
+                foreach (MissionRelaunchSchedule s in new[] { New(), played })
+                {
+                    double ut = 0.5 * (all[i].LaunchUT + all[i + 1].LaunchUT);
+                    Assert.True(s.TryResolveActiveLaunch(ut, out double launchUT, out long cycle));
+                    Assert.Equal(all[i].LaunchUT, launchUT);
+                    Assert.Equal(all[i].Cycle, cycle);
+                    Assert.Equal(all[i + 1].LaunchUT, s.NextLaunchAfter(ut));
+                }
+            Assert.True(New().TryResolveActiveLaunch(1e10, out double late, out _));
+            Assert.InRange(1e10 - late, 0.0, 20.0 * span);
+        }
+
         // ---- the recorded route ----
 
         private static MissionRelaunchSchedule Schedule(
