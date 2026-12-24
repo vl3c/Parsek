@@ -137,8 +137,9 @@ namespace Parsek.Tests.LoopRules
             Assert.Empty(Drawn(new ReplayProbe(f), plan, dock + 1.0));
         }
 
-        // Lane LSD-24 flown dry: its slow stretch holds the approach, the whole hold and the whole way out, and its patterns
-        // fit the lines the code writes.
+        // Lane LSD-24 flown dry: its last, slow stretch holds the approach, the whole hold and the whole way out of the ship
+        // that left at the lane's launch, in the game loaded again shortly before the dock, and its patterns fit the lines the
+        // code writes.
         [Fact]
         public void Lane_Lsd24_SeesTheHoldAndTheLeave()
         {
@@ -152,22 +153,28 @@ namespace Parsek.Tests.LoopRules
             LoopFlight f = LoopFlight.Fixture(world, "minmus-station-recorded").Loop();
             LoopStationApproachPlan plan = f.Unit.StationApproach;
             double launch = MissionsWindowUI.ComputeNextRelaunchUT(f.Unit, f.NowUT + 5.0);
+            // The loop is built again from the save, with the ship on its way.
+            Assert.DoesNotContain("cmd = \"TimeJump\"", spec);
+            double loaded = launch + stops[stops.Length - 3], from = stops[stops.Length - 2], to = stops[stops.Length - 1];
+            f = f.Reload(loaded);
+            Assert.Null(f.Refusal);
+            plan = f.Unit.StationApproach;
             var probe = new ReplayProbe(f);
             Recording carrier = f.Committed[plan.CarrierIndex], next = f.Committed[plan.DockedHoldNextIndex];
             var seen = new List<double>();
             double held = 0.0, left = 0.0;
-            for (double at = stops[0]; at <= stops[1]; at += 0.1)
+            for (double at = from; at <= to; at += 0.1)
             {
                 List<ProbeGhost> drawn = Drawn(probe, plan, launch + at);
                 if (drawn.Count == 0) continue;
                 seen.Add(at);
-                Assert.True(drawn[0].Beside != 0u || at < stops[0] + 45.0, "on its own path at +" + at.ToString("F1", CultureInfo.InvariantCulture));
+                Assert.True(drawn[0].Beside != 0u || at < from + 45.0, "on its own path at +" + at.ToString("F1", CultureInfo.InvariantCulture));
                 held += drawn[0].Held ? 0.1 : 0.0;
                 left += drawn[0].Member == plan.DockedHoldNextIndex ? 0.1 : 0.0;
             }
             output.WriteLine("drawn +" + seen.First() + " .. +" + seen.Last() + ", held " + held + " s, leaving " + left + " s");
-            Assert.InRange(seen.First() - stops[0], 30.0, 60.0);
-            Assert.InRange(stops[1] - seen.Last(), 5.0, 20.0);
+            Assert.InRange(seen.First() - from, 30.0, 60.0);
+            Assert.InRange(to - seen.Last(), 5.0, 20.0);
             Assert.InRange(held, 38.0, 41.0);
             Assert.InRange(left, 14.0, 16.0);
 
