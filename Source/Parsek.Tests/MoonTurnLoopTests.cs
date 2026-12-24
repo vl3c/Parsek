@@ -469,6 +469,41 @@ namespace Parsek.Tests
             Assert.True(cycle > StationLadder.MaxLaunchesFromBase);
         }
 
+        // catches: the turned stay ellipse sampled anew every frame, because its turn comes from the live clock
+        // and moves in its last bits.
+        [Fact]
+        public void TheTurnedStayEllipse_KeepsItsKeyFromFrameToFrame()
+        {
+            var body = (CelestialBody)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(CelestialBody));
+            body.bodyName = "Kerbin";
+            var orbit = new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 700000.0, inclination = 1.0, longitudeOfAscendingNode = 100.0 };
+            var back = new LoopTurnBackBodies(new HashSet<string> { "Kerbin", "Mun" }, null, null) { PathTurn = LoopPathTurn.WithGround };
+            // A flight that begins below 2^17 s and passes it, two launches later: its time and the clock's round unlike.
+            const double start = 120000.137, launch = start + 2.0 * 25503.76;
+            var unit = new GhostPlaybackLogic.LoopUnit(0, new[] { 0 }, start, start + 23223.0, 25503.76, launch);
+            var units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [0] = unit }, new Dictionary<int, int> { [0] = 0 });
+            TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => bodies.RotationPeriod(b.bodyName);
+            var keys = new HashSet<long>();
+            var nodes = new HashSet<double>();
+            for (int frame = 0; frame < 500; frame++)
+            {
+                double now = launch + 12000.0 + 0.02 * frame;
+                double head = GhostPlaybackLogic.ResolveTrackingStationSampleFrame(
+                    0, start, start + 23223.0, now, units, out bool hidden, out _, out _, out _);
+                Assert.False(hidden);
+                OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(
+                    new Recording { RecordingId = "r" }, orbit, now - head, body, "stay-ellipse", new LoopTurnBack(now - head, back));
+                nodes.Add(drawn.longitudeOfAscendingNode);
+                keys.Add(GhostTrajectoryPolylineRenderer.StayElementsHash(drawn));
+            }
+            Assert.True(nodes.Count > 1, "the clock's last bits do not move: the test shows nothing");
+            Assert.DoesNotContain(orbit.longitudeOfAscendingNode, nodes);
+            Assert.Single(keys);
+            orbit.longitudeOfAscendingNode += 1.0;
+            Assert.DoesNotContain(GhostTrajectoryPolylineRenderer.StayElementsHash(orbit), keys);
+        }
+
         // catches: the ellipse the map draws for a stay flown on recorded samples left where it was recorded,
         // beside the ghost of a flight that is turned.
         [Theory]

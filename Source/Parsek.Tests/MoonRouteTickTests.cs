@@ -160,6 +160,31 @@ namespace Parsek.Tests
 
         private static GhostPlaybackLogic.LoopUnit Unit(double ut) => RouteOrchestrator.ResolveLoopUnit(Only, ut).Value;
 
+        // The route as a save from before today's timing brings it, loaded that long after its third launch.
+        private void UnderWayOnTheEarlierClock(int stops, double at, int multiplier, out double third, out double loadUT)
+        {
+            Route route = NewRoute(stops);
+            route.LoopAnchorUT = 1.0;
+            route.CadenceMultiplier = multiplier;
+            route.DispatchInterval = multiplier * (endUT - startUT);
+            route.TransitionTo(RouteStatus.Active, "test");
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                RouteBackingMission.BuildMission(route, ActivatedUT), RecordingStore.CommittedTrees,
+                RecordingStore.CommittedRecordings, 30.0, bodies, ParsekSettings.LandingBodyAlignmentMode, false,
+                out GhostPlaybackLogic.LoopUnit old));
+            Assert.Null(old.RelaunchSchedule?.LadderGrid);
+            third = Enumerable.Range(0, 2).Aggregate(
+                GhostPlaybackLogic.NextLoopLaunchUT(old, ActivatedUT), (ut, _) => GhostPlaybackLogic.NextLoopLaunchUT(old, ut + 1.0));
+            loadUT = third + at;
+            foreach (RouteStop stop in route.Stops)
+                stop.LastFiredCycleIndex = RouteLoopClock.DockCycleIndexAt(old, stop.RecordedDockUT, loadUT);
+            route.LastObservedLoopCycleIndex = route.Stops.Min(s => s.LastFiredCycleIndex);
+            if (route.Stops.Max(s => s.LastFiredCycleIndex) > route.LastObservedLoopCycleIndex)
+                RouteEventLog.Add(new RouteEvent
+                    { Type = RouteEventType.RouteDispatched, UT = loadUT, RouteId = RouteId, RouteCycleId = "cycle-0", RouteStopIndex = 0 });
+            Reload(loadUT);
+        }
+
         // catches: a run to the Mun base lost or paid twice by a long warp, a time jump or a load on the way.
         [Theory]
         [InlineData(1)]
@@ -194,24 +219,8 @@ namespace Parsek.Tests
                 string expected = null;
                 foreach (string way in new[] { "ticks", "reloads", "warp", "one-jump" })
                 {
-                    Route route = NewRoute(stops);
-                    route.LoopAnchorUT = 1.0;
-                    route.TransitionTo(RouteStatus.Active, "test");
-                    Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
-                        RouteBackingMission.BuildMission(route, ActivatedUT), RecordingStore.CommittedTrees,
-                        RecordingStore.CommittedRecordings, 30.0, bodies, ParsekSettings.LandingBodyAlignmentMode, false,
-                        out GhostPlaybackLogic.LoopUnit old));
-                    Assert.Null(old.RelaunchSchedule?.LadderGrid);
-                    double third = Enumerable.Range(0, 2).Aggregate(
-                        GhostPlaybackLogic.NextLoopLaunchUT(old, ActivatedUT), (ut, _) => GhostPlaybackLogic.NextLoopLaunchUT(old, ut + 1.0));
-                    double loadUT = third + at, untilUT = loadUT + 9.0 * 25504.0;
-                    foreach (RouteStop stop in route.Stops)
-                        stop.LastFiredCycleIndex = RouteLoopClock.DockCycleIndexAt(old, stop.RecordedDockUT, loadUT);
-                    route.LastObservedLoopCycleIndex = route.Stops.Min(s => s.LastFiredCycleIndex);
-                    if (route.Stops.Max(s => s.LastFiredCycleIndex) > route.LastObservedLoopCycleIndex)
-                        RouteEventLog.Add(new RouteEvent
-                            { Type = RouteEventType.RouteDispatched, UT = loadUT, RouteId = RouteId, RouteCycleId = "cycle-0", RouteStopIndex = 0 });
-                    Reload(loadUT);
+                    UnderWayOnTheEarlierClock(stops, at, 1, out double third, out double loadUT);
+                    double untilUT = loadUT + 9.0 * 25504.0;
                     if (expected == null)
                     {
                         GhostPlaybackLogic.LoopUnit unit = Unit(loadUT);
@@ -276,6 +285,50 @@ namespace Parsek.Tests
             Assert.Equal(Delivered().Distinct(), Delivered());
             MissionRelaunchSchedule chain = Unit(landsUT).RelaunchSchedule;
             Assert.InRange(chain.NextLaunchAfter(launchUT + 1.0) - launchUT, 2.0 * (endUT - startUT) - 1.0, 3.0 * 25504.0);
+        }
+
+        // catches: the ship that finishes its run on the older clock dropped, or its clock moved, because the
+        // player changes how often the route flies while it is on its way, or did so after the save that a
+        // rewind or Re-Fly goes back to.
+        [Theory]
+        [InlineData(1, 100.0, 1, 2, false)]
+        [InlineData(1, 13934.0, 1, 2, false)]
+        [InlineData(2, 13934.0, 1, 2, false)]
+        [InlineData(1, 13934.0, 2, 1, false)]
+        [InlineData(1, 13934.0, 1, 1, true)]
+        [InlineData(1, 13934.0, 1, 2, true)]
+        [InlineData(2, 13934.0, 1, 2, true)]
+        [InlineData(1, 13934.0, 2, 1, true)]
+        public void AnIntervalChangedAroundTheHandOver_KeepsTheRunUnderWay(
+            int stops, double at, int savedMultiplier, int multiplier, bool rewound)
+        {
+            UnderWayOnTheEarlierClock(stops, at, savedMultiplier, out double third, out double loadUT);
+            double handOverUT = Unit(loadUT).EarlierRun.UntilUT;
+            string due = string.Join(" ", Only.Stops.Select((s, i) => At(third + s.RecordedDockUT - startUT, i)));
+            if (rewound)
+            {
+                Route saved = Copy(Only);
+                double laterUT = handOverUT + 5.0 * 25504.0;
+                Pass("ticks", loadUT, laterUT);
+                Assert.Equal(savedMultiplier != multiplier, RouteCadence.ApplyMultiplier(Only, multiplier, laterUT + 1.0));
+                StationLaunchCommitment.ResetForLoad();
+                ReconciliationBundle.Restore(ReconciliationBundle.Capture(), loadUT, new[] { saved }, loadUT);
+                RouteOrchestrator.FreezeCatchUpClockForTesting();
+                Assert.Empty(Delivered());
+            }
+            else
+            {
+                Tick(loadUT);
+                Assert.True(RouteCadence.ApplyMultiplier(Only, multiplier, loadUT + 10.0));
+                Reload(loadUT + 20.0);
+            }
+            Pass("ticks", loadUT + 30.0, handOverUT + 10.0);
+            Assert.Equal(due, string.Join(" ", Delivered()));
+            Pass("ticks", handOverUT + 20.0, handOverUT + 9.0 * 25504.0);
+            Assert.Equal(multiplier, Only.CadenceMultiplier);
+            Assert.Equal(multiplier * (endUT - startUT), Only.DispatchInterval, 3);
+            Assert.Equal(Delivered().Distinct(), Delivered());
+            Assert.InRange(Delivered().Count, stops * (multiplier == 1 ? 7 : 4), stops * (multiplier == 1 ? 10 : 6));
         }
     }
 }

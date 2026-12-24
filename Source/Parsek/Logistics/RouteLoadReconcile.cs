@@ -394,11 +394,12 @@ namespace Parsek.Logistics
         // "Every Nth window" pressed after a save whose cursors count the clock from before today's launch
         // timing: the run under way in that save is still finished on that clock, whose interval N does not
         // move (RouteCadence.ApplyMultiplier), so the save's cursors hold. True when only N differs. The
-        // route ran today's windows since (the marker), or was still finishing that run (the interval).
+        // route ran today's windows or a launch chain since, or was still finishing that run (the interval).
         private static bool TakesTheSavesEarlierClock(Route kept, Route saved)
         {
             if (!kept.IsLoopRoute || saved.HasBackingClock || kept.CadenceMultiplier == saved.CadenceMultiplier
-                || !(kept.ReaimWindowBasisEngaged || kept.DispatchInterval.Equals(saved.DispatchInterval)))
+                || !(kept.ReaimWindowBasisEngaged || kept.CountsLaunchChain || kept.ForgotLaunchChain
+                    || kept.DispatchInterval.Equals(saved.DispatchInterval)))
                 return false;
             int multiplier = kept.CadenceMultiplier;
             double interval = kept.DispatchInterval;
