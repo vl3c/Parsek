@@ -306,6 +306,22 @@ namespace Parsek.Tests
             Assert.True(IsUsableOrbitSegment(512941));
         }
 
+        [Theory]
+        [InlineData(-0.35, 30000.0, true)]
+        [InlineData(-0.002, 1500000.0, true)]
+        [InlineData(0.35, 0.5, false)]
+        [InlineData(-0.35, 0.5, false)]
+        [InlineData(0.35, 1.5, false)]
+        public void SmaUnderAMetre_IsUsableOnAnEscapePathOnly(double sma, double eccentricity, bool usable)
+        {
+            Assert.Equal(usable, TrajectoryMath.HasUsableOrbitSegmentElements(new OrbitSegment
+            {
+                eccentricity = eccentricity,
+                semiMajorAxis = sma,
+                bodyName = "Edas"
+            }));
+        }
+
         [Fact]
         public void ZeroSma_IsRejected()
         {
