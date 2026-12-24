@@ -132,20 +132,38 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// The recorded instant from which a transfer that starts with <paramref name="transfer"/> is aimed: its
+        /// start, or for a slow trip of more than a turn (rules file section 15) the end of its whole turns. The ship
+        /// is then back where the transfer started, so they are left out as those of a stay are, and the last part of
+        /// a turn is solved. Corrections on the way are the solved arc's. Pure.
+        /// </summary>
+        private static double AimedFrom(in OrbitSegment transfer, double arrivalUT, double sunMu)
+        {
+            const double kept = 2.0 * LeastCoastBesideCutSeconds + 1.0; // room for the cut
+            double period = PeriodOf(transfer, sunMu),
+                turns = Math.Floor((arrivalUT - transfer.startUT - 2.0 * kept) / period);
+            return turns >= 1.0 ? transfer.startUT + turns * period + kept : transfer.startUT;
+        }
+
+        private static double PeriodOf(in OrbitSegment orbit, double mu)
+            => 2.0 * Math.PI * Math.Sqrt(orbit.semiMajorAxis * orbit.semiMajorAxis * orbit.semiMajorAxis / mu);
+
+        /// <summary>
         /// The kept leg of <paramref name="sorted"/> between its first Sun segment
         /// (<paramref name="firstSun"/>) and the transfer run (<paramref name="runStart"/>); null when the
-        /// ship was not on <paramref name="sun"/> orbits all that time, or no whole orbit is left. Pieces of
+        /// ship was not on <paramref name="sun"/> orbits all that time, or no whole orbit is left. A transfer of more
+        /// than a turn is kept itself, up to the end of its whole turns (<see cref="AimedFrom"/>). Pieces of
         /// one orbit are joined. Pure.
         /// </summary>
         internal static KeptFirstLeg From(
             IReadOnlyList<OrbitSegment> sorted, int firstSun, int runStart, double arrivalUT, string sun, double sunMu)
         {
-            double exit = sorted[firstSun].startUT, burn = sorted[runStart].startUT;
+            double exit = sorted[firstSun].startUT, burn = AimedFrom(sorted[runStart], arrivalUT, sunMu);
             if (!(burn > exit) || !(arrivalUT > burn))
                 return null;
             var orbits = new List<OrbitSegment>();
             var coastEnds = new List<double>(); // where each orbit's last recorded piece ends: a burn may follow
-            for (int i = firstSun; i < runStart; i++)
+            for (int i = firstSun; i < runStart || (i == runStart && burn > sorted[runStart].startUT); i++)
             {
                 OrbitSegment s = sorted[i];
                 if (!string.Equals(s.bodyName, sun, StringComparison.Ordinal))
@@ -164,6 +182,8 @@ namespace Parsek.Reaim
             }
             if (orbits.Count == 0)
                 return null;
+            if (burn > sorted[runStart].startUT)
+                coastEnds[orbits.Count - 1] = burn;
             double turns = 0.0, whole = 0.0;
             var cuts = new List<LeftOutTurns>();
             for (int i = 0; i < orbits.Count; i++)
@@ -171,7 +191,7 @@ namespace Parsek.Reaim
                 OrbitSegment o = orbits[i];
                 o.endUT = i + 1 < orbits.Count ? orbits[i + 1].startUT : burn;
                 orbits[i] = o;
-                double period = 2.0 * Math.PI * Math.Sqrt(o.semiMajorAxis * o.semiMajorAxis * o.semiMajorAxis / sunMu);
+                double period = PeriodOf(o, sunMu);
                 if (!(period > 0.0) || double.IsInfinity(period))
                     return null; // an open orbit, or no Sun
                 double flown = (o.endUT - o.startUT) / period;

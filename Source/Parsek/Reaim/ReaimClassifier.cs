@@ -399,7 +399,11 @@ namespace Parsek.Reaim
             // solar orbit than the transfer, so the a-step ends the transfer run before reaching it - the
             // park is never absorbed here, and transferStart stays the trans-target burn (tof excludes it).
             double tRep = ReaimLoiterCompressor.OrbitalPeriod(firstA, bodyInfo.GravParameter(commonAncestor));
-            if (!double.IsNaN(tRep) && tRep > 0.0
+            KeptFirstLeg keptLeg = keepFirstLeg
+                ? KeptFirstLeg.From(segs, helioIdx, transferStartIdx, arrival.startUT, commonAncestor,
+                    bodyInfo.GravParameter(commonAncestor))
+                : null;
+            if (keptLeg == null && !double.IsNaN(tRep) && tRep > 0.0
                 && (lastCoast.endUT - transferStart.startUT) > 1.5 * tRep)
                 return ReaimMissionPlan.Unsupported(launchBody,
                     "transfer run spans >1 revolution (heliocentric loiter absorbed); staying faithful");
@@ -424,10 +428,6 @@ namespace Parsek.Reaim
                 && segs[transferStartIdx - 1].bodyName == commonAncestor;
             bool parkingDeparture = sunPredecessor
                 && IsHeliocentricParkingDeparture(segs, transferStartIdx, launchBody, commonAncestor, bodyInfo);
-            KeptFirstLeg keptLeg = sunPredecessor && keepFirstLeg
-                ? KeptFirstLeg.From(segs, helioIdx, transferStartIdx, arrival.startUT, commonAncestor,
-                    bodyInfo.GravParameter(commonAncestor))
-                : null;
             if (sunPredecessor && !parkingDeparture && keptLeg == null)
                 return ReaimMissionPlan.Unsupported(launchBody,
                     "transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful");
@@ -441,9 +441,10 @@ namespace Parsek.Reaim
                 ParkingOrbit = segs[parkingIdx],
                 HeliocentricLeg = transferStart,
                 ArrivalLeg = arrival,
-                RecordedDepartureUT = transferStart.startUT,            // transfer-run start (SOI exit, or the heliocentric-park burn)
+                // transfer-run start (SOI exit, or the heliocentric-park burn), or whole turns of it later
+                RecordedDepartureUT = keptLeg?.BurnUT ?? transferStart.startUT,
                 RecordedArrivalUT = arrival.startUT,                    // target SOI entry
-                RecordedTransferTofSeconds = arrival.startUT - transferStart.startUT,
+                RecordedTransferTofSeconds = arrival.startUT - (keptLeg?.BurnUT ?? transferStart.startUT),
                 RecordedSoiExitUT = segs[helioIdx].startUT,             // launch-body SOI exit -> first heliocentric segment
                 DepartedFromHeliocentricPark = parkingDeparture && keptLeg == null,
                 KeptLeg = keptLeg
