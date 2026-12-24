@@ -1,0 +1,148 @@
+schema = 1
+id = "LP-11-kerbin-eeloo-three-launches"
+# =====================================================================================
+# A LOOPED FLIGHT FROM KERBIN TO EELOO LEAVES AND ARRIVES WITH NO STEP ON THREE LAUNCHES RUNNING. AUTHORED
+# 2026-12-24, NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 8, planet to planet): a new path for every window. Eeloo has
+# the most tilted orbit after Moho's (6 degrees) and the most oval one with it (0.26), so its windows differ
+# the most: the path of each launch is another one. The V10 / LH family looks at Dres the same way; no lane has
+# looked at Eeloo past launch 1.
+#
+# HOST: `eeloo-orbit-recorded`: the pad, a year of parking orbit, 484 days to Eeloo, an orbit there.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these
+# steps dry over the unit the real builder makes of this fixture, puts the drawn orbits past the real
+# crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
+# when they move.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2 (48,883,481.5 s apart):
+#   1. The path reaches Eeloo with no step (`clean`; modelled 0.0023, 0.0008 and 0.0002 of its sphere).
+#   2. It leaves Kerbin within a hundredth of Kerbin's sphere. The census calls 0.005 clean, and launch 1 is
+#      modelled at 0.0058, so that pattern takes either word and holds the ratio under 0.01.
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7 (a launch at every window) changes which windows
+# these are and may move the stops.
+# A RED MEANS: at Eeloo, a path that misses the planet; at Kerbin, the departure turn lost.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: the Eeloo loop lanes stop at launches 0 and 1 only.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. Loops the recorded flight from Kerbin to Eeloo (eeloo-orbit-recorded) for three launches running, 5.3 Kerbin years apart, and stops on both sides of Kerbin's edge and of Eeloo's: the path of each window leaves and arrives with no step."
+instanceProfile = "stock-minimal"
+tags = ["LP-11", "player-loop", "loop-playback", "re-aim", "seam-census", "tilted-target", "kerbin", "eeloo", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eeloo-orbit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "d4ce5c45adae4f3e89c4ac6bbec6b167", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "d4ce5c45adae4f3e89c4ac6bbec6b167" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+58867}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+58879}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+59107}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+59119}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Eeloo, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+41902851}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+41902863}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+41903091}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+41903103}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The next launch, 5.3 Kerbin years later.
+  { cmd = "StartLoopPlayback", args = { tree = "d4ce5c45adae4f3e89c4ac6bbec6b167" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+39742}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+39754}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+39982}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+39994}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Eeloo, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+41883726}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+41883738}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+41883966}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+41883978}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # And the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "d4ce5c45adae4f3e89c4ac6bbec6b167" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+45643}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+45655}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+45883}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+45895}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Sun to Eeloo, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+41889627}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+41889639}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+41889867}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+41889879}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert", "eccentric-inclined-targets"]
+D14 = ["kerbin", "eeloo", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=d4ce5c45adae4f3e89c4ac6bbec6b167 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Eeloo via Sun; ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Eeloo verdict=clean ",
+  # Modelled at 0.0058, just over what the census calls clean.
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=(?:clean|jump) [^\\r\\n]*ratio=0\\.00",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Eeloo verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Eeloo verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=Kerbin to=Sun verdict=unmeasured",
+  "from=Kerbin to=Sun verdict=jump [^\\r\\n]*ratio=(?:0\\.0[1-9]|0\\.[1-9]|[1-9])",
+  "cycle=[uo][02] from=Kerbin to=Sun verdict=jump",
+  "from=Sun to=Eeloo verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

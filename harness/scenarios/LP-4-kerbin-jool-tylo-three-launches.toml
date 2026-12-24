@@ -1,0 +1,147 @@
+schema = 1
+id = "LP-4-kerbin-jool-tylo-three-launches"
+# =====================================================================================
+# A LOOPED FLIGHT FROM KERBIN THROUGH JOOL TO TYLO FINDS THE MOON IN PLACE ON THREE LAUNCHES RUNNING.
+# AUTHORED 2026-12-24, NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 11, a moon of another planet): the ship arrives when the
+# moon stands where it stood. Today the ship waits at Jool's edge until it does, a different wait on every
+# launch. Tylo is the widest target there is round Jool, and a tidally locked one.
+# V35M switches this loop on, reads that hold and quits; no lane has flown to the moon.
+#
+# HOST: B35's `jool-tylo-recorded`: the pad, a year of parking orbit, Jool, Tylo.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these
+# steps dry over the unit the real builder makes of this fixture, puts the drawn orbits past the real
+# crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
+# when they move.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2 (30,272,705 s apart, about 3.3 Kerbin years):
+#   1. Kerbin's edge has no step (`Kerbin to Sun ... clean`): the departure turn holds on every window.
+#   2. Tylo is there when the ship reaches it (`Jool to Tylo ... clean`), after waits of three lengths.
+# NOT PINNED: the crossing Sun to Jool reads one sphere of Jool on every launch, the ghost standing at the
+# edge while it waits. No stop is made there and no line about it is required or forbidden.
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 5 (no wait at the edge) moves the stops at Tylo;
+# both crossings must stay clean.
+# A RED MEANS: at Tylo, a hold worked out for the wrong instant; at Kerbin, the departure turn lost.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: V35M switches this loop on and quits.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. Loops B35's recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded) for three launches running and stops at Kerbin's edge and at Tylo's: neither shows a step."
+instanceProfile = "stock-minimal"
+tags = ["LP-4", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "kerbin", "jool", "tylo", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/jool-tylo-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "6ec68e87b782476f970a71df8c8b4685", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+41048}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+41060}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+41288}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+41300}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Jool to Tylo, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+24935482}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+24935494}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+24935722}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+24935734}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The next launch, most of a Jool year later.
+  { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+52905}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+52917}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+53145}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+53157}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Jool to Tylo, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24980102}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24980114}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24980342}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24980354}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # And the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+41495}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+41507}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+41735}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+41747}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Jool to Tylo, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+25001457}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+25001469}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+25001697}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+25001709}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert", "arrival-hold"]
+D14 = ["kerbin", "jool", "tylo", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 8, max = 8 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=6ec68e87b782476f970a71df8c8b4685 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Jool via Sun; ",
+  "ARRIVAL HOLD dest=Jool kind=config [^\\r\\n]*moons=1 ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Tylo verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Jool to=Tylo verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Jool to=Tylo verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Jool to=Tylo verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
