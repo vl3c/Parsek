@@ -145,6 +145,28 @@ namespace Parsek.Tests
         public void AClipKeepsItsSlot(string module, int slot, string field)
             => Assert.Equal(field, DeployRow(module).clips[slot].clipField);
 
+        // The whole layout of every row with clips: a clip moved, dropped or put in front of another
+        // plays the wrong one in flights already saved. New clips go last.
+        [Theory]
+        [InlineData("DMModuleScienceAnimate", "animationName sampleAnim indicatorAnim looperAnimation")]
+        [InlineData("DMXRayDiffract", "animationName sampleAnim indicatorAnim")]
+        [InlineData("DMUniversalStorageScience", "animationName sampleAnim indicatorAnim")]
+        [InlineData("DMBioDrill", "animationName sampleAnim indicatorAnim verticalDrill")]
+        [InlineData("DMReconScope", "animationName sampleAnim indicatorAnim loopingAnimName")]
+        [InlineData("DMSolarCollector", "animationName sampleAnim indicatorAnim loopingAnim")]
+        [InlineData("DMUniversalStorageSolarCollector", "animationName sampleAnim indicatorAnim loopingAnim")]
+        [InlineData("DMRoverGooMat", "animationName sampleAnim indicatorAnim")]
+        [InlineData("DMSoilMoisture", "animationName sampleAnim indicatorAnim")]
+        [InlineData("DMUniversalStorageSoilMoisture", "animationName sampleAnim indicatorAnim")]
+        [InlineData("DMAnomalyScanner", "animationName sampleAnim indicatorAnim camAnimate")]
+        [InlineData("DMSIGINT", "animationName sampleAnim indicatorAnim")]
+        [InlineData("DMBathymetry", "animationName sampleAnim indicatorAnim")]
+        [InlineData("DMAsteroidScanner", "yellowLight")]
+        [InlineData("DMSeismicHammer", "hammerAnimation")]
+        [InlineData("DMModuleScienceAnimateGeneric", "animationName sampleAnim")]
+        public void AModulesClipSlots_StartAsTheyWereSaved(string module, string saved)
+            => Assert.StartsWith(saved + " ", string.Join(" ", DeployRow(module).clips.Select(c => c.clipField)) + " ");
+
         [Fact]
         public void ADishThatIsAlsoAnAntenna_IsStillOwnedByTheModRow()
         {
@@ -499,6 +521,43 @@ namespace Parsek.Tests
             pair[1].IsDeployed = true;
             Assert.Equal(ModPartStateRead.Off, owners[0].ReadState());
             Assert.Equal(ModPartStateRead.On, owners[1].ReadState());
+        }
+
+        // A clip event names the part and the slot, not the module: two modules writing one slot
+        // overwrote each other's level at every poll.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void OfTwoModulesWithClips_OnlyTheFirstOnesAreRecorded(bool background)
+        {
+            ScienceStub[] pair = SensorPair(secondClip: "otherClip");
+            pair[0].sampleAnim = "samplesA";
+            pair[1].sampleAnim = "samplesB";
+            pair[0].experimentLimit = pair[1].experimentLimit = 4;
+            Vessel v = MakeVessel("dmTwoSamples", pair);
+            Side side = background ? BackgroundSide(v) : ActiveSide(v);
+            pair[0].experimentNumber = 1;
+            pair[1].experimentNumber = 3;
+            pair[1].IsDeployed = true;
+            side.Poll(1010.0);
+            side.Poll(1011.0);
+            pair[0].experimentNumber = 2;
+            side.Poll(1020.0);
+
+            Assert.Equal(new[] { (1010.0, 0.25f), (1020.0, 0.5f) },
+                side.Events().Where(e => e.eventType == PartEventType.ModuleClipPlayed).Select(e => (e.ut, e.value)));
+            // The second module's own deploy is still recorded: that event names its module.
+            Assert.Contains(side.Events(), e => e.eventType == PartEventType.DeployableExtended && e.moduleIndex == 1);
+            Assert.Contains(logLines, l => l.Contains("midx=1 not recorded") && l.Contains("holds the clip slots"));
+        }
+
+        [Fact]
+        public void TheClipHolder_IsTheModuleTheGhostTakesItsClipsFrom()
+        {
+            var names = new List<string> { "ModuleCommand", "PlanetaryModule", "DMModuleScienceAnimate" };
+            Assert.True(ModPartModulePoll.HoldsPartClips(names, 1, false));
+            Assert.False(ModPartModulePoll.HoldsPartClips(names, 2, false));
+            Assert.True(ModPartModulePoll.HoldsPartClips(new List<string> { "ModuleCommand", "DMBioDrill" }, 1, false));
         }
 
         [Theory]

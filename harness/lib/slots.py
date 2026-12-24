@@ -49,6 +49,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-discovery": 50300,
     "modded-procedural": 50320,
     "modded-nertea": 50340,
+    "modded-b9aero": 50360,
     "modded-stations": 50380,
 }
 

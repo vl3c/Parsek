@@ -244,7 +244,7 @@ on drift or partial failure.
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
-  `modded-procedural`, `modded-nertea` and `modded-stations`.
+  `modded-procedural`, `modded-nertea`, `modded-b9aero` and `modded-stations`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -530,6 +530,13 @@ these zips bundles. Its plumes need Waterfall 0.10.3 or newer, which comes from 
 MB. `test_provlib.ModdedNerteaProfileTests` asserts every other key equal to modded-compat's. kRPC port
 base 50340. Lanes PP-53 to PP-56.
 
+`modded-b9aero.toml` (2026-12-24, todo B9-SXT-VEN-PARTS) is `modded-restock` without ReStock and
+ReStockPlus (Ven's Stock Revamp conflicts with ReStock) plus ten pinned mods: B9 Aerospace 6.6.0 with
+its HX and Legacy packs, B9AnimationModules 1.7.0, SmokeScreen 2.9.1.0 and RasterPropMonitor 1.1.0.1
+for it, SXT Continued 0.3.31.1 with Firespitter 7.17 and RetractableLiftingSurface 0.2.1.2, and Ven's
+Stock Revamp 1.16.1. B9 Legacy's landing gear needs KSPWheel and is absent here. Zips 317 MB, 0.7 GB
+unpacked. `test_provlib.ModdedB9AeroProfileTests` asserts every other key equal to modded-restock's.
+kRPC port base 50360. Lanes PP-58 to PP-61.
 `modded-stations.toml` (2026-12-24, todo STATION-PACKS) is `modded-restock` plus HabTech2 1.1.0 (whose
 pin also owns the bundled htRobotics, HabTechProps, Benjee10_sharedAssets and CommunityResourcePack),
 Planetside Exploration Technologies 1.0.2, Shuttle Orbiter Construction Kit 1.1.8 and Universal
@@ -959,7 +966,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-stations 50380) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

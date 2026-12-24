@@ -42,8 +42,8 @@ class PortTests(unittest.TestCase):
         # after that; steam-mirror the next; modded-realchute the one after;
         # then modded-parts, modded-planets, modded-sites, modded-planes, modded-rockets,
         # modded-bluedog and, after a gap, modded-discovery, modded-procedural and
-        # modded-nertea;
-        # modded-stations at the base its brief of 2026-12-24 gave it).
+        # modded-nertea; modded-b9aero and modded-stations at the bases their brief of
+        # 2026-12-24 gave them).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
@@ -53,6 +53,7 @@ class PortTests(unittest.TestCase):
                           "modded-planes": 50200, "modded-rockets": 50220,
                           "modded-bluedog": 50240, "modded-discovery": 50300,
                           "modded-procedural": 50320, "modded-nertea": 50340,
+                          "modded-b9aero": 50360,
                           "modded-stations": 50380})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):

@@ -59,8 +59,9 @@ namespace Parsek.Tests
         internal sealed class ScalarStub : PartModule, IScalarModule
         {
             public float scalar;
+            public bool throws;
             public string ScalarModuleID => "glow";
-            public float GetScalar => scalar;
+            public float GetScalar => throws ? throw new InvalidOperationException("no loop") : scalar;
             public bool CanMove => true;
             public EventData<float, float> OnMoving => null;
             public EventData<float> OnStop => null;
@@ -276,6 +277,37 @@ namespace Parsek.Tests
             Assert.Equal(readable, ModPartModulePoll.TryReadGlow(module, out float glow));
             Assert.Equal(expected, glow);
             Assert.False(ModPartModulePoll.TryReadGlow(new object(), out _));
+        }
+
+        // The poll runs before the trajectory sample, so an exception that left it would cost the position.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AGlowThatThrows_KeepsItsLastState_AndStopsNothing(bool background)
+        {
+            var glow = Module<ScalarStub>("ModuleSystemHeatColorAnimator");
+            var shroud = Module<JettisonStub>("ModuleMultiJettison");
+            shroud.fairingEnabled = true;
+            Vessel v = MakeVessel("part", glow, Module<HabitatStub>("ModuleSystemHeatRadiator"), shroud);
+            Side side = background ? BackgroundSide(v) : ActiveSide(v);
+            glow.scalar = 0.9f;
+            side.Poll(1010.0);
+            glow.throws = true;
+            shroud.isJettisoned = true;
+            side.Poll(1020.0);
+            side.Poll(1021.0);
+            glow.throws = false;
+            side.Poll(1030.0);
+            glow.scalar = 0f;
+            side.Poll(1040.0);
+
+            Assert.Equal(new[]
+            {
+                (PartEventType.ThermalAnimationHot, 1010.0), (PartEventType.ShroudJettisoned, 1020.0),
+                (PartEventType.ThermalAnimationCold, 1040.0),
+            }, side.Events().Select(e => (e.eventType, e.ut)));
+            Assert.Single(logLines, l => l.Contains("[WARN]") && l.Contains("threw when its glow was read")
+                && l.Contains("InvalidOperationException: no loop"));
         }
 
         // ------------------------------------------------------------- both recorders
