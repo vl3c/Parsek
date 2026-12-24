@@ -4244,7 +4244,7 @@
     "ERROR": 182,
     "INFO": 483,
     "VERBOSE": 51,
-    "WARN": 453
+    "WARN": 452
    },
    "modules": {
     "TestCommands": 1168
@@ -4583,7 +4583,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 237,
-  "sites": 13450,
+  "sites": 13451,
   "tags": 390
  }
 }
