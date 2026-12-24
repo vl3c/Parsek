@@ -177,13 +177,6 @@ namespace Parsek.Tests.LoopRules
         internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN",
             MovedLanding = "LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING";
 
-        // A ship is drawn beside a live station as long as it was recorded beside it, and
-        // then on its own recorded path, with a step of as far as the station is from its recorded place: only an approach is
-        // blended.
-        internal const string Leaving = "LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP";
-        // Back at the station it started from, the ship is drawn beside where that station's phase at the undock puts it, but
-        // the undock itself had changed the station's orbit.
-        internal const string Return = "ROUTE-RETURN-TO-START-STATION-OLD-PHASE";
         // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
         internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";
         // Both timed parts of the launch are the first station's; the second one is never waited for.

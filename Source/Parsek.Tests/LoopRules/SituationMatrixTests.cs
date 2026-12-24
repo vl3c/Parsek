@@ -33,7 +33,7 @@ namespace Parsek.Tests.LoopRules
 
         private static readonly MatrixRow[] Rows =
         {
-            Row(Situations.GroundToStation, Loop, "depot-route-recorded").Gap(S2, Dock(31800)),
+            Row(Situations.GroundToStation, Loop, "depot-route-recorded").Gap(S2, Dock(41.6)),
             Row(Situations.GroundToStation, Loop, "bdock-recorded").Gap(S2, Dock(7.3), Parts(10.2)).Gap(GoneAtDock, Seen(10)),
             Row(Situations.GroundToStation, Loop, "station-direct-recorded").Gap(S2, Dock(1.38e6), Jump(1.38e6)),
             Row(Situations.GroundToStation, Loop, "station-phasing-recorded").Gap(S2, Dock(1.41e6), Jump(1.41e6)),
@@ -57,7 +57,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.OrbitToLanding, Loop, "kerbin-splashdown-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "mun-landing-recorded").Gap(S5Moon, EdgeJump(0.0192), Jump(9390)),
             Row(Situations.PlanetToOwnMoon, Loop, "mun-orbit-recorded").Gap(S5Moon, EdgeJump(0.969)),
-            Row(Situations.PlanetToOwnMoon, Loop, "interbody-route-recorded", "02382fcd").Gap(S2, Dock(12200)).Gap(S5Moon, EdgeJump(0.927)).Gap(S5Laps, Wait(1.23e5)),
+            Row(Situations.PlanetToOwnMoon, Loop, "interbody-route-recorded", "02382fcd").Gap(S5Moon, Dock(86.1), EdgeJump(0.927), Parts(96)).Gap(S5Laps, Wait(1.23e5)),
             Row(Situations.PlanetToOwnMoon, Route, "interbody-route-recorded", "02382fcd").Gap(S5Moon, Dock(86.3), EdgeJump(0.927), Parts(28.4)).Gap(S5Laps, Wait(1.23e5)),
             Row(Situations.PlanetToOwnMoon, Loop, "ike-orbit-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "laythe-orbit-recorded").Meets(),
