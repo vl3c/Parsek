@@ -121,7 +121,8 @@ namespace Parsek.Tests.LoopRules
         private static readonly string Header = string.Join("\n",
             "# Flights that break an answer of 2026-12-24 today (OwnerAnswers.cs), and by how much. Who builds what is missing:",
             "# FlightTime   plan-one-launch-planner.md step 6, flights past other planets: per cent off the flown time on a leg between two",
-            "#              planets. A flight to one planet picks its path at every window (route-and-loop-rules.md G7) and is not here",
+            "#              planets. A flight to one planet picks its path at every window (route-and-loop-rules.md G7) and is",
+            "#              here only when its next launch leaves no room for one (step 7)",
             "# LeavingEdge  plan-one-launch-planner.md step 5.1: seconds a ship waits at the edge of the planet it leaves",
             "# EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one") + "\n";
 

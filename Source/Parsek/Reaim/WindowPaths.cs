@@ -55,6 +55,8 @@ namespace Parsek.Reaim
         /// path (<see cref="ReaimPlaybackResolver.MayTurnArrival"/>). Any other window is drawn on the flat path,
         /// so that is the one whose cost counts.</summary>
         internal bool MayBend;
+        /// <summary>From which sides the recorded way in can be reached.</summary>
+        internal ArrivalSide Side;
 
         public bool Equals(WindowPathTerms o)
             => Same(Launch, o.Launch) && Same(Target, o.Target) && RootMu.Equals(o.RootMu)
@@ -63,7 +65,7 @@ namespace Parsek.Reaim
                 && FirstDepartureUT.Equals(o.FirstDepartureUT) && CadenceSeconds.Equals(o.CadenceSeconds)
                 && SynodicSeconds.Equals(o.SynodicSeconds) && StepSeconds.Equals(o.StepSeconds)
                 && MaxShiftSeconds.Equals(o.MaxShiftSeconds) && MaxLaterSeconds.Equals(o.MaxLaterSeconds)
-                && FirstMaxEarlierSeconds.Equals(o.FirstMaxEarlierSeconds) && MayLeave == o.MayLeave && MayBend == o.MayBend;
+                && FirstMaxEarlierSeconds.Equals(o.FirstMaxEarlierSeconds) && MayLeave == o.MayLeave && MayBend == o.MayBend && Side.Equals(o.Side);
 
         public override bool Equals(object obj) => obj is WindowPathTerms o && Equals(o);
 
@@ -76,6 +78,7 @@ namespace Parsek.Reaim
         {
             RecordedDepartureUT, RecordedFlightSeconds, FirstDepartureUT, CadenceSeconds, SynodicSeconds,
             StepSeconds, MaxShiftSeconds, MaxLaterSeconds, FirstMaxEarlierSeconds, MayLeave ? 1.0 : 0.0, MayBend ? 1.0 : 0.0,
+            Side.Along, Side.Up,
         };
 
         private static bool Same(TourBody a, TourBody b)
@@ -95,6 +98,8 @@ namespace Parsek.Reaim
     /// G7; owner, 2026-12-24): of each transfer window the cheapest path that takes within 20% of the recorded
     /// flight time, for at most 10% of the trip more than the window's cheapest path, or for as much more as the
     /// recorded flight itself did. Where that costs more, the path nearest to the recorded time up to that cost.
+    /// Of these the ship takes one that comes in where the recorded way in begins (<see cref="ArrivalSide"/>), if
+    /// there is one: on any other it would step from one side of the target to the other.
     ///
     /// The planets' orbits are oval and tilted, so no window is like the recorded one: the ship leaves some days
     /// before or after the even step of the synodic period, and flies a little shorter or longer. The two are
@@ -198,31 +203,45 @@ namespace Parsek.Reaim
             int mostEarlier = window != 0 ? mostLater
                 : Terms.FirstMaxEarlierSeconds < 0.0 ? -Steps(Terms.StepSeconds - Terms.FirstMaxEarlierSeconds, Terms.StepSeconds)
                 : Math.Min(mostLater, Steps(Terms.FirstMaxEarlierSeconds, Terms.StepSeconds));
-            int near = Steps(NearTime * Terms.RecordedFlightSeconds, timeStep);
-            int longest = Steps(Terms.MaxLaterSeconds, timeStep);
-            var room = new Search(this, nominal, Terms.RecordedFlightSeconds, Terms.StepSeconds, timeStep, true);
-
-            Point best = room.Cheapest(-mostEarlier, mostLater, -near, Math.Min(near, longest));
-            path.Kind = WindowPathKind.NearTheRecordedTime;
-            path.Cheapest = Math.Min(path.Cheapest, best.Cost); // two searches of whole steps meet within a percent or two
-            if (!(best.Cost <= path.Allowed))
-            {
-                Point affordable = NearestAffordable(room, mostEarlier, mostLater, near, longest, path.Allowed);
-                path.Kind = WindowPathKind.NearestAffordable;
-                if (double.IsPositiveInfinity(affordable.Cost))
-                {
-                    affordable = room.Cheapest(-mostEarlier, mostLater, -TimeStepsPerFlight / 2, longest);
-                    path.Kind = WindowPathKind.CheapestInRoom;
-                }
-                best = affordable;
-            }
+            Point best = Choose(nominal, mostEarlier, mostLater, default, ref path);
             if (double.IsPositiveInfinity(best.Cost))
                 return default;
+            if (Terms.Side.IsKnown && double.IsPositiveInfinity(CostOf(best, nominal, Terms.Side)))
+            {
+                WindowPath meets = path;
+                Point there = Choose(nominal, mostEarlier, mostLater, Terms.Side, ref meets);
+                if (there.Cost <= path.Allowed && meets.Kind == path.Kind)
+                    best = there;
+            }
             path.DepartureOffsetSeconds = best.Shift * Terms.StepSeconds;
             path.FlightTimeChangeSeconds = best.Time * timeStep;
             path.Cost = best.Cost;
             return path;
         }
+
+        // The rule itself, over the paths that come in on the given side.
+        private Point Choose(double nominal, int mostEarlier, int mostLater, ArrivalSide side, ref WindowPath path)
+        {
+            int near = Steps(NearTime * Terms.RecordedFlightSeconds, timeStep);
+            int longest = Steps(Terms.MaxLaterSeconds, timeStep);
+            var room = new Search(this, nominal, Terms.RecordedFlightSeconds, Terms.StepSeconds, timeStep, true, side);
+
+            Point best = room.Cheapest(-mostEarlier, mostLater, -near, Math.Min(near, longest));
+            path.Kind = WindowPathKind.NearTheRecordedTime;
+            path.Cheapest = Math.Min(path.Cheapest, best.Cost); // two searches of whole steps meet within a percent or two
+            if (best.Cost <= path.Allowed)
+                return best;
+            best = NearestAffordable(room, mostEarlier, mostLater, near, longest, path.Allowed);
+            path.Kind = WindowPathKind.NearestAffordable;
+            if (!double.IsPositiveInfinity(best.Cost))
+                return best;
+            path.Kind = WindowPathKind.CheapestInRoom;
+            return room.Cheapest(-mostEarlier, mostLater, -TimeStepsPerFlight / 2, longest);
+        }
+
+        private double CostOf(in Point point, double nominal, ArrivalSide side)
+            => Cost(nominal + point.Shift * Terms.StepSeconds, Terms.RecordedFlightSeconds + point.Time * timeStep,
+                true, Terms.MayBend, side);
 
         /// <summary>The most a path may cost in a window whose cheapest one costs <paramref name="cheapest"/>, when
         /// the recorded flight cost <paramref name="recordedExtra"/> more than its own window's cheapest. Pure.</summary>
@@ -252,7 +271,7 @@ namespace Parsek.Reaim
             int shift = CoarseCells * 16;
             double shiftStep = 1.25 * MaxShiftWindows * Terms.SynodicSeconds / shift;
             double timeStepHere = halfEllipseSeconds / TimeStepsPerFlight;
-            return new Search(this, nominalUT, halfEllipseSeconds, shiftStep, timeStepHere, false).Cheapest(
+            return new Search(this, nominalUT, halfEllipseSeconds, shiftStep, timeStepHere, false, default).Cheapest(
                 -shift, shift, -(int)((1.0 - ShortestOfHalfEllipse) * TimeStepsPerFlight),
                 (int)((LongestOfHalfEllipse - 1.0) * TimeStepsPerFlight)).Cost;
         }
@@ -278,22 +297,24 @@ namespace Parsek.Reaim
         /// leaves the Sun where a window may not: when the recorded flight did not, and when it flies longer than
         /// recorded, because the ghost is drawn on it past its recorded arrival, which only a closed orbit allows. Pure.
         /// </summary>
-        internal double Cost(double departureUT, double seconds, bool mustClose, bool mayBend = true)
+        internal double Cost(double departureUT, double seconds, bool mustClose, bool mayBend = true, ArrivalSide side = default)
         {
             if (!(seconds > 0.0))
                 return double.PositiveInfinity;
             Terms.Launch.StateAt(departureUT, out Vector3d r1, out Vector3d from);
-            return Cost(r1, from, departureUT + seconds, seconds, mustClose, mayBend);
+            return Cost(r1, from, departureUT + seconds, seconds, mustClose, mayBend, side);
         }
 
-        private double Cost(Vector3d r1, Vector3d from, double arrivalUT, double seconds, bool mustClose, bool mayBend)
+        private double Cost(
+            Vector3d r1, Vector3d from, double arrivalUT, double seconds, bool mustClose, bool mayBend, ArrivalSide side)
         {
             Terms.Target.StateAt(arrivalUT, out Vector3d r2, out Vector3d to);
             Looks++;
             return TripCost.MetersPerSecond(UvLambertTransferSolver.Default, Terms.RootMu, r1, from, r2, to, seconds, normal,
                 new TripCost.End { Mu = Terms.Launch.Mu, Radius = Terms.LaunchRadius },
                 new TripCost.End { Mu = Terms.Target.Mu, Radius = Terms.TargetRadius },
-                mustClose: mustClose && (seconds > Terms.RecordedFlightSeconds || !Terms.MayLeave), mayBend: mayBend);
+                mustClose: mustClose && (seconds > Terms.RecordedFlightSeconds || !Terms.MayLeave), mayBend: mayBend,
+                side: side);
         }
 
         /// <summary>The room the paths of this unit are looked for in. Pure.</summary>
@@ -327,10 +348,12 @@ namespace Parsek.Reaim
             private readonly WindowPaths paths;
             private readonly double leavesUT, flies, shiftStep, timeStep;
             private readonly bool mustClose;
+            private readonly ArrivalSide side;
             private readonly Dictionary<int, KeyValuePair<Vector3d, Vector3d>> starts = new Dictionary<int, KeyValuePair<Vector3d, Vector3d>>();
             private readonly Dictionary<long, double> known = new Dictionary<long, double>();
 
-            internal Search(WindowPaths paths, double leavesUT, double flies, double shiftStep, double timeStep, bool mustClose)
+            internal Search(WindowPaths paths, double leavesUT, double flies, double shiftStep, double timeStep, bool mustClose,
+                ArrivalSide side)
             {
                 this.paths = paths;
                 this.leavesUT = leavesUT;
@@ -338,6 +361,7 @@ namespace Parsek.Reaim
                 this.shiftStep = shiftStep;
                 this.timeStep = timeStep;
                 this.mustClose = mustClose;
+                this.side = side;
             }
 
             private double CostAt(int shift, int time)
@@ -352,7 +376,8 @@ namespace Parsek.Reaim
                     starts[shift] = start = new KeyValuePair<Vector3d, Vector3d>(r, v);
                 }
                 cost = seconds > 0.0
-                    ? paths.Cost(start.Key, start.Value, ut + seconds, seconds, mustClose, paths.Terms.MayBend) : double.PositiveInfinity;
+                    ? paths.Cost(start.Key, start.Value, ut + seconds, seconds, mustClose, paths.Terms.MayBend, side)
+                    : double.PositiveInfinity;
                 known[key] = cost;
                 return cost;
             }

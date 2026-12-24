@@ -224,6 +224,69 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a window on the cheapest path from a side the recorded way in cannot be turned to, where a path
+        // nearly as cheap comes in on one it can: the ship steps from one side of the planet to the other.
+        [Fact]
+        public void AWindowTakesAPathItsWayInCanBeTurnedTo_WhereOneIsNoDearerThanAllowed()
+        {
+            int turnedTo = 0, left = 0;
+            foreach (string from in new[] { "Moho", "Eve", "Duna", "Dres", "Eeloo" })
+                foreach (double up in new[] { 0.9, -0.9 })
+                {
+                    WindowPathTerms t = Flown(from, "Kerbin");
+                    var today = new WindowPaths(t);
+                    // A way in that begins high over (or under) the planet, for a ship that came down (or up) to it.
+                    t.Side = ArrivalSide.Of(new Vector3d(-Math.Sqrt(1.0 - up * up), 0.0, up), new Vector3d(1.0, 0.0, -Math.Sign(up)));
+                    Assert.True(t.Side.IsKnown);
+                    var paths = new WindowPaths(t);
+                    for (int k = 0; k < 12; k++)
+                    {
+                        WindowPath was = today.At(k), now = paths.At(k);
+                        double nominal = t.FirstDepartureUT + k * t.CadenceSeconds;
+                        bool Meets(WindowPath p) => !double.IsPositiveInfinity(paths.Cost(nominal + p.DepartureOffsetSeconds,
+                            t.RecordedFlightSeconds + p.FlightTimeChangeSeconds, true, true, t.Side));
+                        if (Meets(was) || !Meets(now))
+                        {
+                            left += Meets(now) ? 0 : 1;
+                            Assert.Equal(was, now);
+                            continue;
+                        }
+                        turnedTo++;
+                        Assert.Equal(was.Kind, now.Kind);
+                        Assert.True(now.Cost <= now.Allowed, from + " " + paths.Describe(k));
+                    }
+                }
+            output.WriteLine($"other path {turnedTo}, none {left}");
+            Assert.True(turnedTo > 0);
+        }
+
+        // The same answer as the turn itself gives the drawn path (OrbitArrivalTurn, its y axis is the pole).
+        [Fact]
+        public void TheSideOfAnArrival_IsWhatTheTurnFinds()
+        {
+            var random = new Random(5);
+            Vector3d Any() => new Vector3d(random.NextDouble() - 0.5, random.NextDouble() - 0.5, random.NextDouble() - 0.5);
+            int met = 0, missed = 0;
+            for (int i = 0; i < 4000; i++)
+            {
+                Vector3d place = Any(), speed = Any(), arrives = Any();
+                ArrivalSide side = ArrivalSide.Of(place, speed);
+                if (!side.IsKnown)
+                    continue;
+                double turn = Math.Atan2(arrives.y, arrives.x) - Math.Atan2(speed.y, speed.x);
+                var turned = new Vector3d(place.x * Math.Cos(turn) - place.y * Math.Sin(turn),
+                    place.x * Math.Sin(turn) + place.y * Math.Cos(turn), place.z);
+                double inward = Vector3d.Dot(turned.normalized, arrives.normalized);
+                double steep = Math.Asin(Math.Abs(arrives.z) / arrives.magnitude) * 180.0 / Math.PI;
+                bool meets = inward < -0.15 && steep <= OrbitArrivalTurn.MaxVinfLatitudeDeg;
+                Assert.Equal(meets, side.Meets(arrives));
+                met += meets ? 1 : 0;
+                missed += meets ? 0 : 1;
+            }
+            Assert.True(met > 100 && missed > 100);
+            Assert.True(default(ArrivalSide).Meets(Any()));
+        }
+
         [Theory]
         [InlineData(1000.0, 0.0, 1100.0)]
         [InlineData(1000.0, 60.0, 1100.0)]
