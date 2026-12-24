@@ -85,7 +85,7 @@ namespace Parsek
             bool groundLaunch = false, needsPadDay = false;
             if (decline == null)
                 decline = MoonLaunchPlanner.DecideDecline(
-                    StationLoopCancel.IsRouteBackingMissionId(mission.Id), spanStartUT, lineStartUT,
+                    spanStartUT, lineStartUT,
                     shape.LaunchMoon, moonPlan.LaunchBody, moonPlan.TargetBody,
                     moonPeriod, bodyInfo.RotationPeriod(shape.LaunchMoon),
                     extraction.Constraints, out groundLaunch, out needsPadDay);

@@ -37,6 +37,9 @@ namespace Parsek
             if (!ReferenceEquals(previous, currentLoopUnits))
             {
                 loopPartMaskGeneration++;
+                foreach (int member in GhostPlaybackLogic.MembersHandedOver(previous, currentLoopUnits))
+                    if (ghostStates.TryGetValue(member, out GhostPlaybackState flown) && flown != null)
+                        flown.loopCycleIndex = GhostPlaybackLogic.HandedOverCycleIndex;
                 if (seamMarkerRuntime.TrackedMemberCount > 0)
                     ParsekLog.Verbose("SeamMarker",
                         "unit set replaced - reset seam cursors for "

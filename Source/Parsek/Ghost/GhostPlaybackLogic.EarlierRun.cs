@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Parsek
 {
@@ -85,6 +86,32 @@ namespace Parsek
             }
             return next;
         }
+
+        /// <summary>
+        /// The members whose clock went from an earlier run (<see cref="LoopUnit.EarlierRun"/>) straight to
+        /// their unit's own between two pushed sets, with no frame in the pause between them: a clock jump
+        /// from one run into the other. Both clocks count their runs from 0, so the cycle number alone does
+        /// not tell a ghost that its run is another one. Pure.
+        /// </summary>
+        internal static List<int> MembersHandedOver(LoopUnitSet previous, LoopUnitSet current)
+        {
+            var handedOver = new List<int>();
+            if (previous == null || current == null || ReferenceEquals(previous, current))
+                return handedOver;
+            foreach (KeyValuePair<int, LoopUnit> kv in current.UnitsByOwner)
+            {
+                EarlierLoopRun earlier = kv.Value.EarlierRun;
+                if (earlier != null && previous.UnitsByOwner.TryGetValue(kv.Key, out LoopUnit was)
+                    && was.EarlierRun == null
+                    && was.PhaseAnchorUT == earlier.Unit.PhaseAnchorUT && was.CadenceSeconds == earlier.Unit.CadenceSeconds)
+                    handedOver.AddRange(kv.Value.MemberIndices);
+            }
+            return handedOver;
+        }
+
+        /// <summary>The cycle stamped on the ghost of a member that <see cref="MembersHandedOver"/> names:
+        /// none a unit counts, so the next draw rebuilds it as at any other cycle change.</summary>
+        internal const long HandedOverCycleIndex = long.MaxValue;
 
         /// <summary>True when the mission is drawn overlapping itself: launches come faster than one played
         /// run lasts. Pure.</summary>

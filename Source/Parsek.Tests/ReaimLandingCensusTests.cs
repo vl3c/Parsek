@@ -334,9 +334,10 @@ namespace Parsek.Tests
             // station-stay, station-trio, a unit each); without them the other 136 read b10e77286a3b21fc unchanged.
             Assert.Equal("140 units digest=53b972905ff89de2", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
-            // bare recorded span and one aimed as a Kerbin launch).
-            Assert.Equal("3 units digest=9c8970cf06b233d2", Got(1));
-            Assert.Equal("1 units digest=38f12490040b9432", Got(2));
+            // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
+            // (9c8970cf06b233d2 with the route readings on the even windows).
+            Assert.Equal("3 units digest=d83a976238b8abeb", Got(1));
+            Assert.Equal("1 units digest=82c3737b7bde8628", Got(2));
             Assert.Equal(new[] { "duna-aerocapture-recorded", "duna-direct-landing-recorded", "duna-long-park-landing-recorded" }, turned.Distinct());
         }
     }

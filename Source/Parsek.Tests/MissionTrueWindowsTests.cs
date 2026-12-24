@@ -107,7 +107,7 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 4700.0, 4700.0, 3000.0, 4700.0 }, all.Select(m => m.LoopTrueWindowsFromUT));
         }
 
-        private static void Store(params Mission[] all)
+        internal static void Store(params Mission[] all)
             => ((List<Mission>)typeof(MissionStore).GetField("missions",
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null)).AddRange(all);
 

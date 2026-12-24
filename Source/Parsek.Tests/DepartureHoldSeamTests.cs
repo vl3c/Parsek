@@ -292,11 +292,10 @@ namespace Parsek.Tests
             }
         }
 
-        // The two lanes that watch a launch by the seam's answered `relaunchUt`. LH-1's flight is an
-        // ineligible unit, so the turn leaves its launches alone; LH-2's launches move with the turn, and its
-        // offsets still land on the recorded instants its header lists.
+        // A lane that watches a launch by the seam's answered `relaunchUt`: LH-2's launches move with the turn,
+        // and its offsets still land on the recorded instants its header lists. LH-1 is held by
+        // LoopHandOverLaneSpecTests.
         [Theory]
-        [InlineData("LH-1-reaim-first-launch-on-pad.toml", "duna-park-recorded", 5336112610.6518345, false)]
         [InlineData("LH-2-reaim-later-loop-launch-burns.toml", "dres-orbit-recorded", 0.0, true)]
         public void TheLaunchLanes_NameTheUnitsLaunches(string specName, string fixture, double anchor, bool turned)
         {

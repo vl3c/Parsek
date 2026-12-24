@@ -440,6 +440,8 @@ namespace Parsek
         // engine/scene drivers, so it cannot affect playback. Lazily computed by GetLoopUnitSet.
         private GhostPlaybackLogic.LoopUnitSet loopUnitSetCache;
         private int loopUnitSetCacheFrame = -1;
+        private string loopUnitSetSignature;
+        private int loopUnitSetReadingsEpoch;
 
         // Fixed-width columns to the right of the expanding "Missions and vessels" column,
         // mirroring the recordings window's fixed-width cells so the window reads as the

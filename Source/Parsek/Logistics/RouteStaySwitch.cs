@@ -114,7 +114,7 @@ namespace Parsek.Logistics
             // A flat unit that refused the cuts flies the recorded run already, with no pause to park in.
             bool launchMoves = flat && route.StayCutPlan.LeadCuts > 0
                 && (!route.HasCutRun || GhostPlaybackLogic.CarriesStaticCuts(unit));
-            bool betweenRunsOnly = unit.RelaunchSchedule != null || launchMoves;
+            bool betweenRunsOnly = !flat || launchMoves;
             bool started = RouteLoopClock.TryGetRouteLoopState(
                 unit, currentUT, out double loopUT, out long cycle, out bool inTail);
             double launchUT = started ? LaunchUT(unit, flat, cycle, currentUT) : double.NaN;
@@ -124,14 +124,14 @@ namespace Parsek.Logistics
 
             string wait = null;
             double anchorUT = currentUT;
-            if (route.CursorSeedPending || RouteOrchestrator.IsRunUnderWay(route)
+            if (route.CursorSeedPending || unit.EarlierRun != null || RouteOrchestrator.IsRunUnderWay(route)
                 || RouteOrchestrator.NextOwedWindow(route, unit, currentUT, out _))
                 wait = "run-under-way";
             else if (!started)
                 anchorUT = Math.Max(route.LoopAnchorUT, unit.PhaseAnchorUT);
             else if (betweenRunsOnly && !inTail)
                 wait = "mid-run";
-            else if ((flat || betweenRunsOnly) && inTail)
+            else if (!unit.ReaimPlan.HasValue && inTail)
                 // Parked between runs: the next launch keeps its distance from the last one.
                 anchorUT = Math.Max(currentUT, launchUT + Interval(route, runLength));
             else if (flat && Math.Abs(launchUT - state.WaitLaunchUT) <= SameLaunchSeconds)

@@ -129,10 +129,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
-  # olderClock: the loop as a save from before the true transfer windows holds it, which is also the clock a
-  # supply route flies. It keeps the descent trigger, which a loop switched on
+  # olderClock: the loop as a save from before 1.0.6, first loaded at this UT, holds it: the run under way
+  # there is finished on the clock it was started with. That run keeps the descent trigger, which a loop switched on
   # now no longer flies on this fixture (LH-3 flies that one).
-  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "5345000000" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, expect = "OK", budget = 300 },
   # INSTANT pre-window at UT 5355451927: TP-4's c1-transfer instant, mid heliocentric transfer, before the descent window [5,357,413,107.30, 5,357,433,620.62] opens. No picture; the 5 s settle gives the loop a drawn frame before the window.
   { cmd = "TimeJump", args = { ut = "5355451927" }, expect = "OK", budget = 300 },
@@ -166,6 +166,7 @@ count = { min = 14, max = 14 }
 required  = [
   "entermapview ok mapOpen=true",
   "missionconfig applied:",
+  "MissionLoopUnit: mission='[^']*' timing hand-over from=5345000000\\.0 finishes=run-under-way .* until=536024781[23]\\.[0-9] ",
   "startloopplayback initiated:",
   # The precondition: the jump stepped over the whole descent window of cycle 0.
   "DESCENT SKIPPED cycle=0: reached Done at liveUT=5360120",
