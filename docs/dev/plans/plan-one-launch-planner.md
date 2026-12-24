@@ -188,7 +188,7 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
 2. Planet trips from the real start station and to a real station (`plan-route-catch-up-hop.md`
    section 8, H1 to H5, row R9b). Built 2026-12-24 for the first dock at the other planet and the start
    station, a station round a moon of the launch planet too; no lane flown. Left: a docked stay that waits
-   for the window or for a moon there, circling, a dock with a landing or an air pass. For H2: leave the real A at most one A lap before the window; the
+   for the window or for a moon there, circling, a dock at a tilted station with a landing after it. For H2: leave the real A at most one A lap before the window; the
    rest of a lap is no longer spent at the edge.
 3. A planet and its own moon: the whole path turned (same plan, section 10, its six conditions). To a station round the
    moon the rest is waited out in the low orbit (section 11, built 2026-12-24 from the ground). Open: the way back from there, a

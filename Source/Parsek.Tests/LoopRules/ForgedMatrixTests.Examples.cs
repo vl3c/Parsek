@@ -80,14 +80,10 @@ namespace Parsek.Tests.LoopRules
                 .Gap(BaseNotTimed, Dock(1.48e6), Jump(1.46e6)).Gap(BaseStay, Wait(600)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-ground-station-mun-station-base").Gap(S5Moon, EdgeJump(0.482))
                 .Gap(SecondStation, Dock(4.4e5), Jump(4.4e5)).Gap(S5Stay, Wait(1730)),
-            Row(Situations.PlanetToPlanet, Loop, "kerbin-ground-duna-station-base").Gap(S5Real, EdgeJump(1), Seen(15), Jump(7.59e5))
-                .Gap(S5Waits, EdgeWait(40900)).Gap(BaseStay, Wait(600)),
-            Row(Situations.PlanetToPlanet, Route, "kerbin-ground-duna-station-base").Gap(S5Real, EdgeJump(1), Seen(15), Jump(7.59e5))
-                .Gap(S5Waits, EdgeWait(40900)).Gap(S5Stay, Wait(600)),
-            Row(Situations.StationToPlanet, Loop, "kerbin-ground-station-duna-station-base").Gap(S5Real, Dock(1.46e6), EdgeJump(1), Seen(15), Jump(1.46e6))
-                .Gap(S5Waits, EdgeWait(11400)).Gap(S5Stay, Wait(5.02e6)),
-            Row(Situations.StationToPlanet, Route, "kerbin-ground-station-duna-station-base").Gap(S5Real, Dock(1.46e6), EdgeJump(1), Seen(15), Jump(1.46e6))
-                .Gap(S5Waits, EdgeWait(11400)).Gap(S5Stay, Wait(5.02e6)),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-ground-duna-station-base").Gap(BaseStay, Wait(600)),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-ground-duna-station-base").Gap(S5Stay, Wait(600)),
+            Row(Situations.StationToPlanet, Loop, "kerbin-ground-station-duna-station-base").Gap(S5Real, Dock(1.46e6), EdgeJump(1), Jump(1.46e6)).Gap(S5Stay, Wait(5.02e6)),
+            Row(Situations.StationToPlanet, Route, "kerbin-ground-station-duna-station-base").Gap(S5Real, Dock(1.46e6), EdgeJump(1), Jump(1.46e6)).Gap(S5Stay, Wait(5.02e6)),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-ground-station-duna-station-ike-base")
                 .Gap(S5Real, Dock(1.46e6), EdgeJump(1), Seen(15), Jump(1.46e6)).Gap(S5Waits, EdgeWait(11400)).Gap(S5Stay, Wait(5.02e6)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-station-duna-station-ike-base")

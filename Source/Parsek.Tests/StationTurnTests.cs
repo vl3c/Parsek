@@ -97,6 +97,62 @@ namespace Parsek.Tests
             Assert.False(StationLap.Same(Read(Orbit(0.0, 0.0)), Read(Orbit(180.0, 0.0))));
         }
 
+        // ------------------------------------------------------------------ an arrival that lands after its dock
+
+        // catches: a ship that docks and then comes down beside its landing place, or lands on it and has docked with
+        // nothing; and one sent a whole day late for a turn its path could have had sooner.
+        [Theory]
+        [InlineData(0.0, 0.0, 21549.425)]
+        [InlineData(180.0, 0.0, 21549.425)]
+        [InlineData(0.0, 0.01, 21549.425)]
+        [InlineData(0.0, 0.0, -80500.0)]
+        [InlineData(0.0, 0.0, 1400.0)]
+        [InlineData(0.0, 0.0, 1210000.0)]
+        public void EveryTurnOfferedForStationAndGround_HasBothInPlace(double tilt, double stretch, double day)
+        {
+            OrbitSegment orbit = Orbit(tilt, stretch);
+            StationLap lap = StationLap.TryRead(orbit, Planet, PassUT, true);
+            const double firstShift = 1234567.0;
+            double firstHold = Lap - firstShift % Lap;
+            StationAndGround both = StationAndGround.TryMake(lap, Lap, day, firstShift, firstHold, 1e9);
+            Assert.InRange(both.PeriodSeconds, Lap, Math.Max(86400.0, StationAndGround.MostLapsToTheFirst * Lap));
+            var clock = new LandingTurnHold.Terms
+            {
+                FirstHoldSeconds = firstHold, CadenceSeconds = 9e6, TargetDaySeconds = both.PeriodSeconds, IsMoonOrbit = true,
+                GroundDaySeconds = day, FirstArrivalShiftSeconds = firstShift,
+                ClockDegreesOf = both.ClockDegrees, PathDegreesOf = both.PathDegrees,
+            };
+            Vector3d at = At(orbit, PassUT);
+            for (long window = 0; window < 6; window++)
+            {
+                List<double> turns = clock.TurnsOntoItsGround(window);
+                Assert.True(turns.Count >= 1, "window " + window + " has no turn");
+                foreach (double turn in turns)
+                {
+                    double shift = clock.ArrivalShiftSeconds(window) + clock.HoldSeconds(window, turn);
+                    Assert.InRange(clock.HoldSeconds(window, turn), 0.0, both.PeriodSeconds);
+                    Assert.InRange(Vector3d.Angle(Turned(null, orbit, at, turn), At(orbit, PassUT + shift)), 0.0, 1e-3);
+                    Assert.InRange(Math.Abs(OrbitArrivalTurn.Wrap180(360.0 * (shift % day) / day - turn)), 0.0, 1e-3);
+                }
+            }
+        }
+
+        [Fact]
+        public void AStationThatKeepsStepWithTheGround_OrIsTilted_IsNotTimedToBoth()
+        {
+            Assert.Equal(1, StationAndGround.LapsToTheFirst(2000.0, 21549.0, -1));
+            Assert.Equal(2, StationAndGround.LapsToTheFirst(2000.0, 21549.0, 1));
+            Assert.Equal(1, StationAndGround.LapsToTheFirst(2000.0, -21549.0, 1));
+            Assert.Equal(4, StationAndGround.LapsToTheFirst(750.0, 1000.0, 1));
+            Assert.Equal(0, StationAndGround.LapsToTheFirst(990.0, 1000.0, 1));
+            Assert.Equal(0, StationAndGround.LapsToTheFirst(1000.0, 1000.0, 1));
+            Assert.Equal(0, StationAndGround.LapsToTheFirst(double.NaN, 1000.0, 1));
+            Assert.Null(StationAndGround.TryMake(StationLap.TryRead(Orbit(30.0, 0.0), Planet, PassUT), Lap, 21549.0, 0.0, 10.0, 1e9));
+            Assert.Null(StationAndGround.TryMake(null, Lap, 21549.0, 0.0, 10.0, 1e9));
+            // Little room: only the laps the first turn needs.
+            Assert.Equal(2, StationAndGround.TryMake(StationLap.TryRead(Orbit(0.0, 0.0), Planet, PassUT), Lap, 21549.0, 0.0, 10.0, 100.0).Laps);
+        }
+
         // ------------------------------------------------------------------ a start
 
         [Theory]

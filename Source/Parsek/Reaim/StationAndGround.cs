@@ -7,7 +7,7 @@ namespace Parsek.Reaim
     /// ground. Both have to be right together: the whole arrival is turned by psi, the station has gone on by psi
     /// (<see cref="StationLap"/>) and so has the ground. The station gains on the ground by almost a whole round in every
     /// lap, so such a turn comes up about once a lap, each a little further round than the last, and a launch takes the one
-    /// its path leads to best. The ship comes that much later, a day at most.
+    /// its path leads to best. The ship comes that much later, 24 hours at most unless the first such turn takes longer.
     /// The unit's clock counts those laps (<see cref="Laps"/>) as its one period; this type puts a turn into it and reads
     /// one out.
     /// Immutable, pure.
@@ -49,8 +49,7 @@ namespace Parsek.Reaim
             double roomSeconds)
         {
             int laps = lap == null || lap.Axis != null ? 0 : LapsToTheFirst(lapSeconds, daySeconds, lap.Direction);
-            // Past one turn of the ground the same turns come again.
-            double longest = Math.Min(Math.Min(LandingTurnHold.SlowTargetDaySeconds, Math.Abs(daySeconds)), roomSeconds);
+            double longest = Math.Min(LandingTurnHold.SlowTargetDaySeconds, roomSeconds);
             if (laps > 0 && longest > laps * lapSeconds)
                 laps = (int)(longest / lapSeconds);
             double onTime = firstShiftSeconds + firstHoldSeconds;

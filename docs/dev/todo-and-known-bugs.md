@@ -51,7 +51,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - What the player saw: a looped ship from a station round Kerbin to one round Duna left from an empty place, waited at Duna's edge and docked with a station up to 1,007 km away.
 - Now: it leaves the real station less than one lap from the window, and arrives up to one lap of the other station later, its whole way in turned to where that one is (`docs/parsek-missions-design.md` 7.5, "A station at either end"; `Reaim/LaunchStation.cs`, `Reaim/StationLap.cs`, `Reaim/OrbitArrivalTurn.StationArrival.cs`, `Missions/StationApproachGuide.cs`). Also from a station round the Mun or Minmus.
 - Still at the edge of the other planet, or not timed:
-  - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), a dock with a landing or an air pass before or after it (`touches-target`);
+  - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 3 degrees when the flight also lands there: the landing place turns about the pole, the station does not;
   - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
   - a flight that comes up from the ground to a station first and goes on to the other planet: the first station is not timed, because the docked stay that would wait for the window is not built (step 5.6).
 - Owed: flights of FFL-34 and FFL-35 and new ones of IR-16 and IR-18, whose docks moved.
