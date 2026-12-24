@@ -320,12 +320,21 @@ namespace Parsek
             if (sectionIdx >= 0 && section.referenceFrame == ReferenceFrame.Relative)
             {
                 // The section's lat/lon/alt are anchor-local metres; only the recorded
-                // body-fixed frames place it, and only inside their own span.
+                // body-fixed frames place it, and past their span only the edge seam the ghost is
+                // drawn across.
+                List<TrajectoryPoint> shadow = section.bodyFixedFrames;
                 if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(section, sampleUT, out _, out _))
-                    return Refuse(PlacementRefusal.RelativeNotCovered);
+                {
+                    shadow = DebrisRelativePlaybackPolicy.RelativeEdgeSeamSamples(
+                        rec, sectionIdx, sampleUT, out int drawnIdx);
+                    if (shadow == null)
+                        return Refuse(PlacementRefusal.RelativeNotCovered);
+                    section = rec.TrackSections[drawnIdx];
+                }
                 int shadowIndex = -1;
-                sampled = PlanFromSamples(
-                    section.bodyFixedFrames, null, sampleUT, ref shadowIndex, SampleFrames.BodyFixedShadow);
+                sampled = PlanFromSamples(shadow, null, sampleUT, ref shadowIndex,
+                    section.referenceFrame == ReferenceFrame.Relative
+                        ? SampleFrames.BodyFixedShadow : SampleFrames.FlatPoints);
                 if (sampled.FromRelativeShadow)
                     sampled.ShadowAnchorRecordingId =
                         GhostPlaybackLogic.TurnBackAnchorKey(section);
