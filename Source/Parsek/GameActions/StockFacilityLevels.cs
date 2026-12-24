@@ -35,6 +35,12 @@ namespace Parsek
         /// <summary>How many levels every stock facility has.</summary>
         internal const int StockLevelCount = 3;
 
+        /// <summary>The 0-based level and the number of levels of a building another mod gave a
+        /// different number of levels: detail names of the upgrade event and sparse keys of its
+        /// ledger row (<c>GameAction.FacilityLevelIndex</c>, <c>FacilityLevelCount</c>).</summary>
+        internal const string OwnLevelIndexKey = "levelIndex";
+        internal const string OwnLevelCountKey = "levelCount";
+
         /// <summary>
         /// Facilities a supported mod adds that have another number of levels. ResearchBodies'
         /// Observatory has two (its <c>UpgradeLevels</c> array), so stock's normalized 1.0 is
@@ -53,6 +59,43 @@ namespace Parsek
             int count;
             return facilityId != null && ModLevelCounts.TryGetValue(facilityId, out count)
                 ? count : StockLevelCount;
+        }
+
+        /// <summary>
+        /// Pure: true when a live building with top level <paramref name="maxLevelIndex"/>
+        /// (0-based, stock's <c>MaxLevel</c>; 0 = not loaded) has another number of levels than
+        /// <see cref="LevelCountOf"/>, so a ledger tier does not name one of its levels.
+        /// </summary>
+        internal static bool HasOwnLevelCount(string facilityId, int maxLevelIndex)
+        {
+            return maxLevelIndex > 0 && maxLevelIndex + 1 != LevelCountOf(facilityId);
+        }
+
+        /// <summary>
+        /// Pure: the event detail part naming level <paramref name="levelIndex"/> of a building
+        /// that <see cref="HasOwnLevelCount"/>, else null.
+        /// </summary>
+        internal static string BuildOwnLevelDetail(string facilityId, int levelIndex, int maxLevelIndex)
+        {
+            if (!HasOwnLevelCount(facilityId, maxLevelIndex))
+                return null;
+            return OwnLevelIndexKey + "=" + levelIndex.ToString(CultureInfo.InvariantCulture)
+                + ";" + OwnLevelCountKey + "=" + (maxLevelIndex + 1).ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Pure: reads a building's own level index and count. False, with both 0, when either
+        /// is missing, unreadable or impossible (fewer than two levels, a negative index).
+        /// </summary>
+        internal static bool TryParseOwnLevel(string indexText, string countText, out int index, out int count)
+        {
+            if (int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out index)
+                && int.TryParse(countText, NumberStyles.Integer, CultureInfo.InvariantCulture, out count)
+                && count > 1 && index >= 0)
+                return true;
+            index = 0;
+            count = 0;
+            return false;
         }
 
         /// <summary>

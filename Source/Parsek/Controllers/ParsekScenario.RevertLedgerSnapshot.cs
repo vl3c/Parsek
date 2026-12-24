@@ -172,13 +172,20 @@ namespace Parsek
             return id => held.Contains(id);
         }
 
+        /// <summary>Pure: a save's own <c>GAME_STATE/LEDGER</c> node, or null when it has none
+        /// (a save an older build wrote).</summary>
+        internal static ConfigNode SavedLedgerNode(ConfigNode scenarioNode)
+        {
+            return scenarioNode?.GetNode(GameStateNodeName)?.GetNode(LedgerNodeName);
+        }
+
         /// <summary>
         /// Pure over the node: the row ids a save's own <c>GAME_STATE/LEDGER</c> holds, or null
         /// when the save has no ledger node (one an older build wrote).
         /// </summary>
         internal static HashSet<string> CollectSavedLedgerActionIds(ConfigNode scenarioNode)
         {
-            ConfigNode ledger = scenarioNode?.GetNode(GameStateNodeName)?.GetNode(LedgerNodeName);
+            ConfigNode ledger = SavedLedgerNode(scenarioNode);
             if (ledger == null)
                 return null;
             var ids = new HashSet<string>(StringComparer.Ordinal);

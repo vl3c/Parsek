@@ -7,7 +7,7 @@ tier = "operator"
 # docs/dev/route-and-loop-rules.md; todos LOOPS-FOLLOW-STATIONS, LOOP-MAP-POLYLINE-PHASING-KNOB).
 #
 # Authored 2026-12-22 for a run that added two laps (hence the id), flown green 2026-12-23.
-# RE-PINNED 2026-12-24, NOT FLOWN with these numbers: a loop from the ground now turns its whole
+# Re-pinned and flown green 2026-12-24: a loop from the ground now turns its whole
 # flight onto the station's pass like a route's (LSD-19), adds no lap and leaves at 37087.64
 # instead of 44519.10.
 #

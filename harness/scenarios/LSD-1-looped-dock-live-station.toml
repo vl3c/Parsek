@@ -70,7 +70,7 @@ tier = "operator"
 # within 3 km of the station through the hand-over, with a hand-over seam under 20 m; the
 # 5000 m bar leaves room for the flight's frame steps.
 #
-# TIMING (RE-PINNED 2026-12-24, NOT FLOWN with these numbers). A loop from the ground turns its
+# TIMING (re-pinned and flown green 2026-12-24). A loop from the ground turns its
 # whole flight onto the station's pass (docs/dev/route-and-loop-rules.md, "ground-to-station"), so
 # it leaves on the first pass it can meet, 9203.52, and adds no lap; before it left at 86587.75
 # with three. The station is 13.12 s ahead of its place at the meeting, which the skewed clock

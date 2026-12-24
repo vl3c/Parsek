@@ -4318,12 +4318,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # both recorders hand it, joins: 553.
         # What several ships of one mission let a launch change (LapsBesideOtherShips), which reads the
         # recordings, joins: 554.
+        # The launches to a station round a moon (MoonMeeting, a grid of the schedule like MoonTurn) join: 555.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [554, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [555, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4627,9 +4628,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (552 -> 497, 497 -> 461, 461 -> 438, 438 -> 420).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 554)
+        self.assertEqual(first["sizeBefore"], 555)
         self.assertEqual(first["sizeAfter"], 498)
-        # UndockStationHalf stays after all four; LapsBesideOtherShips goes with the first.
+        # UndockStationHalf stays after all four; LapsBesideOtherShips and MoonMeeting go with the first.
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
         self.assertEqual(second["sink"], "ParsekFlight")
