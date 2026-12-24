@@ -118,13 +118,15 @@ namespace Parsek.Logistics
         /// <summary>
         /// The run's earliest launch after <see cref="Route.LaunchesCheckedUT"/> that its clock has
         /// reached and whose cargo is still to come. False when there is none, and then everything up
-        /// to the clock counts as checked.
+        /// to the clock counts as checked, unless the list is still being worked out: a launch it finds
+        /// before the clock is checked then.
         /// </summary>
         private static bool NextLaunchToCheck(LoopRouteRun run)
         {
             if (TryFindLaunch(run, run.ClockUT, out run.LaunchCycle, out run.LaunchUT))
                 return true;
-            run.Route.LaunchesCheckedUT = Math.Max(run.Route.LaunchesCheckedUT, run.ClockUT);
+            if (!run.Unit.Launches.IsBeingWorkedOut(run.ClockUT))
+                run.Route.LaunchesCheckedUT = Math.Max(run.Route.LaunchesCheckedUT, run.ClockUT);
             return false;
         }
 
