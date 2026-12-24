@@ -474,9 +474,45 @@ namespace Parsek.Logistics
         // False for a run the cursors have passed and for one "every Nth window" flies empty.
         private static bool IsStillToFly(LoopRouteRun run, long cycle)
         {
-            return FirstStopAhead(run, cycle) >= 0
-                && (run.NResidual <= 1 || run.Route.WindowAnchorCycleIndex < 0
-                    || RouteLoopClock.IsDeliverableWindow(cycle, run.Route.WindowAnchorCycleIndex, run.NResidual));
+            if (FirstStopAhead(run, cycle) < 0)
+                return false;
+            if (run.NResidual <= 1)
+                return true;
+            long anchor = run.Route.WindowAnchorCycleIndex >= 0 ? run.Route.WindowAnchorCycleIndex : AnchorToCome(run);
+            return anchor < 0 || RouteLoopClock.IsDeliverableWindow(cycle, anchor, run.NResidual);
+        }
+
+        // With no window counted yet, the next run to dock starts the count of "every Nth window"
+        // (FlySingleStopWindow, FlyMultiStopWindow): the first number ahead that a ship flies and that was sent.
+        // A flight with one ship has no second one in the air before that dock.
+        private static long AnchorToCome(LoopRouteRun run)
+        {
+            Route route = run.Route;
+            if (run.Unit.Ships == null || route.Stops == null || route.Stops.Count == 0)
+                return -1L;
+            long cycle = route.LastObservedLoopCycleIndex;
+            if (route.Stops.Count > 1)
+            {
+                cycle = long.MaxValue;
+                foreach (RouteStop stop in route.Stops)
+                    if (stop != null && RouteLoopClock.IsDockUTInSpan(run.Unit, stop.RecordedDockUT))
+                        cycle = Math.Min(cycle, stop.LastFiredCycleIndex);
+                if (cycle == long.MaxValue)
+                    return -1L;
+            }
+            cycle = Math.Max(cycle, -1L) + 1L;
+            long last = cycle + run.Unit.Ships.Count + (route.HeldLaunches?.Count ?? 0);
+            double tolerance = HeldLaunchTolerance(run.Unit);
+            for (; cycle <= last; cycle++)
+            {
+                if (!RouteLoopClock.HasShip(run.Unit, cycle))
+                    continue;
+                double launchUT = run.Unit.Launches.LaunchUT(cycle);
+                if (route.HeldLaunches == null
+                    || !route.HeldLaunches.Exists(h => h.NotSent && Math.Abs(h.LaunchUT - launchUT) <= tolerance))
+                    return cycle;
+            }
+            return -1L;
         }
 
         private static int FirstStopAhead(LoopRouteRun run, long cycle) => FirstStopAhead(run.Route, run.Unit, cycle);

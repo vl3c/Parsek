@@ -26,6 +26,7 @@ namespace Parsek.Tests.Logistics
         private readonly List<string> logLines = new List<string>();
         private readonly RouteFillUntilFullTests.World world = new RouteFillUntilFullTests.World();
         private string ancestor = "Sun";
+        private double holdPeriod = double.NaN;
         private readonly Dictionary<string, double> length = new Dictionary<string, double>();
 
         public RouteShipsTests()
@@ -75,7 +76,8 @@ namespace Parsek.Tests.Logistics
             return new GhostPlaybackLogic.LoopUnit(
                 ownerIndex: owner, memberIndices: new[] { owner }, spanStartUT: 1000.0, spanEndUT: 1000.0 + length,
                 cadenceSeconds: cadence, phaseAnchorUT: anchorUT, overlapCadenceSeconds: cadence,
-                memberWindows: null, relaunchSchedule: null, reaimPlan: plan, reaimSchedule: schedule);
+                memberWindows: null, relaunchSchedule: null, reaimPlan: plan, reaimSchedule: schedule,
+                arrivalAlignPeriodSeconds: holdPeriod);
         }
 
         private double LengthOf(Route route) => length.TryGetValue(route.Id, out double l) ? l : Length;
@@ -441,6 +443,87 @@ namespace Parsek.Tests.Logistics
             Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") || l.Contains("[ERROR]"));
         }
 
+        // catches: the ship that is between its two docks, or that has both ahead, losing its cargo to the numbers
+        // no ship flies when the further ships begin; a dock between the load and the first tick lost with it.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void ARouteWithOneShipUntilNow_LosesAndRepeatsNothing_WheneverTheOthersBegin(int stops)
+        {
+            for (double begin = 1010.0; begin <= 3700.0; begin += 30.0)
+                foreach (double firstTick in new[] { 0.0, 20.0 })
+                {
+                    StartClean();
+                    world.Place(B, 0.0, 1e6);
+                    world.Place(C, 1e5, 1e6);
+                    Route route = stops == 1 ? AddOneStop()
+                        : Add(1000.0, Stop(C, 1550.0, load: 100.0), Stop(B, 1650.0, drop: 100.0));
+                    ancestor = "Kerbin";
+                    TickTo(1000.0, begin - 10.0);
+                    ancestor = "Sun";
+                    TickTo(begin + firstTick, 6000.0);
+
+                    GhostPlaybackLogic.LoopUnit flight = Flight(route);
+                    double[] docks = Enumerable.Range(0, 40).Where(g => RouteLoopClock.HasShip(flight, g))
+                        .Select(g => flight.Launches.LaunchUT(g) + 650.0).Where(d => d <= begin + firstTick + 4000.0 && d <= 5900.0)
+                        .ToArray();
+                    string at = $"stops {stops} begin {begin} first tick +{firstTick}: ";
+                    Assert.Equal(at + string.Join(" ", docks), at + string.Join(" ", DocksOf().Where(d => d <= docks.Last())));
+                    if (stops == 2)
+                        foreach (IGrouping<string, RouteEvent> run in RouteEventLog.Events
+                                     .Where(e => e.RouteCycleId != null).GroupBy(e => e.RouteCycleId))
+                            Assert.True(run.Max(RunUT) - run.Min(RunUT) <= 101.0, at + run.Key);
+                    logLines.Clear();
+                }
+        }
+
+        // catches: ships that "every 2nd window" flies empty taking the room of one that delivers, before the
+        // first dock has said which windows count.
+        [Fact]
+        public void EveryNthWindow_TheShipsBetweenClaimNoRoomBeforeTheFirstDock()
+        {
+            world.Place(B, 800.0, 1000.0);
+            Route route = AddOneStop();
+            route.CadenceMultiplier = 2;
+            TickTo(1000.0, 3000.0);
+            Assert.Equal(new[] { 1650.0, 2250.0 }, DocksOf());
+        }
+
+        // catches: the Create Route and Trim windows naming the time between the launches of one ship.
+        [Fact]
+        public void TheTrimWindow_NamesTheTimeBetweenTheLaunchesOfAllShips()
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            Tick(1000.0);
+            Assert.True(RouteOrchestrator.TryGetRunGaps(route, 1000.0, out double running, out _));
+            Assert.Equal(Window, running, 6);
+            var scratch = new Route
+            {
+                Id = "scratch", RecordedDockUT = 1650.0, Stops = route.Stops, BackingMissionTreeId = "tree-1",
+                TransitDuration = Length, CadenceMultiplier = 1,
+            };
+            var preview = new RouteTrimPreview { Eligible = true, Scratch = scratch, TransitSeconds = Length };
+            RouteTrimService.FillRunGaps(preview, 1000.0);
+            Assert.Equal(running, preview.RunGapSeconds, 6);
+            Assert.True(double.IsNaN(scratch.ShipsFromUT));
+        }
+
+        // catches: a route trimmed and switched on in the future that a rewind took back keeping its further ships
+        // at home until that future comes.
+        [Fact]
+        public void ARewindForgetsWhenTheShipsOfTheTakenBackFutureBegan()
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            Tick(1000.0);
+            route.ShipsFromUT = 9000.0;
+            RouteRewindClassifier.ResetCycleStateForRewind(route, 2000.0);
+            TickTo(2000.0, 4000.0);
+            Assert.Equal(route.LoopAnchorUT, route.ShipsFromUT);
+            Assert.Equal(new[] { 2250.0, 2550.0, 2850.0, 3150.0, 3450.0, 3750.0 }, DocksOf().Skip(1));
+        }
+
         // catches: the interval changed in the middle of several flights paying a dock twice or losing one.
         [Fact]
         public void ChangingTheInterval_KeepsTheShipsUnderWay()
@@ -491,6 +574,16 @@ namespace Parsek.Tests.Logistics
                 Ship(0, 1000.0, 900.0, Length), apart, out int windows, out int every));
             Assert.Equal(3, windows);
             Assert.Equal(stride, every);
+        }
+
+        // catches: a wait at the station that moves one run's docks among those of the next.
+        [Fact]
+        public void AWaitThatMovesTheDocks_KeepsTheShipsFurtherApart()
+        {
+            holdPeriod = 170.0;
+            Assert.Equal(1, MissionLoopUnitBuilder.PlannedShips(
+                Ship(0, 1000.0, 900.0, Length), 180.0, out _, out int stride));
+            Assert.Equal(2, stride);
         }
 
         [Fact]

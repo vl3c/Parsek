@@ -41,7 +41,8 @@ namespace Parsek
         /// The ships of <paramref name="unit"/>, the build of the recorded flight, 1 when it has no further ones. A
         /// route with several stops keeps a ship back while the one before it is between its first and its last
         /// dock (<see cref="Mission.RouteStopsApartSeconds"/>), so that whoever counts the docks sees one run's
-        /// after the other's: with a quarter of a window to spare, for docks that move a little. Pure.
+        /// after the other's: with a quarter of a window to spare for docks that move a little, or as much as a
+        /// wait for the station or the landing place can move them. Pure.
         /// </summary>
         internal static int PlannedShips(
             in GhostPlaybackLogic.LoopUnit unit, double stopsApartSeconds, out int windows, out int stride)
@@ -51,7 +52,12 @@ namespace Parsek
             if (ships <= 1 || !(stopsApartSeconds > 0.0))
                 return ships;
             double window = unit.ReaimSchedule.Value.SynodicPeriodSeconds;
-            double apart = Math.Ceiling(stopsApartSeconds / window + 0.25);
+            double spare = 0.25 * window;
+            if (unit.ArrivalAlignPeriodSeconds > spare)
+                spare = unit.ArrivalAlignPeriodSeconds;
+            if (unit.HasDescentTrigger && unit.DestinationBodyRotationPeriodSeconds > spare)
+                spare = unit.DestinationBodyRotationPeriodSeconds;
+            double apart = Math.Ceiling((stopsApartSeconds + spare) / window);
             stride = (int)Math.Min(Math.Max(apart, stride), windows);
             return windows / stride;
         }

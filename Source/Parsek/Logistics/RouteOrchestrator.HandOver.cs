@@ -100,8 +100,7 @@ namespace Parsek.Logistics
                     return false;
                 route.ShipsFromUT = currentUT;
             }
-            else if (!RouteBackingMission.MayHaveFurtherShips(
-                route, unit, LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance))
+            else if (!StartsWithFurtherShips(route, unit))
                 route.ShipsFromUT = double.NaN;
             else if (double.IsNaN(before))
             {
@@ -122,6 +121,12 @@ namespace Parsek.Logistics
                 $"loopAnchorUT={route.LoopAnchorUT.ToString("R", IC)} ut={currentUT.ToString("R", IC)}");
             return true;
         }
+
+        /// <summary>Whether a route on <paramref name="unit"/>, its flight's own ship, gets further ones
+        /// (<see cref="RouteBackingMission.MayHaveFurtherShips"/>).</summary>
+        internal static bool StartsWithFurtherShips(Route route, in GhostPlaybackLogic.LoopUnit unit) =>
+            unit.Ships == null && unit.EarlierRun == null && RouteBackingMission.MayHaveFurtherShips(
+                route, unit, LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance);
 
         private static bool HasNoConsumedCursor(Route route)
         {

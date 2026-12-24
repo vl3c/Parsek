@@ -158,6 +158,7 @@ namespace Parsek.Logistics
             // save's own clock back with its cursors. Not counted: it follows the cursors.
             route.ClearBackingClock();
             route.TrueWindowsFromUT = double.NaN;
+            route.ShipsFromUT = double.NaN;
             route.ClearLadderBase();
             route.ClearLaunchChecks();
             // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the reset keeps the

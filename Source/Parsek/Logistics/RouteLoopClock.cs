@@ -374,14 +374,19 @@ namespace Parsek.Logistics
 
         // The newest launch of a flight with several ships of which every launch up to it has docked there. A
         // later one that docks before an earlier one waits for it, so a cursor passes the launches in order.
-        // A number no ship flies (one from before the further ships began to leave) counts as docked.
+        // A number no ship flies (one from before the further ships began to leave) is passed together with the
+        // next launch that has one: counted as docked before that, it would stand behind a run still between
+        // its stops.
         private static long NewestDockedShipLaunch(
             GhostPlaybackLogic.FlightShips ships, double recordedDockUT, double ut)
         {
             long ahead = long.MaxValue;
             for (int s = 0; s < ships.Count; s++)
                 ahead = Math.Min(ahead, ships.LaunchOf(s, Math.Max(0L, DockCycleIndexAt(ships[s], recordedDockUT, ut) + 1L)));
-            return ahead - 1L;
+            long newest = ahead - 1L;
+            while (newest >= 0L && !ships.TryGetShip(newest, out _, out _))
+                newest--;
+            return newest;
         }
 
         /// <summary>
