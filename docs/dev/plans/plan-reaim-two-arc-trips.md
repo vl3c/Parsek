@@ -346,6 +346,11 @@ a re-aimed window never draws samples round the Sun.
   to Duna (4.6 turns) every 4 windows against 2, to Jool (1.46 turns) every 100.9 Ms against 70.6 Ms. No launch refused.
 - A loop from before 1.0.6 finishes the run under way or the launch it announced, then takes the first launch of its own
   windows after that: they are other windows, so half a window's distance (`SameWindowSeconds`) no longer applies.
+- What the ship left behind goes on over the turns left out (`KeptFirstLeg.RunOnOverTheCuts`): a probe or stage in orbit
+  round the launch planet has the ship's clock, and the turns are no whole laps of its orbit. Its orbit is drawn as two
+  pieces that meet at the cut, like the ship's. Lane LH-3 found it (`2026-12-24_1336`): a probe round Kerbin moved
+  2,554 km on the map in one frame. A piece with no orbit round the launch planet, such as a probe left at the Mun, is
+  not covered.
 - Not touched: a flight the loop does not aim from its burn (`kept first leg: ... loop=refused`, `leftOut=0.0`), a small
   course correction inside the wait (two orbits, each cut by its own whole turns, so up to two part turns are flown).
 
@@ -373,7 +378,10 @@ flies the new look on two launches, with a far watch through the burn and down t
 the end of its whole turns: room for the cut with an hour of coast on both sides. The ship is there where it was two hours after
 it left, so the arc from that instant is an ordinary one of less than a turn. It is aimed like the arc after a burn;
 corrections on the way are left to it, and the ship turns no engine (`thrustTurn=0`). A slow trip after a stay and a burn
-is both: the stay and the trip are each cut by their own turns. A trip of up to a turn, and one of a few hours more, is aimed
+is both: the stay and the trip are each cut by their own turns. The turns are counted piece by piece, each piece by its own
+period (`WholeTurnsOfTransfer`): counted by the first piece alone, a trip of just under a turn with a small correction early
+on lost a whole turn and most of its launches. The bend limit of a burn does not hold here, since the ship turns no engine;
+with it, 3 to 4 of 11 launches of a 1.3 turn trip from Eeloo were refused. A trip of up to a turn, and one of a few hours more, is aimed
 from its start as before. The unit's windows, cadence and refusals are those of steps 1 to 5.
 
 Recording lanes for
