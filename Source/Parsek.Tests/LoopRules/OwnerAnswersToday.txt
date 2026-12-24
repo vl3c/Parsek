@@ -98,6 +98,7 @@ planet-to-planet loop kerbin-ground-duna-base: LeavingEdge=18962
 planet-to-planet loop kerbin-ground-duna-station: LeavingEdge=18929
 planet-to-planet loop kerbin-ground-duna-station-base: LeavingEdge=18924
 planet-to-planet loop kerbin-ground-moho-base: LeavingEdge=19765
+planet-to-planet loop kerbin-ground-sarnus-station: LeavingEdge=21396 EveryWindow=5
 planet-to-planet loop kerbin-ground-urlum-station: LeavingEdge=14236 EveryWindow=13
 planet-to-planet loop kerbin-jool-orbit: LeavingEdge=17205 EveryWindow=4
 planet-to-planet loop kerbin-moho-direct-base: LeavingEdge=21243
@@ -117,6 +118,7 @@ planet-to-planet route kerbin-ground-duna-base: LeavingEdge=18928
 planet-to-planet route kerbin-ground-duna-station: LeavingEdge=18929
 planet-to-planet route kerbin-ground-duna-station-base: LeavingEdge=18924
 planet-to-planet route kerbin-ground-moho-base: LeavingEdge=16190 EveryWindow=2
+planet-to-planet route kerbin-ground-sarnus-station: LeavingEdge=21396 EveryWindow=5
 planet-to-planet route kerbin-ground-urlum-station: LeavingEdge=14236 EveryWindow=13
 planet-to-planet route kerbin-moho-direct-base: LeavingEdge=15841 EveryWindow=2
 station-to-planet loop kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
