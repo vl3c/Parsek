@@ -378,7 +378,7 @@ namespace Parsek.Logistics
                     RouteOrchestrator.StampCursorClock(route, windowedUnit);
                 // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the anchor is
                 // kept and the cursors re-baselined, so the time before owes no backlog.
-                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed");
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed", currentUT);
 
                 ParsekLog.Info("Route",
                     $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +

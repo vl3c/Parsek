@@ -209,10 +209,16 @@ namespace Parsek.Logistics
         /// unit) asks for a seed, so the time before it owes no backlog. The kind-1 reset
         /// (<see cref="RestartLoopObservation"/>: Activate, Send once, endpoint rescan) moves
         /// the anchor and clears the request instead. Logs one line when the flag changes.
+        /// <paramref name="fromUT"/> is the UT of the change, for one that owes every window after it.
         /// </summary>
-        internal static void MarkCursorSeedPending(Route route, string reason)
+        internal static void MarkCursorSeedPending(Route route, string reason, double fromUT = double.NaN)
         {
-            if (route == null || route.CursorSeedPending)
+            if (route == null)
+                return;
+            // A later change that names no UT owes nothing up to the tick.
+            if (!route.CursorSeedPending || double.IsNaN(fromUT) || !double.IsNaN(route.CursorSeedFromUT))
+                route.CursorSeedFromUT = fromUT;
+            if (route.CursorSeedPending)
                 return;
             route.CursorSeedPending = true;
             ParsekLog.Info(Tag,
@@ -275,6 +281,7 @@ namespace Parsek.Logistics
             }
 
             route.CursorSeedPending = false;
+            route.CursorSeedFromUT = double.NaN;
             // The launches of the time that owes nothing are not checked afterwards.
             CountLaunchesAsChecked(route, unit, tickUT);
             ParsekLog.Info(Tag,

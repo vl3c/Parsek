@@ -437,9 +437,10 @@ namespace Parsek.Logistics
                 }
 
                 // A run under way may just have finished: a deferred seed applies now, before
-                // the route's next window is asked for, and at the UT the run ended: the windows
-                // after it are flown at any warp.
-                TrySeedPendingCursors(route, best.Unit, Math.Min(best.ClockUT, window.InstantUT));
+                // the route's next window is asked for. Where the change that asked for it owes the
+                // windows after it, they are flown at any warp: the seed lands where the run ended.
+                TrySeedPendingCursors(route, best.Unit, double.IsNaN(route.CursorSeedFromUT) ? best.ClockUT
+                    : Math.Min(best.ClockUT, Math.Max(window.InstantUT, route.CursorSeedFromUT)));
                 best.HasWindow = NextOwedWindow(route, best.Unit, best.ClockUT, out best.Window);
                 best.HasLaunch = NextLaunchToCheck(best);
                 // The last window of an earlier clock: the route goes on with today's in this tick.

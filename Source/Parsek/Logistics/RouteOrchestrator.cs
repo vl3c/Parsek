@@ -338,6 +338,7 @@ namespace Parsek.Logistics
             // is really owed. A seed request left by an earlier anchor-keeping reset must not
             // survive it, or the seed would skip the runs between the press and the next tick.
             route.CursorSeedPending = false;
+            route.CursorSeedFromUT = double.NaN;
             // An interval that waited for a run on an earlier timing (RouteIntervalSwitch) holds from here:
             // this restart drops that run, and no run of the new count is under way.
             if (RouteIntervalSwitch.IntervalIsStale(route))

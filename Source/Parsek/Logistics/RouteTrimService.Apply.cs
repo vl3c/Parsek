@@ -635,6 +635,7 @@ namespace Parsek.Logistics
             to.WindowAnchorCycleIndex = from.WindowAnchorCycleIndex;
             to.ReaimWindowBasisEngaged = from.ReaimWindowBasisEngaged;
             to.CursorSeedPending = from.CursorSeedPending;
+            to.CursorSeedFromUT = from.CursorSeedFromUT;
             to.CopyLaunchChecksFrom(from);
             to.BackingCadenceSeconds = from.BackingCadenceSeconds;
             to.BackingPhaseAnchorUT = from.BackingPhaseAnchorUT;

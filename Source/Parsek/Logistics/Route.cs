@@ -666,6 +666,13 @@ namespace Parsek.Logistics
         public bool CursorSeedPending;
 
         /// <summary>
+        /// The UT of the change that asked for the seed, NaN when only "the time before the tick" is known: the
+        /// seed waits for a run under way, and the windows between the change and the tick that ends that run
+        /// are owed. Sparse in the codec, forgotten with the seed.
+        /// </summary>
+        internal double CursorSeedFromUT = double.NaN;
+
+        /// <summary>
         /// Up to when this route's launches have been checked for room at their stops
         /// (<c>RouteOrchestrator.CheckLaunch</c>). A game time and not a cycle number, so a change of the
         /// loop clock leaves it valid. A run that left at or before it is in the air until its last dock

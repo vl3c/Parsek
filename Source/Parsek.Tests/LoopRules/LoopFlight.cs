@@ -124,7 +124,11 @@ namespace Parsek.Tests.LoopRules
             Mission = RouteBackingMission.BuildMission(Route, NowUT);
             Build();
             // The first tick says from when the further ships of a flight between planets count.
-            if (Refusal == null && RouteOrchestrator.CountFurtherShips(Route, Unit, NowUT))
+            bool ships;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = World.Bodies;
+            try { ships = Refusal == null && RouteOrchestrator.CountFurtherShips(Route, Unit, NowUT); }
+            finally { RouteOrchestrator.LoopUnitBodyInfoForTesting = prior; }
+            if (ships)
             {
                 Mission = RouteBackingMission.BuildMission(Route, NowUT);
                 Build();

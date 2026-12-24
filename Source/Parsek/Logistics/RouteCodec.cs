@@ -260,6 +260,8 @@ namespace Parsek.Logistics
             // save format bump: a build without it ignores the key).
             if (route.CursorSeedPending)
                 node.AddValue("cursorSeedPending", route.CursorSeedPending.ToString());
+            if (route.CursorSeedPending && !double.IsNaN(route.CursorSeedFromUT))
+                node.AddValue("cursorSeedFromUT", route.CursorSeedFromUT.ToString("R", ic));
             // Sparse launch check (additive key and node, no format bump).
             if (!double.IsNaN(route.LaunchesCheckedUT))
                 node.AddValue("launchesCheckedUT", route.LaunchesCheckedUT.ToString("R", ic));
@@ -530,6 +532,7 @@ namespace Parsek.Logistics
             TryParseLong(node.GetValue("windowAnchorCycleIndex"), ic, -1L, out route.WindowAnchorCycleIndex);
             TryParseBool(node.GetValue("reaimWindowBasisEngaged"), out route.ReaimWindowBasisEngaged);
             TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
+            TryParseDoubleWithDefault(node.GetValue("cursorSeedFromUT"), inv, ic, double.NaN, out route.CursorSeedFromUT);
             TryParseDoubleWithDefault(node.GetValue("launchesCheckedUT"), inv, ic, double.NaN,
                 out route.LaunchesCheckedUT);
             foreach (ConfigNode held in node.GetNodes(HeldLaunchNode))

@@ -985,6 +985,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.WindowAnchorCycleIndex):
                 case nameof(Route.ReaimWindowBasisEngaged):
                 case nameof(Route.CursorSeedPending):
+                case nameof(Route.CursorSeedFromUT):
                 case nameof(Route.LaunchesCheckedUT):
                 case nameof(Route.HeldLaunches):
                 case nameof(Route.NextLaunchUT):

@@ -707,6 +707,7 @@ namespace Parsek.Logistics
             route.ClearLadderBase();
             route.ClearLaunchChecks();
             route.CursorSeedPending = false;
+            route.CursorSeedFromUT = double.NaN;
             route.LoopAnchorUT = -1.0;
             route.CurrentCycleStartUT = null;
             route.CurrentSegmentIndex = -1;

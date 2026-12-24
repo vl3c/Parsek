@@ -3194,9 +3194,12 @@ namespace Parsek.Logistics
         }
 
         /// <summary>Whether the flight of <paramref name="route"/> gets further ships once their launches count
-        /// (<see cref="Route.ShipsFromUT"/>). Pure.</summary>
-        internal static bool MayHaveFurtherShips(Route route, in GhostPlaybackLogic.LoopUnit unit) =>
-            MissionLoopUnitBuilder.PlannedShips(unit, StopsApartSeconds(route), out _, out _) > 1;
+        /// (<see cref="Route.ShipsFromUT"/>): only a trip from one planet, or one of its moons, to another has several
+        /// at once. Everything round one planet keeps one, a trip between two of its moons too (owner 2026-12-24).
+        /// Pure.</summary>
+        internal static bool MayHaveFurtherShips(Route route, in GhostPlaybackLogic.LoopUnit unit, IBodyInfo bodies) =>
+            MissionLoopUnitBuilder.PlannedShips(unit, StopsApartSeconds(route), out _, out _) > 1
+                && Reaim.OrbitArrivalTurn.IsSystemRoot(unit.ReaimPlan?.CommonAncestor, bodies.ReferenceBodyName);
 
         /// <summary>
         /// Hands a run back to the start station, or on to one other station, to the ladder, which

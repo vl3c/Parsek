@@ -100,7 +100,8 @@ namespace Parsek.Logistics
                     return false;
                 route.ShipsFromUT = currentUT;
             }
-            else if (!RouteBackingMission.MayHaveFurtherShips(route, unit))
+            else if (!RouteBackingMission.MayHaveFurtherShips(
+                route, unit, LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance))
                 route.ShipsFromUT = double.NaN;
             else if (double.IsNaN(before))
                 route.ShipsFromUT = !HasNoConsumedCursor(route) || route.HasBackingClock

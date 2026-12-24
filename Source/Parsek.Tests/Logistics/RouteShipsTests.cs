@@ -25,6 +25,7 @@ namespace Parsek.Tests.Logistics
 
         private readonly List<string> logLines = new List<string>();
         private readonly RouteFillUntilFullTests.World world = new RouteFillUntilFullTests.World();
+        private string ancestor = "Sun";
         private readonly Dictionary<string, double> length = new Dictionary<string, double>();
 
         public RouteShipsTests()
@@ -47,11 +48,13 @@ namespace Parsek.Tests.Logistics
             Reset();
             RouteOrchestrator.FreezeCatchUpClockForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => Flight(r);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = new OptimizerBurnCutsPhase0Tests.StockBodies();
         }
 
         private static void Reset()
         {
             RouteOrchestrator.LoopUnitResolverForTesting = null;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
             RouteStore.ResetForTesting();
             RouteEventLog.ResetForTesting();
             Ledger.ResetForTesting();
@@ -61,9 +64,9 @@ namespace Parsek.Tests.Logistics
         // The flight, as MissionLoopUnitBuilder builds it (LoopShipsTests holds the real one)
         // ------------------------------------------------------------------
 
-        private static GhostPlaybackLogic.LoopUnit Ship(int owner, double anchorUT, double cadence, double length)
+        private GhostPlaybackLogic.LoopUnit Ship(int owner, double anchorUT, double cadence, double length)
         {
-            var plan = new ReaimMissionPlan { Supported = true, TargetBody = "Duna" };
+            var plan = new ReaimMissionPlan { Supported = true, TargetBody = "Duna", CommonAncestor = ancestor };
             var schedule = new ReaimWindowPlanner.ReaimWindowSchedule
             {
                 Valid = true, FirstDepartureUT = anchorUT, SynodicPeriodSeconds = Window,
@@ -183,6 +186,19 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(docks.Length, route.CompletedCycles);
             Assert.Equal(0, route.SkippedCycles);
             Assert.Equal(100.0 * docks.Length, world[B], 6);
+        }
+
+        // catches: a trip between two moons of one planet, which is aimed anew at each of its windows too, sending
+        // a second ship.
+        [Fact]
+        public void BetweenTwoMoonsOfOnePlanet_OneShip()
+        {
+            ancestor = "Kerbin";
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            TickTo(1000.0, 4000.0);
+            Assert.True(double.IsNaN(route.ShipsFromUT));
+            Assert.Equal(new[] { 1650.0, 2550.0, 3450.0 }, DocksOf());
         }
 
         // catches: the countdown naming the newest ship's dock or launch instead of the next one.
