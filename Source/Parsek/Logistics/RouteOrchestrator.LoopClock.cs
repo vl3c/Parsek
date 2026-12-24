@@ -279,11 +279,7 @@ namespace Parsek.Logistics
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
                 && TryResolveNextReaimLaunch(route, unit.Value, nowUT, out _, out _, out double earlySeconds))
                 return route.RunSeconds + earlySeconds;
-            MissionRelaunchSchedule schedule = unit?.RelaunchSchedule;
-            return schedule != null && schedule.IsStationLadder
-                && schedule.TryGetLadderLaunchAfter(nowUT, out LadderLaunch next)
-                ? route.RunSeconds + schedule.LadderExtraSeconds(next.Cycle)
-                : route.RunSeconds;
+            return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
 
         /// <summary>

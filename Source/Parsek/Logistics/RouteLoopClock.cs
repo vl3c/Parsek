@@ -809,7 +809,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static bool IsClosedFormDockInstantUnit(GhostPlaybackLogic.LoopUnit unit)
         {
-            return unit.RelaunchSchedule == null
+            return !unit.Launches.IsListed
                 && HasNoOrStaticCuts(unit)
                 && !unit.HasDescentTrigger
                 && !CarriesHoldArgs(unit);
@@ -832,40 +832,6 @@ namespace Parsek.Logistics
                 || GhostPlaybackLogic.TotalCutLength(unit.LoiterCuts) >= unit.SpanEndUT - unit.SpanStartUT)
                 return recorded;
             return GhostPlaybackLogic.CompressSpanUT(recordedDockUT, unit.LoiterCuts) - unit.SpanStartUT;
-        }
-
-        /// <summary>
-        /// True when a window's instant has the station ladder's direct form (lock plan 4.6
-        /// item 6): a ladder schedule with no loiter cut, no hold or launch-alignment argument
-        /// and no descent trigger. Pure.
-        /// </summary>
-        internal static bool IsLadderDockInstantUnit(GhostPlaybackLogic.LoopUnit unit)
-        {
-            return unit.RelaunchSchedule != null
-                && unit.RelaunchSchedule.IsStationLadder
-                && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
-                && !unit.HasDescentTrigger
-                && !CarriesHoldArgs(unit);
-        }
-
-        /// <summary>
-        /// The direct instant of cycle <paramref name="cycle"/>'s dock on a station ladder unit:
-        /// the cycle's ladder launch plus <c>recordedDockUT - SpanStartUT</c> (the scheduled span
-        /// clock runs one game second per second from a launch), plus the launch's extra laps of
-        /// the coast for a dock after it (rung 2). False when the chain has no launch for the
-        /// cycle. Pure.
-        /// </summary>
-        internal static bool TryComputeLadderDockInstant(
-            GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, long cycle, out double instant)
-        {
-            instant = double.NaN;
-            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            if (schedule == null || !schedule.IsStationLadder
-                || !schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch))
-                return false;
-            instant = launch.LaunchUT + (recordedDockUT - unit.SpanStartUT)
-                + schedule.LadderEventShiftSeconds(launch, recordedDockUT);
-            return !double.IsNaN(instant) && !double.IsInfinity(instant);
         }
 
         /// <summary>
@@ -956,8 +922,8 @@ namespace Parsek.Logistics
                 return true;
             }
 
-            if (IsLadderDockInstantUnit(unit)
-                && TryComputeLadderDockInstant(unit, recordedDockUT, cycle, out double ladderInstant))
+            // A station ladder knows when a launch reaches a recorded time.
+            if (unit.Launches.TryGetEventUT(cycle, recordedDockUT, out double ladderInstant))
             {
                 if (ladderInstant > hiUT)
                 {

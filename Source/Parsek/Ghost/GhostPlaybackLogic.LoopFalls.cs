@@ -103,7 +103,7 @@ namespace Parsek
         /// </summary>
         internal static bool UnitHasUniformCycles(in LoopUnit unit)
         {
-            return unit.RelaunchSchedule == null
+            return !unit.Launches.IsListed
                 && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
                 && !(unit.ArrivalHoldSeconds > 0.0)
                 && !unit.LaunchHoldEngaged

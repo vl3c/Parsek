@@ -166,7 +166,7 @@ namespace Parsek.Logistics
                 (route, unit),
                 st => "LoopRoute clock args: route=" + ShortIdForLog(st.route)
                     + " unit=" + st.unit.OwnerIndex.ToString(IC)
-                    + " schedule=" + (st.unit.RelaunchSchedule != null ? "1" : "0")
+                    + " schedule=" + (st.unit.Launches.IsListed ? "1" : "0")
                     + " loiterCuts=" + (st.unit.LoiterCuts != null ? st.unit.LoiterCuts.Count.ToString(IC) : "0")
                     + " " + RouteLoopClock.DescribeHoldArgs(st.unit));
 
@@ -724,7 +724,7 @@ namespace Parsek.Logistics
         {
             if (unit.IsCadenceReserved)
                 return true;
-            return unit.RelaunchSchedule == null
+            return !unit.Launches.IsListed
                 && !double.IsNaN(unit.CadenceSeconds) && !double.IsInfinity(unit.CadenceSeconds)
                 && unit.CadenceSeconds > 0.0
                 && !double.IsNaN(unit.PhaseAnchorUT) && !double.IsInfinity(unit.PhaseAnchorUT);
@@ -1014,7 +1014,7 @@ namespace Parsek.Logistics
         internal static bool ClampStampedCursorsIntoSchedule(
             Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
         {
-            if (route == null || !route.HasBackingClock || unit.RelaunchSchedule == null)
+            if (route == null || !route.HasBackingClock || !unit.Launches.IsListed)
                 return false;
             if (double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
                 || !RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out _, out _))

@@ -917,7 +917,7 @@ namespace Parsek.MapRender
                 OverlapCadenceSeconds = unit.OverlapCadenceSeconds,
                 PhaseAnchorUT = unit.PhaseAnchorUT,
                 IsReaim = unit.IsReaim,
-                HasRelaunchSchedule = unit.RelaunchSchedule != null,
+                HasRelaunchSchedule = unit.Launches.IsListed,
                 ArrivalHoldSeconds = unit.ArrivalHoldSeconds,
                 ArrivalHoldAtUT = unit.ArrivalHoldAtUT,
                 ArrivalAlignPeriodSeconds = unit.ArrivalAlignPeriodSeconds,

@@ -105,7 +105,7 @@ is theirs.
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
 | 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
-| 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 3 of 6 BUILT 2026-12-24 |
+| 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 4 of 6 BUILT 2026-12-24 |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in (part C, 2026-12-24) |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | open, the largest one |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
@@ -355,7 +355,9 @@ with a `MoonLaunchTiming` when it starts at a moon) or an even step. A reader ou
 | when has launch n played to its end | `EndUT` |
 | how much later than recorded does it play this moment, so how far has the planet turned | `PlanetTurnSeconds` |
 | by how much does it miss its station, and which one does it start from | `TryGetActiveStationLeftover`, `TryGetStartStation` |
-| what holds for all of them | `IsListed`, `TurnsWithGround`, the gaps, `AllWithinTolerance` |
+| when does launch n reach a recorded moment, a dock say | `TryGetEventUT` (a station ladder; elsewhere a search on the clock) |
+| what does a route's run cost on top | `NextExtraSeconds`, `TryGetCircling` |
+| what holds for all of them | `IsListed`, `TurnsWithGround`, `CarriesStayCuts`, the gaps, `AllWithinTolerance` |
 
 Today three adapters answer from the old schedules: `ListedLaunches`, `EvenLaunches`, `MoonLaunches`
 (`Ghost/UnitLaunches.cs`). The planner's one list replaces them behind the same questions.
@@ -373,6 +375,12 @@ Rules the list must keep:
 - **The path cache** (`ReaimMemberKey`, `ReaimWindowDigest`) is keyed by the window number and a digest
   of the schedule's fields. It lives in memory: a new shape costs one new search per window.
 - **Early departures.** `LoopUnit.LaunchUTForCycle` is the window, `Launches.LaunchUT` the real launch.
+- **No period needed.** A slingshot's launches repeat after no fixed time, so a list may have no
+  shortest and longest gap (NaN). Whoever shows a gap asks for the launches it shows.
+- **Not worked out yet.** A search for a slingshot's next launch runs over many frames. Until it ends
+  the next launch is NaN and `TryGetRecheckUT` says when to ask again. No reader blocks on it, and none
+  asks for launches ahead: `MissionRelaunchSchedule` works out its first 8 launches when it is made, for
+  the shown gaps, which such a list must not do.
 - **Cost.** No allocation in a frame. A list may remember the last launch asked for; it holds from that
   launch to the next one.
 
@@ -387,7 +395,35 @@ The PRs, each without a change in any time until the last:
 3. The turn of launch n, its station leftover and how long it plays, each worked out in one place. The
    flight ghost and the map had their own copy of the turn. The scenes ask the launches for all three.
    BUILT 2026-12-24.
-4. Logistics: the dock time of launch n, its extra seconds and its circling fuel.
+4. Supply routes ask the launches for the dock time of launch n, the extra seconds of the next run and
+   the circling it burns for. The schedule itself is left to its maker's side of a route: the ladder's
+   saved base, the route's multiplier and whether a switch takes the stay cuts. BUILT 2026-12-24.
 5. `LaunchTimingEntry` holds launch, waits, cuts, turn and extra fuel for a window too, filled by the
    planner of step 2; the adapters go.
 6. What the player sees: the time between deliveries, and a station and a window in one launch.
+
+The entry of one launch, as PR 5 makes it (today's `LaunchTimingEntry` has the waits and the cuts):
+
+| Field | For | Today |
+|---|---|---|
+| number, launch time | every launch | the lists and the window arithmetic |
+| cuts, waits: several of each, in recorded order | every launch | `Cuts`, `Inserts` |
+| turn with the planet it starts from | ground launches, windows | `PlanetTurnSeconds`, `LaunchCutForCycle` |
+| station error | launches timed to a station | `TryGetActiveStationLeftover` |
+| wait before the landing | windows | the arrival hold, with `ArrivalTurnSource.ArrivesLaterSeconds(window)` (part C) for the seconds a turned or slowed arrival comes later |
+| extra seconds, extra fuel | routes | `NextExtraSeconds`, `TryGetCircling` |
+| slingshot part, one reference, null for every other method | step 6 | none |
+
+A wait is a whole number of laps only where the ship goes round. On an open path, on the way out of a
+planet's space say, it holds the clock for any time (`LoopInsert.Holds` without a lap).
+
+The slingshot part, per launch:
+
+- one turn for each kept part, a rotation about any axis (`TrajectoryMath.AxisTurn`), in place of the
+  angles about the planet's axis that the other methods use;
+- the orbits this launch draws between the kept parts;
+- when each kept part starts, in game time;
+- whether it is clean, and if not, the sharpest corner in degrees and the speed it misses by in m/s.
+
+A drawn copy asks for the entry by its launch number, as it does for a window's path today, so two copies
+in the air each fly their own.

@@ -98,6 +98,21 @@ namespace Parsek.Tests
                 Assert.Equal(leftover, got);
                 double waited = end + 1.0 - at - (unit.SpanEndUT - unit.SpanStartUT);
                 Assert.Equal(waited, unit.Launches.PlanetTurnSeconds(end, unit.SpanEndUT - 1.0, false), 6);
+
+                // When it reaches a recorded time is what the clock says, whatever it waited before it.
+                double middle = (unit.SpanStartUT + unit.SpanEndUT) / 2.0;
+                foreach (double recorded in new[] { unit.SpanStartUT, middle, unit.SpanEndUT })
+                {
+                    Assert.True(unit.Launches.TryGetEventUT(n, recorded, out double live));
+                    Assert.True(G.TryComputeUnitLoopUT(unit, live + 1e-3, out double played, out _));
+                    Assert.InRange(played, recorded - 0.01, recorded + 0.01);
+                }
+                Assert.Equal(waited, unit.Launches.NextExtraSeconds(at - 1.0), 6);
+                Assert.True(s.TryGetLadderLaunch(n, out LadderLaunch ladder));
+                Assert.Equal(ladder.Circling != null, unit.Launches.TryGetCircling(n, false, out LadderCircling circling, out _));
+                Assert.Same(ladder.Circling, circling);
+                Assert.Equal(ladder.CirclingBack != null, unit.Launches.TryGetCircling(n, true, out circling, out _));
+                Assert.Same(ladder.CirclingBack, circling);
                 if (s.LaunchRetimesCoast(n))
                     continue;
                 // Flown as recorded: only a ship drawn beside the clock is off, by that much.
@@ -133,6 +148,9 @@ namespace Parsek.Tests
             Assert.False(t.TryGetActiveStationLeftover(t.LaunchUT(3) + 1.0, false, out _, out _));
             Assert.False(t.TryGetStartStation(out _, out _, out _));
             Assert.Equal(0.0, t.PlanetTurnSeconds(t.LaunchUT(3) + 1.0, unit.SpanStartUT, true));
+            Assert.False(t.TryGetEventUT(3, unit.SpanEndUT, out _));
+            Assert.Equal(0.0, t.NextExtraSeconds(t.LaunchUT(3)));
+            Assert.False(t.TryGetCircling(3, false, out _, out _) || t.TryGetCircling(3, true, out _, out _));
         }
 
         // A mission that overlaps itself launches on its own step; the span clock, which the scenes
@@ -160,6 +178,9 @@ namespace Parsek.Tests
             Assert.Equal(200.0, recheck, 9);
             Assert.Equal(900.0, searchedUntil, 9);
             Assert.True(double.IsNaN(t.LaunchUT(0)));
+            // Not a station ladder, so a recorded time is searched for on the clock.
+            Assert.False(t.TryGetEventUT(0, 50.0, out _));
+            Assert.Equal(0.0, t.NextExtraSeconds(500.0));
             Assert.Equal(1000.0, t.NextLaunchUT(500.0), 9);
             Assert.False(t.TryGetRecheckUT(500.0, out _, out _));
         }

@@ -110,11 +110,11 @@ namespace Parsek.Logistics
             GhostPlaybackLogic.LoopUnit unit = unitOpt.Value;
             // Only a flat clock has launches this can restart at in the middle of a run, and only
             // while the launch itself stays where it is.
-            bool flat = unit.RelaunchSchedule == null && !unit.ReaimPlan.HasValue;
+            bool flat = !unit.Launches.IsListed && !unit.ReaimPlan.HasValue;
             // A flat unit that refused the cuts flies the recorded run already, with no pause to park in.
             bool launchMoves = flat && route.StayCutPlan.LeadCuts > 0
                 && (!route.HasCutRun || GhostPlaybackLogic.CarriesStaticCuts(unit));
-            bool betweenRunsOnly = unit.RelaunchSchedule != null || launchMoves;
+            bool betweenRunsOnly = unit.Launches.IsListed || launchMoves;
             bool started = RouteLoopClock.TryGetRouteLoopState(
                 unit, currentUT, out double loopUT, out long cycle, out bool inTail);
             double launchUT = started ? LaunchUT(unit, flat, cycle) : double.NaN;
@@ -209,7 +209,7 @@ namespace Parsek.Logistics
             // A scheduled unit is asked, never built dry: a dry build would announce its launches at
             // the cut spacing under this route's name, and the live build would then find none of
             // the launches it has flown or announced.
-            if (current.Value.RelaunchSchedule != null)
+            if (current.Value.Launches.IsListed)
             {
                 if (ScheduleTakesCuts(route, plan, current.Value, state, key))
                     runLength = cutRun;

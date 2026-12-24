@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-12-23
+# Pinned from Parsek.dll 2026-12-24
 
 [crossTypeStaticWrites]
 bound = 56
@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 395
+bound = 396
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -167,6 +167,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::SetIsGhostedOverride(System.Func`2<uint32,bool>)",
     "Parsek.GhostPlaybackLogic::TryComputeAimAngleDegrees(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,float32&)",
     "Parsek.GhostPlaybackLogic::TryComputeLoopPlaybackUT(float64,float64,float64,float64,float64&,int64&)",
+    "Parsek.GhostPlaybackLogic::TryComputeSpanLoopUT(float64,float64,float64,float64,float64,float64&,int64&,bool&,Parsek.MissionRelaunchSchedule,System.Collections.Generic.IReadOnlyList`1<Parsek.GhostPlaybackLogic/LoopCut>,float64,float64,float64,float64,bool,float64,float64,float64,int32,Parsek.GhostPlaybackLogic/ArrivalTurnSource,Parsek.Reaim.MoonLaunchTiming)",
     "Parsek.GhostVisualBuilder::IsPartInstalled(string)",
     "Parsek.GhostVisualBuilder::TryParseCompoundPartData(ConfigNode,ConfigNode,bool,uint32,string,Parsek.CompoundPartData&)",
     "Parsek.GreyLedger::TryGet(!0,Parsek.GreyRecord&)",

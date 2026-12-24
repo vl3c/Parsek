@@ -4290,12 +4290,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # stands on the loop unit builder, so the planner asks it nothing.
         # The launches of a unit (LaunchTimings, step 4) and its two adapters that read the relaunch
         # schedule (ListedLaunches) and the ghost playback logic (EvenLaunches) join: 529.
+        # What the launches without a list share (SteppedLaunches) joins: 530.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [529, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [530, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4590,10 +4591,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # TripTiming sits on the uncut side of all four (522 -> 486, 486 -> 451, 451 -> 428, 428 -> 410).
         # LaunchPlan goes with the ghost playback cut, which so drops as many types as the flight
         # controller and is first; the other three planner types stay after all four
-        # (526 -> 490, 490 -> 454, 454 -> 431, 431 -> 413). So do the three launch types of step 4 (529 -> 490).
+        # (526 -> 490, 490 -> 454, 454 -> 431, 431 -> 413). So do the launch types of step 4 (530 -> 490).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 529)
+        self.assertEqual(first["sizeBefore"], 530)
         self.assertEqual(first["sizeAfter"], 490)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
