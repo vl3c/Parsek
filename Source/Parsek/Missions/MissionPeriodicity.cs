@@ -2311,7 +2311,7 @@ namespace Parsek
                 for (int i = 0; i < committed.Count; i++)
                     if (committed[i] != null
                         && (memberWindows.ContainsKey(i) || memberWindows.ContainsKey(committed[i].LoopSyncParentIdx)))
-                        GhostPlaybackLogic.CollectSurfaceCoupledBodies(committed[i], metGround);
+                        GhostPlaybackLogic.CollectSurfaceCoupledBodies(committed[i], metGround, committed);
             }
             return !metGround.Contains(body);
         }

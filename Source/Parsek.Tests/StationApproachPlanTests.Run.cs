@@ -132,6 +132,7 @@ namespace Parsek.Tests
             Assert.Equal(170.0, plan.MeetingUT, 9);
             Assert.Equal(170.0, plan.RampStartUT, 9);
             Assert.True(plan.IsSameApproach(plan));
+            Assert.Equal(new[] { 1 }, plan.HiddenAfterDockMembers);
             LoopStationApproachFrame start = LoopStationAnchor.ComputeFrame(plan, 170.0, 4.0);
             Assert.Equal(StationApproachStretch.HandOver, start.Stretch);
             Assert.Equal(170.0, start.PositionUT, 9);

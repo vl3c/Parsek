@@ -63,6 +63,10 @@ namespace Parsek
         double LoopStartUT { get; }
         double LoopEndUT { get; }
 
+        // What stock called the ship's situation when the recording began (null: not known, or a
+        // later piece of a cut recording).
+        string StartSituation { get; }
+
         // === Terminal state (for explosion FX) ===
         TerminalState? TerminalStateValue { get; }
         // A Destroyed ending whose replay ends without the explosion: a chuted craft stock

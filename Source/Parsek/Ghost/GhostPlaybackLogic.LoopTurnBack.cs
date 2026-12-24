@@ -119,28 +119,15 @@ namespace Parsek
             => LoopTurnBackBodies.Unwrap(traj);
 
         /// <summary>
-        /// True when a stretch recorded in <paramref name="env"/> belongs to the ground under it. Approach only names a
-        /// height over a body without air, where an orbit is an orbit: that ground is met by the recording that
-        /// touches it, which couples the body for its whole mission, or by one that ends falling
-        /// (<paramref name="endsFalling"/>). The scheduler reads the same rule, so a mission waits for the ground of the
-        /// bodies its samples are kept on and of no other (todo ROUTE-LOW-STATION-READS-AS-GROUND). Pure.
-        /// </summary>
-        internal static bool MeetsTheGround(SegmentEnvironment env, bool endsFalling)
-            => env == SegmentEnvironment.Approach ? endsFalling : IsSurfaceCoupledEnvironment(env);
-
-        /// <summary>A recording that was coming down when it ended, or came down. Pure.</summary>
-        internal static bool EndsFalling(TerminalState? terminal)
-            => terminal == TerminalState.SubOrbital || terminal == TerminalState.Landed
-                || terminal == TerminalState.Splashed || terminal == TerminalState.Destroyed;
-
-        /// <summary>
         /// Adds to <paramref name="into"/> every body <paramref name="traj"/> is surface-coupled
         /// to: the body of each section that meets the ground (<see cref="MeetsTheGround"/>; its body-fixed frames,
         /// its frames, or its checkpoints name it), the body it ended Landed, Splashed or
         /// Destroyed on, and, for a trajectory with points but no sections (nothing classifies
-        /// them), every body its points name. Conservative: an unknown reads as coupled. Pure.
+        /// them), every body its points name. Conservative: an unknown reads as coupled.
+        /// <paramref name="among"/>: the list the recording stands in, for the pieces it was cut from. Pure.
         /// </summary>
-        internal static void CollectSurfaceCoupledBodies(IPlaybackTrajectory traj, HashSet<string> into)
+        internal static void CollectSurfaceCoupledBodies(
+            IPlaybackTrajectory traj, HashSet<string> into, IReadOnlyList<IPlaybackTrajectory> among)
         {
             traj = UnwrapForTurnBack(traj);
             if (traj == null || into == null)
@@ -149,10 +136,11 @@ namespace Parsek
             List<TrackSection> sections = traj.TrackSections;
             if (sections != null && sections.Count > 0)
             {
+                ReadGroundEnds(traj, among, out int risesTo, out int fallsFrom);
                 for (int s = 0; s < sections.Count; s++)
                 {
                     TrackSection section = sections[s];
-                    if (!MeetsTheGround(section.environment, EndsFalling(traj.TerminalStateValue)))
+                    if (!MeetsTheGround(section.environment, s < risesTo || s >= fallsFrom))
                         continue;
                     AddFrameBodies(section.bodyFixedFrames, into);
                     AddFrameBodies(section.frames, into);
@@ -289,7 +277,7 @@ namespace Parsek
                     : null;
                 ids[k] = t?.RecordingId;
                 sections[k] = t?.TrackSections;
-                CollectSurfaceCoupledBodies(t, coupled);
+                CollectSurfaceCoupledBodies(t, coupled, trajectories);
             }
             return new LoopTurnBackBodies(coupled, ids, sections);
         }

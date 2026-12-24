@@ -44,6 +44,7 @@ namespace Parsek.Tests
         public int LoopSyncParentIdx { get; set; } = -1;
 
         // Terminal orbit properties (for map presence)
+        public string StartSituation { get; set; }
         public string TerminalOrbitBody { get; set; }
         public double TerminalOrbitSemiMajorAxis { get; set; }
         public double TerminalOrbitEccentricity { get; set; }

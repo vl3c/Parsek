@@ -750,6 +750,26 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("launchMoon=Tylo"));
         }
 
+        [Theory]
+        [InlineData("Sub-orbital", "Rotation(Vall)")]
+        [InlineData("Orbiting", "")]
+        public void Extract_TakeOffFromHighGround_WaitsForItsGround(string startSituation, string constraint)
+        {
+            // Off high ground of a body without air the recording has no surface section.
+            var up = new Recording
+            {
+                RecordingId = "up", VesselName = "V", StartBodyName = "Vall", SegmentBodyName = "Vall",
+                StartSituation = startSituation, TerminalStateValue = TerminalState.Orbiting,
+                ExplicitStartUT = 1000, ExplicitEndUT = 5000
+            };
+            up.TrackSections.Add(AbsoluteSection(SegmentEnvironment.Approach, 1000, 1200, "Vall"));
+            AddCheckpoint(up, 1200, 5000, "Vall");
+
+            var ex = Extract(TreeOf("t", up), VallTyloFake());
+
+            Assert.Equal(constraint, string.Join("; ", ex.Constraints.Select(c => c.ToString().Split(' ')[0])));
+        }
+
         [Fact]
         public void Build_VallOrbitStartThenTyloApproach_LocksOnTyloWithVallInTolerance()
         {

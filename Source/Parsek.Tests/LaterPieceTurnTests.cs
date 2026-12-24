@@ -1400,7 +1400,7 @@ namespace Parsek.Tests
             double hold = Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, MohoTrot);
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording r in committed)
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, null);
             Assert.Contains("Moho", coupled);
             var bodies = new LoopTurnBackBodies(coupled, null, null);
 

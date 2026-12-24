@@ -215,9 +215,8 @@ namespace Parsek
             // A docking recording that starts on the approach run (a body's low-orbit edge cut the
             // flight there) has nowhere to take up the launch's error, but its hand-over still
             // takes the ship onto the live station.
-            if (plan.Mode == StationApproachMode.LiveApproach && plan.RampStartUT == plan.MeetingUT)
-                return plan;
-            if (!(plan.MeetingUT - plan.RampStartUT > 0.0))
+            bool handOverOnly = plan.Mode == StationApproachMode.LiveApproach && plan.RampStartUT == plan.MeetingUT;
+            if (!handOverOnly && !(plan.MeetingUT - plan.RampStartUT > 0.0))
             {
                 reason = "no lead stretch before the meeting instant";
                 return null;

@@ -212,6 +212,47 @@ namespace Parsek.Tests
             }
         }
 
+        [Theory]
+        [InlineData("Sub-orbital", false)]
+        [InlineData("Landed", false)]
+        [InlineData("Orbiting", true)]
+        [InlineData("EVA", true)]
+        [InlineData(null, true)]
+        public void TakeOffFromHighGround_StaysOnItsGround(string startSituation, bool orbitOnly)
+        {
+            // Off a body without air the surface label ends 100 m over the datum: a ship leaving a plateau is
+            // recorded as Approach from its first sample.
+            var rec = new Recording { RecordingId = "up", TerminalStateValue = TerminalState.Orbiting, StartSituation = startSituation };
+            rec.TrackSections.Add(Section(SegmentEnvironment.Approach, "Mun", 1000, 1200));
+            rec.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, "Mun", 1200, 5000));
+            rec.TrackSections.Add(Section(SegmentEnvironment.Approach, "Minmus", 9000, 9100));
+            Assert.Equal(orbitOnly, BodiesOf(rec).IsOrbitOnly("Mun"));
+            Assert.True(BodiesOf(rec).IsOrbitOnly("Minmus"));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void APieceCutFromTheSurface_StaysOnItsGround_WhenTheSurfacePieceIsNotLooped(bool takesOff)
+        {
+            Recording Piece(string id, SegmentEnvironment env, double from, double to)
+            {
+                var p = new Recording { RecordingId = id, RecordedVesselGuid = "11111111222233334444555555555555",
+                    ExplicitStartUT = from, ExplicitEndUT = to };
+                p.TrackSections.Add(Section(env, "Mun", from, to));
+                return p;
+            }
+            Recording low = Piece("low", SegmentEnvironment.Approach, 1000, 1200);
+            Recording ground = takesOff ? Piece("ground", SegmentEnvironment.SurfaceStationary, 500, 1000)
+                : Piece("ground", SegmentEnvironment.SurfaceMobile, 1200, 1300);
+            Recording space = takesOff ? Piece("space", SegmentEnvironment.ExoBallistic, 1200, 1300)
+                : Piece("space", SegmentEnvironment.ExoBallistic, 500, 1000);
+            var all = new List<IPlaybackTrajectory> { low, ground, space };
+            Assert.False(GhostPlaybackLogic.BuildLoopTurnBackBodies(new[] { 0, 2 }, all).IsOrbitOnly("Mun"));
+            ground.RecordedVesselGuid = "99999999222233334444555555555555";
+            Assert.True(GhostPlaybackLogic.BuildLoopTurnBackBodies(new[] { 0, 2 }, all).IsOrbitOnly("Mun"));
+        }
+
         [Fact]
         public void ApproachPass_OfABodyAnotherRecordingLandsOn_StaysOnItsGround()
         {
