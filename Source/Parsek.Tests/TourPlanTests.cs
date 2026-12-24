@@ -246,6 +246,31 @@ namespace Parsek.Tests
             Assert.Equal(weak, TourPlan.IsWeak(entry, TourAimer.RotateZ(entry, degrees) * faster));
         }
 
+        // On the ground no orbit is recorded: down off the way in and up onto the way out it only looks like a pass.
+        [Theory]
+        [InlineData(null)]
+        [InlineData("Dres")]
+        [InlineData("Kerbin")]
+        public void AWeakPass_IsLeftOut_UnlessTheShipLanded(string on)
+        {
+            var bodies = new StockTourBodies();
+            List<OrbitSegment> flown = TourForge.Fly(
+                bodies, new[] { "Kerbin", "Dres", "Kerbin" }, new[] { 43198092.0, 61016660.0, 70800015.0 });
+            int at = flown.FindIndex(s => s.bodyName == "Dres");
+            double low = flown[at].endUT;
+            flown[at] = Until(flown[at], low - 3000.0);
+            flown[at + 1] = From(flown[at + 1], low + 3000.0);
+            var ground = new List<KeyValuePair<string, double>>();
+            if (on != null)
+                ground.Add(new KeyValuePair<string, double>(on, low));
+
+            TourPlan plan = TourPlan.Read(
+                flown, ground, bodies, double.NegativeInfinity, double.PositiveInfinity, out string reason);
+
+            Assert.True(plan != null, reason);
+            Assert.Equal(on == "Dres" ? 0 : 1, plan.LeftOut.Count);
+        }
+
         [Theory]
         [InlineData("another ship is flown then")]
         [InlineData("ground on both sides")]

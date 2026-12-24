@@ -205,7 +205,7 @@ namespace Parsek.Reaim
             string root = CommonParent(segments, bodies);
             if (root == null)
                 return Refuse(ReasonNoCommonParent, out reason);
-            List<string> leftOut = LeaveOutWeakPasses(segments, root, leftThere, bodies);
+            List<string> leftOut = LeaveOutWeakPasses(segments, root, groundTouches, leftThere, bodies);
             var plan = new TourPlan
             {
                 LeftOut = leftOut,
@@ -341,7 +341,8 @@ namespace Parsek.Reaim
         // Takes the orbits near a planet out of the flight where they only led past it and hardly turned the path: the arcs
         // before and after it become one. Neither captured nor pushed there, and nothing stayed.
         private static List<string> LeaveOutWeakPasses(
-            List<OrbitSegment> segments, string root, Func<string, double, bool> leftThere, ITourBodies bodies)
+            List<OrbitSegment> segments, string root, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            Func<string, double, bool> leftThere, ITourBodies bodies)
         {
             var leftOut = new List<string>();
             for (int at = 0; at < segments.Count; )
@@ -351,6 +352,10 @@ namespace Parsek.Reaim
                 bool passes = planet != null && at > 0;
                 while (end < segments.Count && PlanetOf(segments[end].bodyName, root, bodies) == planet)
                     passes &= segments[end++].eccentricity >= 1.0;
+                // No orbit is recorded on the ground, so a ship that landed off its way in has only that way here.
+                for (int i = 0; passes && end < segments.Count && groundTouches != null && i < groundTouches.Count; i++)
+                    passes = groundTouches[i].Value < segments[at].startUT || groundTouches[i].Value > segments[end].startUT
+                        || PlanetOf(groundTouches[i].Key, root, bodies) != planet;
                 if (passes && end < segments.Count
                     && TryEdge(segments[at], planet, segments[at].startUT, bodies, out _, out Vector3d entry)
                     && TryEdge(segments[end - 1], planet, segments[end].startUT, bodies, out _, out Vector3d exit)

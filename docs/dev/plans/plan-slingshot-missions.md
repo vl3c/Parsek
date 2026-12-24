@@ -69,7 +69,7 @@ from the length of each piece.
    the end of the flight (`TourGrid`): for every time at a planet, what is left over from there on when the piece is turned by each of
    72 angles. So a launch costs one look at its first arcs, however many planets and stays follow; walking every way forward took
    45 s for Kerbin, orbits of Eve and Duna and home, this takes 2. The 12 starts that look cheapest are then asked without the
-   grid's rounding. A way worse than a bound is dropped, and the bound is raised only when no launch comes out.
+   grid's rounding, and the best three that differ are made exact until one fits: Dres and back would else miss a launch 16 years earlier. A way worse than a bound is dropped, and the bound is raised only when no launch comes out.
    **Flight times** (rule G7): when the ship stays at every planet between its first and its last (`TourPlan.StaysAtEach`), each arc
    has windows of its own, so window by window arcs within 20% of their flown time are looked at first, then within 30% and 45%, and
    others only when no window of those years has a launch that fits. With an orbit at the planet the way in and the way out are fixed

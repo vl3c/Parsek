@@ -292,6 +292,26 @@ namespace Parsek.Tests
                 Assert.Equal(kept ? 0 : 1, tour.Plan.LeftOut.Count);
         }
 
+        // Two ways of nearly one price leave there: the cheaper one on the grid does not fit once made exact, and the
+        // other, with a shorter stay, does. The next launch after it is 16 years later.
+        [Fact]
+        public void DresAndBack_LeavesAtTheFirstWindowThatFits()
+        {
+            ForgedFlight forged = FlightForge.Forge(world, ForgedFlights.FromUT,
+                Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Ground("Dres", waitSeconds: 60.0), Stop.Ground("Kerbin", waitSeconds: 60.0));
+            forged.Name = "kerbin-dres-and-back";
+            forged.PutInStore();
+            MissionTour tour = Read(LoopFlight.FromStore(world, forged.Name), out string reason);
+            Assert.True(tour != null, reason);
+            double year = world.Bodies.OrbitPeriod("Kerbin");
+            var search = new TourSearch(tour.Plan, tour.Bodies);
+
+            TourAim aim = search.Next(tour.Plan.EndUT, search.WaitSeconds(year));
+
+            Assert.True(TourSearch.Fits(aim), $"corner {aim.CornerDeg:F2} speeds {aim.SpeedMisfit:F0}");
+            Assert.InRange(aim.AnchorUT[0] / year, 5.5, 6.5);
+        }
+
         [Fact]
         public void TwoShipsRoundTheSunAtOnce_AreRefused()
         {

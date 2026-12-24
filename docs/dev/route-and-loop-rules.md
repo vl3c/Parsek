@@ -229,6 +229,8 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   more, the path nearest to the flown time that stays within that. So a flight that was fast on purpose stays fast, and a normal one flies the cheapest path or one close to it.
   Not for a flight that passes another planet on the way: there the first clean launch decides (Rare alignments, lines 2 and 4).
   It counts for the way out and the way home of one recording, each by itself. (Follows from the rules, 12-24.)
+  When no pair of paths of a window gives both ways within 20%, the nearest one that is clean flies; the loop does not wait for another window.
+  (Follows from the rules, 12-24. Today looked for in steps: within 20%, then 30%, then 45% of the flown time, the first clean one of the step.)
 - **G8. No rule names a body.** It asks for its day, its lap, its size and what it goes round. Two limits in m/s are also a
   share, and the smaller one counts, because a small moon needs that: aiming (100 m/s, or 10% of the trip) and when a station counts as
   moved (off by 2 m/s, or by 2% of its speed). The 2% for circling and for the sideways move to a tilted station has no limit in m/s.

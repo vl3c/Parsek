@@ -18,6 +18,9 @@ namespace Parsek.Reaim
         private const double ShortestArc = 0.35, LongestArc = 1.9;
         private const int Turns = 72;
         private const int Asked = 12;
+        // Of those the ways handed on: the cheapest of each start, for one that costs a little more on the grid may be the one
+        // that fits. Two are one and the same when no time of theirs is further apart than this many grid times.
+        private const int HandedOn = 3, Alike = 3;
 
         private readonly TourAimer aimer;
         private readonly TourPlan plan;
@@ -64,6 +67,8 @@ namespace Parsek.Reaim
         {
             internal readonly long[] Times;
             internal readonly bool[] Unrolled;
+            // What the aimer says it costs, m/s.
+            internal double Cost;
 
             internal Way(int pieces)
             {
@@ -312,11 +317,12 @@ namespace Parsek.Reaim
             return x * x + y * y + z * z;
         }
 
-        /// <summary>The cheapest way of a launch at one grid time and what it costs, m/s; infinity when none is below the
-        /// bound. The ways that look cheapest are asked of the aimer, for what the grid takes as flat is not.</summary>
-        internal double CheapestFrom(long leave, double bound, out Way way)
+        /// <summary>The cheapest ways of a launch at one grid time, none like another, the cheapest first, and what that one
+        /// costs, m/s; infinity when none is below the bound. The ways that look cheapest are asked of the aimer, for what
+        /// the grid takes as flat is not.</summary>
+        internal double CheapestFrom(long leave, double bound, out List<Way> ways)
         {
-            way = null;
+            ways = new List<Way>();
             Row row = RowOf(0, leave);
             var cost = new double[row.Arcs.Length];
             var angle = new int[cost.Length];
@@ -332,17 +338,30 @@ namespace Parsek.Reaim
                     : double.PositiveInfinity;
             }
             Array.Sort(cost, by);
-            double least = bound;
+            var asked = new List<Way>();
             for (int n = 0; n < Asked && n < cost.Length && !double.IsPositiveInfinity(cost[n]); n++)
             {
                 Way found = Follow(leave, by[n], angle[by[n]]);
-                double left = aimer.RoughCost(TimesOf(found), found.Unrolled);
-                if (!(left < least))
+                found.Cost = aimer.RoughCost(TimesOf(found), found.Unrolled);
+                if (!(found.Cost < bound))
                     continue;
-                least = left;
-                way = found;
+                int place = asked.Count;
+                while (place > 0 && found.Cost < asked[place - 1].Cost)
+                    place--;
+                asked.Insert(place, found);
             }
-            return way != null ? least : double.PositiveInfinity;
+            foreach (Way found in asked)
+                if (ways.Count < HandedOn && !ways.Exists(w => AreAlike(w, found)))
+                    ways.Add(found);
+            return ways.Count > 0 ? ways[0].Cost : double.PositiveInfinity;
+        }
+
+        private static bool AreAlike(Way a, Way b)
+        {
+            for (int i = 0; i < a.Times.Length; i++)
+                if (Math.Abs(a.Times[i] - b.Times[i]) > Alike)
+                    return false;
+            return true;
         }
 
         /// <summary>The times of a way at each piece, in seconds.</summary>

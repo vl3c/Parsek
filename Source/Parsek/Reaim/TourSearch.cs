@@ -67,7 +67,7 @@ namespace Parsek.Reaim
         private int perWindow, windowStart, windowEnd, share, bestShare;
         private readonly double[] shares;
         private double[] cost;
-        private TourGrid.Way[] ways;
+        private List<TourGrid.Way>[] ways;
         private TourAim best;
         // The launch being made exact, a piece of the work at a time.
         private IEnumerator<TourAim> refining;
@@ -90,7 +90,7 @@ namespace Parsek.Reaim
             near = Math.Max(1, (int)Math.Round(BestWithinLaps * lap / grid.Step[0]));
             int count = Math.Max(2, (int)Math.Ceiling(waitSeconds / grid.Step[0]));
             cost = new double[count];
-            ways = new TourGrid.Way[count];
+            ways = new List<TourGrid.Way>[count];
             bound = plan.PassesOthers ? FirstBound : double.PositiveInfinity;
             perWindow = plan.StaysAtEach && plan.PassesOthers
                 ? Math.Max(near, (int)Math.Ceiling(TourGrid.Synodic(lap, aimer.Planets[1].LapSeconds) / grid.Step[0])) : count;
@@ -215,13 +215,16 @@ namespace Parsek.Reaim
         // ------------------------------------------------------------------ one launch made exact
 
         // Ends with the launch, or with null when it comes to nothing; null too after each part of the work. What an arc
-        // costs on the grid is a guess, so while nothing fits the other kinds of arc are tried from the same times.
-        private IEnumerator<TourAim> Refine(TourGrid.Way way, double fromUT)
+        // costs on the grid is a guess, so while nothing fits the other kinds of arc are tried from the same times, and then
+        // the other ways that leave there. The grid is hardly off for one arc alone.
+        private IEnumerator<TourAim> Refine(List<TourGrid.Way> ways, double fromUT)
         {
-            int n = way.Times.Length;
+            int n = ways[0].Times.Length, kinds = 1 << (n - 1), all = plan.IsDirect ? kinds : kinds + ways.Count - 1;
             TourAim found = null;
-            for (int others = 0; others < 1 << (n - 1) && !(found != null && Fits(found)); others++)
+            for (int tried = 0; tried < all && !(found != null && Fits(found)); tried++)
             {
+                int others = tried < kinds ? tried : 0;
+                TourGrid.Way way = ways[Math.Max(0, tried - kinds + 1)];
                 bool turnsAStay = false;
                 for (int a = 0; a < n - 1; a++)
                     turnsAStay |= plan.Arcs[a].Stay != null && (others >> a & 1) != 0;
@@ -235,7 +238,7 @@ namespace Parsek.Reaim
                     yield return null;
                 // On a flight past others only a launch that fits is worth the work: this one is one of many.
                 double rough = aimer.RoughCost(times, unrolled);
-                if (others > 0 && (plan.PassesOthers && rough > FitsSpeed || found != null && rough >= Score(found)))
+                if (tried > 0 && (plan.PassesOthers && rough > FitsSpeed || found != null && rough >= Score(found)))
                     continue;
                 foreach (TourAim part in MakeExact(times, fromUT))
                     if (part == null)

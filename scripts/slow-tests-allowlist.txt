@@ -29,3 +29,7 @@
 # 2026-12-24: a flight past Eve to Moho is searched over 20 years of launches for each of its rows.
 Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-kerbin-past-eve-moho", host: "pad-runway-pair", route: False)	19.5
 Parsek.Tests.LoopRules.ForgedMatrixTests.AFlight_BreaksOnlyTheRulesItsRowNames(key: "fits-no-rule loop kerbin-past-eve-moho")	13.2
+# 2026-12-24: flights that stay at Eve and Duna on the way: each row finds four or five launches, about 2.5 s a launch.
+Parsek.Tests.LoopRules.ForgedMatrixTests.AFlight_BreaksOnlyTheRulesItsRowNames(key: "fits-no-rule loop kerbin-eve-orbit-duna-ground-and"...)	19.1
+Parsek.Tests.LoopRules.TourReplayTests.EveryLaunch_KeepsTheRules(name: "kerbin-eve-orbit-duna-orbit-and-back")	16.3
+Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-kerbin-eve-orbit-duna-ground-and-back", host: "pad-runway-pair", route: False)	14.7

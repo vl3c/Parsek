@@ -403,7 +403,7 @@ namespace Parsek.Tests
                 least += laps < 0.0 ? 1 : 0;
                 Assert.True(Math.Abs(laps - Math.Round(laps)) < 1e-4, n + ": " + laps + " laps more");
             }
-            Assert.Equal(2, least);
+            Assert.Equal(1, least);
         }
 
         [Fact]
