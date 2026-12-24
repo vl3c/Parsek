@@ -246,6 +246,21 @@ namespace Parsek.Reaim
         /// <summary>What window <paramref name="window"/>'s planet departure adds to the even step. Pure.</summary>
         internal double DepartureOffsetSeconds(long window) => WindowAt(window).DepartureOffsetSeconds;
 
+        /// <summary>What the first window waits in the moon's parking orbit: its flight past the moon plays
+        /// that much after the unit's anchor says.</summary>
+        internal double FirstWaitSeconds => Pad == null ? 0.0 : WindowAt(0).WaitSeconds;
+
+        /// <summary>The most two launches can be closer together than <see cref="CadenceSeconds"/>, the wait
+        /// at the moon included (<see cref="SpreadOf"/>): what a wait at the target may not use.</summary>
+        internal double SpreadSeconds => SpreadOf(MoonPeriodSeconds, Pad);
+
+        /// <summary>A launch goes to within half a moon orbit of its window. One from the ground slides by up to
+        /// one more moon day, and its wait is up to a day (and half a revolution) long; both grow by the days a
+        /// launch goes earlier for a closer exit. Pure.</summary>
+        internal static double SpreadOf(double moonPeriodSeconds, MoonPadWait pad)
+            => pad == null ? moonPeriodSeconds
+                : moonPeriodSeconds + 2.0 * (1 + MoonPadWait.MaxExtraDays) * pad.PadDaySeconds + pad.ParkPeriodSeconds;
+
         /// <summary>How far window <paramref name="window"/>'s planet departure is from the window's
         /// best one (positive: late): within half a moon orbit, and half a parking revolution more with a
         /// <see cref="Pad"/>. Pure.</summary>
@@ -337,7 +352,6 @@ namespace Parsek.Reaim
         internal const double MaxMoonExitMissSoi = 0.18;
 
         internal const string DeclineEarlierFlight = "another-flight-starts-first";
-        internal const string DeclineStation = "meets-a-station";
         /// <summary>The windows would turn about a tilted moon's orbit, and the flight touches the ground or
         /// air of a body that turn would tilt.</summary>
         internal const string DeclineTiltedGround = "touches-ground-a-tilted-turn-would-move";
@@ -346,16 +360,18 @@ namespace Parsek.Reaim
         internal const string DeclineNoParkingOrbit = "launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit";
         internal const string DeclineSampledParking = "no-parking-revolution-at-the-moon-flown-on-rails-all-the-way";
         internal const string DeclineGroundAfterParking = "ground-part-after-the-parking-orbit-at-the-moon";
-        internal const string DeclineSurface = "surface-part-at-";
         internal const string DeclineAirOrGround = "air-or-ground-part-after-the-moon";
+        internal const string DeclineArrivalNotTimed = "nothing-times-its-arrival";
         internal const string DeclineOtherBody = "timed-to-";
         internal const string DeclineSchedule = "no-schedule: ";
 
         /// <summary>
         /// Why a moon launch keeps today's look, or null when it may be timed to the moon.
-        /// <paramref name="constraints"/> are the mission's extracted timing constraints: a moon launch
-        /// moves the launch by whole moon orbits and nothing else, so any other part that needs its own
-        /// time (a landing, a station, a moon at the target) declines. A ground launch from a moon that
+        /// <paramref name="constraints"/> are the mission's extracted timing constraints. What waits at the
+        /// target (its ground, a station, a moon) is timed by the wait there, and a station or the planet's
+        /// ground on the way is timed by nothing; whether the moon's launch times cost the flight anything there
+        /// is the caller's question (<c>MissionLoopUnitBuilder.MoonArrivalRefusal</c>). A third body on the
+        /// way needs its own time and declines. A ground launch from a moon that
         /// always shows its planet the same face turns with its orbit, so it is timed by the same whole
         /// orbits; <paramref name="groundLaunch"/> then says so, because the wait between that launch and
         /// the moon exit has to keep its recorded length. From any other moon the pad needs that moon's
@@ -366,7 +382,8 @@ namespace Parsek.Reaim
             double spanStartUT, double lineStartUT,
             string launchMoon, string planet, string target,
             double moonPeriodSeconds, double moonRotationSeconds,
-            IReadOnlyList<PhaseConstraint> constraints, out bool groundLaunch, out bool needsPadDay)
+            IReadOnlyList<PhaseConstraint> constraints, Func<string, string> parentOf,
+            out bool groundLaunch, out bool needsPadDay)
         {
             groundLaunch = false;
             needsPadDay = false;
@@ -377,16 +394,17 @@ namespace Parsek.Reaim
             for (int i = 0; i < constraints.Count; i++)
             {
                 PhaseConstraint c = constraints[i];
-                if (c.Kind == ConstraintKind.VesselOrbital)
-                    return DeclineStation;
-                if (c.Kind == ConstraintKind.Rotation)
+                if (c.BodyName == launchMoon)
                 {
-                    if (c.BodyName != launchMoon)
-                        return DeclineSurface + c.BodyName;
+                    if (c.Kind != ConstraintKind.Rotation)
+                        continue;
                     groundLaunch = true;
                     needsPadDay = !TurnsWithItsOrbit(moonRotationSeconds, moonPeriodSeconds);
+                    continue;
                 }
-                else if (c.BodyName != launchMoon && c.BodyName != planet && c.BodyName != target)
+                bool atTheTarget = c.BodyName == target
+                    || (!string.IsNullOrEmpty(target) && parentOf(c.BodyName) == target);
+                if (!atTheTarget && c.BodyName != planet)
                     return DeclineOtherBody + c.BodyName;
             }
             return null;
@@ -443,13 +461,14 @@ namespace Parsek.Reaim
         /// <param name="pad">The pad and parking orbit of a launch from the ground of a turning moon,
         /// null for every other start. Nothing may be cut before the moon exit then.</param>
         /// <param name="launchNotBeforeUT">When given, the first launch stands at or after it too.</param>
+        /// <param name="waitAtTargetSeconds">The longest a run may wait at the target; the cadence keeps room for it.</param>
         internal static ReaimWindowPlanner.ReaimWindowSchedule Plan(
             string launchMoon, double moonPeriodSeconds,
             double planetPeriodSeconds, double targetPeriodSeconds,
             double recordedDepartureUT, double recordedTofSeconds,
             double cutBeforeDepartureSeconds, double cutAfterMoonExitSeconds,
             double spanStartUT, double spanEndUT, double referenceUT, MoonPadWait pad = null,
-            double moonExitUT = double.NaN, double launchNotBeforeUT = double.NaN)
+            double moonExitUT = double.NaN, double launchNotBeforeUT = double.NaN, double waitAtTargetSeconds = 0.0)
         {
             ReaimWindowPlanner.ReaimWindowSchedule even = ReaimWindowPlanner.Plan(
                 planetPeriodSeconds, targetPeriodSeconds, recordedDepartureUT, recordedTofSeconds,
@@ -468,10 +487,7 @@ namespace Parsek.Reaim
                 return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_("degenerate pad wait");
 
             double synodic = even.SynodicPeriodSeconds;
-            // A pad launch slides by up to one more moon day, and its wait is up to a day (and half a
-            // revolution) long; both grow by the days a launch goes earlier for a closer exit.
-            double room = pad == null ? moonPeriodSeconds
-                : moonPeriodSeconds + 2.0 * (1 + MoonPadWait.MaxExtraDays) * pad.PadDaySeconds + pad.ParkPeriodSeconds;
+            double room = MoonLaunchTiming.SpreadOf(moonPeriodSeconds, pad) + Math.Max(0.0, waitAtTargetSeconds);
             double cadence = Math.Max(1.0,
                 Math.Ceiling((spanEndUT - spanStartUT + room) / synodic - 1e-9)) * synodic;
             // The departure the recorded moon exit leads to once the parking after it is cut.

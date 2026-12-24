@@ -28021,6 +28021,7 @@ namespace Parsek.InGameTests
         public bool IsDebris => _isDebris;
         public string ParentAnchorRecordingId => _parentAnchorRecordingId;
         public int LoopSyncParentIdx { get; set; } = -1;
+        public string StartSituation => null;
         public string TerminalOrbitBody => null;
         public double TerminalOrbitSemiMajorAxis => 0;
         public double TerminalOrbitEccentricity => 0;
@@ -28119,6 +28120,7 @@ namespace Parsek.InGameTests
         public bool IsDebris => true;
         public string ParentAnchorRecordingId => null;
         public int LoopSyncParentIdx { get; set; } = -1;
+        public string StartSituation => null;
         public string TerminalOrbitBody => null;
         public double TerminalOrbitSemiMajorAxis => 0;
         public double TerminalOrbitEccentricity => 0;
@@ -28221,6 +28223,7 @@ namespace Parsek.InGameTests
         public bool IsDebris => false;
         public string ParentAnchorRecordingId => null;
         public int LoopSyncParentIdx { get; set; } = -1;
+        public string StartSituation => null;
         public string TerminalOrbitBody => null;
         public double TerminalOrbitSemiMajorAxis => 0;
         public double TerminalOrbitEccentricity => 0;
@@ -28272,6 +28275,7 @@ namespace Parsek.InGameTests
         public bool IsDebris => false;
         public string ParentAnchorRecordingId => null;
         public int LoopSyncParentIdx { get; set; } = -1;
+        public string StartSituation => null;
         public string TerminalOrbitBody => null;
         public double TerminalOrbitSemiMajorAxis => 0;
         public double TerminalOrbitEccentricity => 0;
@@ -28356,6 +28360,7 @@ namespace Parsek.InGameTests
         public bool IsDebris => false;
         public string ParentAnchorRecordingId => null;
         public int LoopSyncParentIdx { get; set; } = -1;
+        public string StartSituation => null;
         public string TerminalOrbitBody => null;
         public double TerminalOrbitSemiMajorAxis => 0;
         public double TerminalOrbitEccentricity => 0;
@@ -28425,6 +28430,7 @@ namespace Parsek.InGameTests
         public bool IsDebris => true;
         public string ParentAnchorRecordingId => null;
         public int LoopSyncParentIdx { get; set; } = -1;
+        public string StartSituation => null;
         public string TerminalOrbitBody => null;
         public double TerminalOrbitSemiMajorAxis => 0.0;
         public double TerminalOrbitEccentricity => 0.0;

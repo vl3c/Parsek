@@ -52,6 +52,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         "StayCutPlanMissingBody", "StayLoopCuts")
                     .NotPersisted("what the run length switch saw of the route's runs; a load must look again",
                         "StaySwitch")
+                    .NotPersisted("what a rewind's reset leaves for the restore of the cursors that follows it",
+                        "ForgotLaunchChain")
                     .NotPersisted("looked at once per loaded route: a load must look again",
                         "OldLaunchCapChecked")
                     .NotPersisted("the loaded clock: a load must count the hand-over from its own",
@@ -74,6 +76,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         r.RunLengthSeconds = 0.5 * r.TransitDuration;
                         r.DispatchInterval = RouteCadence.DeriveDispatchInterval(r.CadenceMultiplier, r.RunLengthSeconds);
                     }),
+                // Inside the cached loop unit only; an interface has nothing to fill.
+                new FieldSpec(typeof(StationLadderInput)).Fill("Overhead", () => null),
                 // The cached loop unit's launches, runtime state as the unit is.
                 new FieldSpec(typeof(GhostPlaybackLogic.LoopUnit)).Fill("Launches", () => new EvenLaunches()),
                 new FieldSpec(typeof(LadderCircling))

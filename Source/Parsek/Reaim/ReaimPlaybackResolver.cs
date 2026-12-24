@@ -65,7 +65,7 @@ namespace Parsek.Reaim
             // The angle that surface's inertial data turned by, and about which body: the arrival's
             // psi at the target, or psiD at the launch planet.
             public double PieceTurnDeg;
-            public string PieceTurnBody;
+            public TurnedBodies PieceTurnBodies;
             // Least-recently-used stamp (useClock at the last read or the build).
             public long LastUse;
         }
@@ -179,23 +179,31 @@ namespace Parsek.Reaim
             => plan.OrbitArrivalTurnEligible || ShouldSolveLandingTurn(plan);
 
         /// <summary>
-        /// The target body of a window that turned its target orbits (<see cref="MayTurnArrival"/> and a
+        /// The target (and the moon of it the flight ends at) of a window that turned its arrival orbits (<see cref="MayTurnArrival"/> and a
         /// non-zero <paramref name="arrivalTurnDeg"/>, which the build writes only on a turned window) with
         /// the capture on its recorded clock (<paramref name="captureShiftSeconds"/> 0, always so on a
-        /// turned window: the turn refuses the parking departure); null for a declined or faithful window
+        /// turned window: the turn refuses the parking departure); none for a declined or faithful window
         /// and a re-timed capture. The window's <see cref="ReaimedTrajectory"/> names the recorded
         /// post-arrival Absolute sections there for the flight positioner, and the map anchors its legs
         /// there to the turned orbits. A landing's samples are the turned path as they stand after the held
         /// clock; an orbit arrival holds nothing, so its samples take the turn themselves
         /// (<see cref="LaunchCutClock.ArrivalTurn"/>). Pure.
         /// </summary>
-        internal static string LandingTurnSectionsBody(
+        internal static TurnedBodies LandingTurnSectionsBodies(
             ReaimMissionPlan plan, double arrivalTurnDeg, double captureShiftSeconds)
         {
             if (!MayTurnArrival(plan) || arrivalTurnDeg == 0.0 || double.IsNaN(arrivalTurnDeg)
                 || captureShiftSeconds != 0.0 || string.IsNullOrEmpty(plan.TargetBody))
-                return null;
-            return plan.TargetBody;
+                return default(TurnedBodies);
+            return plan.ArrivalBodies;
+        }
+
+        // A flight aimed from its burn runs on the recorded clock all the way, so where the arrival hold lines
+        // the target's rotation up its samples there stand on the drawn orbits, whether the arrival turned or not.
+        private static TurnedBodies SampledArrivalBodies(in ReaimMissionPlan plan, in CacheEntry window)
+        {
+            TurnedBodies turned = LandingTurnSectionsBodies(plan, window.OrbitArrivalTurnDeg, window.CaptureShiftSeconds);
+            return turned.IsNone && plan.KeptLeg != null ? plan.TargetBody : turned;
         }
 
         /// <summary>
@@ -438,12 +446,8 @@ namespace Parsek.Reaim
                 // ghost is placed where no assembled segment covers the UT (todo
                 // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS).
                 return new ReaimedTrajectory(inner, resolved.Segments, retimedPartEvents,
-                    resolved.OrbitArrivalTurnDeg, plan.TargetBody,
-                    // A flight aimed from its burn runs on the recorded clock all the way, so where the arrival
-                    // hold lines the target's rotation up its samples there stand on the drawn orbits, whether
-                    // the arrival turned or not.
-                    LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds)
-                        ?? (plan.KeptLeg != null ? plan.TargetBody : null),
+                    resolved.OrbitArrivalTurnDeg, plan.ArrivalBodies,
+                    SampledArrivalBodies(plan, resolved),
                     resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg,
                     plan.KeptLeg != null ? plan.RecordedDepartureUT : double.NaN, resolved.ThrustTurn);
             }
@@ -1206,7 +1210,7 @@ namespace Parsek.Reaim
                 memberSegments, transferSeg, plan.CommonAncestor,
                 plan.RecordedDepartureUT, plan.RecordedArrivalUT,
                 renderStartUT, renderEndUT, parkDeltaLonDeg,
-                captureShift, (hasDepartureOverride || arrivalTurned) ? plan.TargetBody : null,
+                captureShift, (hasDepartureOverride || arrivalTurned) ? plan.ArrivalBodies : default(TurnedBodies),
                 arrivalTurned ? arrivalTurnDeg : restitchDeg,
                 includePredictedArrivalSegments: arrivalTurned,
                 launchBody: plan.LaunchBody, departureTurnDeg: departureTurnDeg,

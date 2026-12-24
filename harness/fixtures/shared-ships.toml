@@ -36,6 +36,8 @@
 "b18-dres-pad" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
 "bdock-forge-base" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X", "LABX Orbital Lab", "Logi Cargo Rig"]
 "bdock-recorded" = ["Kerbal X"]
+# LSD-21 launches the probe that comes apart into two controlled halves (IR-3) beside a running route.
+"bdock-redock-transfer-recorded" = ["CS Flea Probe"]
 # The career copy (tools/build_route_career.py) stages exactly what its source stages.
 "bdock-recorded-career" = ["Kerbal X"]
 "bdock-relative-recorded" = ["Kerbal X"]
@@ -184,3 +186,5 @@
 "duna-aerocapture-recorded" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X"]
 # B17P's produced save (duna-long-park-landing-recorded, harvested --keep-parsek): the craft it was flown with.
 "duna-long-park-landing-recorded" = ["DD1 Duna Direct Probe", "GS1 Auto-Chute Booster", "Kerbal X"]
+# MDK-0's produced save (the Minmus docking ship, harvested --keep-parsek): the craft it was flown with.
+"minmus-dock-ship-recorded" = ["Kerbal X"]

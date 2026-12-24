@@ -1097,9 +1097,9 @@ namespace Parsek.Tests
                 pieceIdx, pieceId, piece.OrbitSegments, ut, units);
             Assert.NotSame(piece.OrbitSegments, drawn);
             List<OrbitSegment> anchor = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
-                pieceIdx, pieceId, piece.OrbitSegments, ut, units, out string body);
+                pieceIdx, pieceId, piece.OrbitSegments, ut, units, out TurnedBodies body);
             Assert.Same(drawn, anchor);
-            Assert.Equal("Eve", body);
+            Assert.Equal("Eve", body.Planet);
             Assert.Equal(piece.OrbitSegments[piece.OrbitSegments.Count - 1].longitudeOfAscendingNode + 45.0,
                 anchor[anchor.Count - 1].longitudeOfAscendingNode, 6);
 
@@ -1122,8 +1122,8 @@ namespace Parsek.Tests
             trajectories = off.Committed.Select(r => (IPlaybackTrajectory)r).ToList();
             Assert.Equal(0, ParsekFlightPlaybackHost.SubstituteLaterPieces(off.Unit, ut, trajectories));
             Assert.Null(GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
-                pieceIdx, pieceId, offPiece.OrbitSegments, ut, offUnits, out string offBody));
-            Assert.Null(offBody);
+                pieceIdx, pieceId, offPiece.OrbitSegments, ut, offUnits, out TurnedBodies offBody));
+            Assert.True(offBody.IsNone);
         }
 
         [Fact]
@@ -1212,7 +1212,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Moho2LandingStock_LandingLine_TurnsItsTwoConicPieces_TheTransferStageEscapeStillDeclines()
+        public void Moho2LandingStock_LandingLine_TurnsItsTwoConicPieces_AndTheStageThatFliesOffAgain()
         {
             MissionLoopUnitBuilder.SuppressLogging = true;
             RecordingStore.SuppressLogging = true;
@@ -1240,8 +1240,9 @@ namespace Parsek.Tests
                 TurnedLinePieces = MissionLoopUnitBuilder.LandingTurnLinePieces(set, committed),
             };
             var rider = new OrbitArrivalTurn.LandingRiderOutcome();
-            Assert.Equal(OrbitArrivalTurn.ReasonDebrisLeavesTarget, OrbitArrivalTurn.DecideLandingEligibility(Inputs(), rider));
-            Assert.StartsWith("b3f026e6", rider.DeclinedRiderId);
+            // Its dropped stage leaves Moho again; it turns with the ship as long as it is there.
+            Assert.Null(OrbitArrivalTurn.DecideLandingEligibility(Inputs(), rider));
+            Assert.Contains(rider.TurnedRiderIds, id => id.StartsWith("b3f026e6"));
             OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
             Assert.Equal(OrbitArrivalTurn.ReasonPieceHasConic, OrbitArrivalTurn.DecideLandingEligibility(Inputs()));
         }
@@ -1400,7 +1401,7 @@ namespace Parsek.Tests
             double hold = Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, MohoTrot);
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording r in committed)
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, null);
             Assert.Contains("Moho", coupled);
             var bodies = new LoopTurnBackBodies(coupled, null, null);
 
@@ -1419,7 +1420,7 @@ namespace Parsek.Tests
                         // The engine's stamp, then both readers of it: the draw and the watch camera.
                         var state = new GhostPlaybackState();
                         GhostPlaybackLogic.StampLoopTurnBack(state, bodies, ut + hold,
-                            ReaimedPieceTrajectory.TurnedConicBodyOf(w));
+                            ReaimedPieceTrajectory.TurnedConicBodiesOf(w));
                         LoopTurnBack draw = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, ut);
                         Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(draw, "Moho"));
                         Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
@@ -1431,7 +1432,7 @@ namespace Parsek.Tests
                         // The body stamp is what does it: unstamped, the loop turn is still there,
                         // and another body of the same placement keeps it.
                         GhostPlaybackLogic.StampLoopTurnBack(state, bodies, ut + hold,
-                            ReaimedPieceTrajectory.TurnedConicBodyOf(piece));
+                            ReaimedPieceTrajectory.TurnedConicBodiesOf(piece));
                         Assert.Equal(-hold, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
                             GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, ut), "Moho").Seconds, 3);
                         checkedConics++;

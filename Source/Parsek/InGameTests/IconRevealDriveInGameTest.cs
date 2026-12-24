@@ -86,6 +86,10 @@ namespace Parsek.InGameTests
                 InGameAssert.IsNotNull(renderer.OrbitLine,
                     "the test must give the ghost's renderer its line (the Postfix returns without one)");
 
+                // A placement leaves the shift in the orbit's epoch, which stock would then read right. The
+                // map refresh of an ordinary frame stores the recorded epoch, the state this test needs.
+                ghost.orbitDriver.orbit.epoch = seg.epoch;
+
                 // 1. The polyline owns the leg. The Prefix hides the icon and defers to stock.
                 int frame = Time.frameCount;
                 ShadowRenderDriver.SetTracedPathIntentStampForTesting(pid, frame);

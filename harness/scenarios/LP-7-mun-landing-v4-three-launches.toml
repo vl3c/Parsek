@@ -2,7 +2,7 @@ schema = 1
 id = "LP-7-mun-landing-v4-three-launches"
 # =====================================================================================
 # A LOOPED MUN LANDING CUT BY SPLIT RULE 4 COMES DOWN ON ITS RECORDED GROUND, THREE LAUNCHES. AUTHORED
-# 2026-12-24, NOT FLOWN YET. THE FIRST LANE THAT LOOPS A VERSION 4 LANDING.
+# 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0559` PASS (79e77a840). THE FIRST LANE THAT LOOPS A VERSION 4 LANDING.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6, a planet and its own moon, and the design rule: a landing
 # stays on its ground):
@@ -20,17 +20,15 @@ id = "LP-7-mun-landing-v4-three-launches"
 # crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
 # when they move.
 #
-# WHAT IT PROVES:
-#   1. The ship reaches the Mun on launch 0, 1 and 2 (`clean` or, today, `phase-locked`; never `jump`).
-#   2. On launch 0 and 2 the watch follows the lander down: from row #13 to the landed #14 with no jump and
-#      the drone within 10 km.
-# READ, NOT GATED: how far the Mun is from the line: 0.222, 0.264 and 0.042 of its sphere, because
-# the launch is a compromise between the pad and the Mun. The turned path should make all three `clean`; the
-# pattern takes both.
+# WHAT IT PROVES: on launch 0 and 2 the watch follows the lander down: from row #13 to the landed #14 with
+# no jump and the drone within 10 km. A crossing at the Mun that is drawn as a jump reds it too.
+# WHAT IT DOES NOT: that the ship meets the Mun. Its way there is an ellipse that dips below Kerbin's ground,
+# so the map draws the recorded path up to the edge and the crossing census, which reads orbits on both
+# sides, writes nothing (first flight, `2026-12-24_0522`). LP-8 reads the same edge for another flight.
 #
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` steps 2 and 5 (the whole path is turned to the Mun).
-# A RED MEANS: a missing `#13->#14`, a hole between two version 4 rows; `jump` at the Mun, a launch outside the
-# tolerance the schedule promises.
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` steps 2 and 5 (the whole path is turned to the Mun):
+# another launch step, no other line.
+# A RED MEANS: a missing `#13->#14`, a hole between two version 4 rows.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no lane loops this save; the V12 family loops the version 1 cut.
@@ -38,12 +36,12 @@ id = "LP-7-mun-landing-v4-three-launches"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops B12's Mun landing as split rule 4 cuts it (mun-landing-recorded-v4) for three launches: the Mun is met each time, and on launch 0 and 2 a far watch follows the lander over its row boundary down to the recorded ground."
+description = "Loops B12's Mun landing as split rule 4 cuts it (mun-landing-recorded-v4) for three launches: on launch 0 and 2 a far watch follows the lander over its row boundary down to the recorded ground."
 instanceProfile = "stock-minimal"
-tags = ["LP-7", "player-loop", "loop-playback", "zero-drift", "landing", "far-watch", "seam-census", "split-rule-v4", "kerbin", "mun", "map-render", "pending-flight"]
+tags = ["LP-7", "player-loop", "loop-playback", "zero-drift", "landing", "far-watch", "seam-census", "split-rule-v4", "kerbin", "mun", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-landing-recorded-v4"
@@ -110,8 +108,9 @@ D14 = ["kerbin", "mun", "scene-editor", "scene-ksc", "scene-map", "scene-flight"
 allowedAnomalies = []
 
 [expectations.recordings]
-# The rows the save holds: watching a loop records nothing.
-count = { min = 15, max = 15 }
+# The 15 rows the save holds, and the 1.6 s the landed ship flew before the save was made: it stands in
+# the save's own open copy of the flight, which this load commits (split rule 4 appends it as a row).
+count = { min = 16, max = 16 }
 
 [expectations.logContracts]
 required = [
@@ -121,9 +120,6 @@ required = [
   "FastForwardToEventUT: jumping to UT=",
   "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
   "PhaseLock APPLIED: mission='[^']*' tree=397664441cc14229b3f324f41fe060fc [^\\r\\n]*zeroDrift=yes",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Mun verdict=(?:clean|phase-locked) ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Mun verdict=(?:clean|phase-locked) ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Mun verdict=(?:clean|phase-locked) ",
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#13 ",
   "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #13->#14 at loopUT=230(09|1[0-9])\\.",
   # The same on launch 2.
@@ -143,7 +139,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

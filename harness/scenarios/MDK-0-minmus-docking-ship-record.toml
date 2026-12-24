@@ -2,12 +2,14 @@
 # MDK-0: A SHIP THAT CAN DOCK FLIES FROM THE PAD INTO ORBIT ROUND MINMUS (plan-routes-1-0-6.md
 # T5.7b, the first of two flights that record a depot stop at Minmus).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0250` PASS, harvested as
+# `minmus-dock-ship-recorded`: 12 recordings (the ship in five pieces, six boosters, the spent
+# stage left round Kerbin), into Minmus's orbit at UT 279428.6.
 #
 # WHY. No recorded flight docks at Minmus, the tilted moon, and none that reaches it has a
 # docking port. This one is B12's flight, parameter for parameter, on the docking Kerbal X
 # (BDOCK-1's host: the stock ship with a Clamp-O-Tron on its nose, four RCS tanks and blocks).
-# Harvest it as `minmus-dock-ship-recorded`:
+# To harvest it again:
 #   python tools/harvest_bdock_station.py --save-dir results/<runId>_save \
 #     --target-name minmus-dock-ship-recorded --expect-situation ORBITING --keep-parsek
 # then `harness/tools/build_second_station.py` puts a station a few metres in front of its
@@ -20,15 +22,15 @@
 # 14 t: about 200 m/s of that, nothing the flight needs.
 #
 # FAST-LANE CHECKLIST: (1) no committed flight of a ship with a port leaves low Kerbin orbit;
-# (2-5) B12's warps, coasts and dwells; (6) B12's named give-ups; (7) the count window is wide
-# until the first green flight (B12 reads 12); (8) B12's p50 is 580 to 630 s, so about 10 min.
+# (2-5) B12's warps, coasts and dwells; (6) B12's named give-ups; (7) the count is exact, as
+# flown (B12 reads 12 too); (8) B12's p50 is 580 to 630 s, so about 10 min.
 # =====================================================================================
 schema = 1
 id = "MDK-0-minmus-docking-ship-record"
 tier = "operator"
-description = "MDK-0: the docking Kerbal X flies B12's flight from the pad into Minmus orbit and commits there, so that a later flight can dock it with a depot round Minmus. A fixture producer. NEVER FLOWN."
+description = "MDK-0: the docking Kerbal X flies B12's flight from the pad into Minmus orbit and commits there, so that a later flight can dock it with a depot round Minmus. A fixture producer."
 instanceProfile = "stock-minimal"
-tags = ["orbit", "mechjeb", "minmus", "cross-soi", "capture", "dock", "fixture-producer", "pending-flight", "MDK-0"]
+tags = ["orbit", "mechjeb", "minmus", "cross-soi", "capture", "dock", "fixture-producer", "flown", "MDK-0"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-station-pad"
@@ -95,8 +97,8 @@ D14 = ["kerbin", "minmus", "warp-rails", "scene-flight", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# B12's reading is 12; the tanks and blocks change the ascent, so the first green flight pins it.
-count = { min = 10, max = 16 }
+# As flown `2026-12-24_0250`, and B12's reading.
+count = { min = 12, max = 12 }
 
 [expectations.logContracts]
 required = [

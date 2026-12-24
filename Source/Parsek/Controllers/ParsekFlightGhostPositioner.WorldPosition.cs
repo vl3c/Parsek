@@ -316,18 +316,30 @@ namespace Parsek
         private GhostPlaybackState GroundTurnedQueryState(int index)
         {
             GhostPlaybackLogic.LoopUnitSet units = host?.cachedLoopUnits;
-            if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null
-                || !GhostPlaybackLogic.UnitTurnsWithGround(index, null, units))
+            if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
                 return null;
+            // The set the engine draws it with says which anchors turn along; before its first frame there
+            // is only how the path turns.
+            LoopTurnBackBodies bodies = host.engine?.LoopTurnBackBodiesOf(index);
+            if (bodies?.PathTurn == null)
+            {
+                LoopPathTurn turn = GhostPlaybackLogic.UnitPathTurn(index, null, units);
+                if (turn == null)
+                    return null;
+                if (!ReferenceEquals(memberlessTurnBodies?.PathTurn, turn))
+                    memberlessTurnBodies = new LoopTurnBackBodies(null, null, null) { PathTurn = turn };
+                bodies = memberlessTurnBodies;
+            }
             if (groundTurnedQueryState == null)
                 groundTurnedQueryState = new GhostPlaybackState { loopCycleIndex = 0 };
             GhostPlaybackLogic.StampLoopTurnBack(
-                groundTurnedQueryState, LoopTurnBackBodies.GroundTurned, Planetarium.GetUniversalTime());
+                groundTurnedQueryState, bodies, Planetarium.GetUniversalTime());
             groundTurnedQueryState.playbackIndex = 0;
             return groundTurnedQueryState;
         }
 
         private GhostPlaybackState groundTurnedQueryState;
+        private LoopTurnBackBodies memberlessTurnBodies;
 
         /// <summary>
         /// The coast lead a position query of member <paramref name="index"/> at
@@ -373,7 +385,7 @@ namespace Parsek
                     out worldPos,
                     coastScope: CoastArcScope.ForSection(sections[sectionIdx])))
                 return false;
-            worldPos = TurnLoopWorldPositionBack(state, playbackUT, reaimed.LandingTurnBody, worldPos, knobShift);
+            worldPos = TurnLoopWorldPositionBack(state, playbackUT, frames[0].bodyName, worldPos, knobShift);
             return true;
         }
 
@@ -426,7 +438,7 @@ namespace Parsek
             turnBack.KnobShiftSeconds = knobShift;
             turnBack.StartStation = state.startStationPhase;
             turnBack.CoastLeadSeconds = coastLeadSeconds;
-            turnBack.TurnedConicBody = GhostPlaybackLogic.TurnedConicBodyOf(state);
+            turnBack.TurnedConicBodies = GhostPlaybackLogic.TurnedConicBodiesOf(state);
             return turnBack.WithLaunchTurn(state.launchCut, playbackUT);
         }
 

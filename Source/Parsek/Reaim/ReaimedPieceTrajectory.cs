@@ -19,18 +19,18 @@ namespace Parsek.Reaim
         private readonly List<TrackSection> sectionsOverride; // null => delegated
         private readonly List<TrajectoryPoint> pointsOverride;  // null => delegated
         private readonly double turnDeg;
-        private readonly string turnedBody;
+        private readonly TurnedBodies turnedBodies;
         private readonly LaunchTurnAxis axis; // null => about the pole
 
         internal ReaimedPieceTrajectory(IPlaybackTrajectory inner, OrbitArrivalTurn.TurnedPieceSurface surface,
-            double turnDeg, string turnedBody)
+            double turnDeg, TurnedBodies turnedBodies)
         {
             this.inner = inner;
             segments = surface.Segments ?? (inner != null ? inner.OrbitSegments : new List<OrbitSegment>());
             sectionsOverride = surface.Sections;
             pointsOverride = surface.Points;
             this.turnDeg = turnDeg;
-            this.turnedBody = turnedBody;
+            this.turnedBodies = turnedBodies;
             axis = surface.Axis;
         }
 
@@ -40,11 +40,11 @@ namespace Parsek.Reaim
         /// <summary>The transfer window's angle this window turned the piece's inertial data by.</summary>
         internal double TurnDeg => turnDeg;
 
-        /// <summary>The body whose conics <paramref name="traj"/> hands out already turned with the
-        /// arrival or the departure (orbit segments and section checkpoints alike); null for every other
+        /// <summary>The bodies whose conics <paramref name="traj"/> hands out already turned with the
+        /// arrival or the departure (orbit segments and section checkpoints alike); none for every other
         /// trajectory. A drawer that would turn a conic with the planet leaves these as they are.</summary>
-        internal static string TurnedConicBodyOf(IPlaybackTrajectory traj)
-            => (traj as ReaimedPieceTrajectory)?.turnedBody;
+        internal static TurnedBodies TurnedConicBodiesOf(IPlaybackTrajectory traj)
+            => traj is ReaimedPieceTrajectory piece ? piece.turnedBodies : default(TurnedBodies);
 
         // === Turned surface ===
         public List<OrbitSegment> OrbitSegments => segments;
@@ -63,10 +63,9 @@ namespace Parsek.Reaim
             if (turnDeg == 0.0)
                 return;
             if (axis == null)
-                lan = OrbitArrivalTurn.TurnTerminalLan(lan, inner.TerminalOrbitBody, turnedBody, turnDeg);
-            else if (!string.IsNullOrEmpty(turnedBody)
-                && string.Equals(inner.TerminalOrbitBody, turnedBody, System.StringComparison.Ordinal))
-                axis.Turn(turnDeg, turnedBody).TurnElements(ref inclination, ref lan, ref argPe);
+                lan = OrbitArrivalTurn.TurnTerminalLan(lan, inner.TerminalOrbitBody, turnedBodies, turnDeg);
+            else if (turnedBodies.Covers(inner.TerminalOrbitBody))
+                axis.Turn(turnDeg, inner.TerminalOrbitBody).TurnElements(ref inclination, ref lan, ref argPe);
         }
 
         // === Delegated (the piece replays at its recorded UTs on the unit's clock) ===
@@ -94,6 +93,7 @@ namespace Parsek.Reaim
         public bool IsDebris => inner.IsDebris;
         public string ParentAnchorRecordingId => inner.ParentAnchorRecordingId;
         public int LoopSyncParentIdx { get => inner.LoopSyncParentIdx; set => inner.LoopSyncParentIdx = value; }
+        public string StartSituation => inner.StartSituation;
         public string TerminalOrbitBody => inner.TerminalOrbitBody;
         public double TerminalOrbitSemiMajorAxis => inner.TerminalOrbitSemiMajorAxis;
         public double TerminalOrbitEccentricity => inner.TerminalOrbitEccentricity;

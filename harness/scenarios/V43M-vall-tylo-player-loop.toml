@@ -36,16 +36,15 @@ id = "V43M-vall-tylo-player-loop"
 # P_Tylo 211,926.358 s: `MissionPeriodicityTests.Extract_VallOrbitStartThenTyloApproach_*`
 # and `Build_VallOrbitStartThenTyloApproach_*`):
 #   launch body         Vall (first orbit Vall off=2.62, first surface Tylo off=281,895.72)
-#   ExtractConstraints  launchBody=Vall support=Supported constraints=3
-#                       [Rotation(Tylo) P=211926.358 off=281895.72;
-#                        Orbital(Tylo) same-parent P=211926.358 off=261721.52;
+#   ExtractConstraints  launchBody=Vall support=Supported constraints=2
+#                       [Orbital(Tylo) same-parent P=211926.358 off=261721.52;
 #                        Orbital(Vall) same-parent P=105962.089 off=10191.44]
-#     Rotation(Tylo) stays (rule 2): the Approach arc is body-fixed and Tylo has an
-#     inertial orbit in the set, so its hand-off needs Tylo's spin; Tylo is tidally
-#     locked, so it shares Orbital(Tylo)'s period and costs no extra window.
+#     No Rotation(Tylo) since 2026-12-24 (todo ROUTE-LOW-STATION-READS-AS-GROUND; it was
+#     the first of three constraints before): the ship only passes low over Tylo and never
+#     meets its ground, so its samples there turn back with its orbits. Not flown since.
 #     Orbital(Vall) is pinned at the Jool SOI entry (the launch-moon exit, 10,191 s).
 #   Solve               dominant=Tylo (the longer orbit), method=dominant-intercept
-#                       (Rotation(Tylo) residual 0; Vall at 2:1 with Tylo leaves ~2.18 s),
+#                       (Vall at 2:1 with Tylo leaves ~2.18 s),
 #                       P = P_Tylo, withinTol=yes
 #   schedule            zero-drift, anchored on Orbital(Vall) (the tightest duty cycle under
 #                       the shipped Loose landing alignment), within tolerance
@@ -69,7 +68,7 @@ id = "V43M-vall-tylo-player-loop"
 # logging is on because both ExtractConstraints lines are Verbose.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-11-14; first flight 2026-11-16 (run 2026-11-16_1726) PARSEK-FAIL on the launch-body defect; LIVE-PROVEN 2026-11-16 after the fix (run 2026-11-16_1803). On `vall-tylo-recorded` (harvested from B43-vall-tylo-transfer). Loops the Vall-rooted Vall -> Tylo tree and reads the moon-rooted phase lock: launch moon Vall, rule 4a's Orbital(Tylo) + Orbital(Vall) set plus the Tylo Approach pass's Rotation(Tylo), Supported, and the solver's decision."
+description = "AUTHORED 2026-11-14; first flight 2026-11-16 (run 2026-11-16_1726) PARSEK-FAIL on the launch-body defect; LIVE-PROVEN 2026-11-16 after the fix (run 2026-11-16_1803). On `vall-tylo-recorded` (harvested from B43-vall-tylo-transfer). Loops the Vall-rooted Vall -> Tylo tree and reads the moon-rooted phase lock: launch moon Vall, rule 4a's Orbital(Tylo) + Orbital(Vall) set, Supported, and the solver's decision."
 instanceProfile = "stock-minimal"
 tags = ["V43M", "player-loop", "loop-playback", "moon-to-moon", "moon-rooted-phase-lock",
         "vall", "tylo", "jool", "flown"]
@@ -109,7 +108,7 @@ required  = [
   "startloopplayback initiated:",
   "ExtractConstraints: launch body Vall from the earliest segment \\(first orbit Vall off=[^,\\r\\n]+, first surface Tylo off=",
   "ExtractConstraints: moon-rooted frame launchMoon=Vall planet=Jool launchMoonPeriod=",
-  "ExtractConstraints: tree=\\w+ members=3 launchBody=Vall ut0=[^ \\r\\n]+ support=Supported constraints=3 \\[Rotation\\(Tylo\\) P=2119[0-9]{2}\\.[0-9]+ off=[^;\\r\\n]+; Orbital\\(Tylo\\) same-parent P=2119[0-9]{2}\\.[0-9]+ off=[^;\\r\\n]+; Orbital\\(Vall\\) same-parent P=1059[0-9]{2}\\.[0-9]+ off=[^\\]\\r\\n]+\\]",
+  "ExtractConstraints: tree=\\w+ members=3 launchBody=Vall ut0=[^ \\r\\n]+ support=Supported constraints=2 \\[Orbital\\(Tylo\\) same-parent P=2119[0-9]{2}\\.[0-9]+ off=[^;\\r\\n]+; Orbital\\(Vall\\) same-parent P=1059[0-9]{2}\\.[0-9]+ off=[^\\]\\r\\n]+\\]",
   "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=\\w+ anchor [^ \\r\\n]+ P=2119[0-9]{2}(\\.[0-9]+)? method=dominant-intercept cadence [^ \\r\\n]+ fixedCadenceResidual=[^ \\r\\n]+ fixedCadenceWithinTol=yes",
 ]
 forbidden = [

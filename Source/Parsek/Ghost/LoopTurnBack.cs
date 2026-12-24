@@ -30,12 +30,15 @@ namespace Parsek
 
         /// <summary>
         /// True for a loop whose every launch flies the whole recorded flight turned with the
-        /// planet (<see cref="MissionRelaunchSchedule.TurnsWithGround"/>): its body-fixed samples
+        /// planet (<see cref="MissionRelaunchSchedule.PathTurn"/>): its body-fixed samples
         /// keep their places over the ground and every conic turns by the replay offset, the
-        /// recorded coasts and orbits as well as a fall (owner ruling 2026-12-23). Set once, by
-        /// GhostPlaybackLogic.ResolveLoopTurnBackBodies.
+        /// recorded coasts and orbits as well as a fall (owner ruling 2026-12-23).
         /// </summary>
-        internal bool TurnsWithGround { get; set; }
+        internal bool TurnsWithGround => PathTurn != null;
+
+        /// <summary>How such a loop turns at each body; null for every other. Set once, by
+        /// GhostPlaybackLogic.ResolveLoopTurnBackBodies.</summary>
+        internal LoopPathTurn PathTurn { get; set; }
 
         /// <summary>
         /// True for a loop whose every part is drawn where it stood in space, turned as a whole (a tour,
@@ -44,11 +47,6 @@ namespace Parsek
         /// <see cref="TurnsWithGround"/>.
         /// </summary>
         internal bool DrawnInSpace { get; set; }
-
-        /// <summary>The set of a position read that has no ghost state of such a loop: it stays at
-        /// one body, so there is nothing else to know of it.</summary>
-        internal static readonly LoopTurnBackBodies GroundTurned =
-            new LoopTurnBackBodies(null, null, null) { TurnsWithGround = true };
 
         /// <summary>
         /// True when a body-fixed stretch on <paramref name="bodyName"/> is turned back in a
@@ -188,11 +186,13 @@ namespace Parsek
         public bool ShadowSections;
         /// <summary>True when every conic of the replay turns with the planet
         /// (<see cref="LoopTurnBackBodies.TurnsWithGround"/>).</summary>
-        public bool TurnsWithGround;
-        /// <summary>The body whose conics the placement's trajectory hands out already turned (a
+        public bool TurnsWithGround => PathTurn != null;
+        /// <summary>How the replay's path turns at each body (<see cref="LoopTurnBackBodies.PathTurn"/>).</summary>
+        public LoopPathTurn PathTurn;
+        /// <summary>The bodies whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
-        /// ground launch waits round); null for every other placement.</summary>
-        public string TurnedConicBody;
+        /// ground launch waits round); none for every other placement.</summary>
+        public TurnedBodies TurnedConicBodies;
         /// <summary>The window's turn at the drawn time (<see cref="LaunchCutClock.TurnAt"/>): a moon
         /// launch's up to the planet's edge, an orbit arrival's from the target's edge on; null for every
         /// other placement.</summary>
@@ -210,9 +210,9 @@ namespace Parsek
         {
             LoopTurnBack turned = this;
             turned.LaunchTurn = clock?.TurnAt(drawnUT);
-            // A turned later piece hands out its samples at the target turned already.
-            if (turned.LaunchTurn != null && turned.LaunchTurn.IsArrival
-                && turned.LaunchTurn.IsAt(TurnedConicBody))
+            // A later piece turned to a parked ship hands out its samples at the target turned already.
+            if (turned.LaunchTurn != null && turned.LaunchTurn.PiecesTurnTheirSamples
+                && turned.LaunchTurn.IsAt(TurnedConicBodies.Planet))
                 turned.LaunchTurn = null;
             turned.DrawnUT = drawnUT;
             return turned;
@@ -225,7 +225,7 @@ namespace Parsek
         {
             ReplayOffsetSeconds = replayOffsetSeconds;
             Bodies = bodies;
-            TurnsWithGround = bodies != null && bodies.TurnsWithGround;
+            PathTurn = bodies?.PathTurn;
         }
 
         // Composed once per pid: the positioner asks every frame.
@@ -268,8 +268,14 @@ namespace Parsek
         {
             if (bodies == null || !IsUsableOffset(loopReplayOffsetSeconds))
                 return knobShiftSeconds;
-            return bodies.IsOrbitOnly(bodyName) ? loopReplayOffsetSeconds : knobShiftSeconds;
+            return ShiftAt(bodies, bodyName, knobShiftSeconds, loopReplayOffsetSeconds);
         }
+
+        private static double ShiftAt(
+            LoopTurnBackBodies drawn, string bodyName, double knobShiftSeconds, double loopReplayOffsetSeconds)
+            => drawn.PathTurn != null
+                ? knobShiftSeconds + drawn.PathTurn.SampleShiftSeconds(bodyName, loopReplayOffsetSeconds)
+                : drawn.IsOrbitOnly(bodyName) ? loopReplayOffsetSeconds : knobShiftSeconds;
 
         /// <summary>True when some body-fixed point could be turned back. Pure.</summary>
         internal bool IsActive => Bodies != null && IsUsableOffset(ReplayOffsetSeconds);
@@ -309,7 +315,7 @@ namespace Parsek
             if (bodies == null || !IsUsableOffset(loopReplayOffsetSeconds))
                 return knobShiftSeconds;
             LoopTurnBackBodies drawn = bodies.DrawnBodiesFor(anchorRecordingId);
-            return drawn != null && drawn.IsOrbitOnly(bodyName) ? loopReplayOffsetSeconds : knobShiftSeconds;
+            return drawn != null ? ShiftAt(drawn, bodyName, knobShiftSeconds, loopReplayOffsetSeconds) : knobShiftSeconds;
         }
 
         /// <summary>
