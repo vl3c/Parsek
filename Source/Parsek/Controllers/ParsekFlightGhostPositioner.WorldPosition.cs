@@ -318,13 +318,17 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet units = host?.cachedLoopUnits;
             if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
                 return null;
-            LoopPathTurn pathTurn = GhostPlaybackLogic.UnitPathTurn(index, null, units);
-            if (pathTurn == null)
+            // The set the engine draws it with says which anchors turn along; before its first frame there
+            // is only how the path turns.
+            LoopTurnBackBodies bodies = host.engine?.LoopTurnBackBodiesOf(index);
+            if (bodies?.PathTurn == null)
+                bodies = GhostPlaybackLogic.UnitPathTurn(index, null, units)?.StatelessBodies;
+            if (bodies == null)
                 return null;
             if (groundTurnedQueryState == null)
                 groundTurnedQueryState = new GhostPlaybackState { loopCycleIndex = 0 };
             GhostPlaybackLogic.StampLoopTurnBack(
-                groundTurnedQueryState, pathTurn.StatelessBodies, Planetarium.GetUniversalTime());
+                groundTurnedQueryState, bodies, Planetarium.GetUniversalTime());
             groundTurnedQueryState.playbackIndex = 0;
             return groundTurnedQueryState;
         }

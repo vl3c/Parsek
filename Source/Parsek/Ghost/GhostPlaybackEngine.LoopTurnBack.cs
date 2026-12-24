@@ -90,6 +90,11 @@ namespace Parsek
             }
         }
 
+        /// <summary>The turn-back bodies index <paramref name="index"/> was last driven with, null for one
+        /// that does not replay on a loop clock.</summary>
+        internal LoopTurnBackBodies LoopTurnBackBodiesOf(int index)
+            => loopTurnBackCache.TryGet(index, out LoopTurnBackBodies bodies) ? bodies : null;
+
         private void EndLoopTurnBackScope()
         {
             loopTurnBackScopeBodies = null;
