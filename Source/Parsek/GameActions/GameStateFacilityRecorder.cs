@@ -101,7 +101,8 @@ namespace Parsek
             // matching KSP's GetNormLevel contract (level / MaxLevel).
             float before = fac.GetNormLevel();
             float after = NormalizedLevel(newLevelIndex, fac.MaxLevel);
-            RecordEventDrivenLevelChange(fac.id, before, after, Planetarium.GetUniversalTime());
+            RecordEventDrivenLevelChange(fac.id, before, after, Planetarium.GetUniversalTime(),
+                StockFacilityLevels.BuildOwnLevelDetail(fac.id, newLevelIndex, fac.MaxLevel));
         }
 
         /// <summary>
@@ -113,9 +114,12 @@ namespace Parsek
         /// A downgrade gets the same treatment only inside stock's <c>DowngradeFacility</c>
         /// call on that facility (the player's paid "Rebuild lvl N",
         /// FACILITY-DOWNGRADE-DEBIT-NOT-LEDGERED); any other level drop stays informational.
-        /// Returns true when an event was emitted.
+        /// <paramref name="ownLevelDetail"/> names the level of a building another mod gave a
+        /// different number of levels (<see cref="StockFacilityLevels.BuildOwnLevelDetail"/>),
+        /// null otherwise. Returns true when an event was emitted.
         /// </summary>
-        internal bool RecordEventDrivenLevelChange(string facilityId, float before, float after, double ut)
+        internal bool RecordEventDrivenLevelChange(
+            string facilityId, float before, float after, double ut, string ownLevelDetail = null)
         {
             GameStateEventType? kind = ClassifyFacilityLevelChange(before, after);
             if (kind == null)
@@ -139,7 +143,10 @@ namespace Parsek
                 ut = ut,
                 eventType = kind.Value,
                 key = facilityId,
-                detail = ledgerRow ? FacilityUpgradeCapture.BuildUpgradeDetail(cost) : null,
+                detail = ledgerRow
+                    ? FacilityUpgradeCapture.BuildUpgradeDetail(cost)
+                        + (ownLevelDetail == null ? "" : ";" + ownLevelDetail)
+                    : null,
                 valueBefore = before,
                 valueAfter = after
             };
@@ -148,7 +155,8 @@ namespace Parsek
             ParsekLog.Info("GameStateRecorder",
                 $"Game state: {kind.Value} '{facilityId}' {before.ToString("F2", ic)} → " +
                 $"{after.ToString("F2", ic)} (event-driven)" +
-                (ledgerRow ? $" cost={cost.ToString("R", ic)} costSource={costSource}" : " informational"));
+                (ledgerRow ? $" cost={cost.ToString("R", ic)} costSource={costSource}" : " informational") +
+                (ownLevelDetail == null ? "" : " " + ownLevelDetail));
 
             // Mirror the poll's ledger-forward: upgrades and paid downgrades forward, gated on
             // ShouldForwardFacilityLedgerEvent; any other downgrade is informational.
@@ -389,6 +397,10 @@ namespace Parsek
                                 ut = ut,
                                 eventType = eventType,
                                 key = kvp.Key,
+                                detail = eventType == GameStateEventType.FacilityUpgraded
+                                    ? StockFacilityLevels.BuildOwnLevelDetail(
+                                        kvp.Key, facility.FacilityLevel, facility.MaxLevel)
+                                    : null,
                                 valueBefore = cachedLevel,
                                 valueAfter = currentLevel
                             };

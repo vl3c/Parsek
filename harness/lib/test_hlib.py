@@ -11379,6 +11379,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LP-9-kerbin-duna-ike-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0642`, tag `flown`), NOT debt; loops DD1's `duna-ike-recorded` for three launches, Kerbin's edge and Ike's each time, the third in the Tracking Station; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "LP-10-kerbin-eve-gilly-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0705`, tag `flown`), NOT debt; loops `eve-gilly-recorded` for three launches, Gilly's edge each time, with a save and an F9 before the third; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "LP-12-sun-orbit-dres-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_1136`, tag `flown`), NOT debt; loops SUN-1's `sun-orbit-dres-recorded`, the flight that starts round the Sun, for three launches, Dres's edge each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "LP-13-minmus-station-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, first flight `2026-12-24_1308` red on a fault of the game, a launch in the air moved with its station; LIVE-PROVEN on the fix `2026-12-24_1413`, tag `flown`), NOT debt; loops MDK-1's `minmus-station-recorded` for three launches: the wait in the low orbit and Minmus's edge each time (todo MOON-TURN); its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "LP-11-kerbin-eeloo-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0646`, tag `flown`), NOT debt; loops `eeloo-orbit-recorded` for three launches, Kerbin's edge and Eeloo's each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         # REPLAYS OF RECORDED FLIGHTS, 2026-12-24: loops at their edges, late launches and landings.
         "LP-1-vall-tylo-three-launches-reload.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0525`, tag `flown`), NOT debt; loops B43's `vall-tylo-recorded` for three launches, both edges each time, with a save and an F9 between the edges of launch 0; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
@@ -16679,7 +16680,8 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 184 -> 196 (2026-12-22) when the other-level-count skip landed above it.
         # The raise site itself is unchanged.
         # 196 -> 197 (2026-12-23) with main's own level cap beside it.
-        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:197",
+        # 197 -> 202 (2026-12-24) when the building's own level count landed above it.
+        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:202",
                       self.raised.get("ledger-vs-truth", []))
         # The LedgerTrace `resource` argument is also hyphenated on two call sites;
         # positional resolution must not mistake it for a reason.

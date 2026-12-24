@@ -54,6 +54,7 @@ namespace Parsek
             (new[] { "VesselRenameAccept", "PartVesselNamingAccept", "VesselRenameDialog" }, "vessel names"),
             (new[] { "ResourceScan" }, "resource scan recording"),
             (new[] { "ResearchBodies" }, "ResearchBodies planet discoveries"),
+            (new[] { "DMagic" }, "DMagic asteroid science corrections"),
             (new[] { "CanAffordLaunchTest", "EditorLaunchButton", "VesselSpawnDialogLaunch", "LaunchSiteFlyout" }, "launch cost reservations"),
             (new[] { "AllowNegativeCurrencyLock" }, "career settings lock"),
             (new[] { "AutomationFocusLock", "EvaMoveInput" }, "automated testing"),

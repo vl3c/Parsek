@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    // A ship that circled low round its planet before it flew on may leave that orbit at any point of the
+    // lap (owner ruling 2026-12-24; rules file section 6): it goes on round it for a part of a lap, and all
+    // it flies afterwards is turned about the planet's axis by as much. That holds for a round, level orbit
+    // alone: there every point of the lap is the recorded one, turned.
+    //
+    // The wait stands at the end of the recorded coast on that orbit. It is flown on the circle through the
+    // place the ship has there and that place turned, both at one height: a hair off the recorded orbit, so
+    // the ship neither jumps in nor out of it. A part of a lap that would take the ship out of its plane, or
+    // needs another speed, is refused. Frame: the stored element frame (z = the planet's axis). Pure.
+    internal sealed class LowOrbitWait
+    {
+        /// <summary>The most a round orbit is stretched, and a level one is tilted (degrees).</summary>
+        internal const double RoundEccentricity = 0.02;
+        internal const double LevelDegrees = 2.0;
+
+        /// <summary>The most the circle's speed may be off the ship's own at either end, as a share of it.</summary>
+        internal const double MaxSpeedStep = 0.05;
+
+        // An orbit cut off by a change of warp goes on in the next piece this soon.
+        private const double SameInstantSeconds = 1e-3;
+        private const double SettledRadians = 1e-13;
+        private const int Steps = 40;
+        private const double TwoPi = 2.0 * Math.PI;
+
+        private readonly Vector3d place;
+        private readonly Vector3d velocity;
+        private readonly Vector3d normal;
+        private readonly double gravParameter;
+
+        /// <summary>The recorded instant the ship waits at: from here on its path is turned.</summary>
+        public double LeaveUT { get; }
+        public string BodyName { get; }
+        public uint Ship { get; }
+
+        /// <summary>How far another ship may be off the orbit it was left on and still go on round it alone.</summary>
+        internal double MaxGapMeters => LandingWait.MaxGapShare * place.magnitude;
+
+        /// <summary>How fast the ship goes round the planet's axis on the circle (radians per second, signed).</summary>
+        public double Rate { get; }
+
+        private LowOrbitWait(uint ship, string bodyName, double leaveUT, double gravParameter, Vector3d place, Vector3d velocity)
+        {
+            Ship = ship;
+            BodyName = bodyName;
+            LeaveUT = leaveUT;
+            this.gravParameter = gravParameter;
+            this.place = place;
+            this.velocity = velocity;
+            normal = Vector3d.Cross(place, velocity).normalized;
+            double radius = place.magnitude;
+            Rate = Math.Sqrt(gravParameter / (radius * radius * radius)) * Math.Sign(normal.z);
+        }
+
+        /// <summary>
+        /// The last low orbit <paramref name="ship"/> flew round <paramref name="planet"/> before
+        /// <paramref name="beforeUT"/>, over what <paramref name="pieces"/> draw of it. Null with
+        /// <paramref name="reason"/> when it flew none, or its last orbit there is not round and level. Pure.
+        /// </summary>
+        internal static LowOrbitWait TryFind(
+            IReadOnlyList<MoonTrip.Piece> pieces, uint ship, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
+            double beforeUT, out string reason)
+        {
+            reason = "no low orbit was flown before the burn";
+            OrbitSegment last = default;
+            bool found = false;
+            for (int i = 0; pieces != null && i < pieces.Count; i++)
+            {
+                Recording rec = pieces[i].Recording;
+                for (int s = 0; rec?.OrbitSegments != null && rec.VesselPersistentId == ship && s < rec.OrbitSegments.Count; s++)
+                {
+                    OrbitSegment at = rec.OrbitSegments[s];
+                    double endUT = Math.Min(at.endUT, pieces[i].ToUT);
+                    if (at.isPredicted || !IsRound(at) || !IsLevel(at)
+                        || !string.Equals(at.bodyName, planet.BodyName, StringComparison.Ordinal)
+                        || !(endUT > Math.Max(at.startUT, pieces[i].FromUT)) || !(endUT < beforeUT)
+                        || (found && !(endUT > last.endUT)))
+                        continue;
+                    last = at;
+                    last.endUT = endUT;
+                    found = true;
+                }
+            }
+            if (!found)
+                return null;
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(last, planet.GravParameter, out TwoBodyOrbit orbit))
+            {
+                reason = "the low orbit does not propagate";
+                return null;
+            }
+            orbit.GetStateAtUT(last.endUT, out Vector3d position, out Vector3d speed);
+            reason = null;
+            return new LowOrbitWait(ship, planet.BodyName, last.endUT, planet.GravParameter, position, speed);
+        }
+
+        /// <summary>Round enough that every point of the lap is any other one, turned. Pure.</summary>
+        internal static bool IsRound(in OrbitSegment orbit)
+            => orbit.semiMajorAxis > 0.0 && orbit.eccentricity <= RoundEccentricity;
+
+        /// <summary>Level enough to be turned about the planet's own axis. Pure.</summary>
+        internal static bool IsLevel(in OrbitSegment orbit)
+            => Math.Abs(Math.Sin(orbit.inclination * Math.PI / 180.0)) <= Math.Sin(LevelDegrees * Math.PI / 180.0);
+
+        /// <summary>
+        /// The shortest wait after which the ship leaves <paramref name="turnAtZeroRadians"/> further round
+        /// than recorded, where every second of the wait asks for <paramref name="turnRate"/> more of it.
+        /// Between 0 and one lap, seen from what turns at that rate. Pure.
+        /// </summary>
+        internal double SecondsFor(double turnAtZeroRadians, double turnRate)
+        {
+            double rate = Rate - turnRate;
+            double ahead = turnAtZeroRadians * Math.Sign(rate) % TwoPi;
+            if (ahead < 0.0)
+                ahead += TwoPi;
+            double seconds = ahead / Math.Abs(rate);
+            // The way over the pole side of a tilted lap is not quite the way round the axis: settle on it.
+            for (int i = 0; i < Steps; i++)
+            {
+                double off = ArcRadians(turnAtZeroRadians + turnRate * seconds, seconds) - Math.Abs(Rate) * seconds;
+                seconds += off / Math.Abs(rate);
+                if (Math.Abs(off) <= SettledRadians)
+                    break;
+            }
+            return Math.Max(0.0, seconds);
+        }
+
+        // How far along the circle the ship flies in the wait to its place turned by `turn`, whole laps with
+        // it. The laps are those of the axis angle the wait covers.
+        private double ArcRadians(double turn, double seconds)
+        {
+            double around = turn * Math.Sign(Rate);
+            double expected = Math.Abs(Rate) * seconds;
+            around += TwoPi * Math.Round((expected - around) / TwoPi);
+            double part = around - TwoPi * Math.Floor(around / TwoPi);
+            Vector3d there = Turned(place, turn);
+            double arc = Math.Atan2(Vector3d.Cross(place, there).magnitude, Vector3d.Dot(place, there));
+            return around - part + (part > Math.PI ? TwoPi - arc : arc);
+        }
+
+        /// <summary>
+        /// The wait of <paramref name="seconds"/> that takes the ship to its place turned by
+        /// <paramref name="turnRadians"/>. False when no circle near the recorded orbit does. Pure.
+        /// </summary>
+        internal bool TryMake(double seconds, double turnRadians, out LadderCircling wait)
+        {
+            wait = null;
+            if (!(seconds > 0.0) || double.IsInfinity(seconds) || double.IsNaN(turnRadians))
+                return false;
+            double turn = turnRadians % TwoPi;
+            Vector3d there = Turned(place, turn);
+            Vector3d axis = Vector3d.Cross(place, there);
+            // Back at the very place every plane through it will do: the recorded one.
+            axis = axis.magnitude <= 1e-9 * place.sqrMagnitude ? normal : axis.normalized;
+            if (Vector3d.Dot(axis, normal) < 0.0)
+                axis = -axis;
+            double speed = Math.Sqrt(gravParameter / place.magnitude);
+            Vector3d leaves = Vector3d.Cross(axis, place).normalized * speed;
+            Vector3d arrives = Vector3d.Cross(axis, there).normalized * speed;
+            double most = MaxSpeedStep * velocity.magnitude;
+            double burn = (leaves - velocity).magnitude, back = (Turned(velocity, turn) - arrives).magnitude;
+            if (!(burn <= most) || !(back <= most)
+                || !TwoBodyOrbit.TryCreate(place, leaves, gravParameter, LeaveUT, out TwoBodyOrbit circle))
+                return false;
+            // No fuel is charged for it: the ship stays in the orbit it flew.
+            wait = new LadderCircling(LeaveUT, 1, seconds, 0.0,
+                BallisticExtrapolator.CreateSegmentStoredFrame(circle, BodyName, LeaveUT, LeaveUT + seconds));
+            return true;
+        }
+
+        private static Vector3d Turned(in Vector3d v, double radians)
+        {
+            double c = Math.Cos(radians), s = Math.Sin(radians);
+            return new Vector3d(c * v.x - s * v.y, s * v.x + c * v.y, v.z);
+        }
+
+        public override string ToString()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "leaves=" + LeaveUT.ToString("F2", ic) + " radius=" + place.magnitude.ToString("F0", ic)
+                + "m lap=" + (TwoPi / Math.Abs(Rate)).ToString("F1", ic) + "s";
+        }
+    }
+}

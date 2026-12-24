@@ -489,7 +489,8 @@ namespace Parsek
             double ut,
             IReadOnlyList<StrategyConversionLeg> legs,
             string reason,
-            string conversionCause = null)
+            string conversionCause = null,
+            string awardRecordingId = null)
         {
             if (legs == null || legs.Count == 0)
                 return;
@@ -500,7 +501,10 @@ namespace Parsek
             // tag the recorder gives that transaction's own award event (STRATEGY-CONVERSION-
             // ROWS-OUTLIVE-THEIR-AWARD). Untagged, they outlived an award an F9, a Re-Fly
             // merge or a revert took back.
-            string recordingId = GameStateRecorder.ResolveStrategyConversionRecordingTag(reason, ut);
+            // A caller that knows the award's own recording passes it.
+            string recordingId = !string.IsNullOrEmpty(awardRecordingId)
+                ? awardRecordingId
+                : GameStateRecorder.ResolveStrategyConversionRecordingTag(reason, ut);
 
             int written = 0, skipped = 0;
             for (int i = 0; i < legs.Count; i++)
@@ -678,7 +682,8 @@ namespace Parsek
                     Type = GameActionType.StrategyScienceDebit,
                     RecordingId = tag,
                     Cost = (float)(-leg.Delta),
-                    ConversionSource = StrategyConversionSource.Converter
+                    ConversionSource = StrategyConversionSource.Converter,
+                    AwardCorrection = leg.IsAwardCorrection
                 };
             }
             return new GameAction
@@ -686,7 +691,8 @@ namespace Parsek
                 UT = ut,
                 Type = GameActionType.StrategyScienceCredit,
                 RecordingId = tag,
-                ScienceAwarded = (float)leg.Delta
+                ScienceAwarded = (float)leg.Delta,
+                AwardCorrection = leg.IsAwardCorrection
             };
         }
 

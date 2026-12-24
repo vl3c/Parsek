@@ -1754,7 +1754,9 @@ copies flying. One, two and three copies all ran at full speed (no slowdown),
 three with 1.7 GB of RAM free; RAM is the limit. So: 2 copies while the owner
 uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 0.7 GB on disk (Squad and SquadExpansion
 are junctions to the dev install, and the 3.7 GB of Unity asset files in `KSP_x64_Data` are hard links
-to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files").
+to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files"). A copy with a
+junction or hard link that leads out of the umbrella is refused, by provisioning and by `run.py`
+(same doc, "No copy leads out of the umbrella").
 
 **Disk floor.** `run.py` refuses a lane `INVALID(disk-floor)` before staging or booting KSP when the disk
 that holds the instance has under 15 GB free (`hlib.DISK_FLOOR_DEFAULT_GB`; `PARSEK_HARNESS_DISK_FLOOR_GB`

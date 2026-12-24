@@ -980,6 +980,17 @@
    },
    "sites": 8
   },
+  "DMagicScience": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 1,
+    "WARN": 1
+   },
+   "modules": {
+    "Patches": 3
+   },
+   "sites": 3
+  },
   "DecoupleFx": {
    "levels": {
     "VERBOSE": 6
@@ -1404,13 +1415,13 @@
   "Funds": {
    "levels": {
     "INFO": 3,
-    "VERBOSE": 26,
+    "VERBOSE": 27,
     "WARN": 1
    },
    "modules": {
-    "GameActions": 30
+    "GameActions": 31
    },
-   "sites": 30
+   "sites": 31
   },
   "FxEmissionProbe": {
    "levels": {
@@ -1483,16 +1494,16 @@
   },
   "GameStateRecorder": {
    "levels": {
-    "INFO": 45,
-    "VERBOSE": 102,
+    "INFO": 46,
+    "VERBOSE": 103,
     "WARN": 30
    },
    "modules": {
-    "GameActions": 168,
+    "GameActions": 170,
     "Patches": 7,
     "Rewind": 2
    },
-   "sites": 177
+   "sites": 179
   },
   "GameStateStore": {
    "helperSites": 3,
@@ -2105,13 +2116,13 @@
    "helperSites": 6,
    "levels": {
     "INFO": 61,
-    "VERBOSE": 76,
+    "VERBOSE": 77,
     "WARN": 80
    },
    "modules": {
-    "GameActions": 217
+    "GameActions": 218
    },
-   "sites": 217
+   "sites": 218
   },
   "LaunchIdentity": {
    "levels": {
@@ -2477,17 +2488,17 @@
   },
   "Mission": {
    "levels": {
-    "INFO": 46,
-    "VERBOSE": 65,
+    "INFO": 47,
+    "VERBOSE": 66,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 78,
+    "Missions": 80,
     "UI": 44
    },
-   "sites": 126
+   "sites": 128
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2500,16 +2511,16 @@
   },
   "MissionPeriodicity": {
    "levels": {
-    "INFO": 20,
+    "INFO": 21,
     "VERBOSE": 36,
     "WARN": 8
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 62,
+    "Missions": 63,
     "UI": 1
    },
-   "sites": 64
+   "sites": 65
   },
   "MissionRewatchTest": {
    "levels": {
@@ -3376,13 +3387,13 @@
   "RewindContext": {
    "levels": {
     "INFO": 5,
-    "VERBOSE": 9,
+    "VERBOSE": 10,
     "WARN": 1
    },
    "modules": {
-    "Rewind": 15
+    "Rewind": 16
    },
-   "sites": 15
+   "sites": 16
   },
   "RewindFile": {
    "helperSites": 1,
@@ -4401,7 +4412,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 242,
-  "sites": 13134,
-  "tags": 374
+  "sites": 13145,
+  "tags": 375
  }
 }
