@@ -178,12 +178,12 @@ route entries besides those:
   it), `TEST-GAP-AUDIT-2026-10-31-RESIDUE` (route render lanes that still pin counts; fixes proven
   by xUnit only, such as `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`; the C1 remainder, per-resource
   conservation), `RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07` (`ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
-  lane owed), `HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES` (the route row term).
+  the cell runs in RVR-24 since 2026-12-24, flight owed), `HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES` (the route row term).
 - Older test-program entries, to re-read against B before work: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
   `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND` (the route half is moot since 2026-10-21; at most a
   route-cutoff check over `ROUTE_EVENT_LOG` remains), `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,
-  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH` (its remainder is B7), `FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`
-  (only V18M owed). `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING` is a mission-loop render subject, not
+  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH` (its remainder is B7), ~~`FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`~~
+  (closed 2026-12-24, LSD-19 shows it). `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING` is a mission-loop render subject, not
   a route item.
 
 Closed recently (struck in the todo file): `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (2026-12-18,

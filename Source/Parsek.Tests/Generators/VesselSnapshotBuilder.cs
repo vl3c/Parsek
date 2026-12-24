@@ -308,7 +308,8 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
-        public VesselSnapshotBuilder AsLanded(double latitude, double longitude, double altitude)
+        public VesselSnapshotBuilder AsLanded(double latitude, double longitude, double altitude,
+            int refBody = 1)
         {
             sit = "LANDED";
             landed = true;
@@ -316,6 +317,7 @@ namespace Parsek.Tests.Generators
             lat = latitude;
             lon = longitude;
             alt = altitude;
+            this.refBody = refBody;
             // KSP landed convention
             sma = 0; ecc = 1; inc = 0; lan = 0; argPe = 0; mna = 0; epoch = 0;
             return this;

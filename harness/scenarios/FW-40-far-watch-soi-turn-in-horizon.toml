@@ -1,0 +1,99 @@
+# =============================================================================
+# FW-40: IN HORIZON THE WATCH PICTURE LEVELS OVER TWO SECONDS WHEN THE GHOST ENTERS THE MUN'S SPHERE.
+#
+# WHAT IT PROVES (todo FLIGHTS-OWED-BY-FINISHED-FIXES, row WATCH-MODE-EASE-SNAPS-ROLL, fixed
+# 2026-12-22). With V set to Horizon in space, the horizon's up is the new body's from the frame
+# the ghost crosses into its sphere of influence on.
+#   BEFORE: the picture rolled in that one frame (no `context=soi-turn` line).
+#   FIXED:  the SOI turn arms the roll ease over its own 2 s
+#           (FarWatchController.TickSoiCameraSwing): the first frame moves the up by under 3 degrees.
+#
+# HOST AND GEOMETRY: FW-5's. `mun-orbit-recorded`, the Kerbal X parked in Mun orbit, tree d18969d6
+# looped; its ghost enters the Mun's sphere at about launch + 16371.
+#
+# THE FLIGHT: jump to launch + 16330, 41 s before the crossing, watch the ghost, press V once in
+# space (`FarWatch op=vkey`, the V key's own body: space is Free by itself, so the press reads
+# Free>HorizonLocked and holds until the next orbit class), and wait at 1x to launch + 16400. The
+# automatic mode switch waits for the end of the turn (IsFarWatchSoiTurnActive).
+#
+# READING A RED: `ended: reason=new-view ... context=soi-turn` = the line of sight jumped by more
+# than 10 degrees at the crossing; `reason=level` = the two horizons happened to stand level and
+# there was nothing to ease (move the V press's view, not the product). `modeBefore=HorizonLocked` =
+# the start did not go to Free: the press then left Horizon.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) FW-5's host; not added to FW-5, which crosses with
+# the map open and re-flies for its own timing; (2) explicit-UT waits; (3) 8 s before the press,
+# the rest is the crossing's margin; (4)(5) no burn, no coast; (6) no retry; (7) FW-5's count;
+# (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "FW-40-far-watch-soi-turn-in-horizon"
+tier = "operator"
+description = "FW-40 (todo WATCH-MODE-EASE-SNAPS-ROLL): a far watch of FW-5's looped transfer ghost, V pressed to Horizon in space 30 s before the Mun's sphere of influence; at the crossing the picture must level over 2 s instead of rolling in one frame."
+instanceProfile = "stock-minimal"
+tags = ["FW-40", "far-watch", "watch-camera", "loop-playback", "cross-soi", "mun", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-orbit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "TimeJump",   args = { ut = "${slp.relaunchUt+16330}" },            expect = "OK", budget = 300 },
+  { cmd = "FarWatch",   args = { op = "start", tree = "d18969d6121444c1a30e4a55ae87a442", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "${slp.relaunchUt+16345}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",   args = { op = "vkey" },                              expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw40-horizon" },                  expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${slp.relaunchUt+16400}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "fw40-crossed" },                  expect = "OK" },
+  { cmd = "FarWatch",   args = { op = "stop" },                              expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["mun", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 9, max = 9 }
+
+[expectations.logContracts]
+required = [
+  "farwatch start complete ",
+  "farwatch vkey state=\\w+ modeBefore=Free modeAfter=HorizonLocked",
+  "Watch camera mode toggled to HorizonLocked \\(user override\\)",
+  "\\[FarWatch\\] ghost crossed into another SOI from=Kerbin to=Mun ",
+  # THE FIX, at the crossing: over the turn's 2 s, the first frame level with the one before.
+  "(?s)MISSIONMARK label=fw40-horizon .*?far watch camera SOI turn: from=Kerbin to=Mun .*?Watch camera roll ease started: rollDeg=-?[0-9]+\\.[0-9] seconds=2\\.00 upStepDeg=[0-2]\\.[0-9] viewJumpDeg=[0-9]+\\.[0-9] context=soi-turn farWatch=True.*?MISSIONMARK label=fw40-crossed ",
+  "farwatch stop complete ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "farwatch rejected reason=",
+  "far watch camera SOI turn skipped",
+  "Watch camera roll ease ended: reason=(?:new-view|level) [^\\n]*context=soi-turn",
+  "Watch camera roll ease started: [^\\n]*upStepDeg=(?:[3-9]|[1-9][0-9]+)\\.[0-9] [^\\n]*context=soi-turn",
+  "timejump refused",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

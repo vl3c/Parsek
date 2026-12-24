@@ -370,7 +370,14 @@ namespace Parsek.Tests
             List<double> warps = Regex.Matches(SpecText(spec), "^\\s*\\{ cmd = \"WarpToUT\", args = \\{ ut = \"\\$\\{slp\\.relaunchUt\\+([0-9.]+)\\}\"",
                 RegexOptions.Multiline).Cast<Match>().Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
             double first = plan.Mode == StationApproachMode.LiveApproach ? plan.MeetingUT : plan.DockUT;
-            Assert.InRange(Rel(first) - Math.Abs(leftover) - warps[warps.Count - 2], 5.0, 60.0);
+            double atFirst = Rel(first) - Math.Abs(leftover);
+            Assert.InRange(atFirst - warps.Last(w => w < atFirst), 5.0, 60.0);
+            if (warps.Count == 4) // LSD-1: a map dump before the dock and one between it and the span end
+            {
+                double dockOnTheClock = Rel(plan.DockUT);
+                Assert.InRange(dockOnTheClock - warps[1], 10.0, 40.0);
+                Assert.InRange(warps[2] - dockOnTheClock, 1.0, Rel(unit.SpanEndUT) - dockOnTheClock - 2.0);
+            }
             Assert.InRange(warps[warps.Count - 1] - Rel(unit.SpanEndUT), 5.0, 20.0);
         }
 

@@ -4,6 +4,11 @@
 # which the `tests (xUnit)` CI job runs after the suite: a test over the budget
 # that is not listed here fails the job.
 #
+# Owner, 2026-12-24: the limit stays 10 s in the full run; a test over it that is
+# run again on its own may take up to 15 s on a slow machine; a test that cannot
+# be split may take up to 20 s, and that is what a pin here is for. A pin over
+# 20 s fails test_ci_test_timings.py.
+#
 # One test per line: its full display name as the xUnit results give it (a
 # Theory case carries its arguments, so each case is listed on its own), a TAB,
 # and the seconds it measured when it was pinned. The seconds are
