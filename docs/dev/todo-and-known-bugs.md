@@ -220,13 +220,15 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 
 ---
 
-## OPM-MOON-OF-A-MOON-NOT-TIMED: looped flights to and from Tal, the moon of a moon of the Outer Planets Mod, miss it [FILED 2026-12-24 from `OuterPlanetsMatrixTests`; computed, not looked at in the game; Outer Planets Mod, medium; OPEN]
+## OPM-MOON-OF-A-MOON-NOT-TIMED: looped flights to and from Tal, the moon of a moon of the Outer Planets Mod, miss it [FILED 2026-12-24 from `OuterPlanetsMatrixTests`; to Tal, and from Tal to a moon of the same planet, BUILT 2026-12-24 (1.0.6), not flown in the game; from Tal to another planet OPEN; Outer Planets Mod, medium]
 
-- To Tal: `kerbin-tal-landing` enters Wal's space within 1 m and misses Tal by up to 43 of its spheres. The wait at the target counts the outer moon only ("participants=Wal"); `ReaimClassifier.cs:289` and `MissionPeriodicity.cs:2467` look one level up.
-- From Tal: `tal-ground-kerbin-orbit` and `tal-ground-polta-landing` leave as if nothing had to line up, up to 306 spheres off. `ReaimClassifier.MoonLaunch.cs:46` says "starts at a moon of a moon", `MissionPeriodicity.cs:705` UnsupportedCrossParent.
-- Between Wal and Tal alone every rule is met.
-- Rows: `ToMoonOfMoon`, `FromMoonOfMoon`.
-- Lane: `FFL-6-opm-kerbin-tal-landing` (never flown) pins today's jump at Tal on three launches. The fix reds it; its header says how to turn it round.
+- BUILT, to Tal: a body belongs to a planet's system at any depth (`OrbitArrivalTurn.InDestinationSystem`; three places in `DestinationConstraintExtractor` and one in `MissionPeriodicity` looked one level up), so the wait at Urlum counts Wal and Tal. The two never come back together often enough for one fixed wait, so each launch searches for itself (`ArrivalHoldPlanner.TwoPeriods.cs`): Tal exactly, then whole rounds of Tal until Wal is as near as they bring it. `kerbin-tal-landing` meets Tal within 1 m on every launch; it was up to 43 of its spheres off. The same search runs for any two moons whose fixed wait is refused, when the time between two launches has room for it.
+- BUILT, from Tal to a moon of the same planet: the launch schedule counts from the nearest body above that holds the whole trip (`MissionPeriodicity.ResolveMoonRootedFrameParent`), here Urlum with Tal, Wal and Polta. `tal-ground-polta-landing` meets all three within 0.262 of a sphere (it was 42); two of its launches lie 21 years apart. Both are the schedule of LOOP-MOON-TOUR-DRIFTS.
+- LEFT, at Wal's edge: a step of up to 0.55 of Wal's sphere, since no wait has both moons exactly in place. The turn of the way in takes it away (REAIM-LANDING-ARRIVAL-TURN).
+- OPEN, from Tal to another planet: `tal-ground-kerbin-orbit` leaves as if nothing had to line up, up to 306 spheres off. `ReaimClassifier.ClassifyMoonLaunch` refuses it with "starts at a moon of a moon". Row: `FromMoonOfMoon`.
+- OPEN, a station round Tal: both moons are waited for, the station is not (a station round a moon of the target is not timed at all yet, `DestinationConstraintExtractor`).
+- Between Wal and Tal alone every rule is met; such a flight never leaves Wal, so Wal's own place is not waited for.
+- Tests: `MoonOfAMoonTests`, `OuterPlanetsMatrixTests`. Lane: `FFL-6-opm-kerbin-tal-landing` (never flown), turned round: clean at Tal on three launches, today's step at Wal.
 
 ---
 
@@ -552,14 +554,15 @@ Since 2026-12-24 a landing that can turn does not wait at the edge of a planet t
 
 These arrivals do not turn and keep today's look:
 
-- a landing after a parking path round the Sun in an older loop or a route (A3), at a station, or on a moon;
+- a landing after a parking path round the Sun in an older loop or a route (A3), or at a station;
+- a flight to a moon of the target that is not round and level (Ike, Gilly, Bop, Pol: `moon-off-the-turn`), to several moons (`several-moons`), or that also touches the air or ground of the target itself (`touches-target`). Laythe, Vall and Tylo turn since 2026-12-24 (`Reaim/OrbitArrivalTurn.MoonArrival.cs`; design doc, "Arrival at a moon of the target");
 - a landing whose other ship the turn does not reach: it visits a moon of the target, came to the target by itself, or leaves it again;
 - several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn);
 - a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
 
 The ship also stands still at the target through every burn of a launch that does not turn (widened 2026-12-24, computed over the recorded flights, not looked at in the game). Watched at the target, it stops where the burn begins and jumps to where it ends; the map marker flies on, because it is placed from the recording. Loops and routes alike:
 
-- the capture at Jool of all seven Jool moon flights 469 s, and up to 12 later burns of 53 to 240 s; Ike 243 s and four more; Gilly 817, 145 and 94 s; `duna-one` 85, 29 and 23 s; the Duna trip of `interbody-route-recorded` 156 s and its dock.
+- the capture at Jool of the Bop, Pol and several-moons flights 469 s (Laythe, Vall and Tylo turn since 2026-12-24 and are drawn), and up to 12 later burns of 53 to 240 s; Ike 243 s and four more; Gilly 817, 145 and 94 s; `duna-one` 85, 29 and 23 s; the Duna trip of `interbody-route-recorded` 156 s and its dock.
 - Cause: such a launch hands the engine its orbits and no samples (`Reaim/ReaimedTrajectory.cs:339-340`). Where no orbit covers the time, `ParsekFlightGhostPositioner.Orbit.cs:64-71` asks the recorded launch (`DrawnSourceAt`, so burns at home are drawn) and the sections of a turned landing, and leaves the model where it is for the rest. The read of the place (`WorldPosition.cs:285`) refuses the same stretch, so a far watch gets no place either.
 - Smallest fix: name the target's recorded sections for a launch with no turn as well (turn 0), as `TryFindLandingTurnSection` does for a turned one; for a moon of the target its orbits already play on the recorded clock. A launch whose capture is moved in time (`captureShiftSeconds`) needs that shift on the sections.
 - Test: `LoopDefectPinsTests.ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap`; the `Seen` rows of `SituationMatrixTests`.
@@ -576,11 +579,23 @@ Fix: `GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge` answers for a loop
 
 ---
 
+## ~~GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN~~: when a looped mission starts its next launch, a ghost's map icon stands far off its line for one frame [FILED and FIXED 2026-12-24 from lanes LP-10 and V24W, branch `ghost-icon-placed-again`; flown green 2026-12-24: LP-10 `_0705`, V7M `_0707`, V24W `_0708`, LH-3 `_0717`, S1.6 `_0701`, S1.7 `_0703`; map, loops, low]
+
+LP-10 and V24W raised `icon-off-orbit` on the frame a kept map vessel was placed again: all 6 second placements in three logs of 2026-12-24, and none of the 6 creations. It came with PR #3593 (the fix of MAP-LINE-OF-KEPT-STAGE-OLD-ANGLE-ONE-FRAME below) and was never in a release.
+
+Cause: the refresh of a kept vessel still drives once with the Director's seed of the last frame, which leaves the last launch's leg on the orbit with the loop shift in its epoch. The placement then dropped the seed, so its own drive read that orbit at loop time and took the shift off twice. The leg alone would not have been enough: stock's `Orbit.UpdateFromUT` turns the position by the body's rotation at the time it is given while the body's frame rotates (`Planetarium.ZupAtT`), so a recorded epoch driven at loop time is off by the rotation over the shift. A new vessel had that error too, but stock's `OrbitDriver.Start` drives it again in the same frame; a kept one has no `Start`.
+
+Fix: `GhostMapPresence.ForceImmediateIconDrive` puts the leg just applied on the orbit with the shift in its epoch and drives it at the live clock, as the Director does (`SeedOrbitOnLiveClock`), for loop-shifted ghosts only, at all five placements in flight and in the Tracking Station. The orbit's own epoch now says which clock it is on (`IsOrbitOnLiveClock`): the icon drive, the line's clip and the probe's fallback read it, so an orbit the Director leaves behind when its seed expires is not shifted twice either. Tests `LoopGhostFirstDriveTests`, `IconRevealDriveTests.PlacingAMapVesselAgain_...` and the in-game `LoopGhostCreationFrameIconTest`, which had skipped on this error since 2026-06.
+
+Not changed: a refresh outside a placement stores the recorded epoch, and a ghost the Director does not seed that frame is still driven at loop time, off by the rotation in a rotating frame.
+
+---
+
 ## ~~MAP-LINE-OF-KEPT-STAGE-OLD-ANGLE-ONE-FRAME~~: when a looped mission starts its next launch, the map line of a stage still in orbit is drawn for one frame at the last launch's angle [FILED and FIXED 2026-12-23 from lane LH-3 `2026-12-23_2000`, branch `claude/orbit-start-turn-1798051577` (1.0.6); re-flown clean `2026-12-23_2022` and `_2038`; map, loops, low]
 
 LH-3 went red on one `parity-drift` (1,274 km, tolerance 3.8 km) at the time jump into the second launch, on the probe left in Kerbin orbit. The deviation is the angle between the two launches' turns to 0.1 km (88.15 and -174.95 degrees). The loop keeps the stage's map vessel and places it again for the new launch; the first icon drive right after (`GhostMapPresence.ForceImmediateIconDrive`) still found the Director's seed of the frame before and put the last launch's orbit back, until the next physics tick. Older than the branch: any stage that outlives a launch and turns with it.
 
-Fix: the placement drops a seed of an earlier frame first (`ShadowRenderDriver.DropStockConicSeedOfEarlierFrame`), so that drive keeps the orbit just applied, as on a first creation. Test `IconRevealDriveTests.PlacingAMapVesselAgain_DropsTheSeedOfAnEarlierFrame_BeforeTheFirstDrive`.
+Fix: the placement drops a seed of an earlier frame first (`ShadowRenderDriver.DropStockConicSeedOfEarlierFrame`), and since 2026-12-24 puts the orbit just applied back on the vessel (GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN above: the drop alone left the last launch's orbit there, read on the wrong clock). Test `IconRevealDriveTests.PlacingAMapVesselAgain_DropsTheSeedOfAnEarlierFrame_BeforeTheFirstDrive`.
 
 ---
 

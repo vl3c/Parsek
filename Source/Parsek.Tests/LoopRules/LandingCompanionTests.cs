@@ -39,7 +39,7 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ the second ship
 
-        private static List<Recording> ShipRows(ForgedFlight f)
+        internal static List<Recording> ShipRows(ForgedFlight f)
             => f.Tree.Recordings.Values.Where(r => !r.IsDebris).OrderBy(r => r.StartUT).ToList();
 
         // A flight of the catalogue, or "park at X": three laps round X and down.
@@ -60,7 +60,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The part of a row from ut on, as a recording started there has it.
-        private static Recording From(Recording row, double ut, string id)
+        internal static Recording From(Recording row, double ut, string id)
         {
             Recording r = Recording.DeepClone(row);
             r.RecordingId = id;
@@ -79,7 +79,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The part of a row up to ut.
-        private static void Until(Recording r, double ut)
+        internal static void Until(Recording r, double ut)
         {
             r.ExplicitEndUT = ut;
             r.OrbitSegments = r.OrbitSegments.Where(s => s.startUT < ut).Select(s => { s.endUT = Math.Min(s.endUT, ut); return s; }).ToList();
@@ -95,7 +95,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>A second ship that leaves the first at <paramref name="ut"/> and flies the same path.</summary>
-        private static List<Recording> LetGo(ForgedFlight f, double ut)
+        internal static List<Recording> LetGo(ForgedFlight f, double ut)
         {
             List<Recording> rows = ShipRows(f);
             var mates = new List<Recording>();
@@ -123,14 +123,14 @@ namespace Parsek.Tests.LoopRules
             return mates;
         }
 
-        private static void Drop(ForgedFlight f, Recording r)
+        internal static void Drop(ForgedFlight f, Recording r)
         {
             f.Tree.Recordings.Remove(r.RecordingId);
             f.Committed.RemoveAll(c => c.RecordingId == r.RecordingId);
         }
 
         // Stays on the orbit it is on at that time until the end of the flight, and nothing after it.
-        private static void StayInOrbit(ForgedFlight f, List<Recording> line, double inOrbitUT)
+        internal static void StayInOrbit(ForgedFlight f, List<Recording> line, double inOrbitUT)
         {
             double end = f.EndUT;
             double ut = line.SelectMany(r => r.OrbitSegments).Last(s => s.startUT <= inOrbitUT && inOrbitUT <= s.endUT).endUT;
@@ -173,7 +173,7 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>At every recorded instant given that both ships are drawn at: how far apart they are drawn, at most.
         /// They are recorded at one place.</summary>
-        private double Apart(LoopFlight l, IEnumerable<double> uts, int launches)
+        internal static double Apart(LoopFlight l, IEnumerable<double> uts, int launches)
         {
             var probe = new ReplayProbe(l);
             List<double> at = uts.ToList();
@@ -189,14 +189,14 @@ namespace Parsek.Tests.LoopRules
             return worst;
         }
 
-        private static double LiveAt(LoopFlight l, long launch, double ut)
+        internal static double LiveAt(LoopFlight l, long launch, double ut)
         {
             Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(l.Unit, l.Unit.LaunchUTForCycle(launch) + 1.0, ut, out double live),
                 "launch " + launch.ToString(IC) + " never shows " + ut.ToString("R", IC));
             return live;
         }
 
-        private static ProbeGhost Drawn(LoopFlight l, ReplayProbe probe, double live, bool mate)
+        internal static ProbeGhost Drawn(LoopFlight l, ReplayProbe probe, double live, bool mate)
         {
             var shown = new List<ProbeGhost>();
             foreach (int i in l.Unit.MemberIndices)
@@ -207,7 +207,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>How far off its recorded ground each ship that stands at the end is drawn there, at most.</summary>
-        private double OffTheGround(LoopFlight l, int launches, out int landed)
+        internal static double OffTheGround(LoopFlight l, int launches, out int landed)
         {
             var probe = new ReplayProbe(l);
             double worst = 0.0;
@@ -223,13 +223,13 @@ namespace Parsek.Tests.LoopRules
                     probe.Member(i, live, shown);
                     ProbeGhost g = Assert.Single(shown);
                     Assert.True(g.Placed, g.Reason);
-                    worst = Math.Max(worst, (g.Pos - world.SurfacePos(p.bodyName, p.latitude, p.longitude, p.altitude, live)).magnitude);
+                    worst = Math.Max(worst, (g.Pos - l.World.SurfacePos(p.bodyName, p.latitude, p.longitude, p.altitude, live)).magnitude);
                 }
             }
             return worst;
         }
 
-        private static IEnumerable<double> Over(double from, double to, int count = 7)
+        internal static IEnumerable<double> Over(double from, double to, int count = 7)
             => Enumerable.Range(0, count).Select(i => from + 1.0 + (to - from - 2.0) * i / (count - 1.0));
 
         private static FlightForge.Piece LastCoast(ForgedFlight f, string body)
@@ -277,7 +277,7 @@ namespace Parsek.Tests.LoopRules
         private static LoopRule[] LapsLeftIn(string body) => body == "Dres" ? new[] { LoopRule.Wait } : new LoopRule[0];
 
         // The recorded instants the loop shows, not those in the laps it leaves out.
-        private static IEnumerable<double> Shown(LoopFlight l, IEnumerable<double> uts)
+        internal static IEnumerable<double> Shown(LoopFlight l, IEnumerable<double> uts)
             => uts.Where(ut => l.Unit.LoiterCuts == null || !l.Unit.LoiterCuts.Any(c => ut >= c.StartUT - 1.0 && ut <= c.EndUT + 1.0));
 
         /// <summary>A lander that leaves the ship in orbit: the ship stays, the lander lands.</summary>
@@ -463,7 +463,7 @@ namespace Parsek.Tests.LoopRules
         private static readonly UnityEngine.Quaternion Still = new UnityEngine.Quaternion(0f, 0f, 0f, 1f);
 
         // The lander's rows end at ut, where the ship's row goes on as the two of them.
-        private static void Dock(ForgedFlight f, Recording ship, List<Recording> lander, double ut)
+        internal static void Dock(ForgedFlight f, Recording ship, List<Recording> lander, double ut)
         {
             Recording both = From(ship, ut, "both");
             both.ChainId = null;
@@ -522,7 +522,7 @@ namespace Parsek.Tests.LoopRules
                         var shown = new List<ProbeGhost>();
                         double live = LiveAt(l, k, p.ut);
                         probe.Member(i, live, shown);
-                        double off = (Assert.Single(shown).Pos - world.SurfacePos(p.bodyName, p.latitude, p.longitude, p.altitude, live)).magnitude;
+                        double off = (Assert.Single(shown).Pos - l.World.SurfacePos(p.bodyName, p.latitude, p.longitude, p.altitude, live)).magnitude;
                         worst = double.IsNaN(worst) ? off : Math.Max(worst, off);
                     }
             return worst;

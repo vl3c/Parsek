@@ -15,8 +15,8 @@ namespace Parsek
     /// is about the moon's own orbit normal, for both bodies: no number of seconds of spin says it, and the
     /// samples take it as a rotation (<see cref="TiltOf"/>). Plain numbers.</para>
     ///
-    /// <para>The turn of a window that ends in orbit round its target (<see cref="AtArrival"/>) is one too:
-    /// nothing waits for the target to spin there, so a recorded ground-fixed sample drawn at its recorded
+    /// <para>The turn of a window that ends in orbit round its target, or at a moon of it, is one too
+    /// (<see cref="AtArrival"/>): nothing waits for the target to spin there, so a recorded ground-fixed sample drawn at its recorded
     /// place in space has to take the turn its orbits took.</para>
     /// </summary>
     internal sealed class LaunchSideTurn
@@ -47,10 +47,12 @@ namespace Parsek
             this.axis = axis;
         }
 
-        /// <summary>The turn of the orbits round <paramref name="target"/> from
-        /// <paramref name="arrivalUT"/> on, about that body's pole. Pure.</summary>
-        internal static LaunchSideTurn AtArrival(double degrees, double arrivalUT, string target, double targetDaySeconds)
-            => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, null, 0.0)
+        /// <summary>The turn of the orbits round <paramref name="target"/>, and round the
+        /// <paramref name="moon"/> of it the flight ends at (null for none), from
+        /// <paramref name="arrivalUT"/> on, each about its body's pole. Pure.</summary>
+        internal static LaunchSideTurn AtArrival(double degrees, double arrivalUT, string target, double targetDaySeconds,
+            string moon = null, double moonDaySeconds = 0.0)
+            => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, moon, moonDaySeconds)
                 { StartUT = arrivalUT };
 
         /// <summary>The turn of everything flown near <paramref name="planet"/> between two recorded instants of a tour
@@ -75,6 +77,11 @@ namespace Parsek
 
         /// <summary>True on a turn made <see cref="AtArrival"/>.</summary>
         internal bool IsArrival => !double.IsNegativeInfinity(StartUT);
+
+        /// <summary>True on an arrival nothing is timed for: a later piece of the ship then has its samples
+        /// turned with its orbits. One timed for a moon of the target leaves them as recorded, and they take
+        /// this turn like the ship's own.</summary>
+        internal bool PiecesTurnTheirSamples => IsArrival && moon == null;
 
         /// <summary>True when the turn is a rotation (about the moon's tilted orbit normal, or any one of a tour's), not a
         /// number of seconds of spin.</summary>
@@ -193,7 +200,7 @@ namespace Parsek
                     { InertialConicBody = InertialConicBody, Turn = Turn, ArrivalTurn = ArrivalTurn });
 
         /// <summary>Set on the clock of a wait round a launch moon: that moon, whose recorded orbits are
-        /// drawn where they stand in space on every lap (<c>LoopTurnBack.TurnedConicBody</c>). The moon
+        /// drawn where they stand in space on every lap (<c>LoopTurnBack.TurnedConicBodies</c>). The moon
         /// turns under them through the wait, and the recorded time of a lap does not tell which lap it is. Set
         /// too on a turned launch from that moon's ground, whose window hands its orbits out turned.</summary>
         internal string InertialConicBody { get; set; }
@@ -201,8 +208,8 @@ namespace Parsek
         /// <summary>The window's turn, null on every unit but a moon launch that turns.</summary>
         internal LaunchSideTurn Turn { get; set; }
 
-        /// <summary>The turn the window's orbits round its target took, null on every window but one that
-        /// ends in orbit there and turned.</summary>
+        /// <summary>The turn the window's orbits round its target took, null on every window but a turned one
+        /// that ends in orbit there or at a moon of it.</summary>
         internal LaunchSideTurn ArrivalTurn { get; private set; }
 
         // A tour's turns in time order, null on every other unit.

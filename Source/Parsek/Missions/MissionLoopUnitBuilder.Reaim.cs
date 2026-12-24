@@ -890,7 +890,7 @@ namespace Parsek
                                     : "") +
                                 $"hold={launch.ArrivalHold.HoldSeconds.ToString("R", aic)}s at " +
                                 $"recordedArrivalUT={plan.RecordedArrivalUT.ToString("R", aic)} " +
-                                $"(aligns the {(launch.ArrivalHold.IsConfigHold ? (launch.ArrivalHold.ConfigMoonCount == 1 ? "moon orbital" : "multi-moon configuration") : launch.ArrivalHold.IsJointHold ? "station orbital + landing rotation" : launch.ArrivalHold.IsStationHold ? "station orbital" : "deorbit rotation")} " +
+                                $"(aligns the {(launch.ArrivalHold.IsConfigHold ? (launch.ArrivalHold.ConfigMoonCount == 1 ? "moon orbital" : "multi-moon configuration") : launch.ArrivalHold.IsJointHold ? (launch.ArrivalHold.IsStationHold ? "station orbital + landing rotation" : "two moon") : launch.ArrivalHold.IsStationHold ? "station orbital" : "deorbit rotation")} " +
                                 $"phase{(launch.ArrivalHold.IsJointHold || launch.ArrivalHold.IsConfigHold ? "s" : "")}, mode={transitedBodyRotationMode})");
                         }
                     }
@@ -1295,19 +1295,25 @@ namespace Parsek
                             AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, launch.ArrivalHold,
                                 descentEngage, bodyInfo, launch.RetimedForUT);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
+                            string arrivalMoon = null;
                             string landingDecline = request.Settings.FollowsEarlierRules
                                 ? DeclineEarlierRun
+                                : IsHeldForOneMoon(launch.ArrivalHold)
+                                ? DecideMoonArrival(
+                                    landingInputs, launch.ArrivalHold, memberIndices, committed, bodyInfo, riderOutcome,
+                                    out arrivalMoon)
                                 : Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
                             plan.LaterPieces = SettleLaterPieces(mission.Name, pieceSet, landingDecline == null,
                                 WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));
                             if (landingDecline == null)
                                 plan.LaterPieces = AddCompanions(
                                     mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
-                                    landingInputs.TargetRotationPeriodSeconds);
+                                    launch.ArrivalHold.AlignPeriodSeconds);
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
+                            plan.ArrivalMoon = arrivalMoon;
                             plan.LandingHold = landingDecline == null
-                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch)
+                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch, arrivalMoon != null)
                                 : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()
@@ -1328,6 +1334,7 @@ namespace Parsek
                                           (riderOutcome.TurnedRiderIds.Count > 0
                                               ? $" [{string.Join(",", riderOutcome.TurnedRiderIds)}]"
                                               : "") +
+                                          (arrivalMoon != null ? $" moon={arrivalMoon}" : "") +
                                           AirPassClause(turnInputs.TransferMember, turnMembers, plan) + ")"
                                         : $"not eligible reason={landingDecline}" +
                                           (riderOutcome.DeclinedRiderId != null

@@ -99,7 +99,7 @@ namespace Parsek.Tests.LoopRules
         // ship stands still in the flight scene while its map marker, placed from the recording, goes on.
         [Theory]
         [InlineData("duna-ike-recorded", 9160152.7, 9160395.4)]
-        [InlineData("jool-tylo-recorded", 27786849.0, 27787318.3)]
+        [InlineData("jool-bop-recorded", 27786849.0, 27787318.3)]
         public void ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap(string fixture, double from, double to)
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();

@@ -313,10 +313,10 @@ namespace Parsek.Tests
             CelestialBody body, double ut, double live, out bool anchored, out List<OrbitSegment> anchorSegments)
         {
             List<OrbitSegment> arrival = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
-                index, member.RecordingId, member.OrbitSegments, live, set, out string arrivalBody);
+                index, member.RecordingId, member.OrbitSegments, live, set, out TurnedBodies arrivalBody);
             List<OrbitSegment> launch = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                 index, member.RecordingId, member.OrbitSegments, live, set,
-                out OrbitDepartureTurn.LaunchTurnBodies launchBodies);
+                out TurnedBodies launchBodies);
             anchorSegments = GhostTrajectoryPolylineRenderer.SelectLegAnchorSegments(
                 arrival, arrivalBody, launch, launchBodies, leg.bodyName);
             LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
@@ -372,11 +372,11 @@ namespace Parsek.Tests
             Assert.Equal(900.0, raw.BodyFixedShiftFor("Duna").Seconds);
             Assert.Equal(1000.0, raw.BodyFixedShiftFor("Ike").Seconds);
             Assert.Equal(-100.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(raw, "Duna").Seconds);
-            LoopTurnBack piece = new LoopTurnBack(1000.0, bodies) { TurnedConicBody = "Duna" }.WithLaunchTurn(clock, 250.0);
+            LoopTurnBack piece = new LoopTurnBack(1000.0, bodies) { TurnedConicBodies = "Duna" }.WithLaunchTurn(clock, 250.0);
             Assert.Equal(1000.0, piece.BodyFixedShiftFor("Duna").Seconds);
             Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(piece, "Duna").Seconds);
             // A wait round a launch moon names that moon, not the target: the arrival still turns.
-            LoopTurnBack waited = new LoopTurnBack(1000.0, bodies) { TurnedConicBody = "Mun" }.WithLaunchTurn(clock, 250.0);
+            LoopTurnBack waited = new LoopTurnBack(1000.0, bodies) { TurnedConicBodies = "Mun" }.WithLaunchTurn(clock, 250.0);
             Assert.Equal(-100.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(waited, "Duna").Seconds);
             Assert.Equal(1000.0, new LoopTurnBack(1000.0, bodies).WithLaunchTurn(clock, 199.0).BodyFixedShiftFor("Duna").Seconds);
         }

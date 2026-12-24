@@ -78,8 +78,8 @@ namespace Parsek
         /// it is drawn with (<see cref="LoopTurnBack.BodyFixedShiftFor"/>). 0 outside a loop and on
         /// an orbit-only body; the phasing knob's shift less the replay offset on a surface-coupled
         /// body, one value for a whole launch before, in and after its added laps. Also 0
-        /// on the body whose conics the trajectory already hands out turned with the arrival (a
-        /// turned later piece, <see cref="LoopTurnBack.TurnedConicBody"/>): that turn IS the planet's
+        /// on a body whose conics the trajectory already hands out turned with the arrival (a
+        /// turned later piece, <see cref="LoopTurnBack.TurnedConicBodies"/>): that turn IS the planet's
         /// over the held clock, so the loop turn on top would place the ghost at twice it; and on the
         /// moon a ground launch waits round, whose launches are whole days of it apart. Pure.
         /// </summary>
@@ -87,9 +87,9 @@ namespace Parsek
         {
             if (!turnBack.IsActive)
                 return 0.0;
-            if (turnBack.TurnedConicBody != null
+            if (!turnBack.TurnedConicBodies.IsNone
                 && ((turnBack.LaunchTurn != null && !turnBack.LaunchTurn.IsArrival) // a turned launch piece hands out both its bodies' turned
-                    || string.Equals(turnBack.TurnedConicBody, bodyName, StringComparison.Ordinal)))
+                    || turnBack.TurnedConicBodies.Covers(bodyName)))
                 return 0.0;
             // The conic stands in space as it was recorded, so a launch turn that tilts is read with the
             // ground as it is now.

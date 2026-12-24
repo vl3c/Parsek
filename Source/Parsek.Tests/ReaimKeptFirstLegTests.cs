@@ -475,7 +475,7 @@ namespace Parsek.Tests
                     Assert.Equal(new[] { "stage" }, CheckTurnedPieces(u, k, launch + 100.0, stock["Jool"], psi));
                     List<OrbitSegment> mapList = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                         index, u.Committed[index].RecordingId, u.Committed[index].OrbitSegments, launch + 100.0, SetOf(unit),
-                        out OrbitDepartureTurn.LaunchTurnBodies bodies);
+                        out TurnedBodies bodies);
                     Assert.Same(drawn, mapList);
                     Assert.True(bodies.Covers("Jool"));
                     Assert.False(bodies.Covers("Sun") || bodies.Covers("Kerbin"));
