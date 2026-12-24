@@ -590,6 +590,7 @@ namespace Parsek
             LoopTurnBack turnBack = default(LoopTurnBack))
         {
             PlacementPlan plan = Plan(rec, ut, ref cachedIndex);
+            plan.Segment = turnBack.InSpace(plan.Segment);
             placement = new GhostMapPlacement
             {
                 Source = plan.Source,

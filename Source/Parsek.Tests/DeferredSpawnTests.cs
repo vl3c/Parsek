@@ -1276,6 +1276,40 @@ namespace Parsek.Tests
             Assert.Equal(callsAtGiveUp, spawnCalls);
         }
 
+        // catches: the ship a rewatch's camera is leaving given up after the timeout, so its real
+        // vessel never comes (design-mission-rewatch.md 14.1 rule 3).
+        [Fact]
+        public void NoGhostRetry_WhileTheRewatchLeavesTheShip_WaitsWithoutATimeout_ThenSpawns()
+        {
+            var rec = LandedEndRecording("rec-noghost-left");
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            int spawnCalls = 0;
+            float now = 10f;
+            var engine = new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = st => { } };
+            var policy = NoGhostPolicy(engine, rec, () => now, r => { spawnCalls++; r.VesselSpawned = true; });
+            policy.ghostlessSpawnRetries[rec.RecordingId] = new HeldGhostInfo
+            {
+                holdStartTime = now, recordingId = rec.RecordingId, vesselName = rec.VesselName,
+            };
+            Func<string, bool> before = RewatchHooks.HoldsRealSpawnOf;
+            try
+            {
+                RewatchHooks.HoldsRealSpawnOf = id => id == rec.RecordingId;
+                now += ParsekPlaybackPolicy.HeldGhostTimeoutSeconds + 3f;
+                policy.RetryHeldGhostSpawns();
+                Assert.Equal(0, spawnCalls);
+                Assert.Equal(now, policy.ghostlessSpawnRetries[rec.RecordingId].holdStartTime);
+                RewatchHooks.HoldsRealSpawnOf = id => false;
+                now += 0.02f;
+                policy.RetryHeldGhostSpawns();
+                Assert.Equal(1, spawnCalls);
+            }
+            finally
+            {
+                RewatchHooks.HoldsRealSpawnOf = before;
+            }
+        }
+
         // A retry that succeeds stops the retries: one vessel, no second spawn.
         [Fact]
         public void NoGhostCompletion_RetrySucceeds_SpawnsOnce()

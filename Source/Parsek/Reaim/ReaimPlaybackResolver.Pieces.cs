@@ -36,7 +36,7 @@ namespace Parsek.Reaim
                     window, out CacheEntry entry, out windowIndex))
                 return piece;
             return new ReaimedPieceTrajectory(
-                AimedAtItsMoon(plan, piece, entry.OrbitArrivalTurnDeg), entry.PieceSurface, entry.PieceTurnDeg, entry.PieceTurnBodies);
+                AimedAtItsMoon(plan, piece, entry.Window, entry.OrbitArrivalTurnDeg), entry.PieceSurface, entry.PieceTurnDeg, entry.PieceTurnBodies);
         }
 
         /// <summary>
@@ -90,7 +90,7 @@ namespace Parsek.Reaim
             if (psi == 0.0 || double.IsNaN(psi) || double.IsInfinity(psi))
                 return false;
             return TryGetOrBuildPieceEntry(piece, set, plan, CombinePieceDigest(pieceDigest, transfer.Digest),
-                windowIndex, psi, plan.MoonTurnEligible ? schedule.MoonLaunch?.LaunchMoon : null,
+                windowIndex, psi, schedule.MoonLaunch?.LaunchMoon,
                 set.Use == LaterPieceUse.Launch ? AimedExitOf(plan, schedule, window) : null, out entry);
         }
 
@@ -119,9 +119,9 @@ namespace Parsek.Reaim
 
             bool launch = set.Use == LaterPieceUse.Launch;
             // From a moon, what the piece flew round that moon turns by the same angle.
-            TurnedBodies turnBodies = launch ? new TurnedBodies(plan.LaunchBody, launchMoon) : plan.ArrivalBodiesAt(psi);
+            TurnedBodies turnBodies = launch ? plan.LaunchBodies(launchMoon) : plan.ArrivalBodiesAt(psi);
             if (!launch)
-                piece = AimedAtItsMoon(plan, piece, psi);
+                piece = AimedAtItsMoon(plan, piece, window, psi);
             string label = launch ? "launch piece" : "later piece";
             if (!OrbitArrivalTurn.PieceTurnHasRotationPeriod(set.Use, set.TargetRotationPeriodSeconds))
             {
@@ -162,8 +162,8 @@ namespace Parsek.Reaim
                 surface = OrbitArrivalTurn.TurnPieceSurface(segments, sections, points,
                     turnBodies, psi, bodyFixedTurn, groundTailBody,
                     launch && plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
-                if (exit != null && string.Equals(piece.TerminalOrbitBody, launchMoon, StringComparison.Ordinal))
-                    surface.TerminalExtraDegrees = exit.MoonSideDegrees;
+                if (exit != null)
+                    surface.TerminalExtraDegrees = exit.ExtraDegreesOn(piece.TerminalOrbitBody);
                 // What the turn leaves alone is still the aimed one.
                 if (!ReferenceEquals(sections, piece.TrackSections))
                     surface.Sections = surface.Sections ?? sections;

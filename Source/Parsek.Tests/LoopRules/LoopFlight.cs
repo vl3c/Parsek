@@ -44,6 +44,7 @@ namespace Parsek.Tests.LoopRules
             OptimizerRepeatPassSweepTests.Reset();
             RouteStore.ResetForTesting();
             ForgetBuilds();
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
             VesselNameStore.ResetForTesting();
             VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
             GhostPlaybackLogic.ResetForTesting();
@@ -165,6 +166,7 @@ namespace Parsek.Tests.LoopRules
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
+            MissionLoopUnitBuilder.ForgetToursForTesting();
         }
 
         private LoopFlight Build()

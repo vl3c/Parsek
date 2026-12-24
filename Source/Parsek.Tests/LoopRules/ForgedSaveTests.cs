@@ -72,7 +72,8 @@ namespace Parsek.Tests.LoopRules
         private static List<LaunchTable.Launch> Launches(LoopFlight f)
         {
             Assert.True(f.Refusal == null, f.Refusal);
-            return LaunchTable.First(f.Unit, 5);
+            // Each launch past several planets is searched for on its own.
+            return LaunchTable.First(f.Unit, f.Unit.DrawsEachLaunch ? 2 : 5);
         }
 
         private static string Said(IEnumerable<LaunchTable.Launch> l) => string.Join(" ", l.Select(x => x.Cycle + "@" + x.UT.ToString("F3", IC)));

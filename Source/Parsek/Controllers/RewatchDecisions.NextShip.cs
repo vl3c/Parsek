@@ -27,6 +27,12 @@ namespace Parsek
         internal bool HasGhost;
         /// <summary>The recording flies on the watched line (the ship whose end is being decided).</summary>
         internal bool OnWatchedLine;
+        /// <summary>
+        /// The ship flies on its line at the clock, but its ghost is not built or not placed yet
+        /// (the warp hide holds it back, or it was built this frame): a pick made now would read
+        /// a flying ship as gone (<see cref="RewatchDecisions.JoinMemberLines"/>).
+        /// </summary>
+        internal bool GhostPending;
     }
 
     /// <summary>The next-ship pick and why (design 14).</summary>
@@ -42,6 +48,8 @@ namespace Parsek
         internal int SkippedNoGhost;
         internal int SkippedNoLineEnd;
         internal int SkippedEndsSoon;
+        /// <summary>Ships that could take the camera but whose ghost is not ready (<see cref="RewatchNextShipCandidate.GhostPending"/>); those with no ghost are in <see cref="SkippedNoGhost"/> too.</summary>
+        internal int GhostsPending;
         /// <summary><c>same-body</c>, <c>closest-anywhere</c>, or why none: <c>no-other-vessel</c>, <c>only-debris</c>, <c>none-flying</c>.</summary>
         internal string Why;
     }
@@ -55,6 +63,8 @@ namespace Parsek
         CountdownThenJump,
         /// <summary>The watched line ends in an explosion that has not played yet: the far watch's end after the wreck hold decides.</summary>
         WaitForExplosion,
+        /// <summary>A ship that could take the camera has no ghost yet: 1x first, then the pick (design 14.1 rule 2).</summary>
+        WaitForGhosts,
     }
 
     /// <summary>What an approach's countdown does about the old line's end (design 14.1 rule 3).</summary>
@@ -64,8 +74,8 @@ namespace Parsek
         None,
         /// <summary>The jump happens now, the count cut short, still at least 0.5 s before the old end.</summary>
         JumpNow,
-        /// <summary>Too late for a jump that keeps the 0.5 s lead: the end countdown runs instead.</summary>
-        EndInstead,
+        /// <summary>Too late for a jump that keeps the 0.5 s lead: the count runs on past the old end, with the old ship's real spawn held.</summary>
+        PastEnd,
     }
 
     /// <summary>The line-end decision with its pick.</summary>
@@ -96,7 +106,8 @@ namespace Parsek
         /// The least game time before the old line's end the jump may land (handoff: the old
         /// ship's completion must not be the watched one when it turns real). A countdown that
         /// reaches <see cref="NextShipCutShortLeadSeconds"/> before the old end jumps at once; one
-        /// that is already inside this lead runs the end countdown instead (design 14.1 rule 3).
+        /// that is already inside this lead counts on past the old end, and the old ship's real
+        /// spawn waits for the jump (design 14.1 rule 3).
         /// </summary>
         internal const double NextShipMinJumpLeadSeconds = 0.5;
 
@@ -115,6 +126,13 @@ namespace Parsek
         /// </summary>
         internal const double NextShipMinFlySeconds = EndCountdownSeconds;
 
+        /// <summary>
+        /// Real seconds at 1x the mission's ghosts get before a pick (design 14.1 rule 2): the end
+        /// approach's own settle, so a decision it brought to 1x in time never waits, and one a
+        /// time warp overshot waits for the ghosts the warp hide held back.
+        /// </summary>
+        internal const double NextShipGhostSettleRealSeconds = EndSettleRealSeconds;
+
         /// <summary>Real seconds the session waits for the far watch to follow a jump (or a player's step) before giving up.</summary>
         internal const double NextShipRekeyTimeoutRealSeconds = 3.0;
 
@@ -126,14 +144,19 @@ namespace Parsek
         internal const string NextShipWhyNoneFlying = "none-flying";
         internal const string NextShipWhyExplosionFirst = "explosion-first";
         internal const string NextShipWhyProfileJump = "profile-jump-running";
+        internal const string NextShipWhyGhostsPending = "ghosts-not-built";
 
         /// <summary>
         /// Joins the live ghost rows with the mission's lines (pure): each row gets the line that
         /// holds its recording (its original-pass end and start), and whether that is the watched
-        /// line. A row no line holds keeps NaN ends.
+        /// line. A row no line holds keeps NaN ends. With <paramref name="nowUT"/> known, a ship
+        /// (not debris, not on the watched line) that is its started line's recording at the clock
+        /// and has no ghost, or a ghost with no distance yet, is marked
+        /// <see cref="RewatchNextShipCandidate.GhostPending"/>.
         /// </summary>
         internal static List<RewatchNextShipCandidate> JoinMemberLines(IList<RewatchNextShipCandidate> rows,
-            IList<RewatchMemberLine> lines, string watchedLineId, string watchedRecordingId)
+            IList<RewatchMemberLine> lines, string watchedLineId, string watchedRecordingId,
+            double nowUT = double.NaN)
         {
             var result = new List<RewatchNextShipCandidate>();
             if (rows == null)
@@ -156,6 +179,10 @@ namespace Parsek
                 }
                 r.OnWatchedLine = (watchedLineId != null && string.Equals(r.LineId, watchedLineId, StringComparison.Ordinal))
                     || (watchedRecordingId != null && string.Equals(r.RecordingId, watchedRecordingId, StringComparison.Ordinal));
+                r.GhostPending = line != null && !r.Debris && !r.OnWatchedLine && IsKnownUT(nowUT)
+                    && (!r.HasGhost || double.IsNaN(r.Distance))
+                    && RewatchJumpFollow.HasStarted(line, nowUT)
+                    && string.Equals(RewatchJumpFollow.PieceAt(line, nowUT), r.RecordingId, StringComparison.Ordinal);
                 result.Add(r);
             }
             return result;
@@ -203,6 +230,8 @@ namespace Parsek
                     pick.SkippedDebris++;
                     continue;
                 }
+                if (r.GhostPending && IsKnownUT(r.LineEndUT) && RewatchMissionOnly.IsBeforeOriginalPassEnd(r.LineEndUT, floor))
+                    pick.GhostsPending++;
                 if (!r.HasGhost)
                 {
                     pick.SkippedNoGhost++;
@@ -299,11 +328,14 @@ namespace Parsek
         /// The watched line's end (design 14): a line ending in an explosion the far watch has not
         /// reported yet waits for it (owner item 1: the countdown starts after the explosion, D6:
         /// the 5 s wreck hold); while a Profile jump runs no jump countdown starts (S10: today's
-        /// end); a picked ship counts down and jumps; no ship ends the rewatch.
+        /// end); a ship that could take the camera but has no ghost yet is waited for at 1x
+        /// (<paramref name="secondsAt1x"/> below <see cref="NextShipGhostSettleRealSeconds"/>; NaN:
+        /// no wait); a picked ship counts down and jumps; no ship ends the rewatch.
         /// </summary>
         internal static RewatchLineEndDecision DecideLineEnd(bool explodingEnd, bool farWatchEnded,
             bool profileJumpRunning, IList<RewatchNextShipCandidate> rows, string watchedBody,
-            double countdownSeconds, double nowUT, double watchedEndUT = double.NaN)
+            double countdownSeconds, double nowUT, double watchedEndUT = double.NaN,
+            double secondsAt1x = double.NaN)
         {
             var d = new RewatchLineEndDecision();
             d.Pick = PickNextShip(rows, watchedBody, countdownSeconds, nowUT, watchedEndUT);
@@ -317,6 +349,12 @@ namespace Parsek
             {
                 d.Step = RewatchLineEndStep.EndRewatch;
                 d.Why = NextShipWhyProfileJump;
+                return d;
+            }
+            if (d.Pick.GhostsPending > 0 && secondsAt1x < NextShipGhostSettleRealSeconds)
+            {
+                d.Step = RewatchLineEndStep.WaitForGhosts;
+                d.Why = NextShipWhyGhostsPending;
                 return d;
             }
             d.Step = d.Pick.Found ? RewatchLineEndStep.CountdownThenJump : RewatchLineEndStep.EndRewatch;
@@ -363,11 +401,13 @@ namespace Parsek
         /// end is unknown (<paramref name="secondsToOldEnd"/> NaN or infinite), else as many as
         /// make the jump land <see cref="NextShipJumpLeadSeconds"/> before the old end (an
         /// overshoot past the decision point shows fewer numbers), never more than leaves the
-        /// last number.
+        /// last number. A decision already inside <see cref="NextShipMinJumpLeadSeconds"/> of the
+        /// old end, or past it, counts in full: the jump comes after the old end.
         /// </summary>
         internal static double NextShipInitialCountedSeconds(double secondsToOldEnd)
         {
-            if (double.IsNaN(secondsToOldEnd) || double.IsInfinity(secondsToOldEnd))
+            if (DecideNextShipDeadline(secondsToOldEnd) == RewatchNextShipDeadline.PastEnd
+                || !IsKnownUT(secondsToOldEnd))
                 return 0.0;
             double available = secondsToOldEnd - NextShipJumpLeadSeconds;
             double counted = EndCountdownSeconds - available;
@@ -383,7 +423,8 @@ namespace Parsek
         /// <paramref name="secondsToOldEnd"/> above <see cref="NextShipCutShortLeadSeconds"/> the
         /// count runs on; down to <see cref="NextShipMinJumpLeadSeconds"/> (inclusive) the jump
         /// happens now, the count cut short; below it (a late decision, a warp overshoot) no jump
-        /// can land in time and the end countdown runs instead, which blocks the real spawn. An
+        /// can land in time: the count runs on past the old end and the session holds the old
+        /// ship's real spawn until the camera has left it (never the end: a ship still flies). An
         /// unknown end (NaN, the far watch's end: the old ship has gone) has no deadline.
         /// </summary>
         internal static RewatchNextShipDeadline DecideNextShipDeadline(double secondsToOldEnd)
@@ -392,7 +433,7 @@ namespace Parsek
                 return RewatchNextShipDeadline.None;
             return secondsToOldEnd >= NextShipMinJumpLeadSeconds
                 ? RewatchNextShipDeadline.JumpNow
-                : RewatchNextShipDeadline.EndInstead;
+                : RewatchNextShipDeadline.PastEnd;
         }
 
         /// <summary>

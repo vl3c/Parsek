@@ -40,6 +40,8 @@ namespace Parsek.Tests
         // burn (ReaimKeptFirstLegTests); forced faithful playback and older loops still go by this answer.
         private static readonly string[] Declined =
         {
+            // 1.6 turns round the Sun: planner step 6.
+            "duna-slow-trip-recorded: transfer run spans >1 revolution (heliocentric loiter absorbed); staying faithful",
             "duna3-landing-stock: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",
             "kerbin-return-recorded: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",
             "minmus-duna-recorded: target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)",

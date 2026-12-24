@@ -1257,6 +1257,16 @@ namespace Parsek
                 return;
             }
 
+            // The camera is on its way from this ship to the mission's next one (14.1 rule 3): the
+            // policy holds the ghost and retries once the hand-over is done.
+            if (RewatchHooks.CallHoldsRealSpawnOf(rec?.RecordingId))
+            {
+                ParsekLog.InfoRateLimited(RewatchDecisions.Tag, "rewatch-spawn-held|" + rec.RecordingId,
+                    $"Spawn held for #{index} ({rec.VesselName ?? "(unknown)"}) " +
+                    $"rec={rec.RecordingId}: the rewatch is moving the camera to the next ship");
+                return;
+            }
+
             // Spawner-side backstop for the chain-tip rule: every flight end-of-recording spawn
             // (completion, warp-deferred flush, held-ghost retry, chain tip) passes here, and a
             // non-tip chain segment's vessel goes on in the chain tip, so its own end spawn would
