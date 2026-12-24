@@ -66,7 +66,7 @@ means that a decided line already gives the answer, so a yes is enough.
 
 | No | Case | Recommended | Numbers | Needs |
 |---|---|---|---|---|
-| 1 | Stations A and B never line up within 20 years | Turn the path so that the real A fits, wait docked for B. When that never comes, the closest launch of 20 years, with A exact. Laps in a catch-up orbit that was flown, when they come sooner. | Level stations at least 50 km apart line up every 46 min to 5.5 h. "Never" needs heights within 5 m of each other at 100 km; about 1 random pair in 2,000. | Follows (23:20 "every trip"), but it replaces "only B is timed" of 19:15 for those pairs |
+| 1 | Stations A and B never line up within 20 years | Turn the path so that the real A fits, wait docked for B. When that never comes, the closest launch of 20 years, with A exact. Laps in a catch-up orbit that was flown, when they come sooner. | Level stations at least 50 km apart line up every 46 min to 5.5 h. "Never" needs heights within 5 m of each other at 100 km; about 1 random pair in 2,000. | A yes: it replaces "only B is timed" (12-23 19:15) for those pairs, with the 20 years he gave for rare windows (23:20) |
 | 2 | The icon jump at the edge | Keep both: only where a ship comes in. | The tilt alone never gives a corner above 82 degrees, so nothing else needs it. | Follows |
 | 3 | A route: wait docked or circle | Whichever docks first, then the least fuel. Turning the path counts as one of the ways. | 100 to 500 km every 1.1 h instead of 1.7. | Follows |
 | 4 | A tilted station round the Mun, from Kerbin | Once per lap of the Mun, the path aimed so that the station is there. | Every 5.2 to 6.4 days; a tilt below 1 degree needs no wait. | Follows |
@@ -86,18 +86,25 @@ means that a decided line already gives the answer, so a yes is enough.
 1. **A flight circled in a low, round orbit before it went on. May the replay leave that orbit at any point of a lap, so that the station or
    the window fits?** Recommended: yes. Launch and landing stay on their ground and nothing stands still at an edge. It solves cases 8 and 13,
    high stations (every 1.5 h instead of 16 years) and the wait before a flight to another planet (at most one lap instead of up to a day).
-   For a tilted station it is up to 8 laps, once a day.
+   For a tilted station it is up to 8 laps, once a day. This replaces "whole laps, the rest at the edge" for loops (12-23 20:21), and "no circling" for a
+   ground launch (17:13) only where the station is stretched, tilted, round a moon or hardly moves over the launch site. See it: examples 58 and 3 as
+   loops (every 47 minutes against 4 h 14), example 45.
 2. **A flight went by a planet at a distance and was hardly bent.** Leave the pass out and fly every window (recommended), or keep it and launch once in 10 to 21 years?
+   Leaving it out goes against "Parsek never leaves a part out", so only he can say it.
 3. **Ships at the same time.** (a) KSC to the Mun: a flight takes a little longer than the time between two line-ups (1.4 and 1.2 days). One
-   ship at a time uses every second one. Launch at every line-up, as between planets (recommended), or keep one? (b) A flight to a very far planet:
-   at most 20 ships under way (recommended), or no limit?
+   ship at a time uses every second one. Launch at every line-up, as between planets (recommended; it narrows "one ship at a time", 12-23 13:50), or keep one? See it: example 47 as a
+   route and as a loop. (b) A flight to a very far planet:
+   at most 20 ships under way (recommended), or no limit (as "at every window" of 12-20 says)? Examples 65 and 69.
 4. **Flight time.** Replays stay within 20% of the time that was flown (recommended), or always take the cheapest path? The cheapest path to Plock takes
-   22 years in one window and 77 in another, and a flight that was fast on purpose would become slow.
+   22 years in one window and 77 in another, and a flight that was fast on purpose would become slow. This narrows "the cheapest path of each window" (12-23 20:36). A flight may cost as much more
+   than the cheapest path as the recorded one did, and always 10%.
 
 A yes to all of these is enough: 100 m/s for aiming at ground; 30 years for every pair of planets with a window less often than every 20;
 after an orbit that is tilted against the landing place at most 10 Kerbin days of laps (A3 said "24 hours, only Moho", but the Mun, Vall, Tylo, Bop
 and Pol turn slower than that too); 2% measured on the speed of the station's orbit; a station without a tank gives nothing and the ship
-flies; the case table above where it says "Follows".
+flies; case 1 and case 9; a big burn round the Sun stays and its place and size are worked out anew; a flight past the Mun leaves up to 3.3 days earlier or
+later instead of waiting; a landing on Bop or Pol turns its way in by the few degrees the moon swings; a tilted station may move the ship sideways by 2% of its
+speed, as today; a loop whose station is moved behaves like a route; and the case table above where it says "Follows".
 
 ## C. Mistakes of the page, not of the rules
 
@@ -117,7 +124,7 @@ the plain interval, so a target that has moved is missed.
 | Past several moons of Jool | 41 | Waits at Jool's edge until Laythe, Vall and Tylo stand as recorded, at most 9.8 days. With Bop or Pol nothing is found, and it is flown as recorded. | Arrives when they are in place, without a wait at the edge. |
 | Way back in the same recording | | As recorded, for the same reason as a slingshot. | Each trip aimed by itself. |
 | Jool, then Eeloo | 42 | The way to Jool is aimed, the second trip is not. | A new path for every window; at most 30 years of waiting (A1). |
-| Moho base after an orbit | 43 | Aimed for every window. It waits at the edge until the landing place fits. | Lands within one lap, see A3. |
+| Moho base after an orbit | 43 | Aimed for every window. The recorded way in is turned to the landing place, without a wait (since 12-24). | Lands within one lap, see A3. |
 | Moon of one planet to a moon of another | 44 | The path is aimed at the planet, and the second moon is waited for at the edge. A station that orbits the second moon is not matched. | Both moons in place, on an aimed path. |
 | Recording starts or ends on the way round the Sun | | As recorded. | B4 and B5. |
 | Trip longer than its window | | Launches at every 2nd, 3rd or 5th window (Jool 3rd, Eeloo 5th). There is no limit of years. | A ship at every window (ruling of 12-20). |
