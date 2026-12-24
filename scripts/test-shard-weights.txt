@@ -6,6 +6,7 @@
 default	0.023
 Parsek.Tests.SameFilesSameBoardPropertyTests	45.0
 Parsek.Tests.SplitRuleV4Phase0Tests	35.681
+Parsek.Tests.Race.TwoMachineChangedFileTests	33.5
 Parsek.Tests.SplitRuleV4JudgmentTests	29.538
 Parsek.Tests.SplitRuleV4FactLayerPinTests	15.558
 Parsek.Tests.SplitRuleV4FixtureAlignmentTests	14.843

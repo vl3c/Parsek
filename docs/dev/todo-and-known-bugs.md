@@ -2963,7 +2963,7 @@ Not measured: what the write times of the own subfolder's listing cost on KSP's 
 Sync now (`RaceSyncDriver.EndPauses`) ends the stop, and in a copy says that this is the save to go on with: `local.cfg` gets its
 name. The line in Settings says both pauses (`RaceSettingsText.Waits`).
 
-Owed: R1-26 (the Continue page's note for a copy); T-25 (the lane); T-37.
+Owed: R1-26 (the Continue page's note for a copy); T-25 (the lane); ~~T-37~~ (`TwoMachineChangedFileTests`).
 
 Gates: `RaceSyncHealTests`, `RaceMainThreadTransportTests.ThePort_SaysWhetherAFileIsRight_AndWritesOverOneOnlyWhenTold`,
 `RaceSyncLoopbackTests.ATakenOrChangedFile_IsPutBackByItsPlayersGame_AndTheMarkGoes`, `RaceSyncSimulatorTests` (all shapes; what people changed
@@ -2999,9 +2999,12 @@ file keeps it, unmarked, until the writer has shared once or twice more: nobody 
 minutes, under the file's own name, marks its player until the rest is there.
 In a race with an end date, a game that took an edited standing as its first sight of that number keeps the marks `two-versions` and
 `chain` after the repair, beside the right newest standing: the walk goes on to the last standing before the end and finds the pair again.
+That last one is then the edited one, so the final board of that game stays another one than everybody else's (found by T-37). It takes a
+game whose first look falls between the edit and the repair, and nobody's receipt for that number: with one, the real standing is taken and
+no mark is left, with an end date too (`TwoMachineChangedFileTests`, both cases).
 
 Owed: ~~R3E-20 (the writer's game puts the file back)~~ (MP-SELF-HEAL; its `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
-`rivals/`); T-37 (the changed-file scenario on the simulator); T-21 (windows to
+`rivals/`); ~~T-37 (the changed-file scenario on the simulator)~~ (`TwoMachineChangedFileTests`); T-21 (windows to
 arm the `witness` facet of `raceparse.py`, report-only today).
 
 Gates: `RaceSyncWitnessTests`, `RaceSyncLoopbackTests`, `RaceSyncImportTests` (all faults, each read twice from the cache alone),

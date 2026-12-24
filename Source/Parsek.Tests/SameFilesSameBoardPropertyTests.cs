@@ -289,7 +289,7 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ the board of the files
 
-        private static Dictionary<int, Standing> StandingsOf(RacePlayerBuilder player)
+        internal static Dictionary<int, Standing> StandingsOf(RacePlayerBuilder player)
         {
             var standings = new Dictionary<int, Standing>();
             foreach (KeyValuePair<string, byte[]> file in player.Files().Where(f => f.Key.StartsWith("standings/", StringComparison.Ordinal)))
@@ -334,7 +334,7 @@ namespace Parsek.Tests
         /// All that a board says. Not whether this PC's game has the body, nor when a share got to this PC: the date
         /// counts all the same.
         /// </summary>
-        private static string BoardOf(RaceBoard board, RaceFinal final)
+        internal static string BoardOf(RaceBoard board, RaceFinal final)
         {
             var text = new StringBuilder();
             Write(text, board, final != null);
