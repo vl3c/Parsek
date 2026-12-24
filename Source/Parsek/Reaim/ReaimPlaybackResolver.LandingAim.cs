@@ -22,13 +22,14 @@ namespace Parsek.Reaim
         private static LandingAim.End EndAt(CelestialBody body)
             => body == null ? default(LandingAim.End) : new LandingAim.End { Mu = body.gravParameter, Radius = body.Radius };
 
-        // The window solved to the turned way in, launch side included. True: every ref is replaced and the
-        // solve's lines are written. False: nothing is touched and why says what refused it.
+        // The window solved to the turned way in, launch side included (no psiDeg: to the way in turned to meet
+        // the path). True: every ref is replaced and the solve's lines are written. False: nothing is touched
+        // and why says what refused it.
         private static bool TryAimAtTurnedEntry(
             string memberId, long windowIndex, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, CelestialBody launchBody, CelestialBody targetBody,
             double departureUT, double tofSeconds, bool prograde, int usedCandidateIndex,
-            bool hasDepartureOverride, bool centreTiltRepinned, double psiDeg,
+            bool hasDepartureOverride, bool centreTiltRepinned, double? psiDeg,
             ref string arriveDecline, ref LiveShell shell, ref Orbit transferOrbit, ref double arrivalTurnDeg,
             ref double soiEntryUT, ref double departureTurnDeg, out string engagedLine, out double cornerDeg, out string why)
         {
@@ -39,11 +40,10 @@ namespace Parsek.Reaim
                 out LiveShell aimed, psiDeg);
             if (why != null)
                 return false;
-            cornerDeg = CornerAt(aimed, psiDeg);
 
             string decline = null;
             Orbit transfer = aimed.First;
-            double chainDeg = psiDeg, entryUT = departureUT + tofSeconds, launchDeg = departureTurnDeg;
+            double chainDeg = psiDeg ?? aimed.Shell.PsiDeg, entryUT = departureUT + tofSeconds, launchDeg = departureTurnDeg;
             var lines = new List<ParsekLog.CapturedLine>();
             string engaged;
             using (ParsekLog.CaptureScope(lines))
@@ -66,18 +66,95 @@ namespace Parsek.Reaim
             arriveDecline = null;
             shell = aimed;
             transferOrbit = transfer;
-            arrivalTurnDeg = psiDeg;
+            arrivalTurnDeg = psiDeg ?? chainDeg;
+            cornerDeg = CornerAt(aimed, arrivalTurnDeg);
             soiEntryUT = entryUT;
             departureTurnDeg = launchDeg;
             engagedLine = engaged;
             return true;
         }
 
-        // The same for a flight aimed from its burn round the Sun, which has no launch side to solve.
+        // The window solved to arrive when its landing place has come round: later than the loop clock's
+        // arrival by that clock's own hold of the window, so the landing keeps its time. The hold follows the
+        // turn of the way in, and the turn hardly follows the hold (a degree or so in a target day), so the
+        // path is solved once to find the turn and once more for the hold that goes with it. All or nothing,
+        // as TryAimAtTurnedEntry.
+        private static bool TryArriveLater(
+            string memberId, long windowIndex, ReaimMissionPlan plan,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule, CelestialBody launchBody, CelestialBody targetBody,
+            double departureUT, double tofSeconds, bool prograde, int usedCandidateIndex,
+            bool hasDepartureOverride, bool centreTiltRepinned,
+            ref string arriveDecline, ref LiveShell shell, ref Orbit transferOrbit, ref double arrivalTurnDeg,
+            ref double soiEntryUT, ref double departureTurnDeg, ref string engagedLine, ref LandingAim.Window landing,
+            out double laterSeconds, out double cornerDeg, out string why)
+        {
+            laterSeconds = 0.0;
+            cornerDeg = double.NaN;
+            string decline = arriveDecline, line = null;
+            LiveShell found = shell;
+            Orbit transfer = transferOrbit;
+            double turn = arrivalTurnDeg, entryUT = soiEntryUT, launchTurn = departureTurnDeg;
+            if (arriveDecline != null)
+            {
+                why = arriveDecline;
+                return false;
+            }
+            double later = plan.LandingHold.HoldSeconds(windowIndex, arrivalTurnDeg);
+            using (ParsekLog.CaptureScope(new List<ParsekLog.CapturedLine>()))
+                if (!TryAimAtTurnedEntry(memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT,
+                        tofSeconds + later, prograde, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned,
+                        null, ref decline, ref found, ref transfer, ref turn, ref entryUT, ref launchTurn,
+                        out _, out _, out why))
+                    return false;
+            if (LeavesTheSun(found, out why) || !landing.TrySettle(plan.LandingHold.HoldSeconds(windowIndex, turn), shell.Inputs,
+                    t => targetBody.orbit.getOrbitalVelocityAtUT(t).xzy, EndAt(launchBody), EndAt(targetBody), out why))
+                return false;
+            if (!TryAimAtTurnedEntry(memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT,
+                    tofSeconds + landing.WaitSeconds, prograde, usedCandidateIndex, hasDepartureOverride,
+                    centreTiltRepinned, turn, ref arriveDecline, ref shell, ref transferOrbit, ref arrivalTurnDeg,
+                    ref soiEntryUT, ref departureTurnDeg, out line, out cornerDeg, out why))
+                return false;
+            engagedLine = line;
+            laterSeconds = landing.WaitSeconds;
+            return true;
+        }
+
+        private static bool LeavesTheSun(in LiveShell solved, out string why)
+        {
+            why = (solved.Second ?? solved.First).eccentricity < 1.0 ? null : LandingAim.ReasonOpenPath;
+            return why != null;
+        }
+
+        // The same for a flight aimed from its burn round the Sun.
+        private static bool TryArriveLaterFromBurn(
+            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, long window, double tofSeconds,
+            CelestialBody launchBody, CelestialBody targetBody, double burnUT, in KeptLegFlight flight,
+            ref LiveShell shell, ref LandingAim.Window landing, ref double arrivalTurnDeg,
+            out double laterSeconds, out double cornerDeg, out string why)
+        {
+            laterSeconds = 0.0;
+            cornerDeg = double.NaN;
+            LiveShell found = shell;
+            if (!TryAimFromBurn(memberSegments, plan, tofSeconds + landing.WaitSeconds, launchBody, targetBody, burnUT,
+                    flight, null, ref found, out _, out why))
+                return false;
+            double turn = found.Shell.PsiDeg;
+            if (LeavesTheSun(found, out why)
+                || !landing.TrySettle(plan.LandingHold.HoldSeconds(window, turn), shell.Inputs,
+                    t => targetBody.orbit.getOrbitalVelocityAtUT(t).xzy, EndAt(null), EndAt(targetBody), out why)
+                || !TryAimFromBurn(memberSegments, plan, tofSeconds + landing.WaitSeconds, launchBody, targetBody,
+                    burnUT, flight, turn, ref shell, out cornerDeg, out why))
+                return false;
+            arrivalTurnDeg = turn;
+            laterSeconds = landing.WaitSeconds;
+            return true;
+        }
+
+        // The same as TryAimAtTurnedEntry for a flight aimed from its burn round the Sun, which has no launch side to solve.
         private static bool TryAimFromBurn(
             IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double tofSeconds,
             CelestialBody launchBody, CelestialBody targetBody, double burnUT, in KeptLegFlight flight,
-            double psiDeg, ref LiveShell shell, out double cornerDeg, out string why)
+            double? psiDeg, ref LiveShell shell, out double cornerDeg, out string why)
         {
             cornerDeg = double.NaN;
             why = SolveFromBurn(memberSegments, plan, tofSeconds, launchBody, targetBody, burnUT, flight,
@@ -90,7 +167,7 @@ namespace Parsek.Reaim
                 why = KeptFirstLeg.ReasonBurnTurn;
             if (why != null)
                 return false;
-            cornerDeg = CornerAt(aimed, psiDeg);
+            cornerDeg = CornerAt(aimed, psiDeg ?? aimed.Shell.PsiDeg);
             shell = aimed;
             return true;
         }
@@ -122,12 +199,13 @@ namespace Parsek.Reaim
         {
             if (!plan.LandingHold.Usable)
                 return;
-            LandingWay way = !landing.TurnsTheWayIn ? LandingWay.WaitAtEdge
+            LandingWay way = !landing.TurnsTheWayIn ? aimed ? LandingWay.ArrivesLater : LandingWay.WaitAtEdge
                 : aimed ? LandingWay.AimedAtTurnedEntry
                 : met ? LandingWay.JumpsAtEdge : LandingWay.JumpsFromCentre;
             ParsekLog.Info("Reaim", LandingAim.FormatLine(memberId, window, way, turnDeg,
-                plan.LandingHold.HoldSeconds(window, turnDeg), landing.AimCost,
-                double.IsNaN(cornerDeg) ? CornerAt(shell, turnDeg) : cornerDeg, why));
+                way == LandingWay.ArrivesLater ? 0.0 : plan.LandingHold.HoldSeconds(window, turnDeg), landing.AimCost,
+                double.IsNaN(cornerDeg) ? CornerAt(shell, turnDeg) : cornerDeg, why,
+                way == LandingWay.ArrivesLater ? landing.WaitSeconds : 0.0));
         }
     }
 }

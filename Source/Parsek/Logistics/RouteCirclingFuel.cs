@@ -69,21 +69,20 @@ namespace Parsek.Logistics
         internal static Dictionary<string, double> ForRun(
             Route route, in GhostPlaybackLogic.LoopUnit unit, long cycle)
         {
-            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            if (!RouteRunCargo.OriginPays(route) || schedule == null || !schedule.IsStationLadder
-                || !schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch)
-                || (launch.Circling == null && launch.CirclingBack == null))
+            if (!RouteRunCargo.OriginPays(route))
                 return null;
             Dictionary<string, double> total = null;
-            AddLeg(route, cycle, "out", launch.Circling, schedule.LadderCirclingTable, ref total);
-            AddLeg(route, cycle, "on", launch.CirclingBack, schedule.LadderCirclingBackTable, ref total);
+            if (unit.Launches.TryGetCircling(cycle, false, out LadderCircling circling, out CirclingDeparture departure))
+                AddLeg(route, cycle, "out", circling, departure, ref total);
+            if (unit.Launches.TryGetCircling(cycle, true, out circling, out departure))
+                AddLeg(route, cycle, "on", circling, departure, ref total);
             return total;
         }
 
         private static void AddLeg(Route route, long cycle, string leg,
             LadderCircling circling, CirclingDeparture table, ref Dictionary<string, double> total)
         {
-            if (circling == null || !(circling.DeltaV > 0.0))
+            if (!(circling.DeltaV > 0.0))
                 return;
             Dictionary<string, double> amounts =
                 TryReadShip(table, circling.AtUT, out double massTons, out List<FiredModule> fired, out string why)

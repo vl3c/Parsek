@@ -280,7 +280,7 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit unit = Unit(plan: plan);
             double loopUT = LoopUT(liveUT);
             GhostPlaybackLogic.LoopApproachTimeline t = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
-                schedule, 0, liveUT, launch, D.UndockUT, D.DockUT, loopUT,
+                unit.Launches, liveUT, D.UndockUT, D.DockUT, loopUT,
                 GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, liveUT, loopUT));
             Assert.True(t.Active, "the approach fell back to the recorded axis at " + liveUT);
             return GhostPlaybackLogic.ComputeStationApproachFrame(plan, loopUT, leftover, t);

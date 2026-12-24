@@ -2,18 +2,39 @@ using System;
 
 namespace Parsek
 {
-    /// <summary>
-    /// The launches of a unit without a launch list: one step of the unit's cadence apart, a launch
-    /// hold's early departure (<see cref="GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds"/>)
-    /// taken off. Transfer windows between planets are such steps.
-    /// </summary>
-    internal sealed class EvenLaunches : LaunchTimings
+    /// <summary>The launches of a unit without a launch list, which read the unit they belong to.</summary>
+    internal abstract class SteppedLaunches : LaunchTimings
     {
-        private GhostPlaybackLogic.LoopUnit unit;
+        protected GhostPlaybackLogic.LoopUnit unit;
 
         // The unit holds its launches and they read the unit, so the unit binds itself once it is complete.
         internal void Bind(in GhostPlaybackLogic.LoopUnit complete) => unit = complete;
 
+        // Mirrors the span clock (GhostPlaybackLogic.ComputeSpanLoopFrame): the span less its cuts, plus
+        // that launch's arrival hold.
+        internal override double EndUT(long launch)
+        {
+            double span = unit.SpanEndUT - unit.SpanStartUT;
+            if (span <= 0.0 || launch < 0)
+                return double.NaN;
+            double cadence = GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit);
+            GhostPlaybackLogic.ResolveSpanLoopHoldsAndSlack(
+                span, cadence, launch, unit.PhaseAnchorUT, unit.SpanStartUT, unit.LoiterCuts,
+                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
+                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
+                unit.ArrivalJointMaxWholeHoldPeriods, out double playedSpan, out double hold,
+                unit.ArrivalTurnSource);
+            return unit.PhaseAnchorForCycle(launch) + launch * cadence + playedSpan + hold;
+        }
+    }
+
+    /// <summary>
+    /// Launches one step of the unit's cadence apart, a launch
+    /// hold's early departure (<see cref="GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds"/>)
+    /// taken off. Transfer windows between planets are such steps.
+    /// </summary>
+    internal sealed class EvenLaunches : SteppedLaunches
+    {
         internal override bool TryGetActive(double ut, out long launch)
             => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out _, out launch);
 
@@ -65,7 +86,7 @@ namespace Parsek
 
     /// <summary>The launches of a flight between planets that starts at a moon: each at that moon's own
     /// time near the window (<see cref="Parsek.Reaim.MoonLaunchTiming"/>), not on the even step.</summary>
-    internal sealed class MoonLaunches : LaunchTimings
+    internal sealed class MoonLaunches : SteppedLaunches
     {
         private readonly Parsek.Reaim.MoonLaunchTiming moon;
         private readonly double anchorUT;

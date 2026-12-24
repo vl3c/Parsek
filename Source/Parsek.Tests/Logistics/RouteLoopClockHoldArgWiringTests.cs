@@ -28,9 +28,9 @@ namespace Parsek.Tests.Logistics
     /// mirror case IS, and it is pinned separately for that reason.</para>
     ///
     /// <para>WHAT THE EQUALITIES CANNOT DO is catch an argument added to the span clock and
-    /// forwarded by NOBODY: <see cref="RenderClock"/> is a hand-written replica of the same
-    /// list (there is no shared forwarding helper - production hand-copies it at four sites),
-    /// so a defaulted-everywhere argument defaults on both sides and every equality passes.
+    /// forwarded by NOBODY: <see cref="RenderClock"/> is a hand-written replica of the list
+    /// production reads in one place (<see cref="GhostPlaybackLogic.ComputeUnitLoopFrame"/>),
+    /// so an argument left out of both defaults on both sides and every equality passes.
     /// That is section 4's reflection cell, which pins the span clock's optional-parameter
     /// names against the forwarded set.</para>
     /// </summary>
@@ -113,8 +113,9 @@ namespace Parsek.Tests.Logistics
                 arrivalJointMaxWholeHoldPeriods: arrivalJointMaxWholeHoldPeriods);
         }
 
-        /// <summary>The RENDER call: every optional argument off the unit, exactly as
-        /// <c>GhostPlaybackEngine</c> passes them.</summary>
+        /// <summary>The clock with every optional argument off the unit, written out here so that
+        /// <see cref="GhostPlaybackLogic.ComputeUnitLoopFrame"/>, which every reader asks, is checked
+        /// against something other than itself.</summary>
         private static bool RenderClock(
             GhostPlaybackLogic.LoopUnit unit, double currentUT,
             out double loopUT, out long cycleIndex, out bool tail)
@@ -133,7 +134,8 @@ namespace Parsek.Tests.Logistics
                 unit.ArrivalJointSecondaryPeriodSeconds,
                 unit.ArrivalJointSecondaryToleranceSeconds,
                 unit.ArrivalJointMaxWholeHoldPeriods,
-                unit.ArrivalTurnSource);
+                unit.ArrivalTurnSource,
+                unit.MoonLaunch);
         }
 
         /// <summary>The PRE-FIX call: schedule + loiter cuts only, every hold argument
@@ -337,24 +339,16 @@ namespace Parsek.Tests.Logistics
         // 4. COMPLETENESS - the gate the equalities CANNOT be
         // ==================================================================
 
-        // catches: a THIRTEENTH optional argument on the span clock, defaulted at every
-        // forwarding site.
+        // catches: a new optional argument on the span clock that nobody reads off the unit.
         //
-        // WHY THE EQUALITY CELLS DO NOT CATCH THAT. There is no shared forwarding helper:
-        // the span clock's optional surface is hand-copied at four production sites
-        // (GhostPlaybackEngine twice, ReaimPlaybackResolver with a deliberate
-        // schedule: null, and RouteLoopClock.TryGetRouteLoopState) and a fifth time by
-        // RenderClock above. A new optional that nobody forwards therefore defaults on BOTH
-        // sides of every equality and the whole class stays green while the delivery clock
-        // and the render clock have silently stopped being the unit's whole surface. This
-        // cell is the completeness half: it reads the span clock's signature by reflection
-        // and pins the optional-parameter NAMES against the set this file's contract says is
-        // forwarded - the schedule, the loiter cuts, and exactly the ten tokens
-        // DescribeHoldArgs emits (the token names are the parameter names, deliberately, so
-        // the log line and the signature cannot drift apart either).
+        // The equality cells cannot: ComputeUnitLoopFrame and RenderClock above would both leave it
+        // at its default and still agree. So this cell reads the span clock's signature by reflection
+        // and pins the optional-parameter NAMES: the schedule, the loiter cuts, exactly the ten tokens
+        // DescribeHoldArgs emits (the token names are the parameter names, deliberately, so the log
+        // line and the signature cannot drift apart either), and the moon launch.
         //
         // Failing here is not a defect by itself: it means someone added an argument and
-        // must decide, per site, whether to forward it - then extend this list.
+        // must read it off the unit in ComputeUnitLoopFrame and in RenderClock - then extend this list.
         [Fact]
         public void SpanClockOptionalArguments_AreExactlyTheForwardedSet()
         {
@@ -388,7 +382,7 @@ namespace Parsek.Tests.Logistics
                 "arrivalJointSecondaryTolerance",
                 "arrivalJointMaxWholeHoldPeriods",
                 "arrivalTurnSource",
-                // Not forwarded by the route clock: a mission behind a supply route is never timed to a
+                // Not among the hold tokens: a mission behind a supply route is never timed to a
                 // moon (MoonLaunchPlanner.DeclineRoute), so its unit carries none.
                 "moonLaunch",
             };

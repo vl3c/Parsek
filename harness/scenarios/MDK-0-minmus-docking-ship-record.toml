@@ -1,0 +1,122 @@
+# =====================================================================================
+# MDK-0: A SHIP THAT CAN DOCK FLIES FROM THE PAD INTO ORBIT ROUND MINMUS (plan-routes-1-0-6.md
+# T5.7b, the first of two flights that record a depot stop at Minmus).
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHY. No recorded flight docks at Minmus, the tilted moon, and none that reaches it has a
+# docking port. This one is B12's flight, parameter for parameter, on the docking Kerbal X
+# (BDOCK-1's host: the stock ship with a Clamp-O-Tron on its nose, four RCS tanks and blocks).
+# Harvest it as `minmus-dock-ship-recorded`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save \
+#     --target-name minmus-dock-ship-recorded --expect-situation ORBITING --keep-parsek
+# then `harness/tools/build_second_station.py` puts a station a few metres in front of its
+# port and MDK-1 (the twin of DSS-1 on that save) docks by drift, delivers and undocks: pad to
+# Minmus to depot, one tree. Readers of the final save: the route rows for a planet to its own
+# tilted moon with a station, and T5.7b's lane.
+#
+# DELTA-V. B12's ship reached Minmus orbit with 650 of 720 LiquidFuel in its last stage
+# (`minmus-orbit-recorded`), 2,300 m/s unused. The four RCS tanks add 0.92 t to a last stage of
+# 14 t: about 200 m/s of that, nothing the flight needs.
+#
+# FAST-LANE CHECKLIST: (1) no committed flight of a ship with a port leaves low Kerbin orbit;
+# (2-5) B12's warps, coasts and dwells; (6) B12's named give-ups; (7) the count window is wide
+# until the first green flight (B12 reads 12); (8) B12's p50 is 580 to 630 s, so about 10 min.
+# =====================================================================================
+schema = 1
+id = "MDK-0-minmus-docking-ship-record"
+tier = "operator"
+description = "MDK-0: the docking Kerbal X flies B12's flight from the pad into Minmus orbit and commits there, so that a later flight can dock it with a depot round Minmus. A fixture producer. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["orbit", "mechjeb", "minmus", "cross-soi", "capture", "dock", "fixture-producer", "pending-flight", "MDK-0"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-station-pad"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b12_minmus_orbit"
+
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 240 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "true" }, expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 4200 },
+  { cmd = "FlushAndQuit",                                        expect = "OK" },
+]
+
+[driver.missionParams]
+targetApoapsisMeters       = 80000
+targetPeriapsisMeters      = 80000
+apoErrorMeters             = 5000
+periErrorMeters            = 5000
+# BDOCK-1 allows this heavier ship more than the 420 and 300 s of B12 (slow bounds, not a wait).
+ascentTimeoutSeconds       = 1200
+circularizeTimeoutSeconds  = 1200
+targetBodyName             = "Minmus"
+homeBodyName               = "Kerbin"
+transferMinApoapsisMeters  = 40000000
+courseCorrectPeriapsisMeters = 20000
+maxCorrectionDvMps         = 300
+correctionTriggerAltsMeters = [0, 20000000]
+planTimeoutSeconds         = 300
+planRetrySeconds           = 10
+transferBurnTimeoutSeconds = 4000
+coastTimeoutSeconds        = 2000000
+flybyTimeoutSeconds        = 400000
+coastWarpFactor            = 6
+flybyWarpFactor            = 5
+flybyMaxWarpFactor         = 6
+nodeArrivalMarginSeconds   = 15
+planWarpFactor             = 2
+soiLeadSeconds             = 30
+flipPhysicsWarpFactor      = 1
+targetPeriapsisFloorMeters = 6000
+
+captureEnabled             = true
+capturePlanTimeoutSeconds  = 300
+captureBurnTimeoutSeconds  = 200000
+parkMinPeriapsisMeters     = 10000
+parkMaxApoapsisMeters      = 1500000
+parkMaxEccentricity        = 0.25
+parkMaxAngularVelocityRadPerSec = 0.05
+parkSituations             = ["ORBITING"]
+parkDwellSeconds           = 60
+parkDebounceFrames         = 3
+parkTimeoutSeconds         = 600
+commitTimeoutSeconds       = 300
+
+[dimensionsCovered]
+D1  = ["auto-record-launch", "commit-in-foreign-soi"]
+D14 = ["kerbin", "minmus", "warp-rails", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# B12's reading is 12; the tanks and blocks change the ascent, so the first green flight pins it.
+count = { min = 10, max = 16 }
+
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "SOI change boundary suppressed in tree mode: Kerbin to Minmus",
+  "CommitTreeFlight: starting tree commit at UT=",
+  "committree committed=true",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Minmus",
+]
+forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+
+[runtime]
+budgetSeconds = 4700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -677,7 +677,9 @@ section records only how it hangs off the station lock.
   that run alone.
 - **Rebuilds keep the approach.** `SetLoopUnits` with a new unit set keeps each carrier's
   stretch runtime when the new set's plan for that carrier draws the same approach
-  (`LoopStationApproachPlan.IsSameApproach`), and drops the rest; a kept runtime whose cycle
+  (`LoopStationApproachPlan.IsSameApproach`: the recorded values to the microsecond, the ramp
+  start, which reads one lap of the live station, to 1 percent of the lead), and drops the rest;
+  a kept runtime whose cycle
   launch moved resets at the next frame (`StationApproachRuntime.IsCycleOf`). A rebuild
   mid-hand-over therefore keeps the stretch, the dock line, a station lost this cycle and the
   seam witness.

@@ -112,9 +112,7 @@ namespace Parsek
         internal static bool LaunchMeetsStation(
             in LoopUnit unit, LoopStationApproachPlan plan, double currentUT)
             => !plan.IsLaterDock
-                || (unit.RelaunchSchedule != null
-                    && unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out _, out long cycleIndex)
-                    && unit.RelaunchSchedule.TryGetLaterStationLeftoverSeconds(cycleIndex, out _));
+                || unit.Launches.TryGetActiveStationLeftover(currentUT, laterDock: true, out _, out _);
 
         /// <summary>The step (seconds) the map's approach skew moves in. The ghost map vessel's orbit
         /// is re-seeded at each change of the sample's distance from the live clock, so a lead whose
@@ -186,11 +184,10 @@ namespace Parsek
             in LoopUnit unit, double currentUT, double loopUT, out LoopApproachTimeline timeline)
         {
             timeline = LoopApproachTimeline.Recorded;
-            if (!TryGetActiveCoastHolds(unit, currentUT, out _)
-                || !unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out double launchUT, out long cycleIndex))
+            if (!TryGetActiveCoastHolds(unit, currentUT, out _))
                 return false;
             timeline = ResolveLaunchApproachTimeline(
-                unit.RelaunchSchedule, cycleIndex, currentUT, launchUT, unit.SpanStartUT, unit.SpanEndUT, loopUT,
+                unit.Launches, currentUT, unit.SpanStartUT, unit.SpanEndUT, loopUT,
                 ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT));
             return timeline.Active;
         }

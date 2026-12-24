@@ -1232,14 +1232,15 @@ namespace Parsek
             List<Mission> unioned = new List<Mission>(MissionStore.Missions);
             unioned.AddRange(routeMissions);
 
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
             string signature = MissionLoopUnitBuilder.BuildSignature(
                 unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                forceFaithful);
+                forceFaithful, supersedes, EffectiveState.CurrentSupersedeStateVersion());
             if (!string.Equals(signature, lastLoopUnitSignature, StringComparison.Ordinal))
             {
                 cachedLoopUnits = MissionLoopUnitBuilder.Build(
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                    forceFaithful);
+                    forceFaithful, supersedes: supersedes);
                 lastLoopUnitSignature = signature;
                 // Re-aim window entries are keyed by input digest (mirrors ParsekFlight / Tracking Station).
                 Parsek.Reaim.ReaimPlaybackResolver.Shared.OnLoopUnitsRebuilt();
@@ -1344,14 +1345,9 @@ namespace Parsek
             // Shared mission clock + THIS member's own-window check, via the pure (xUnit-tested)
             // decision helper. No cross-member selection: the decision keys ONLY on whether the
             // shared spanLoopUT is in THIS member's trimmed render window.
-            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
-                currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                memberStartUT, memberEndUT, out double spanLoopUT, out long unitCycle,
-                out bool isInInterCycleTail, unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, currentUT, memberStartUT, memberEndUT, out double spanLoopUT, out long unitCycle,
+                out bool isInInterCycleTail);
 
             // Cycle-wrap / camera-handoff diagnostics: the first member to run this frame observes
             // the unit-wide transition and logs it once (rate-limited per unit owner).

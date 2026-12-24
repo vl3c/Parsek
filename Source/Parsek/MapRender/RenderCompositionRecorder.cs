@@ -488,13 +488,7 @@ namespace Parsek.MapRender
         internal static GhostPlaybackLogic.SpanLoopFrame ComputeUnitClockFrame(
             in GhostPlaybackLogic.LoopUnit unit, double ut)
         {
-            return GhostPlaybackLogic.ComputeSpanLoopFrame(
-                ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            return GhostPlaybackLogic.ComputeUnitLoopFrame(unit, ut);
         }
 
         /// <summary>
@@ -923,7 +917,7 @@ namespace Parsek.MapRender
                 OverlapCadenceSeconds = unit.OverlapCadenceSeconds,
                 PhaseAnchorUT = unit.PhaseAnchorUT,
                 IsReaim = unit.IsReaim,
-                HasRelaunchSchedule = unit.RelaunchSchedule != null,
+                HasRelaunchSchedule = unit.Launches.IsListed,
                 ArrivalHoldSeconds = unit.ArrivalHoldSeconds,
                 ArrivalHoldAtUT = unit.ArrivalHoldAtUT,
                 ArrivalAlignPeriodSeconds = unit.ArrivalAlignPeriodSeconds,
@@ -1526,7 +1520,8 @@ namespace Parsek.MapRender
         internal static void NoteDescentPhaseEvent(
             int memberIndex, long cycleIndex, double currentUT, string phaseToken,
             double triggerUT, double entryUT, double rotResidualDeg, double headUT,
-            double captureShiftSeconds = double.NaN, double siteAlignOffsetSeconds = double.NaN)
+            double captureShiftSeconds = double.NaN, double siteAlignOffsetSeconds = double.NaN,
+            double windowOffsetSeconds = double.NaN)
         {
             if (!IsEnabled)
                 return;
@@ -1542,11 +1537,15 @@ namespace Parsek.MapRender
             // arrival chain was not turned). Omitted when the caller passed none; the verifier reads
             // an absent key as 0.
             bool hasOffset = !double.IsNaN(siteAlignOffsetSeconds) && !double.IsInfinity(siteAlignOffsetSeconds);
+            // detailG = what this window's launch adds to the even step `phaseAnchorUT + cycle * cadence`
+            // (a moon launch). Omitted when the unit has none; the verifier reads an absent key as 0.
+            bool hasWindowOffset = !double.IsNaN(windowOffsetSeconds) && !double.IsInfinity(windowOffsetSeconds);
             manifest.AppendClockEventIfChanged(
                 RenderCompositionManifest.ClockDescentPhase,
                 memberIndex, cycleIndex, currentUT,
                 triggerUT, entryUT, rotResidualDeg, phaseToken,
-                hasHead, headUT, hasShift, captureShiftSeconds, hasOffset, siteAlignOffsetSeconds);
+                hasHead, headUT, hasShift, captureShiftSeconds, hasOffset, siteAlignOffsetSeconds,
+                hasWindowOffset, windowOffsetSeconds);
         }
 
         /// <summary>

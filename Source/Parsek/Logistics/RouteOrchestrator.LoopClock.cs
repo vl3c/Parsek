@@ -279,11 +279,7 @@ namespace Parsek.Logistics
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
                 && TryResolveNextReaimLaunch(route, unit.Value, nowUT, out _, out _, out double earlySeconds))
                 return route.RunSeconds + earlySeconds;
-            MissionRelaunchSchedule schedule = unit?.RelaunchSchedule;
-            return schedule != null && schedule.IsStationLadder
-                && schedule.TryGetLadderLaunchAfter(nowUT, out LadderLaunch next)
-                ? route.RunSeconds + schedule.LadderExtraSeconds(next.Cycle)
-                : route.RunSeconds;
+            return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
 
         /// <summary>
@@ -397,8 +393,10 @@ namespace Parsek.Logistics
             // established per-frame cost; the FULL builder pipeline only runs on
             // a key change.
             var missionList = new List<Mission> { mission };
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
             string builderSignature = MissionLoopUnitBuilder.BuildSignature(
-                missionList, trees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode, forceFaithful);
+                missionList, trees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode, forceFaithful,
+                supersedes, EffectiveState.CurrentSupersedeStateVersion());
             string topologySignature = RouteBackingMission.ComputeTopologySignature(
                 RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId));
 
@@ -455,7 +453,7 @@ namespace Parsek.Logistics
             {
                 built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
                     mission, trees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode, forceFaithful,
-                    out unit);
+                    out unit, supersedes);
             }
             finally
             {
