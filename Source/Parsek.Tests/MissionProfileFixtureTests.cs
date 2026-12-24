@@ -724,9 +724,11 @@ namespace Parsek.Tests
                         if (l.ExcludedSpans.Count == 0 && !MissionPhaseAnalyzer.PhasesTile(l.Plan, out string why))
                             problems.Add(fixture + "/" + l.LineId + ": " + why);
                         // The phases reach both ends of the line (a child line's first half
-                        // second before its first section included).
+                        // second before its first section included). A longer lead is flown time no
+                        // section carries and stays outside them.
+                        double lead = l.Plan.Phases.Count > 0 ? l.Plan.Phases[0].StartUT - l.Plan.StartUT : 0.0;
                         if (l.ExcludedSpans.Count == 0 && l.Plan.Phases.Count > 0
-                            && (Math.Abs(l.Plan.Phases[0].StartUT - l.Plan.StartUT) > 1e-6
+                            && (Math.Abs(lead) > 1e-6 && lead <= MissionPhaseAnalyzer.LineStartGapMaxSeconds
                                 || Math.Abs(l.Plan.Phases[l.Plan.Phases.Count - 1].EndUT - l.Plan.EndUT) > 1e-6))
                             problems.Add(fixture + "/" + l.LineId + string.Format(CultureInfo.InvariantCulture,
                                 ": phases span {0:F2}..{1:F2}, line {2:F2}..{3:F2}", l.Plan.Phases[0].StartUT,

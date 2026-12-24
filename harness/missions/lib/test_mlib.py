@@ -8916,7 +8916,7 @@ class CorrectionCoarseThrottleTests(unittest.TestCase):
         self.assertEqual(mlib.CORR_GIVEUP_CUT, state.corr_giveup)
         self.assertIn(mlib.ACTION_CUT_THROTTLE, [a.kind for a in actions])
 
-    def test_only_b19_and_b20_opt_in(self):
+    def test_the_specs_that_opt_in(self):
         here = os.path.dirname(os.path.abspath(__file__))
         scen = os.path.join(os.path.dirname(os.path.dirname(here)), "scenarios")
         armed = []
@@ -8928,7 +8928,10 @@ class CorrectionCoarseThrottleTests(unittest.TestCase):
             mp = spec.get("driver", {}).get("missionParams", {})
             if "correctionCoarseThrottle" in mp:
                 armed.append((name, mp["correctionCoarseThrottle"]))
-        self.assertEqual([("B19-dres-orbit.toml", 1.0), ("B20-moho-orbit.toml", 1.0)], armed)
+        self.assertEqual([("B19-dres-orbit.toml", 1.0), ("B20-moho-orbit.toml", 1.0),
+                          # Never flown; both fly B19's ship.
+                          ("TOF-1-slow-duna-trip-record.toml", 1.0),
+                          ("TOF-2-fast-jool-trip-record.toml", 1.0)], armed)
 
 
 class CorrectionGiveupNamingTests(unittest.TestCase):
@@ -12080,6 +12083,7 @@ class ApproachLatchNativeWarpTests(unittest.TestCase):
         # the target approach, their only crossing (TARGET_APPROACH_ONLY).
         # B19 and B29, dropped in 2026-10 for an arrival outside two plain flights, were
         # re-armed on 2026-12-22: flights without it have since moved about as far.
+        # SUN-1 flies B25's machine from a Sun orbit, TOF-2 B22's Jool approach (never flown).
         self.assertEqual(["B19-dres-orbit.toml", "B20-moho-orbit.toml",
                           "B21-eeloo-orbit.toml",
                           "B22-jool-orbit.toml", "B24-gilly-orbit.toml",
@@ -12097,7 +12101,9 @@ class ApproachLatchNativeWarpTests(unittest.TestCase):
                           "B43-vall-tylo-transfer.toml", "B44-laythe-tylo-transfer.toml",
                           "B45-tylo-bop-transfer.toml",
                           "B46-minmus-mun-transfer.toml",
-                          "B48-jool-laythe-bop-continuation.toml"], armed)
+                          "B48-jool-laythe-bop-continuation.toml",
+                          "SUN-1-sun-orbit-dres-record.toml",
+                          "TOF-2-fast-jool-trip-record.toml"], armed)
         for spec in ("B43-vall-tylo-transfer.toml", "B44-laythe-tylo-transfer.toml",
                      "B45-tylo-bop-transfer.toml"):
             mp = _scenario_mission_params(spec)
