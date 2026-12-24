@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 198 |
 | seam-only lanes | 813 |
-| LIVE-PROVEN date in status row | 890 |
-| no LIVE-PROVEN date | 121 |
+| LIVE-PROVEN date in status row | 891 |
+| no LIVE-PROVEN date | 120 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -155,7 +155,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | QTM | 1 | - | 1 | - | - | - | 1 |
 | QWS | 1 | - | 1 | - | - | - | 1 |
 | R | 3 | - | 2 | 1 | - | 1 | 3 |
-| RACE | 18 | - | - | 18 | - | - | 17 |
+| RACE | 18 | - | - | 18 | - | - | 18 |
 | RB | 4 | - | 2 | 2 | - | 4 | 3 |
 | RBD | 1 | - | - | 1 | - | - | 1 |
 | RC | 3 | - | 2 | 1 | - | - | 3 |
@@ -494,7 +494,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 704 | 164 | 630 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +143 |
+| Kerbin | 704 | 164 | 631 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +143 |
 | Mun | 107 | 17 | 96 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +27 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2379,7 +2379,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RACE-3-rival-ghosts-flight | operator | fresh-career | seam | Kerbin | rewind-to-launch, save, warp +2 | - | LIVE-PROVEN 2026-12-23 |
 | RACE-4-isolation-whole-save | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-23 |
 | RACE-6-two-saves-in-turn | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-24 |
-| RACE-8-export-self-heal-offline | operator | fresh-career | seam | Kerbin | warp, scene-change, new-game | RaceExchange | FLOWN ONCE 2026-12-24: 2026-12-24_0207 IN... |
+| RACE-8-export-self-heal-offline | operator | fresh-career | seam | Kerbin | warp, scene-change, new-game | RaceExchange | LIVE-PROVEN 2026-12-24 |
 | RACE-9-sc-batch | operator | fresh-career | seam | Kerbin | new-game | RaceMode, RaceSites, RaceExchange +2 | LIVE-PROVEN 2026-12-23 |
 
 ### RB (4)
