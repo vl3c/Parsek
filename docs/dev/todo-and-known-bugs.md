@@ -22,6 +22,16 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## NERTEA-PARTS-2: Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future Technologies replay as built [FILED 2026-12-24, owner request; ghost parts; in work]
+
+Read from the mods' configs and decompiled plugins. The engines, tanks and radiators of the first three packs use modules Parsek already covers; SpaceDust and Far Future Technologies bring their own.
+
+- Done: the install `modded-nertea` and the picture lanes PP-53 to PP-56 (stowed, deployed, effects, motion), not flown yet. The sweeps press a mod's own deploying module when its table row names the button (family `mod-deploy`, `design-part-ghost-parity.md` D.1). SpaceDust's harvester (and its fan), scanner and telescope are recorded and replayed.
+- Left: Far Future Technologies' six pulsed engines (flash, moving nozzle, lasers and light follow the mod's own pulse clock), the throttle and laser colours of its `ModuleColorAnimator`, the lights of its antimatter tanks, reactors and fusion engines.
+- Left: fly the four lanes, look at every picture that warns or fails, fix it or write it down; then the README, `mod-compatibility-notes.md` and the plan's section 8.
+
+---
+
 ## ~~HULLCAM-CAMERAS-IN-WATCH~~: V steps through the HullcamVDS Continued cameras of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3676; watch and rewatch, owner request; HUL-1 green `2026-12-24_1258`]
 
 Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS Continued"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. HUL-1 presses V through a docking port's NavCam in a rewatch and in a near watch: the picture stood 0.000 m and 0.00 degrees from the camera's place each time, and the mod's own view agrees with it. PP-51 / PP-52 compare the mod's 21 parts with their ghosts (24 of 24 cases pass). Not flown: a camera inside the far watch of a current flight, a zooming camera, and a picture with the planet in it (the port faced the sky).

@@ -1784,7 +1784,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320; copy k uses
+modded-procedural 50320, modded-nertea 50340; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2114,7 +2114,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
-  PP-50 only); inside that, spec file order. A test pins that every
+  PP-50 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
+  lanes PP-53 to PP-56 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local

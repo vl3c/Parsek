@@ -116,6 +116,23 @@ namespace Parsek.Tests
             Assert.Equal(deployed, Row(module).deployedTime);
         }
 
+        // The clip starts at the press; the harvester's fan with it, and it stops dead.
+        [Fact]
+        public void SpaceDust_PlaysItsClipFromThePress_AndOnlyTheHarvesterHasAFan()
+        {
+            foreach (string name in new[] { "ModuleSpaceDustHarvester", "ModuleSpaceDustScanner", "ModuleSpaceDustTelescope" })
+            {
+                Assert.True(Row(name).startMarked && Row(name).ownClip, name);
+                Assert.StartsWith("Enable", Row(name).pressEvent);
+            }
+            ModClipRow fan = Assert.Single(Row("ModuleSpaceDustHarvester").clips);
+            Assert.Equal(ModClipKind.DeployLoop, fan.kind);
+            Assert.Equal("LoopAnimationName", fan.clipField);
+            Assert.True(fan.startsWithDeploy);
+            Assert.Equal(0f, fan.returnSpeed);
+            Assert.Null(Row("ModuleSpaceDustScanner").clips);
+        }
+
         [Fact]
         public void TheClipNameComesFromTheModule_ElseFromTheRow()
         {
@@ -154,6 +171,8 @@ namespace Parsek.Tests
         [InlineData("ModuleCurvedSolarPanel", "EXTENDING", (int)ModPartStateRead.NoOpinion)]
         [InlineData("ModuleCurvedSolarPanel", "RETRACTING", (int)ModPartStateRead.NoOpinion)]
         [InlineData("ModuleCurvedSolarPanel", "BROKEN", (int)ModPartStateRead.NoOpinion)]
+        [InlineData("ModuleSpaceDustHarvester", "True", (int)ModPartStateRead.On)]
+        [InlineData("ModuleSpaceDustScanner", "False", (int)ModPartStateRead.Off)]
         public void StateTexts_MapToTheTwoEnds_AndTravelIsNoOpinion(string module, string raw, int expected)
             => Assert.Equal((ModPartStateRead)expected, Row(module).Classify(raw));
 

@@ -111,6 +111,11 @@ namespace Parsek
         /// jettison (<see cref="DeployableGhostInfo.stowedObjects"/>).</summary>
         internal string[] hiddenObjects;
 
+        /// <summary>Deploy rows: the module's own button (KSPEvent) that deploys the part, which the
+        /// part ghost parity sweep presses (its family <c>mod-deploy</c>). Read by nothing else; null
+        /// leaves the module out of the deployed and motion sweeps (exclusion <c>no-press</c>).</summary>
+        internal string pressEvent;
+
         /// <summary>The module's other clips. The index is the recorded slot
         /// (<see cref="PartEventType.ModuleClipPlayed"/>), so a new one goes last.</summary>
         internal ModClipRow[] clips;
@@ -489,6 +494,12 @@ namespace Parsek
             },
             FirespitterEngineRow(FirespitterEngineModuleName),
             FirespitterEngineRow(FirespitterRotorModuleName),
+            // SpaceDust (Far Future Technologies brings it). A fan of the harvester turns while it works
+            // and stops dead.
+            SpaceDustRow("ModuleSpaceDustHarvester", "HarvestAnimationName", "EnableHarvester",
+                new ModClipRow { kind = ModClipKind.DeployLoop, clipField = "LoopAnimationName", startsWithDeploy = true }),
+            SpaceDustRow("ModuleSpaceDustScanner", "ScanAnimationName", "EnableScanner"),
+            SpaceDustRow("ModuleSpaceDustTelescope", "ScanAnimationName", "EnableTelescope"),
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -622,6 +633,15 @@ namespace Parsek
         {
             moduleName = moduleName, family = ModPartStateFamily.Spin, stateField = "EngineIgnited",
             vetoField = "flameout",
+        };
+
+        // Enabled turns the module on and sends its clip out, both at the press.
+        private static ModPartModuleRow SpaceDustRow(
+            string moduleName, string clipField, string pressEvent, params ModClipRow[] clips) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "Enabled",
+            clipField = clipField, startMarked = true, ownClip = true, pressEvent = pressEvent,
+            clips = clips.Length > 0 ? clips : null,
         };
 
         // The rover Goo and Materials bays bring their samples out behind the doors.
