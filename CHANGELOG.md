@@ -10,14 +10,16 @@ Not released yet.
 
 - **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create, join or
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
+- **Whoever creates a multiplayer game ticks its gameplay mods.** Players with the same ones score;
+  the creator chooses whether others can play without scoring or not at all. (MP-GAMEPLAY-MODS)
 - **In a multiplayer game, Settings has a Multiplayer section** for the folder, how sharing stands,
   a Sync now button, your name (up to 8 characters), color and suit. (MP-SETTINGS-SECTION)
 - **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.
   (MP-SETTINGS-HEIGHT)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their
   controls in the difficulty window are grey. (MP-PROGRESSION-HELD)
-- **A multiplayer game says when your mods keep you from scoring,** and names what differs from
-  stock KSP, before you create, join or load it. (MP-RACE-CONTENT-CHECK)
+- **A multiplayer game says when your KSP keeps you from scoring,** and names what differs, before
+  you create, join or load it. (MP-RACE-CONTENT-CHECK)
 - **A multiplayer flight says at launch, and at a dock, when it will not score** because of parts
   that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
 - **In a multiplayer game, the new Space Race window shows who holds each first,** when every

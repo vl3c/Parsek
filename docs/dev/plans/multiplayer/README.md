@@ -88,7 +88,7 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 | MS-3 Edit evidence and self-heal | 7 (7) | - | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9 and RACE-8 (T-25); RCI-1 to RCI-9 (T-55); RACE-13a and RACE-13b (T-34) |
 | MS-4 The rival world beyond flight | 30 (30) | - | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
 | MS-5 Messages and the finished window | 6 (5) | 0 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
-| MS-6 Scoring rules | 13 (13) | - | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41) |
+| MS-6 Scoring rules | 14 (13) | 0 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a game is played with the gameplay mods its creator ticked; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41); RACE-29 (R1-28) |
 | MS-7 Looks | 7 (7) | - | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; R5-11's single-player half on RACE-20 (its log contract) |
 | MS-8 End date and no retakes | 10 (10) | - | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RACE-25 to RACE-27 (T-56, stage S4) |
 | MS-9 Sync tuning (S8, last) | 4 (0) | 0 to 2 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
@@ -100,9 +100,10 @@ What each milestone still misses:
 - **MS-1a:** the spikes S10a (the owner's saves), S10b and S12, the close-out S13.
 - **MS-1e:** the owner's evening with a second person.
 - **MS-5:** the camera half of R4-11, deferred.
+- **MS-6:** R1-28, built 2026-12-24: its merge and the flights of RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2.
 - **MS-9:** S8, which runs last, then R6-10 and R3E-23.
 - **MS-10:** nothing; T-58 is optional.
-- **MS-1b, MS-1c, MS-2, MS-3, MS-4, MS-6, MS-7, MS-8:** nothing.
+- **MS-1b, MS-1c, MS-2, MS-3, MS-4, MS-7, MS-8:** nothing.
 
 The two scripted players (test-and-harness section 4b) are a track through the ladder, not one
 late milestone: player A replays the single-player career campaign on a race overlay, player B
@@ -131,8 +132,8 @@ wrong.
    added 2026-11-15; R1-19 to R1-22, R3E-25 and R6-12, added 2026-11-15 for the rulings on the tech
    tree and the counted parts; R1-23 and T-37 to T-59, added 2026-11-15 for the milestones and test
    games; R1-24 to R1-27, R3E-26 to R3E-30, R3W-33 and T-60, added 2026-12-22 by the reviews and the
-   owner's answers; R2-16, added the same day after the space center spikes; R1-29, added 2026-12-24 for the
-   owner's ruling on loading). T-61 is
+   owner's answers; R2-16, added the same day after the space center spikes; R1-28 and R1-29, added
+   2026-12-24 for the owner's rulings on gameplay mods and on loading). T-61 is
    not used: the review's name for what is R1-25. P2a-01 is a specification, not a pull request.
 4. **Race code is inert outside a race save.** Two answers, never one (R1-04, R1-24): does this
    save carry a race mark (the sites and the held rules follow it, also while Parsek is off), and
@@ -197,8 +198,8 @@ wrong.
    - Start New: Parsek wraps the button's own callback (`MainMenu.newGameBtn.onTap`); Singleplayer
      calls the one stock had set. A `ControlTypes.MAIN_MENU` input lock is held while a page is up and
      released on every way out (R1-14).
-   - The pages are stock `PopupDialog`s in stock's skin, 500 wide; Create and Join have two pages each
-     (R1-14, R1-15, R1-17), Continue one (R1-26).
+   - The pages are stock `PopupDialog`s in stock's skin, 500 wide; Create has three pages (the second,
+     the gameplay mods, R1-28) and Join two (R1-14, R1-15, R1-17), Continue one (R1-26).
    - The Space Race window stays an IMGUI window on Parsek's table chrome (R4-08), with a skin copied
      from stock's (R4-09); spike S6 proved the copy (2026-12-22).
    Anything else needs a new ruling.
@@ -353,6 +354,7 @@ wrong.
 | Milestone table | `RaceCore/MilestoneTable.cs`, owned by R3E-11; R4-03 is only the ladder filter |
 | Debug completions | wire rows `DISCLOSURE` / `DEBUG_COMPLETION`, codec member `Standing.DebugCompletions`, player mark `DebugCompleted` |
 | Race content table | `RaceCore/RaceContentTables.cs`, id `race-content-1` (manifest and link key `contentTableId`), the embedded file `RaceCore/ContentTables/<id>.cfg`, made by `scripts/race/build_content_table.py` from three dumps (stock, ReStock, ReStock+) of lane RACE-22, committed 2026-12-23, so every new game names it; a part has one version per install that differs, and any counts (Q-27); refusals `content-table-unknown` and `content-differs` (R1-19, R1-20); creator setting `allowUnscoredPlay` (on by default) and the list `PART_SETS` (`making-history`, `breaking-ground`, `restock-plus`; the ones the creator has installed ticked at first, owner, 2026-12-22) |
+| Gameplay mods of a game | `RaceCore/RaceModCatalog.cs` (what a folder of `GameData` is), `RaceWorld/RaceModProbe.cs` (what is installed), `RaceCore/RaceModCheck.cs` (refusals `mods-missing`, `mods-not-allowed`, `mods-mixed`), `RaceCore/RaceGameTable.cs` (`content.cfg`, id `game-` and 16 hex digits, part set `game`), `RaceWorld/RaceGameTableFile.cs` (makes it known; `content-table-missing`) (R1-28, owner, 2026-12-24) |
 | Uncounted parts and save marks | wire children `REC` / `UNCOUNTED { name ut why }` (`why` = `outside` or `changed`), rows `DISCLOSURE` / `SAVE_MARK { kind detail ut }` and key `contentDiffers` (R3E-09, R3E-25); claim statuses `UncountedParts` and `SaveMarked` (R6-12); tool kind `ContentDiffers = 7` |
 | Launch areas | `SiteRow.LaunchAreas`, read through `LaunchAreaGeometry.Contains` |
 | Line and label style | `PlaybackTrajectoryStyle` (R5-03); label prefix `"<display name>: "` |
@@ -360,7 +362,7 @@ wrong.
 | Empty catalog for the rival lane | `RecordingPlaybackCatalog.None` (R3W-09); there is no `RivalCatalog` |
 | Race screen messages | Every race screen message, by task. Through one posting site, the sync driver's, landed by R3E-22, which logs `[RaceSync] Message posted:` for each: R3E-22's "<n> shared flights left the game"; R3E-18's clash note (a look or site taken by a later joiner, R1-09's rule), "<name> joined the game" and, to a fifth player, "This game already has four players."; R1-27's "<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on." (the later joiner moves to a free space center; same clash rule); R3E-20's heal message (files put back) and its two-computers message (the folder is being written from two computers; Sync now resumes); R4-07's holder changes, with its "While you were away" message at the first tick after a load; R6-08's two end-of-race messages. Outside the driver, each from its own task: R2-02's refused load (with R1-20's two reasons: a tree or part values that differ in a game that does not allow play without scoring, and the same in one that does when it is loaded from inside another game); R1-29's refused save ("Not loaded: ...", design 7.16); R2-08's refused launch, and its snap-back message ("Other launch sites stay off: ...") only if the stock toggle cannot be greyed; R1-21's snap-back message ("Progression settings stay as this game was created") when stock's difficulty window closes with one changed; R1-22's launch warning ("This flight will not score: <part names>"); R3W-19's refused switch to a rival ghost. There are no others (R1-20's warning before a join or load is the stock confirmation dialog, not a screen message) |
 | Log tags | plain: `RaceSync`, `RivalLane`, `RaceBoard`, listed in R1-06 |
-| Race lane install | the `stock-tree` profile (the stock tech tree, so R1-20's check passes); `stock-minimal` loads CommunityTechTree and ProbesBeforeCrew, and the race lanes that run there do so on purpose: SITES-2 (R2-13) proves the warning path, RACE-17 (T-42) the refused load with play without scoring off, and RCI-9 (T-55) is H79's race variant on its career host there, answering the warning with `continue` because its leak scan needs no score; RACE-16 (T-42) runs on `modded-compat` to load a race save on a changed Kerbin; RACE-0 (T-07) and RACE-20 (T-44) load no race save; a lane answers a warning with the seam arg `unscoredConfirm=continue\|cancel` (default `cancel`) on `RaceSetup action=create\|join` and `LoadGame` (R1-20) |
+| Race lane install | the `stock-tree` profile (the stock tech tree, so R1-20's check passes); `stock-minimal` loads CommunityTechTree and ProbesBeforeCrew, so only a game that has these two mods opens there (R1-28: RACE-29, and the games of the next two), and the race lanes that run there do so on purpose: SITES-2 (R2-13) proves the warning path, RACE-17 (T-42) the refused load with play without scoring off, and RCI-9 (T-55) is H79's race variant on its career host there, answering the warning with `continue` because its leak scan needs no score; RACE-16 (T-42) runs on `modded-compat` to load a race save on a changed Kerbin; RACE-0 (T-07) and RACE-20 (T-44) load no race save; a lane answers a warning with the seam arg `unscoredConfirm=continue\|cancel` (default `cancel`) on `RaceSetup action=create\|join` and `LoadGame` (R1-20) |
 
 ### In-game test categories
 

@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Parsek
 {
     /// <summary>
-    /// How a joiner's plugins differ from the race creator's, by name. Information only: no
-    /// difference refuses a join (design 7.2).
+    /// How a joiner's plugins differ from the race creator's, by name. Information only: what keeps a
+    /// joiner out is <see cref="RaceModCheck"/>.
     /// </summary>
     internal sealed class RaceModDiff
     {

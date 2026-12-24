@@ -316,6 +316,55 @@ namespace Parsek.Tests
             Assert.Contains(log, l => l.Contains("[Race] Folder changed: before=set case=moved wrote=" + OwnRecord + ",race.cfg"));
         }
 
+        private static RaceLink LinkOf(byte[] table)
+        {
+            ConfigNode node = RaceLinkCodecTests.BuildLinkNode();
+            RaceLinkCodec.WriteContent(node, RaceGameTable.IdOf(table), true);
+            RaceLink link;
+            string reason;
+            Assert.True(RaceLinkCodec.TryRead(node, out link, out reason), reason);
+            return link;
+        }
+
+        // catches: a folder whose race file names a table nobody can get.
+        [Fact]
+        public void AGameWithMods_TakesItsTableAlong_BeforeTheRaceFile()
+        {
+            byte[] table = RaceGameTableTests.Bytes(SyntheticRaceContent.Seen(), "MechJeb2");
+            RaceLink link = LinkOf(table);
+            RaceContentTables.ResetGamesForTesting();
+            own.With("own/player.cfg", PlayerCfg());
+            RaceSession game = RaceSession.Open(link, own);
+            shared.Files.Clear();
+            Assert.Equal("own-files-unreadable content.cfg", Set(NewPath, game, true));
+            Assert.Empty(shared.Writes);
+
+            own.Files["content.cfg"] = table;
+            Assert.Null(Set(NewPath, game, true));
+            Assert.Equal(new[] { OwnRecord, "content.cfg", "race.cfg" }, shared.Writes);
+            Assert.Equal(table, shared.Files["content.cfg"]);
+
+            // Alone gone from the folder it is in, it comes back when the player names that folder again.
+            shared.Files.Remove("content.cfg");
+            shared.Writes.Clear();
+            Assert.Null(Set(NewPath, game));
+            Assert.Equal(new[] { "content.cfg" }, shared.Writes);
+            RaceContentTables.ResetGamesForTesting();
+        }
+
+        // A load in a running game (F9) does not pass the check of the main menu.
+        [Fact]
+        public void ASessionMakesTheTableOfItsGameKnown()
+        {
+            byte[] table = RaceGameTableTests.Bytes(SyntheticRaceContent.Seen(), "MechJeb2");
+            RaceLink link = LinkOf(table);
+            RaceContentTables.ResetGamesForTesting();
+            own.Files["content.cfg"] = table;
+            RaceSession.Open(link, own);
+            Assert.True(RaceContentTables.IsKnown(link.ContentTableId));
+            RaceContentTables.ResetGamesForTesting();
+        }
+
         [Fact]
         public void ThisPlayersOwnFolderWithoutARaceFile_GetsItBack()
         {

@@ -27,16 +27,24 @@ namespace Parsek
         internal readonly RaceManifest Race;
         /// <summary>The race file as it lies there: every player keeps the same bytes.</summary>
         internal readonly byte[] RaceFile;
+        /// <summary>The game's own content table as it lies there; null when the race names a shipped one or none.</summary>
+        internal readonly byte[] ContentFile;
         internal readonly RacePlayerFolders Folders;
 
-        private RaceJoinView(RaceManifest race, byte[] raceFile, RacePlayerFolders folders)
+        private RaceJoinView(RaceManifest race, byte[] raceFile, byte[] contentFile, RacePlayerFolders folders)
         {
             Race = race;
             RaceFile = raceFile;
+            ContentFile = contentFile;
             Folders = folders;
         }
 
-        /// <summary>False with a <see cref="RaceSetupReasons"/> reason.</summary>
+        /// <summary>The gameplay mods every player of the game has.</summary>
+        internal ICollection<RaceGameMod> Mods => RaceModCheck.ModsOf(Race.ContentTableId);
+
+        /// <summary>
+        /// False with a <see cref="RaceSetupReasons"/> reason. The game's own content table is known from here on.
+        /// </summary>
         internal static bool TryRead(IRaceSharedFolder shared, out RaceJoinView view, out string reason)
         {
             view = null;
@@ -53,6 +61,14 @@ namespace Parsek
                     : RaceSetupReasons.With(RaceSetupReasons.RaceUnreadable, why);
                 return false;
             }
+            byte[] content = null;
+            if (RaceGameTable.IsGameId(race.ContentTableId)
+                && (!shared.TryRead(RaceGameTable.FileName, RaceGameTable.MaxBytes, out content, out why)
+                    || !RaceContentTables.AddGame(race.ContentTableId, content, out why)))
+            {
+                reason = RaceSetupReasons.With(RaceSetupReasons.ContentTableMissing, why);
+                return false;
+            }
             RacePlayerFolders folders = RacePlayerFolders.Read(shared, race.RaceId);
             // No players/ yet is the creator's record still on its way, not an empty race.
             if (folders.ListReason != null && folders.ListReason != RaceReadReasons.NotFound)
@@ -60,7 +76,7 @@ namespace Parsek
                 reason = RaceSetupReasons.With(RaceSetupReasons.FolderUnreadable, folders.ListReason);
                 return false;
             }
-            view = new RaceJoinView(race, bytes, folders);
+            view = new RaceJoinView(race, bytes, content, folders);
             reason = null;
             return true;
         }
@@ -86,6 +102,9 @@ namespace Parsek
         /// <summary>The counted part sets this install lacks.</summary>
         internal readonly string[] MissingPartSets;
 
+        /// <summary>The game's mods this install has in another version.</summary>
+        internal readonly List<string> OtherModVersions;
+
         private readonly bool noRetakes;
 
         private RaceJoinPlan(RaceLink link, string saveName, string sharedFolderPath, int look, bool startsOver,
@@ -96,6 +115,7 @@ namespace Parsek
             Late = view.Folders.Players.Exists(p => p.HasShared && p.PlayerId != link.PlayerId);
             noRetakes = view.Race.NoRetakes;
             Mods = RaceModDiff.Compare(view.Race.ModList, install.ModList);
+            OtherModVersions = RaceModCheck.OtherVersions(view.Mods, install.Mods);
             MissingPartSets = Array.FindAll(link.PartSets, set => Array.IndexOf(install.PartSets, set) < 0);
         }
 
@@ -104,7 +124,8 @@ namespace Parsek
         internal override string LogTail =>
             " late=" + (Late ? "true" : "false") + " onlyUntouchedFirsts=" + (OnlyUntouchedFirsts ? "true" : "false")
             + " setsMissing=" + Names(MissingPartSets) + " modsMissing=" + Names(Mods.Missing)
-            + " modsExtra=" + Names(Mods.Extra) + " modsChanged=" + Names(Mods.Changed);
+            + " modsExtra=" + Names(Mods.Extra) + " modsChanged=" + Names(Mods.Changed)
+            + " gameModsChanged=" + Names(OtherModVersions);
 
         /// <summary>The first twenty names and how many more there are; <c>none</c> for no name.</summary>
         internal static string Names(ICollection<string> names)
@@ -174,6 +195,7 @@ namespace Parsek
             var built = new RaceJoinPlan(BuildLink(race, player, partSets), saveName, folder, player.Look, startsOver, view, install)
             {
                 RaceFile = view.RaceFile,
+                ContentFile = view.ContentFile,
             };
             var local = new RaceLocal
             {

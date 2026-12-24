@@ -162,6 +162,19 @@ def add_newer_race(save_text: str) -> str:
     return splice_race_node(save_text, list(NEWER_RACE_NODE))
 
 
+def without_race(save_text: str) -> str:
+    """The save without its race mark: a single-player save."""
+    newline = "\r\n" if "\r\n" in save_text else "\n"
+    lines = _split(save_text.lstrip("\ufeff"))
+    game = find_node(lines, "GAME")
+    nodes = _race_nodes(lines, game) if game is not None else []
+    if len(nodes) != 1:
+        raise RaceOverlayError("the save holds %d %s nodes, expected one"
+                               % (len(nodes), RACE_SCENARIO_NAME))
+    start, end = nodes[0]
+    return newline.join(lines[:start] + lines[end:])
+
+
 def check_handover(save_text: str, slot: int) -> None:
     """A chained stage starts from the save the previous stage wrote, which already is
     the race save: it must be the declared seat's."""

@@ -270,11 +270,15 @@ namespace Parsek
                     parts = MultiplayerPage();
                     break;
                 case RaceSetupPage.CreateGame:
-                    title = "New Multiplayer Game (1/2)";
+                    title = "New Multiplayer Game (1/3)";
                     parts = ToFit(CreateGamePage(), 460f);
                     break;
+                case RaceSetupPage.CreateMods:
+                    title = "New Multiplayer Game (2/3)";
+                    parts = ToFit(CreateModsPage(), 460f);
+                    break;
                 case RaceSetupPage.CreateRules:
-                    title = "New Multiplayer Game (2/2)";
+                    title = "New Multiplayer Game (3/3)";
                     parts = ToFit(CreateRulesPage(), 545f);
                     break;
                 case RaceSetupPage.JoinFolder:

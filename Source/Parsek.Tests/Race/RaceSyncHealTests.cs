@@ -995,6 +995,28 @@ namespace Parsek.Tests.Race
             Assert.Empty(messages);
         }
 
+        // catches: a joiner who finds the race file and not the table it names, and a warning of a second computer.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheRacesOwnTable_IsWrittenAgainBeforeTheRaceFile(bool bothGone)
+        {
+            byte[] table = RaceGameTableTests.Bytes(SyntheticRaceContent.Seen(), "MechJeb2");
+            race.ContentTableId = RaceGameTable.IdOf(table);
+            store.Write(Pc, "content.cfg", table);
+            folder.Files["content.cfg"] = table;
+            Share(1);
+            TakeAway("race.cfg");
+            if (bothGone)
+                TakeAway("content.cfg");
+            AMinuteLater();
+            AMinuteLater();
+            Assert.Equal(table, There("content.cfg"));
+            Assert.NotNull(There("race.cfg"));
+            AssertSaid("put back into the shared folder: " + (bothGone ? "files=2 first=content.cfg" : "files=1 first=race.cfg"));
+            Assert.Empty(messages);
+        }
+
         [Fact]
         public void ARaceFileOfAnotherRace_IsLeftAlone()
         {
@@ -1095,6 +1117,7 @@ namespace Parsek.Tests.Race
             WriteSave("Race 1", plan);
             RaceFolder copy = WriteSave("Race 1 copy", plan);
             var local = new RaceLocal();
+            logLines.Clear();
             // A save from before the name was noted, and one that has its own.
             Assert.Equal("Race 1 copy", RaceSaveCopy.Check(copy, plan.Link, local, "Race 1 copy", memory, RaceSaveScan.Read));
             local.SaveFolder = "Race 1 copy";

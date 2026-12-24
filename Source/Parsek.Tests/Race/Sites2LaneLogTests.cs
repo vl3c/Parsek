@@ -40,11 +40,11 @@ namespace Parsek.Tests.Race
         private static SitesState Home(int slot) => new SitesState(SitesLaneReadings.Table, slot);
 
         // As this install differs: a node of the race's tree is not there.
-        private static string Ask(bool allowed, bool goOn)
+        private static string Ask(bool goOn)
         {
-            var diff = new RaceContentDiff { TreeDiffers = true };
+            var diff = new RaceContentDiff { TreeDiffers = true, ModsDiffer = true };
             diff.Differences.Add(new RaceContentDifference(RaceContentDifferenceKind.NodeRules, "start", "Start"));
-            return RaceContentCheck.Ask("race-content-1", diff, allowed, text =>
+            return RaceContentCheck.Ask("race-content-1", diff, true, text =>
             {
                 RaceContentCheck.LogChoice(goOn, ParsekRaceContentGate.SourceSeam);
                 return goOn;
@@ -56,9 +56,9 @@ namespace Parsek.Tests.Race
         // A race made or joined: asked before the loaded game is left and at the main menu.
         private static void Setup(int slot)
         {
-            Assert.Null(Ask(true, true));
+            Assert.Null(Ask(true));
             RaceSites.Reconcile(SitesState.Stock, "MAINMENU");
-            Assert.Null(Ask(true, true));
+            Assert.Null(Ask(true));
             EnterRace(slot);
         }
 
@@ -74,7 +74,7 @@ namespace Parsek.Tests.Race
 
         private static void Load(int slot, string letter)
         {
-            Assert.Null(Ask(true, true));
+            Assert.Null(Ask(true));
             EnterRace(slot);
             Loaded(letter);
         }
@@ -85,8 +85,8 @@ namespace Parsek.Tests.Race
             log.Clear();
             SitesLaneReadings.Write(rows[0], race: false, fullyBuilt: true);
             Mark("before");
-            Rejected(Ask(false, false));
-            Rejected(Ask(true, false));
+            Rejected("mods-not-allowed Community Tech Tree, Probes Before Crew");
+            Rejected(Ask(false));
             Mark("refused");
             Setup(0);
             Setup(1);
@@ -107,7 +107,7 @@ namespace Parsek.Tests.Race
             Loaded("b");
             Mark("bob-reloaded");
             RaceSites.Reconcile(SitesState.Stock, "MAINMENU");
-            ParsekLog.Warn("Race", "Race load refused: reason=" + Ask(true, false)
+            ParsekLog.Warn("Race", "Race load refused: reason=" + Ask(false)
                 + " path=MAINMENU->SPACECENTER save=fresh-career-c");
             Load(1, "b");
             Mark("after-cancel");
@@ -152,6 +152,8 @@ namespace Parsek.Tests.Race
         [InlineData("asked twice", "(.*Content check: result=warn.*\\n.*Content warning: choice=.*)", "$1\n$1")]
         [InlineData("a table that finds nothing", "result=warn (.*) differences=1 first=\\S+ tree=differs", "result=pass $1 differences=0 first=none tree=same")]
         [InlineData("a game started on a no", ".*Race load refused: .*", "")]
+        [InlineData("a strict game made without this install's mods", ".*rejected reason=mods-not-allowed.*", "")]
+        [InlineData("the mods passed over", " mods=differ", " mods=same")]
         [InlineData("a race made without a yes", ".*rejected reason=content-not-confirmed.*", "")]
         [InlineData("a failed cell", "passed=5 failed=0", "passed=4 failed=1")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)

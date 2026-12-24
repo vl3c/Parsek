@@ -12,6 +12,9 @@ namespace Parsek
     /// in the DLL under its id. A game names the table it was created with (<c>contentTableId</c>), so
     /// every table stays for good and new values are a new id. A build with no table at all creates
     /// games that name none, which are then compared with nothing.
+    /// <para>Beside them it holds the tables of the games with gameplay mods that this process has met: each brings
+    /// its own as a file (<see cref="RaceGameTable"/>), which has to be given to <see cref="AddGame"/> before
+    /// anybody asks for it.</para>
     /// </summary>
     internal static class RaceContentTables
     {
@@ -37,7 +40,7 @@ namespace Parsek
 
         internal static bool IsKnown(string id)
         {
-            return Array.IndexOf(Ids, id) >= 0 || (ExtraForTesting != null && ExtraForTesting.Id == id);
+            return Array.IndexOf(Ids, id) >= 0 || (id != null && loaded.ContainsKey(id)) || (ExtraForTesting != null && ExtraForTesting.Id == id);
         }
 
         /// <summary>False when <paramref name="id"/> is not <see cref="IsKnown"/>.</summary>
@@ -53,6 +56,36 @@ namespace Parsek
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "Content table: id={0} parts={1} nodes={2}",
                 id, table.Parts.Count, table.Nodes.Count));
             return true;
+        }
+
+        /// <summary>
+        /// Makes the table a game brought known, by the id it has. False with a reason when the bytes are not what
+        /// the id stands for (<see cref="RaceGameTable.IdOf"/>), or not <paramref name="id"/>'s.
+        /// </summary>
+        internal static bool AddGame(string id, byte[] bytes, out string reason)
+        {
+            RaceContentTable table;
+            reason = RaceGameTable.IdOf(bytes) != id ? RaceReadReasons.OtherBytes : null;
+            if (reason != null || loaded.ContainsKey(id))
+                return reason == null;
+            if (!RaceContentTable.TryParse(bytes, RaceGameTable.MaxLines, true, out table, out reason))
+                return false;
+            if (table.Id != id)
+            {
+                reason = RaceReadReasons.OtherBytes;
+                return false;
+            }
+            loaded.Add(id, table);
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "Content table: id={0} parts={1} nodes={2} mods={3} first={4}",
+                id, table.Parts.Count, table.Nodes.Count, table.Mods.Count, table.Mods[0].Folder));
+            return true;
+        }
+
+        /// <summary>Forgets the tables of <see cref="AddGame"/>, as a restart of KSP does.</summary>
+        internal static void ResetGamesForTesting()
+        {
+            foreach (string id in loaded.Keys.Where(RaceGameTable.IsGameId).ToList())
+                loaded.Remove(id);
         }
 
         internal static string[] SortIds(IEnumerable<string> resources)

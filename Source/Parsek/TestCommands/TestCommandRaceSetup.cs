@@ -22,7 +22,9 @@ namespace Parsek.TestCommands
     /// <c>look=0..3</c> (0), <c>sites=on|off</c> (off), <c>noRetakes=on|off</c> (off),
     /// <c>parts=</c> (a comma list of <c>mh</c>, <c>bg</c>, <c>rsp</c>, or <c>installed</c>, which is
     /// what the dialog offers first; left out means none, so a lane never depends on the install by
-    /// accident), <c>unscored=on|off</c> (on: a game that differs from the race content table may play
+    /// accident), <c>mods=</c> (a comma list of folders of <c>GameData</c>, <c>none</c>, or <c>all</c>, the
+    /// gameplay mods this install has, which is what the dialog offers first and what left out means),
+    /// <c>unscored=on|off</c> (on: a game that differs from the race content table may play
     /// without scoring), <c>endDate=yyyy-MM-ddTHH:mm:ssZ</c>, <c>as=&lt;save folder&gt;</c>.</para>
     ///
     /// <para>Both take <c>unscoredConfirm=continue|cancel</c>, the answer to the warning that this
@@ -47,6 +49,7 @@ namespace Parsek.TestCommands
         internal const string SitesKey = "sites";
         internal const string NoRetakesKey = "noRetakes";
         internal const string PartsKey = "parts";
+        internal const string ModsKey = "mods";
         internal const string UnscoredKey = "unscored";
         internal const string EndDateKey = "endDate";
         internal const string AsKey = "as";
@@ -70,6 +73,9 @@ namespace Parsek.TestCommands
         internal static readonly string[] PartTokens = { "mh", "bg", "rsp" };
 
         internal const string PartsInstalled = "installed";
+
+        internal const string ModsAll = "all";
+        internal const string ModsNone = "none";
 
         /// <summary>Shared with <c>RaceCommand</c>, <c>RouteCommand</c> and <c>KscAction</c>.</summary>
         internal const string MissingArgReason = "missing-arg";
@@ -127,6 +133,9 @@ namespace Parsek.TestCommands
             string[] parts;
             if (!TryReadParts(arg(PartsKey), out parts))
                 return Invalid(PartsKey, arg, out reject);
+            string[] mods;
+            if (!TryReadMods(arg(ModsKey), out mods))
+                return Invalid(ModsKey, arg, out reject);
             bool unscored = true;
             if (arg(UnscoredKey) != null && !TryReadSwitch(arg(UnscoredKey), out unscored))
                 return Invalid(UnscoredKey, arg, out reject);
@@ -146,6 +155,7 @@ namespace Parsek.TestCommands
                 SharedFolderPath = arg(FolderKey),
                 AlternateSites = sites,
                 PartSets = parts,
+                Mods = mods,
                 EndRealTime = arg(EndDateKey) != null ? end : (DateTime?)null,
                 NoRetakes = noRetakes,
                 AllowUnscoredPlay = unscored,
@@ -228,6 +238,15 @@ namespace Parsek.TestCommands
             return true;
         }
 
+        /// <summary>
+        /// Null <paramref name="folders"/>: all there are. Whether this install has a named one is the setup's to say.
+        /// </summary>
+        private static bool TryReadMods(string raw, out string[] folders)
+        {
+            folders = raw == null || raw == ModsAll ? null : raw == ModsNone ? new string[0] : raw.Split(',');
+            return folders == null || Array.TrueForAll(folders, f => f.Trim().Length > 0);
+        }
+
         private static bool Missing(string key, out string reject)
         {
             reject = MissingArgReason + " " + key;
@@ -259,6 +278,7 @@ namespace Parsek.TestCommands
                 new KeyValuePair<string, string>("partSets",
                     link.PartSets.Length > 0 ? string.Join(",", link.PartSets) : "none"),
                 new KeyValuePair<string, string>("contentTable", link.ContentTableId ?? "none"),
+                new KeyValuePair<string, string>("mods", RaceModCheck.ModsOf(link.ContentTableId).Count.ToString(CultureInfo.InvariantCulture)),
                 new KeyValuePair<string, string>("unscored", SwitchTokens[link.AllowUnscoredPlay ? 1 : 0]),
             };
             if (join != null)
@@ -271,6 +291,7 @@ namespace Parsek.TestCommands
                 fields.Add(new KeyValuePair<string, string>("modsMissing", RaceJoinPlan.Names(join.Mods.Missing)));
                 fields.Add(new KeyValuePair<string, string>("modsExtra", RaceJoinPlan.Names(join.Mods.Extra)));
                 fields.Add(new KeyValuePair<string, string>("modsChanged", RaceJoinPlan.Names(join.Mods.Changed)));
+                fields.Add(new KeyValuePair<string, string>("gameModsChanged", RaceJoinPlan.Names(join.OtherModVersions)));
             }
             fields.AddRange(newGame);
             return fields;

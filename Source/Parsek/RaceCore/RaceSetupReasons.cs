@@ -60,11 +60,26 @@ namespace Parsek
         internal const string SiteTableUnknown = "site-table-unknown";
         internal const string ContentTableUnknown = "content-table-unknown";
 
+        /// <summary>
+        /// The table of a game with gameplay mods is not beside its race file, or not as that names it: still
+        /// arriving, or damaged. Of a load: neither the save nor the shared folder has it.
+        /// </summary>
+        internal const string ContentTableMissing = "content-table-missing";
+        /// <summary>This install lacks mods the creator of the game ticked. Followed by their names.</summary>
+        internal const string ModsMissing = "mods-missing";
+        /// <summary>This install has gameplay mods the creator did not tick. Followed by their names.</summary>
+        internal const string ModsNotAllowed = "mods-not-allowed";
+        /// <summary>
+        /// Of a create others may play without scoring: some of the gameplay mods here are ticked and some are not. Followed
+        /// by the names of the unticked ones.
+        /// </summary>
+        internal const string ModsMixed = "mods-mixed";
+
         /// <summary>A mod changes Kerbin in this install. Followed by what is different.</summary>
         internal const string KerbinChanged = "kerbin-changed";
 
         /// <summary>
-        /// The tech tree or the parts of this install are not the race's, and it does not allow play
+        /// The tech tree, the parts, the physics settings or the planets of this install are not the race's, and it does not allow play
         /// without scoring. Followed by the player's words for what differs (<see cref="RaceSetupText.Describe"/>).
         /// </summary>
         internal const string ContentDiffers = "content-differs";
@@ -109,7 +124,8 @@ namespace Parsek
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,
             FolderHasRace, FolderHasPlayers, FolderNoRace, RaceUnreadable, RaceFormatNewer, DifficultyUnreadable,
             PlayersArriving, RaceFull, DisplayNameTaken, LookTaken, PlayerUnknown, PlayerUnreadable,
-            LadderUnknown, SiteTableUnknown, ContentTableUnknown, KerbinChanged,
+            LadderUnknown, SiteTableUnknown, ContentTableUnknown, ContentTableMissing, KerbinChanged,
+            ModsMissing, ModsNotAllowed, ModsMixed,
             ContentDiffers, ContentNotConfirmed, InstallUnreadable,
             SavePathTooLong, SaveNameUnusable, SaveExists, Frozen,
             SaveNotCreated, SaveNotWritten, FolderNotWritten, SeatTaken, StartFailed,

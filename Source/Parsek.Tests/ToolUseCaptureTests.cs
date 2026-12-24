@@ -194,7 +194,7 @@ namespace Parsek.Tests
             recorder.NoteToolsOnAtStart("Mun x0.5", 100);
             recorder.NoteToolUse(ToolKind.CheatTeleport, null, 110);
             FlightRecorder.NoteToolUseOnActiveRecording(ToolKind.TestTooling, FactCapture.TestRunnerTool, 115);
-            FactCapture.NoteContentDiffers(true, true, true, new[] { "rtg" });
+            FactCapture.NoteContentDiffers(true, true, true, true, new[] { "rtg" });
             FactCapture.NoteSaveMark(FactCapture.ResearchUnderOtherTree, "start", 116);
             recorder.NoteToolsOnAtStart(null, 117);
             recorder.NoteChangedParts(null, 118);
@@ -267,13 +267,14 @@ namespace Parsek.Tests
         public void ARecordingStartedInAnotherInstall_SaysWhatDiffers_FromItsStart()
         {
             Arm();
-            FactCapture.NoteContentDiffers(true, false, false, new[] { "rtg" });
+            FactCapture.NoteContentDiffers(true, false, false, false, new[] { "rtg" });
             recorder.NoteToolsOnAtStart(null, 100);
             Assert.Equal(new List<ToolUse> { Use(ToolKind.ContentDiffers, "tree", 100) }, rec.ToolUses);
             rec.ToolUses = null;
-            FactCapture.NoteContentDiffers(false, true, true, null);
+            FactCapture.NoteContentDiffers(false, true, true, true, null);
             recorder.NoteToolsOnAtStart(null, 100);
-            Assert.Equal(new List<ToolUse> { Use(ToolKind.ContentDiffers, "physics", 100), Use(ToolKind.ContentDiffers, "planets", 100) },
+            Assert.Equal(new List<ToolUse> { Use(ToolKind.ContentDiffers, "mods", 100), Use(ToolKind.ContentDiffers, "physics", 100),
+                    Use(ToolKind.ContentDiffers, "planets", 100) },
                 rec.ToolUses.OrderBy(u => u.Detail, StringComparer.Ordinal));
         }
 
@@ -296,7 +297,7 @@ namespace Parsek.Tests
         public void WithNoChangedPart_NoVesselIsLookedAt()
         {
             Arm();
-            FactCapture.NoteContentDiffers(true, true, true, new string[0]);
+            FactCapture.NoteContentDiffers(true, true, true, true, new string[0]);
             recorder.NoteChangedParts(null, 100);
             FlightRecorder.NoteChangedPartsOfMember(recorder.ActiveTree, null, 100);
             Assert.Null(rec.ToolUses);

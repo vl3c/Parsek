@@ -322,7 +322,7 @@ namespace Parsek.Tests
             return string.Join(" ", new[]
             {
                 FactCapture.ContentTreeDiffers ? "tree" : null, FactCapture.ContentPhysicsDiffers ? "physics" : null,
-                FactCapture.ContentPlanetsDiffer ? "planets" : null,
+                FactCapture.ContentPlanetsDiffer ? "planets" : null, FactCapture.ContentModsDiffer ? "mods" : null,
                 FactCapture.ChangedPartNames != null ? string.Join(",", FactCapture.ChangedPartNames.OrderBy(n => n, StringComparer.Ordinal)) : null,
             }.Where(s => s != null));
         }
@@ -330,22 +330,22 @@ namespace Parsek.Tests
         [Fact]
         public void WhatTheInstallDiffersIn_IsOfARaceSaveAlone_SaidWholeEachTime_AndGoesWithTheSwitch()
         {
-            FactCapture.NoteContentDiffers(true, true, true, new[] { "rtg" });
+            FactCapture.NoteContentDiffers(true, true, true, true, new[] { "rtg" });
             Assert.Equal("", Differs());
             Assert.Empty(Lines());
 
             FactCapture.ArmForLoadedSave(true, "race");
             Lines();
-            FactCapture.NoteContentDiffers(false, false, false, new string[0]);
+            FactCapture.NoteContentDiffers(false, false, false, false, new string[0]);
             Assert.Null(FactCapture.ChangedPartNames);
             Assert.Empty(Lines());
-            FactCapture.NoteContentDiffers(true, false, true, new[] { "rtg", "adapter:Solid" });
+            FactCapture.NoteContentDiffers(true, false, true, false, new[] { "rtg", "adapter:Solid" });
             Assert.Equal("tree planets adapter:Solid,rtg", Differs());
-            FactCapture.NoteContentDiffers(true, false, true, new[] { "adapter:Solid", "rtg" });
-            Assert.Equal(new[] { "[FactCapture] Install differs from the race: tree=True physics=False planets=True changedParts=2" }, Lines());
-            FactCapture.NoteContentDiffers(false, true, false, null);
-            Assert.Equal("physics", Differs());
-            FactCapture.NoteContentDiffers(true, true, true, new[] { "rtg" });
+            FactCapture.NoteContentDiffers(true, false, true, false, new[] { "adapter:Solid", "rtg" });
+            Assert.Equal(new[] { "[FactCapture] Install differs from the race: tree=True physics=False planets=True mods=False changedParts=2" }, Lines());
+            FactCapture.NoteContentDiffers(false, true, false, true, null);
+            Assert.Equal("physics mods", Differs());
+            FactCapture.NoteContentDiffers(true, true, true, true, new[] { "rtg" });
             FactCapture.ArmForLoadedSave(false, "no-mark");
             Assert.Equal("", Differs());
         }
@@ -361,6 +361,7 @@ namespace Parsek.Tests
             ContentProbe.ResetForTesting();
             ContentProbe.ReadForTesting = () => install;
             ContentProbe.ReadWorldForTesting = () => world;
+            RaceModProbe.ReadForTesting = () => new List<RaceInstalledMod>();
             HighLogic.fetch = BackgroundRecorderCharacterizationSupport.Alive<HighLogic>();
             var game = (Game)FormatterServices.GetUninitializedObject(typeof(Game));
             game.Parameters = (GameParameters)FormatterServices.GetUninitializedObject(typeof(GameParameters));
@@ -414,6 +415,7 @@ namespace Parsek.Tests
                 ParsekSettings.CurrentOverrideForTesting = null;
                 HighLogic.fetch = null;
                 ContentProbe.ResetForTesting();
+                RaceModProbe.ResetForTesting();
                 FactCapture.InstallContentLook(null);
                 ParsekRaceBoot.ReadSettingsForTesting = null;
                 RaceContentTables.ExtraForTesting = null;

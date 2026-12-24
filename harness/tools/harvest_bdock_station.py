@@ -132,6 +132,7 @@ _FIXTURES_RACE = os.path.join(_HARNESS_ROOT, "fixtures", "race")
 _RIVAL_CACHE_PARTS = ("Parsek", "Race", "rivals")
 # The top level of a race shared folder (design 4.1): the race file and players/.
 _RACE_FOLDER_RACE_FILE = "race.cfg"
+_RACE_FOLDER_CONTENT_FILE = "content.cfg"    # only of a game with gameplay mods
 _RACE_FOLDER_PLAYER_FILE = "player.cfg"
 _RACE_FOLDER_STANDINGS_DIR = "standings"
 # The shared craft library. A produced save's Ships/VAB carries whatever craft the
@@ -1123,7 +1124,7 @@ def race_folder_problems(listing: Sequence[str]) -> Tuple[List[str], Tuple[str, 
     """``(problems, skipped, summary)`` of a race folder's file listing against the
     shared-folder grammar of design 4.1, as `raceparse.collect_rival_ids` reads it
     (every player counted, none is "own" in a harvest). A problem: a file that is
-    neither ``race.cfg`` nor under ``players/<id>/``, a path under a player that
+    neither ``race.cfg`` nor ``content.cfg`` nor under ``players/<id>/``, a path under a player that
     fits no part of the grammar, a player with no ``player.cfg``, no player at
     all. ``skipped`` are the safe-write leftovers the grammar ignores (not copied).
     Standing counts and ``race.cfg`` presence are reported, not required: a lane
@@ -1137,6 +1138,8 @@ def race_folder_problems(listing: Sequence[str]) -> Tuple[List[str], Tuple[str, 
         parts = path.split("/")
         if parts == [_RACE_FOLDER_RACE_FILE]:
             has_race_file = True
+        elif parts == [_RACE_FOLDER_CONTENT_FILE]:
+            continue
         elif len(parts) < 3 or parts[0] != players_dir:
             problems.append("%s: not part of the shared-folder layout (%s, %s/<id>/...)"
                             % (path, _RACE_FOLDER_RACE_FILE, players_dir))

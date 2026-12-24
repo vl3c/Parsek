@@ -9638,9 +9638,20 @@ class RaceSaveHarnessStepTests(unittest.TestCase):
         # A race save is refused, not given a second mark.
         self.assertFalse(self._run("newer", "${runSave}")["met"])
 
+    def test_craft_copies_the_run_saves_own_into_another(self):
+        self.assertFalse(self._run("craft", "${runSave} - Sam")["met"])         # it has none
+        ship = os.path.join(self.saves, "fresh-career", "Ships", "VAB")
+        os.makedirs(ship)
+        with open(os.path.join(ship, "Flea.craft"), "w", encoding="utf-8") as fh:
+            fh.write("ship = Flea\n")
+        self.assertTrue(self._run("craft", "${runSave} - Sam")["met"])
+        with open(os.path.join(self.saves, "fresh-career - Sam", "Ships", "VAB", "Flea.craft"),
+                  encoding="utf-8") as fh:
+            self.assertEqual("ship = Flea\n", fh.read())
+
     def test_no_other_save_is_touched(self):
         before = self._files()
-        for op, save in (("lose", "${runSave}"), ("lose", "default"), ("newer", "${runSave} - Rita")):
+        for op, save in (("craft", "${runSave}"), ("craft", "default"), ("lose", "${runSave}"), ("lose", "default"), ("newer", "${runSave} - Rita")):
             with self.subTest(save=save):
                 self.assertFalse(self._run(op, save)["met"])
         self.assertEqual(before, self._files())

@@ -997,7 +997,8 @@ Logging (tag `RaceSites`, design section 10):
     choice=continue source=seam` at each, and no second warning inside one save in one
     process. One extra `LoadGame` of the slot 1 save with `unscoredConfirm=cancel` stays at
     the main menu with `persistent.sfs` unchanged (hash before and after), and a create with
-    `unscored=off` is refused `content-differs` with nothing written. The rest of the lane
+    `unscored=off` is refused (`content-differs`; since R1-28 `mods-not-allowed`, and every create says
+    `mods=none`) with nothing written. The rest of the lane
     is unchanged by the warning (the sites do not depend on the tree).
 - **Proof:** the lane, with logContract on the restore and apply lines in order and the
   `ListHandles` comparisons against RACE-0; never-flown pins (`total=` exact) and an entry

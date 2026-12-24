@@ -46,6 +46,8 @@ namespace Parsek
                 NoteToolUse(ToolKind.ContentDiffers, ToolUseDecision.PhysicsDetail, ut);
             if (FactCapture.ContentPlanetsDiffer)
                 NoteToolUse(ToolKind.ContentDiffers, ToolUseDecision.PlanetsDetail, ut);
+            if (FactCapture.ContentModsDiffer)
+                NoteToolUse(ToolKind.ContentDiffers, ToolUseDecision.ModsDetail, ut);
         }
 
         /// <summary>

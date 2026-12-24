@@ -213,7 +213,7 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>The recorder's flight, with the files its commit writes: at 40 a teleport takes it into orbit.</summary>
-        private protected Recording Fly()
+        private protected Recording Fly(string anotherPart = null)
         {
             string folder = Path.Combine(SaveDirectory(save), "Parsek", "Recordings");
             const string id = "rec_0123456789abcdef0123456789abcdef";
@@ -227,7 +227,10 @@ namespace Parsek.Tests.Race
             for (int ut = 20; ut <= 120; ut += 10)
                 rec.Points.Add(new TrajectoryPoint { ut = ut, altitude = 70, bodyName = "Kerbin" });
             TrajectorySidecarV2.Write(Path.Combine(folder, id + ".prec"), rec, 1);
-            SnapshotSidecarCodec.Write(Path.Combine(folder, id + "_ghost.craft"), VesselSnapshotBuilder.FleaRocket("Jumping Flea", "Jebediah Kerman", 7).Build());
+            VesselSnapshotBuilder ship = VesselSnapshotBuilder.FleaRocket("Jumping Flea", "Jebediah Kerman", 7);
+            if (anotherPart != null)
+                ship.AddPart(anotherPart, parentIndex: 1);
+            SnapshotSidecarCodec.Write(Path.Combine(folder, id + "_ghost.craft"), ship.Build());
             rec.PrecHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + ".prec"));
             rec.GhostSnapshotHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + "_ghost.craft"));
             return rec;

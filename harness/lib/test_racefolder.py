@@ -970,6 +970,12 @@ class WriterSourceSyncTests(unittest.TestCase):
                     node = node.nodes[name]
                 self.assertIn(path[-1], node.values | set(node.nodes))
 
+    def test_the_table_of_a_game_with_mods(self):
+        text = self._source("RaceCore", "RaceGameTable.cs")
+        keys = set(re.findall(r'\bAdd(?:All)?\(body, "(\w+)"', text))
+        self.assertIn('GetBytes("id = "', text)
+        self.assertEqual(rf.CONTENT.values, keys | {"id"})
+
     def test_the_race_file_and_the_join_record(self):
         keys = self._constants(self._source("RaceCore", "RaceManifest.cs"), "(?:Key|Node)")
         keys.update(self._constants(self._source("RaceCore", "RaceLink.cs"), "Key"))

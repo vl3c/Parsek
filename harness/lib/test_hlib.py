@@ -11469,9 +11469,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-4-isolation-whole-save.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with a race folder of one rival: one session played twice from one save, without her and with her, and the two saves compared value by value (multiplayer T-27). LIVE-PROVEN 2026-12-23 (`2026-12-23_1846`, the comparison armed, no difference)",
         "RACE-10-flight-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, a ship on his pad, then the flight and Tracking Station race categories that need a race save (multiplayer T-35, T-36). LIVE-PROVEN 2026-12-23_1831, with the two RaceFacts cells of R3E-09 2026-12-24_0236",
         "RACE-16-refused-load-modded-kerbin.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (modded-compat, for its Kopernicus) with the race overlay `career-no-unscored` over it: the load is refused at the main menu and the race's part of the save is as it was (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
-        "RACE-17-unscored-off-at-load.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, for its tech tree) with the race overlay `career-no-unscored` over it: the load is refused at the main menu without a question (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
-        "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_1007`, 65 s, 14 pictures)",
-        "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). LIVE-PROVEN 2026-12-23 (`2026-12-23_1011`, 3 of 3 cells, 64 s; the first flight red on the cell's own lock count)",
+        "RACE-17-unscored-off-at-load.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, for its two gameplay mods) with the race overlay `career-no-unscored` over it: the load is refused at the main menu by the names of the two mods, without a question (multiplayer T-42). LIVE-PROVEN 2026-12-24_0045; the reason changed 2026-12-24 for R1-28, not flown since; owed: that flight",
+        "RACE-29-gameplay-mods.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-minimal, for its gameplay mods) with the race overlay `sandbox` over it: a game without the mods asks at its load and stays closed on a no, a strict one without them cannot be made, one with them is made, a craft with a MechJeb case flies in it without a mark for the part, and a second player joins (multiplayer R1-28). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
+        "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_1007`, 65 s, 14 pictures); the page of the gameplay mods (R1-28) added 2026-12-24, not flown since; owed: that flight",
+        "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). LIVE-PROVEN 2026-12-23 (`2026-12-23_1011`, 3 of 3 cells, 64 s; the first flight red on the cell's own lock count); the page of the gameplay mods (R1-28) added 2026-12-24, not flown since; owed: that flight",
         "RACE-6-two-saves-in-turn.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the creator's short pad flight goes through the folder into the save of a second player, and out of the race again after the creator loads her save from before it and plays on (multiplayer T-39, the first form of T-28's lane). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-25-retake-by-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), RCB-1's mission from `cs-career-mc1` (stock-tree) with the committed folder `flown-orbit` RCA-1 left: Bob goes back from day 3 to his launch of day 2 and takes both of Ana's firsts, and a debug-menu gain of day 3 marks his save from then on (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0417",
         "RACE-26-no-retakes-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), RACE-25's flight in the race folder `campaign-noretakes`, whose house rule is No retakes: Bob's earlier dates are marked seen first and Ana keeps both rows (multiplayer T-56). LIVE-PROVEN on its first flight, 2026-12-24_0434",
@@ -11499,7 +11500,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RCI-8-save-switch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), generated by tools/build_race_campaign.py from campaigns/integration/rival-campaign.toml and SWS-1-save-switch-through-main-menu (multiplayer T-55): a race save, a new single-player save and the race save again in one session. AUTHORED 2026-12-24, LIVE-PROVEN on its first flight `2026-12-24_0212`",
         "RCI-9-route-rewind.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), generated by tools/build_race_campaign.py from campaigns/integration/rival-campaign.toml and H79-route-rewind-to-launch-career (multiplayer T-55): a supply route and a rewind (stock-minimal); no key of a route is shared. AUTHORED 2026-12-24, LIVE-PROVEN on its first flight `2026-12-24_0241`",
         "SITES-1-four-sites.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created and joined three times, and in each player's save the space center, the recovery point, the pad, the runway and the ground read at the player's own site before a launch, in the flight and after a full-value recovery, with one revert at site 1 (multiplayer R2-12). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0503`, PASS attempt 1, 116 s; the first flight `2026-12-23_0451` red on windows taken from another building level)",
-        "SITES-2-sites-restore.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, whose tech tree is not the race's, on purpose) with an empty race folder: a race created and joined twice, stock Kerbin again in a new sandbox game and after a load straight from a race game, one race game loaded from another, and the question before each on an install that differs (multiplayer R2-13). AUTHORED 2026-12-23; LIVE-PROVEN on its first flight `2026-12-24_0051` (PASS attempt 1, 87 s)",
+        "SITES-2-sites-restore.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, whose tech tree is not the race's, on purpose) with an empty race folder: a race created and joined twice, stock Kerbin again in a new sandbox game and after a load straight from a race game, one race game loaded from another, and the question before each on an install that differs (multiplayer R2-13). AUTHORED 2026-12-23; LIVE-PROVEN on its first flight `2026-12-24_0051` (PASS attempt 1, 87 s); changed 2026-12-24 for R1-28 (`mods = none`), not flown since; owed: that flight",
         "SITES-3-launch-rules.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race without the other launch sites, joined at site 1 (the RaceLaunch cells, a desert launch turned down, a rocket stock finds on the own pad), and one with them, where the desert launch goes through, and a plane left on site 1's first-level runway that is put away after the runway was fully built (multiplayer R2-14). LIVE-PROVEN 2026-12-23 (`2026-12-23_0453`; with the runway part and the RaceEditor cell (R1-27) `2026-12-23_1947`, 150 s)",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
         "GWF-1-ghost-plume-under-warp.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded, the new GhostWarpFx cell watching the Kerbal X ascent ghost through its burn at 1x, 50x and 100x rails warp with one picture per rate (owner ruling 2026-12-02, steady ghost FX at every warp). AUTHORED 2026-12-02, LIVE-PROVEN on its first flight `2026-12-02_2147` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
@@ -21128,6 +21129,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         self.assertEqual([], check(dict(self.OK, look="3", sites="on", noRetakes="off",
                                         parts="mh,rsp", unscored="off", endDate="2026-12-24T00:00:00Z")))
         self.assertEqual([], check(dict(self.OK, parts="installed")))
+        for mods in ("all", "none", "CommunityTechTree,ThunderAerospace/TacLifeSupport"):
+            self.assertEqual([], check(dict(self.OK, mods=mods)))
         # What the race refuses is a lane's to drive.
         self.assertEqual([], check(dict(self.OK, race="a{b", look="9")))
         for key in ("action",) + hlib.RACESETUP_REQUIRED_KEYS:
@@ -21143,6 +21146,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"unscoredConfirm": "yes"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
                                ({"parts": "mh,"}, "racesetup-arg-invalid"),
+                               ({"mods": "MechJeb2,"}, "racesetup-arg-invalid"),
+                               ({"mods": "all,MechJeb2"}, "racesetup-arg-invalid"),
                                ({"endDate": "2026-12-24"}, "racesetup-arg-invalid"),
                                ({"as": "camp"}, "runSaveName plus"),
                                ({"as": "camp-x"}, "fixture.snapshotSaves"),
@@ -33953,7 +33958,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
     RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml",
                          "RACE-15-content-check-launch-warning.toml",
                          "RACE-16-refused-load-modded-kerbin.toml",
-                         "RACE-17-unscored-off-at-load.toml",
+                         "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -34250,7 +34255,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-13a-paired-copies.toml": 1, "RACE-13b-paired-copies.toml": 1,
                             "RACE-27-refly-seen-by-rival.toml": 1,
                             "RACE-12-flown-rival-campaign.toml": 1,
-                            "RACE-19-setup-screens.toml": 2,
+                            "RACE-19-setup-screens.toml": 2, "RACE-29-gameplay-mods.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
                             "SITES-3-launch-rules.toml": 3}
 
@@ -34281,6 +34286,10 @@ class RaceSaveHarnessStepSpecTests(unittest.TestCase):
                 with self.subTest(save=save, op=op):
                     self.assertEqual([], self._problems({"op": op, "save": save}))
             self.assertEqual(name, hlib.race_save_step_name(self.SPEC, "fresh-career", save))
+
+    def test_craft_goes_from_the_run_save_into_another(self):
+        self.assertEqual([], self._problems({"op": "craft", "save": "${runSave} - Sam"}))
+        self.assertEqual(1, len(self._problems({"op": "craft", "save": "${runSave}"})))
 
     def test_anything_else_is_refused(self):
         for args in ({"op": "lose", "save": "default"}, {"op": "lose", "save": "${runSave} - Rita"},
@@ -34510,7 +34519,7 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
     # The committed specs that spoil a race save of their own, or look whether a refused load
     # left it alone (`raceSave`).
     RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml", "RACE-16-refused-load-modded-kerbin.toml",
-                            "RACE-17-unscored-off-at-load.toml"}
+                            "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml"}
     # The single lanes that change their own folder between two steps: SITES-3 (multiplayer R2-14)
     # takes its first race out of it before it creates the second, RACE-7 (T-32) gets a rival's
     # newer share, and RACE-8 (T-25) damages its player's files in it, which her game must put back.
@@ -34584,12 +34593,14 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # flight: two players' saves, one race. SITES-3 cannot: it removes the first race's folder,
     # so that race's save has no rival id left to look for and an armed row would read INVALID.
     # So with RACE-15 to RACE-17 (T-41, T-42) and RACE-8 (T-25, read as INVALID while it was armed,
-    # 2026-12-24_0207) and RACE-28 (R1-29): one player each, in an empty folder.
+    # 2026-12-24_0207) and RACE-28 (R1-29): one player each, in an empty folder. RACE-29 (R1-28) takes
+    # the race out of its run save, so the produced save has no player of its own.
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-8-export-self-heal-offline.toml",
                                    "RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
                                    "RACE-15-content-check-launch-warning.toml",
                                    "RACE-16-refused-load-modded-kerbin.toml",
                                    "RACE-17-unscored-off-at-load.toml",
+                                   "RACE-29-gameplay-mods.toml",
                                    "RACE-28-older-saves-refused.toml",
                                    "SITES-2-sites-restore.toml", "SITES-3-launch-rules.toml"}
 

@@ -33,7 +33,7 @@ namespace Parsek
     internal sealed class RaceContentPart
     {
         internal string Name;
-        /// <summary><see cref="RaceContentTable.BaseSet"/> or a token of <see cref="RacePartSets"/>.</summary>
+        /// <summary><see cref="RaceContentTable.BaseSet"/>, <see cref="RaceContentTable.GameSet"/> or a token of <see cref="RacePartSets"/>.</summary>
         internal string Set;
         internal readonly List<RacePartVersion> Versions = new List<RacePartVersion>();
 
@@ -139,12 +139,18 @@ namespace Parsek
     /// from dumps of real installs; a shipped one is never edited.
     /// <para>The file is flat <c>key = a|b|c</c> lines. A <c>part</c> line owns the <c>values</c> lines
     /// after it and a <c>values</c> line the <c>variant</c> lines after it.</para>
+    /// <para>A game with gameplay mods brings a table of its own in the same form (<see cref="RaceGameTable"/>).
+    /// Only there can a part be in the set <see cref="GameSet"/> and a <c>mod</c> line stand.</para>
     /// </summary>
     internal sealed class RaceContentTable
     {
         internal const string BaseSet = "base";
+        /// <summary>The parts of the mods the creator of a game ticked. They count in it like the base game's.</summary>
+        internal const string GameSet = "game";
 
         internal string Id;
+        /// <summary>The mods the creator of the game ticked; none in a table Parsek ships.</summary>
+        internal readonly List<RaceGameMod> Mods = new List<RaceGameMod>();
         internal readonly Dictionary<string, RaceTechNode> Nodes = new Dictionary<string, RaceTechNode>(StringComparer.Ordinal);
         internal readonly Dictionary<string, RaceContentPart> Parts = new Dictionary<string, RaceContentPart>(StringComparer.Ordinal);
         /// <summary>Stock part upgrades, science experiments and the bodies' science multipliers: the dump's lines behind the name.</summary>
@@ -156,11 +162,16 @@ namespace Parsek
         /// <summary>Stock's physics settings and planets. Numbers, and compared as numbers (<see cref="RaceWorldValues.Near"/>).</summary>
         internal readonly RaceWorldReading World = new RaceWorldReading();
 
-        /// <summary>The part of this name when it counts in a race with these part sets, else null. The base game's always count.</summary>
+        /// <summary>
+        /// The part of this name when it counts in a race with these part sets, else null. The base game's always
+        /// count, and those of the game's own mods.
+        /// </summary>
         internal RaceContentPart CountedPart(string name, ICollection<string> partSets)
         {
             RaceContentPart part;
-            return Parts.TryGetValue(name, out part) && (part.Set == BaseSet || partSets.Contains(part.Set)) ? part : null;
+            // A mod can name a part as no line can hold it.
+            return (Parts.TryGetValue(name, out part) || (Mods.Count > 0 && Parts.TryGetValue(GameplayFingerprint.Clean(name), out part)))
+                && (part.Set == BaseSet || part.Set == GameSet || partSets.Contains(part.Set)) ? part : null;
         }
 
         /// <summary>
@@ -209,35 +220,46 @@ namespace Parsek
         /// <summary>False with the reason of <see cref="RaceCfgText.TryParse"/> or the line that does not read.</summary>
         internal static bool TryParse(byte[] bytes, out RaceContentTable table, out string reason)
         {
+            return TryParse(bytes, RaceCfgText.MaxLines, false, out table, out reason);
+        }
+
+        /// <param name="ofGame">The table a game brings, which can name mods and their parts.</param>
+        internal static bool TryParse(byte[] bytes, int maxLines, bool ofGame, out RaceContentTable table, out string reason)
+        {
             table = null;
             ConfigNode node;
-            if (!RaceCfgText.TryParse(bytes, out node, out reason))
+            if (!RaceCfgText.TryParse(bytes, maxLines, out node, out reason))
                 return false;
             var read = new RaceContentTable();
             RaceContentPart part = null;
             RacePartVersion version = null;
             foreach (ConfigNode.Value line in node.values)
             {
-                if (!read.TryAdd(line.name, line.value.Split('|'), ref part, ref version))
+                if (!read.TryAdd(line.name, line.value.Split('|'), ofGame, ref part, ref version))
                 {
                     reason = "bad:" + line.name + "=" + line.value;
                     return false;
                 }
             }
             reason = string.IsNullOrEmpty(read.Id) || read.Nodes.Count == 0 || read.Parts.Count == 0 || read.Resources.Count == 0
-                || read.Parts.Values.Any(p => p.Versions.Count == 0) || read.World.Physics.Count != RaceWorldValues.PhysicsNames.Count
+                || (ofGame && read.Mods.Count == 0) || read.Parts.Values.Any(p => p.Versions.Count == 0) || read.World.Physics.Count != RaceWorldValues.PhysicsNames.Count
                 || !new HashSet<string>(read.Bodies.Keys, StringComparer.Ordinal).SetEquals(read.World.Planets.Keys) ? "incomplete" : null;
             if (reason == null)
                 table = read;
             return reason == null;
         }
 
-        private bool TryAdd(string key, string[] cells, ref RaceContentPart part, ref RacePartVersion version)
+        private bool TryAdd(string key, string[] cells, bool ofGame, ref RaceContentPart part, ref RacePartVersion version)
         {
             switch (key)
             {
                 case "id":
                     Id = cells[0];
+                    return true;
+                case "mod":
+                    if (!ofGame || cells.Length != 3 || cells[0].Length == 0 || RaceModCatalog.Find(Mods, cells[0]) != null)
+                        return false;
+                    Mods.Add(new RaceGameMod { Folder = cells[0], Title = cells[1], Version = cells[2] });
                     return true;
                 case "node":
                     if (cells.Length != 5 || Nodes.ContainsKey(cells[0]))
@@ -263,7 +285,7 @@ namespace Parsek
                     return TryAddWorld(World.Planets, cells, RaceWorldValues.PlanetValues.Length);
                 case "part":
                     if (cells.Length != 2 || Parts.ContainsKey(cells[0])
-                        || (cells[1] != BaseSet && Array.IndexOf(RacePartSets.All, cells[1]) < 0))
+                        || (cells[1] != BaseSet && !(ofGame && cells[1] == GameSet) && Array.IndexOf(RacePartSets.All, cells[1]) < 0))
                         return false;
                     part = new RaceContentPart { Name = cells[0], Set = cells[1] };
                     version = null;

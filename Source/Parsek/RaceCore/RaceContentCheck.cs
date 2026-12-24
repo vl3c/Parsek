@@ -12,6 +12,8 @@ namespace Parsek
         internal string Node;
         internal int EntryCost;
         internal GameplayValues Values;
+        /// <summary>The mod it comes from (<see cref="RaceModCatalog.FolderOf"/>).</summary>
+        internal string Folder;
     }
 
     /// <summary>What a race content table is compared with: this install's tech tree, resources and parts.</summary>
@@ -27,6 +29,9 @@ namespace Parsek
         internal Dictionary<string, string> Resources = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>What a player calls a node, an upgrade, an experiment or a resource, by <see cref="TitleKey"/>.</summary>
         internal readonly Dictionary<string, string> Titles = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>The mod that brings each kind of part module, by the module's name; stock's own are <c>Squad</c>'s.</summary>
+        internal readonly Dictionary<string, string> ModuleFolders = new Dictionary<string, string>(StringComparer.Ordinal);
 
         internal static string TitleKey(string kind, string id) => kind + "/" + id;
 
@@ -61,6 +66,11 @@ namespace Parsek
         WorldUnreadable,
         /// <summary>The tree and the parts could not be read.</summary>
         Unreadable,
+        /// <summary>Gameplay mods of the game that are not here, one difference however many.</summary>
+        ModsMissing,
+        /// <summary>Gameplay mods here that are not the game's, one difference however many.</summary>
+        ModsNotInGame,
+        ModsUnreadable,
     }
 
     /// <summary>One thing that is not as the race content table has it.</summary>
@@ -94,7 +104,7 @@ namespace Parsek
     {
         internal static readonly RaceContentDiff None = new RaceContentDiff();
 
-        /// <summary>The physics settings and the planets first, which touch every flight, then the tree, the resources and the parts.</summary>
+        /// <summary>The mods, the physics settings and the planets first, which touch every flight, then the tree, the resources and the parts.</summary>
         internal readonly List<RaceContentDifference> Differences = new List<RaceContentDifference>();
 
         /// <summary>
@@ -109,17 +119,26 @@ namespace Parsek
         /// </summary>
         internal bool PhysicsDiffers, PlanetsDiffer;
 
+        /// <summary>The gameplay mods are not the game's: as with <see cref="PhysicsDiffers"/>, no flight made meanwhile scores.</summary>
+        internal bool ModsDiffer;
+
+        /// <summary>The <see cref="RaceSetupReasons"/> reason for them where the game is refused; null when they are the game's.</summary>
+        internal string ModsReason;
+
         /// <summary>
         /// The counted parts with other values, in dot form, and behind a part's name the variants of it
         /// that have (<see cref="VariantKey"/>): a flight is judged by the variant it flew.
         /// </summary>
         internal readonly HashSet<string> Changed = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>The table is a game's own (<see cref="RaceGameTable"/>), so a difference is not one from stock.</summary>
+        internal bool OfGameTable;
+
         internal bool Any => Differences.Count > 0;
 
         /// <summary>No difference was found, but not everything could be read to look for one.</summary>
         internal bool OnlyUnread => Any && Differences.TrueForAll(d => d.What == RaceContentDifferenceKind.Unreadable
-            || d.What == RaceContentDifferenceKind.WorldUnreadable);
+            || d.What == RaceContentDifferenceKind.WorldUnreadable || d.What == RaceContentDifferenceKind.ModsUnreadable);
 
         internal static string VariantKey(string part, string variant) => part + ":" + variant;
     }
@@ -135,7 +154,7 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The tech tree, part-value, physics and planet check of a race (design 7.2), asked at create, at join and before a
+    /// The gameplay mod, tech tree, part-value, physics and planet check of a race (design 7.2), asked at create, at join and before a
     /// race save's first scene.
     /// </summary>
     internal static class RaceContentCheck
@@ -160,7 +179,7 @@ namespace Parsek
         internal static RaceContentDiff Compare(RaceContentTable table, RaceContentSeen seen, string gameMode,
             bool bypassEntryCost, ICollection<string> partSets)
         {
-            var diff = new RaceContentDiff();
+            var diff = new RaceContentDiff { OfGameTable = table.Mods.Count > 0 };
             bool tree = gameMode != Sandbox, entryCosts = gameMode == Career && !bypassEntryCost;
             if (tree)
             {
@@ -256,7 +275,7 @@ namespace Parsek
             var diff = new RaceContentDiff
             {
                 TreeDiffers = content.TreeDiffers, PhysicsDiffers = here == null || physics.Count > 0,
-                PlanetsDiffer = here == null || planets.Count > 0,
+                PlanetsDiffer = here == null || planets.Count > 0, OfGameTable = table.Mods.Count > 0,
             };
             if (here == null)
                 diff.Differences.Add(new RaceContentDifference(RaceContentDifferenceKind.WorldUnreadable, "world", null));
@@ -270,6 +289,37 @@ namespace Parsek
             diff.Differences.AddRange(content.Differences);
             diff.Changed.UnionWith(content.Changed);
             return diff;
+        }
+
+        /// <summary><paramref name="content"/> together with which gameplay mods are the game's and which are here.</summary>
+        /// <param name="here">Null: they could not be read.</param>
+        internal static RaceContentDiff WithMods(RaceContentDiff content, ICollection<RaceGameMod> ofGame, ICollection<RaceInstalledMod> here)
+        {
+            var mods = new List<RaceContentDifference>();
+            if (here == null)
+                mods.Add(new RaceContentDifference(RaceContentDifferenceKind.ModsUnreadable, "mods", null));
+            else
+            {
+                AddMods(mods, RaceContentDifferenceKind.ModsMissing, RaceModCheck.Missing(ofGame, here));
+                AddMods(mods, RaceContentDifferenceKind.ModsNotInGame, RaceModCheck.Extra(ofGame, here));
+            }
+            if (mods.Count == 0)
+                return content;
+            var diff = new RaceContentDiff
+            {
+                TreeDiffers = content.TreeDiffers, PhysicsDiffers = content.PhysicsDiffers, PlanetsDiffer = content.PlanetsDiffer,
+                OfGameTable = content.OfGameTable, ModsDiffer = true, ModsReason = here == null ? null : RaceModCheck.Check(ofGame, here),
+            };
+            diff.Differences.AddRange(mods);
+            diff.Differences.AddRange(content.Differences);
+            diff.Changed.UnionWith(content.Changed);
+            return diff;
+        }
+
+        private static void AddMods(List<RaceContentDifference> mods, RaceContentDifferenceKind kind, List<string> names)
+        {
+            if (names.Count > 0)
+                mods.Add(new RaceContentDifference(kind, RaceSetupText.Number(names.Count), RaceSetupText.Few(names)));
         }
 
         private static RaceContentDifference DifferenceOf(RaceContentDifferenceKind kind, string id, string title,
@@ -314,9 +364,10 @@ namespace Parsek
                 + " table=" + (tableId ?? "none") + " differences=" + RaceSetupText.Number(diff.Differences.Count)
                 + " first=" + (diff.Any ? string.Join(",", diff.Differences.Take(RaceSetupText.DifferencesShown)) : "none")
                 + " tree=" + (diff.TreeDiffers ? "differs" : "same") + " changedParts=" + RaceSetupText.Number(diff.Changed.Count)
-                + " physics=" + (diff.PhysicsDiffers ? "differs" : "same") + " planets=" + (diff.PlanetsDiffer ? "differs" : "same"));
+                + " physics=" + (diff.PhysicsDiffers ? "differs" : "same") + " planets=" + (diff.PlanetsDiffer ? "differs" : "same")
+                + " mods=" + (diff.ModsDiffer ? "differ" : "same"));
             if (verdict == RaceContentVerdict.Refuse)
-                return RaceSetupReasons.With(RaceSetupReasons.ContentDiffers, RaceSetupText.Describe(diff));
+                return diff.ModsReason ?? RaceSetupReasons.With(RaceSetupReasons.ContentDiffers, RaceSetupText.Describe(diff));
             return verdict == RaceContentVerdict.Pass || confirmUnscored(RaceSetupText.UnscoredWarning(diff))
                 ? null : RaceSetupReasons.ContentNotConfirmed;
         }

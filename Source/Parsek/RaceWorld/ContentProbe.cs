@@ -10,7 +10,7 @@ using KSP.Localization;
 namespace Parsek
 {
     /// <summary>
-    /// What this install has, for the race's check of the tree, the parts, the physics settings and the
+    /// What this install has, for the race's check of the mods, the tree, the parts, the physics settings and the
     /// planets (<see cref="RaceContentCheck"/>). The tree and the parts are
     /// read once per process: mods do not change without a restart, and the parts and the config database
     /// are loaded before the main menu. The physics settings and the planets are read at every question
@@ -54,6 +54,20 @@ namespace Parsek
         {
             if (tableId == null)
                 return RaceContentDiff.None;
+            List<RaceInstalledMod> mods = null;
+            try
+            {
+                mods = RaceModProbe.Read();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error(Tag, "Reading the mods of this install: " + ex);
+            }
+            return RaceContentCheck.WithMods(DiffWithoutMods(tableId, gameMode, partSets, bypassEntryCost), RaceModCheck.ModsOf(tableId), mods);
+        }
+
+        private static RaceContentDiff DiffWithoutMods(string tableId, string gameMode, string[] partSets, bool bypassEntryCost)
+        {
             RaceContentDiff content = ContentDiffFor(tableId, gameMode, partSets, bypassEntryCost);
             RaceContentTable table = null;
             RaceWorldReading world = null;
@@ -62,7 +76,7 @@ namespace Parsek
                 // One that does not read is said already, by the tree and the parts.
                 if (!RaceContentTables.TryGet(tableId, out table))
                     return content;
-                world = ReadWorldForTesting != null ? ReadWorldForTesting() : WorldValuesProbe.Read();
+                world = World();
             }
             catch (Exception ex)
             {
@@ -83,9 +97,7 @@ namespace Parsek
                 RaceContentTable table;
                 if (!RaceContentTables.TryGet(tableId, out table))
                     throw new InvalidDataException("no table " + tableId);
-                if (seen == null)
-                    seen = ReadForTesting != null ? ReadForTesting() : ReadInstall();
-                held = RaceContentCheck.Compare(table, seen, gameMode, bypassEntryCost, partSets);
+                held = RaceContentCheck.Compare(table, Seen(), gameMode, bypassEntryCost, partSets);
             }
             catch (Exception ex)
             {
@@ -95,6 +107,18 @@ namespace Parsek
             }
             heldFor = asked;
             return held;
+        }
+
+        /// <summary>What this install has, read once per process. Throws when it cannot be read.</summary>
+        internal static RaceContentSeen Seen()
+        {
+            return seen ?? (seen = ReadForTesting != null ? ReadForTesting() : ReadInstall());
+        }
+
+        /// <summary>The physics settings and the planets as they are now. Throws when they cannot be read.</summary>
+        internal static RaceWorldReading World()
+        {
+            return ReadWorldForTesting != null ? ReadWorldForTesting() : WorldValuesProbe.Read();
         }
 
         internal static RaceContentDiff DiffFor(RaceLink link, bool bypassEntryCost)
@@ -137,8 +161,14 @@ namespace Parsek
                 {
                     Name = part.name, Title = string.IsNullOrEmpty(part.title) ? part.name : part.title,
                     Node = part.TechRequired ?? "", EntryCost = part.entryCost,
-                    Values = GameplayFingerprint.Read(part.partConfig, part.cost),
+                    Values = GameplayFingerprint.Read(part.partConfig, part.cost), Folder = RaceModProbe.FolderOf(part),
                 });
+            }
+            foreach (string module in install.Parts.SelectMany(p => p.Values.Modules).Select(m => m.Name).Distinct())
+            {
+                string folder = RaceModProbe.FolderOfModule(module);
+                if (folder != null)
+                    install.ModuleFolders[module] = folder;
             }
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Content read: nodes={0} parts={1} upgrades={2} experiments={3} resources={4} bodies={5} ms={6:F0}",

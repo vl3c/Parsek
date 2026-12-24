@@ -12,8 +12,13 @@ namespace Parsek
     {
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
         internal const string FolderReady = "This folder is ready.";
-        internal const string UnscoredPlay = "With this on, a KSP whose tech tree, counted parts, physics or planets are changed can still play, "
-            + "but does not score. With this off, it cannot play.";
+        internal const string GameplayMods = "Tick the gameplay mods of this game. Only players with exactly these mods score, and the parts of the mods count.";
+        internal const string NoGameplayMods = "This KSP has no gameplay mods, so only players without gameplay mods score.";
+        internal const string NeverListed = "Mods that only change looks or show information are not listed: everyone may have them.";
+        /// <summary>The two answers to who can play, relaxed first (owner, 2026-12-24).</summary>
+        internal const string OthersUnscored = "Others can play too, but do not score";
+        internal const string OthersRefused = "Only players with exactly these mods can play";
+        internal const string OthersMeans = "Others are players with more or fewer gameplay mods, or with a changed tech tree, parts, physics or planets.";
         private const string OtherKsp = "This KSP is not the one this game was made for:";
         private const string NotCompared = "Parsek could not compare this KSP with the one this game was made for:";
         internal const string NoEnd = "The game never ends.";
@@ -71,9 +76,13 @@ namespace Parsek
             { RaceSetupReasons.LadderUnknown, "This game has milestones this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.SiteTableUnknown, "This game has space centers this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.ContentTableUnknown, "This game has a list of parts this version of Parsek does not know." + UpdateParsek },
+            { RaceSetupReasons.ContentTableMissing, "The list of mods and parts of this game is not in the folder yet." + Again },
+            { RaceSetupReasons.ModsMissing, "This game needs mods you do not have:" },
+            { RaceSetupReasons.ModsNotAllowed, "This KSP has gameplay mods that are not in this game:" },
+            { RaceSetupReasons.ModsMixed, "Parsek cannot leave out what these unticked mods change:" },
             { RaceSetupReasons.KerbinChanged, "A mod changes Kerbin in this KSP. A multiplayer game needs KSP's own Kerbin." },
             { RaceSetupReasons.ContentDiffers, OtherKsp },
-            { RaceSetupReasons.ContentNotConfirmed, "Your KSP is not like the stock one, so your flights would not score." },
+            { RaceSetupReasons.ContentNotConfirmed, "This KSP is not the one this game was made for, so your flights would not score." },
             { RaceSetupReasons.InstallUnreadable, "Parsek could not read the parts and mods of this KSP. KSP.log says why." },
             { RaceSetupReasons.SavePathTooLong, "KSP lies too deep on this PC for a multiplayer save. Move it to a shorter path." },
             { RaceSetupReasons.SaveNameUnusable, "KSP cannot name a save after this game and you. Change one of the two names." },
@@ -88,8 +97,8 @@ namespace Parsek
 
         /// <summary>
         /// The line for a <see cref="RaceSetupReasons"/> reason. The detail after the token is for the
-        /// log, which has it already; only what was left behind and what differs from the race's tree
-        /// and parts are told.
+        /// log, which has it already; only what was left behind, what differs from the race's tree
+        /// and parts and the names of mods are told.
         /// </summary>
         internal static string ForReason(string reason)
         {
@@ -99,6 +108,12 @@ namespace Parsek
                 return "This did not work: " + reason;
             if (token == RaceSetupReasons.ContentDiffers)
                 return text + reason.Substring(token.Length);
+            if (token == RaceSetupReasons.ModsMissing)
+                return text + reason.Substring(token.Length) + ". Install them and restart KSP.";
+            if (token == RaceSetupReasons.ModsNotAllowed)
+                return text + reason.Substring(token.Length) + ". Remove them from GameData and restart KSP.";
+            if (token == RaceSetupReasons.ModsMixed)
+                return text + reason.Substring(token.Length) + ". Tick them, or remove them from GameData and restart KSP.";
             return reason.EndsWith(" " + RaceSetupReasons.LeftBehind, StringComparison.Ordinal)
                 ? text.Replace(NothingLeft, "") + " Some of its files could not be removed; KSP.log names them."
                 : text;
@@ -110,17 +125,18 @@ namespace Parsek
         /// <summary>The first differences from what the race was made for, a line each, and how many more there are.</summary>
         internal static string Describe(RaceContentDiff diff, string between = " ")
         {
-            List<string> lines = diff.Differences.GetRange(0, Math.Min(DifferencesShown, diff.Differences.Count)).ConvertAll(Difference);
+            List<string> lines = diff.Differences.GetRange(0, Math.Min(DifferencesShown, diff.Differences.Count)).ConvertAll(d => Difference(d, diff.OfGameTable));
             int more = diff.Differences.Count - lines.Count;
             if (more > 0)
                 lines.Add("And " + Number(more) + " more.");
             return string.Join(between, lines.ToArray());
         }
 
-        private static string Difference(RaceContentDifference d)
+        /// <param name="ofGameTable">What it is compared with is the game's own and not stock's.</param>
+        private static string Difference(RaceContentDifference d, bool ofGameTable)
         {
             string name = RaceText.CleanTitle(d.Title);
-            const string inStock = " in stock KSP.";
+            string inStock = ofGameTable ? " in this game." : " in stock KSP.";
             switch (d.What)
             {
                 case RaceContentDifferenceKind.NodeMissing:
@@ -143,11 +159,17 @@ namespace Parsek
                 case RaceContentDifferenceKind.PartVariant:
                     return "A variant of " + name + " has other values than" + inStock;
                 case RaceContentDifferenceKind.Physics:
-                    return "KSP's physics settings (" + d.Title + " " + Values(d) + ").";
+                    return "KSP's physics settings (" + d.Title + " " + Values(d, false) + ").";
                 case RaceContentDifferenceKind.Planet:
-                    return name + " (" + Values(d) + ").";
+                    return name + " (" + Values(d, ofGameTable) + ").";
                 case RaceContentDifferenceKind.PlanetMissing:
                     return name + " is missing.";
+                case RaceContentDifferenceKind.ModsMissing:
+                    return "This game has gameplay mods that you do not have: " + d.Title + ".";
+                case RaceContentDifferenceKind.ModsNotInGame:
+                    return "You have gameplay mods that are not in this game: " + d.Title + ".";
+                case RaceContentDifferenceKind.ModsUnreadable:
+                    return "Parsek could not read the mods of this KSP. KSP.log says why.";
                 case RaceContentDifferenceKind.WorldUnreadable:
                     return "Parsek could not read the physics settings and the planets of this KSP. KSP.log says why.";
                 case RaceContentDifferenceKind.Unreadable:
@@ -157,9 +179,9 @@ namespace Parsek
             }
         }
 
-        private static string Values(RaceContentDifference d)
+        private static string Values(RaceContentDifference d, bool ofGameTable)
         {
-            return d.Here + ", stock " + d.There + (d.More > 0 ? ", and " + Number(d.More) + " more" : "");
+            return d.Here + (ofGameTable ? ", in this game " : ", stock ") + d.There + (d.More > 0 ? ", and " + Number(d.More) + " more" : "");
         }
 
         /// <summary>A physics or planet value: up to seven digits, and never as a power of ten when it is large.</summary>
@@ -179,7 +201,9 @@ namespace Parsek
                 + (diff.TreeDiffers
                     ? "You can play, but none of your flights score while it is like this. If you unlock a tech node meanwhile, "
                         + "nothing you fly in this save after that ever scores."
-                    : diff.PhysicsDiffers || diff.PlanetsDiffer ? "Flights do not score while this is so. Your save is not changed."
+                    : diff.ModsReason != null ? "You can play, but none of your flights score until this KSP has exactly the gameplay mods of the game. "
+                        + "Your save is not changed."
+                    : diff.PhysicsDiffers || diff.PlanetsDiffer || diff.ModsDiffer ? "Flights do not score while this is so. Your save is not changed."
                     : "You can play, but a flight with one of these parts does not score.");
         }
 

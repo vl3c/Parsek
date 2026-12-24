@@ -259,7 +259,7 @@ namespace Parsek
                 return;
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture, "put back into the shared folder: files={0} first={1}",
                 shared.Healed.Count, shared.Healed[0]));
-            if (shared.Healed.Exists(name => name != RaceManifestCodec.RaceFileName))
+            if (shared.Healed.Exists(name => !IsOfRace(name)))
                 result.Messages.Add(MessagePutBack);
             shared.Healed.Clear();
         }
@@ -268,6 +268,12 @@ namespace Parsek
         {
             SharedOwnFiles shared = inputs.Memory.Shared;
             inputs.Memory.Heal.NoteThere(shared.Stamps.Keys);
+            // First: a joiner who sees the race file asks for the table.
+            if (shared.NoRaceFile && RaceGameTable.IsGameId(inputs.Race?.ContentTableId))
+                LookAt(ports, inputs, new OwnFileThere { Name = RaceGameTable.FileName, Copy = new RaceCopyRequest
+                {
+                    SharedPath = RaceGameTable.FileName, LocalPath = RaceGameTable.FileName, MaxBytes = RaceGameTable.MaxBytes,
+                } });
             if (shared.NoRaceFile && inputs.RaceFormat != 0)
                 LookAt(ports, inputs, new OwnFileThere { Name = RaceManifestCodec.RaceFileName, Copy = new RaceCopyRequest
                 {
@@ -381,10 +387,12 @@ namespace Parsek
             NoteHealed(inputs, file.Name);
         }
 
+        private static bool IsOfRace(string name) => name == RaceManifestCodec.RaceFileName || name == RaceGameTable.FileName;
+
         private static void NoteHealed(SyncInputs inputs, string name)
         {
-            // All players' games put the race's file back, so that one says nothing of a second computer.
-            if (name == RaceManifestCodec.RaceFileName)
+            // All players' games put the race's files back, so those say nothing of a second computer.
+            if (IsOfRace(name))
                 inputs.Memory.Heal.NoteRight(name);
             else
                 inputs.Memory.Heal.NotePutBack(name);

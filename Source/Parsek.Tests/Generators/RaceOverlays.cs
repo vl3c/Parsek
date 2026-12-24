@@ -36,7 +36,7 @@ namespace Parsek.Tests.Generators
         internal static readonly SortedDictionary<string, Func<SortedDictionary<string, byte[]>>> All =
             new SortedDictionary<string, Func<SortedDictionary<string, byte[]>>>(StringComparer.Ordinal)
         {
-            // RACE-16, RACE-17: the creator turned "allow play without scoring" off.
+            // RACE-16, RACE-17: only players with exactly the gameplay mods of the game, which has none.
             { "career-no-unscored/slot1", () => Files(Race("CAREER", false), 1) },
             // RCA-k and RCB-k, the race campaign: they say what its first folder, campaign-start, says.
             { "cs-career/slot0", () => Files(RaceFixtureFolders.CampaignStart(), 0) },

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek
 {
@@ -13,6 +14,7 @@ namespace Parsek
         private RaceJoinView view;
         private RaceModDiff mods;
         private string[] missingPartSets;
+        private List<string> otherModVersions, missingMods, extraMods;
         private List<PlayerManifest> settled;
 
         internal string SharedFolder = "";
@@ -30,6 +32,9 @@ namespace Parsek
                 JoinAnyway = false;
             view = read;
             mods = RaceModDiff.Compare(read.Race.ModList, install.ModList);
+            otherModVersions = RaceModCheck.OtherVersions(read.Mods, install.Mods);
+            missingMods = RaceModCheck.Missing(read.Mods, install.Mods);
+            extraMods = RaceModCheck.Extra(read.Mods, install.Mods);
             missingPartSets = Array.FindAll(read.Race.PartSets, set => Array.IndexOf(install.PartSets, set) < 0);
             List<PlayerManifest> ignored;
             Players = RaceSlots.RacePlayers(read.Folders.Players, out ignored);
@@ -64,7 +69,7 @@ namespace Parsek
             return player == null ? null : RaceText.TypedName(player.DisplayName);
         }
 
-        /// <summary>The type of game and when it ends, the rules, the parts that count, and what changing them does.</summary>
+        /// <summary>The type of game and when it ends, the rules, the game's mods, the parts that count, and what changing them does.</summary>
         internal string Rules(Func<string, string> modeText)
         {
             RaceManifest race = view.Race;
@@ -76,19 +81,33 @@ namespace Parsek
             var sets = new List<string> { "the base game" };
             foreach (string set in race.PartSets)
                 sets.Add(RaceSetupText.PartSet(set));
+            if (view.Mods.Count > 0)
+            {
+                sets.Add("the mods of this game");
+                rules += "\nMods of this game: " + string.Join(", ", view.Mods.Select(RaceModCheck.WithVersion).ToArray()) + ".";
+            }
             return rules + "\nParts that count: " + string.Join(", ", sets.ToArray()) + ".\n" + (race.AllowUnscoredPlay
-                ? "A KSP with another tech tree or changed parts can play, without scoring."
-                : "A KSP with another tech tree or changed parts cannot play.");
+                ? "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring."
+                : "A KSP with other gameplay mods, another tech tree or changed parts cannot play.");
         }
 
-        /// <summary>What a joiner should know before he does: information only, none of it refuses him.</summary>
+        /// <summary>What a joiner should know before he does.</summary>
         internal List<string> Notes()
         {
             var notes = new List<string>();
+            if (missingMods.Count + extraMods.Count > 0)
+                notes.Add((view.Race.AllowUnscoredPlay ? "You will not score." : "You cannot join.")
+                    + (missingMods.Count > 0 ? " Gameplay mods of this game that you do not have: " + RaceSetupText.Few(missingMods) + "." : "")
+                    + (extraMods.Count > 0 ? " Gameplay mods of yours that are not in it: " + RaceSetupText.Few(extraMods) + "." : ""));
+            else
+                notes.Add("You have exactly the gameplay mods of this game.");
             foreach (string set in missingPartSets)
                 notes.Add(RaceSetupText.PartSet(set) + " counts in this game and you do not have it: you can still join, with fewer parts.");
             if (view.Race.NoRetakes && Players.Exists(p => p.HasShared))
                 notes.Add("The others may have flown already, and there are no retakes: you can win only what nobody has reached yet.");
+            if (otherModVersions.Count > 0)
+                notes.Add("Other versions of this game's mods: " + RaceSetupText.Few(otherModVersions)
+                    + ". You can play; parts with other values do not score.");
             if (mods.Missing.Count > 0)
                 notes.Add("Mods you do not have: " + RaceSetupText.Few(mods.Missing) + ".");
             if (mods.Extra.Count > 0)

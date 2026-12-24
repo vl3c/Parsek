@@ -187,6 +187,8 @@ namespace Parsek
 
         internal static RaceSession Open(RaceLink link, IRaceFolder folder)
         {
+            // A load in a running game does not go through the check that makes it known at the main menu.
+            RaceGameTableFile.MakeKnown(link.ContentTableId, folder, RaceSharedFolder.Open);
             var session = new RaceSession(link, folder);
             session.Looks = new RaceLooks(session.Look);
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,

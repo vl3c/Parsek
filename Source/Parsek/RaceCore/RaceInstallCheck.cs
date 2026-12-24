@@ -9,7 +9,11 @@ namespace Parsek
     /// </summary>
     internal static class RaceInstallCheck
     {
-        /// <summary>Null when the race can be played here, else a <see cref="RaceSetupReasons"/> token.</summary>
+        /// <summary>
+        /// Null when the race can be played here, else a <see cref="RaceSetupReasons"/> token. The table of a game
+        /// with gameplay mods must have been given to <see cref="RaceContentTables.AddGame"/>. What the install itself
+        /// may differ in is <see cref="RaceContentCheck"/>'s.
+        /// </summary>
         internal static string Check(RaceManifest race, RaceInstall install)
         {
             string reason;

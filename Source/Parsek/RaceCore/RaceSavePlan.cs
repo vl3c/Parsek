@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Parsek
 {
     /// <summary>
-    /// A race save about to be made: the mark, the save's name and the bytes of its three local files,
+    /// A race save about to be made: the mark, the save's name and the bytes of its local files,
     /// and what of them goes to the shared folder. <see cref="RaceCreatePlan"/> makes the race too,
     /// <see cref="RaceJoinPlan"/> takes a seat in one.
     /// </summary>
@@ -15,6 +15,8 @@ namespace Parsek
         internal readonly string SharedFolderPath;
         internal readonly int Look;
         internal byte[] RaceFile;
+        /// <summary>The game's own content table (<see cref="RaceGameTable"/>); null when it uses a shipped one.</summary>
+        internal byte[] ContentFile;
         internal byte[] PlayerFile;
         internal byte[] LocalFile;
 

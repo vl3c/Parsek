@@ -2094,7 +2094,7 @@ The line on the sharing and `Sync now` came with R4-09's second half: `RaceSetti
 
 ## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; pages flown green in lane RACE-21, 2026-12-23]
 
-What: the two Create pages of the setup dialog (`UI/RaceSetupDialog.Create.cs`) over a pure form
+What: the Create pages of the setup dialog (`UI/RaceSetupDialog.Create.cs`) over a pure form
 (`RaceCore/RaceSetupForm.cs`) and one text for each reason of a refusal (`RaceCore/RaceSetupText.cs`).
 The two Join pages (`UI/RaceSetupDialog.Join.cs`, `RaceCore/RaceJoinForm.cs`) show the game in a shared
 folder and the seat, or start over in a player's seat. The checks, the create and the join are
@@ -2105,7 +2105,7 @@ Decided in it:
 - **The suit row says "Your color and suit" and shows four pictures** (owner, 2026-12-22): photographs
   of a kerbal in the race's suits, taken in the main menu as stock's suit window takes its own (owner,
   2026-12-23, over the crew list's icons). Without an expansion the picture shows the suit worn instead.
-- **Next on the first page runs every check of the create,** so the second page has nothing that can
+- **Next on the first page runs every check of the create but the mods, which are the second's,** so the third has nothing that can
   be wrong but a folder that changed meanwhile.
 - **Stock's difficulty panel stands in the page's place,** and the settings that count are the ones it
   hands back. If it cannot open, its four presets stand on the page.
@@ -2126,8 +2126,8 @@ Decided in it:
   measures every such row of every page at UI scale 1, 1.5 and 2 (RACE-21, and RACE-9 for the two pages in
   the game); at most 1 unit, 0.00 as flown.
 
-- **"Allow play without scoring" is on the second Create page,** ticked at first, and the Join page says
-  what the creator picked. So far it is only written down: the check it governs is R1-20's.
+- **"Allow play without scoring"** is a choice of two on the page of the gameplay mods since 2026-12-24
+  (MP-GAMEPLAY-MODS), and the Join page says what the creator picked.
 
 Left, small: in a 1280x720 window at UI scale 2, stock's top bar in the game covers the title of "Your Name, Color
 and Suit" (its fields and buttons are free). Left: the tree and part check (R1-20). Owed on
@@ -2208,6 +2208,37 @@ Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertne
 - A kerbal in a command seat is a part of the ship and has no row in `race-content-1`: stock's kerbal parts and
   the flag count by name (`UncountedParts.IsBuiltIn`), so driving off with one no longer says the flight will not score.
 
+## MP-GAMEPLAY-MODS: the creator ticks the gameplay mods of a multiplayer game, and who has exactly those scores [BUILT 2026-12-24, branch `agent/project-thread-bm2k0n`; multiplayer R1-28, design 7.2; not flown, not seen in game]
+
+What: a page between the two of Create (`UI/RaceSetupDialog.Create.cs`) lists the gameplay mods of this KSP with a
+checkbox each. A game with ticked mods has a content table of its own, `content.cfg` beside `race.cfg`, made from the
+shipped one and the creator's tree, resources and parts, so those score. The same page has the choice for a KSP that lacks a
+ticked mod or has a gameplay mod that is not ticked: it can play without scoring (asked before create, join, start over and
+load, the flights marked, the reason in the Space Race window), or it cannot play.
+
+Decided in it (the owner's rulings and the rest are in design 7.2 and plan R1-28, "As built"):
+
+- **A mod is its folder in `GameData`.** `RaceCore/RaceModCatalog.cs` lists the known ones; a folder in no list is judged
+  by the configs it has loaded and the ones it patches.
+- **The choice is the old "Allow play without scoring"** in other words, so it covers the tech tree and the parts too.
+- **A creator who ticks some of his gameplay mods has to tick or remove the rest** (`mods-mixed`), because what an unticked one
+  added would be in the game's table and nobody with exactly the ticked mods would score. He can leave all of them unticked.
+- **What Parsek cannot judge is held against nobody:** a mod that is only a dll and in no list is named as before.
+- **A few patches of parts are not a gameplay mod,** since players keep such files of their own. What one changes in a
+  counted part is R1-20's to find.
+- **MechJeb keeps nobody out while the test automation is armed,** because the harness has it on every install.
+
+Limits: ReStock changes a few stock parts, so where a ticked mod patches one of those, players with and without ReStock do
+not both score with it. A `content.cfg` that alone is deleted from the shared folder is put back only when a player who has it confirms
+the folder in Settings. Physics files are read as in R1-20.
+
+Owed: the flights of RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2; the page seen on a KSP with many mods (the
+list's scrolling, the time of `Mods read: ... ms=`); a real part pack flown for points. An install without Kopernicus and
+with a part pack does not exist among the harness profiles.
+
+Gates: `RaceModsTests`, `RaceGameTableTests`, `RaceModdedGameTests`, `Race29LaneLogTests`, `RaceSetupFormTests`,
+`RaceSetupDialogTests`, `TestCommandRaceSetupTests`; the harness's `test_racefolder.py` and `test_raceoverlay.py`.
+
 ## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; live since the content table `race-content-1` (2026-12-23); the refusal and the question owe their in-game proof]
 
 What: `RaceCore/RaceContentCheck.cs` compares the tech tree, upgrades, experiments, science
@@ -2227,7 +2258,7 @@ Decided in it:
   is turned back to the main menu with a message that says to open it there. F9 and the pause menu's
   Load never pass `Game.Start`, so they are not asked either.
 - **The Create page's `Check` and `Next` do not judge the content:** whether the game allows play
-  without scoring is on the second page.
+  without scoring is on the third page.
 - **If the dialog cannot be built, the save loads** and the text is a screen message.
 - **What could not be read keeps nobody out of his save** (the lead, 2026-12-23): a failed read is not
   held, the next question reads again, and at load it is a warning whatever the setting, with a text that
@@ -2240,7 +2271,8 @@ Decided in it:
 Flown: RACE-9 with `ContentProbeMatchesRnD` and `PhysicsChangeIsNamed` (`2026-12-23_1139`), the check at
 `result=pass differences=0` against `race-content-1` there and in RACE-1, on stock and with ReStock and ReStock+.
 On an install that differs, SITES-2 (`2026-12-24_0051`) proved the second `Game.Start` after Continue at the main menu.
-Owed there: the refused load (RACE-17, authored 2026-12-23), and the
+RACE-17 proved the refused load (`2026-12-24_0045`). Both lanes changed for the gameplay mods (MP-GAMEPLAY-MODS) and
+were not flown since. Owed: the
 question on the Create and Join pages (a step of RACE-19 on an install that differs).
 
 Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.

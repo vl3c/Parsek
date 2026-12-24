@@ -1199,11 +1199,12 @@ Singleplayer / Multiplayer before the career type selection".
     |---|---|---|---|
     | 1 Start New Game | 190 high | Singleplayer, Multiplayer, Cancel | R1-14 |
     | 2 Multiplayer | 230 high | Create a game, Join a game, Continue a game, Back, Cancel | R1-14 |
-    | 3, 4 New Multiplayer Game (1/2), (2/2) | 460, 470 high | the creator's choices | R1-15 |
+    | 3, 4 New Multiplayer Game (1/3), (3/3) | 460, 470 high | the creator's choices | R1-15 |
+    | between them (2/3) | 460 high | the gameplay mods of the game (since 2026-12-24) | R1-28 |
     | 5, 6 Join (1/2), (2/2) | 180, 480 high and more with notes | the folder, then the race and your seat | R1-17 |
     | 7 Continue | 400 high | the saved multiplayer games | R1-26 |
 
-    Two pages for Create and for Join, because one of about 650 would leave a 1080p screen at 200%
+    More than one page for Create and for Join, because one of about 650 would leave a 1080p screen at 200%
     UI scale. A popup shows no Parsek hover text, so everything a player needs is on the page.
   - `Source/Parsek/Controllers/ParsekRaceMenu.cs` (Controllers): `[KSPAddon(Startup.MainMenu,
     false)]`; implements `IRaceSetupHost`. It adds no menu entry (owner, 2026-12-22). Pressing
@@ -1330,8 +1331,9 @@ Singleplayer / Multiplayer before the career type selection".
     `2027-01-31 20:00`.
   - An untouched page passes the ticked sets by name, not "none": what the page shows is what the race
     gets, also if the install were read differently a second time.
-  - **"Allow play without scoring"** stands under "no retakes", ticked at first (owner, 2026-11-15), with
-    one line under it saying what each state does (design 7.2). It goes into the request's
+  - **"Allow play without scoring"** stood under "no retakes", ticked at first (owner, 2026-11-15), with
+    one line under it saying what each state does (design 7.2); since R1-28 it is the choice for players who
+    differ, on the page of the mods. It goes into the request's
     `AllowUnscoredPlay` (R1-19); the check it governs is R1-20's.
   - R1-20 adds its question here (the warning dialog, and `content-differs` in the answer line).
   - Where a page is higher than the screen at this UI scale, all but its buttons scroll.
@@ -2174,6 +2176,110 @@ the same space center.
 - **Size:** S. **Depends on:** R1-09, R2-04, R3E-18, T-18. **PC:** yes, in-game.
 - **Risk:** low; the move changes the mark, so the gate reports it as `Switched` (R1-04).
 
+### R1-28 The creator picks the gameplay mods of a game
+
+New 2026-12-24. Owner, in words: "when creating a multiplayer game, we need a new page with the list of
+all gameplay-altering mods with a checkbox for each so the creator can select the permitted mods for
+that game; then when another player joins they have to have those mods installed to be able to play".
+Owner, card "Let flights with ticked mods score points?", 2026-12-24: "Yes, parts and tech tree". For a
+game with a ticked mod this replaces two rulings of 2026-11-15: the stock tree first, and that only the
+base game and the counted sets score. Owner, in words, same day: only mods that alter gameplay are listed ("like
+parts mods, strategia, mechjeb"), Kerbal Engineer Redux "is not even counted, any player can use it or
+not", "trajectories would go on the list", and visual mods "which change the environment also don't go on
+the list". Owner, in words, last: "if players want to enforce playing with the same mods, they can do
+that. If they want to be relaxed and just allow other supported mods with scoring disabled, they can do
+that also", with scoring for whoever has the same gameplay mods, and "if scoring is disabled, of course we
+clearly state that and notify them". This replaces, as the only behaviour, the card "Cannot play until
+removed" answered minutes before.
+
+- **Rules:**
+  - A player has the game's gameplay mods when every ticked one is installed and no other gameplay mod is. Who
+    has them scores; it is judged for each player alone, at every create, join, start over and load.
+  - The creator chooses what happens to everybody else, on the page of the mods: "Others can play too, but
+    do not score" (chosen at first) or "Only players with exactly these mods can play". It is R1-19's
+    `allowUnscoredPlay`, so it also covers the tree, the counted parts, the physics settings and the planets.
+  - Relaxed: the question of R1-20 names the mods and says that none of the player's flights score; the Join page
+    says so before Join; each flight carries the mark `ContentDiffers` with `mods`, and the Space Race window
+    says why the player is not scoring. Strict: no create, join, start over or load, and one message
+    names the mods. A save is untouched in both.
+  - Another version of a ticked mod is allowed and named. What it changes shows as different values,
+    and those are judged as before (7.2).
+  - Parts of ticked mods score like stock's, and the tech tree, upgrades, experiments, science
+    multipliers and resources of the creator's game are the game's own.
+  - KSP's physics settings and the stock planets stay those of the shipped table; a planet a ticked mod
+    adds joins with the creator's values. The ladder does not grow: only stock worlds give points.
+  - Making History, Breaking Ground and ReStock+ stay what they are, counted sets a player may lack
+    (owner, 2026-11-15), and are not on the page.
+  - Without a ticked mod a game is compared with the shipped table, as before.
+- **The list:** the gameplay mods installed on the creator's PC, all ticked at first (as the sets are,
+  owner, 2026-12-22). A mod is a folder of `GameData`; for the vendor folders that hold several mods it
+  is the folder below. `RaceCore/RaceModCatalog.cs` (pure) says what a folder is:
+  - known as visual, as a library or as a helper that changes no flight: never listed;
+  - known as gameplay (autopilots, aerodynamics, life support, tech trees, teleport tools ...): listed;
+  - else listed when the game database holds a `PART`, `RESOURCE_DEFINITION`, `TechTree`,
+    `EXPERIMENT_DEFINITION`, `PARTUPGRADE` or Kopernicus `Body` config from it, or one of its files
+    patches the tree, a resource, an experiment or an upgrade. ModuleManager takes patches out of the
+    database, so those are read from the files;
+  - anything else is unknown: named as today (7.12), never listed.
+- **The game's table:** `RaceContentTables` ships stock's. When a mod is ticked, `RaceGameTable.Build`
+  makes one more of the same text format from the shipped one and `ContentProbe`'s reading of the
+  creator's game: his tree, upgrades, experiments, bodies and resources; every part of a ticked mod, in
+  the set `game`, which always counts; a counted stock part keeps its shipped versions, unless the
+  creator's values are none of them: then his is the only one. `mod = <folder>|<title>|<version>` lines
+  list the ticked mods. Its id is `game-` and the first 16 hex digits of the SHA-256 of the rest, so
+  the id names the contents and a changed file is not the game's.
+  - It is written as `content.cfg` beside `race.cfg` in the shared folder, before it, and as a copy in
+    the save's race folder. `contentTableId` in the race file and in the mark names it. It is read under
+    limits of its own; `race.cfg` keeps its 256 KB.
+  - Each reader gives `RaceContentTables` the bytes before it asks for the table: create, join, the load
+    gate and the session's start. A save whose copy is gone or changed takes it from the shared folder
+    again, and is refused by name when that has none either.
+- **Pages:** Create has three: the game (1/3), the mods (2/3), the rules (3/3). The mod page is a
+  scrolling list of checkboxes with title, version and how many parts, one line that says who scores, one
+  that says which mods are never listed, and the two choices for players who differ; a row that is
+  unticked says that the creator does not score while he has the mod (no mod ticked), that he has to tick or remove it
+  (another one ticked), or, in a strict game, that he has to remove it before Create works; and one line instead of the list when there is none. The Join page names the
+  game's mods and those whose version differs, and says first whether the player will score.
+- **Known limits:** ReStock moves nodes and modules of a few stock parts, so where a ticked mod patches
+  one of those, a player with ReStock and one without have other values and one of them does not score
+  with that part. A library a ticked mod needs is not asked for by name. Nothing checks the creator's own
+  values, only that every player's match them.
+- **Proof:** unit tests for the catalogue, the table builder (round trip, id, a changed file), the form,
+  the page order, both plans, the load gate and the texts; the automation's create step takes `mods=`;
+  a lane on an install with a part pack: create with it ticked, fly one of its parts for points, join
+  from a second seat, a join without it, and a load with one more gameplay mod, each asked and refused. RACE-19 and RACE-21 walk and photograph the page.
+- **As built (2026-12-24):**
+  - `RaceModCatalog` (what a folder is), `RaceModProbe` in `RaceWorld` (reads the install once per process and
+    logs one `Mods read:` line with counts and milliseconds; a file it cannot read is skipped and counted), `RaceModCheck`
+    (`Missing` and `Extra`), `RaceContentCheck.WithMods` (puts them first among the differences, so R1-20's one question or
+    refusal covers create, join, start over and load),
+    `RaceGameTable` (`Build`, `IdOf`), `RaceContentTables.AddGame` (takes a table only under the id its bytes have) and
+    `RaceGameTableFile.MakeKnown` (the save's copy, else the shared folder's, and puts the copy back).
+  - The check comes after Kerbin's, so a changed Kerbin keeps its own reason. A game that names no table is not
+    compared, as before.
+  - A relaxed creator may leave all his gameplay mods unticked: the game has the shipped table. When he ticks some and
+    not all, Create refuses with `mods-mixed <names>`, whatever his tree looks like: a node, a planet or a value that an
+    unticked mod gave a ticked mod's part would be in the table, and the comparison with the shipped one does not show it.
+  - A strict game made before this change (`race-content-1`, `allowUnscoredPlay = False`) no longer loads while a gameplay
+    mod is installed, also one that changes neither the tree nor a counted part. Its save is not touched, and it
+    loads when the mod is out of GameData. Accepted: no release has multiplayer.
+  - Patches of parts alone do not make an unknown folder a gameplay mod, because players keep small patches of
+    their own; what one changes in a counted part is found by R1-20. A patch that copies or makes a part
+    (`+PART`) does.
+  - The texts of R1-20 say "this game" where the game has a table of its own.
+  - `content.cfg` that is gone from the shared folder together with `race.cfg` is put back with it, before it
+    (`RaceSync.Heal`). One that is gone alone is not noticed; confirming the folder in Settings puts it back.
+  - **MechJeb2 while the automation is armed:** it is in every profile of the harness, so it keeps nobody out there and is
+    not on the page; `mods=MechJeb2` ticks it. In a player's game it is a gameplay mod like any other.
+  - If reading the mods fails at a load, the player is asked, also in a strict game (as R1-20 does); a strict create or
+    join is refused.
+  - A ticked mod that moves a part of an expansion the creator lacks changes it for the others only, so with them
+    that part does not score.
+  - Harness: `RaceSetup action=create mods=`; `raceSave op=single` and `op=craft`; lane RACE-29 on `stock-minimal`. No profile has a
+    part pack without Kopernicus, so MechJeb2 is the mod whose parts fly. Points and a refused join on a second
+    install are not flown (its header says why); xUnit covers the join. SITES-2, RACE-17, RACE-19 and RACE-21
+    changed. Nothing has been flown since.
+- **Depends on:** R1-15, R1-17, R1-19, R1-20. **PC:** yes.
 ### R1-29 Only a flight that is not merged yet can be loaded
 
 New 2026-12-24, on the owner's ruling of that day (question 8 below; design 0 and 7.16). R1-28 is taken by

@@ -156,6 +156,8 @@ report; headline values only here.
   RACE-25 (T-56) claims `retake`: an orbit flown after a rewind to an earlier launch takes a rival's two
   firsts. RACE-26 claims `no-retakes`: the same flight against the house rule takes neither. RACE-27
   claims `refly`: a shared flight is flown again, and the rival gets the replacement with the merge.
+  RACE-29 (R1-28) claims `gameplay-mods`: a game with ticked mods refuses an install with others and
+  counts their parts; RACE-17's and SITES-2's games have mods too.
   RACE-28 (R1-29) claims `load-rule`: F9 and the Load windows open only a save made in a flight that still
   has every merged flight of the game.
   RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the

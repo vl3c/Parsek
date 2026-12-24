@@ -253,6 +253,7 @@ namespace Parsek
                 case RaceDisclosure.DiffersInTree: return "another tech tree";
                 case RaceDisclosure.DiffersInPhysics: return "other physics settings";
                 case RaceDisclosure.DiffersInPlanets: return "other planets";
+                case RaceDisclosure.DiffersInMods: return "other gameplay mods";
                 case RaceDisclosure.DiffersInParts: return "changed part values";
                 default: return "another KSP";
             }

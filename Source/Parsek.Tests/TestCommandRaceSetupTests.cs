@@ -79,6 +79,15 @@ namespace Parsek.Tests
             Assert.Null(request.PartSets);
             Assert.Null(Parse(Args("parts", "bg"), out request));
             Assert.Equal(new[] { "breaking-ground" }, request.PartSets);
+
+            // Left out it is all there are, as the page offers it, and so is `all`.
+            Assert.Null(request.Mods);
+            Assert.Null(Parse(Args("mods", "all"), out request));
+            Assert.Null(request.Mods);
+            Assert.Null(Parse(Args("mods", "none"), out request));
+            Assert.Empty(request.Mods);
+            Assert.Null(Parse(Args("mods", "MechJeb2,UmbraSpaceIndustries/LifeSupport"), out request));
+            Assert.Equal(new[] { "MechJeb2", "UmbraSpaceIndustries/LifeSupport" }, request.Mods);
         }
 
         [Theory]
@@ -96,6 +105,8 @@ namespace Parsek.Tests
         [InlineData("unscored", "yes", "racesetup-arg-invalid unscored=yes")]
         [InlineData("parts", "", "racesetup-arg-invalid parts=")]
         [InlineData("parts", "mh,installed", "racesetup-arg-invalid parts=mh,installed")]
+        [InlineData("mods", "", "racesetup-arg-invalid mods=")]
+        [InlineData("mods", "MechJeb2,,kOS", "racesetup-arg-invalid mods=MechJeb2,,kOS")]
         [InlineData("endDate", "tomorrow", "racesetup-arg-invalid endDate=tomorrow")]
         [InlineData("as", "../x", "racesetup-arg-invalid as=../x")]
         public void Refusals(string key, string value, string expected)
@@ -204,7 +215,7 @@ namespace Parsek.Tests
                 .Select(f => f.Key + "=" + f.Value));
             Assert.Equal("action=create raceId=" + link.RaceId + " playerId=" + link.PlayerId
                 + " slot=0 sites=off partSets=making-history,restock-plus contentTable=" + (RaceContentTables.CurrentId ?? "none")
-                + " unscored=on mode=CAREER", line);
+                + " mods=0 unscored=on mode=CAREER", line);
         }
 
         [Fact]
@@ -215,9 +226,9 @@ namespace Parsek.Tests
             string line = string.Join(" ", TestCommandRaceSetup.BuildCompletePayload(plan, new List<KeyValuePair<string, string>>())
                 .Select(f => f.Key + "=" + f.Value));
             Assert.Equal("action=join raceId=" + plan.Link.RaceId + " playerId=" + plan.Link.PlayerId
-                + " slot=1 sites=off partSets=making-history,restock-plus contentTable=" + (plan.Link.ContentTableId ?? "none") + " unscored=on look=0 startedOver=false late=true"
+                + " slot=1 sites=off partSets=making-history,restock-plus contentTable=" + (plan.Link.ContentTableId ?? "none") + " mods=0 unscored=on look=0 startedOver=false late=true"
                 + " onlyUntouchedFirsts=true setsMissing=making-history modsMissing=Mech modsExtra=Kopernicus"
-                + " modsChanged=Parsek 1.0.3.0 (here 1.0.4.0)", line);
+                + " modsChanged=Parsek 1.0.3.0 (here 1.0.4.0) gameModsChanged=none", line);
         }
     }
 }

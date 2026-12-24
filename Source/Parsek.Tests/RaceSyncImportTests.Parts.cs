@@ -216,6 +216,31 @@ namespace Parsek.Tests
             Assert.Equal(payload.Opened.Distinct().Count(), payload.Opened.Count);
         }
 
+        /// <summary>A part of a mod the creator ticked is a part like any other (multiplayer R1-28).</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void APartOfTheGamesMod_IsListedByNobody(bool ticked)
+        {
+            race = WithTable();
+            if (ticked)
+            {
+                RaceContentTable table;
+                string reason;
+                Assert.True(RaceContentTable.TryParse(RaceGameTableTests.Bytes(SyntheticRaceContent.Seen(), "MechJeb2"), RaceGameTable.MaxLines, true,
+                    out table, out reason), reason);
+                race.Content = table;
+            }
+            payload = new CountedReader(race);
+            RacePlayerBuilder ana = race.Player("Ana").Fly(Ended(Ship("a1", 10, 20, "probeCore", "mumech.box"))).Share("2026-12-22T18:30:00Z");
+            Assert.Equal(ticked ? "" : "mumech.box@10", Rows(ana.Newest.Recordings.Single().Uncounted));
+            WriteShared();
+            Poll(3);
+            Assert.StartsWith("Applied 1 ", Said(Ana));
+            Assert.Empty(VerdictOf(Ana).Marks);
+            Assert.Equal(0, Accusations());
+        }
+
         /// <summary>
         /// Missions nobody would think of: chains, stages, docks and flights flown again, parts attached and taken off at any
         /// time. Whatever a file shows, its owner's game listed at that date or before.

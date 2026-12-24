@@ -70,10 +70,11 @@ namespace Parsek
         /// </summary>
         internal static bool TestToolingUsed { get; private set; }
 
-        /// <summary>The tree, the physics settings or the planets of this install are not the race's.</summary>
+        /// <summary>The tree, the physics settings, the planets or the gameplay mods of this install are not the race's.</summary>
         internal static bool ContentTreeDiffers { get; private set; }
         internal static bool ContentPhysicsDiffers { get; private set; }
         internal static bool ContentPlanetsDiffer { get; private set; }
+        internal static bool ContentModsDiffer { get; private set; }
 
         /// <summary>
         /// The counted parts whose values are not the race's, in dot form, and <c>name:variant</c> for one
@@ -128,23 +129,24 @@ namespace Parsek
         /// What the install differs in from the loaded save's race. Each call says all of it; only a change
         /// is logged. Nothing outside a race save.
         /// </summary>
-        internal static void NoteContentDiffers(bool tree, bool physics, bool planets, IEnumerable<string> changedParts)
+        internal static void NoteContentDiffers(bool tree, bool physics, bool planets, bool mods, IEnumerable<string> changedParts)
         {
             if (!Armed)
                 return;
             var changed = changedParts != null ? new HashSet<string>(changedParts, StringComparer.Ordinal) : null;
             if (changed != null && changed.Count == 0)
                 changed = null;
-            bool same = tree == ContentTreeDiffers && physics == ContentPhysicsDiffers && planets == ContentPlanetsDiffer
+            bool same = tree == ContentTreeDiffers && physics == ContentPhysicsDiffers && planets == ContentPlanetsDiffer && mods == ContentModsDiffer
                 && (changed == null ? ChangedPartNames == null : ChangedPartNames != null && changed.SetEquals(ChangedPartNames));
             if (same)
                 return;
             ContentTreeDiffers = tree;
             ContentPhysicsDiffers = physics;
             ContentPlanetsDiffer = planets;
+            ContentModsDiffer = mods;
             ChangedPartNames = changed;
             ParsekLog.Info(Tag, "Install differs from the race: tree=" + tree + " physics=" + physics
-                + " planets=" + planets + " changedParts="
+                + " planets=" + planets + " mods=" + mods + " changedParts="
                 + (changed != null ? changed.Count : 0).ToString(CultureInfo.InvariantCulture));
         }
 
@@ -242,6 +244,7 @@ namespace Parsek
             ContentTreeDiffers = false;
             ContentPhysicsDiffers = false;
             ContentPlanetsDiffer = false;
+            ContentModsDiffer = false;
             ChangedPartNames = null;
         }
 

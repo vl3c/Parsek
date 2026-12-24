@@ -1484,7 +1484,7 @@ name = "Parsek.RaceContentTables"
 reason = "the race content tables embedded in the DLL: read once, the same for every save"
 [type.fields]
 ids = "process: the ids of the embedded tables, fixed for the life of the DLL"
-loaded = "process: the tables parsed so far; one never changes"
+loaded = "process: the tables parsed so far, and those of the games with gameplay mods met since; each is held by an id that names its contents, so one never changes"
 
 [[type]]
 name = "Parsek.ContentProbe"
@@ -1493,6 +1493,13 @@ reason = "this install's tech tree and parts, which only a restart of the game c
 seen = "process: the install as read once, after the game's own loading"
 heldFor = "process: what the last answer was for (table, mode, part sets, bypass); another question replaces it"
 held = "process: that answer"
+
+[[type]]
+name = "Parsek.RaceModProbe"
+reason = "the mods of this install, which only a restart of the game changes"
+[type.fields]
+found = "process: the install as read once, after the game's own loading"
+seamArmed = "process: the automation switch, set once when the game starts"
 
 [[type]]
 name = "Parsek.ParsekRaceContentGate"

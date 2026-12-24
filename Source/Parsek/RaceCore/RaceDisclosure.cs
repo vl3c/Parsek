@@ -10,7 +10,8 @@ namespace Parsek
     internal sealed class RaceDisclosure
     {
         /// <summary>The words of <see cref="StandingGame.ContentDiffers"/>; a newer Parsek may have more.</summary>
-        internal const string DiffersInTree = "tree", DiffersInPhysics = "physics", DiffersInPlanets = "planets", DiffersInParts = "parts";
+        internal const string DiffersInTree = "tree", DiffersInPhysics = "physics", DiffersInPlanets = "planets", DiffersInMods = "mods",
+            DiffersInParts = "parts";
 
         /// <summary>The detail of a save mark that a contract's reward left, beside the three of <see cref="ToolUseDecision"/>.</summary>
         internal const string CheatedContract = "contract";
