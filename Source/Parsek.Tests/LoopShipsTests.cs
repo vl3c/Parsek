@@ -57,6 +57,23 @@ namespace Parsek.Tests
             Assert.Equal(stride, every);
         }
 
+        // The clock keeps its last answer for the other members of the unit: a setting it reads but does not
+        // compare would hand one ship another ship's time.
+        [Fact]
+        public void TheKeptClockAnswer_IsComparedByEverySettingTheClockReads()
+        {
+            string source = SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..",
+                "Source", "Parsek", "Ghost", "GhostPlaybackLogic.UnitClock.cs"));
+            int from = source.IndexOf("lastFrame = ComputeSpanLoopFrame(", StringComparison.Ordinal);
+            string read = source.Substring(from, source.IndexOf(");", from, StringComparison.Ordinal) - from);
+            from = source.IndexOf("bool SameClock(", StringComparison.Ordinal);
+            string compared = source.Substring(from, source.IndexOf(";", from, StringComparison.Ordinal) - from);
+            List<string> settings = System.Text.RegularExpressions.Regex.Matches(read, @"unit\.(\w+)")
+                .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToList();
+            Assert.True(settings.Count >= 17);
+            Assert.All(settings, s => Assert.Matches(@"a\." + s + @"\b.*b\." + s + @"\b", compared.Replace("\n", " ")));
+        }
+
         // Asked for a body more often than the recorded flight's own unit needs, it throws.
         private sealed class ThrowsLater : IBodyInfo
         {
