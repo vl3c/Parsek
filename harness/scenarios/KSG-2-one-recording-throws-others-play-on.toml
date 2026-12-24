@@ -1,0 +1,107 @@
+# =====================================================================================
+# KSG-2: ONE RECORDING WHOSE PLAYBACK THROWS DOES NOT STOP THE ONES AFTER IT.
+#
+# WHAT IT PROVES (todo PROJECT-REVIEW-2026-12-22, findings GPE2-5 and PAT-6, fixed 2026-12-22).
+# The flight view and the Space Center replay the committed recordings in one loop per frame.
+#   BEFORE: a recording that threw ended the loop, so every recording after it lost its ghost and
+#           the real vessel owed at its end, on every frame.
+#   FIXED:  the loop catches the throw, hides that recording's ghost, logs one warning and leaves
+#           it out for 10 s of real time (`PlaybackEntryFailurePause`); the others play on.
+#
+# THE TRIGGER. No committed recording throws by itself, so the in-game category
+# `OneFailingRecording` (one cell per scene) names one to the fault injector
+# `PlaybackEntryFailurePause.ThrowForRecordingIdForTesting`, which is null at any other time, and
+# clears it in a finally. In a boot's tally the cell of the other scene counts as skipped.
+#
+# HOST: RSC-4's, `gloops-airshow` (a pod on the Launch Pad, UT 21.16) and the `spawn-control-loop`
+# preset: two landed probes 130 and 150 m away, UT 22.2 to 82.2, looped every 20 s. #0 "Spawn
+# Control Loop" is cut to 15 s, so its ghost is there at UT 62 to 77 and 82 to 97; #1 "Spawn
+# Control Overlap" is not cut. Both owe a real vessel at UT 82.2.
+#
+# THE FLIGHT: a save at the start, 5x to UT 60, the flight cell; that save loaded into the
+# Space Center as from the main menu (`playerLoad`, so nothing of the flight stays in memory), 5x to
+# UT 60, the Space Center cell. Each cell: both ghosts on screen, #0 throws, 20 s with #1's ghost
+# kept until its real vessel stands, then #0 stops throwing and plays again.
+#
+# READ FROM THE CODE, NOT FLOWN: every token; the xUnit test
+# `OneFailingRecordingPlaybackTests.TheLaneReadsTheProductsLines` holds the lines to the patterns.
+# GUESSED: that at the Space Center the real vessel comes at UT 82.2 as it does in flight (RSC-4
+# flew the flight half), and that each batch starts within 15 s of UT 60, in #0's lap.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) RSC-4's host and preset; its own flight cannot carry
+# this, the throw would spoil its readings; (2) explicit-UT waits; (3) the 20 s to the owed vessel;
+# (4)(5) no flight; (6) retry none; (7) count exact; (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =====================================================================================
+schema = 1
+id = "KSG-2-one-recording-throws-others-play-on"
+tier = "operator"
+description = "KSG-2 (todo PROJECT-REVIEW-2026-12-22, GPE2-5): two looped probes by the Launch Pad; an in-game test makes the first one's playback throw, in flight and at the Space Center. Its ghost is hidden and it is logged once and paused; the second keeps its ghost and gets its real vessel at its end; the first plays again once it stops throwing."
+instanceProfile = "stock-minimal"
+tags = ["KSG-2", "ghost-playback", "one-failing-recording", "ksc-scene", "loop-playback", "ingame-batch",
+        "injected-recordings", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "spawn-control-loop"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The Space Center's world: saved before any recording's end.
+  { cmd = "SaveGame",    args = { name = "ksg2-start" },                          expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "60", maxRate = "5" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ksg2-flight" },                        expect = "OK" },
+  { cmd = "RunTests",    args = { category = "OneFailingRecording" },             expect = "OK", budget = 240 },
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "ksg2-start", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",    args = { ut = "60", maxRate = "5" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ksg2-spacecenter" },                   expect = "OK" },
+  { cmd = "RunTests",    args = { category = "OneFailingRecording" },             expect = "OK", budget = 240 },
+  { cmd = "MissionMark", args = { label = "ksg2-end" },                           expect = "OK" },
+  { cmd = "FlushAndQuit",                                                         expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched twice in one boot, in FLIGHT and at SPACECENTER; one pattern requires both batch lines in order and each scene's own summary line is required"
+required = [
+  # The one warning, per scene.
+  "(?s)MISSIONMARK label=ksg2-flight .*?\\[WARN\\]\\[Engine\\] Playback of one recording threw, contained: scene=flight #0 id=rsc-loop-0001 vessel='Spawn Control Loop' InvalidOperationException: in-game test: this recording's playback throws failures=1 cleanup=ghost-hidden - paused 10s real time or until the committed list changes, the other recordings go on.*?MISSIONMARK label=ksg2-spacecenter ",
+  "(?s)MISSIONMARK label=ksg2-spacecenter .*?\\[WARN\\]\\[KSCGhost\\] Playback of one recording threw, contained: scene=space-center #0 id=rsc-loop-0001 vessel='Spawn Control Loop' InvalidOperationException: in-game test: this recording's playback throws failures=1 cleanup=ghosts-hidden=[1-9][0-9]* - paused 10s real time or until the committed list changes, the other recordings go on",
+  # The other recording kept its ghost and got its real vessel; the failed one plays again.
+  "OneFailingRecording summary: scene=flight failing=#0 'Spawn Control Loop' later=#1 'Spawn Control Overlap' failuresLogged=[1-9][0-9]* otherFailures=0 frames=[1-9][0-9]* laterShown=[1-9][0-9]* failingShown=0 laterVesselPid=[1-9][0-9]* worksAgain=True shownAgain=True",
+  "OneFailingRecording summary: scene=space-center failing=#0 'Spawn Control Loop' later=#1 'Spawn Control Overlap' failuresLogged=[1-9][0-9]* otherFailures=0 frames=[1-9][0-9]* laterShown=[1-9][0-9]* failingShown=0 laterVesselPid=[1-9][0-9]* worksAgain=True shownAgain=True",
+  "\\[Engine\\] Playback of a recording works again after it threw: #0 id=rsc-loop-0001 ",
+  "\\[KSCGhost\\] Space Center playback of a recording works again after it threw: #0 id=rsc-loop-0001 ",
+  # Each batch runs its own scene's cell; the other scene's counts as skipped.
+  "(?s)BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=OneFailingRecording scene=FLIGHT.*?BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=OneFailingRecording scene=SPACECENTER",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The second recording never throws.
+  "Playback of one recording threw, contained: scene=\\S+ #1 ",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

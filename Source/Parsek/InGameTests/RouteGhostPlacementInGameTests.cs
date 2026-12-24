@@ -153,7 +153,7 @@ namespace Parsek.InGameTests
                     c.NotLive++;
                     continue;
                 }
-                GhostPlaybackLogic.LoopUnit unit = unitOpt.Value;
+                GhostPlaybackLogic.LoopUnit unit = unitOpt.Value.At(ut);
                 if (unit.IsReaim || unit.HasDescentTrigger || GhostPlaybackLogic.UnitMemberOverlaps(unit))
                 {
                     c.Unsupported++;

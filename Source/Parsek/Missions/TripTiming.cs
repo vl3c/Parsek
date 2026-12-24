@@ -13,15 +13,16 @@ namespace Parsek
         internal const string Tag = "Mission";
         private const double LogSeconds = 60.0;
 
-        /// <summary>True when the stations of <paramref name="mission"/>'s trip time its launches:
-        /// a supply route's backing mission. A looped mission is timed without them. Pure.</summary>
-        internal static bool UsesTripStations(Mission mission)
+        /// <summary>True when <paramref name="mission"/> brings a trip of its own beside the one read: a
+        /// supply route's backing mission. Pure.</summary>
+        internal static bool KnowsItsStations(Mission mission)
         {
             return mission != null && StationLoopCancel.IsRouteBackingMissionId(mission.Id);
         }
 
         /// <summary>
-        /// The trip whose stations time the launches of <paramref name="mission"/>, null for none:
+        /// The trip whose stations time the launches of a supply route's <paramref name="mission"/>, null
+        /// for none (a loop's: <see cref="MissionLoopUnitBuilder.LoopTripOf"/>):
         /// <paramref name="read"/>, or the known trip when the recording could not be read
         /// (<see cref="MissionTrip.Problem"/>) or does not show the route's own start, destination or next
         /// station (<see cref="MissionTrip.OtherVisitThan"/>): a route goes where it delivers, and a
@@ -30,7 +31,7 @@ namespace Parsek
         /// </summary>
         internal static MissionTrip Deciding(Mission mission, MissionTrip read)
         {
-            if (!UsesTripStations(mission))
+            if (!KnowsItsStations(mission))
                 return null;
             return IsReadable(read) && read.OtherVisitThan(mission.KnownTrip, mission.RouteNextDockUT) == null
                 ? read.WithIdentitiesOf(mission.KnownTrip) : mission.KnownTrip;
@@ -79,7 +80,7 @@ namespace Parsek
         {
             verdict = null;
             string line = $"Mission trip: mission='{mission.Name}' tree={mission.TreeId} " + (read?.ToString() ?? "none");
-            if (!UsesTripStations(mission))
+            if (!KnowsItsStations(mission))
                 return line;
             verdict = VerdictOf(mission, read);
             return line + " route=" + verdict;

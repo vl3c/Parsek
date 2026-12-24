@@ -518,11 +518,14 @@ namespace Parsek
                 return false;
             }
 
-            var visited = new HashSet<string>(StringComparer.Ordinal);
+            // Runs per debris ghost per frame, so the cycle guard counts hops instead of
+            // allocating a visited set: a walk longer than the tree repeats a recording, and a
+            // repeated one answers as it did before (no loop anchor).
+            int hopsLeft = tree.Recordings.Count;
             string anchorRecordingId = traj.ParentAnchorRecordingId;
             while (!string.IsNullOrWhiteSpace(anchorRecordingId))
             {
-                if (!visited.Add(anchorRecordingId))
+                if (hopsLeft-- <= 0)
                     return false;
                 if (!tree.Recordings.TryGetValue(anchorRecordingId, out Recording anchor)
                     || anchor == null)
@@ -561,20 +564,9 @@ namespace Parsek
                         || section.anchorVesselId == 0u;
                     if (!sectionPidValid)
                     {
-                        string capturedAnchorId = anchorRecordingId;
-                        int capturedSectionIndex = sectionIndex;
-                        TrackSection capturedSection = section;
-                        Recording capturedAnchor = anchor;
-                        ParsekLog.VerboseRateLimited("LoopAnchor",
-                            "loop-anchor-pid-mismatch:" + traj.RecordingId,
-                            () => "ShouldUseLoopAnchoredDebrisChain rejecting: mid-loop section pid mismatch"
-                                + " recordingId=" + traj.RecordingId
-                                + " anchorRecordingId=" + capturedAnchorId
-                                + " declaredLoopPid=" + capturedAnchor.LoopAnchorVesselId.ToString(CultureInfo.InvariantCulture)
-                                + " sectionPid=" + capturedSection.anchorVesselId.ToString(CultureInfo.InvariantCulture)
-                                + " sectionIndex=" + capturedSectionIndex.ToString(CultureInfo.InvariantCulture)
-                                + " ut=" + playbackUT.ToString("R", CultureInfo.InvariantCulture)
-                                + "; body-fixed primary fallback");
+                        LogLoopAnchorPidMismatch(
+                            traj.RecordingId, anchorRecordingId, anchor.LoopAnchorVesselId,
+                            section.anchorVesselId, sectionIndex, playbackUT);
                     }
                     return sectionPidValid;
                 }
@@ -585,6 +577,28 @@ namespace Parsek
             }
 
             return false;
+        }
+
+        // Its own method: a lambda in the per-frame walk above would allocate its captures on
+        // every call, logged or not.
+        private static void LogLoopAnchorPidMismatch(
+            string recordingId,
+            string anchorRecordingId,
+            uint declaredLoopPid,
+            uint sectionPid,
+            int sectionIndex,
+            double playbackUT)
+        {
+            ParsekLog.VerboseRateLimited("LoopAnchor",
+                "loop-anchor-pid-mismatch:" + recordingId,
+                () => "ShouldUseLoopAnchoredDebrisChain rejecting: mid-loop section pid mismatch"
+                    + " recordingId=" + recordingId
+                    + " anchorRecordingId=" + anchorRecordingId
+                    + " declaredLoopPid=" + declaredLoopPid.ToString(CultureInfo.InvariantCulture)
+                    + " sectionPid=" + sectionPid.ToString(CultureInfo.InvariantCulture)
+                    + " sectionIndex=" + sectionIndex.ToString(CultureInfo.InvariantCulture)
+                    + " ut=" + playbackUT.ToString("R", CultureInfo.InvariantCulture)
+                    + "; body-fixed primary fallback");
         }
 
         private static bool TryFindPlaybackRecordingTree(

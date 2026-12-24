@@ -235,7 +235,7 @@ line and then the seam's `[TestCommands] recv id=` receipt, or any seam response
 and kills the process tree when the log has not grown for 90 s
 (`hlib.BOOT_STALL_NO_GROWTH_SECONDS`) or MAINMENU has not appeared within 240 s
 (`hlib.BOOT_MAINMENU_DEADLINE_SECONDS`; 600 s on `modded-bluedog`, whose 2.6 GB of
-textures are not measured yet, `BOOT_MAINMENU_DEADLINE_BY_PROFILE`). Between MAINMENU and the receipt only the
+textures are not measured yet, and on `stock-nofixes`, which boots without the fast loader; `BOOT_MAINMENU_DEADLINE_BY_PROFILE`). Between MAINMENU and the receipt only the
 90 s no-growth rule applies (rule `no-seam-receipt`): VB-1 `2026-10-09_0755` went
 silent 0.5 s after MAINMENU, the seam never received LoadGame, and the run waited
 out 660 s as a non-retried KILLED. The attempt is `INVALID(boot-hang)`, an
@@ -1786,7 +1786,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-b9aero 50360, modded-stations 50380; copy k uses
+modded-procedural 50320, modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2118,7 +2118,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
   PP-50 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp, operator
   lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
-  packs, operator lanes PP-62 to PP-65 only); inside that, spec file order. A test pins that every
+  packs, operator lanes PP-62 to PP-65 only), then `stock-nofixes` (stock-minimal without
+  KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -3343,8 +3344,9 @@ in either list is a preset by its name alone: no table here, in `hlib` or in `in
 
 - What the save gets: the tree, its sidecars and its mission entry (loop off), written by the product; the clock 100 s
   past the flight's end; and each station the flight docks at as a live vessel, `Forged Station A` (pid 2710512000) and
-  `B` (2710513000), with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A station
-  at a body of the planet pack is refused (`ForgedSave`).
+  `B` (2710513000), with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A save
+  names a station's body by its number in the running game, for the Outer Planets Mod `OuterPlanetsTable.GameNumber`; a
+  lane with a station at a body of the mod needs that body's `index=` pinned in FFL-4.
 - Ids are made from the flight's own definition, so a spec names its tree outright: `tree = "<id>"`. `ForgedSaveTests`
   prints the right one when a changed definition moves it, and reads every injected save back.
 - The tree reads sealed: `RouteCommand action=create` needs no `SealSlot`.
