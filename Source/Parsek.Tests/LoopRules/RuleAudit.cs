@@ -566,6 +566,8 @@ namespace Parsek.Tests.LoopRules
             {
                 double reached = line[0].From;
                 double waitFrom = double.NaN;
+                // The ship may be hidden straight after it stood still.
+                Shown stood = default;
                 for (int n = 0; n < track.Count; n++)
                 {
                     Shown s = track[n];
@@ -582,9 +584,11 @@ namespace Parsek.Tests.LoopRules
                     bool still = n > 0 && track[n - 1].Any && Math.Abs(s.ReplayUT - track[n - 1].ReplayUT) < 1e-6;
                     if (still && double.IsNaN(waitFrom))
                         waitFrom = track[n - 1].Live;
-                    if (!still && !double.IsNaN(waitFrom))
+                    if (still)
+                        stood = s;
+                    else if (!double.IsNaN(waitFrom))
                     {
-                        AddWait(events, launch, waitFrom, track[n - 1]);
+                        AddWait(events, launch, waitFrom, stood);
                         waitFrom = double.NaN;
                     }
                 }
