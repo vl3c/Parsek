@@ -16,7 +16,8 @@ namespace Parsek.Tests.LoopRules
     ///
     /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
     /// its clock is set past the flight's end; and every station the flight docks with stands in FLIGHTSTATE with the pid,
-    /// the launch guid, the root part and the orbit the flight has it on. The host's own vessels stay.</para>
+    /// the launch guid, the root part and the orbit the flight has it on. A base stands LANDED at the flight's own place, whose
+    /// height is not the ground's: do not load it (keep the focus elsewhere). The host's own vessels stay.</para>
     /// </summary>
     internal static class ForgedSave
     {
@@ -136,11 +137,20 @@ namespace Parsek.Tests.LoopRules
         {
             ConfigNode v = FixtureCorpus.LoadTextNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), StationDonorSave, "persistent.sfs"))
                 .GetNode("GAME").GetNode("FLIGHTSTATE").GetNodes("VESSEL").Single(n => n.GetValue("name") == StationDonor);
-            if (s.OnGround) throw new NotSupportedException("a base in a save: a forged landing knows no terrain height for it to stand at");
-            OrbitSegment o = s.Conic.ToSegment(s.Body, ut, ut);
+            // The orbit the game writes for a craft at rest on the ground has e = 1 and no size.
+            OrbitSegment o = s.OnGround ? new OrbitSegment { eccentricity = 1.0, epoch = ut } : s.Conic.ToSegment(s.Body, ut, ut);
+            if (s.OnGround)
+            {
+                v.SetValue("sit", "LANDED");
+                v.SetValue("landed", "True");
+                v.SetValue("landedAt", s.Body);
+                v.SetValue("lat", s.Lat.ToString("R", IC));
+                v.SetValue("lon", s.Lon.ToString("R", IC));
+                v.SetValue("alt", s.Alt.ToString("R", IC));
+            }
             v.SetValue("pid", s.LaunchGuid);
             v.SetValue("persistentId", s.Pid.ToString(IC));
-            v.SetValue("name", "Forged Station " + s.Name);
+            v.SetValue("name", s.OnGround ? "Forged " + s.Name : "Forged Station " + s.Name);
             v.SetValue("lct", ut.ToString("R", IC));
             v.SetValue("lastUT", ut.ToString("R", IC));
             v.SetValue("ref", (s.Pid + 1u).ToString(IC));
