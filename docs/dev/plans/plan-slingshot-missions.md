@@ -78,8 +78,12 @@ the real one while it is on its orbit and else goes on with a ghost of it, a rou
   station; one on a tilted orbit it would miss. The whole piece is then turned about the normal of the station's orbit
   (`TourPiece.Axis`): the station stands `psi` further round its own orbit at `t = tRecorded + psi / 360 * lap`, laps free. What this
   tips the way in and out by is a corner at the edges, counted like any other.
-- **Docking and undocking are two ties of one station**, so the time between them is as recorded and a stay is chosen only before
-  or after it. A base on the ground needs no tie of its own: the ground of the landing holds it.
+- **Every dock and every undock is a tie of its own**, so nothing between two of them is played shorter: the laps a ship flies between
+  two docks with one station stay as recorded. Laps the ship flies docked are the station's own and bring it back to where the
+  ship leaves it, so a wait at a station for the way home is a stay like any other (`TourPlan.StayIn`, `BetweenDocks`,
+  `DockedWith`). A base on the ground needs no tie of its own: the ground of the landing holds it.
+- **A route that goes on to a second station** holds while either is off its orbit and is timed anew when either is pushed
+  (`HoldByEveryDock`, `StationLockMemo.RememberDocks`): the route's own readings are of its destination alone.
 - **The last stretch** before each dock and the first after an undock are drawn against the live station
   (`ApproachesOfTheTour`, `GuideOntoTheStation`), as in every other loop.
 - **A station that is pushed** changes the launches after the run under way, never that run: launches that have left are kept by
@@ -225,7 +229,7 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
 7. A moon of the first planet passed on the way out (`TourPlanTests.AMoonAtHome_IsMetOutOfItsLowOrbit`,
    `TourReplayTests.PastTheMun_EveryWindowHasALaunchThatMeetsIt`).
 
-8. Docks, for loops and routes (`TourDockTests`, `ForgedMatrixTests`), lane `FFL-91`.
+8. Docks, for loops and routes (`TourDockTests`, `ForgedMatrixTests`), lanes `FFL-91` to `FFL-93`.
 
 After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); the docks left out in "Docks".
 

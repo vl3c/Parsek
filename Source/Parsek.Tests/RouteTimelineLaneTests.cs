@@ -292,8 +292,8 @@ namespace Parsek.Tests
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", false)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", true)]
-        [InlineData("FFL-92-kerbin-duna-station-and-back-route.toml", false)]
-        [InlineData("FFL-92-kerbin-duna-station-and-back-route.toml", true)]
+        [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", false)]
+        [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
@@ -330,7 +330,7 @@ namespace Parsek.Tests
             foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* FIRED full cycle [^\n]*\n"))
                 if (!forbidden.Any(p => Regex.IsMatch(all + fired.Value, p))) missing.Add("a second one passes: " + fired.Value);
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
-                "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write"))));
+                "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write| tour=|launch worked out|\\[StationApproach\\]|station approach plan|not timed past"))));
         }
 
         // catches: a press of "every N loops" on a running route paying its last run again, with no ship at the station

@@ -236,6 +236,10 @@ namespace Parsek.Tests
                     case "RouteCommand":
                         Command(Arg("action"), Arg("name") ?? Arg("route"), Arg("partner"), Arg("cadence"));
                         break;
+                    case "TimeJump":
+                        Now = double.Parse(Arg("ut"), IC);
+                        To(Now + 1.0, 1.0);
+                        break;
                     case "WarpToUT":
                         To(double.Parse(Arg("ut"), IC), double.Parse(Arg("maxRate"), IC));
                         break;
