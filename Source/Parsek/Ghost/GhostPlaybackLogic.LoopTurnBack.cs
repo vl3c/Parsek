@@ -300,6 +300,7 @@ namespace Parsek
                 return cached;
             LoopTurnBackBodies built = BuildLoopTurnBackBodies(scratch, trajectories);
             built.TurnsWithGround = UnitTurnsWithGround(index, trajectories, units);
+            built.ConicsTurnFromUT = UnitConicsTurnFromUT(index, trajectories, units);
             int[] members = scratch.ToArray();
             // Stored before the anchors resolve, so an anchor whose own set names this one back
             // (two vessels recorded relative to each other) reads it instead of recursing.
@@ -319,6 +320,16 @@ namespace Parsek
             return units != null
                 && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
                 && unit.RelaunchSchedule != null && unit.RelaunchSchedule.TurnsWithGround;
+        }
+
+        /// <summary><see cref="LoopTurnBackBodies.ConicsTurnFromUT"/> of <paramref name="index"/>, or of the
+        /// member it rides as loop-synced debris. Pure.</summary>
+        internal static double? UnitConicsTurnFromUT(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            int member = ResolveKnobClockIndex(index, trajectories, units);
+            return units != null && units.TryGetUnitForMember(member, out LoopUnit unit)
+                ? unit.RelaunchSchedule?.Landing?.ConicsTurnFromUT(member) : null;
         }
 
         /// <summary>

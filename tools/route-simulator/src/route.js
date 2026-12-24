@@ -989,6 +989,9 @@ function runsOld(R, N = 12) {
         sh += ex;
       } else if (l === at) lab(r, ex, X.g ? lap : l.c.Tt);
       if (l === cl) lab(r, co, l.c.Tt);
+      // down to the launch body after changed laps: round its last orbit until its place is under it again, less than a lap
+      const down = X.g && tl && l !== tl && l.kind == "same" && !l.X.g && l.Y.g && l.Y.b == X.b && !!ex;
+      if (down) lab(r, mod(ex / X.o.T, 1) / (1 / l.c.Tt - 1 / X.o.T), l.c.Tt);
       r.E = l.kind == "cross" ? l.E0 + sh : l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn);
       if (l === F && hold > 1) {
         r.nb = hl || 1;
@@ -1003,7 +1006,7 @@ function runsOld(R, N = 12) {
       const aim = l === F && hold > 1 && !(l.c.m2 && !l.Y.g);
       r.miss = lost(l, F, sh)
         ? 1e9
-        : l.kind == "hop" || aim
+        : l.kind == "hop" || aim || down
           ? 0
           : r.off > (l.Y.g ? 5.01 : 3.01)
             ? ((Math.abs(e) * TAU) / T) * (l.Y.g ? O[l.Y.b].R * Math.cos(l.Y.lat * RAD) : l.Y.o.r)

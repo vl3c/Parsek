@@ -1,0 +1,444 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Xunit;
+using Xunit.Abstractions;
+using D = Parsek.Tests.StationLadderDirectCoastTests;
+using MemberWindow = Parsek.GhostPlaybackLogic.LoopUnit.MemberWindow;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// A landing after laps a launch added or left out (todo LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING): pad,
+    /// parking laps, a dock, a last orbit, a landing. Every distance is this file's own sum from the live
+    /// time, the recorded instant and the planet's day, never the product's.
+    /// </summary>
+    [Collection("Sequential")]
+    public class LandingAfterLapsTests : IDisposable
+    {
+        private const double Day = 21549.425, Mu = StationMeetingPointTests.KerbinMu, Radius = 600000.0;
+        private const double RunStart = 500.0, DockUT = 13000.0, UndockUT = 13500.0,
+            LastEnd = 17000.0, TouchdownUT = 17900.0, End = 18000.0;
+        private const double ParkSma = 700000.0, StationSma = 720000.0;
+        private static readonly double Lap = D.LapOf(ParkSma);
+        private static readonly double RunEnd = RunStart + 4.3 * Lap;
+
+        private readonly ITestOutputHelper output;
+        private readonly List<string> logLines = new List<string>();
+
+        public LandingAfterLapsTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            MissionPeriodicity.SuppressLogging = false;
+        }
+
+        public void Dispose()
+        {
+            OptimizerRepeatPassSweepTests.Reset();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        private sealed class Bodies : IBodyInfo, IBodyOrbitLimitsSource
+        {
+            private readonly OrbitArrivalTurnFixtureTests.RotatingStockBodies stock =
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
+            public double RotationPeriod(string b) => b == "Kerbin" ? Day : stock.RotationPeriod(b);
+            public double OrbitPeriod(string b) => stock.OrbitPeriod(b);
+            public string ReferenceBodyName(string b) => stock.ReferenceBodyName(b);
+            public double SoiRadius(string b) => stock.SoiRadius(b);
+            public double OrbitalVelocity(string b) => stock.OrbitalVelocity(b);
+            public double GravParameter(string b) => b == "Kerbin" ? Mu : stock.GravParameter(b);
+            public double Radius(string b) => stock.Radius(b);
+            public bool TryGetVesselOrbit(uint pid, string guid, out double period, out string body)
+            {
+                period = double.NaN;
+                body = null;
+                return false;
+            }
+            public bool TryGetOrbitLimits(string b, out BodyOrbitLimits limits)
+            {
+                limits = D.Kerbin();
+                return b == "Kerbin";
+            }
+        }
+
+        // ------------------------------------------------------------------ the flight
+
+        private static OrbitSegment Orbit(double start, double end, double sma = ParkSma, double inclination = 0.0)
+            => new OrbitSegment
+            {
+                startUT = start, endUT = end, bodyName = "Kerbin", semiMajorAxis = sma, inclination = inclination,
+                longitudeOfAscendingNode = 12.0, argumentOfPeriapsis = 40.0, meanAnomalyAtEpoch = 2.9, epoch = 100.0,
+            };
+
+        private static TrajectoryPoint At(double ut, string body = "Kerbin")
+            => new TrajectoryPoint { ut = ut, bodyName = body, latitude = 1.0, longitude = 20.0 };
+
+        private static TrackSection Section(SegmentEnvironment kind, double start, double end)
+            => new TrackSection
+            {
+                startUT = start, endUT = end, environment = kind, referenceFrame = ReferenceFrame.Absolute,
+                frames = new List<TrajectoryPoint> { At(start), At(end) }, checkpoints = new List<OrbitSegment>(),
+            };
+
+        private static Recording Ship(double inclination = 0.0, bool lands = true)
+        {
+            var ship = new Recording { RecordingId = "ship", VesselName = "ship", VesselPersistentId = 5u };
+            ship.TrackSections.Add(Section(SegmentEnvironment.Atmospheric, 0.0, 400.0));
+            ship.OrbitSegments.Add(Orbit(RunStart, RunEnd, inclination: inclination));
+            ship.OrbitSegments.Add(Orbit(UndockUT + 50.0, LastEnd, inclination: inclination));
+            if (lands)
+            {
+                ship.TrackSections.Add(Section(SegmentEnvironment.Atmospheric, LastEnd + 400.0, TouchdownUT));
+                ship.TrackSections.Add(Section(SegmentEnvironment.SurfaceStationary, TouchdownUT, End));
+                ship.TerminalStateValue = TerminalState.Landed;
+            }
+            foreach (TrackSection s in ship.TrackSections)
+                ship.Points.AddRange(s.frames);
+            ship.ExplicitStartUT = 0.0;
+            ship.ExplicitEndUT = End;
+            return ship;
+        }
+
+        private static PhasingKnobInput Run(params GhostPlaybackLogic.LoopCut[] leftOut) => new PhasingKnobInput
+        {
+            RunStartUT = RunStart, RunEndUT = RunEnd, PeriodSeconds = Lap, RecordedRevs = 4,
+            StaticCuts = leftOut, SpanSeconds = End, BodyName = "Kerbin",
+        };
+
+        private static ConstraintExtraction Extraction(double timedTo = DockUT) => new ConstraintExtraction
+        {
+            Support = Support.Supported, LaunchBodyName = "Kerbin", UT0 = 0.0,
+            Constraints = new List<PhaseConstraint>
+            {
+                new PhaseConstraint
+                {
+                    Kind = ConstraintKind.Rotation, BodyName = "Kerbin", PeriodSeconds = Day, PhaseOffsetSeconds = 0.0,
+                },
+                new PhaseConstraint
+                {
+                    Kind = ConstraintKind.VesselOrbital, BodyName = "Kerbin", PeriodSeconds = D.LapOf(StationSma),
+                    PhaseOffsetSeconds = timedTo, AnchorVesselPid = 42,
+                },
+            },
+        };
+
+        private static PhasingKnobInput Keep(
+            List<Recording> committed, PhasingKnobInput run, ConstraintExtraction extraction,
+            Dictionary<int, MemberWindow> windows = null)
+            => MissionLoopUnitBuilder.KeepLandingInPlace(
+                run, new Mission("m", "t", "laps"), new RecordingTree { Id = "t" }, extraction, default(StationLockResult),
+                windows ?? Enumerable.Range(0, committed.Count).ToDictionary(
+                    i => i, i => new MemberWindow(committed[i].StartUT, committed[i].EndUT)),
+                committed, new Bodies());
+
+        private static MissionRelaunchSchedule Schedule(ConstraintExtraction x, PhasingKnobInput run)
+        {
+            Assert.True(MissionPeriodicity.TryBuildRelaunchSchedule(
+                x.Constraints, x.Support, x.UT0, 0.0, new Bodies(), out MissionRelaunchSchedule schedule, 0.0,
+                x.LaunchBodyName, TransitedBodyRotationMode.Tight, run));
+            return schedule;
+        }
+
+        private static GhostPlaybackLogic.LoopUnitSet Set(MissionRelaunchSchedule schedule, int members, double first)
+        {
+            int[] all = Enumerable.Range(0, members).ToArray();
+            return new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit>
+                {
+                    [0] = new GhostPlaybackLogic.LoopUnit(0, all, 0.0, End, End, first, End, null, schedule, null, null),
+                },
+                all.ToDictionary(i => i, i => 0));
+        }
+
+        // What the scenes read at a live time.
+        private struct Drawn
+        {
+            public double LoopUT, Lead, Shift;
+        }
+
+        private static Drawn Read(GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed, int member, double live)
+        {
+            Assert.True(units.TryGetUnitForMember(member, out GhostPlaybackLogic.LoopUnit unit));
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double loopUT, out _));
+            return new Drawn
+            {
+                LoopUT = loopUT,
+                Lead = GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(member, live, loopUT, units, committed[member]),
+                Shift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(member, live, loopUT, units),
+            };
+        }
+
+        private static double LaunchUT(MissionRelaunchSchedule s, long k)
+        {
+            Assert.True(s.TryGetLaunchUT(k, out double ut));
+            return ut;
+        }
+
+        // The live time of a launch at which its clock reads a recorded instant after every wait.
+        private static double LiveAtEnd(MissionRelaunchSchedule s, long k, double ut)
+        {
+            Assert.True(s.TryGetLaunchTiming(k, out LaunchTimingEntry t));
+            return LaunchUT(s, k) + t.EffectiveSpanSeconds - (End - ut);
+        }
+
+        private static double GroundMeters(double seconds)
+            => Math.Abs(2.0 * Math.PI * Radius * Math.Cos(Math.PI / 180.0) * seconds / Day);
+
+        // ------------------------------------------------------------------ the defect and its fix
+
+        // catches: a landing drawn as far from its place as the planet turned in the changed laps.
+        [Fact]
+        public void TheLandingIsDrawnWhereItWasRecorded_WhateverLapsTheLaunchChanged()
+        {
+            var committed = new List<Recording> { Ship() };
+            ConstraintExtraction x = Extraction();
+            MissionRelaunchSchedule before = Schedule(x, Run()), after = Schedule(x, Keep(committed, Run(), x));
+            GhostPlaybackLogic.LoopUnitSet old = Set(before, 1, before.FirstLaunchUT), now = Set(after, 1, after.FirstLaunchUT);
+            double worstOld = 0.0;
+            var laps = new HashSet<long>();
+            for (long k = 0; k < 12; k++)
+            {
+                Drawn o = Read(old, committed, 0, LiveAtEnd(before, k, TouchdownUT));
+                worstOld = Math.Max(worstOld, GroundMeters(o.Shift));
+
+                double live = LiveAtEnd(after, k, TouchdownUT);
+                Drawn n = Read(now, committed, 0, live);
+                after.TryGetLaunchTiming(k, out LaunchTimingEntry t);
+                laps.Add(t.KeptRevs - 4);
+                output.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                    "launch {0}: laps {1:+0;-0;0} before: {2:F0} m beside; now laps {3:+0;-0;0} wait {4:F1} s, {5:F3} m",
+                    k, Math.Round(o.Shift / Lap), GroundMeters(o.Shift), t.KeptRevs - 4,
+                    after.Landing.WaitSeconds(t.KeptRevs - 4), GroundMeters(n.Shift)));
+                Assert.Equal(TouchdownUT, n.LoopUT, 3);
+                Assert.True(GroundMeters(n.Shift) < 0.01);
+                Assert.Equal(0.0, n.Lead);
+                Assert.InRange(after.Landing.WaitSeconds(t.KeptRevs - 4), 0.0, 1.2 * Lap);
+                if (k > 0)
+                    Assert.True(LaunchUT(after, k) >= LaunchUT(after, k - 1)
+                        + (after.TryGetLaunchTiming(k - 1, out LaunchTimingEntry p) ? p.EffectiveSpanSeconds : 0.0) - 1e-3);
+            }
+            Assert.True(laps.Count > 1, "the launches change their laps");
+            Assert.True(worstOld > 100000.0, "worst before: " + worstOld.ToString("F0", CultureInfo.InvariantCulture));
+            Assert.Contains(logLines, l => l.Contains("[Mission]") && l.Contains("landing after its laps: [landingWait=[at="));
+        }
+
+        // catches: a wait that ends with the ship anywhere but over the place its way down begins, the
+        // dock's own laps shift lost by it, and orbits after it left where the recording had them.
+        [Fact]
+        public void TheShipIsOverTheStartOfItsWayDown_WhenTheWaitEnds()
+        {
+            var committed = new List<Recording> { Ship() };
+            ConstraintExtraction x = Extraction();
+            MissionRelaunchSchedule s = Schedule(x, Keep(committed, Run(), x));
+            GhostPlaybackLogic.LoopUnitSet units = Set(s, 1, s.FirstLaunchUT);
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                committed[0].OrbitSegments[1], Mu, out TwoBodyOrbit orbit));
+            int waited = 0;
+            for (long k = 0; k < 12; k++)
+            {
+                s.TryGetLaunchTiming(k, out LaunchTimingEntry t);
+                double wait = s.Landing.WaitSeconds(t.KeptRevs - 4), hold = s.Landing.Wait.HoldUT;
+                Drawn dock = Read(units, committed, 0, LiveAtEnd(s, k, DockUT) - wait);
+                Assert.Equal((t.KeptRevs - 4) * Lap, dock.Shift, 3);
+                if (!(wait > 10.0))
+                    continue;
+                waited++;
+                double live = LiveAtEnd(s, k, hold) - 5.0;
+                Drawn d = Read(units, committed, 0, live);
+                Assert.Equal(hold, d.LoopUT, 3);
+                Assert.Equal(wait - 5.0, d.Lead, 3);
+                orbit.GetStateAtUT(hold + wait, out Vector3d ship, out _);
+                orbit.GetStateAtUT(hold, out Vector3d start, out _);
+                double turned = 2.0 * Math.PI * ((live + 5.0 - hold) / Day);
+                var place = new Vector3d(
+                    Math.Cos(turned) * start.x - Math.Sin(turned) * start.y,
+                    Math.Sin(turned) * start.x + Math.Cos(turned) * start.y, start.z);
+                Assert.True((ship - place).magnitude < 0.02 * ParkSma,
+                    "launch " + k + ": " + (ship - place).magnitude.ToString("F0", CultureInfo.InvariantCulture) + " m");
+                Drawn later = Read(units, committed, 0, LiveAtEnd(s, k, LastEnd + 100.0));
+                Assert.Equal(0.0, later.Shift, 3);
+            }
+            Assert.True(waited > 0);
+            Assert.True(GhostPlaybackLogic.ResolveLoopTurnBackBodies(
+                new LoopTurnBackBodiesCache(), 0, committed.Cast<IPlaybackTrajectory>().ToList(), units)
+                .ConicsTurnFromUT > s.Landing.Wait.HoldUT);
+        }
+
+        // catches: a landing the flight makes before its laps, or none at all, given a wait.
+        [Fact]
+        public void NothingLandsAfterTheLaps_KeepsTheRun()
+        {
+            PhasingKnobInput run = Run();
+            Assert.Same(run, Keep(new List<Recording> { Ship(lands: false) }, run, Extraction()));
+            Recording hop = Ship(lands: false);
+            hop.TrackSections.Add(Section(SegmentEnvironment.SurfaceStationary, 200.0, 300.0));
+            Assert.Same(run, Keep(new List<Recording> { hop }, run, Extraction()));
+            Assert.Null(Keep(new List<Recording> { hop }, null, Extraction()));
+        }
+
+        // catches: a landing left beside its place where no wait can bring the place back.
+        [Theory]
+        [InlineData("noOrbit", "no whole orbit between the laps and the way down")]
+        [InlineData("timedAfter", "timed to something after the landing")]
+        [InlineData("otherShip", "another ship of the mission flies on beside it")]
+        [InlineData("synchronous", "keeps its place over the ground")]
+        public void NoWaitThere_EveryLaunchFliesItsRecordedLaps(string shape, string why)
+        {
+            var committed = new List<Recording> { Ship() };
+            if (shape == "noOrbit")
+                committed[0].OrbitSegments.RemoveAt(1);
+            else if (shape == "synchronous")
+                committed[0].OrbitSegments[1] = Orbit(UndockUT, LastEnd, Math.Pow(Mu * Day * Day / (4 * Math.PI * Math.PI), 1 / 3.0));
+            else if (shape == "otherShip")
+            {
+                Recording other = Ship(lands: false);
+                other.RecordingId = "other";
+                other.VesselPersistentId = 9u;
+                committed.Add(other);
+            }
+            Assert.Null(Keep(committed, Run(), Extraction(shape == "timedAfter" ? TouchdownUT : DockUT)));
+            Assert.Contains(logLines, l => l.Contains(why) && l.Contains("every launch flies its recorded laps"));
+        }
+
+        // catches: laps left out of every launch kept although they put the landing out of reach.
+        [Fact]
+        public void TiltedOrbit_TakesOnlyTheLapsThatLand_AndDropsTheOnesLeftOutOfEveryLaunch()
+        {
+            var committed = new List<Recording> { Ship(inclination: 50.0) };
+            // At the parking orbit's own height eleven laps are a day, and every number of laps would land.
+            committed[0].OrbitSegments[1] = Orbit(UndockUT + 50.0, LastEnd, 745000.0, 50.0);
+            var cut = new GhostPlaybackLogic.LoopCut { StartUT = 420.0, LengthSeconds = 60.0 };
+            PhasingKnobInput level = Keep(new List<Recording> { Ship() }, Run(cut), Extraction());
+            Assert.Single(level.StaticCuts);
+            Assert.True(level.Landing.WaitSeconds(0) > 0.0);
+
+            LandingWait last = LandingWait.TryBuild(committed[0].OrbitSegments[1], Mu, Day, out _);
+            double share = Enumerable.Range(1, 40).Select(i => 0.02 * i).First(v => !last.TryRead(-v * Day, out _, out _));
+            var far = new GhostPlaybackLogic.LoopCut { StartUT = 420.0, LengthSeconds = share * Day };
+            PhasingKnobInput tilted = Keep(committed, Run(far), Extraction());
+            Assert.Null(tilted.StaticCuts);
+            Assert.Equal(0.0, tilted.Landing.WaitSeconds(0));
+            for (long d = -3; d <= 10; d++)
+                output.WriteLine("tilted laps " + d + " wait " + tilted.Landing.WaitSeconds(d).ToString("F0", CultureInfo.InvariantCulture));
+            Assert.Contains(Enumerable.Range(-3, 14), d => !tilted.Landing.LandsWith(d));
+            MissionRelaunchSchedule s = Schedule(Extraction(), tilted);
+            for (long k = 0; k < 6; k++)
+            {
+                Assert.True(s.TryGetLaunchTiming(k, out LaunchTimingEntry t));
+                Assert.True(s.Landing.LandsWith(t.KeptRevs - 4));
+            }
+        }
+
+        // ------------------------------------------------------------------ the wait
+
+        // catches: the turn taken the wrong way for a retrograde ship, or for laps left out.
+        [Theory]
+        [InlineData(0.0, 2.0)]
+        [InlineData(0.0, -2.0)]
+        [InlineData(180.0, 2.0)]
+        [InlineData(180.0, -2.0)]
+        public void LevelOrbit_WaitsForTheFirstPass(double inclination, double laps)
+        {
+            OrbitSegment last = Orbit(UndockUT, LastEnd, inclination: inclination);
+            LandingWait w = LandingWait.TryBuild(last, Mu, Day, out string reason);
+            Assert.Null(reason);
+            Assert.True(w.TryRead(laps * Lap, out double wait, out double gap));
+            Assert.True(gap < 5.0);
+            Assert.InRange(wait, 1.0, 1.2 * Lap);
+            double ship = (inclination > 90.0 ? -1.0 : 1.0) * wait / Lap, ground = (laps * Lap + wait) / Day;
+            Assert.Equal(0.0, Math.IEEERemainder(ship - ground, 1.0), 6);
+            Assert.True(w.TryRead(0.0, out wait, out _));
+            Assert.Equal(0.0, wait);
+            Assert.True(w.TryRead(Day, out wait, out _));
+            Assert.Equal(0.0, wait);
+        }
+
+        [Fact]
+        public void TiltedOrbit_WaitsForThePlanetToTurnThePlaceBack_AtMostADay()
+        {
+            LandingWait w = LandingWait.TryBuild(Orbit(UndockUT, LastEnd, inclination: 60.0), Mu, Day, out _);
+            Assert.True(w.TryRead(-3.0 * Lap, out double wait, out double gap));
+            Assert.InRange(wait, 2.0 * Lap, LandingWait.MaxWaitSeconds);
+            Assert.True(gap <= w.MaxGapMeters);
+            Assert.False(LandingWait.TryBuild(Orbit(UndockUT, LastEnd), Mu, double.NaN, out string reason) != null);
+            Assert.Equal("the body does not turn", reason);
+        }
+
+        // ------------------------------------------------------------------ a moon
+
+        // catches: a landing on the Mun drawn turned by the laps round Kerbin, although the launch is timed
+        // so that the Mun is back where the recording had it with those laps counted.
+        [Fact]
+        public void MunLandingAfterKerbinLaps_StandsWhereItWasRecorded()
+        {
+            Recording ship = Ship(lands: false);
+            ship.OrbitSegments.RemoveAt(1);
+            const double entry = 14000.0;
+            for (int i = 0; i < 2; i++)
+            {
+                double from = i == 0 ? entry : TouchdownUT, to = i == 0 ? TouchdownUT : End;
+                TrackSection s = Section(i == 0 ? SegmentEnvironment.Approach : SegmentEnvironment.SurfaceStationary, from, to);
+                s.frames = new List<TrajectoryPoint> { At(from, "Mun"), At(to, "Mun") };
+                ship.TrackSections.Add(s);
+                ship.Points.AddRange(s.frames);
+            }
+            ship.TerminalStateValue = TerminalState.Landed;
+            var committed = new List<Recording> { ship };
+            ConstraintExtraction x = Extraction();
+            x.Constraints[1] = new PhaseConstraint
+            {
+                Kind = ConstraintKind.Orbital, BodyName = "Mun", PeriodSeconds = new Bodies().OrbitPeriod("Mun"),
+                PhaseOffsetSeconds = entry,
+            };
+            PhasingKnobInput run = Keep(committed, Run(), x);
+            Assert.Null(run.Landing.Wait);
+            MissionRelaunchSchedule before = Schedule(x, Run()), after = Schedule(x, run);
+            output.WriteLine(string.Join("\n", logLines));
+            Assert.True(after.HasPhasingKnob);
+            double worst = 0.0;
+            for (long k = 0; k < 8; k++)
+            {
+                Assert.Equal(LaunchUT(before, k), LaunchUT(after, k));
+                double live = LiveAtEnd(after, k, TouchdownUT + 10.0);
+                worst = Math.Max(worst, Math.Abs(Read(Set(before, 1, before.FirstLaunchUT), committed, 0, live).Shift));
+                Assert.Equal(0.0, Read(Set(after, 1, after.FirstLaunchUT), committed, 0, live).Shift, 3);
+            }
+            Assert.True(worst > Lap);
+        }
+
+        // catches: the loop builder's schedule built without the ground after the laps.
+        [Fact]
+        public void TheLoopBuilder_PutsTheMoonStayOnTheUnitsSchedule()
+        {
+            Recording ship = Ship(lands: false);
+            ship.TreeId = "t";
+            ship.OrbitSegments.RemoveAt(1);
+            OrbitSegment there = Orbit(RunEnd + 100.0, 13900.0, 6000000.0);
+            there.eccentricity = 0.88;
+            ship.OrbitSegments.Add(there);
+            OrbitSegment mun = Orbit(14000.0, 17000.0, 400000.0);
+            mun.bodyName = "Mun";
+            ship.OrbitSegments.Add(mun);
+            ship.TerminalStateValue = TerminalState.Orbiting;
+            var tree = new RecordingTree { Id = "t", TreeName = "laps", RootRecordingId = "ship", ActiveRecordingId = "ship" };
+            tree.Recordings["ship"] = ship;
+            var mission = new Mission("m", "t", "laps") { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto };
+            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                mission, new List<RecordingTree> { tree }, new List<Recording> { ship }, 30.0, new Bodies(),
+                TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit));
+            output.WriteLine(string.Join("\n", logLines));
+            Assert.True(unit.RelaunchSchedule.HasPhasingKnob);
+            Assert.True(unit.RelaunchSchedule.Landing.TryFindStretch(0, 15000.0, out GroundStretch stay));
+            Assert.Equal(14000.0, stay.FromUT);
+            Assert.False(stay.TurnsConics);
+        }
+    }
+}

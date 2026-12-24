@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
+  not beside it: it circles until that place comes round. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and

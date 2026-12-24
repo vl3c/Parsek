@@ -264,7 +264,7 @@ namespace Parsek
             return GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                 traj, seg, isReplay: true, playbackUT: ut, currentUT: Planetarium.GetUniversalTime(),
                 bodyFixedShiftSeconds: state.bodyFixedShiftSeconds,
-                turnsWithGround: state.loopTurnBackBodies != null && state.loopTurnBackBodies.TurnsWithGround);
+                turnsWithGround: new LoopTurnBack(0.0, state.loopTurnBackBodies).TurnsConic(seg));
         }
 
         /// <summary>
@@ -499,7 +499,7 @@ namespace Parsek
             // continuation coast and the orbit-only placement included, so none can miss it.
             // A loop that turns whole (LoopTurnBackBodies.TurnsWithGround) turns every orbit it is
             // placed on, by the value its tail and its checkpoint sections take.
-            if (planetTurnSeconds == 0.0 && activeLoopTurnBack.TurnsWithGround)
+            if (planetTurnSeconds == 0.0 && activeLoopTurnBack.TurnsConic(segment))
                 planetTurnSeconds = ResolveCheckpointOrbitTurnSeconds(activeLoopTurnBack, segment.bodyName).Seconds;
             bool riderTurn = false;
             if (planetTurnSeconds == 0.0)

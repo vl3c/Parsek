@@ -139,6 +139,8 @@ function today(R, l, i, text) {
   if (i < ti - 1) return `As recorded. The launch waits until ${ti < 9 ? "stop " + R.P[ti].o.no : "a later stop"} is in place.`;
   if (i == ti - 1)
     return X.g ? (oldTurned(R) ? text : windows) : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
+  if (X.g && !l.X.g && l.Y.g && l.Y.b == X.b)
+    return "As recorded. After added or left out laps it first circles until its place is under it: less than a lap in a level orbit.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
 // what a loiter orbit switch of a stop changes on the trip there or the trip on
