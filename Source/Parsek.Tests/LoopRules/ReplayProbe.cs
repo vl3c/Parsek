@@ -389,9 +389,13 @@ namespace Parsek.Tests.LoopRules
             double lead = startStation.IsSet && startStation.Pid == pid ? startStation.LeadSeconds(g.ReplayUT, live) : 0.0;
             Vector3d station = world.StationPos(pid, live + lead) + world.BodyPos(g.Body, live) - world.BodyPos(g.Body, live + lead);
             g.Beside = pid;
-            g.Pos = station + ((Vector3d)(StationAttitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy;
+            g.Pos = station + ((Vector3d)(AttitudeOf(pid, live + lead) * new Vector3((float)dx, (float)dy, (float)dz))).xzy;
             return true;
         }
+
+        // A base turns with its ground.
+        private Quaternion AttitudeOf(uint station, double live)
+            => world.StationOnSurface(station) ? world.GroundAttitude(world.StationBody(station), live) : StationAttitude;
 
         // ICirclingGhostPositioner.CarryRoundCirclingOrbit: from the held place round the circling orbit to now.
         private void CarryRound(ref ProbeGhost g, double live, LoopCircling circling, GhostPlaybackState state)
@@ -454,7 +458,7 @@ namespace Parsek.Tests.LoopRules
             }
             g.Beside = pid;
             Vector3d origin = world.BodyPos(g.Body, live);
-            LoopStationAnchor.ResolveLiveAnchoredPose((world.StationPos(pid, live) - origin).xzy, StationAttitude, offset, rot,
+            LoopStationAnchor.ResolveLiveAnchoredPose((world.StationPos(pid, live) - origin).xzy, AttitudeOf(pid, live), offset, rot,
                 out Vector3d onStation, out _);
             g.Pos = LoopStationAnchor.BlendPosition((g.Pos - origin).xzy, onStation, frame.Weight).xzy + origin;
         }

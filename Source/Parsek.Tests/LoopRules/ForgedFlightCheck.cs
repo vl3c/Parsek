@@ -92,7 +92,7 @@ namespace Parsek.Tests.LoopRules
             {
                 Vector3d truth = f.TruePlace(ut, out string there);
                 // After the undock the station's own row is where the station is, not the ship.
-                if (left != null) { truth = left.Conic.Pos(ut); there = left.Body; }
+                if (left != null) { truth = left.At(ut); there = left.Body; }
                 // The edge between two spheres belongs to both.
                 double off = (world.BodyPos(body, ut) + offset - world.BodyPos(there, ut) - Seen(truth)).magnitude;
                 worst = Math.Max(worst, off);
@@ -119,18 +119,27 @@ namespace Parsek.Tests.LoopRules
                     foreach (TrajectoryPoint p in s.bodyFixedFrames ?? s.frames)
                         At("sample", p.ut, p.bodyName, world.SurfaceOffset(p.bodyName, p.latitude, p.longitude, p.altitude, p.ut), own);
                     if (s.referenceFrame != ReferenceFrame.Relative) continue;
-                    ForgedStation by = f.Stations.OrderBy(x => (world.OrbitPos(x.Orbit, s.startUT) - Seen(f.TruePlace(s.startUT, out _))).magnitude)
+                    ForgedStation by = f.Stations.OrderBy(x => (Beside(x, s.startUT) - Seen(f.TruePlace(s.startUT, out _))).magnitude)
                         .First(x => x.Body == s.bodyFixedFrames[0].bodyName);
                     foreach (TrajectoryPoint p in s.frames)
                     {
-                        // The offset is along the axes of the stored frame, north second.
-                        Vector3d turned = Seen(new Vector3d(p.latitude, p.altitude, p.longitude));
-                        At("beside " + by.Name, p.ut, by.Body, world.OrbitPos(by.Orbit, p.ut) + turned);
+                        // The offset is along the axes of the stored frame, or of the ground beside a base, north second.
+                        var axes = new Vector3d(p.latitude, p.altitude, p.longitude);
+                        At("beside " + by.Name, p.ut, by.Body, Beside(by, p.ut) + (by.OnGround ? OverGround(by.Body, axes, p.ut) : Seen(axes)));
                     }
                 }
             }
             output.WriteLine(S($"{name}: {f.Committed.Count} rows, {read} places, at most {worst:E1} m off"));
             Assert.True(read > 0 && wrong.Count == 0, name + ": " + string.Join("; ", wrong.Take(12)));
+        }
+
+        // Where the world itself has a station or a base, relative to its body.
+        private Vector3d Beside(ForgedStation s, double ut) => world.StationPos(s.Pid, ut) - world.BodyPos(s.Body, ut);
+
+        private Vector3d OverGround(string body, Vector3d axes, double ut)
+        {
+            Vector3d Axis(double lat, double lon) => world.SurfaceOffset(body, lat, lon, 0.0, ut).normalized;
+            return axes.x * Axis(0.0, 0.0) + axes.y * Axis(0.0, 90.0) + axes.z * Axis(90.0, 0.0);
         }
 
         internal void ItineraryIsAsAsked(ForgedFlight f, Stop[] asked)
@@ -160,7 +169,8 @@ namespace Parsek.Tests.LoopRules
                         break;
                 }
             }
-            Stop[] grounds = asked.Where(s => s.Kind == StopKind.Ground).ToArray();
+            Stop[] grounds = asked.Where(s => s.Kind == StopKind.Ground || s.Kind == StopKind.Base).ToArray();
+            foreach (Stop s in grounds.Where(x => x.Body == null)) s.Body = asked.First(x => x.Name == s.Name).Body;
             ForgedEvent[] touched = f.Itinerary.Where(e => e.Kind == ForgedEventKind.Landing).ToArray();
             if (f.Pieces[0].Kind == FlightForge.PieceKind.Ground)
             {
@@ -176,7 +186,7 @@ namespace Parsek.Tests.LoopRules
 
         // Where the event says it is, by the world's own station and ground.
         private Vector3d Named(ForgedFlight f, ForgedEvent e)
-            => e.StationPid != 0 ? world.OrbitPos(world.StationOrbit(e.StationPid), e.UT)
+            => e.StationPid != 0 ? world.StationPos(e.StationPid, e.UT) - world.BodyPos(e.Body, e.UT)
                 : e.Kind == ForgedEventKind.Liftoff || e.Kind == ForgedEventKind.Landing ? world.SurfaceOffset(e.Body, e.Lat, e.Lon, e.Alt, e.UT)
                 : Seen(e.Place);
 

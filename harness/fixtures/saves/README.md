@@ -1961,6 +1961,14 @@ undocks, 17 recordings in one committed tree, no route. Nobody recorded the ship
 the two docks (the source save is that much later than its last recording). Harvested with
 `--keep-parsek`.
 
+### duna-station-ike-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `DSI-1-duna-station-ike-orbit-record` on `duna-depot-undocked`. One flight from
+Kerbin's ground to `Depot Station Duna I` (cargo delivered), off it again, and on to a 20.9 km orbit
+round Ike. One dock, one undock, 18 recordings in one committed tree, no route; the save also holds
+the tree's in-flight copy. Nobody recorded the ship for 188 s after the undock (the source save is
+that much later than its last recording). Harvested with `--keep-parsek`.
+
 ### minmus-dock-ship-recorded (GAME Mode = SANDBOX, flown and recorded)
 
 Recorded by lane `MDK-0-minmus-docking-ship-record`: B12's flight from the pad into Minmus orbit by the

@@ -8,7 +8,7 @@ namespace Parsek.Tests.LoopRules
     /// Named forged flights, at least one per section of docs/dev/route-and-loop-rules.md and per case of its coverage check.
     /// Every one is flown in the stock system; the dates are the first that the forge finds from <see cref="FromUT"/> on.
     /// </summary>
-    internal static class ForgedFlights
+    internal static partial class ForgedFlights
     {
         internal const double FromUT = 1.0e5;
 
@@ -159,6 +159,8 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-orbit-long-wait-station", "long-wait", () => S(Pad(), Low("Kerbin", 100e3, 40), Stop.Station("A", "Kerbin", 200e3)));
             Add("kerbin-station-long-stay", "long-wait next-station", () => S(Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3, waitSeconds: 216000.0), Stop.Station("C", "Kerbin", 700e3)));
             Add("mun-long-stay-and-back", "long-wait", () => S(Pad(), Down("Mun", 432000.0), Down("Kerbin")));
+
+            AddExamples();
         }
     }
 }

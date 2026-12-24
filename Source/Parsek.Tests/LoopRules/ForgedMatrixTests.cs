@@ -15,7 +15,7 @@ namespace Parsek.Tests.LoopRules
     /// and a row says what it answers for the others.
     /// </summary>
     [Collection("Sequential")]
-    public class ForgedMatrixTests : MatrixTests
+    public partial class ForgedMatrixTests : MatrixTests
     {
         private static MatrixRow Row(string situation, string mode, string name) => new MatrixRow
         {
@@ -219,7 +219,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "eve-gilly").Refused("MissingRouteProof"),
         };
 
-        internal static IEnumerable<MatrixRow> AllRows => Rows;
+        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows);
 
         public static IEnumerable<object[]> Keys => AllRows.Select(r => new object[] { r.Key });
 
@@ -249,7 +249,7 @@ namespace Parsek.Tests.LoopRules
         // catches: a forged flight that no row holds to the rules, or one held under a section it was not made for, a route the
         // rules want that the product does not offer, and one it offers of a flight that delivers nothing.
         [Fact]
-        public void EveryForgedFlight_HasARowAsALoopAndAsARoute() => CheckCovers(ForgedFlights.All, Rows);
+        public void EveryForgedFlight_HasARowAsALoopAndAsARoute() => CheckCovers(ForgedFlights.All, AllRows.ToList());
 
         // catches: a gap whose owner was closed or never written down.
         [Fact]
