@@ -22,6 +22,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP~~: a replayed ship that leaves a station jumps a minute and a half after the undock [FILED from the situation tests and FIXED 2026-12-24 (1.0.6), branch `local/seams`; mission loops and supply routes, medium; no flight yet]
+
+- Seen in the replay tests: 84 to 108 s after the undock the ship stepped 0.3 km (`station-direct-recorded`), 5.8 km (`station-stay-recorded`) and 8.4 to 10.9 km (`station-trio-recorded`).
+- Cause: beside a station of its own flight the ship is drawn beside the live station, and after that stretch on its own recorded path. The live station is never exactly at its recorded place, and only an arrival was blended.
+- Fix: `StationLeaveBlend` runs the arrival's hand-over backwards: from the last instant within 200 m of the station, at least 20 s, to the end of the stretch, the anchor goes over from the live station to the ship's own body-fixed samples. It is made where the anchor is bound (`TryResolveRecordedRelativeAnchorPose`), so the drawing, the far watch and the distance checks read one place. A station more than 50 km from its recorded place is kept to the end, as before. Log: `[StationApproach] leaving a station:`.
+- Tests: `StationLeaveBlendTests`, `ReplayProbeTests.LeavingAStation_TheShipComesOntoItsOwnPath` (worst unevenness of the way 0.2 to 1.3 m per 0.1 s).
+- To fly: LSD-12, LSD-14, LSD-18 (they undock); a `gap=` of the size above, then no step.
+
+## LOOP-SHIP-BLINKS-BESIDE-A-STATION: about 3 s after an undock a replayed ship stands km away for a frame or two [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops and supply routes, low]
+
+The recorder writes one 0.04 s piece of the ship's own path about 3.3 s after an undock, between two pieces recorded beside the station (`station-direct-recorded`, `station-trio-recorded`, `station-stay-recorded`). That piece is drawn on the ship's own path, 0.3 to 13 km from the live station, and the next one beside it again. `StationLeaveBlend` only reads over it to find the end of the stretch. Proposed: draw a piece shorter than `LoopStationAnchor.RunGapToleranceSeconds` between two pieces beside the same station beside that station too.
+
 ## ~~FAR-WATCH-LAST-DRONE-COUNTS-MISSING~~: the camera drone's counts of a watch's last seconds were not in the log [FILED and FIXED 2026-12-24 from lane FW-6 `2026-12-24_0317`, branch `far-watch-drone-summary`; far watch, diagnostics, low]
 
 The drone's tick summary (`[CameraDrone] ticks= ... floorClamps=`) prints at most every 5 s, and nothing printed it when the watch ended. FW-6 went down to the Mun at 100x and 50x, so the landing came after the last line and the lane could not see whether the drone had been held above the ground (PARSEK-FAIL on its `floorClamps` pin alone). Only the log was short; the floor code is unchanged.

@@ -45,9 +45,6 @@ namespace Parsek.Tests.LoopRules
             S5Real = "step 5.2", S6 = "step 6", S7 = "step 7";
         // Entries of docs/dev/todo-and-known-bugs.md.
         private const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
-        // Found here, in no list yet. A ship is drawn beside a live station as long as it was recorded beside it, and then on
-        // its own recorded path, with a step of as far as the station is from its recorded place: only an approach is blended.
-        private const string Leaving = Unfiled + "leaving a station ends in a step";
         // Back at the station it started from, the ship is drawn beside where that station's phase at the undock puts it, but
         // the undock itself had changed the station's orbit.
         private const string Return = Unfiled + "the return to Station A reads its phase at the undock";
@@ -83,13 +80,13 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Route, "rover-route-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "rover-relay-recorded").Meets(),
             Row(Situations.GroundToStation, Route, "rover-relay-c-recorded").Meets(),
-            Row(Situations.StationToStation, Route, "station-direct-recorded").Gap(Leaving, Jump),
+            Row(Situations.StationToStation, Route, "station-direct-recorded").Meets(),
             Row(Situations.StationToStation, Route, "station-phasing-recorded").Meets(),
             Row(Situations.StationToStation, Route, "bdock-origin-redock-recorded").Meets(),
             Row(Situations.StationToStation, Route, "bdock-redock-transfer-recorded").Meets(),
             Row(Situations.StationToStation, Route, "bdock-station-flown-recorded").Meets(),
-            Row(Situations.NextStation, Route, "station-stay-recorded").Gap(S5Stay, Wait).Gap(Return, Jump).Gap(Leaving, Jump),
-            Row(Situations.NextStation, Route, "station-trio-recorded").Gap(S5Stay, Wait).Gap(Leaving, Jump),
+            Row(Situations.NextStation, Route, "station-stay-recorded").Gap(S5Stay, Wait).Gap(Return, Jump),
+            Row(Situations.NextStation, Route, "station-trio-recorded").Gap(S5Stay, Wait),
             Row(Situations.OrbitToLanding, Loop, "air-circuit-recorded").Meets(),
             Row(Situations.OrbitToLanding, Loop, "kerbin-splashdown-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "mun-landing-recorded").Gap(S5Moon, EdgeJump, Jump),

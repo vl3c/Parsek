@@ -266,7 +266,7 @@ namespace Parsek.Tests.LoopRules
             bool rides = copyCycle == GhostPlaybackLogic.PrimaryCopyCycle && !unit.IsDescentMember(i)
                 && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, out circling, approachLead)
                 && !GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, ut);
-            if (BesideLiveStation(ref g, live, startStation))
+            if (BesideLiveStation(ref g, live, startStation, state))
             {
                 if (rides && g.Placed)
                     CarryRound(ref g, live, circling, state);
@@ -309,8 +309,8 @@ namespace Parsek.Tests.LoopRules
         // A stretch recorded beside a vessel of the flight's own tree is drawn beside that vessel itself while it is in
         // the world (RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose), a route's start station where the
         // recording had it (ApplyStartStationLead). Both read FlightGlobals, so the bind is made here from this world;
-        // the choice, the offset and the lead are the product's.
-        private bool BesideLiveStation(ref ProbeGhost g, double live, StartStationPhase startStation)
+        // the choice, the offset, the lead and the hand-over to its own path at the end of the stretch are the product's.
+        private bool BesideLiveStation(ref ProbeGhost g, double live, StartStationPhase startStation, GhostPlaybackState state)
         {
             Recording rec = committed[g.Member];
             int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, g.ReplayUT);
@@ -327,9 +327,20 @@ namespace Parsek.Tests.LoopRules
                 return true;
             }
             double lead = startStation.IsSet && startStation.Pid == pid ? startStation.LeadSeconds(g.ReplayUT, live) : 0.0;
-            Vector3d station = world.StationPos(pid, live + lead) + world.BodyPos(g.Body, live) - world.BodyPos(g.Body, live + lead);
+            Vector3d origin = world.BodyPos(g.Body, live);
+            Vector3d station = (world.StationPos(pid, live + lead) - world.BodyPos(g.Body, live + lead)).xzy;
+            Quaternion attitude = StationAttitude;
             g.Beside = pid;
-            g.Pos = station + ((Vector3d)(StationAttitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy;
+            if (StationLeaveBlend.TryFindHandOver(rec.TrackSections, s, committed.ToDictionary(r => r.RecordingId),
+                    out double from, out double to))
+            {
+                double weight = StationLeaveBlend.LiveWeight(g.ReplayUT, from, to);
+                LoopTurnBack turnBack = ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, g.ReplayUT);
+                if (weight < 1.0 && positioner.TryResolveOwnPathAnchor(rec.TrackSections[s], g.ReplayUT, turnBack,
+                        out Vector3d ownPlace, out Quaternion ownAttitude))
+                    StationLeaveBlend.TryApply(weight, ownPlace, ownAttitude, ref station, ref attitude, out _);
+            }
+            g.Pos = (station + (Vector3d)(attitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy + origin;
             return true;
         }
 

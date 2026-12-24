@@ -279,7 +279,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A is not timed, so the ship can leave where A is not. It waits for B at its recorded place. When both stations come from other missions, B is not timed either. | Leaves the real A, then circles until B is in place. At most 2% extra speed. |
+| **Today** | A is not timed, so the ship can leave where A is not. It waits for B at its recorded place. When both stations come from other missions, B is not timed either. | Leaves the real A, then circles until B is in place. At most 2% extra speed. In loops and routes the ship flies beside the real A after the undock and is on its own path about 100 seconds later, without a step (branch `local/seams`). |
 | **Decided** | Wait until A and B line up as in the flight, then turn the flown path. The ship leaves the real A and docks at the real B, no circling. When they never line up (tilted or almost equal orbits) only B is timed, as today (12-23 19:15). | Circle until B is in place, up to 2% extra fuel, for every such route (12-23 11:31). Built. |
 | **Open** | When they never line up within 20 years (about 1 pair in 2,000, or heights within 5 m of each other): proposed is the closest launch of those years with the real A, as line 4 of "Rare alignments" says for every trip. The cell above says only B is timed. | Station A without a tank to pay the extra fuel: proposed, the ship flies and A gives nothing, as built. |
 | **Open** | | Turn the whole path and wait docked where that docks sooner than circling (examples 10, 11, 26 and 27: 1.4 instead of 1.9 hours, 2.8 for 3.0, 1.6 for 2.8, 3.5 for 5.2, for less fuel). Follows from line 1 of "Where a wait goes". |

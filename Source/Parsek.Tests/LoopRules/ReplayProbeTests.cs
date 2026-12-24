@@ -283,5 +283,45 @@ namespace Parsek.Tests.LoopRules
             double off = (ship.Pos - world.StationPos(dock.Event.StationPid, live)).magnitude;
             Assert.InRange(off, 5000.0, 8000.0); // recorded there: 110 m
         }
+
+        // ------------------------------------------------------------------ beside a station
+
+        // The ship leaves a station beside the live one and has gone over to its own path before the recorder's stretch beside
+        // it ends, the given seconds after the undock. Launches that circle there are drawn on their own path from before that.
+        // catches: the anchor let go of in one step (0.3, 8.4 and 5.8 km before the hand-over).
+        [Theory]
+        [InlineData("station-direct-recorded", 3, 0, 107.5)]
+        [InlineData("station-trio-recorded", 0, 1, 84.1)]
+        [InlineData("station-stay-recorded", 0, 1, 81.6)]
+        public void LeavingAStation_TheShipComesOntoItsOwnPath(string fixture, int launch, int nth, double endsAfter)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).AsRoute();
+            AuditRow undock = RuleAudit.Run(f, launch + 1).Rows.Where(r => r.Launch == launch && r.Event.Kind == LoopEventKind.Undock)
+                .ElementAt(nth);
+            var probe = new ReplayProbe(f);
+            const double D = 0.1;
+            double worst = 0.0, worstAt = 0.0, beside = 0.0;
+            Vector3d Away(double after)
+            {
+                double live = undock.LiveUT + after;
+                ProbeGhost ship = probe.Flight(live).Single(g => !g.NextCopy && g.Placed && g.Member == ShipAt(f, g.ReplayUT));
+                Assert.Equal(after < endsAfter - 0.5 || (after < endsAfter + 0.5 && ship.Beside != 0u), ship.Beside != 0u);
+                return ship.Pos - world.StationPos(undock.Event.StationPid, live);
+            }
+            for (double after = endsAfter - 25.0; after < endsAfter + 5.0; after += D)
+            {
+                double uneven = (Away(after + D) - Away(after) * 2.0 + Away(after - D)).magnitude;
+                if (uneven > worst) { worst = uneven; worstAt = after; }
+                if (after < endsAfter - 24.0)
+                    beside = Away(after).magnitude;
+            }
+            output.WriteLine("beside it " + beside + " m, on its own path " + Away(endsAfter + 1.0).magnitude
+                + " m, worst unevenness " + worst + " m at " + worstAt + " s after the undock");
+            Assert.InRange(beside, 20.0, 200.0);
+            Assert.True(worst < 5.0, worst + " m at " + worstAt);
+        }
+
+        private static int ShipAt(LoopFlight f, double ut)
+            => RuleAudit.ShipLine(f).First(l => ut >= l.From - 1e-3 && ut <= l.To + 1e-3).Member;
     }
 }
