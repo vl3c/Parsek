@@ -34491,7 +34491,9 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # gating = true`, T-21). A lane arms them after its report-only reading runs, and names
     # itself here with their run ids in the commit that does.
     # RACE-6 (T-28): 2026-12-24_0014 and 2026-12-24_0205 read every window as declared.
-    RACE_STRUCTURE_ARMED_SPECS = {"RACE-6-two-saves-in-turn.toml"}
+    # RACE-8 (T-25): so did 2026-12-24_0309 and 2026-12-24_0412.
+    RACE_STRUCTURE_ARMED_SPECS = {"RACE-6-two-saves-in-turn.toml",
+                                  "RACE-8-export-self-heal-offline.toml"}
 
     # The committed specs that arm the board oracle (`[expectations.race.board] gating = true`,
     # T-51), in the same way after two reading runs; and the ones that have it.

@@ -1143,8 +1143,8 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 295 lan
 | flightCensus | 6 |
 | recordings.points | 5 |
 | recordings.sampling | 3 |
+| race.structure | 2 |
 | race.sameSession | 1 |
-| race.structure | 1 |
 | soak | 1 |
 
 ## Dimension coverage (`dimensionsCovered`)

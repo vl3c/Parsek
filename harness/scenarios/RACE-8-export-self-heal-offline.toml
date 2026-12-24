@@ -7,6 +7,7 @@ tier = "operator"
 # docs/dev/design-competitive-multiplayer.md 7.6 and 7.15). LIVE-PROVEN `2026-12-24_0309`.
 #
 # MEASURED (139 s, at b843d9cb0): every pattern, RaceExchange 5 of 5 and every structure facet as declared.
+# Again `2026-12-24_0412` (134 s, at ef1175108). The structure facets gate since.
 # The first flight, `2026-12-24_0207`, read the same but INVALID: the leak scan was armed (see [expectations.race]).
 #
 # WHAT IT PROVES, with the real recorder and the real shared folder (`${raceShared}`):
@@ -22,7 +23,7 @@ tier = "operator"
 #              twice with the same names, and what the game shares of them into a temporary folder reads,
 #              file by file, as another player's game reads it.
 #   structure  The folder at the end: no gap, no broken link, every named file there and as it was written,
-#              the save's own copy the same (report-only for now).
+#              the save's own copy the same.
 #
 # `RaceCommand action=offline` is a switch in the exchange's transport: every request is answered as if the
 # folder were not there, and no file is touched. It lasts over the scenes of the save. `sync now=true` asks
@@ -142,10 +143,10 @@ count = { min = 0, max = 0 }
 [expectations.race]
 gating = false
 
-# Report-only until its reading runs (T-21). The empty save, the flight, and once more when the Space Center
+# The empty save, the flight, and once more when the Space Center
 # has something new to say of it. The damage is repaired, so nothing of it is left.
 [expectations.race.structure]
-gating = false
+gating = true
 players = 1
 [[expectations.race.structure.player]]
 slot = 0
