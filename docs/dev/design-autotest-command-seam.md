@@ -2116,8 +2116,9 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   `runway` (the place of the launch points; their height goes with the building's level, and the
   runway counts from the nearest of the three levels' start spots) and `ground` (the terrain height at
   the site's pad). `off` is the distance in metres; on the tolerance is `ok`, and a fact that could not
-  be read, or another home world, is `mismatch`. The site is lifted flat, so its points turn up to a
-  metre off the row's: 3 m is a sound tolerance. The answer is OK either way; a lane pins the log:
+  be read, or another home world, is `mismatch`. The table's own
+  numbers are rounded and a site is lifted flat, so a right one reads up to 2.4 m off (the pad at
+  site 3): 3 m is the tolerance to use. The answer is OK either way; a lane pins the log:
   `listhandles sites check index=<i> name=.. site=.. off=.. tolerance=.. result=..` per fact, then
   `listhandles sites checked site=.. tolerance=.. mismatches=..`. Consumer: SITES-1-four-sites.
 

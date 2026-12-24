@@ -95,9 +95,10 @@ namespace Parsek.TestCommands
                 {
                     if (!point.Facility || point.Source == SitePointSource.None)
                         continue;
-                    if (point.SiteName == "LaunchPad")
+                    // By point, not by site: the runway has a second one, Runway27, at its other end.
+                    if (point.PointName == "LaunchPad")
                         off[2] = Distance(point.Latitude, point.Longitude, site.PadLatitude, site.PadLongitude);
-                    else if (point.SiteName == "Runway")
+                    else if (point.PointName == "Runway")
                         off[3] = RunwayOffset(point, site);
                 }
             string pad = TestCommandSitesReadback.SamplePoints[site.Slot == 0 ? 0 : site.Slot + 2].Name;

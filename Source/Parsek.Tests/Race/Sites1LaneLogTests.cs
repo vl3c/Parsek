@@ -89,7 +89,7 @@ namespace Parsek.Tests.Race
         [InlineData("recovery measured from the stock KSC", "recovery lat=(\\S+) lon=106\\.\\d+", "recovery lat=$1 lon=-74.6296850")]
         [InlineData("a pad one metre off", "name='LaunchPad' (.*) lon=106\\.78231\\d+", "name='LaunchPad' $1 lon=106.7824150")]
         [InlineData("a pad one metre high", "alt=717\\.700", "alt=718.700")]
-        [InlineData("the runway of another site", "name='Runway' (.*) lon=-166\\.\\d+", "name='Runway' $1 lon=18.7155350")]
+        [InlineData("the runway of another site", "point='Runway' (.*) lon=-166\\.\\d+", "point='Runway' $1 lon=18.7155350")]
         [InlineData("natural ground at a site", "name=siteTwoPad (.*) height=\\S+", "name=siteTwoPad $1 height=531.204")]
         [InlineData("ground of the stock KSC gone", "name=pad (.*) height=\\S+", "name=pad $1 height=61.002")]
         [InlineData("a fact off the site's row", "result=ok", "result=mismatch")]

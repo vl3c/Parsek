@@ -32,10 +32,11 @@ namespace Parsek.Tests.Race
         }
 
         // The stock KSC with its first buildings, as SITES-1 measured it at site 0.
-        private static LaunchSitePointRow Point(SiteRow home, string name, string editor, double lat, double lon, double alt)
+        private static LaunchSitePointRow Point(SiteRow home, string name, string editor, double lat, double lon, double alt,
+            string point = null)
             => new LaunchSitePointRow
             {
-                SiteName = name, PointName = name, Facility = true, Editor = editor, Source = SitePointSource.Cache,
+                SiteName = name, PointName = point ?? name, Facility = true, Editor = editor, Source = SitePointSource.Cache,
                 Latitude = Lifted(lat, OriginLatitude, home),
                 Longitude = SitePlacementMath.LongitudeEast(Lifted(lon, OriginLongitude, home), home.LongitudeShift),
                 Altitude = alt + home.HeightAboveStockMeters,
@@ -54,6 +55,7 @@ namespace Parsek.Tests.Race
                 LaunchSites = new List<LaunchSitePointRow>
                 {
                     Point(home, "Runway", "SPH", -0.0489043, -74.7101549, 68.98),
+                    Point(home, "Runway", "SPH", -0.05022, -74.49266, 68.77, "Runway27"),
                     Point(home, "LaunchPad", "VAB", -0.0972078, -74.5576803, 67.70 + (fullyBuilt ? FullPadMeters : 0.0)),
                 },
                 Samples = TestCommandSitesReadback.SamplePoints.Select((p, i) => new TerrainSampleRow
