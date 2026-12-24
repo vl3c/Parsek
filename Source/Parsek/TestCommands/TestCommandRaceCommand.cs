@@ -147,13 +147,14 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>Null, or why there is no exchange to wait for.</summary>
-        /// <param name="frozen">Why no race file may be written now; null when it may.</param>
+        /// <param name="frozen">Why no race file may be written now; null when it may. Named before the flight: a
+        /// Mission Rewatch is a flight scene too, and what stops the exchange there is the freeze.</param>
         internal static string DecideSyncStart(bool hasSession, bool hasFolder, bool inFlight, string frozen)
         {
             return !hasSession ? NoRaceReason
                 : !hasFolder ? RaceSetupReasons.FolderMissing
-                : inFlight ? InFlightReason
-                : frozen != null ? RaceSetupReasons.Frozen + " " + frozen : null;
+                : frozen != null ? RaceSetupReasons.Frozen + " " + frozen
+                : inFlight ? InFlightReason : null;
         }
 
         /// <summary>

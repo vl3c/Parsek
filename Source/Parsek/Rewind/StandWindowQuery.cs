@@ -141,11 +141,31 @@ namespace Parsek
                 return false;
             // A flight that was flown on later is a leaf here all the same: the vessel stood in between.
             RecordingTree tree;
-            if (!flights.TreeOf.TryGetValue(rec.RecordingId, out tree))
-                return true;
+            return !flights.TreeOf.TryGetValue(rec.RecordingId, out tree) || IsLeaf(rec, tree);
+        }
+
+        private static bool IsLeaf(Recording rec, RecordingTree tree)
+        {
             return string.IsNullOrEmpty(rec.ChildBranchPointId)
                 ? !GhostPlaybackLogic.IsNonLeafInTree(rec, tree)
                 : GhostPlaybackLogic.IsContinuationOwnershipLeaf(rec, tree);
+        }
+
+        /// <summary>
+        /// True for a piece whose vessel its own mission flies on: a later piece of its chain, or a child that is
+        /// the same vessel. Such a piece has no ending of its own and leaves nothing standing.
+        /// </summary>
+        internal static bool GoesOnInItsMission(Recording rec, RecordingTree tree)
+        {
+            if (!string.IsNullOrEmpty(rec.ChainId) && rec.ChainBranch == 0)
+            {
+                foreach (Recording other in tree.Recordings.Values)
+                {
+                    if (other.ChainId == rec.ChainId && other.ChainBranch == 0 && other.ChainIndex > rec.ChainIndex)
+                        return true;
+                }
+            }
+            return !IsLeaf(rec, tree);
         }
 
         /// <summary>

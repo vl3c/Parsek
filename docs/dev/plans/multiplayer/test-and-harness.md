@@ -1061,6 +1061,9 @@ for: todo MP-RACE6-SECOND-FORM.
   without them). **PC:** yes.
 - **Risk:** medium; about 700 s, one of the longest RACE lanes; a quickload across a shared
   flight is exactly the case most likely to find a real defect.
+- **As built (2026-12-24):** the lane stays short. The rewatch is a step of it; the other player's ghost, a
+  held row with its points and the ledger check are held by RCB-1 and RCA-2, a row that changes hands by RACE-7
+  (todo MP-RACE6-SECOND-FORM).
 
 ### T-29 In-game race context helper and the Space Center host lane RACE-9
 

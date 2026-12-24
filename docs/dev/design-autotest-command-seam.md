@@ -6414,8 +6414,8 @@ began (one more look was taken), and the driver has no work. OK payload, all rea
 directory: `action`, `lastSync`, `ownSeq` and `ownFlights` (the newest own standing; 0 with none),
 `rivals`, and `rival1`.. as `<player id>,<share number in effect>,<its flights>,<files here>/<files it
 names>`. The log line is `racecommand sync:` with the same fields. REJECTED: `racecommand-no-race`,
-`folder-missing` (none named), `racecommand-in-flight` (a flight leaves the shared folder alone) and
-`race-frozen <why>` (a Mission Rewatch, or a race that is not active). ERROR: `racecommand-sync-timeout` after 60 s, which is also
+`folder-missing` (none named), `race-frozen <why>` (a Mission Rewatch, or a race that is not active) and
+`racecommand-in-flight` (a flight leaves the shared folder alone). ERROR: `racecommand-sync-timeout` after 60 s, which is also
 what a folder that is away gives, and `racecommand-no-race` when the race ended meanwhile. In a
 scene in which `set-folder` was used it waits for the next poll, up to a minute.
 

@@ -80,7 +80,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(false, false, false, null, "racecommand-no-race")]
         [InlineData(true, false, true, null, "folder-missing")]
-        [InlineData(true, true, true, "rewatch", "racecommand-in-flight")]
+        [InlineData(true, true, true, null, "racecommand-in-flight")]
+        [InlineData(true, true, true, "rewatch", "race-frozen rewatch")]
         [InlineData(true, true, false, "rewatch", "race-frozen rewatch")]
         [InlineData(true, true, false, null, null)]
         public void Sync_IsRefusedWhereNoExchangeCanEnd(bool session, bool folder, bool inFlight, string frozen, string reason)

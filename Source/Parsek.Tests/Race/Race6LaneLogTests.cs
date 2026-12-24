@@ -258,6 +258,28 @@ namespace Parsek.Tests.Race
             }
         }
 
+        /// <summary>The visit to an older copy of the save, and the return, which loads the save as it was.</summary>
+        private void Rewatch(Recording flight)
+        {
+            List<GameAction> booked = Ledger.Actions.ToList();
+            bool running = true;
+            RaceFreeze.Install(() => running);
+            Begin(inFlight: true);
+            string frozen;
+            Assert.False(RaceFreeze.WritesAllowed(out frozen));
+            ParsekLog.Info("Rewatch", AdoptedLine + "7 member=" + flight.RecordingId);
+            FramesFor(0.2);
+            ParsekLog.Warn(Seam, SyncRejectedLine + TestCommandRaceCommand.DecideSyncStart(true, session.HasFolder, true, frozen));
+            Label("race6-a-rewatching");
+            running = false;
+            Load(Ana, flight);
+            foreach (GameAction action in booked)
+                Ledger.AddAction(action);
+            Assert.True(RaceFreeze.WritesAllowed(out frozen));
+            Begin(false, true);
+            Sync();
+        }
+
         /// <param name="secondsAfterCommit">Between the commit and the exit, at least; above 0 the flight scene has shared into the own mirror by then.</param>
         /// <param name="sharesAgain">The flight brings one more milestone once it is copied out, so it is shared twice.</param>
         private string PlayLane(double secondsAfterCommit, bool sharesAgain = false)
@@ -301,6 +323,9 @@ namespace Parsek.Tests.Race
             ListHandles(ListHandlesKind.Board);
             Label("race6-a-flew");
 
+            Rewatch(flight);
+            Label("race6-a-back");
+
             RaceJoinView view;
             RaceJoinPlan join;
             Assert.True(RaceJoinView.TryRead(RaceSharedFolder.Open(SharedPath), out view, out reason), reason);
@@ -342,6 +367,7 @@ namespace Parsek.Tests.Race
         private const string OutcomeLine = "rival: player={0} outcome={1} seq={2} flights={3}";
         private const string WithdrawnLine = "rival's standing withdrawn: player={0} seq={1} file={2} reason={3}";
         private const string PassedOverLine = "standing passed over: seq={0} file={1} reason={2}";
+        private const string AdoptedLine = "Adopted drone=", SyncRejectedLine = "racecommand sync rejected reason=";
         private const string NotCopiedLine = "not copied out: file=";
 
         /// <summary>What one play of the lane wrote; it waits for the exchange's own second, so it is played once.</summary>
@@ -364,7 +390,7 @@ namespace Parsek.Tests.Race
         public void EveryPattern_ReadsWhatTheExchangeWrites()
         {
             Assert.Empty(Reds(Played));
-            Assert.Equal(10, Patterns("required").Length);
+            Assert.Equal(12, Patterns("required").Length);
             Assert.DoesNotContain(SharedPath, Played);
             // The flight scene had shared it into the own mirror; the Space Center copies it out.
             Assert.Matches("MISSIONMARK label=race6-a-on-pad[\\s\\S]*?exported seq=2 flights=1 [\\s\\S]*?state=Held reason=in-flight[\\s\\S]*?copied out seq=2 ", Played);
@@ -416,6 +442,11 @@ namespace Parsek.Tests.Race
         [InlineData("Bob's board has no row", "(a-flew ut=[\\s\\S]*?)listhandles board row [^\n]*Kerbin/Orbit", "$1")]
         [InlineData("the row outlives the flight", "kind=board count=0 ", "kind=board count=2 ")]
         [InlineData("the board has no Ana", ".*board player .*'Ana'.*\n", "")]
+        [InlineData("a rewatch does not freeze", ".*Freeze: on reason=rewatch.*\n", "")]
+        [InlineData("a sync in a rewatch is let through", "reason=race-frozen rewatch", "reason=racecommand-in-flight")]
+        [InlineData("the freeze outlives the rewatch", ".*Freeze: off after=.*\n", "")]
+        [InlineData("the rewatch brings the share number back", "(a-rewatching ut=[\\s\\S]*?)ownSeq=2", "${1}ownSeq=1")]
+        [InlineData("the rewatch takes the flight out", "(a-rewatching ut=[\\s\\S]*?)ownFlights=1", "${1}ownFlights=0")]
         [InlineData("nobody told of Bob", ".*Message posted: Bob.*\n", "")]
         [InlineData("a look takes the flight back", ".*not shared: reason=withdrawal.*\n", "")]
         [InlineData("no upgrade", ".*kscaction .*\n", "")]
@@ -442,6 +473,7 @@ namespace Parsek.Tests.Race
             var cases = new[]
             {
                 new[] { "Parsek", "race6-a-created", "ERROR" },
+                new[] { "exported seq=3 flights=1", "race6-a-rewatching" },
                 new[] { message, "race6-b-has-it" },
                 new[] { message, "race6-a-played-on" },
                 new[] { committed, "race6-b-has-it" },
@@ -460,7 +492,7 @@ namespace Parsek.Tests.Race
                 Assert.DoesNotMatch(forbidden[i], Played);
                 Assert.Matches(forbidden[i], Regex.Replace(Played, "(.*" + mark + ")", line.Replace("$", "$$") + "$1"));
             }
-            Assert.Matches(forbidden[7], "[Parsek][WARN][RaceSync] " + string.Format(PassedOverLine, 2, "x", "hash"));
+            Assert.Matches(forbidden[8], "[Parsek][WARN][RaceSync] " + string.Format(PassedOverLine, 2, "x", "hash"));
         }
 
         /// <summary>The words of the lines that are typed here, in the source of what writes them.</summary>
@@ -474,6 +506,8 @@ namespace Parsek.Tests.Race
         [InlineData("RivalImport.Witness.cs", WithdrawnLine)]
         [InlineData("RaceSync.CopyOut.cs", PassedOverLine)]
         [InlineData("RaceSync.CopyOut.cs", NotCopiedLine)]
+        [InlineData("RewatchSession.cs", AdoptedLine)]
+        [InlineData("ParsekTestCommandAddon.RaceCommand.cs", SyncRejectedLine)]
         public void TheTypedLines_AreInTheSource(string file, string line)
         {
             string path = Directory.GetFiles(Race1LaneLogTests.Repo("Source", "Parsek"), file, SearchOption.AllDirectories).Single();

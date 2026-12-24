@@ -9,6 +9,9 @@ tier = "operator"
 # WHAT IT PROVES, with the real recorder, the real shared folder (`${raceShared}`) and the real import:
 #   shared     Ana commits a flight and it is in the shared folder: `exported`, then `copied out` with
 #              every file.
+#   rewatch    Ana rewatches the flight. From the press until she is back nothing is shared: a `sync` in it is
+#              refused with `race-frozen rewatch`, and no share is written or copied. Back at the Space Center
+#              the exchange goes on where it stood: the same share number, the same flight (R1-25).
 #   received   Bob joins afterwards. He takes in what the others shared before he shares anything
 #              (`reason=first-import`), and has Ana's flight with all its files, under the number she
 #              gave it. It never enters his own list of recordings (`kind=committed` stays 0).
@@ -62,12 +65,12 @@ tier = "operator"
 # TO LOOK AT after the flight: `race6-b-space-race`, the Space Race window over Bob's real board, the first
 # picture of it that is no made-up state. The row `Orbit` under Kerbin has Ana's day with a `!`, and no color.
 #
-# WHAT IS NOT HERE, and comes with T-28 (todo MP-RACE6-SECOND-FORM): Ana's ghost at site 0 in Bob's game, a
-# held first with its points, Bob's ledger against stock's, and a Mission Rewatch, during which nothing is
-# shared.
+# WHAT OTHER LANES HOLD: the other player's ghost in flight, a held first with its points and the ledger against
+# stock's own save are RCB-1's and RCA-2's (two flown careers over one folder); a first that changes hands is
+# RACE-7's.
 #
-# TIME. One boot, two new games and three loads of the Space Center, one editor and one launch: 115 to
-# 145 s, by SITES-1 (four new games and four launches, 116 s) and SWS-1 (96 s), and 15 s for the orbit and
+# TIME. One boot, two new games and three loads of the Space Center, one editor and one launch, and about 30 s
+# for the rewatch and its return: 145 to 175 s, by SITES-1 (four new games and four launches, 116 s) and SWS-1 (96 s), and 15 s for the orbit and
 # the window.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane has two saves that share; the later race
@@ -77,9 +80,9 @@ tier = "operator"
 # deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays as it was;
 # (8) operator, as every race lane; (9) flight_efficiency.py after a flight.
 # =====================================================================================
-description = "Two saves of one race exchange a flight (multiplayer T-39): Ana commits a short flight that a teleport takes into orbit and shares it, Bob joins and receives it with all its files and has her first orbit on his board, Ana loads her save from before the flight, where a look changes nothing and a building upgrade takes the flight out of the race with one message, and Bob's save then shows her newer share without it and without the milestone."
+description = "Two saves of one race exchange a flight (multiplayer T-39): Ana commits a short flight that a teleport takes into orbit and shares it, Bob joins and receives it with all its files and has her first orbit on his board; before that Ana rewatches it, and nothing is shared until she is back; Ana loads her save from before the flight, where a look changes nothing and a building upgrade takes the flight out of the race with one message, and Bob's save then shows her newer share without it and without the milestone."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-6", "career", "new-game", "save-switch", "editor", "teleport", "milestone", "board"]
+tags = ["race", "RACE-6", "career", "new-game", "save-switch", "editor", "teleport", "milestone", "board", "rewatch"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
@@ -92,9 +95,9 @@ sharedFolder = "empty"
 
 [driver]
 kind = "seam"
-# Budgets: 3 LoadGame and 2 RaceSetup, 300 each, GoToEditor 120, LaunchFromEditor 180, StartRecording 180,
-# 2 WarpToUT, CommitTree, ExitToSpaceCenter and SaveGame 120 each, KscAction 60, 6 RaceCommand sync 60
-# each = 3000; runtime 3400 adds the reads and FlushAndQuit.
+# Budgets: 3 LoadGame, 2 RaceSetup and the rewatch's start and stop, 300 each, GoToEditor 120, LaunchFromEditor 180, StartRecording 180,
+# 2 WarpToUT, CommitTree, ExitToSpaceCenter and SaveGame 120 each, KscAction 60, 7 RaceCommand sync 60
+# each = 3660; runtime 4000 adds the reads and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
 
@@ -123,6 +126,14 @@ steps = [
   { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
   { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race6-a-flew" },                             expect = "OK" },
+
+  # ---- she rewatches it: nothing is shared until she is back ----
+  { cmd = "Rewatch",          args = { op = "start", tree = "latest" },                      expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "REJECTED", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race6-a-rewatching" },                       expect = "OK" },
+  { cmd = "Rewatch",          args = { op = "stop" },                                        expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race6-a-back" },                             expect = "OK" },
 
   # ---- Bob joins and receives it ----
   { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
@@ -209,6 +220,10 @@ required = [
   # ---- stock pays her the first orbit, and the date is the same on her board and on Bob's ----
   "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?Tool used in this flight: kind=CheatTeleport [\\s\\S]*?cheatteleport direct: [^\\n]* from=Kerbin to=Kerbin [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
 
+  # ---- the rewatch: a sync in it is refused by the freeze, and after it her share is the one from before ----
+  "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?\\[Race\\] Freeze: on reason=rewatch\\s[\\s\\S]*?\\[Rewatch\\] Adopted drone=[\\s\\S]*?racecommand sync rejected reason=race-frozen rewatch\\s[\\s\\S]*?MISSIONMARK label=race6-a-rewatching ut=[\\s\\S]*?\\[Race\\] Freeze: off after=[\\s\\S]*?MISSIONMARK label=race6-a-back ut=",
+  "ownSeq=(\\d+) ownFlights=([1-9]\\d*) rivals=0\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-flew ut=(?:(?!racecommand sync: )[\\s\\S])*?racecommand sync: lastSync=\\S+ ownSeq=\\1 ownFlights=\\2 rivals=0\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-back ut=",
+
   # ---- Bob takes it in before he shares anything, and has every file ----
   "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=first-import\\s[\\s\\S]*?rival's standing applied: player=(p_[0-9a-f]{32}) seq=(\\d+) flights=([1-9]\\d*) [\\s\\S]*?\\[RaceSync\\] exported seq=1 flights=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=\\1,\\2,\\3,([1-9]\\d*)/\\4\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
   "\\[Race\\] Create: raceId=\\S+ playerId=(p_[0-9a-f]{32}) [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=([1-9]\\d*) [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?rivals=1 rival1=\\1,\\2,\\3,[\\s\\S]*?listhandles kind=board [^\\n]* players=2 [\\s\\S]*?listhandles board player index=\\d id=\\1 name='Ana' seq=\\2 [\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
@@ -225,6 +240,8 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  # Nothing leaves and nothing comes in while she rewatches.
+  "Freeze: on reason=rewatch(?:(?!Freeze: off after=)[\\s\\S])*?\\[RaceSync\\] (?:exported|copied out|rival's standing applied|Message posted)",
   # A look into an older save takes nothing back, and one withdrawal is told once.
   "left the game\\s[\\s\\S]*MISSIONMARK label=race6-a-looked ut=",
   "left the game\\s[\\s\\S]*left the game\\s",
@@ -238,7 +255,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 3400
+budgetSeconds = 4000
 
 [retry]
 policy = "none"
