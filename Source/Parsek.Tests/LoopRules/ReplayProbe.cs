@@ -88,15 +88,21 @@ namespace Parsek.Tests.LoopRules
             this.committed = committed;
             unit = units.UnitsByOwner.Values.Single();
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
+            positioner = NewPositioner(units, out host);
+            marker = new GhostMapPlacementResolver("GhostMap", "Map marker", "replay-probe-", null, n => world.Has(n) ? world[n] : null);
+            GhostMapPresence.NoteMapLoopUnits(units);
+        }
+
+        /// <summary>The flight scene's positioner over a host with nothing but its orbit cache.</summary>
+        internal static ParsekFlightGhostPositioner NewPositioner(GhostPlaybackLogic.LoopUnitSet units, out ParsekFlight host)
+        {
             host = StateVectorOrbitUpdateCharacterizationTests.Alive(
                 (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight)));
             host.orbitCache = new Dictionary<long, Orbit>();
             typeof(ParsekFlight).GetField("orbitCacheSources", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                 .SetValue(host, new Dictionary<long, OrbitCacheElements>());
             host.cachedLoopUnits = units;
-            positioner = new ParsekFlightGhostPositioner(host);
-            marker = new GhostMapPlacementResolver("GhostMap", "Map marker", "replay-probe-", null, n => world.Has(n) ? world[n] : null);
-            GhostMapPresence.NoteMapLoopUnits(units);
+            return new ParsekFlightGhostPositioner(host);
         }
 
         internal GhostPlaybackLogic.LoopUnit Unit => unit;
