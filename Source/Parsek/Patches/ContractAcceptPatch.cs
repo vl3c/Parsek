@@ -91,8 +91,9 @@ namespace Parsek.Patches
         /// <paramref name="newContractReleaseUT"/> is when the contract, accepted now, gives its
         /// slot back by deadline (+inf for none). The click reservation never refuses an
         /// Accept: a stock one only pays an advance, and open contracts' fail penalties are not
-        /// held (owner ruling 2026-12-09). A contract pack's fee is not refused either (todo
-        /// MOD-CONTRACT-FEE-SPENDS-RESERVED-FUNDS).
+        /// held (owner ruling 2026-12-09). A contract pack's fee is not refused either:
+        /// the pool already leaves out reserved funds and stock stops at 0, so the fee can not
+        /// take them.
         /// </summary>
         internal static bool ShouldAllowAccept(
             string keyString, string title, Contracts.Contract.State state, bool autoAccept, bool useSlotModel,

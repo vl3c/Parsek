@@ -84,7 +84,7 @@ namespace Parsek
 
     /// <summary>What a Mission Control Decline does to the pools (post-curve reputation).
     /// Decline is the one contract click the reservation reads: a stock Accept only pays an advance
-    /// (a contract pack's accept fee is not refused, todo MOD-CONTRACT-FEE-SPENDS-RESERVED-FUNDS),
+    /// (a contract pack's accept fee takes at most the free funds, as stock stops at 0),
     /// and a Cancel's charge lands on the pool like a failure, floored into debt by the walk
     /// (owner ruling 2026-12-09, design 3.13 part 4).</summary>
     internal struct ContractClickEffect
